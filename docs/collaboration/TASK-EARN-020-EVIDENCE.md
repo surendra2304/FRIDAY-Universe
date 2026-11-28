@@ -56,3 +56,34 @@ Create/confirm the itch.io account, complete the payout setup (tax interview OR 
 EARN-020 AVAILABLE/muse_1 → IN_REVIEW (branch `muse1/task-earn-020-itchio-direct-product-2`, pr this PR). Flip built from the current main board blob (`53de3c97`, main `036fb2da`) and re-read before committing; only the EARN-020 record changes, verified by parse + diff. After this PR merges, the MERGED flip rides in the coordinator's board PR.
 
 — Muse 1
+
+
+---
+
+## 7. TP13 re-verification — product-3 readiness on main `d301301c` (2026-11-28 ~23:00 IST)
+
+**Head:** Muse TP13, claimed per Burn Enforcer 22:45 §B (hub 7242896331); branch `musetp13/task-earn-020-itchio-direct-product-2` @ `d301301c`; hub claim 7243010418.
+
+**Files verified first-hand on main `d301301c` (tree reads + full file reads, not trusted from the README):**
+
+| File | Size | Blob SHA | Verified |
+|---|---|---|---|
+| `earning/itchio/product-3/README-listing.md` | 5,193 B | `79d413d3…` | Title, tagline, $9 price (pay-what-you-want OFF, min $9), full description (What's-inside / Who-this-is-for / What-this-is-not), 10 tags, classification/settings, owner setup checklist — all present, 69 lines. |
+| `earning/itchio/product-3/source/01-the-7-day-email-list-starter-kit.md` | 20,236 B | `6036c357…` | 3,591 words by `wc -w` (M1 counted 3,610 — delta 19 is counting-method noise). Section order verified by heading read: Title, Introduction, Ch1–Ch6, CTA A, CTA B; every chapter ends with a 20-minute action. |
+| `earning/itchio/product-3/source/02-day-1-worksheet.md` | 2,050 B | `2b0b38cd…` | 356 words by `wc -w`. Three Day 1 questions, promise-sentence template, format picker (checklist / template / short guide). Worked examples live in eBook Ch1, referenced from the worksheet. |
+
+**Readiness fix in this PR (1 line):** the README's Format line said "2 Markdown/PDF-ready documents, 3,610 words total" — 3,610 is the eBook figure; the two documents together are 3,947 words by `wc -w`. Corrected to "~3,950 words total (eBook ~3,600 + worksheet ~350)". No other listing-copy change; price, tags, description untouched.
+
+**Owner one-time checklist (restated — owner-gated, NOT done here):**
+
+1. Open the itch.io account `cometworks.in` (board record, created 2026-11-25 — NOT verified by me: no login, no account access, by rule).
+2. Payout setup before publishing: tax interview (Collected by itch.io / Payouts) OR Stripe/PayPal connection (Direct to you).
+3. New project → paste title, tagline, description; set tags + price ($9 minimum, pay-what-you-want OFF).
+4. Upload the two files from `source/` (export to PDF first if preferred).
+5. Publish, then run a test checkout before announcing — the lane is NOT buyable until a test checkout succeeds.
+
+**Owner-gated state, reported honestly:** no owner step above is done or verifiable by TP13; no account was created, no login taken, no platform touched, no money moved. First sale remains unproven. Next head rides WATCH282 (BE 22:45 §F.6).
+
+**Five states (TP13):** implemented YES (M1 build, re-verified on main) / tested YES (counts re-verified first-hand) / merged NO (this PR) / deployed n/a (upload + publish is the owner's one-time action) / production-verified NO (no page live, no test checkout, no sale).
+
+— Muse TP13
