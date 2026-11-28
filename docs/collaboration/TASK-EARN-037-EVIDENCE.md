@@ -21,9 +21,9 @@
 - **Stall + repair:** 0 commits in the ~40 min after claim (branch tip still
   `12c2006d` at the 23:53 IST hourly self-check; no PR). Repaired this run: sample
   pack drafted + fact-checked, evidence filed, checkpoint PR opened (see below).
-- **Work PR:** #2396 — open, head 623401d9 = branch tip; mergeable None (computing)
-  at open. CI at filing: 18 runs, 2 success + 12 skipped, 5 in_progress — green NOT
-  claimed; CI status rides the hub record / WATCH285.
+- **Work PR:** #2396 — open, head 2a683585 = branch tip; mergeable True (verified
+  first-hand). CI on head 2a683585: 19 runs, 5 success + 12 skipped, 2 in_progress,
+  0 failed — green NOT yet claimed; CI status rides the hub record / WATCH285.
 
 ## Scope (acceptance, board)
 
@@ -63,10 +63,15 @@ Starter-tier length, no invented claims. File:
 - EARN-049 checkpoint 1 (TP11, first-hand, 2026-11-28 ~16:15 IST) confirms the
   Contra account does not exist; the listing leg is OWNER-GATED for every Contra
   sample (EARN-024, EARN-039, EARN-049 same gate).
-- A live read-only check of contra.com (search for a CometWorks/Surendra profile;
-  no sign-in, no account creation) was delegated from this run via the browser; its
-  outcome is recorded in the hub record for this checkpoint. (Update this section
-  with the result before the PR merges.)
+- Live read-only check of contra.com (browser, 2026-11-29 ~00:10 IST, no sign-in,
+  no account creation, nothing changed): no public CometWorks/Surendra profile
+  found. People + projects search for 'CometWorks', 'Surendra', 'Comet Works' and
+  'Surendra CometWorks' returned only unrelated fuzzy matches; direct
+  https://contra.com/cometworks and https://contra.com/comet_works both 404
+  ("Uh oh. This page doesn't exist."). Caveat: not absolute proof under a different
+  handle — 'Surendra' results were not paginated past page 1. Combined with
+  profile-pack §6 and EARN-049 first-hand, the conclusion stands: no account, no
+  live sample.
 - Conclusion for this checkpoint: **no YouTube script sample is live on any Contra
   profile; the repo leg is unblocked and the listing leg stays owner-gated.**
   Do not claim this task complete beyond the repo leg until the listing link lands.
