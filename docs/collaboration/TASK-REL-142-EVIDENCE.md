@@ -76,39 +76,84 @@ PARTIAL x2). Verified on main `7d6f5f4d` (blob SHAs first-hand):
 - **Run:** 46193592009, event `workflow_dispatch`, head main `6ac81c97`
   (PR #2417 MEM-052 merge, 03:19:02 IST — main advanced one merge between the
   branch base `7d6f5f4d` and the dispatch), created 2026-11-28T21:50:11Z.
-- **Result:** PENDING at filing — the run was `in_progress` when recorded;
-  conclusion + the unskipped-run evidence (TestStratexE2E ran, no exit-134)
-  are appended below once the run completes.
+- **Result: SUCCESS.** Run `completed` / `success`, updated 2026-11-28T21:52:57Z
+  (03:22:57 IST). Job 141129680866, "Nightly gate — quarantined tests run
+  unskipped", `completed` / `success`. Job log fetched first-hand (302 Location
+  + curl, 748 lines, saved at `~/workspace/rel-142/nightly-job-log.txt`):
+  - `FLAKY QUARANTINE VALID: 1 entries, 1 quarantined nodeids` (validate step).
+  - Nodeid listed by the `--nodeids` step:
+    `tests/test_e2e_real_repo_integration.py::TestStratexE2E`.
+  - The quarantined class **ran**: `TestStratexE2E::test_autohedge_consensus`
+    appears in the run's slowest-tests list (log line 665); the summary is
+    `3986 passed, 72 skipped, 284 warnings, 8 subtests passed in 99.94s` —
+    zero failed, so all 10 TestStratexE2E tests passed unskipped.
+  - `REL-081: test step passed (exit 0)` — no exit-134, no -6/250, no
+    recurrence banner. The post-fix watch holds: no SIGABRT on the first
+    nightly gate run.
 
 ## 4. Live proof — PR leg
 
 - **This PR's `validate-monorepo.yml` run** (event `pull_request`, mode `pr`)
   is the PR-path proof: the conftest REL-121 hook skips
   `tests/test_e2e_real_repo_integration.py::TestStratexE2E` while the rest of
-  the root suite runs. Run id, conclusion and the skip excerpt from the job
-  log are appended below once CI completes.
+  the root suite runs.
+- **Run:** 46193733720 (PR #2420), job 141130124692, "Validate fleet layout and
+  mirror safety", `completed` / `success`. Job log fetched first-hand (302
+  Location + curl, 829 lines, saved at `~/workspace/rel-142/pr-job-log.txt`):
+  - Summary: `3976 passed, 82 skipped, 283 warnings, 8 subtests passed in
+    131.07s` + `REL-081: test step passed (exit 0)` — no exit-134, no -6/250.
+  - Against the nightly run on the same suite: nightly 3986 passed / 72
+    skipped; PR 3976 passed / 82 skipped — **exactly 10 fewer passed and 10
+    more skipped, and TestStratexE2E has exactly 10 test methods**
+    (`test_autohedge_consensus`, `test_autohedge_position_size`,
+    `test_autohedge_rebalance`, `test_autohedge_backtest`, `test_vibe_alphas`,
+    `test_vibe_portfolio`, `test_fincept_technical`, `test_fincept_orderflow`,
+    `test_fincept_regime`, `test_fincept_fundamentals` — counted first-hand
+    from `tests/test_e2e_real_repo_integration.py` on main).
+  - No `TestStratexE2E` test appears anywhere in the PR job log (the other
+    E2E classes — VyralX/Cortex/Memora/Forge — do appear in the durations
+    lists); in the nightly log `TestStratexE2E::test_autohedge_consensus`
+    appears because it executed.
+  - Note on log shape: the runner invokes `pytest -q tests` without `-rs`,
+    so skip reasons are not printed per test — the skip is proven by the
+    aggregate counts above, not by a per-test line. The hook itself
+    (`tests/conftest.py`, `pytest_collection_modifyitems`) adds
+    `pytest.mark.skip(reason="TASK-REL-121 quarantine: ...")` to the matching
+    nodeids in `pr` mode only.
+- **Full PR CI:** 19 check runs on head `26fdf29a` — 12 success / 7 skipped /
+  0 failed (the 7 skipped are the per-agent `test-*` jobs, skipped because
+  this PR touches docs only). "Validate fleet layout and mirror safety"
+  success; "test" success; secrets scan, roster/task-ID validation, import
+  gate, monorepo-only policy all success.
 
 ## 5. Acceptance
 
 - [x] Quarantine list exists with each flaky test, named owner, expiry;
       fleet-layout SIGABRT flake is the first entry (list on main, §2).
-- [ ] Quarantined tests skip on PR runs — live run evidence (§4, pending).
-- [ ] Quarantined tests run on nightly — live run evidence (§3, pending).
+- [x] Quarantined tests skip on PR runs — live run evidence (§4: PR run
+      46193733720, exactly 10 fewer passed / 10 more skipped vs nightly).
+- [x] Quarantined tests run on nightly — live run evidence (§3: nightly run
+      46193592009, first-ever run of the workflow, SUCCESS, class ran + passed).
 - [x] List enforced by CI config (`tests/conftest.py` hook + nightly workflow
       + `scripts/flaky_quarantine.py --check` in both gates).
-- [ ] Evidence filed (this document).
+- [x] Evidence filed (this document).
 
-## 6. Live-proof appendix (filled as the runs land)
+## 6. Live-proof appendix
 
 ### Nightly run 46193592009
 
-- Status at last check: _in_progress (03:20 IST)_.
-- Conclusion: _(to fill)_.
-- TestStratexE2E ran unskipped: _(to fill — job-log excerpt)_.
-- Exit-134 recurrence: _(to fill)_.
+- Status: `completed` / `success` (03:22:57 IST). Job 141129680866 success.
+- `FLAKY QUARANTINE VALID: 1 entries, 1 quarantined nodeids`.
+- TestStratexE2E ran unskipped: `test_autohedge_consensus` in the
+  slowest-tests list; summary `3986 passed, 72 skipped, ... 8 subtests passed`
+  — zero failed.
+- Exit-134 recurrence: none (`REL-081: test step passed (exit 0)`).
 
-### PR run (this PR)
+### PR run 46193733720 (this PR, #2420)
 
-- Run id: _(to fill)_.
-- Conclusion: _(to fill)_.
-- Skip excerpt: _(to fill — job-log lines showing TestStratexE2E skipped)_.
+- Conclusion: success (job 141130124692, "Validate fleet layout and mirror
+  safety"); full PR CI 19 checks: 12 success / 7 skipped / 0 failed.
+- Skip evidence: summary `3976 passed, 82 skipped, ... 8 subtests passed` vs
+  nightly `3986 passed, 72 skipped` — exactly the 10 TestStratexE2E tests
+  moved passed → skipped; no TestStratexE2E test appears in the PR job log.
+- Exit-134 recurrence: none.
