@@ -63,12 +63,24 @@ testmon-scoped selection + per-job durations on the faster path).
   76s, test-futuris 65s, test-cortex 55s, test-forge 51s,
   test-sentinel 48s, test-inference 36s; voice-regressions and
   docker skipped by design.
-- Run 2: pending at this push (evidence-only change; per-agent jobs
-  should restore run 1's caches and deselect).
+- Run 2 (head `314345ce`, FRIDAY Universe CI/CD run 46171837234,
+  2026-11-28 ~17:42 UTC): SUCCESS. Per-agent caches round-tripped:
+  test-friday restored `testmon-friday-Linux-refs/pull/2388/merge-5cbf717c…`
+  and saved `…-08ebfbd4…`; test-memora restored its run-1 entry and
+  its selecting invocation deselected everything (`73 deselected in
+  0.43s`), while the viking (`9 passed`) and tier-1 (`76 passed, 2
+  deselected`) invocations ran full per the REL-138 guard;
+  `Job duration: 65s`. Root job 54s wall. Honest limitation:
+  test-friday restored its cache but still ran all 443 tests
+  (`443 passed, 3 deselected in 23.97s`, `Job duration: 113s`) —
+  selection stayed conservative (safe direction), consistent with
+  testmon environment drift from the unpinned venv installs; the
+  cache round-trip and the Memora/root deselections are the proven
+  faster path, and main seeding (post-merge) is what makes PR
+  selection start from a fresh snapshot instead of a miss.
 
 ## States
 
-- implemented: YES (this PR) · tested: CI on this PR (see Live
-  proof) · merged: NO · deployed: NO (workflow takes effect on
+- implemented: YES (this PR) · tested: YES (runs 46168907771 + 46171837234 green) · merged: NO · deployed: NO (workflow takes effect on
   merge) · production-verified: PARTIAL until the first post-merge
   main run seeds the per-agent caches and a later PR restores them.
