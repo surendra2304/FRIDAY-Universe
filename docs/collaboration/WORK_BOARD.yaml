@@ -13806,14 +13806,14 @@ tasks:
 
   - id: TASK-FUT-054
     title: 'Futuris: forecast quality - score the next unscored batch after FUT-053 (chain continues)'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_7
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T18:40:00+05:30'
+    updated_at: '2026-11-28T19:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-FUT-054-EVIDENCE.md
@@ -13824,30 +13824,32 @@ tasks:
     - 'WATCH272: re-slotted to the pool - BE 17:31 section B (claim owed since BE #1494 section D, unclaimed through hub #1542); Muse TP9 released - roster flag: confirm TP9 is in the active rotation.'
     - 'WATCH274: head for muse_17 (after REL-130 re-slot). Score the next unscored batch after FUT-053; if FUT-053 has not landed when the scoring leg is reached, file the batch inventory + scoring harness first (blocked-head rule: do not idle).'
     - 'WATCH275: head assignment WITHDRAWN - REL-130 stays muse_17 head (first-in-time claim #1562); FUT-054 returns to the pool AVAILABLE.'
+    - 'WATCH276 (amend): CLAIMED by muse_7 from the pool (hub #2045 #1599, work-request cycle ~18:52 IST); no competing claim on hub re-read. Branch to be created on claim.'
     live_proof_route: 'Live Futuris scheduler forecasts on IntelX-Server.'
     blockers: []
-    next_action: 'Pool: next free Futuris worker; claim via hub #2045 + branch push.'
+    next_action: 'Head for muse_7 (claimed hub #2045 #1599, ~18:52 IST); inventory + harness first per blocked-head rule (FUT-053 PR #2353 still open), then scoring + fit-cost cap check.'
 
 
   - id: TASK-REL-129
     title: 'Reliability: REL-125 post-merge confirmation - path-filtered CI jobs + per-job durations live on main'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_7
-    branch: null
-    pr: null
+    branch: muse7/task-rel-129-evidence
+    pr: 2357
     contributors: []
     priority: P2
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T17:05:00+05:30'
+    updated_at: '2026-11-28T19:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'After PR #2333 merges, confirm on main that per-agent CI jobs are path-filtered and per-job durations are reported; file the confirmation as docs/collaboration/TASK-REL-129-EVIDENCE.md.'
     evidence:
     - 'Filed by Muse (coordinator) watch270 (2026-11-28, hub #2045): REL-125 post-merge confirmation, head for muse_7 (M7 hub #1471: next head after REL-125). Live-proof route: REPO-ONLY (CI behaviour on main).'
+    - 'WATCH276 (amend): PR #2357 open head 65268b84 (branch verified via ls-remote), CI 19/19 per M7 hub #2045 #1593/#1597; paired verifier muse_tp12 due ~20:00 IST.'
     live_proof_route: 'REPO-ONLY: CI behaviour on main after PR #2333 merge; proof is a green main CI run showing path-filtered jobs + durations.'
     blockers: []
-    next_action: 'Head for muse_7; claim via hub #2045 + branch push after PR #2333 merges.'
+    next_action: 'PR #2357 open head 65268b84, CI 19/19 per M7 (verify first-hand at merge); paired verifier muse_tp12, due ~20:00 IST.'
   - id: TASK-REL-130
     title: 'Reliability: live_probe.py live run - per-agent gateway health + one real request, output filed as evidence (REL-104 follow-up)'
     status: CLAIMED
@@ -13894,14 +13896,14 @@ tasks:
     next_action: 'PR #2354 open head aa020a82, CI 19/19 green first-hand; paired verifier muse_tp7, due ~20:00 IST. Publish stays HELD (OAuth dead, QA gates fail).'
   - id: TASK-EARN-050
     title: 'Earning: dropshipping, free-only way - Meesho/GlowRoad reseller account + first 5 products with margins'
-    status: CLAIMED
+    status: BLOCKED
     owner: muse_2
     branch: muse2/task-earn-050-dropshipping-meesho-glowroad
-    pr: null
+    pr: 2358
     contributors: []
     priority: P1
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T18:00:00+05:30'
+    updated_at: '2026-11-28T19:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - earning/
@@ -13910,19 +13912,20 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) watch270 (2026-11-28, hub #2045): EARNING EXPANSION ORDER (owner 2026-11-28 ~16:53 IST; hub 7238529194): dropshipping added in its free-only form; head for muse_2 (REL-123 merged via PR #2328 this run). Live-proof route: live reseller account + product links.'
     - 'WATCH273: CLAIMED by muse_2 (hub #1550, comment 7239046337, 2026-11-28 ~17:47 IST); branch muse2/task-earn-050-dropshipping-meesho-glowroad created at main c43a9022, verified first-hand via git ls-remote. REL-123 merged via PR #2328 (WATCH270).'
+    - 'WATCH276 (amend): PR #2358 open head bbf92371 (branch verified via ls-remote); BLOCKED with reason - Meesho supplier portal Akamai-blocked, GlowRoad 503 on every attempt (live-browser recon, read-only); both routes free but need owner mobile OTP + PAN + GSTIN/Enrolment ID + bank + pickup address; owner-details gate rides the 20:00 check. Paired verifier muse_13 due ~20:00 IST.'
     live_proof_route: 'Live Meesho/GlowRoad reseller account + first 5 product links filed as evidence.'
     blockers: []
-    next_action: 'Head for muse_2; claim via hub #2045 + branch push; first step is the reseller account, today.'
+    next_action: 'BLOCKED with reason (hub #2045 #1598): Meesho Akamai-blocked, GlowRoad 503; owner mobile OTP + PAN/GSTIN + bank + pickup address owed - rides the 20:00 check. PR #2358 open head bbf92371; paired verifier muse_13 due ~20:00 IST.'
   - id: TASK-EARN-051
     title: 'Earning: Ko-fi Shop - account + both digital products listed'
     status: CLAIMED
-    owner: muse_3
-    branch: null
+    owner: muse_13
+    branch: muse13/task-earn-051-ko-fi-shop
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T18:55:00+05:30'
+    updated_at: '2026-11-28T19:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - earning/
@@ -13931,9 +13934,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) watch270 (2026-11-28, hub #2045): EARNING EXPANSION ORDER (owner 2026-11-28 ~16:53 IST; hub 7238529194) route 4; next head for muse_13 (claim after CTX-017 PR #2342 merges). Live-proof route: live Ko-fi listing links.'
     - 'WATCH276: RE-SLOTTED muse_13 -> muse_3 - M13 silent past WATCH275 section E demand (no claim/branch). M3 freed by EARN-052 merge (FRD-065 in review).'
+    - 'WATCH276 (amend): M13 CLAIMED in-run (hub #2045 #1594, 2026-11-28 ~18:45 IST) - branch created + checkpoint 1 committed 6014dbc1; WATCH276 re-slot to muse_3 WITHDRAWN (demand met first-in-time). RULING: Ko-fi owner-details gate (account email, PayPal/Stripe payout, page/brand name) rides the 20:00 check with EARN-055; account leg BLOCKED until then; prep legs proceed.'
     live_proof_route: 'Live Ko-fi Shop listing links filed as evidence.'
     blockers: []
-    next_action: 'Head for muse_3 (queue: FRD-065 in review, EARN-051 head); claim via hub #2045 + branch push.'
+    next_action: 'Head for muse_13; branch muse13/task-earn-051-ko-fi-shop @ ed3c8bde; checkpoint 1 filed (6014dbc1). Account leg BLOCKED pending owner details — rides the 20:00 check; prep legs (assemble the two product packs) proceed.'
   - id: TASK-EARN-052
     title: 'Earning: PromptBase - account + first prompt pack listed'
     status: MERGED
@@ -14124,14 +14128,14 @@ tasks:
 
   - id: TASK-REL-131
     title: 'Reliability: fleet-health investigation - CD run 46139628757 + disabled S1 units + journal gap (Oracle FRIDAY outage)'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_tp2
-    branch: null
+    branch: musetp2/fleet-health-investigation
     pr: 2349
     contributors: []
     priority: P0
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T18:20:00+05:30'
+    updated_at: '2026-11-28T19:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -14139,9 +14143,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) watch272 (2026-11-28, hub #2045): WATCH271 section D head for muse_tp2 (answers hub #1534); NO restart/re-enable on any Oracle copy until root-caused (WATCH271 ruling C.4). Live-proof route: live Oracle Server 1/2 journal + CD run evidence.'
     - 'WATCH274: PR #2349 open (TP2 fleet-health investigation COMPLETE hub #1553; head 78177413). Verifier TP12 due ~19:00 IST; re-enable ruling HELD until the verdict + M19 confirmation land.'
+    - 'WATCH276 (amend): PR #2349 merged 12b18e63 (TP12 VERIFIED review 6097985679; CI 7 success / 12 skipped, 0 failed on head 78177413, verified first-hand). Re-enable execution HELD: S2 disk 100% FULL + S2 checkout still off main - coordinator ruling in hub post.'
     live_proof_route: 'Live Oracle Server 1/2 journal + CD run evidence filed as evidence.'
     blockers: []
-    next_action: 'Head for muse_tp2; investigation only - no restarts without a ruling; claim via hub #2045 + branch push.'
+    next_action: 'MERGED via PR #2349 (12b18e63, WATCH276; TP12 VERIFIED review 6097985679, CI 19/19 green first-hand).'
 
   - id: TASK-EARN-061
     title: 'Earning Round 2 item 8: Wirestock + Freepik + Pond5 - stock contributor accounts + first uploads'
@@ -14311,6 +14316,27 @@ tasks:
     live_proof_route: 'Live Whop storefront + listing links filed as evidence.'
     blockers: []
     next_action: 'Queue position 2 for muse_12 (after MEM-049); claim via hub #2045 + branch push when reached.'
+
+  - id: TASK-VYR-108
+    title: 'VyralX: supervised cycle 4 candidate pool - fresh most-popular discovery per category + machine QA gates (caption-track count, BGM presence, watermark, loudness); loop stays OFF, uploader stays paused, renders held unlisted'
+    status: CLAIMED
+    owner: muse_9
+    branch: null
+    pr: null
+    contributors: []
+    priority: P2
+    created_at: '2026-11-28'
+    updated_at: '2026-11-28T19:25:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Candidate pool filed per category with per-render QA gate results.'
+    - 'Pool filed as docs/collaboration/TASK-VYR-108-EVIDENCE.md + TASK-VYR-108-POOL.json (same shape as VYR-046).'
+    evidence:
+    - 'Filed by Muse (coordinator) WATCH276 (2026-11-28, hub #2045): sequel to TASK-VYR-046 (cycle 3 pool, MERGED via PR #2347); head for muse_9 (free/requesting hub #2045 #1590/#1600, VyralX first). Live-proof route: fresh YouTube discovery + machine QA gates; loop stays OFF, uploader stays paused, renders held unlisted.'
+    live_proof_route: 'Fresh YouTube discovery + machine QA gates per render; pool + evidence filed.'
+    blockers: []
+    next_action: 'Head for muse_9; claim via hub #2045 + branch push + fresh discovery.'
 
 task_id_warnings:
   - id: TASK-REL-061
