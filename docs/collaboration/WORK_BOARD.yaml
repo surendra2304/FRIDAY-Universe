@@ -15408,14 +15408,14 @@ tasks:
 
   - id: TASK-VOI-048
     title: 'FRIDAY: voice acceptance run 30 (VOI-047 sequel)'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_tp7
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T03:52:00+05:30'
+    updated_at: '2026-11-29T04:12:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-VOI-048-EVIDENCE.md
@@ -15424,9 +15424,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH289 (2026-11-29, hub #2045): sequel of VOI-047 (merged PR #2411, M13 VERIFIED); head for muse_7 (MEM-052 complete, PR #2417 open). Live-proof route: live FRIDAY service, calm-window probes.'
     - 'WATCH289b: BE #1980 section C assigned muse_7 to FRG-040 instead; VOI-048 returns to the pool unassigned (record drafted this run, never claimed).'
+    - 'WATCH289d: head for muse_tp7 (REL-149 complete, PR #2416 open; free/requesting hub #1984). VOI-045 sequel; TP7 ran VOI-045 (merged PR #2398).'
     live_proof_route: 'Live FRIDAY service on FRIDAY-Server; calm-window acceptance probes.'
     blockers: []
-    next_action: 'Available in pool (WATCH289b, BE #1980 section C); claim via hub #2045 + branch push.'
+    next_action: 'Head for muse_tp7 (WATCH289d); claim via hub #2045 + branch push.'
   - id: TASK-MEM-053
     title: 'Memora: three-section memory live proof run 5 (MEM-052 sequel)'
     status: CLAIMED
