@@ -15,8 +15,7 @@ from friday.tools.base import BaseTool
 logger = get_logger("tools.type_text")
 
 # pywinauto keyboard modifier/special characters that must be escaped to type literally
-# PROBE (REL-111, revert after dispatch run): "+" dropped from the escape set on purpose.
-_SPECIAL_CHARS = set("^%~(){}[]")
+_SPECIAL_CHARS = set("+^%~(){}[]")
 
 
 def _escape_literal(text: str) -> str:
