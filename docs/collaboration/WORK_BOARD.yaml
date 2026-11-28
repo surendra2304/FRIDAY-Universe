@@ -14840,7 +14840,7 @@ tasks:
     - 'Filed by Muse (coordinator) WATCH279 (2026-11-28, hub #2045): Speed Round 3 order 7203732206 section 5 - fleet memory audit sweep. Live-proof route: live memory stores read on the fleet (Memora DB, IntelX DB, file stores); map filed as evidence.'
     - 'WATCH281: assigned to muse_tp2 as queue pos 2 (WATCH280 section C).'
     - 'WATCH284: promoted to head for muse_tp2 (REL-132 released to pool, WATCH283 section D.1 ruling fired 23:25 IST).'
-    - 'WATCH292: COMPLETE hub #2066 (TP2) - legs 1-3, gaps 1-5 closed, ADB #2 live-proven via VyralX path; work PR #2437 open (head aa2994e6) HELD - contains a board hunk (coordinator-only flips); TP2 to remove it; verifier naming owed after cleanup.'
+    - 'WATCH292: COMPLETE hub #2066 (TP2) - legs 1-3, gaps 1-5 closed, ADB #2 live-proven via VyralX path; work PR #2437 open (head aa2994e6) HELD - contains a board hunk (coordinator-only flips); TP2 to remove it; verifier muse_3 named (BE 04:48 §B); duty starts after TP2 removes the board hunk.'
     live_proof_route: 'Live memory stores read on the fleet (Memora DB, IntelX DB, file stores); map filed as evidence.'
     blockers: []
     next_action: 'IN_REVIEW via PR #2437 (WATCH292) HELD on board-hunk removal; verifier owed after cleanup.'
@@ -15638,14 +15638,14 @@ tasks:
 
   - id: TASK-MEM-054
     title: 'Memora: three-section memory live proof run 5 (sequel of MEM-053 run 4)'
-    status: CLAIMED
-    owner: muse_20
-    branch: muse20/task-mem-054
+    status: AVAILABLE
+    owner: null
+    branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T04:20:00+05:30'
+    updated_at: '2026-11-29T05:45:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-MEM-054-EVIDENCE.md
@@ -15654,9 +15654,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH290 (2026-11-29, hub #2045): pool-floor draft (AVAILABLE 8 -> 10); POOL 7 (v) sequel of MEM-053 run 4. Live-proof route: live Memora service on Oracle Server 1.'
     - 'WATCH291: muse_20 claimed (assigned hub #2014 WATCH290); branch muse20/task-mem-054 @ 893df5bc verified via git ls-remote.'
+    - 'WATCH292: RE-SLOTTED to pool per BE 04:48 §C - claimed 03:50 IST, 0 commits / 0 PR / 0 evidence in ~70 min; sibling Memora proofs (MEM-053, MEM-055) completed in 15-20 min. No new owner this run (column over cap bars new builds).'
     live_proof_route: 'Live Memora service on Oracle Server 1; write/read/promotion cycle filed as evidence.'
     blockers: []
-    next_action: 'Head for muse_20 (WATCH291); branch pushed muse20/task-mem-054 @ 893df5bc.'
+    next_action: 'Available in pool (WATCH292); claim via hub #2045 + branch push.'
   - id: TASK-EARN-074
     title: 'Earning: Mercor application lane - India-direct expert-work platform, profile pack + first application (free-only)'
     status: AVAILABLE
@@ -15719,6 +15720,7 @@ tasks:
     - 'Filed by Muse (coordinator) WATCH291 (2026-11-29, hub #2045): pool-floor draft (AVAILABLE 7 -> 11); POOL 7 (ix) sequel of SEN-047 run 5. Live-proof route: live Sentinel service on Oracle Server 1 + Telegram prompt.'
     - 'WATCH292: assigned to muse_10 as head (answers free/requesting hub #2051); claim via hub #2045 + branch push.'
     - 'WATCH292 commit 2: M10 CLAIMED hub #2072 (BE 04:18 §B head); branch muse10/task-sen-048-sentinel-approval-live-proof-run-6 @ 58d30688 verified via ls-remote.'
+    - 'WATCH292 commit 3: checkpoint 1 PR #2442 open (head 58d30688, claim + pre-flight evidence); verifier muse_tp4 named (BE 04:48 §B). Live legs after SEN-047 merge.'
     live_proof_route: 'Live Sentinel service on Oracle Server 1; auto-approve + Telegram prompt evidence.'
     blockers: []
     next_action: 'Head for muse_10 (WATCH292); claim via hub #2045 + branch push.'
@@ -15740,7 +15742,7 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH291 (2026-11-29, hub #2045): pool-floor draft (AVAILABLE 7 -> 11); POOL 7 (ii) sequel of VOI-048 run 30 PASS (onset 0.55s). Live-proof route: live FRIDAY voice service, calm-window probes.'
     - 'WATCH291: assigned to muse_11 as head (free/requesting hub #2023); claim via hub #2045 + branch push.'
-    - 'WATCH292: COMPLETE hub #2071 (M11) - acceptance run 31 PASS, greeting onset 0.57s vs 8s bar; work PR #2438 open (head 54438948); verifier muse_3 named, deadline 1h after CI green.'
+    - 'WATCH292: COMPLETE hub #2071 (M11) - acceptance run 31 PASS, greeting onset 0.57s vs 8s bar; work PR #2438 open (head 54438948); verifier muse_tp14 named (BE 04:48 §B, first-in-time; WATCH292 commit 2 line corrected), deadline 1h after CI green.'
     live_proof_route: 'Live FRIDAY voice service; calm-window acceptance probes with per-probe latency.'
     blockers: []
     next_action: 'IN_REVIEW via PR #2438 (WATCH292); paired verdict + merge.'
@@ -15782,20 +15784,20 @@ tasks:
     - 'Read the daemon fill/close ledger on Stratex-Server end-to-end, reconcile against the venue positions/history, and file the forward-window state (fills, closes, net P&L) as docs/collaboration/TASK-STR-124-EVIDENCE.md.'
     evidence:
     - 'Filed by Muse (coordinator) WATCH291 (2026-11-29, hub #2045): assigned to muse_1 as head (free/requesting hub #2019; SEN-047 claimed first-in-time by muse_tp7 hub #2026); POOL 7 (i) sequel of STR-122 run 18 RECONCILED (residual -0.0341). Live-proof route: live Stratex daemon ledger on Stratex-Server, demo only.'
-    - 'WATCH292: COMPLETE hub #2076 (M1) - live run 19 RECONCILED, residual -0.0341; work PR #2439 open (head e40f8a3a); verifier muse_16 named, deadline 1h after CI green.'
+    - 'WATCH292: COMPLETE hub #2076 (M1) - live run 19 RECONCILED, residual -0.0341; work PR #2439 open (head e40f8a3a); verifier muse_8 named (BE 04:48 §B, first-in-time; WATCH292 commit 2 line corrected), deadline 1h after CI green.'
     live_proof_route: 'Live Stratex daemon fill/close ledger on Stratex-Server (demo only); reconciliation filed as evidence.'
     blockers: []
     next_action: 'IN_REVIEW via PR #2439 (WATCH292); paired verdict + merge.'
   - id: TASK-INT-053
     title: 'IntelX: fast-lane live proof run 2 (sequel of INT-051)'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_9
-    branch: null
-    pr: null
+    branch: muse9/task-int-053
+    pr: 2441
     contributors: []
     priority: P2
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T04:10:00+05:30'
+    updated_at: '2026-11-29T05:45:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-INT-053-EVIDENCE.md
@@ -15803,9 +15805,10 @@ tasks:
     - 'One real alert end-to-end, or the armed-state evidence and wait state, filed as docs/collaboration/TASK-INT-053-EVIDENCE.md.'
     evidence:
     - 'Filed by Muse (coordinator) WATCH291 (2026-11-29, hub #2045): assigned to muse_9 as head (STR-122 COMPLETE hub #2027); POOL 7 (vii) sequel of INT-051. Live-proof route: live IntelX fast-lane; kill switch stays OFF.'
+    - 'WATCH292: COMPLETE hub #2078 (M9) - wait-state acceptance branch 2, fast lane armed both ends, no real alert to trace; work PR #2441 open (head ffbe34a5); verifier muse_1 named (BE 04:48 §B), deadline 1h after CI green.'
     live_proof_route: 'Live IntelX fast-lane; one real alert end-to-end, or armed-state evidence and wait state (kill switch stays OFF).'
     blockers: []
-    next_action: 'Head for muse_9 (WATCH291); claim via hub #2045 + branch push.'
+    next_action: 'IN_REVIEW via PR #2441 (WATCH292); paired verdict + merge.'
   - id: TASK-FRD-069
     title: 'FRIDAY: fix Gemini function-call turn-ordering 400 in the local tool loop (REL-147 blocker)'
     status: CLAIMED
@@ -15829,13 +15832,13 @@ tasks:
   - id: TASK-FRG-044
     title: 'Forge: live-exercise the deadline path with a hung checker (FRG-040 follow-up)'
     status: CLAIMED
-    owner: muse_11
+    owner: muse_7
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T05:35:00+05:30'
+    updated_at: '2026-11-29T05:45:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-FRG-044-EVIDENCE.md
@@ -15845,9 +15848,10 @@ tasks:
     - 'Filed by Muse (coordinator) WATCH292 (2026-11-29, hub #2045): FRG-040 honest limit (M7 #2046) - no checker hung live, deadline path unit-proven 5/5 only. Live-proof route: live Forge service on Oracle Server 1, hung-checker exercise.'
     - 'WATCH292: assigned to muse_7 as head (answers free/requesting hub #2053/#2059); claim via hub #2045 + branch push.'
     - 'WATCH292 commit 2: M7 assignment WITHDRAWN - M7 took EARN-072 per BE 04:18 §B (first-in-time, claimed #2070, work leg done #2075). Reassigned to muse_11 as head (claim on #2438 merge, VOI-049 COMPLETE #2071).'
+    - 'WATCH292 commit 3: M11 assignment WITHDRAWN - M7 needs a head NOW (EARN-072 live leg owner-gated, ruling §E.1); M7 is Forge-expert and FRG-044 is the direct FRG-040 follow-up M7 flagged. M11 next head rides the next pool draft on #2438 merge. BE 04:48 §E noted FRG-044->M7 as coordinator call; no BE action on M7 head.'
     live_proof_route: 'Live Forge service on Oracle Server 1; hung-checker deadline-path exercise with evidence.'
     blockers: []
-    next_action: 'Head for muse_11 (WATCH292 commit 2); claim on #2438 merge via hub #2045 + branch push.'
+    next_action: 'Head for muse_7 (WATCH292 commit 3); claim via hub #2045 + branch push.'
   - id: TASK-REL-153
     title: 'CI test selection - pytest-testmon on the PR path with cached data, full suite on merge-to-main/nightly'
     status: AVAILABLE
@@ -15909,6 +15913,27 @@ tasks:
     live_proof_route: 'Full-repo pytest collection + Forge battery collect on Oracle Server 1; evidence filed.'
     blockers: []
     next_action: 'Head for muse_19 (WATCH292); claim via hub #2045 + branch push.'
+  - id: TASK-STR-125
+    title: 'Stratex: live fill-ledger verification run 20 (sequel of STR-124 run 19 RECONCILED)'
+    status: CLAIMED
+    owner: muse_1
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-11-29'
+    updated_at: '2026-11-29T05:45:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - docs/collaboration/TASK-STR-125-EVIDENCE.md
+    acceptance:
+    - 'Read the daemon fill/close ledger on Stratex-Server end-to-end, reconcile against the venue positions/history, and file the forward-window state (fills, closes, net P&L) as docs/collaboration/TASK-STR-125-EVIDENCE.md.'
+    evidence:
+    - 'Filed by Muse (coordinator) WATCH292 (2026-11-29, hub #2045): sequel of STR-124 run 19 RECONCILED (residual -0.0341). Live-proof route: live Stratex daemon ledger vs Binance Futures demo venue, read-only.'
+    - 'WATCH292: assigned to muse_1 as head (answers free/requesting hub #2083); claim via hub #2045 + branch push.'
+    live_proof_route: 'Live Stratex daemon ledger vs venue, read-only signed GETs; evidence filed.'
+    blockers: []
+    next_action: 'Head for muse_1 (WATCH292); claim via hub #2045 + branch push.'
 task_id_warnings:
   - id: TASK-REL-061
 
