@@ -44,7 +44,7 @@ This starter kit is the 7-day plan for coaches and creators who want an email li
 
 No paid-ad playbooks (everything here is free to run), no growth guarantees, no 200-page marketing textbook. This is a short, practical plan you finish in a week — with one chapter drafted in full as the standard before you buy, and the rest written to the same standard.
 
-**Format:** 2 Markdown/PDF-ready documents, 3,610 words total. Yours forever, updates included. Made by CometWorks — the content studio behind SEO articles, YouTube scripts and social media packs for small businesses.
+**Format:** 2 Markdown/PDF-ready documents, ~3,950 words total (eBook ~3,600 + worksheet ~350). Yours forever, updates included. Made by CometWorks — the content studio behind SEO articles, YouTube scripts and social media packs for small businesses.
 
 ## Tags (itch.io allows up to 10)
 
@@ -66,3 +66,4 @@ email-marketing, lead-magnet, ebook, creators, coaching, newsletter, content-cre
 3. New project → paste title, tagline and description above; set tags and price ($9 minimum, pay-what-you-want OFF).
 4. Upload the two files from `source/` (export each to PDF first if preferred — Markdown originals are included either way).
 5. Publish. Then run a test checkout (buy the product yourself or have a colleague do it) before announcing it — the lane is not proven buyable until a test checkout succeeds.
+
