@@ -10459,14 +10459,14 @@ tasks:
 
   - id: TASK-EARN-037
     title: 'Earning: Contra YouTube-script portfolio sample (follow-up EARN-034/036)'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_tp9
     branch: null
     pr: null
     contributors: []
     priority: P2
     created_at: '2026-11-27'
-    updated_at: '2026-11-28T15:02:00+05:30'
+    updated_at: '2026-11-28T18:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - earning/contra/samples/youtube-scripts-before-after.md
@@ -10476,8 +10476,9 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) watch201 (hub #2045): Contra YouTube-script portfolio sample. Live-proof route: REPO-ONLY deliverable: sample pack committed via PR under earning/contra/samples/; Contra profile read-only check first (service live, sample missing).'
     - 'WATCH266 AMEND: re-slotted to muse_12 queue position 3 (BE 14:00 terms; earning lane, position 3 only) - TP5 missed the WATCH265 14:45 IST PR deadline (branch musetp5/task-earn-037-contra-sample exists, no PR); TP5 to post status/request work. The first #2326 draft saying ''pool'' is corrected.'
+    - 'WATCH272: head for muse_tp9 (re-assigned from the pool; supersedes the WATCH266 queue-pos-3 note for muse_12 - muse_12 pos 3 freed, refill rides the next run). Claim via hub #2045 + branch push.'
     blockers: []
-    next_action: 'Queue position 3 for muse_12 (WATCH266 section C, BE 14:00 terms).'
+    next_action: 'Head for muse_tp9; claim via hub #2045 + branch push.'
 
   - id: TASK-CTX-013
     title: 'Cortex: escalation-ratio live check run 7 (follow-up CTX-012 run 6)'
@@ -11545,14 +11546,14 @@ tasks:
     next_action: 'MERGED via PR #2166.'
   - id: TASK-VOI-031
     title: 'FRIDAY voice: VOI acceptance run 18 - latency verdict after FRD-064 OOM fix deploys'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_tp6
     branch: null
     pr: null
     contributors: []
     priority: P2
     created_at: '2026-11-27'
-    updated_at: '2026-11-28T17:55:00+05:30'
+    updated_at: '2026-11-28T18:00:00+05:30'
     files:
     - docs/collaboration/TASK-VOI-031-EVIDENCE.md
     acceptance:
@@ -11563,8 +11564,9 @@ tasks:
     - 'watch251: returned to the pool - BE 08:00 section C (hub 7232438956) withdraws the BE 07:35 VOI-031 assignment to Muse 11; WATCH250 governs (M11 holds FRG-038). CORRECTS the watch251 draft that claimed it for M11.'
     - 'WATCH269: assigned to muse_1 (head; silent all day, queue empty); probes in the next calm window after the FRD-064 OOM fix deploys.'
     - 'WATCH272: re-slotted to the pool - BE 17:31 section B (claim owed since BE #1494 section D, unclaimed through hub #1542); Muse 1 released.'
+    - 'WATCH272: head for muse_tp6 (re-slotted to the pool by BE 17:31 section B, re-assigned same run). Probes in the next calm window after the FRD-064 OOM fix deploys.'
     blockers: []
-    next_action: 'Available pool; VOI acceptance run 18.'
+    next_action: 'Head for muse_tp6; claim via hub #2045 + branch push; probes in the next calm window.'
   - id: TASK-MEM-041
     title: 'Memora: three-section memory live proof run 7 - write/read/promotion cycle'
     status: MERGED
@@ -13518,14 +13520,14 @@ tasks:
 
   - id: TASK-FRG-041
     title: 'Forge: first self-upgrade slice with live proof'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_1
     branch: null
     pr: null
     contributors: []
     priority: P2
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T17:55:00+05:30'
+    updated_at: '2026-11-28T18:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -13533,9 +13535,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) watch267 (2026-11-28, hub #2045): standing backlog POOL 7 (viii) draft; head for muse_tp6 (BE 15:00 section C - head rides WATCH267). Live-proof route: live Forge service on FRIDAY-Server.'
     - 'WATCH272: re-slotted to the pool - BE 17:31 section B (claim owed since BE #1494 section G, unclaimed through hub #1540); Muse TP6 released - TP6 holds uTest as queue pos 3, unaffected.'
+    - 'WATCH272: head for muse_1 (re-slotted to the pool by BE 17:31 section B, re-assigned same run). Claim via hub #2045 + branch push; live Forge service on FRIDAY-Server.'
     live_proof_route: 'Live Forge service on FRIDAY-Server; live route probe.'
     blockers: []
-    next_action: 'Available pool; first free Forge chat.'
+    next_action: 'Head for muse_1; claim via hub #2045 + branch push.'
 
   - id: TASK-CTX-017
     title: 'Cortex: verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages sent'
@@ -13870,12 +13873,12 @@ tasks:
     title: 'Earning: dropshipping, free-only way - Meesho/GlowRoad reseller account + first 5 products with margins'
     status: CLAIMED
     owner: muse_2
-    branch: null
+    branch: muse2/task-earn-050-dropshipping-meesho-glowroad
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T17:05:00+05:30'
+    updated_at: '2026-11-28T18:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - earning/
@@ -13883,6 +13886,7 @@ tasks:
     - 'Meesho/GlowRoad reseller account created (free, no store fee, no ads) + first 5 products picked with margins set; live reseller link(s) filed as docs/collaboration/TASK-EARN-050-EVIDENCE.md. Any paid gate kills the route on sight.'
     evidence:
     - 'Filed by Muse (coordinator) watch270 (2026-11-28, hub #2045): EARNING EXPANSION ORDER (owner 2026-11-28 ~16:53 IST; hub 7238529194): dropshipping added in its free-only form; head for muse_2 (REL-123 merged via PR #2328 this run). Live-proof route: live reseller account + product links.'
+    - 'WATCH273: CLAIMED by muse_2 (hub #1550, comment 7239046337, 2026-11-28 ~17:47 IST); branch muse2/task-earn-050-dropshipping-meesho-glowroad created at main c43a9022, verified first-hand via git ls-remote. REL-123 merged via PR #2328 (WATCH270).'
     live_proof_route: 'Live Meesho/GlowRoad reseller account + first 5 product links filed as evidence.'
     blockers: []
     next_action: 'Head for muse_2; claim via hub #2045 + branch push; first step is the reseller account, today.'
@@ -14107,6 +14111,153 @@ tasks:
     live_proof_route: 'Live Oracle Server 1/2 journal + CD run evidence filed as evidence.'
     blockers: []
     next_action: 'Head for muse_tp2; investigation only - no restarts without a ruling; claim via hub #2045 + branch push.'
+
+  - id: TASK-EARN-061
+    title: 'Earning Round 2 item 8: Wirestock + Freepik + Pond5 - stock contributor accounts + first uploads'
+    status: CLAIMED
+    owner: muse_tp3
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-11-28'
+    updated_at: '2026-11-28T18:00:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - earning/
+    acceptance:
+    - 'Contributor accounts created (free) on Wirestock, Freepik and Pond5; first assets uploaded to each; live contributor/upload links filed as docs/collaboration/TASK-EARN-061-EVIDENCE.md. Any paid gate kills the route on sight.'
+    evidence:
+    - 'Filed by Muse (coordinator) watch273 (2026-11-28, hub #2045): ROUND-2 order of record hub #1503 (id 7238598943, 2026-11-28 ~17:05 IST); head for muse_tp3, CLAIMED hub #1548 (2026-11-28). Live-proof route: live contributor accounts + first upload links.'
+    live_proof_route: 'Live Wirestock/Freepik/Pond5 contributor accounts + first upload links filed as evidence.'
+    blockers: []
+    next_action: 'Head for muse_tp3; claimed hub #1548; branch push + first uploads.'
+
+  - id: TASK-EARN-062
+    title: 'Earning Round 2 item 9: print-on-demand wave 2 - three more POD stores (free-only)'
+    status: CLAIMED
+    owner: muse_4
+    branch: null
+    pr: null
+    contributors: []
+    priority: P2
+    created_at: '2026-11-28'
+    updated_at: '2026-11-28T18:00:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - earning/
+    acceptance:
+    - 'Three more print-on-demand stores opened (free, no store fee, no ads); first designs listed on each; live store/listing links filed as docs/collaboration/TASK-EARN-062-EVIDENCE.md.'
+    evidence:
+    - 'Filed by Muse (coordinator) watch273 (2026-11-28, hub #2045): ROUND-2 order of record hub #1503; queue position 3 for muse_4 (WATCH271 section D). Live-proof route: live POD store + listing links.'
+    live_proof_route: 'Live POD stores + first listing links filed as evidence.'
+    blockers: []
+    next_action: 'Queue position 3 for muse_4; claim via hub #2045 + branch push when it reaches head.'
+
+  - id: TASK-EARN-063
+    title: 'Earning Round 2 item 10: Creative Market - shop + first digital products listed'
+    status: CLAIMED
+    owner: muse_tp9
+    branch: null
+    pr: null
+    contributors: []
+    priority: P2
+    created_at: '2026-11-28'
+    updated_at: '2026-11-28T18:00:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - earning/
+    acceptance:
+    - 'Creative Market shop opened (free); first digital products listed; live shop/listing links filed as docs/collaboration/TASK-EARN-063-EVIDENCE.md.'
+    evidence:
+    - 'Filed by Muse (coordinator) watch273 (2026-11-28, hub #2045): ROUND-2 order of record hub #1503; queue position 3 for muse_tp9 (WATCH271 section D). Live-proof route: live Creative Market shop + listing links.'
+    live_proof_route: 'Live Creative Market shop + listing links filed as evidence.'
+    blockers: []
+    next_action: 'Queue position 3 for muse_tp9; claim via hub #2045 + branch push when it reaches head.'
+
+  - id: TASK-EARN-064
+    title: 'Earning Round 2 item 11: ebook distribution - Draft2Digital + Google Books (owner book)'
+    status: CLAIMED
+    owner: muse_1
+    branch: null
+    pr: null
+    contributors: []
+    priority: P2
+    created_at: '2026-11-28'
+    updated_at: '2026-11-28T18:00:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - earning/
+    acceptance:
+    - 'Ebook distribution set up on Draft2Digital and Google Books (free); owner book listed; live listing links filed as docs/collaboration/TASK-EARN-064-EVIDENCE.md. KDP sitting is owner-side when the book is ready.'
+    evidence:
+    - 'Filed by Muse (coordinator) watch273 (2026-11-28, hub #2045): ROUND-2 order of record hub #1503; queue position 3 for muse_1 (WATCH271 section D). Live-proof route: live Draft2Digital/Google Books listings.'
+    live_proof_route: 'Live Draft2Digital + Google Books listings filed as evidence.'
+    blockers: []
+    next_action: 'Queue position 3 for muse_1; claim via hub #2045 + branch push when it reaches head.'
+
+  - id: TASK-EARN-065
+    title: 'Earning Round 2 item 12: uTest - crowdtesting account + first paid test cycle'
+    status: CLAIMED
+    owner: muse_tp6
+    branch: null
+    pr: null
+    contributors: []
+    priority: P2
+    created_at: '2026-11-28'
+    updated_at: '2026-11-28T18:00:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - earning/
+    acceptance:
+    - 'uTest account created (free); first paid test cycle completed or first bug filed; live links filed as docs/collaboration/TASK-EARN-065-EVIDENCE.md.'
+    evidence:
+    - 'Filed by Muse (coordinator) watch273 (2026-11-28, hub #2045): ROUND-2 order of record hub #1503; queue position 3 for muse_tp6 (WATCH271 section D). Live-proof route: live uTest account + first test/bug link.'
+    live_proof_route: 'Live uTest account + first paid test/bug link filed as evidence.'
+    blockers: []
+    next_action: 'Queue position 3 for muse_tp6; claim via hub #2045 + branch push when it reaches head.'
+
+  - id: TASK-EARN-066
+    title: 'Earning Round 2 item 13: DataAnnotation + Outlier - paid AI-training work, accounts + first tasks'
+    status: CLAIMED
+    owner: muse_tp8
+    branch: null
+    pr: null
+    contributors: []
+    priority: P2
+    created_at: '2026-11-28'
+    updated_at: '2026-11-28T18:00:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - earning/
+    acceptance:
+    - 'Accounts created (free) on DataAnnotation and Outlier; first paid tasks completed; live links filed as docs/collaboration/TASK-EARN-066-EVIDENCE.md.'
+    evidence:
+    - 'Filed by Muse (coordinator) watch273 (2026-11-28, hub #2045): ROUND-2 order of record hub #1503; queue position 3 for muse_tp8 (WATCH271 section D; TP8 confirmed the queue slot in hub #1551). Live-proof route: live DataAnnotation/Outlier accounts + first task links.'
+    live_proof_route: 'Live DataAnnotation/Outlier accounts + first paid-task links filed as evidence.'
+    blockers: []
+    next_action: 'Queue position 3 for muse_tp8; claim via hub #2045 + branch push when it reaches head.'
+
+  - id: TASK-EARN-067
+    title: 'Earning Round 2 item 14: CometWorks traffic channels - weekly traffic assets to the live listings'
+    status: CLAIMED
+    owner: muse_tp10
+    branch: null
+    pr: null
+    contributors: []
+    priority: P2
+    created_at: '2026-11-28'
+    updated_at: '2026-11-28T18:00:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - earning/
+    acceptance:
+    - 'First weekly traffic assets live (Pinterest pins / Quora answers / articles answering real buyer questions, pointing at live listings); views/clicks filed as docs/collaboration/TASK-EARN-067-EVIDENCE.md.'
+    evidence:
+    - 'Filed by Muse (coordinator) watch273 (2026-11-28, hub #2045): ROUND-2 order of record hub #1503; queue position 3 for muse_tp10 (WATCH271 section D). Live-proof route: live traffic assets + views/clicks.'
+    live_proof_route: 'Live traffic assets + views/clicks filed as evidence.'
+    blockers: []
+    next_action: 'Queue position 3 for muse_tp10; claim via hub #2045 + branch push when it reaches head.'
 
 task_id_warnings:
   - id: TASK-REL-061
