@@ -618,7 +618,21 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
         current_request_messages = [*recalled_messages, Message(role=Role.USER, content=goal)]
         history_slots = max(0, context_limit - len(current_request_messages))
         if history_slots:
-            messages.extend(self.memory.get_messages()[-history_slots:])
+            _history = self.memory.get_messages()[-history_slots:]
+            # TASK-FRD-069: the stored conversation holds tool turns as
+            # USER -> ASSISTANT(tool_calls) -> TOOL(result) -> ASSISTANT.
+            # A raw count slice can open the window mid-turn — on an
+            # assistant tool-call turn or a tool-result turn — orphaning
+            # the call/response pair. Gemini then rejects the whole
+            # request with 400 INVALID_ARGUMENT (live 2026-11-28 R2:
+            # first generate() of the turn failed; the same class also
+            # produced the 2026-11-26/27 "function response turn"
+            # 400s). Drop leading non-user messages so the window
+            # opens on a user turn (or is empty); a partial turn is
+            # worse than no turn.
+            while _history and _history[0].role != Role.USER:
+                _history.pop(0)
+            messages.extend(_history)
         messages.extend(current_request_messages)
         tool_results: list[ToolResult] = []
         tool_calls: list[ToolCall] = []
@@ -794,15 +808,33 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                         )
                     ):
                         phantom_redirects += 1
-                        messages.append(Message(role=Role.ASSISTANT, content=response.content))
+                        # TASK-FRD-069: the redirect must be a USER turn.
+                        # Appending the model's phantom output as an
+                        # ASSISTANT turn (plus a SYSTEM note, which the
+                        # Gemini provider folds into system_instruction
+                        # and never emits as a turn) leaves the next
+                        # model turn — a tool call — following a model
+                        # turn, which Gemini rejects with 400
+                        # INVALID_ARGUMENT ("function call turn comes
+                        # immediately after a user turn or after a
+                        # function response turn"). Quoting the phantom
+                        # output inside a user turn shows the model its
+                        # own words and keeps the alternation valid
+                        # whatever it does next.
                         messages.append(
                             Message(
-                                role=Role.SYSTEM,
+                                role=Role.USER,
                                 content=(
-                                    "That XML protocol does not exist and dispatched nothing. "
-                                    "You have a real fleet_dispatch tool (agent, task) registered "
-                                    "this turn — call it now, or answer the user in plain text. "
-                                    "Never emit task-assignment markup as text."
+                                    "Your previous turn emitted invented "
+                                    "task-assignment markup instead of "
+                                    "calling a tool:\n"
+                                    f"{response.content}\n"
+                                    "That XML protocol does not exist and "
+                                    "dispatched nothing. You have a real "
+                                    "fleet_dispatch tool (agent, task) "
+                                    "registered this turn — call it now, or "
+                                    "answer the user in plain text. Never "
+                                    "emit task-assignment markup as text."
                                 ),
                             )
                         )
