@@ -21,7 +21,9 @@
 - **Stall + repair:** 0 commits in the ~40 min after claim (branch tip still
   `12c2006d` at the 23:53 IST hourly self-check; no PR). Repaired this run: sample
   pack drafted + fact-checked, evidence filed, checkpoint PR opened (see below).
-- **Work PR:** TBD — added here after opening; number in the hub record.
+- **Work PR:** #2396 — open, head 623401d9 = branch tip; mergeable None (computing)
+  at open. CI at filing: 18 runs, 2 success + 12 skipped, 5 in_progress — green NOT
+  claimed; CI status rides the hub record / WATCH285.
 
 ## Scope (acceptance, board)
 
