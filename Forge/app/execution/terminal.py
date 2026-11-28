@@ -352,6 +352,34 @@ class TerminalTool:
                 stderr_bytes = b""
                 exit_code = -9
                 stderr_text = f"Command timed out after {timeout_seconds} seconds"
+            except asyncio.CancelledError as cancel_exc:
+                # TASK-FRG-040: an outer deadline (the battery's
+                # per-checker timeout) cancels communicate(). The
+                # TimeoutError branch above never runs on that path, so
+                # without this cleanup the child tree is orphaned and
+                # keeps running -- the FRG-039 wedge shape (hung ruff
+                # subprocess, defunct sh). Kill and reap the child's own
+                # process group exactly as the timeout branch does, then
+                # re-raise so the caller's deadline still lands.
+                killed = kill_process_tree(process.pid, timeout_sec=5.0)
+                if not killed:
+                    try:
+                        process.kill()
+                    except Exception:
+                        pass
+                try:
+                    await asyncio.wait_for(
+                        asyncio.shield(process.wait()), timeout=5.0
+                    )
+                except Exception:
+                    pass
+                transport = getattr(process, "_transport", None)
+                if transport is not None:
+                    try:
+                        transport.close()
+                    except Exception:
+                        pass
+                raise cancel_exc
             finally:
                 self._active_processes.discard(process)
 

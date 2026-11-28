@@ -54,6 +54,40 @@ _EXECUTING_CHECKERS = frozenset(
 )
 
 
+# TASK-FRG-040: per-checker deadlines. The battery used to await every
+# checker with no bound, so one hung checker (a wedged subprocess wait, a
+# provider call that never returns) hung the whole battery silently: no
+# report, no manifest, and the single-worker service stopped answering
+# /health (FRG-036 Leg B runs 1-3, FRG-039 ckpt 2: ruff subprocess at
+# 0.0% CPU for 14 min, battery emitted no checker results). A deadline
+# turns that silence into a named failed evidence and lets the battery
+# finish, so the verdict always has a reason and the manifest always
+# lands. Budgets are generous by design -- they exist to bound a hang,
+# not to hurry a slow-but-working check -- and each is overridable by
+# environment for projects whose honest runtime exceeds the default.
+def _env_timeout_seconds(name: str, default: float) -> float:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return default
+    return value if value > 0 else default
+
+
+def _checker_timeout_seconds(checker: Any) -> float:
+    if type(checker).__name__ in _EXECUTING_CHECKERS:
+        return _env_timeout_seconds(
+            "FORGE_EXECUTING_CHECKER_TIMEOUT_SECONDS", 1800.0
+        )
+    return _env_timeout_seconds("FORGE_CHECKER_TIMEOUT_SECONDS", 300.0)
+
+
+def _review_timeout_seconds() -> float:
+    return _env_timeout_seconds("FORGE_REVIEW_TIMEOUT_SECONDS", 600.0)
+
+
 class VerificationEngine:
     """Coordinates objective verification batteries across task workspaces."""
 
@@ -141,12 +175,42 @@ class VerificationEngine:
         results: list[VerificationEvidence | None] = [None] * len(self.checkers)
 
         async def run_one(index: int, checker: Any) -> None:
+            budget = _checker_timeout_seconds(checker)
             try:
-                ev = await checker.run_check(task_id=task_id, engine=self.engine)
+                # TASK-FRG-040: bound every checker. Without this, one hung
+                # checker hangs the battery (and the single-worker service
+                # with it) and no report or manifest is ever produced.
+                ev = await asyncio.wait_for(
+                    checker.run_check(task_id=task_id, engine=self.engine),
+                    timeout=budget,
+                )
                 results[index] = ev
                 status_str = "PASS" if ev.passed else f"FAIL (exit={ev.exit_code})"
                 logger.info(
                     f"Check [{checker.category.value}] '{checker.name}': {status_str}"
+                )
+            except (asyncio.TimeoutError, TimeoutError):
+                logger.error(
+                    f"Checker '{checker.name}' timed out after {budget:g} "
+                    "seconds; recording a named failure and continuing "
+                    "the battery"
+                )
+                results[index] = VerificationEvidence(
+                    check_name=checker.name,
+                    category=checker.category,
+                    exit_code=1,
+                    passed=False,
+                    duration_ms=round(budget * 1000.0, 2),
+                    stderr=(
+                        f"Checker '{checker.name}' timed out after "
+                        f"{budget:g} seconds and was cancelled; the "
+                        "battery continued so the remaining checks, the "
+                        "report and the manifest still land. Raise "
+                        "FORGE_CHECKER_TIMEOUT_SECONDS (or "
+                        "FORGE_EXECUTING_CHECKER_TIMEOUT_SECONDS for "
+                        "executing checkers) if this budget is wrong "
+                        "for the project."
+                    ),
                 )
             except Exception as e:
                 logger.error(
@@ -232,12 +296,40 @@ class VerificationEngine:
             and self.review_reviewer_model
         ):
             review_fn = self._provider_review_fn()
-        report = await run_review_passes(
-            Path(project_dir),
-            author_model=self.review_author_model,
-            reviewer_model=self.review_reviewer_model,
-            review_fn=review_fn,
-        )
+        try:
+            # TASK-FRG-040: the review stage awaits a provider call; bound
+            # it like every checker so a hung provider cannot wedge the
+            # battery. A timeout fails closed, exactly like an
+            # UNAVAILABLE configured gate.
+            report = await asyncio.wait_for(
+                run_review_passes(
+                    Path(project_dir),
+                    author_model=self.review_author_model,
+                    reviewer_model=self.review_reviewer_model,
+                    review_fn=review_fn,
+                ),
+                timeout=_review_timeout_seconds(),
+            )
+        except (asyncio.TimeoutError, TimeoutError):
+            budget = _review_timeout_seconds()
+            logger.error(
+                f"Independent review timed out after {budget:g} seconds "
+                f"for task {task_id}; failing closed"
+            )
+            return VerificationEvidence(
+                check_name="Independent Review Passes",
+                category=CheckCategory.SECURITY,
+                command="run_review_passes(settled workspace)",
+                exit_code=1,
+                passed=False,
+                duration_ms=round(budget * 1000.0, 2),
+                stderr=(
+                    f"Independent review timed out after {budget:g} "
+                    "seconds and was cancelled; failing closed. Raise "
+                    "FORGE_REVIEW_TIMEOUT_SECONDS if this budget is "
+                    "wrong for the deployment."
+                ),
+            )
         try:
             self.wm.save_artifact(
                 task_id,
