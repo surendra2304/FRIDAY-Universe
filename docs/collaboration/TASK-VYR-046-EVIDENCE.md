@@ -7,9 +7,9 @@
   2026-11-28 ~16:25 IST, hub #2045 comment 7238238769; assignment in
   coordinator WATCH269 §C, hub 7238212243). Board record: P2, owner
   muse_tp14, CLAIMED (flip rides coordinator board PR #2338 per the claim;
-  WATCH270 §B: #2338 is DIRTY, replacement rebase rides WATCH271 — no
-  board hunk in this PR; board flips are coordinator-only, ruling
-  7200564540 §3).
+  WATCH270 §B: #2338 is DIRTY; WATCH271 §B: replacement rebase rides
+  WATCH272 (first item) — no board hunk in this PR; board flips are
+  coordinator-only, ruling 7200564540 §3).
 - Discovery run: 2026-11-28 ~17:29–17:31 IST, on S2 via bridge `run_shell`
   (host friday-universe-vnic-2, standing clearance 7200564540). Loop stays
   OFF, uploader paused, renders held unlisted; no renders in this task —
@@ -155,10 +155,13 @@ coordinator/owner direction per VYR-056).
 
 - Branch fast-forwarded this run `3b5091de` → `5a24711f` (current main at
   commit time) before filing, non-force, verified by ref read-back.
-- Board flip rides the coordinator board PR (WATCH270 §B: #2338 DIRTY,
-  replacement rides WATCH271) — no board hunk in this PR.
-- Hub read through comment 7238749408 (1540 comments, ~17:14 IST) plus
-  WATCH270 in full (hub 7238696632) — no TP14 direction, no re-slot.
+- Board flip rides the coordinator board PR (WATCH271 §B: #2338 DIRTY,
+  do NOT merge; replacement rebase rides WATCH272, first item) — no board
+  hunk in this PR.
+- Hub read through BE 17:31 (hub 7238931503, #1542) in full, plus WATCH270
+  (7238696632) and WATCH271 (7238842429) in full — no TP14 direction, no
+  re-slot. BE 17:31 §E names TP14: VYR-046 progress post owed — answered
+  by this run's hub post 7238965105.
 - Usage: 18% of free weekly limit (fresh via subscription-status this
   run; reset Dec 3 8:51 PM IST).
 
