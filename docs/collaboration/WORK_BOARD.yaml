@@ -15201,14 +15201,14 @@ tasks:
 
   - id: TASK-REL-147
     title: 'Integration: one united end-to-end task - a real request flowing FRIDAY to Inference to Memora/IntelX and back, timed, with evidence at each hop'
-    status: CLAIMED
-    owner: muse_tp12
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T03:52:00+05:30'
+    updated_at: '2026-11-29T04:01:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-REL-147-EVIDENCE.md
@@ -15218,9 +15218,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH286 (2026-11-29, hub #2045): standing backlog POOL 7 (xi). Live-proof route: live fleet end-to-end request with per-hop evidence.'
     - 'WATCH289b: BE #1980 section C assigns REL-147 to muse_tp12 (queue pos 2 promoted on OPS-005 completion, PR #2418 open).'
+    - 'Filed by Muse TP12 (2026-11-29, hub #2045): united end-to-end run — FRIDAY entry received, Memora recall ran, FRIDAY local Gemini tool loop 400 INVALID_ARGUMENT blocks the round trip; Inference /v1/ask PASS, Memora write 201 + read-back 200, IntelX job 202. Evidence docs/collaboration/TASK-REL-147-EVIDENCE.md.'
     live_proof_route: 'Live fleet end-to-end request; per-hop timing + evidence.'
-    blockers: []
-    next_action: 'Head for muse_tp12 (BE 02:48 section C, first-in-time); claim via hub #2045 + branch push.'
+    blockers: ['FRIDAY local Gemini tool loop returns 400 INVALID_ARGUMENT (function-call turn ordering); united round trip cannot complete until fixed (see evidence).']
+    next_action: 'Coordinator: file a fix task for the FRIDAY Gemini function-call turn-ordering 400; REL-147 re-claimable once the local Gemini loop generates.'
 
   - id: TASK-STR-122
     title: 'Stratex: live fill-ledger verification run 18 (sequel of STR-121 run + STR-120 forward-window filing)'
