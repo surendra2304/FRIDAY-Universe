@@ -48,8 +48,23 @@ Filled from this PR's own CI runs below (run 1: full backstop on the
 `shared` workflow change; run 2: evidence-only push proving
 testmon-scoped selection + per-job durations on the faster path).
 
-- Run 1: pending at filing.
-- Run 2: pending at filing.
+- Run 1 (head `d7762c5a`, FRIDAY Universe CI/CD run 46168907771,
+  `pull_request`, 2026-11-28 ~17:09 UTC): SUCCESS. `shared=true`
+  (workflow file changed), so every per-agent job ran — the full
+  backstop. Root job: cache restored from
+  `testmon-main-d301301c…`, engine suites `221 deselected in 5.54s`,
+  `Job duration: 48s`. Per-agent jobs: cache miss on the new keys
+  (main was never seeded under the old scheme — defect (2) above),
+  full suites ran (test-friday `443 passed, 3 deselected in 22.72s`,
+  `Job duration: 109s`), and each saved its data under the new
+  sha-keyed entry (e.g. `testmon-friday-Linux-refs/pull/2388/merge-5cbf717c…`).
+  Job wall times: detect 19s, test 59s, test-friday 118s,
+  test-memora 99s, test-stratex 89s, test-vyralx 76s, test-intelx
+  76s, test-futuris 65s, test-cortex 55s, test-forge 51s,
+  test-sentinel 48s, test-inference 36s; voice-regressions and
+  docker skipped by design.
+- Run 2: pending at this push (evidence-only change; per-agent jobs
+  should restore run 1's caches and deselect).
 
 ## States
 
