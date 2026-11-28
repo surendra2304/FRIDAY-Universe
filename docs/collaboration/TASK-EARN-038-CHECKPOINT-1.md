@@ -8,7 +8,7 @@
 
 ## 0. Stall owned plainly
 
-Claimed 15:00 IST; checkpoint 1 due ~17:00 IST. This checkpoint files ~17:50 IST — **~50 minutes past the 2h bar, with the branch untouched until this run** (zero commits, still @ `0638fba0`, verified 15:34 / 16:34 / 17:34). No work product existed before this run. The delay is recorded, not hidden: the 15:34 and 16:34 self-checks verified state only and did no task work. Burn Enforcer 17:31 §E named TP8 — "EARN-038 progress … POST OWED BY NEXT RUN" — and this filing is that post. The checkpoint below is the repair: real work product, committed, measured.
+Claimed 15:00 IST; checkpoint 1 due ~17:00 IST. This checkpoint files ~17:42 IST — **~42 minutes past the 2h bar, with the branch untouched until this run** (zero commits, still @ `0638fba0`, verified 15:34 / 16:34 / 17:34). No work product existed before this run. The delay is recorded, not hidden: the 15:34 and 16:34 self-checks verified state only and did no task work. Burn Enforcer 17:31 §E named TP8 — "EARN-038 progress … POST OWED BY NEXT RUN" — and this filing is that post. The checkpoint below is the repair: real work product, committed, measured.
 
 ## 1. Live-profile verification first (brief requirement)
 
