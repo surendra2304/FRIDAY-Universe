@@ -194,11 +194,13 @@ jobs:
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.friday == 'true'
     env:
-      # TASK-REL-111: pytest-testmon selection. On pull_request events the
-      # test invocations run with --testmon (affected-tests-only); on every
-      # other event (push = merge to main, schedule = nightly, dispatch)
-      # the flag is empty and the full suite runs.
-      TESTMON: ${{ github.event_name == 'pull_request' && '--testmon' || '' }}
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -223,9 +225,18 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: FRIDAY/.testmondata
-          key: testmon-friday-${{ runner.os }}-${{ github.ref }}
+          key: testmon-friday-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
+            testmon-friday-${{ runner.os }}-${{ github.ref }}-
             testmon-friday-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f FRIDAY/.testmondata
 
       # TASK-REL-088: FRIDAY tier-1 tests. Own venv from
       # TASK-INF-032: tests/test_llm_escalation.py rides in this
@@ -355,11 +366,13 @@ jobs:
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.memora == 'true'
     env:
-      # TASK-REL-111: pytest-testmon selection. On pull_request events the
-      # test invocations run with --testmon (affected-tests-only); on every
-      # other event (push = merge to main, schedule = nightly, dispatch)
-      # the flag is empty and the full suite runs.
-      TESTMON: ${{ github.event_name == 'pull_request' && '--testmon' || '' }}
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -384,9 +397,18 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: Memora/.testmondata
-          key: testmon-memora-${{ runner.os }}-${{ github.ref }}
+          key: testmon-memora-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
+            testmon-memora-${{ runner.os }}-${{ github.ref }}-
             testmon-memora-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f Memora/.testmondata
 
       - name: Run Memora vector tenant and transaction regressions
         working-directory: Memora
@@ -426,6 +448,12 @@ jobs:
           # test_task_receipt_truthfulness.py or
           # test_memory_write_share_authorization.py (verified locally:
           # 2 failures in-process, 6/6 green standalone).
+          # TASK-REL-138: this invocation runs WITHOUT --testmon. It
+          # shares Memora/.testmondata with the invocation above; that
+          # run refreshes the recorded file hashes, so a second
+          # testmon invocation could deselect tests whose shared
+          # dependencies changed in the PR (the hazard REL-123 avoided
+          # in the root job). Full run here is the safe direction.
           # TASK-REL-086: same failure-summary wrapper as above.
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
@@ -433,7 +461,7 @@ jobs:
             --step "Run Memora vector tenant and transaction regressions" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-memora" \
-            -- .venv-vector-ci/bin/python -m pytest -q $TESTMON \
+            -- .venv-vector-ci/bin/python -m pytest -q \
             tests/test_viking_context_durability.py
 
       # TASK-REL-080: Cortex tier-1 tests (CTX-003 G5 re-run). The test job
@@ -464,13 +492,16 @@ jobs:
           .venv-memora-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
+          # TASK-REL-138: no --testmon here either — same shared
+          # Memora/.testmondata hazard as the viking invocation above;
+          # only the first Memora invocation selects.
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-memora" \
             --step "Run Memora tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-memora" \
-            -- .venv-memora-ci/bin/python -m pytest -q $TESTMON \
+            -- .venv-memora-ci/bin/python -m pytest -q \
             tests/test_tier1_resilience_contracts.py \
             tests/test_mem030_obsidian_vault.py \
             tests/test_mem031_memora_verify_wave3.py \
@@ -518,11 +549,13 @@ jobs:
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.cortex == 'true'
     env:
-      # TASK-REL-111: pytest-testmon selection. On pull_request events the
-      # test invocations run with --testmon (affected-tests-only); on every
-      # other event (push = merge to main, schedule = nightly, dispatch)
-      # the flag is empty and the full suite runs.
-      TESTMON: ${{ github.event_name == 'pull_request' && '--testmon' || '' }}
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -547,9 +580,18 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: Cortex/.testmondata
-          key: testmon-cortex-${{ runner.os }}-${{ github.ref }}
+          key: testmon-cortex-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
+            testmon-cortex-${{ runner.os }}-${{ github.ref }}-
             testmon-cortex-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f Cortex/.testmondata
 
       # TASK-REL-080: Cortex tier-1 tests (CTX-003 G5 re-run). The test job
       # ran repo-root suites only, so Cortex tests never ran in CI. The two
@@ -642,11 +684,13 @@ jobs:
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.stratex == 'true'
     env:
-      # TASK-REL-111: pytest-testmon selection. On pull_request events the
-      # test invocations run with --testmon (affected-tests-only); on every
-      # other event (push = merge to main, schedule = nightly, dispatch)
-      # the flag is empty and the full suite runs.
-      TESTMON: ${{ github.event_name == 'pull_request' && '--testmon' || '' }}
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -671,9 +715,18 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: Stratex/.testmondata
-          key: testmon-stratex-${{ runner.os }}-${{ github.ref }}
+          key: testmon-stratex-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
+            testmon-stratex-${{ runner.os }}-${{ github.ref }}-
             testmon-stratex-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f Stratex/.testmondata
 
       # TASK-REL-088: Stratex tier-1 tests. Own venv from
       # Stratex/requirements.txt + pytest + pytest-asyncio. One deselect is
@@ -763,11 +816,13 @@ jobs:
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.forge == 'true'
     env:
-      # TASK-REL-111: pytest-testmon selection. On pull_request events the
-      # test invocations run with --testmon (affected-tests-only); on every
-      # other event (push = merge to main, schedule = nightly, dispatch)
-      # the flag is empty and the full suite runs.
-      TESTMON: ${{ github.event_name == 'pull_request' && '--testmon' || '' }}
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -792,9 +847,18 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: Forge/.testmondata
-          key: testmon-forge-${{ runner.os }}-${{ github.ref }}
+          key: testmon-forge-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
+            testmon-forge-${{ runner.os }}-${{ github.ref }}-
             testmon-forge-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f Forge/.testmondata
 
       # TASK-REL-088: Forge tier-1 tests. Own venv from
       # Forge/requirements.txt + pytest + pytest-asyncio + respx (one test
@@ -870,11 +934,13 @@ jobs:
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.inference == 'true'
     env:
-      # TASK-REL-111: pytest-testmon selection. On pull_request events the
-      # test invocations run with --testmon (affected-tests-only); on every
-      # other event (push = merge to main, schedule = nightly, dispatch)
-      # the flag is empty and the full suite runs.
-      TESTMON: ${{ github.event_name == 'pull_request' && '--testmon' || '' }}
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -899,9 +965,18 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: Inference/.testmondata
-          key: testmon-inference-${{ runner.os }}-${{ github.ref }}
+          key: testmon-inference-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
+            testmon-inference-${{ runner.os }}-${{ github.ref }}-
             testmon-inference-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f Inference/.testmondata
 
       # TASK-REL-088: Inference tier-1 set (no tier-1-named suite exists,
       # so tier-1 = the health-contract + importability core files).
@@ -967,11 +1042,13 @@ jobs:
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.sentinel == 'true'
     env:
-      # TASK-REL-111: pytest-testmon selection. On pull_request events the
-      # test invocations run with --testmon (affected-tests-only); on every
-      # other event (push = merge to main, schedule = nightly, dispatch)
-      # the flag is empty and the full suite runs.
-      TESTMON: ${{ github.event_name == 'pull_request' && '--testmon' || '' }}
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -996,9 +1073,18 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: Sentinel/.testmondata
-          key: testmon-sentinel-${{ runner.os }}-${{ github.ref }}
+          key: testmon-sentinel-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
+            testmon-sentinel-${{ runner.os }}-${{ github.ref }}-
             testmon-sentinel-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f Sentinel/.testmondata
 
       # TASK-REL-088: Sentinel tier-1 set (health-contract + durability +
       # foundation core files; no tier-1-named suite exists). Own venv
@@ -1078,11 +1164,13 @@ jobs:
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.intelx == 'true'
     env:
-      # TASK-REL-111: pytest-testmon selection. On pull_request events the
-      # test invocations run with --testmon (affected-tests-only); on every
-      # other event (push = merge to main, schedule = nightly, dispatch)
-      # the flag is empty and the full suite runs.
-      TESTMON: ${{ github.event_name == 'pull_request' && '--testmon' || '' }}
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -1107,9 +1195,18 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: IntelX/.testmondata
-          key: testmon-intelx-${{ runner.os }}-${{ github.ref }}
+          key: testmon-intelx-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
+            testmon-intelx-${{ runner.os }}-${{ github.ref }}-
             testmon-intelx-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f IntelX/.testmondata
 
       # TASK-REL-088: IntelX tier-1 set (health-contract core files; no
       # tier-1-named suite exists). Own venv from IntelX/requirements.txt
@@ -1178,11 +1275,13 @@ jobs:
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.futuris == 'true'
     env:
-      # TASK-REL-111: pytest-testmon selection. On pull_request events the
-      # test invocations run with --testmon (affected-tests-only); on every
-      # other event (push = merge to main, schedule = nightly, dispatch)
-      # the flag is empty and the full suite runs.
-      TESTMON: ${{ github.event_name == 'pull_request' && '--testmon' || '' }}
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -1207,9 +1306,18 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: Futuris/.testmondata
-          key: testmon-futuris-${{ runner.os }}-${{ github.ref }}
+          key: testmon-futuris-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
+            testmon-futuris-${{ runner.os }}-${{ github.ref }}-
             testmon-futuris-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f Futuris/.testmondata
 
       # TASK-REL-088: Futuris tier-1 set (health-contract core files; no
       # tier-1-named suite exists). Own venv from Futuris/requirements.txt
@@ -1283,11 +1391,13 @@ jobs:
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.vyralx == 'true'
     env:
-      # TASK-REL-111: pytest-testmon selection. On pull_request events the
-      # test invocations run with --testmon (affected-tests-only); on every
-      # other event (push = merge to main, schedule = nightly, dispatch)
-      # the flag is empty and the full suite runs.
-      TESTMON: ${{ github.event_name == 'pull_request' && '--testmon' || '' }}
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -1312,9 +1422,18 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: VyralX/.testmondata
-          key: testmon-vyralx-${{ runner.os }}-${{ github.ref }}
+          key: testmon-vyralx-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
+            testmon-vyralx-${{ runner.os }}-${{ github.ref }}-
             testmon-vyralx-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f VyralX/.testmondata
 
       # TASK-REL-088: VyralX tier-1 set (recovery + health-labelling core
       # files; no tier-1-named suite exists). VyralX has no
@@ -1511,8 +1630,10 @@ jobs:
     if: needs.detect-voice-changes.outputs.voice == 'true'
     timeout-minutes: 25
     env:
-      # TASK-REL-111: same PR-only testmon selection as the per-agent jobs.
-      TESTMON: ${{ github.event_name == 'pull_request' && '--testmon' || '' }}
+      # TASK-REL-111/138: same testmon selection as the per-agent jobs;
+      # the REL-138 reset step below forces the full suite (and a fresh
+      # cache save) on non-PR events.
+      TESTMON: '--testmon'
     defaults:
       run:
         working-directory: FRIDAY
@@ -1531,21 +1652,26 @@ jobs:
           python -m pip install -r requirements.txt pytest-testmon
           python -m pip install -e ".[dev]"
 
-      # TASK-REL-111: restore FRIDAY's pytest-testmon database. The
-      # voice job shares FRIDAY/.testmondata with the test-friday job
-      # (one testmon database per directory, keyed by test node id), so
-      # it uses the same testmon-friday cache key; a concurrent save by
-      # the other job can drop this job's newest records, which only
-      # re-runs tests (safe direction) on the next PR. Selection was
-      # flag-only before this rebase (no data file was ever restored
-      # into this job); the restore makes it live.
+      # TASK-REL-111/138: restore the voice job's pytest-testmon
+      # database. REL-138 gives this job its own cache namespace
+      # (testmon-friday-voice-): the voice and test-friday jobs run
+      # disjoint test sets on separate runners, so sharing one cache
+      # key only let concurrent saves drop each other's newest
+      # records. Separate keys keep both selections exact.
       - name: Restore testmon data (TASK-REL-111)
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: FRIDAY/.testmondata
-          key: testmon-friday-${{ runner.os }}-${{ github.ref }}
+          key: testmon-friday-voice-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
-            testmon-friday-${{ runner.os }}-refs/heads/main
+            testmon-friday-voice-${{ runner.os }}-${{ github.ref }}-
+            testmon-friday-voice-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly (see the
+      # per-agent reset steps): delete restored data on non-PR events
+      # so --testmon runs everything and saves fresh data.
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f .testmondata
       - name: Lint changed voice surfaces
         run: |
           python -m ruff check \
