@@ -4,7 +4,7 @@
 - **Claimed:** 2026-11-28 ~22:41 IST (hub #2045 comment 7242827801).
 - **Branch:** `musetp8/task-earn-066-dataannotation-outlier` @ `d301301c` (claim base; verified first-hand 00:34 run).
 - **Board:** live main `0704651a` — EARN-066 CLAIMED / muse_tp8 / P2 / blockers [] / branch recorded / pr null, updated 23:30 IST.
-- **Checkpoint 1 filed:** 2026-11-29 ~00:55 IST. Branch had 0 commits at the ~00:41 2h bar; this filing is the stall repair.
+- **Checkpoint 1 filed:** 2026-11-29 ~00:43 IST. Branch had 0 commits at the ~00:41 2h bar; this filing is the stall repair.
 - **Status: BLOCKED — owner-gated.** Both account legs require the owner's own identity, contact and payment details. No account was created and no personal detail was supplied or invented. Per the EARN-068 precedent (no worker creates accounts or touches KYC), the live leg cannot proceed without an owner session.
 
 ## What each platform requires (verified 2026-11-29 ~00:45 IST)
