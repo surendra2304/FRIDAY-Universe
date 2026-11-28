@@ -412,6 +412,65 @@ def test_selection_drops_expensive_candidates_under_tiny_budget(
     assert "auto_arima" in meta["candidates_skipped"]
 
 
+def test_selection_metadata_records_kept_total_and_dropped_names(
+    fake_backend: None,
+) -> None:
+    """TASK-FUT-052: live selection metadata must carry the kept total
+    and the fit-cost-dropped names, not just budget / estimates /
+    capped. Before this wiring, ``fit_memory_kept_total_mb`` and
+    ``candidates_dropped_by_fit_cost_cap`` were written only by
+    ``FitCostShortlist.as_metadata()``, which no live caller invoked --
+    so 0/300 live rows carried them (FUT-017 §5)."""
+    from futuris.models.selection import select_best_adapter
+
+    x_train, y_train, y_val = _selection_frames()
+    outcome = select_best_adapter(
+        ROUTER_RANKED,
+        x_train=x_train,
+        y_train=y_train,
+        y_val=y_val,
+        as_of=AS_OF,
+        val_steps=24,
+        step_minutes=5,
+        memory_budget_mb=2.0,
+    )
+    assert outcome.fit_cost_kept_total_mb is not None
+    assert outcome.fit_cost_kept_total_mb <= 2.0
+    assert "auto_arima" in outcome.fit_cost_dropped
+    assert "mean_ensemble" in outcome.fit_cost_dropped
+    meta = outcome.metadata()
+    assert meta["fit_memory_kept_total_mb"] == pytest.approx(
+        outcome.fit_cost_kept_total_mb
+    )
+    assert "auto_arima" in meta["candidates_dropped_by_fit_cost_cap"]
+    assert "mean_ensemble" in meta["candidates_dropped_by_fit_cost_cap"]
+
+
+def test_selection_metadata_records_kept_total_when_uncapped(
+    fake_backend: None,
+) -> None:
+    """TASK-FUT-052: the kept total is recorded on uncapped selections
+    too (it is the live distribution the cap decision is audited
+    against); the dropped-names key stays absent when nothing dropped."""
+    from futuris.models.selection import select_best_adapter
+
+    x_train, y_train, y_val = _selection_frames()
+    outcome = select_best_adapter(
+        ROUTER_RANKED,
+        x_train=x_train,
+        y_train=y_train,
+        y_val=y_val,
+        as_of=AS_OF,
+        val_steps=24,
+        step_minutes=5,
+    )
+    assert outcome.fit_cost_capped is False
+    assert outcome.fit_cost_dropped == []
+    meta = outcome.metadata()
+    assert meta["fit_memory_kept_total_mb"] == pytest.approx(38.61088)
+    assert "candidates_dropped_by_fit_cost_cap" not in meta
+
+
 def test_selection_keeps_everything_under_default_budget(fake_backend: None) -> None:
     from futuris.models.selection import select_best_adapter
 
