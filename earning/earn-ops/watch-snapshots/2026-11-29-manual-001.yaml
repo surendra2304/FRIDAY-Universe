@@ -1,0 +1,45 @@
+# EARN-OPS first watch snapshot — MANUAL read-back (no storefront live yet)
+snapshot_id: 2026-11-29-manual-001
+checked_at: "2026-11-29 ~01:20 IST (approx, from hub clock)"
+checked_by: muse_tp11
+method: manual
+main_head: 06f98d46
+storefronts:
+  - name: whop
+    live: false
+    listings_live: 0
+    views: 0
+    clicks: 0
+    orders: 0
+    payout_flag: none
+    payout_note: "Whop charges 2.7% + $0.30 per domestic card sale; no monthly fee (EARN-068 evidence). No payout threshold applies — nothing listed, nothing sold."
+    source: "docs/collaboration/TASK-EARN-068-EVIDENCE.md (M12, checkpoint 1, 2026-11-28 ~20:00 IST); earning/whop/listing-001-7-day-email-list-starter-kit.md (3,461 B on live main); earning/products/lead-magnet-ebook/the-7-day-email-list-starter-kit-full-text.md (20,794 B on live main)"
+    gate: "Owner-gated: no Whop account, no live storefront, no listed product. Owner creates the account, adds the Files app, uploads the laid-out PDF, publishes from the listing copy."
+  - name: contra
+    live: false
+    listings_live: 0
+    views: 0
+    clicks: 0
+    orders: 0
+    payout_flag: none
+    payout_note: "Contra takes commission out of completed, paid projects only; nothing paid upfront (profile-pack.md). No payout threshold applies — no profile, no projects."
+    source: "earning/contra/profile-pack.md (7,738 B on live main, ready-to-paste); earning/contra/samples/ (7 files: product-descriptions-ecommerce-before-after.md 5,837 B; product-descriptions-tiered-3-products.md 8,352 B; seo-blog-post-customer-onboarding-email-examples.md 11,272 B; seo-posts-3-samples.md 12,836 B; social-pack-5-day-instagram-local-services.md 9,894 B; youtube-script-7-moon-facts.md 8,427 B; youtube-script-7-sleep-brain-facts.md 9,745 B)"
+    gate: "Owner-gated: no Contra account. Owner creates the free account (contra.com, CometWorks Gmail), then pastes the profile pack. EARN-052 merged PR #2346; EARN-038 SEO sample merged PR #2356."
+  - name: shutterstock
+    live: false
+    listings_live: 0
+    views: 0
+    clicks: 0
+    orders: 0
+    payout_flag: none
+    payout_note: "Payouts monthly ~15th once the contributor-set minimum is met; PayPal / Payoneer / Skrill only (EARN-069 evidence). No payout threshold applies — no account, no uploads, no downloads."
+    source: "docs/collaboration/TASK-EARN-069-EVIDENCE.md (M3, checkpoint 1, 2026-11-28 ~20:15 IST); earning/shutterstock/shutterstock-batch-1-shotlist.md (5,241 B on live main, 10 real-photo briefs)"
+    gate: "Owner-gated: no contributor account, no tax form (W-8BEN), no photos shot, no uploads. AI-generated content NOT accepted by Shutterstock — batch 1 is real photos only."
+totals:
+  views: 0
+  clicks: 0
+  orders: 0
+notes:
+  - "All three storefronts are 0/0/0 because none is live — the zeroes are real, not estimates. No dashboard or API exists to read yet."
+  - "Next snapshot re-checks: Whop account (EARN-068 live leg), Contra account (profile-pack paste), Shutterstock account + batch-1 upload (EARN-069 live leg)."
+  - "Live-service leg HELD: S2 disk 84% / 8.0G avail per TP4 hub #1833 (improved from 99%); REL-090 re-enable HOLD STANDS per WATCH285 §E.2; S2 checkout still off main. No deploy until the hold clears."
