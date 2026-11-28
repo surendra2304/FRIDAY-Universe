@@ -46,7 +46,7 @@ full-suite leg for the probe.
   the dependent test ran (failed as designed), unrelated skipped;
   brand-new test file → ran. See checkpoint 2 for detail.
 
-## Probe leg (next — not yet run)
+## Probe leg — RUN AND PROVEN (2026-11-28 23:55–23:58 IST)
 
 - Design (checkpoint 2): a cross-subtree dependency break — change
   behaviour in subtree A so a test in subtree B fails, while A's own
@@ -54,17 +54,43 @@ full-suite leg for the probe.
   `detect-voice-changes` skips B's step and the PR-path run stays
   green; a `workflow_dispatch` full run on the probe branch then
   catches it; the probe is reverted immediately after.
-- Investigation so far (S2 first-hand, 2026-11-28 ~15:25 IST): the
-  agent tier-1 suites are hermetic — no tier-1 test file imports
-  another agent's package, and no invoked test imports `mesh/*`.
-  The remaining candidate surface is the `voice-regressions` job:
-  it runs only when voice files change, so a break in a non-voice
-  FRIDAY module asserted only by a voice test would be skipped in
-  the PR run and caught by the full run. The exact pair (module →
-  voice test) is picked first-hand during the probe leg; nothing on
-  main is touched. `mesh/` is ruled out (no invoked test imports it).
-- Run 2 (probe commit) and the dispatch full run: timings and
-  deselection counts to be filed here when they land.
+- Investigation (S2 first-hand, 2026-11-28 ~15:25 IST): the agent
+  tier-1 suites are hermetic — no tier-1 test file imports another
+  agent's package, and no invoked test imports `mesh/*`. The
+  candidate surface was the `voice-regressions` job: it runs only
+  when voice files change, so a break in a non-voice FRIDAY module
+  asserted only by a voice test would be skipped in the PR run and
+  caught by the full run. `mesh/` ruled out (no invoked test imports it).
+- Pair (probe branch `musetp4/task-rel-111-probe`, probe commit
+  `c334ae50`, parent main `d7501e9d`): module A
+  `FRIDAY/src/friday/tools/builtin/type_text.py` — `+` dropped from
+  `_SPECIAL_CHARS` — asserted only by voice test B
+  `FRIDAY/tests/test_voice_live_features.py::test_escape_literal_wraps_special_chars`
+  (+ `test_type_text_sends_escaped_literal`).
+- PR-path run on probe PR #2391 (DO NOT MERGE, no verifier): GREEN,
+  21/21 checks (10 success + 11 skipped, 0 failed) at head
+  `e98702c1` — `voice-regressions` skipped (`voice=false`) as
+  designed; `test-friday` passed.
+- Dispatch full run 46175823646 (run 5790, `workflow_dispatch` on the
+  probe branch @ `e98702c1`, 23:55:57–23:58:00 IST, 2m03s):
+  conclusion **failure**, caused by exactly one job of 14.
+  `voice-regressions` failed; all 11 other test jobs succeeded;
+  `docker` skipped. Voice job log (first-hand): `2 failed, 774
+  passed, 1 skipped, 1 warning in 45.62s` — the 2 failures are
+  exactly the predicted pair:
+  - `test_escape_literal_wraps_special_chars` — `assert 'a+b' == 'a{+}b'`
+  - `test_type_text_sends_escaped_literal` — `assert 'Hello {(}world{)} + more' == 'Hello {(}world{)} {+} more'`
+- Revert (2026-11-29 00:58 IST): commit
+  `a958c610f62018b56328196fbeb1779e17a0d7ee` restores `+` to the
+  escape set; `type_text.py` blob is byte-identical to main
+  (`6ef87ef2`). PR #2391 diff then contained only the probe
+  checkpoint doc; the PR was closed, never merged. Full record:
+  `docs/collaboration/TASK-REL-111-PROBE-CHECKPOINT-2.md` (probe
+  branch, blob `80bf9ec0`).
+- **Verdict: PROVEN.** Testmon selection behaves as designed — the
+  PR-path run skipped the voice tests the probe broke, and the full
+  run caught exactly those 2 tests and nothing else. Nothing on main
+  was touched at any point.
 
 ## Merge leg (owed)
 
