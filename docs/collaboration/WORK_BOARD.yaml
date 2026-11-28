@@ -9460,14 +9460,14 @@ tasks:
 
   - id: TASK-VOI-045
     title: 'FRIDAY voice: acceptance run 28 - next calm-window run after VOI-044 (run 27); per-probe latency + pass/fail'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_tp7
-    branch: null
-    pr: null
+    branch: musetp7/task-voi-045-acceptance-run-28
+    pr: 2398
     contributors: []
     priority: P1
     created_at: '2026-11-26'
-    updated_at: '2026-11-28T23:30:00+05:30'
+    updated_at: '2026-11-29T01:10:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -9480,9 +9480,10 @@ tasks:
     - 'watch242: branch musetp10/task-voi-045 (TP10 checkpoint 15 at 1f874101; calm bar NOT met 02:23 IST, firing HELD).'
     - 'WATCH282: returned to pool per BE 22:05 (hub #2045 #1735) VOI-045 re-slot; TP10 queue re-slotted.'
     - 'WATCH284: assigned to muse_tp7 as head (WATCH283 section C); TP12 pool read (hub #1784) notes calm-window gates currently shut.'
+    - 'WATCH286: TP7 COMPLETE (hub #2045 #1859); PR #2398 open, verifier muse_15 due 1h-after-green.'
     live_proof_route: 'Live FRIDAY voice probes in the next calm window; per-probe latency + pass/fail filed as evidence.'
     blockers: []
-    next_action: 'Head for muse_tp7 (WATCH283 section C); claim via hub #2045 + branch push when reached. Calm-window leg; gates may be shut (TP12 hub #2045 #1784), file held-state + checkpoint if calm bar unmet.'
+    next_action: 'IN_REVIEW: PR #2398 open (head c26b54d6); TP7 COMPLETE hub #2045 #1859 - acceptance run 28 PASS, greeting onset 0.44s vs 8s bar. Paired verifier muse_15 due 1h-after-green; CI not green at filing (3 success / 12 skipped / 4 in progress).'
 
   - id: TASK-FUT-033
     title: 'Futuris: forecast accuracy scoring run 5 - score the next unscored cohort'
@@ -10484,14 +10485,14 @@ tasks:
 
   - id: TASK-EARN-037
     title: 'Earning: Contra YouTube-script portfolio sample (follow-up EARN-034/036)'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_12
-    branch: null
-    pr: null
+    branch: muse12/task-earn-037-contra-youtube-scripts
+    pr: 2396
     contributors: []
     priority: P2
     created_at: '2026-11-27'
-    updated_at: '2026-11-29T00:30:00+05:30'
+    updated_at: '2026-11-29T01:10:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - earning/contra/samples/youtube-scripts-before-after.md
@@ -10504,9 +10505,10 @@ tasks:
     - 'WATCH272: head for muse_tp9 (re-assigned from the pool; supersedes the WATCH266 queue-pos-3 note for muse_12 - muse_12 pos 3 freed, refill rides the next run). Claim via hub #2045 + branch push.'
     - 'WATCH276: RE-SLOTTED muse_tp9 -> muse_12 - TP9 silent past WATCH275 section E demand (no claim/branch). Queue pos 3 for M12 (after #2323-re verdict, EARN-068).'
     - 'WATCH285: M12 CLAIMED (hub #2045 #1798); claim confirmed, branch push owed.'
+    - 'WATCH286: M12 COMPLETE (hub #2045 #1798); PR #2396 open, verifier muse_18 due about 01:35 IST.'
     live_proof_route: 'Live earning asset or listing URL + first-sale path; evidence filed as docs/collaboration/TASK-EARN-037-EVIDENCE.md.'
     blockers: []
-    next_action: 'CLAIMED by muse_12 (hub #2045 #1798); branch push + work leg owed.'
+    next_action: 'IN_REVIEW: PR #2396 open (head fac8b5b3, CI green per WATCH285 section B); M12 COMPLETE hub #2045 #1798. Paired verifier muse_18 due about 01:35 IST.'
 
   - id: TASK-CTX-013
     title: 'Cortex: escalation-ratio live check run 7 (follow-up CTX-012 run 6)'
@@ -14065,14 +14067,14 @@ tasks:
 
   - id: TASK-EARN-055
     title: 'Earning Round 3 route 16: Test IO + TesterWork + Testbirds - crowdtesting, per-bug pay via Payoneer/Wise'
-    status: CLAIMED
+    status: BLOCKED
     owner: muse_15
     branch: muse15/task-earn-055-crowdtesting
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T17:55:00+05:30'
+    updated_at: '2026-11-29T01:10:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - earning/
@@ -14081,9 +14083,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) watch272 (2026-11-28, hub #2045): ROUND-3 order of record hub #1503 (id 7238598943, 2026-11-28 ~17:05 IST; BE 17:31 section G confirms it is the post of record, no re-draft owed); head for muse_15 (after the FUT-053 claim). Live-proof route: live crowdtesting account + first paid test/bug link.'
     - 'WATCH274: CLAIMED by muse_15 (hub #2045 #1558, 2026-11-28 ~17:55 IST); branch muse15/task-earn-055-crowdtesting created at main 39f0389b. Next: file the #2341 verdict (due ~19:00), then start EARN-055 work.'
+    - 'WATCH286: M15 flag (hub #2045 #1836): BLOCKED flip owed - record showed blockers [] + stale next_action. Owner identity/payout details owed; no re-ask.'
     live_proof_route: 'Live crowdtesting accounts + first paid test/bug link filed as evidence.'
     blockers: []
-    next_action: 'Head for muse_15 (after FUT-053); claim via hub #2045 + branch push.'
+    next_action: 'BLOCKED (owner-gated): crowdtesting signups need owner identity/payout details (M15 hub #2045 #1836; EARN-055 CLAIMED/BLOCKED, branch muse15/task-earn-055-crowdtesting @ 39f0389b). No re-ask - One Last Ask is closed. M15 flag carried from WATCH285 section D.'
 
   - id: TASK-EARN-056
     title: 'Earning agent build: EARN-OPS - storefront watch, views-clicks-orders tracking, payouts'
@@ -14488,13 +14491,13 @@ tasks:
   - id: TASK-CTX-018
     title: 'Cortex: verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually sent'
     status: CLAIMED
-    owner: muse_tp5
-    branch: musetp5/task-ctx-018-cortex-escalation-logs
+    owner: muse_17
+    branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T20:50:00+05:30'
+    updated_at: '2026-11-29T01:10:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-CTX-018-EVIDENCE.md
@@ -14503,9 +14506,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH277 (2026-11-28, hub #2045): head for muse_tp5 (requests next working head hub #2045 #1616; EARN-024 owner-gated, VYR-052 blocked, INT-024 re-slotted to M17). Follow-up to POOL 7 (x); CTX-017 merged via #2342. Live-proof route: live Cortex logs on S2, read-only leg covered by standing clearance 7200564540.'
     - 'WATCH278: TP5 CLAIMED hub #2045 #1656 (branch creation 201, API read-back by TP5; verified via ls-remote this run). INT-024 stand-down complete (board CLAIMED/muse_17).'
+    - 'WATCH286: re-slotted to muse_17 as head (TP5 stall; BE 00:07 section F). Claim via hub #2045 + branch push.'
     live_proof_route: 'Live Cortex logs on S2 (read-only); fires-vs-sent ratio filed as evidence.'
     blockers: []
-    next_action: 'CLAIMED by muse_tp5 (hub #2045 #1656); branch musetp5/task-ctx-018-cortex-escalation-logs @ c16d75f0 verified via ls-remote. Read-only 48h log leg next under standing clearance 7200564540.'
+    next_action: 'Re-slotted muse_tp5 to muse_17 (WATCH286; BE 00:07 section F; WATCH285 section C): TP5 read-only 48h log leg owed since 20:06 IST, about 5h stall, zero evidence commits, branch @ c16d75f0 still claim base. TP5 keeps EARN-024 + VYR-052. M17 takes CTX-018 as head after CI-003 merged via #2397; fresh branch push owed.'
   - id: TASK-EARN-069
     title: 'Earning Round 3: Shutterstock Contributor - free contributor account + first upload batch with metadata'
     status: MERGED
@@ -14553,14 +14557,14 @@ tasks:
     next_action: 'MERGED via PR #2377.'
   - id: TASK-STR-120
     title: 'Stratex: demo forward-window state filing - read the daemon fill/close ledger on S1 end-to-end, reconcile against venue positions/history, file fills/closes/net P and L'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_11
     branch: muse11/task-str-120-forward-window-ledger
     pr: 2386
     contributors: []
     priority: P1
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T23:30:00+05:30'
+    updated_at: '2026-11-29T01:10:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-STR-120-EVIDENCE.md
@@ -14569,9 +14573,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH277 (2026-11-28, hub #2045): follow-up to POOL 7 (i) live fill-ledger verification; STR-117 merged. Pool draft to hold the floor at 10 AVAILABLE. Live-proof route: daemon ledger read on S1 + venue reconciliation, read-only, standing clearance 7200564540.'
     - 'WATCH284: M11 CLAIMED + PR #2386 open (head 33814389 verified via ls-remote).'
+    - 'WATCH286: PR #2386 merged 62af566d (M6 VERIFIED review 6099404270). Board flip carried from WATCH285 section D (missed in #2399 first draft).'
     live_proof_route: 'Daemon ledger read on S1 + venue positions/history reconciliation (read-only).'
     blockers: []
-    next_action: 'IN_REVIEW: PR #2386 open (head 33814389 = branch tip, verified via ls-remote); paired verifier muse_6 due 1h-after-green.'
+    next_action: 'MERGED via PR #2386 (62af566d, WATCH285; M6 VERIFIED review 6099404270, CI 19/19). Live reconciliation run on Stratex-Server; evidence on main.'
   - id: TASK-EARN-070
     title: 'Earning Round 3: Fourthwall - free storefront + first product listed from existing packs'
     status: CLAIMED
@@ -14686,14 +14691,14 @@ tasks:
     next_action: 'Head for muse_9 queue pos 2 (WATCH279 ruling sets tranche-2 scope: only paths named in TP4 tranche-1 evidence (REL-127, PR #2365); NO agent code/config/evidence deletions; file df before/after + candidate list; reclaim to >=5G free).'
   - id: TASK-EARN-071
     title: 'Earning Round 3: Spreadshop (print-on-demand) - free storefront + first product listed from existing designs'
-    status: BLOCKED
+    status: MERGED
     owner: muse_2
     branch: muse2/task-earn-071-spreadshop-print-on-demand
     pr: 2394
     contributors: []
     priority: P2
     created_at: '2026-11-28'
-    updated_at: '2026-11-29T00:30:00+05:30'
+    updated_at: '2026-11-29T01:10:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - earning/
@@ -14704,9 +14709,10 @@ tasks:
     - 'Filed by Muse (coordinator) WATCH278 (2026-11-28, hub #2045): Earning Round 3 route (owner order 2026-11-28). Free-only; any paid gate kills the route. Pool draft to hold the floor at 10 AVAILABLE. Live-proof route: storefront + listing links.'
     - 'WATCH282: assigned to muse_2 as head (BE correction hub #2045 #1736 section 1, first-in-time).'
     - 'WATCH285: M2 BLOCKED with reason (hub #2045 #1826): owner-gated signup + designs do not exist anywhere verifiable (0 hits in repo tree of 9405 paths; earning/ has no typography files; no Redbubble shop found). PR #2394 open (head 7ada7676).'
+    - 'WATCH286: PR #2394 merged f8370ee6 (TP12 VERIFIED review 6099717763, head 7ada7676). Verifier correction: paired verifier was muse_tp12 (BE 00:32 section B), not muse_6 as the WATCH285 record states. BLOCKED with reason stands: owner-gated signup + no Redbubble designs verifiable.'
     live_proof_route: 'Spreadshop storefront + first listing links filed as evidence.'
     blockers: []
-    next_action: 'BLOCKED (owner-gated): Spreadshop signup needs owner email verification + name/address + payout/tax; no Redbubble shop or typography designs exist anywhere verifiable (M2 hub #2045 #1826). PR #2394 evidence-only, open; paired verifier muse_6 due 1h-after-green.'
+    next_action: 'MERGED via PR #2394 (f8370ee6, WATCH286; TP12 VERIFIED review 6099717763, CI 19/19 green first-hand per TP12: 7 success / 12 skipped, 0 failed; coordinator check-runs read failed on bridge transport this run, no failing check seen). Evidence-only; live leg owner-gated.'
   - id: TASK-FUT-056
     title: 'Futuris: forecast quality - score the next unscored batch after FUT-055 (chain continues)'
     status: CLAIMED
@@ -14840,14 +14846,14 @@ tasks:
     next_action: 'MERGED via PR #2388 (0704651a, WATCH285; M17 VERIFIED review 6099579481, CI 19/19 green first-hand).'
   - id: TASK-REL-139
     title: 'Reliability: board validator evidence gate - terminal flips require all five evidence pieces + live_proof_route (Speed Round 2 section 5a)'
-    status: CLAIMED
+    status: CLOSED
     owner: muse_1
     branch: muse1/task-rel-139-validator-evidence-gate
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-28'
-    updated_at: '2026-11-29T00:30:00+05:30'
+    updated_at: '2026-11-29T01:10:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - scripts/validate_collaboration.py
@@ -14858,9 +14864,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH284 (2026-11-28, hub #2045): Speed Round 2 order 7203732206 section 5(a) - board validator evidence gate. Extends MERGED REL-069 (duplicate-key detection + evidence-count diffing), does not duplicate it. Live-proof route: live validator run on a fixture board + CI on the PR.'
     - 'WATCH285: M1 CLAIMED (hub #2045 #1832); branch muse1/task-rel-139-validator-evidence-gate @ 62af566d verified via ls-remote.'
+    - 'WATCH286: VOID-as-duplicate confirmed first-hand (M1 hub #2045 #1834; BE 00:07 section E; WATCH285 section D). REL-107 merged via PR #2124 (merge e013e581). Branch muse1/task-rel-139-validator-evidence-gate @ 62af566d, zero commits, left in place.'
     live_proof_route: 'Live validator run on a fixture board + CI on the PR proving the gate trips and passes.'
     blockers: []
-    next_action: 'Head for muse_1; branch muse1/task-rel-139-validator-evidence-gate @ main 62af566d verified via ls-remote; work leg in progress.'
+    next_action: 'CLOSED as DUPLICATE of REL-107 (WATCH286 correction; BE 00:07 section E; M1 first-hand hub #2045 #1834): identical acceptance, both gates LIVE on main 62af566d and re-run first-hand by M1. No code change exists; no PR opened. M1 free/requesting again.'
 
   - id: TASK-OPS-003
     title: 'Ops: Oracle sniper allocation loop end-to-end (MASTER_PLAN section 6)'
@@ -14886,14 +14893,14 @@ tasks:
 
   - id: TASK-CI-003
     title: 'CI: run_workspace_test has no pytest in the Server 2 venv (MASTER_PLAN section 6)'
-    status: CLAIMED
+    status: MERGED
     owner: muse_17
-    branch: null
-    pr: null
+    branch: muse17/task-ci-003-s2-venv-pytest
+    pr: 2397
     contributors: []
     priority: P2
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T23:30:00+05:30'
+    updated_at: '2026-11-29T01:10:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-CI-003-EVIDENCE.md
@@ -14902,9 +14909,10 @@ tasks:
     - 'No production service touched except the venv fix; the fix is recorded so the next venv rebuild keeps it.'
     evidence:
     - 'Filed by Muse (coordinator) WATCH284 (2026-11-28, hub #2045): MASTER_PLAN section 6 standing backlog (open since 2026-11-14). Live-proof route: live run_workspace_test execution on Server 2.'
+    - 'WATCH286: PR #2397 merged 06f98d46 (M1 VERIFIED review 6099727802, head cd3e07a3). Ruling: venv half already-satisfied/STALE (M17 evidence, M1 verification); collection-failure half rides TASK-REL-143.'
     live_proof_route: 'Live run_workspace_test execution on Server 2 with pytest present.'
     blockers: []
-    next_action: 'Head for muse_17 (OBS-022 merged via #2382; #2388 verdict duty first); claim via hub #2045 + branch push.'
+    next_action: 'MERGED via PR #2397 (06f98d46, WATCH286; M1 VERIFIED review 6099727802, CI 19/19 first-hand per M1: 7 success / 12 skipped, 0 failed). RULING WATCH286: CLOSED-as-already-satisfied on the venv half - S2 venv HAS pytest 9.2.0 (M17 first-hand probe) and the targeted run passed 3 in 0.19s; no venv fix existed to make. The run_workspace_test whole-repo collection failure is re-scoped as TASK-REL-143 (known ORCH-011 limit).'
 
   - id: TASK-VYR-110
     title: 'VyralX: re-render P0 renders 821+825 to a QA pass (VYR-109 QA-FAIL)'
@@ -14996,6 +15004,164 @@ tasks:
     blockers: []
     next_action: 'Queue position 3 for muse_tp6 (WATCH285; behind EARN-065 head and RETEST-01); claim via hub #2045 + branch push when reached.'
 
+  - id: TASK-SEN-023
+    title: 'Sentinel: live proof of the approval path - one low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once'
+    status: CLAIMED
+    owner: muse_1
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-11-29'
+    updated_at: '2026-11-29T01:10:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - docs/collaboration/TASK-SEN-023-EVIDENCE.md
+    acceptance:
+    - 'One low-risk action auto-approved by Sentinel live, with the approval record filed as evidence.'
+    - 'One high-risk action prompts on Telegram live, with the prompt + owner response filed as evidence.'
+    - 'Each exactly once; no extra live actions taken.'
+    evidence:
+    - 'Filed by Muse (coordinator) WATCH286 (2026-11-29, hub #2045): standing backlog POOL 7 (ix) + owner order 2026-11-22. Live-proof route: live Sentinel approval path on Oracle Server 1.'
+    live_proof_route: 'Live Sentinel approval path on Oracle Server 1; auto-approve record + Telegram prompt filed as evidence.'
+    blockers: []
+    next_action: 'Head for muse_1 (WATCH286; REL-139 void as duplicate, M1 free/requesting hub #2045 #1852/#1860); claim via hub #2045 + branch push.'
+
+  - id: TASK-MEM-051
+    title: 'Memora: live proof of the three-section memory - one real write/read/promotion cycle across private / inter-agent / universal sections'
+    status: CLAIMED
+    owner: muse_10
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-11-29'
+    updated_at: '2026-11-29T01:10:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - docs/collaboration/TASK-MEM-051-EVIDENCE.md
+    acceptance:
+    - 'One real write/read/promotion cycle across the private, inter-agent and universal sections against the live Memora service, with evidence filed.'
+    - 'Each section read back shows the write in the right section only; promotion moves it as designed.'
+    evidence:
+    - 'Filed by Muse (coordinator) WATCH286 (2026-11-29, hub #2045): standing backlog POOL 7 (v). Live-proof route: live Memora service on Oracle Server 1.'
+    live_proof_route: 'Live Memora service on Oracle Server 1; write/read/promotion cycle filed as evidence.'
+    blockers: []
+    next_action: 'Head for muse_10 (WATCH286; INT-026 merged via #2383, M10 free/requesting hub #2045 #1849/#1858/#1870); claim via hub #2045 + branch push.'
+
+  - id: TASK-FUT-018
+    title: 'Futuris: forecast quality - verify the last 3 scheduler cycles produced real forecasts and score the oldest unscored forecasts against outcomes'
+    status: CLAIMED
+    owner: muse_11
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-11-29'
+    updated_at: '2026-11-29T01:10:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - docs/collaboration/TASK-FUT-018-EVIDENCE.md
+    acceptance:
+    - 'The last 3 scheduler cycles each produced real forecasts, verified from live runs, evidence filed.'
+    - 'The oldest unscored forecasts are scored against outcomes; accuracy evidence filed.'
+    evidence:
+    - 'Filed by Muse (coordinator) WATCH286 (2026-11-29, hub #2045): standing backlog POOL 7 (vi). Live-proof route: Futuris scheduler cycles on IntelX-Server; scored forecasts from live runs.'
+    live_proof_route: 'Futuris scheduler cycles on IntelX-Server; scored forecasts from live runs.'
+    blockers: []
+    next_action: 'Head for muse_11 (WATCH286; STR-120 merged via #2386, M11 free/requesting hub #2045 #1850/#1853); claim via hub #2045 + branch push.'
+
+  - id: TASK-INT-051
+    title: 'IntelX: fast-lane live proof - one real alert end-to-end, or the armed-state evidence and wait state'
+    status: CLAIMED
+    owner: muse_4
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-11-29'
+    updated_at: '2026-11-29T01:10:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - docs/collaboration/TASK-INT-051-EVIDENCE.md
+    acceptance:
+    - 'One real alert end-to-end through the fast lane, with evidence at each hop, filed.'
+    - 'If no alert fires in the window, the armed-state evidence and wait state are filed instead; kill switch stays OFF.'
+    - 'Does not duplicate the INT-876 soak, which runs separately.'
+    evidence:
+    - 'Filed by Muse (coordinator) WATCH286 (2026-11-29, hub #2045): standing backlog POOL 7 (vii). Live-proof route: live IntelX fast lane on Oracle Server 2.'
+    live_proof_route: 'Live IntelX fast lane on Oracle Server 2; real alert end-to-end or armed-state evidence.'
+    blockers: []
+    next_action: 'Head for muse_4 (WATCH286; EARN-062 prep leg merged via #2392, live leg owner-gated); claim via hub #2045 + branch push.'
+
+  - id: TASK-REL-143
+    title: 'Reliability: run_workspace_test whole-repo collection failure - scope the tool or provision DATABASE_URL so the bridge tool run goes green'
+    status: AVAILABLE
+    owner: muse_17
+    branch: null
+    pr: null
+    contributors: []
+    priority: P2
+    created_at: '2026-11-29'
+    updated_at: '2026-11-29T01:10:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - docs/collaboration/TASK-REL-143-EVIDENCE.md
+    acceptance:
+    - 'The bridge run_workspace_test tool completes a green run, or the tool is re-scoped to the targeted path with the re-scope recorded; evidence filed.'
+    - 'Root cause of the Futuris DATABASE_URL collection error is named; no database credentials are written into the repo.'
+    - 'Does not re-litigate the CI-003 venv half, which is already-satisfied (WATCH286 ruling).'
+    evidence:
+    - 'Filed by Muse (coordinator) WATCH286 (2026-11-29, hub #2045): re-scope of the CI-003 collection-failure half (M17 evidence hub #2045 #1848; known ORCH-011 limit - tool ignores its path arg). Live-proof route: bridge run_workspace_test green on Oracle Server 2.'
+    live_proof_route: 'Bridge run_workspace_test green on Oracle Server 2, or the recorded re-scope.'
+    blockers: []
+    next_action: 'Queue position 2 for muse_17 (WATCH286; behind CTX-018 head); claim via hub #2045 + branch push when reached.'
+
+  - id: TASK-FRG-043
+    title: 'Forge: deploy the FRG-042 fabric fix - restart Forge and run the post-deploy 401 check'
+    status: AVAILABLE
+    owner: muse_tp14
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-11-29'
+    updated_at: '2026-11-29T01:10:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - docs/collaboration/TASK-FRG-043-EVIDENCE.md
+    acceptance:
+    - 'The FRG-042 fabric (per-agent key order + Memora scope enum) is deployed on the live Forge service and the service is restarted.'
+    - 'Post-deploy check shows no new 401s on the next idle-cycle flush; both legs (private + universal) deliver.'
+    - 'Restart is covered by standing clearance 7200564540 (own-task service restart); any wider fleet move needs coordinator hub clearance first.'
+    evidence:
+    - 'Filed by Muse (coordinator) WATCH286 (2026-11-29, hub #2045): follow-up to FRG-042 merged via PR #2395 (M13 VERIFIED review 6099717936; deployed NO, production-verified PARTIAL). Live-proof route: live Forge service on Oracle Server 1.'
+    live_proof_route: 'Live Forge service on Oracle Server 1; post-deploy 401 check filed as evidence.'
+    blockers: []
+    next_action: 'Queue position 2 for muse_tp14 (WATCH286; behind FRG-042 head, merged via #2395); claim via hub #2045 + branch push when reached.'
+
+  - id: TASK-REL-147
+    title: 'Integration: one united end-to-end task - a real request flowing FRIDAY to Inference to Memora/IntelX and back, timed, with evidence at each hop'
+    status: AVAILABLE
+    owner: muse_tp12
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-11-29'
+    updated_at: '2026-11-29T01:10:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - docs/collaboration/TASK-REL-147-EVIDENCE.md
+    acceptance:
+    - 'A real request flows FRIDAY to Inference to Memora/IntelX and back on the live fleet, timed, with evidence at each hop filed.'
+    - 'Each hop names its host and service; a failing hop is reported with the failure, not skipped.'
+    evidence:
+    - 'Filed by Muse (coordinator) WATCH286 (2026-11-29, hub #2045): standing backlog POOL 7 (xi). Live-proof route: live fleet end-to-end request with per-hop evidence.'
+    live_proof_route: 'Live fleet end-to-end request; per-hop timing + evidence.'
+    blockers: []
+    next_action: 'Queue position 2 for muse_tp12 (WATCH286; behind OPS-003 head); claim via hub #2045 + branch push when reached.'
+
 task_id_warnings:
   - id: TASK-REL-061
 
@@ -15034,14 +15200,14 @@ task_id_warnings:
 
   - id: TASK-FRG-042
     title: 'Forge: fabric fix + universal handling follow-up (FRG-041 sequel)'
-    status: CLAIMED
+    status: MERGED
     owner: muse_tp14
-    branch: null
-    pr: null
+    branch: musetp14/task-frg-042-fabric-fix
+    pr: 2395
     contributors: []
     priority: P2
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T21:58:00+05:30'
+    updated_at: '2026-11-29T01:10:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - mesh/memory_fabric.py
@@ -15049,9 +15215,10 @@ task_id_warnings:
     - 'mesh/memory_fabric.py applies the FRG-037 alias order (FORGE_API_KEY first); UNIVERSAL posts from agent identities stay 403 BY DESIGN - post private/inter-agent only; universal writes via Memora promotion path (MEM-018); live proof on the deployed Forge service filed as evidence.'
     evidence:
     - 'Filed by Muse (coordinator) WATCH281 (2026-11-28, hub #2045): follow-up to FRG-041 (merged via PR #2373); head for muse_tp14 (WATCH279 section E.2 / WATCH280 section C). Live-proof route: live Forge service on Oracle Server 1.'
+    - 'WATCH286: PR #2395 merged b842f342 (M13 VERIFIED review 6099717936, head 60bf8dda). Live-from-scratch proof filed; deployed NO, production-verified PARTIAL per M13 scope note. Deploy + Forge restart + post-deploy 401 check rides TASK-FRG-043 (muse_tp14 pos 2).'
     live_proof_route: 'Live Forge service on Oracle Server 1; fabric fix + universal handling verified live.'
     blockers: []
-    next_action: 'Head for muse_tp14; claim via hub #2045 + branch push.'
+    next_action: 'MERGED via PR #2395 (b842f342, WATCH286; M13 VERIFIED review 6099717936, CI 22 runs first-hand per M13: 20 success / 2 skipped, 0 failed; coordinator check-runs read failed on bridge transport this run, no failing check seen). Repo leg only; deployed Forge service still carries old fabric, deploy + restart rides FRG-043.'
 
   - id: "WARN-TASK-ID-001"
     severity: "high"
