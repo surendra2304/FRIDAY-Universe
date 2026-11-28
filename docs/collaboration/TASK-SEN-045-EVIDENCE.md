@@ -57,7 +57,7 @@ Same as SEN-021 / SEN-024 / SEN-036 / SEN-037 / SEN-038 / SEN-040 / SEN-042 / SE
 - **Request id:** `appr_f66ca920f57e`
 - **Decision reason (verbatim):** "Auto-approved by Sentinel approval policy (TASK-SEN-019): read_only — Read-only action ('list ...') with a LOW caller risk claim and no hard-bound pattern."
 - **Ledger evidence** — `/opt/friday_universe/Sentinel/logs/audit.jsonl`, exactly one entry for this request id:
-  `seq 66`, `entry_id audit-appr-auto-appr_f66ca920f57e`, `event_type APPROVAL_AUTO_APPROVED`, `actor sentinel-approval-policy`, `target MUSE_TP7`, `action_type "list sentinel pending approval requests"`, `scope_policy gatekeeper-approvals`, `decision AUTO_APPROVED`, `previous_hash 1842c50ab8175ea98faa5c76bf52b75d7a482342725257dd0decea6240b76e12`, `current_hash 76dc91b82210fd0a2d800b730e019053c6780aa80a89abeaee4a4a6a10151876`. (Full entry text re-read in the post-expiry check below.)
+  `seq 66`, `entry_id audit-appr-auto-appr_f66ca920f57e`, `event_type APPROVAL_AUTO_APPROVED`, `actor sentinel-approval-policy`, `target MUSE_TP7`, `action_type "list sentinel pending approval requests"`, `scope_policy gatekeeper-approvals`, `decision AUTO_APPROVED`, `timestamp 2026-11-28T11:35:32.424327+00:00`, `previous_hash 1842c50ab8175ea98faa5c76bf52b75d7a482342725257dd0decea6240b76e12`, `current_hash 76dc91b82210fd0a2d800b730e019053c6780aa80a89abeaee4a4a6a10151876`. (Full entry re-read in the post-expiry check below.)
   Details: `policy_category read_only`, `risk_level LOW`.
 - **Cross-check:** `/health` audit entry count 65 → 66 after the legs; `audit_chain_valid: true`. Hash-chain linkage (seq-65 `current_hash` = seq-66 `previous_hash`) verified in the post-expiry check below.
 - **No duplicate actor this run:** the pending list after the legs contained exactly one item — this run's leg-2 request. Unlike SEN-044, no identical pair from a second actor appeared.
@@ -98,22 +98,33 @@ Same as SEN-021 / SEN-024 / SEN-036 / SEN-037 / SEN-038 / SEN-040 / SEN-042 / SE
 
 ## Post-expiry check
 
-*(To be filled first-hand in this run.)*
+- **Checked:** 2026-11-28 ~17:10:40 IST (11:40:40 UTC), ~8 s after `expires_at` 17:10:32 IST, token recovered server-side from the Server 1 file (never printed or copied out; file deleted after the check).
+  - `GET /api/v1/approvals/{token}/status` → 200: record still stored as `PENDING`, `decided_at: null`, `decision_reason: null` — no decision was ever recorded.
+  - `GET /api/v1/approvals/pending` → 200: `[]` — the request is gone from the actionable pending list (count 0).
+  - `GET /api/v1/approvals/{token}/approve` (the read-only confirmation page, which never changes state; sent with the `X-API-Key` header) → **HTTP 409** — the page body reads `<h1>Approval no longer pending</h1>` with the agent, action and `Status: PENDING` shown. The approve link is dead.
+  - Semantics note: the stored `status` field only transitions when `decide()` or `wait_for_decision()` runs; the live gate is the `is_expired()` check enforced by the approve/deny paths. The 409 proves that gate is closed.
+- **Hash-chain linkage verified:** seq-65 `current_hash` `1842c50ab8175ea98faa5c76bf52b75d7a482342725257dd0decea6240b76e12` equals seq-66 `previous_hash` — True (66 total entries, direct ledger read). Seq 65 is the `TLS_CERT_ALERT` (ts 2026-11-28T09:03:53.408470+00:00); seq 66 is this run's leg-1 entry (ts 2026-11-28T11:35:32.424327+00:00).
+- **No-execution corroboration:** `Sentinel.service` still `active` with the same start timestamp (`Sat 2026-11-28 16:58:37 IST`, Main PID 2646891, NRestarts 0) — no restart; S1 `/opt/friday_universe` git HEAD unchanged at `d4d3c59e` through the run — no deploy; journal 17:00–17:15 IST contains zero `Telegram notification dispatch error` / `[SENTINEL APPROVAL QUEUED]` lines.
+- **Cleanup:** the leg-2 token file and all of this run's throwaway scripts on Server 1 were deleted after this check (`/tmp/sen045_leg2_token`, `/tmp/sen045_pre.py`, `/tmp/sen045_dry.py`, `/tmp/sen045_legs.py`, `/tmp/sen045_post.py` — all gone, verified by `ls` returning "No such file or directory"). Note: `/tmp` on Server 1 still holds files from the SEN-044 other actor (`/tmp/sen044_leg2_id`, `/tmp/sen044_legs.py`, `/tmp/sen044_preflight.py`, `/tmp/sen044_verify1.py`) — not this run's files, left untouched; their cleanup is the other actor's (or the coordinator's) to arrange.
 
 ## What was NOT verified
 
-*(To be filled first-hand in this run.)*
+- **Telegram message id / device receipt:** the dispatcher does not log or return the Telegram `message_id`, so the exact message id and confirmation that the message rendered on Surendra's device cannot be established from the server side. The prompt's dispatch is evidenced by the configured channel, the synchronous send inside the 200-OK submission, and the absence of any dispatch-error or offline-queue log line. If Muse or Surendra eyeball the Telegram client, the message above should be visible there — once, for this run's single leg-2 submission (no duplicate actor this run).
+- **Ledger re-verification after the legs:** the file ledger entry for leg 1 was verified by hash linkage (seq-65 `current_hash` = seq-66 `previous_hash`, re-checked by direct file read); a full-chain re-verification run was not performed as part of this task.
+- **No other approval traffic:** the pending list was empty before the legs and held exactly this run's leg-2 request after them; earlier pending history was not audited.
+- **What restarted Sentinel at 16:58:37 IST:** the service start predates this run; the initiator of that restart was not established here. The start timestamp is the no-restart baseline for this run only.
+- **Run numbering:** this task is titled "live proof run 4", and SEN-038's evidence is also titled "run 4"; SEN-036's evidence is also titled "run 2", SEN-042's also "run 2", SEN-037's also "run 3", SEN-043's "run 3", SEN-040's also "run 4". No ruling was found in the hub since. This is a record question for the coordinator; the live legs proceeded regardless — the numbering does not change what was run or what was verified. This run is recorded as TASK-SEN-045's live proof, with the collisions stated plainly here.
 
 ## Verdict
 
-*(To be filled first-hand in this run.)*
+**PASS** — both behaviours verified live as specified: one low-risk action auto-approved (leg 1, `appr_f66ca920f57e`, ledger seq 66, hash-chained) and one high-risk action prompting on Telegram (leg 2, `appr_53ef5e1cfb62`, PENDING, expired undecided, approve link dead after expiry), each exactly once by this run. No code change was needed — the approval path behaved as specified against the existing deploy. No duplicate legs by a second actor occurred this run (pending list held exactly one item after the legs). The Sentinel restart at 16:58:37 IST predates this run and is recorded as a baseline caveat, not a verdict issue.
 
 ## Five states
 
 - implemented: YES (this evidence doc filed on branch `musetp7/task-sen-045-approval-path-live-proof-run-4`)
-- tested: NO (legs not yet run at filing of this checkpoint)
+- tested: YES (both live legs run exactly once by this run against live Sentinel on Server 1, outcomes above)
 - merged: NO (work PR open at filing; peer merge owed — never merge own PR)
-- deployed: NO (nothing deployed; proof runs against the existing deploy, service unchanged)
+- deployed: NO (nothing deployed; proof ran against the existing deploy, service unchanged)
 - production-verified: NO (paired verification by a different chat owed before this counts)
 
 — Muse TP7
