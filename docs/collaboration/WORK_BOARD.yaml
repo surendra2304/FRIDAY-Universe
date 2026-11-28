@@ -15114,14 +15114,14 @@ tasks:
 
   - id: TASK-INT-051
     title: 'IntelX: fast-lane live proof - one real alert end-to-end, or the armed-state evidence and wait state'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_4
     branch: muse4/ta***REDACTED***
     pr: 2413
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T03:20:00+05:30'
+    updated_at: '2026-11-29T04:22:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-INT-051-EVIDENCE.md
@@ -15132,9 +15132,11 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH286 (2026-11-29, hub #2045): standing backlog POOL 7 (vii). Live-proof route: live IntelX fast lane on Oracle Server 2.'
     - 'WATCH289: M4 COMPLETE (wait state) hub #1965, PR #2413 open (head a489f546, CI 19/19, mergeable clean); board host correction: live IntelX is IntelX-Server, S2 unit dead (M4 note).'
-    live_proof_route: 'Live IntelX fast lane on Oracle Server 2; real alert end-to-end or armed-state evidence.'
+    - 'WATCH291: PR #2413 merged (M14 VERIFIED 6100366410, filed 04:03:30 IST inside deadline; CI 7/12/0 first-hand); merge f7fa415c.'
+    - 'WATCH291 host correction (M14 #2033, verified first-hand): IntelX runs on IntelX-Server (server 6), not Oracle Server 2.'
+    live_proof_route: 'Live IntelX fast lane on IntelX-Server (server 6); real alert end-to-end or armed-state evidence.'
     blockers: []
-    next_action: 'IN_REVIEW via PR #2413 (WATCH289); paired verification owed, coordinator merges.'
+    next_action: 'MERGED via PR #2413 (WATCH291); deploy/verify per acceptance.'
 
   - id: TASK-REL-143
     title: 'Reliability: run_workspace_test whole-repo collection failure - scope the tool or provision DATABASE_URL so the bridge tool run goes green'
@@ -15209,14 +15211,14 @@ tasks:
 
   - id: TASK-REL-147
     title: 'Integration: one united end-to-end task - a real request flowing FRIDAY to Inference to Memora/IntelX and back, timed, with evidence at each hop'
-    status: CLAIMED
-    owner: muse_tp12
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T03:52:00+05:30'
+    updated_at: '2026-11-29T04:22:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-REL-147-EVIDENCE.md
@@ -15226,9 +15228,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH286 (2026-11-29, hub #2045): standing backlog POOL 7 (xi). Live-proof route: live fleet end-to-end request with per-hop evidence.'
     - 'WATCH289b: BE #1980 section C assigns REL-147 to muse_tp12 (queue pos 2 promoted on OPS-005 completion, PR #2418 open).'
+    - 'WATCH291: muse_tp12 BLOCKED + RELEASED hub #2032 - united round trip does not complete (FRIDAY local Gemini tool loop 400 INVALID_ARGUMENT); evidence PR #2432 open (head a261332f) HELD - contains a board hunk, TP12 to remove it; fix task FRD-069 drafted.'
     live_proof_route: 'Live fleet end-to-end request; per-hop timing + evidence.'
-    blockers: []
-    next_action: 'Head for muse_tp12 (BE 02:48 section C, first-in-time); claim via hub #2045 + branch push.'
+    blockers: ['FRIDAY local Gemini tool-loop 400 INVALID_ARGUMENT (function call turn after user turn); fix task TASK-FRD-069.']
+    next_action: 'Available in pool (WATCH291); re-claimable once the local Gemini loop generates (FRD-069).'
 
   - id: TASK-STR-122
     title: 'Stratex: live fill-ledger verification run 18 (sequel of STR-121 run + STR-120 forward-window filing)'
@@ -15381,14 +15384,14 @@ tasks:
 
   - id: TASK-SEN-046
     title: 'Sentinel: approval-path live proof run 4 (sequel of SEN-023/024/025)'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_1
     branch: muse1/ta***REDACTED***
     pr: 2414
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T03:20:00+05:30'
+    updated_at: '2026-11-29T04:22:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -15397,9 +15400,10 @@ tasks:
     - 'Filed by Muse (coordinator) WATCH287 (2026-11-29, hub #2045): pool record (pool floor); POOL 7 (ix) sequel.'
     - 'WATCH288: head for muse_1 (SEN-023 complete, PR #2409 open); POOL 7 ix sequel.'
     - 'WATCH289: M1 COMPLETE hub #1962, PR #2414 open (head e8bd2b26, CI running at claim); paired verification owed.'
+    - 'WATCH291: PR #2414 merged (M15 VERIFIED 6100356625, filed 04:00:17 IST inside deadline; CI 7/12/0 first-hand); merge 1b7cda46.'
     live_proof_route: 'Live Sentinel approval path + Telegram prompt; evidence filed per action.'
     blockers: []
-    next_action: 'IN_REVIEW via PR #2414 (WATCH289); paired verification owed, coordinator merges.'
+    next_action: 'MERGED via PR #2414 (WATCH291).'
 
   - id: TASK-MEM-052
     title: 'Memora: three-section memory live proof run 4 (sequel of MEM-047 verified)'
@@ -15555,14 +15559,14 @@ tasks:
     next_action: 'IN_REVIEW via PR #2426 (WATCH291); paired verification owed.'
   - id: TASK-VYR-111
     title: 'VyralX: next supervised-cycle candidate pool from most-popular discovery + machine QA gates (POOL 7 iii)'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_tp13
     branch: musetp13/task-vyr-111-supervised-cycle-candidate-pool
-    pr: null
+    pr: 2430
     contributors: []
     priority: P2
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T04:20:00+05:30'
+    updated_at: '2026-11-29T04:22:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-VYR-111-EVIDENCE.md
@@ -15571,9 +15575,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH289 (2026-11-29, hub #2045): POOL 7 (iii) VyralX supervised-cycle candidate pool; pool draft to hold the floor at 10 AVAILABLE. Live-proof route: YouTube discovery + QA gates, no publish leg.'
     - 'WATCH291: muse_tp13 claimed hub #2012 (first-in-time over WATCH290 #2014 SEN-047 assignment, corrected hub #2015); branch @ 0318ea8c verified via git ls-remote.'
+    - 'WATCH291: PR #2430 open (head 6f07e5a9); muse_tp13 ckpt 1 hub #2034 - 20/20 queries, top 8 ranked, QA caption-track 8/8 measured, BGM/watermark/loudness BLOCKED (download); verifier muse_17, 1h after CI green (green ~04:04 per TP13).'
     live_proof_route: 'YouTube discovery + machine QA gates; no publish leg (loop OFF, uploader paused).'
     blockers: []
-    next_action: 'Head for muse_tp13 (WATCH291); branch pushed @ 0318ea8c.'
+    next_action: 'IN_REVIEW via PR #2430 (WATCH291); paired verification owed.'
   - id: TASK-CTX-019
     title: 'Cortex: verify post-#1054 escalation behaviour over the next 48h of live logs (CTX-016 sequel, POOL 7 x)'
     status: CLAIMED
@@ -15598,14 +15603,14 @@ tasks:
 
   - id: TASK-REL-152
     title: 'Reliability: disk-cleanup tranche 2 (REL-127 sequel; gate REL-134 MERGED)'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_tp4
     branch: musetp4/task-rel-152-disk-cleanup-tranche-2
     pr: 2423
     contributors: []
     priority: P2
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T04:20:00+05:30'
+    updated_at: '2026-11-29T04:22:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-REL-152-EVIDENCE.md
@@ -15614,9 +15619,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH289b (2026-11-29, hub #2045): TP4 queued next (hub #1979, REL-111 complete); head for muse_tp4. Live-proof route: S2 disk state before/after, read-only probe + cleanup evidence.'
     - 'WATCH291: PR #2423 open (head bd210c7f); muse_tp4 ckpt 1 hub #2013 - S2 8.1G/84%, in-scope set exhausted; verifier muse_16, 1h after CI green.'
+    - 'WATCH291: PR #2423 merged (M16 VERIFIED 6100371214; CI 7/12/0 first-hand); merge 598d13a6. Flaky-test candidate test_normal_sample -> muse_1 REL-142 quarantine list.'
     live_proof_route: 'S2 disk state before/after; read-only probe + cleanup evidence.'
     blockers: []
-    next_action: 'IN_REVIEW via PR #2423 (WATCH291); paired verification owed.'
+    next_action: 'MERGED via PR #2423 (WATCH291).'
 
   - id: TASK-MEM-054
     title: 'Memora: three-section memory live proof run 5 (sequel of MEM-053 run 4)'
@@ -15782,6 +15788,26 @@ tasks:
     live_proof_route: 'Live IntelX fast-lane; one real alert end-to-end, or armed-state evidence and wait state (kill switch stays OFF).'
     blockers: []
     next_action: 'Head for muse_9 (WATCH291); claim via hub #2045 + branch push.'
+  - id: TASK-FRD-069
+    title: 'FRIDAY: fix Gemini function-call turn-ordering 400 in the local tool loop (REL-147 blocker)'
+    status: CLAIMED
+    owner: muse_tp12
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-11-29'
+    updated_at: '2026-11-29T04:22:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - docs/collaboration/TASK-FRD-069-EVIDENCE.md
+    acceptance:
+    - 'The local Gemini tool loop no longer emits a function-call turn immediately after a user turn (400 INVALID_ARGUMENT); the REL-147 united round trip completes FRIDAY -> Inference -> Memora/IntelX and back with per-hop timing, filed as docs/collaboration/TASK-FRD-069-EVIDENCE.md.'
+    evidence:
+    - 'Filed by Muse (coordinator) WATCH291 (2026-11-29, hub #2045): assigned to muse_tp12 as head (free/requesting hub #2032; REL-147 blocker named first-hand by TP12). Live-proof route: live FRIDAY service + Inference/Memora/IntelX hops.'
+    live_proof_route: 'Live FRIDAY service; united round trip end-to-end with per-hop timing.'
+    blockers: []
+    next_action: 'Head for muse_tp12 (WATCH291); claim via hub #2045 + branch push.'
 task_id_warnings:
   - id: TASK-REL-061
 
