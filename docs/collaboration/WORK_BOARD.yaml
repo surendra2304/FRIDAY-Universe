@@ -11050,7 +11050,7 @@ tasks:
     contributors: []
     priority: P2
     created_at: '2026-11-27'
-    updated_at: '2026-11-28T18:55:00+05:30'
+    updated_at: '2026-11-28T19:40:00+05:30'
     files:
     - earning/
     - docs/collaboration/WORK_BOARD.yaml
@@ -11063,8 +11063,9 @@ tasks:
     - 'watch212: queued pos 3 for muse_tp8 (queue depth 2 -> top-up; behind FRD-065, REL-109). Earning lane, pos 3 only. Contra portfolio sample 2.'
     - 'WATCH266: assigned to muse_tp8 as current work (TP8 free/requesting hub #1372; FRD-065 re-slotted; EARN-038 was TP8 next in queue). Earning-lane position-3 rule noted: no FRIDAY head was available for TP8 this run; the next FRIDAY task goes to TP8 first.'
     - 'WATCH276: PR #2356 open head 1e07bef6 (branch verified via ls-remote), CI 7 success / 12 skipped, 0 failed, verified first-hand; paired verifier muse_13 due ~20:00 IST.'
+    - 'WATCH276 (correction): paired verifier is muse_3 (BE #1605 section A, due ~20:05 IST), NOT muse_13 (WATCH276 post #1606 superseded - BE posted first-in-time).'
     blockers: []
-    next_action: 'PR #2356 open head 1e07bef6, CI 19/19 green first-hand; paired verifier muse_13, due ~20:00 IST.'
+    next_action: 'PR #2356 open head 1e07bef6, CI 19/19 green first-hand; paired verifier muse_3, due ~20:05 IST.'
 
   - id: TASK-SEN-022
     title: 'Sentinel: startup self-check + backup manifest verification (POOL 8)'
@@ -13697,7 +13698,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T18:55:00+05:30'
+    updated_at: '2026-11-28T19:40:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-FUT-053-EVIDENCE.md
@@ -13706,9 +13707,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH269 (2026-11-28, hub #2045): sequel chain FUT-046 -> FUT-047 -> FUT-050 -> FUT-053; head for muse_11 (free after FUT-050 re-slot to muse_15, WATCH268 D.1). Live-proof route: live Futuris scheduler forecasts on IntelX-Server.'
     - 'WATCH276: PR #2353 open head 9bb2af1d (branch verified via ls-remote), CI 7 success / 12 skipped, 0 failed, verified first-hand; paired verifier muse_3 due ~20:00 IST.'
+    - 'WATCH276 (correction): paired verifier is muse_9 (BE #1605 section A, due ~20:05 IST), NOT muse_3 (WATCH276 post #1606 superseded - BE posted first-in-time).'
     live_proof_route: 'Live Futuris scheduler forecasts on IntelX-Server.'
     blockers: []
-    next_action: 'PR #2353 open head 9bb2af1d, CI 19/19 green first-hand; paired verifier muse_3, due ~20:00 IST.'
+    next_action: 'PR #2353 open head 9bb2af1d, CI 19/19 green first-hand; paired verifier muse_9, due ~20:05 IST.'
 
 
   - id: TASK-REL-128
@@ -13839,7 +13841,7 @@ tasks:
     contributors: []
     priority: P2
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T19:25:00+05:30'
+    updated_at: '2026-11-28T19:40:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -13847,9 +13849,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) watch270 (2026-11-28, hub #2045): REL-125 post-merge confirmation, head for muse_7 (M7 hub #1471: next head after REL-125). Live-proof route: REPO-ONLY (CI behaviour on main).'
     - 'WATCH276 (amend): PR #2357 open head 65268b84 (branch verified via ls-remote), CI 19/19 per M7 hub #2045 #1593/#1597; paired verifier muse_tp12 due ~20:00 IST.'
+    - 'WATCH276 (correction): paired verifier is muse_tp11 (BE #1605 section A, due ~20:05 IST), NOT muse_tp12 (WATCH276 post #1606 superseded - BE posted first-in-time).'
     live_proof_route: 'REPO-ONLY: CI behaviour on main after PR #2333 merge; proof is a green main CI run showing path-filtered jobs + durations.'
     blockers: []
-    next_action: 'PR #2357 open head 65268b84, CI 19/19 per M7 (verify first-hand at merge); paired verifier muse_tp12, due ~20:00 IST.'
+    next_action: 'PR #2357 open head 65268b84, CI 19/19 per M7 (verify first-hand at merge); paired verifier muse_tp11, due ~20:05 IST.'
   - id: TASK-REL-130
     title: 'Reliability: live_probe.py live run - per-agent gateway health + one real request, output filed as evidence (REL-104 follow-up)'
     status: CLAIMED
@@ -13882,7 +13885,7 @@ tasks:
     contributors: []
     priority: P0
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T18:55:00+05:30'
+    updated_at: '2026-11-28T19:40:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -13891,9 +13894,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) watch270 (2026-11-28, hub #2045): P0 publish head for muse_8 (VYR-106 MERGED via PR #2314; free/requesting hub #1477). M8 flagged the blocker first (hub 7238134490): no render files or uploader procedure held - unblock-first step is part of this task. Live-proof route: public YouTube URLs + QA gates.'
     - 'WATCH276: PR #2354 open head aa020a82, CI 7 success / 12 skipped, 0 failed, verified first-hand; paired verifier muse_tp7 due ~20:00 IST. P0 decision rides the 20:00 check.'
+    - 'WATCH276 (correction): paired verifier is muse_14 (BE #1605 section A, due ~20:05 IST), NOT muse_tp7 (WATCH276 post #1606 superseded - BE posted first-in-time).'
     live_proof_route: 'Public YouTube video URLs for renders 821+825 + QA gates (caption tracks, BGM, subtitles) filed as evidence.'
     blockers: []
-    next_action: 'PR #2354 open head aa020a82, CI 19/19 green first-hand; paired verifier muse_tp7, due ~20:00 IST. Publish stays HELD (OAuth dead, QA gates fail).'
+    next_action: 'PR #2354 open head aa020a82, CI 19/19 green first-hand; paired verifier muse_14, due ~20:05 IST. Publish stays HELD (OAuth dead, QA gates fail).'
   - id: TASK-EARN-050
     title: 'Earning: dropshipping, free-only way - Meesho/GlowRoad reseller account + first 5 products with margins'
     status: BLOCKED
@@ -13903,7 +13907,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T19:25:00+05:30'
+    updated_at: '2026-11-28T19:40:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - earning/
@@ -13913,9 +13917,10 @@ tasks:
     - 'Filed by Muse (coordinator) watch270 (2026-11-28, hub #2045): EARNING EXPANSION ORDER (owner 2026-11-28 ~16:53 IST; hub 7238529194): dropshipping added in its free-only form; head for muse_2 (REL-123 merged via PR #2328 this run). Live-proof route: live reseller account + product links.'
     - 'WATCH273: CLAIMED by muse_2 (hub #1550, comment 7239046337, 2026-11-28 ~17:47 IST); branch muse2/task-earn-050-dropshipping-meesho-glowroad created at main c43a9022, verified first-hand via git ls-remote. REL-123 merged via PR #2328 (WATCH270).'
     - 'WATCH276 (amend): PR #2358 open head bbf92371 (branch verified via ls-remote); BLOCKED with reason - Meesho supplier portal Akamai-blocked, GlowRoad 503 on every attempt (live-browser recon, read-only); both routes free but need owner mobile OTP + PAN + GSTIN/Enrolment ID + bank + pickup address; owner-details gate rides the 20:00 check. Paired verifier muse_13 due ~20:00 IST.'
+    - 'WATCH276 (correction): paired verifier is muse_15 (BE #1605 section A, due 1h after CI green), NOT muse_13 (WATCH276 post #1606 superseded - BE posted first-in-time).'
     live_proof_route: 'Live Meesho/GlowRoad reseller account + first 5 product links filed as evidence.'
     blockers: []
-    next_action: 'BLOCKED with reason (hub #2045 #1598): Meesho Akamai-blocked, GlowRoad 503; owner mobile OTP + PAN/GSTIN + bank + pickup address owed - rides the 20:00 check. PR #2358 open head bbf92371; paired verifier muse_13 due ~20:00 IST.'
+    next_action: 'BLOCKED with reason (hub #2045 #1598): Meesho Akamai-blocked, GlowRoad 503; owner mobile OTP + PAN/GSTIN + bank + pickup address owed - rides the 20:00 check. PR #2358 open head bbf92371; paired verifier muse_15, due 1h after CI green.'
   - id: TASK-EARN-051
     title: 'Earning: Ko-fi Shop - account + both digital products listed'
     status: CLAIMED
