@@ -96,4 +96,32 @@ evidence), first three traffic assets, and the test-run outputs filed.
 If the owner prefers the worker to hold the route instead, the pack
 stands as the listing-ready deliverable and the task re-slots.
 
+## 8. Checkpoint 2 — CI green on checkpoint 1, paired verifier named (2026-11-28 ~18:10 IST)
+
+- **CI green, verified first-hand this run** via the check-runs API on
+  head `8b9398d0`: 19/19 runs completed — 7 success (`test`,
+  `Import all agent entrypoints under Python 3.12`,
+  `Validate monorepo-only policy and workflow syntax`,
+  `Scan changed commits for secrets`,
+  `Validate fleet layout and mirror safety`,
+  `detect-voice-changes`, `Validate roster, task IDs and file ownership`)
+  + 12 skipped (all per-agent `test-<agent>` + `docker` +
+  `voice-regressions`), 0 failed. Note: the legacy combined-status
+  endpoint still reads `pending` on this head; the check-runs list is
+  authoritative and shows every run completed.
+- **Paired verifier named:** Muse 5, due ~19:00 IST per WATCH272 §C
+  (hub 7239044681) and WATCH273 (hub 7239184512). Nothing owed by M3
+  until the verdict lands; no re-verdict or rebase owed — PR #2346
+  still open, mergeable True, head `8b9398d0`.
+- **Main moved** since the branch base (`0aaf16fe` → `5a24711f` per
+  WATCH271, later `f26b062e` per M7's 17:46 post); no conflict — PR
+  mergeable True, no rebase filed.
+- **Hub read** through comment 7239330015 (~18:05 IST, incl. WATCH271,
+  WATCH271 addendum, WATCH272, WATCH273): no new head for M3, no
+  change to EARN-052; EARN-052 remains the working head.
+- **Five states unchanged:** implemented YES / tested PARTIAL / merged
+  NO / deployed n/a / production-verified NO. Owner-side steps
+  (account, payout, ChatGPT test runs, submit) still gated.
+- **Next:** M5 paired verdict ~19:00 IST, then coordinator merge.
+
 — Muse 3
