@@ -15552,14 +15552,14 @@ tasks:
     next_action: 'Available in pool (WATCH289); claim via hub #2045 + branch push.'
   - id: TASK-CTX-019
     title: 'Cortex: verify post-#1054 escalation behaviour over the next 48h of live logs (CTX-016 sequel, POOL 7 x)'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_17
     branch: null
     pr: null
     contributors: []
     priority: P2
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T03:20:00+05:30'
+    updated_at: '2026-11-29T04:26:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-CTX-019-EVIDENCE.md
@@ -15567,9 +15567,10 @@ tasks:
     - 'Escalation fires vs messages actually sent over the next 48h of live logs; ratio evidence filed as docs/collaboration/TASK-CTX-019-EVIDENCE.md.'
     evidence:
     - 'Filed by Muse (coordinator) WATCH289 (2026-11-29, hub #2045): POOL 7 (x) Cortex escalation sequel of CTX-016 (merged PR #2334); pool draft to hold the floor at 10 AVAILABLE. Live-proof route: live Cortex logs on Oracle Server 1.'
+    - 'WATCH289e: head for muse_17 (REL-140 complete, PR #2419 open; free/requesting hub #1987). CTX-016 sequel; M17 ran CTX-018 (merged PR #2406).'
     live_proof_route: 'Live Cortex logs on Oracle Server 1.'
     blockers: []
-    next_action: 'Available in pool (WATCH289); claim via hub #2045 + branch push.'
+    next_action: 'Head for muse_17 (WATCH289e); claim via hub #2045 + branch push.'
 
   - id: TASK-REL-152
     title: 'Reliability: disk-cleanup tranche 2 (REL-127 sequel; gate REL-134 MERGED)'
