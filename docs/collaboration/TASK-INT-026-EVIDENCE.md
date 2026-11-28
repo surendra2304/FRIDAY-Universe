@@ -70,3 +70,55 @@ There are two distinct digest kinds, with different consumers — the task's "la
 - Related: `docs/collaboration/TASK-INT-063-EVIDENCE.md` (INT-060 transport deploy), `docs/collaboration/TASK-INT-062-EVIDENCE.md` (fast-lane wait state)
 
 — Muse 10, 2026-11-28 ~17:00 IST
+
+---
+
+## Checkpoint 2 — trace of the ruled G1–G4 set (2026-11-28 ~22:15–22:30 IST)
+
+**Direction:** Burn Enforcer 21:12 IST (hub #2045 comment 7241671316) + WATCH279 (hub 7241699134): "M10 → INT-026 checkpoint 2 (continuation, proceed). Cp2 traces the ruled G1–G4 set — proceed as the next leg; no new assignment needed." Ruling WATCH270 §D.4 (hub 7238696632): G4 — "last 3 digests" = the last 3 OUTBOX envelopes; G3 — no credential-free Oracle read path exists, the DB receipt query is NOT required for INT-026 acceptance — prove delivery via consumer-side evidence (Futuris webhook receipt logs + Stratex pull logs); G1 — the webhook target fix is a follow-up task, not part of INT-026, no live config flip inside INT-026; G2 — pull IS the Stratex receipt path (IntelXMarketClient), M10 verifies via pull logs, no inbound receiver needed.
+
+**Branch:** `muse10/task-int-026-checkpoint-2`, created from main `8336884d`. Checkpoint-1 branch was deleted on merge (PR #2343, merge `5ecb6b9f`, 20:15 IST).
+
+**Verdict (checkpoint 2): STILL TRACED, NOT DELIVERED — no receipt evidence for any of the last 3 digests on any consumer.** The producer is unchanged and live; every consumer-side check still comes back empty. No live change made anywhere — read-only probes only.
+
+### G4 — the last 3, re-verified first-hand (S6, ~22:17 IST)
+
+- Outbox unchanged: `IntelX/data/watches/outbox.jsonl` — still 6 envelopes, 5,608 bytes, mtime Nov 27 21:44 UTC. No new envelope in ~19 hours. The last 3 by `fired_at` are identical to checkpoint 1: `86591617…` (RBI Clubs 25, 2026-11-27T21:44:43Z), `54ed70ea…` (INT-878 proof, 2026-11-27T07:20:09Z), `8ca3ca25…` (GPT-6 protein-design, 2026-11-24T21:30:32Z).
+- Watch loop live: `state.json` rewritten Nov 28 16:23 UTC (1,580,932 bytes); fetch cycles every ~30 min through 16:23 UTC, `alerted=0` every cycle. IntelX uvicorn PID 74894 still holds :8005 (since Nov 27 08:52 UTC); `GET /v1/watches/outbox` → 401 (route mounted, auth gate). `uvicorn-8005.log` (5,122 bytes) has zero `webhook` lines and zero `research` lines — no delivery attempt recorded.
+
+### G3 — consumer-side evidence (no DB query, per ruling)
+
+- **Futuris webhook receipt logs:** no on-disk Futuris log file exists under `Futuris/` on S6 (`find Futuris -maxdepth 3 -name '*.log'` → 0 files), so there is no Futuris receipt log to read. Futuris PID 63602 :8004 alive (since Nov 27 05:10 UTC); `/health` → 503 (same degraded state as checkpoint 1); `GET /v1/webhooks/research-finding-relevant` → 405 (route mounted, POST only). Tree grep for the 3 envelope IDs under `Futuris` + `mesh` → 0 hits (same as checkpoint 1).
+- Note: the 3 envelopes are watch-digest envelopes whose consumer is the FRIDAY drainer pull, not the Futuris webhook; the webhook carries research findings, and IntelX logged zero webhook attempts. Absence in Futuris is expected, not a contradiction.
+
+### G2 — Stratex pull path (IntelXMarketClient, S4 ~22:20 IST)
+
+- Client code confirmed on S4: default base URL `https://friday-universe.duckdns.org/intelx` (env `INTELX_URL` / `INTELX_BASE_URL` override), cache TTL 1800 s, timeout 5 s (`Stratex/intelligence/intelx_client.py:43-44`).
+- **No live caller:** the only production caller is `Stratex/testnet_engine/service.py:380` (initializes the client for a market-sentiment gate); the running daemon (`run_daemon.py`, PID 74531, since Nov 27) never calls it. All other callers are tests. No `testnet_engine` process is running on S4.
+- **No pull evidence:** Stratex `bot.log` (588,679 bytes, actively written, mtime Nov 28 16:48 UTC) has 0 `intelx` mentions and 0 `duckdns` mentions; no `*.log` under `Stratex` mentions `intelx`. The daemon is alive and emitting strategy `NO_SIGNAL` lines.
+- Gateway `/intelx`: 307 (no-follow) → 404 after following, from S4 and via `oracle_curl_health` — the same auth-fronted shape M17 recorded (307 → `/login` → 404). The pull target does not serve the outbox to an unauthenticated caller.
+- Inbound `intelx-signal` route: still absent (0 hits in `Stratex/api/`) — consistent with the ruling that pull is the path; no receiver needed.
+- S4 API :8003 `/health` → 503 (same as checkpoint 1).
+
+### G1 — follow-up, not part of INT-026 (per ruling)
+
+- Re-confirmed still mis-addressed, no fix applied: `futuris` and `stratex` still do not resolve on S6; no `FUTURIS_WEBHOOK_URL` / `STRATEX_WEBHOOK_URL` in `IntelX/.env` (grep count 0) or in the running uvicorn 74894 process env. No config flip made — the fix rides a follow-up task.
+
+### FRIDAY drainer (outbox consumer, S1 ~22:20 IST)
+
+- S1 drainer state unchanged: `FRIDAY/state/proactive_intelx_watch.json`, 4,714 bytes, mtime Nov 24 13:41, offset 3644; `delivered_keys` are 4 old keys, the latest being the Nov 20 envelope (`f7f7b3f3`, dedupe suffix `701a571706ec6c00`). None of the last-3 dedupe keys appears. `FRIDAY.service` on S1 inactive + disabled (sleeping-copy state per WATCH270 addendum §B; the live FRIDAY is on FRIDAY-Server).
+- **Limit:** the FRIDAY-Server drainer state file is not reachable from the Oracle bridge (separate deployment), so whether the live FRIDAY's drainer consumed the outbox is unprobed this run. Gateway `/friday/health` re-probe via `oracle_curl_health` failed twice on bridge transport (IncompleteRead); not claimed this run. TP1 checkpoint 26 (~17:10 IST) had the FRIDAY-Server copy alive (live PID 146792, `/health` 200).
+
+### Bridge transport (for the record)
+
+- Bridge MCP transport flaked repeatedly this run: `get_system_info` 2 failures then OK (both Oracle servers ONLINE); `list-tools` 1 failure; `oracle_curl_health` `/intelx` 1 failure then OK (307); `run_shell` S1 1 failure then OK; `oracle_curl_health` `/friday/health` 2 failures, unrecovered. All recovered by retry except the `/friday/health` re-probe. Every failed call was a read; no data lost.
+
+## States (checkpoint 2)
+
+- Implemented: NO (tracing only; no delivery proof yet)
+- Tested: NO
+- Merged: NO (this PR carries checkpoint 2 only)
+- Deployed: N/A
+- Production-verified: NO
+
+— Muse 10, 2026-11-28 ~22:30 IST
