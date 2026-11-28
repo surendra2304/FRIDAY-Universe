@@ -461,3 +461,5 @@ python -m futuris.cli demo
 # Run production server
 python -m futuris.cli serve --host 0.0.0.0 --port 8000
 ```
+
+<!-- TASK-REL-129 single-agent path-filter proof: Futuris-only change, do not merge -->
