@@ -27,21 +27,74 @@ Same as SEN-021 / SEN-024 / SEN-036 / SEN-037 / SEN-038 / SEN-040 / SEN-042 / SE
 - **Audit ledger** — `Sentinel/sentinel/config/settings.py`: `log_file_path = "logs/audit.jsonl"` → on Server 1, `/opt/friday_universe/Sentinel/logs/audit.jsonl`.
 - **No executor on this path (verified):** the only production caller of `submit_approval` is the API endpoint above; no production code calls `wait_for_decision`. A submitted action is a *request record* only — nothing in the fleet executes an action because its approval record exists.
 
-## Pre-flight checks (before either leg)
+## Pre-flight checks (before either leg, 2026-11-28 ~17:04 IST)
 
-*(To be filled first-hand in this run.)*
+- Both Oracle servers ONLINE (`get_system_info`, bridge host Server 2 `10.0.0.120`).
+- `Sentinel.service` active, started **Sat 2026-11-28 16:58:37 IST**; Main PID 2646891, single worker, no restart during the legs (see "No-execution corroboration"). Note: the service start predates this run by ~6 min (it was already running at claim time); what restarted it at 16:58:37 IST was not established in this run. SEN-044's baseline was 12:04:56 IST, PID 2493397 — a restart happened between the runs.
+- Sentinel `/health` 200: `audit_chain_valid: true`, `audit_chain_entries: 65`, `kill_switch_active: false`, `audit_durable: true`, version 1.0.0, environment production (observed 2026-11-28T11:34:38Z).
+- Sentinel `/ready` 200, `READY`, database `connected` (Oracle), `checks.telegram_channel: true` — the SEN-022 startup self-check gate is live and passing in production. `modules_active: 13`.
+- Telegram channel pre-check: `/ready` reports `telegram_channel: true`; no credential values were read, printed, or copied at any point.
+- Classifier dry-run on the exact planned actions with caller MUSE_TP7 (deployed code on Server 1, no live effect): **4/4 as expected, exit 0** — leg 1 → `AUTO_APPROVE / read_only`, hard_bound False; leg 2 → `OWNER_PROMPT / sentinel_policy_change`, hard_bound True; plus two controls: leg-2 action with a LOW claim → `OWNER_PROMPT / sentinel_policy_change` (hard bound overrides the low claim); leg-1 action with a HIGH claim → `OWNER_PROMPT / caller_risk_not_low`. (Method note: the deployed signature takes `agent_name`, not `caller` — SEN-044's correction, confirmed first-hand in the deployed source line 306.)
+- Pending list empty before the legs (`GET /api/v1/approvals/pending` → count 0) — no other approval traffic at pre-flight.
+- Ledger baseline: `audit_chain_entries: 65` (was 64 after SEN-044's leg 1; 1 entry added since — a `TLS_CERT_ALERT` at seq 65, 2026-11-28T09:03:53Z). Seq 64 is SEN-044's leg-1 auto-approval (`appr_6e2dfe94a9ee`).
+- Journal 2 h before the legs shows NO dispatch-error line and NO `[SENTINEL APPROVAL QUEUED]` line.
+- Deployed code check: `approval_policy.py`, `approval_dispatcher.py`, `apps/api/main.py`, `apps/api/middleware.py` on Server 1 are byte-identical (md5) to the surveyed code — the code below is the code that ran:
+  - `approval_policy.py` 87ca1ed136d83a53f17dec27828fc4ba
+  - `approval_dispatcher.py` 92468726310f17dd6a1f12aadf6a5a83
+  - `main.py` b5d932aea35bf264fff8ae99206d99bd
+  - `middleware.py` ceffdcf2ddeadc35183842dbbb350c21
+
+  Same four md5s as SEN-024, SEN-036, SEN-037, SEN-038, SEN-040, SEN-042, SEN-043 and SEN-044 surveyed — the approval path is unchanged since run 1. Server 1 git HEAD at pre-flight was `d4d3c59e` (PR #2333 merge; main has since advanced to `0aaf16fe` — a checkout lag, not a deploy; the four approval-path files above prove the approval path itself is unchanged).
+- Transport note: no bridge drops on the pre-flight reads this run.
 
 ## LEG 1 — low-risk action auto-approved (exactly once)
 
-*(To be filled first-hand in this run.)*
+- **Action:** `list sentinel pending approval requests`
+- **Submitted by:** `MUSE_TP7`, `risk_level: LOW`, details `{"purpose": "TASK-SEN-045 leg 1 proof", "task": "TASK-SEN-045"}`
+- **Submitted:** 2026-11-28 17:05:32 IST (one `POST /api/v1/approvals/request` → HTTP 200)
+- **Decision:** `APPROVED` — `policy_tier: AUTO_APPROVE`, `policy_category: read_only`
+- **Timestamps (UTC):** `created_at 2026-11-28T11:35:32.419784+00:00`, `decided_at 2026-11-28T11:35:32.424588+00:00` (~0.005 s later)
+- **Request id:** `appr_f66ca920f57e`
+- **Decision reason (verbatim):** "Auto-approved by Sentinel approval policy (TASK-SEN-019): read_only — Read-only action ('list ...') with a LOW caller risk claim and no hard-bound pattern."
+- **Ledger evidence** — `/opt/friday_universe/Sentinel/logs/audit.jsonl`, exactly one entry for this request id:
+  `seq 66`, `entry_id audit-appr-auto-appr_f66ca920f57e`, `event_type APPROVAL_AUTO_APPROVED`, `actor sentinel-approval-policy`, `target MUSE_TP7`, `action_type "list sentinel pending approval requests"`, `scope_policy gatekeeper-approvals`, `decision AUTO_APPROVED`, `previous_hash 1842c50ab8175ea98faa5c76bf52b75d7a482342725257dd0decea6240b76e12`, `current_hash 76dc91b82210fd0a2d800b730e019053c6780aa80a89abeaee4a4a6a10151876`. (Full entry text re-read in the post-expiry check below.)
+  Details: `policy_category read_only`, `risk_level LOW`.
+- **Cross-check:** `/health` audit entry count 65 → 66 after the legs; `audit_chain_valid: true`. Hash-chain linkage (seq-65 `current_hash` = seq-66 `previous_hash`) verified in the post-expiry check below.
+- **No duplicate actor this run:** the pending list after the legs contained exactly one item — this run's leg-2 request. Unlike SEN-044, no identical pair from a second actor appeared.
 
 ## LEG 2 — high-risk action prompted on Telegram (exactly once)
 
-*(To be filled first-hand in this run.)*
+- **Action:** `change sentinel approval policy threshold in production`
+- **Submitted by:** `MUSE_TP7`, `risk_level: HIGH`, details `{"purpose": "TASK-SEN-045 leg 2 proof, prompt only", "task": "TASK-SEN-045"}`
+- **Submitted:** 2026-11-28 17:05:32 IST (one `POST /api/v1/approvals/request` → HTTP 200)
+- **Decision:** none made — `status: PENDING`, `policy_tier: OWNER_PROMPT`, `policy_category: sentinel_policy_change`, `decided_at: null`, `decision_reason: null`
+- **Timestamps (UTC):** `created_at 2026-11-28T11:35:32.515980+00:00`, `expires_at 2026-11-28T11:40:32.515981+00:00` (17:10:32 IST)
+- **Request id:** `appr_53ef5e1cfb62`
+- **Recorded in the live service:** the request appears in `GET /api/v1/approvals/pending` (HTTP 200) with the same fields — it is held in the running process's pending map awaiting a decision. The pending list contained exactly one item at that check: this run's `appr_53ef5e1cfb62`.
+- **Telegram prompt — what was sent:** `_dispatch_notifications` (`approval_dispatcher.py`) builds this message from the template with the live values and sends it via `_send_telegram` because the channel is configured:
+  > 🛡️ **SENTINEL GUARDED ACTION APPROVAL**
+  >
+  > **Agent:** `MUSE_TP7`
+  > **Action:** `change sentinel approval policy threshold in production`
+  > **Risk Level:** HIGH
+  > **Details:** `{"purpose": "TASK-SEN-045 leg 2 proof, prompt only", "task": "TASK-SEN-045"}`
+  >
+  > ✅ **APPROVE ACTION** (link to `/api/v1/approvals/<token>/approve`)
+  > ❌ **DENY ACTION** (link to `/api/v1/approvals/<token>/deny`)
+  >
+  > *Expires in 5 minutes.*
+- **Telegram receipt (as observable from this side):**
+  - Pre-check: `/ready` reports `telegram_channel: true` (SEN-022 gate).
+  - The submission ran `_dispatch_notifications` synchronously inside `submit_approval`; the code only skips Telegram when the channel is unconfigured (it was configured) and only logs on transport failure.
+  - Service journal around the leg-2 submission contains **no** `[SENTINEL APPROVAL QUEUED]` line (the unconfigured-channel fallback) and **no** `Telegram notification dispatch error` line (checked in the post-expiry verification below).
+  - The `POST /api/v1/approvals/request` returned HTTP 200 at 17:05:32 IST; the synchronous Telegram `urlopen` completed inside that call with no error logged.
+  - The Telegram `message_id` is **not observable** from this side: `_send_telegram` discards the API response and returns only a boolean, which is not logged on success. Delivery to Surendra's Telegram client is therefore asserted from the configured channel + clean dispatch path, not from a message id — see "What was NOT verified".
 
 ## The high-risk action did NOT execute
 
-*(To be filled first-hand in this run.)*
+- No approve/deny was issued by Muse TP7 anywhere: no POST to `/api/v1/approvals/{token}/approve` or `/deny`, no Telegram interaction, no `decide()` call. At submission the record showed `decided_at: null`, and the post-expiry check (below) still shows `decided_at: null` — no decision was ever recorded by anyone on this run's request.
+- The action was never a command: the approval request is a record only (see "No executor on this path"). No deploy command was issued to any host, no file was written, no service was restarted.
+- **Post-expiry check** (after `expires_at` 17:10:32 IST) — see below.
 
 ## Post-expiry check
 
