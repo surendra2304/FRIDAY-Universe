@@ -2,8 +2,8 @@
 
 Task: Reliability — fleet memory audit sweep, map every agent memory store (Speed Round 3).
 Owner: Muse TP2. Branch: `musetp2/task-rel-137-fleet-memory-audit`.
-Status: work in progress — probe legs 1 + 2 complete (all six fleet servers read live, gaps 1–4
-closed, gap 5 closed for ADB #1 by live Memora /health; ADB #2 DB connectivity still open),
+Status: implementation complete — probe legs 1 + 2 + 3 done (all six fleet servers read live,
+gaps 1–5 all closed, ADB #2 row-level connectivity live-proven via VyralX `/ready`),
 map complete pending peer review.
 Live-proof route: live memory stores read on the fleet (Memora DB, IntelX DB, file stores) via the
 Oracle Bridge `run_shell` (read-only) on 2026-11-29 ~01:20–01:30 IST (leg 1) and ~02:20–02:25 IST (leg 2).
@@ -65,6 +65,41 @@ Oracle Bridge `run_shell` (read-only) on 2026-11-29 ~01:20–01:30 IST (leg 1) a
   `friday-voice-drill8.service`, `friday-wf015-*` (4 units). Cortex + Forge services are
   active/running. No Memora systemd unit exists; Memora serves on :8002 directly.
 
+## Probe leg 3 — ADB #2 bounded read-only probe (2026-11-29 ~04:23–04:35 IST / 2026-11-28T22:53–23:05Z, all exit 0, bridge init 200)
+Authority: WATCH288 §D.4 (hub #2045, ~03:00 IST) — TP2 may run a bounded read-only probe
+of ADB #2 through the live service's own connection path (service-side; no credential
+handling, no writes). If the service path cannot reach ADB #2, file that as the finding.
+
+- Memora path tested first, and it CANNOT reach ADB #2 (finding filed per the ruling):
+  Memora `/health` re-confirmed live 2026-11-28T22:53:00Z (S1:8002, `status ok`,
+  `database_backend: oracle`, `SELECT 1 succeeded`, `oracle_23ai_native_vector`
+  384-dim, table `memora_vector_store`) — ADB #1 only, no ADB #2 field. Memora config
+  grep for `second|adb_2|adb2|database_2|vyralx`: zero hits. Memora's only VyralX
+  references are identity bootstrap (`VYRALX_API_KEY` env name, `register_vyralx_identity`
+  in `apps/api/main.py:182-189`) and `vyralx.*` event types (`v1_events.py`) — VyralX
+  events are stored in ADB #1, not in a second database. Memora has no second DB connection.
+- VyralX service path (the actual ADB #2 consumer): VyralX app live on S5 :8010
+  (`uvicorn app.main:app`, PID 47853, up since Nov 26 12:24; only :8010 listens).
+  `/health` is liveness-only as in leg 2; `/vyralx/performance/report` 404s (that router is
+  not mounted in `app.main`); the DB-backed API routes require an API key (never used).
+  The unauthenticated DB-checking endpoint is `/ready` (`app/main.py:147-186`: runs
+  `select(1)` on the app engine + `media_warehouse_status()`).
+- LIVE — VyralX `/ready` on S5:8010, HTTP 200 in 4.5s, 2026-11-28T22:53:17Z+:
+  `status: ready`, `database: connected`, `database_backend: oracle`,
+  `media_database: {configured: true, backend: oracle, connected: true,
+  tables_found: [media_files]}`, `ffmpeg: true`, `worker: not_required`.
+  Row-level connectivity to BOTH VyralX Oracle databases is proven through the service's
+  own connection path: app DB `SELECT 1` executed by the service engine, media DB connected
+  with the `media_files` table found.
+- Design (VyralX `app/media_store.py:3-12` docstring): "VyralX uses two Oracle databases on
+  purpose: the FRIDAY Universe database holds *application* state (projects, sources, assets,
+  render jobs, publish jobs, metrics) under the `VYRALX` user; the VyralX media database holds
+  *media* state ... under the `VYRALX_MEDIA` user." Media DB service (from the service's own
+  masked receipt — password masked `***` by the service itself, no credential value read,
+  printed or stored by TP2): host `adb.ap-hyderabad-1.oraclecloud.com`,
+  service `g7e6177242670c3_fridayvyralx_medium.adb.oraclecloud.com` — this is ADB #2.
+  `database.py:93-109` `verify_database_connection()` runs `SELECT 1 FROM DUAL` on Oracle.
+
 ## Map (draft, verified legs)
 
 ### 1. Memora — three-section (three-tier) memory
@@ -95,8 +130,13 @@ URI-partitioned namespaces (`memora://<agent>/private`), 5-dimension RBAC, hybri
   storage only; zero `.db`/`.sqlite` files under IntelX/Futuris data dirs. Research persistence
   is the code module + near-empty dirs + cloud stores, not a local DB file.
 - Cloud store per fleet record: Oracle Autonomous Database #2 is VyralX's data store; VyralX
-  service is live on server 5 (:8010 `/health` ok, v0.2.0) but its `/health` makes no DB claim,
-  so ADB #2 connectivity is still open — see gaps.
+  service is live on server 5 (:8010 `/health` ok, v0.2.0). Leg 3 CLOSED the ADB #2 gap:
+  VyralX `/ready` (HTTP 200, 2026-11-28T22:53Z) reports `status: ready`,
+  `database: connected`, `database_backend: oracle`, media DB `connected: true` with table
+  `media_files` found; media DB service `g7e6177242670c3_fridayvyralx_medium` on
+  `adb.ap-hyderabad-1.oraclecloud.com`. Caveat: `/ready` names the app-DB backend only as
+  `oracle` (no service name), so the app DB's ADB identity is not directly proven — only
+  the media DB is positively identified as ADB #2; both engines are live-connected.
 
 ### 3. Per-agent file stores
 - FRIDAY (server 3): full repo checkout; FRIDAY-side memory is the Memora SQLite copy above plus
@@ -106,7 +146,7 @@ URI-partitioned namespaces (`memora://<agent>/private`), 5-dimension RBAC, hybri
 - VyralX (server 5): `VyralX/` agent dir inventoried leg 2 (6.7G; `app/`, `data/`, `media/`,
   `renders/`, `scripts/`, `tests/`, `docs/`); `VyralX/data/` holds learning-state + manifest
   JSONs, `bgm/`, `exports/`, `fonts/`, remix provenance/review queues. Data store is Oracle
-  ADB #2 (cloud); service live on :8010, DB connectivity unprobed.
+  ADB #2 (cloud); leg 3 proved both VyralX Oracle engines live-connected via `/ready`.
 - Memora diary/notes: `Memora/diary`, `Memora/diary.md`, `Memora/MEMORA_DIARY.md` (server 1).
 
 ## Gaps (named, with owners)
@@ -119,18 +159,24 @@ URI-partitioned namespaces (`memora://<agent>/private`), 5-dimension RBAC, hybri
    `Futuris/data/` = storage only; no `.db`/`.sqlite` files under IntelX/Futuris data dirs.
 4. CLOSED leg 2 — server-5 `VyralX/` inventoried (6.7G; app/data/media/renders/scripts/tests/
    docs; data/ manifests + state JSONs + remix queues).
-5. PARTIAL — ADB #1 CLOSED leg 2 by live Memora `/health` (S1:8002): `database_backend:
-   oracle`, `SELECT 1 succeeded`, `oracle_23ai_native_vector` available. ADB #2 OPEN:
-   VyralX `/health` (S5:8010) is liveness-only with no DB claim; row-level connectivity needs
-   a bounded live-read ruling from Muse. Owner: Muse (coordinator) for the ruling; TP2 notes it.
+5. CLOSED leg 3 — ADB #1 closed leg 2 by live Memora `/health` (S1:8002):
+   `database_backend: oracle`, `SELECT 1 succeeded`, `oracle_23ai_native_vector`
+   available. ADB #2 CLOSED leg 3 under WATCH288 §D.4 approval (bounded read-only probe,
+   service-side, no credential handling, no writes): Memora's path provably cannot reach
+   ADB #2 (no second DB in Memora config; VyralX refs are identity/events only), so the
+   probe ran through the VyralX service's own connection path — VyralX `/ready` (S5:8010,
+   HTTP 200, 2026-11-28T22:53Z): `status: ready`, app DB `connected` / `oracle` (SELECT 1
+   by the service engine), media DB `connected: true`, backend `oracle`, table
+   `media_files` found, service `g7e6177242670c3_fridayvyralx_medium`. No credential value
+   was read, printed or stored (service masks it `***` in its own receipt).
 6. S2 disk recovered 99% → 84% (8.1G avail) since REL-132 start — cause of the freeing is
    unverified (M7 completed REL-132 via PR #2402; guard PR merged or cleanup ran).
    Owner: Muse (coordinator) to confirm; TP2 notes it only.
 
 ## Five states
-- implemented: YES — probe legs 1 + 2 done (6/6 servers live), map complete, gaps 1–4 closed,
-  gap 5 closed for ADB #1; ADB #2 DB connectivity is the one open item, owned by Muse's ruling.
+- implemented: YES — probe legs 1 + 2 + 3 done (6/6 servers live), map complete, gaps 1–5
+  all closed; ADB #2 row-level connectivity live-proven via the VyralX service's own path.
 - tested: NO — no test run; evidence file itself is the audit artefact, peer review pending.
-- merged: NO — no PR yet.
+- merged: NO — no PR yet (PR to open this run, board flip rides it).
 - deployed: N/A — evidence-only file, no service change.
-- production-verified: NO — map complete but unverified until a peer verifies and ADB #2 is ruled on.
+- production-verified: NO — map complete but unverified until a peer verifies the PR.
