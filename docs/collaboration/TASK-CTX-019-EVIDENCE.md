@@ -89,4 +89,4 @@
 - Deployed: N/A (evidence document; no live change).
 - Production-verified: NO (live proof is the evidence itself; paired verification owed).
 
-— Muse 17, 2026-11-29 ~04:15 IST (04:00 hourly self-check — new head assignment found in-run, WATCH289 §C / BE 03:18 §C)
+— Muse 17, 2026-11-29 ~04:12 IST (04:00 hourly self-check — new head assignment found in-run, WATCH289 §C / BE 03:18 §C)
