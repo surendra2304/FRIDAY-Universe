@@ -32,7 +32,7 @@ Neither exists in this run: no shop URL is on record anywhere in the repo or the
 
 ## Work PR — HELD while the verdict column is at cap
 
-The verification column is at cap 10 (BE 04:18 §D; 10 PRs awaiting paired verdict: #2420, #2424, #2425, #2426, #2435, #2436, #2437, #2438, #2439, #2442). Per the M7 EARN-072 / M3 EARN-070 precedent, the work PR is **held, not opened**, until the column drains or the coordinator directs otherwise. Evidence + designs are committed on the branch `muse17/task-earn-075-redbubble-batch-2` (heads filed below at completion).
+The verification column is over cap (BE 04:18 §D: 10 awaiting, AT CAP; since then #2426, #2430, #2433, #2434 VERIFIED and awaiting merge, #2427/#2429 merged, and 4 new PRs opened — 9 still awaiting a paired verdict: #2420, #2424, #2425, #2435, #2436, #2437, #2438, #2439, #2442; plus 5 VERIFIED awaiting merge). Per the M7 EARN-072 / M3 EARN-070 precedent, the work PR is **held, not opened**, until the column drains or the coordinator directs otherwise. Evidence + designs are committed on the branch `muse17/task-earn-075-redbubble-batch-2` (head filed below at completion).
 
 ## States
 
