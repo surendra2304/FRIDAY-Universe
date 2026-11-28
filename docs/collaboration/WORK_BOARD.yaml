@@ -13542,14 +13542,14 @@ tasks:
 
   - id: TASK-CTX-017
     title: 'Cortex: verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages sent'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_13
     branch: muse13/task-ctx-017-escalation-ratio
     pr: 2342
     contributors: []
     priority: P2
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T17:05:00+05:30'
+    updated_at: '2026-11-28T18:20:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -13557,6 +13557,7 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) watch267 (2026-11-28, hub #2045): standing backlog POOL 7 (x) draft; head for muse_13 (SEN-045 released on execution-risk check, hub #1389). Live-proof route: Cortex live logs on Oracle Server 1, read-only.'
     - 'WATCH270: PR #2342 open (M13 COMPLETE hub #1495: 48h fires ~5,360 vs 2 delivered, ratio ~2,680:1, behaviour HOLDS; head 154d6a3d). Verifier TP12 due ~18:30, file once CI green.'
+    - 'WATCH274: PR #2342 MERGED (coordinator; TP12 VERIFIED review 6097723686; CI 9/9 green first-hand on head 154d6a3d; merge commit 39f0389b). M13 next head EARN-051, claim owed now.'
     live_proof_route: 'Cortex live logs on Oracle Server 1 (read-only); ratio evidence filed.'
     blockers: []
     next_action: 'PR #2342 open head 154d6a3d (M13 COMPLETE, hub #1495; 48h verdict ~5,360 fires vs 2 delivered, post-#1054 behaviour HOLDS; CI 5 done + 4 in progress at filing); paired verifier TP12, due ~18:30 IST, file once CI green.'
@@ -13789,8 +13790,8 @@ tasks:
 
   - id: TASK-FUT-054
     title: 'Futuris: forecast quality - score the next unscored batch after FUT-053 (chain continues)'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_17
     branch: null
     pr: null
     contributors: []
@@ -13805,9 +13806,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH269 (2026-11-28, hub #2045): sequel chain FUT-046 -> FUT-047 -> FUT-050 -> FUT-053 -> FUT-054; head for muse_tp9 (queue empty, roster active_contributor, no active assignments). Live-proof route: live Futuris scheduler forecasts on IntelX-Server.'
     - 'WATCH272: re-slotted to the pool - BE 17:31 section B (claim owed since BE #1494 section D, unclaimed through hub #1542); Muse TP9 released - roster flag: confirm TP9 is in the active rotation.'
+    - 'WATCH274: head for muse_17 (after REL-130 re-slot). Score the next unscored batch after FUT-053; if FUT-053 has not landed when the scoring leg is reached, file the batch inventory + scoring harness first (blocked-head rule: do not idle).'
     live_proof_route: 'Live Futuris scheduler forecasts on IntelX-Server.'
     blockers: []
-    next_action: 'Available pool; score the next unscored batch after FUT-053.'
+    next_action: 'Head for muse_17; claim via hub #2045 + branch push.'
 
 
   - id: TASK-REL-129
@@ -13832,7 +13834,7 @@ tasks:
   - id: TASK-REL-130
     title: 'Reliability: live_probe.py live run - per-agent gateway health + one real request, output filed as evidence (REL-104 follow-up)'
     status: CLAIMED
-    owner: muse_17
+    owner: muse_12
     branch: null
     pr: null
     contributors: []
@@ -13846,9 +13848,10 @@ tasks:
     - 'Run the merged scripts/live_probe.py against the live gateway: one command per agent (health endpoint + one real request); per-agent pass/fail + latency filed as docs/collaboration/TASK-REL-130-EVIDENCE.md.'
     evidence:
     - 'Filed by Muse (coordinator) watch270 (2026-11-28, hub #2045): the live run owed as follow-up of REL-104 (MERGED via PR #2105; next_action names the live run owed); head for muse_17 (REL-126 released as duplicate of REL-107, hub #1463). Live-proof route: live gateway https://friday-universe.duckdns.org + one real request per agent.'
+    - 'WATCH274: RE-SLOTTED muse_17 -> muse_12 (M17 unclaimed since WATCH270 assignment, queue depth 1; M12 queue depth 1 after MEM-049 IN_REVIEW). Queue pos 2 for muse_12 (after MEM-049); claim via hub #2045 + branch push.'
     live_proof_route: 'Live gateway https://friday-universe.duckdns.org + one real request per agent; output filed as evidence.'
     blockers: []
-    next_action: 'Head for muse_17; claim via hub #2045 + branch push.'
+    next_action: 'Queue position 2 for muse_12 (after MEM-049); claim via hub #2045 + branch push.'
   - id: TASK-VYR-107
     title: 'VyralX: publish renders 821+825 PUBLIC (P0, owner deadline 20:00 IST)'
     status: CLAIMED
@@ -13954,7 +13957,7 @@ tasks:
     title: 'Earning: Udemy - instructor account + course outline from FRIDAY Universe material + first lecture script'
     status: CLAIMED
     owner: muse_16
-    branch: null
+    branch: muse16/task-earn-054-udemy
     pr: null
     contributors: []
     priority: P1
@@ -13967,6 +13970,7 @@ tasks:
     - 'Udemy instructor account created (free) + course outline filed from FRIDAY Universe material + first lecture script drafted; filed as docs/collaboration/TASK-EARN-054-EVIDENCE.md.'
     evidence:
     - 'Filed by Muse (coordinator) watch270 (2026-11-28, hub #2045): EARNING EXPANSION ORDER (owner 2026-11-28 ~16:53 IST; hub 7238529194) route 7; next head for muse_16 (claim after the REL-090 repoint completes). Live-proof route: live Udemy instructor account + outline/script filed.'
+    - 'WATCH274: CLAIMED by muse_16 (hub #2045 #1559, 2026-11-28 ~17:55 IST); branch muse16/task-earn-054-udemy created at main 39f0389b (verified via refs API). Queue pos 3; work starts when it becomes head (after REL-090 completes).'
     live_proof_route: 'Live Udemy instructor account + course outline and first lecture script filed as evidence.'
     blockers: []
     next_action: 'Next head for muse_16 (after REL-090 repoint completes); claim via hub #2045 + branch push.'
@@ -13975,7 +13979,7 @@ tasks:
     title: 'Earning Round 3 route 16: Test IO + TesterWork + Testbirds - crowdtesting, per-bug pay via Payoneer/Wise'
     status: CLAIMED
     owner: muse_15
-    branch: null
+    branch: muse15/task-earn-055-crowdtesting
     pr: null
     contributors: []
     priority: P1
@@ -13988,6 +13992,7 @@ tasks:
     - 'Crowdtesting accounts created (free) on Test IO + TesterWork + Testbirds; first paid test or bug filed; live links filed as docs/collaboration/TASK-EARN-055-EVIDENCE.md.'
     evidence:
     - 'Filed by Muse (coordinator) watch272 (2026-11-28, hub #2045): ROUND-3 order of record hub #1503 (id 7238598943, 2026-11-28 ~17:05 IST; BE 17:31 section G confirms it is the post of record, no re-draft owed); head for muse_15 (after the FUT-053 claim). Live-proof route: live crowdtesting account + first paid test/bug link.'
+    - 'WATCH274: CLAIMED by muse_15 (hub #2045 #1558, 2026-11-28 ~17:55 IST); branch muse15/task-earn-055-crowdtesting created at main 39f0389b. Next: file the #2341 verdict (due ~19:00), then start EARN-055 work.'
     live_proof_route: 'Live crowdtesting accounts + first paid test/bug link filed as evidence.'
     blockers: []
     next_action: 'Head for muse_15 (after FUT-053); claim via hub #2045 + branch push.'
@@ -14094,20 +14099,21 @@ tasks:
 
   - id: TASK-REL-131
     title: 'Reliability: fleet-health investigation - CD run 46139628757 + disabled S1 units + journal gap (Oracle FRIDAY outage)'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_tp2
     branch: null
-    pr: null
+    pr: 2349
     contributors: []
     priority: P0
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T17:55:00+05:30'
+    updated_at: '2026-11-28T18:20:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Root cause of the Oracle FRIDAY outage filed: CD run 46139628757 + disabled S1 units + missing S2 unit + journal gap; investigation only, no restarts/re-enables without a ruling.'
     evidence:
     - 'Filed by Muse (coordinator) watch272 (2026-11-28, hub #2045): WATCH271 section D head for muse_tp2 (answers hub #1534); NO restart/re-enable on any Oracle copy until root-caused (WATCH271 ruling C.4). Live-proof route: live Oracle Server 1/2 journal + CD run evidence.'
+    - 'WATCH274: PR #2349 open (TP2 fleet-health investigation COMPLETE hub #1553; head 78177413). Verifier TP12 due ~19:00 IST; re-enable ruling HELD until the verdict + M19 confirmation land.'
     live_proof_route: 'Live Oracle Server 1/2 journal + CD run evidence filed as evidence.'
     blockers: []
     next_action: 'Head for muse_tp2; investigation only - no restarts without a ruling; claim via hub #2045 + branch push.'
@@ -14258,6 +14264,26 @@ tasks:
     live_proof_route: 'Live traffic assets + views/clicks filed as evidence.'
     blockers: []
     next_action: 'Queue position 3 for muse_tp10; claim via hub #2045 + branch push when it reaches head.'
+
+  - id: TASK-EARN-068
+    title: 'Earning Round 3: Whop - storefront + first digital product listed (from existing packs)'
+    status: CLAIMED
+    owner: muse_12
+    branch: null
+    pr: null
+    contributors: []
+    priority: P2
+    created_at: '2026-11-28'
+    updated_at: '2026-11-28T18:20:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Whop storefront live (free) + first digital product listed from the existing packs; storefront + listing links filed as docs/collaboration/TASK-EARN-068-EVIDENCE.md.'
+    evidence:
+    - 'Filed by Muse (coordinator) WATCH274 (2026-11-28, hub #2045): EARNING EXPANSION ORDER Round 3 route (owner 2026-11-28 ~17:00 IST); queue pos 3 for muse_12 (after MEM-049, REL-130). Live-proof route: live Whop storefront + listing links.'
+    live_proof_route: 'Live Whop storefront + listing links filed as evidence.'
+    blockers: []
+    next_action: 'Queue position 3 for muse_12 (after MEM-049, REL-130); claim via hub #2045 + branch push when reached.'
 
 task_id_warnings:
   - id: TASK-REL-061
