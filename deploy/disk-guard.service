@@ -1,0 +1,27 @@
+[Unit]
+Description=FRIDAY Universe disk-full guard (TASK-REL-132)
+# One cycle of disk-usage threshold checking; triggered by the timer.
+# Type=oneshot — between timer runs `systemctl status` shows this unit as
+# "inactive (dead)"; that is its NORMAL resting state (same note as
+# fleet-health-watcher). Judge liveness by the TIMER
+# (systemctl is-active disk-guard.timer) and the state file:
+# scripts/disk_guard.py --status (exit 0 = fresh + OK, 1 = stale/WARN,
+# 2 = CRITICAL or missing state). A CRITICAL breach exits 2, which marks
+# the unit failed — that failure IS the alert signal.
+Documentation=https://github.com/surendra2304/FRIDAY-Universe
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/friday_universe
+ExecStart=/opt/friday_universe/venv/bin/python scripts/disk_guard.py --once
+# Thresholds (defaults: WARN >=85% used, CRITICAL >=92% used or <5 GiB avail):
+#   Environment=DISK_GUARD_PATHS=/,/var/log
+# Alert forwarding (optional; env vars DISK_ALERT_TEXT / DISK_ALERT_JSON):
+#   Environment=DISK_ALERT_COMMAND=curl -s -X POST .../notify -d "$DISK_ALERT_TEXT"
+# The timer NEVER applies cleanup. Bounded cleanup (WATCH276 scope) is a
+# manual runbook step: scripts/disk_guard.py --once --dry-run, then
+# --apply-cleanup only after reviewing the inventory.
+User=ubuntu
+Nice=5
+# State lives in /var/lib so it survives package-style repo updates.
+StateDirectory=friday-universe
