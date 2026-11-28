@@ -129,7 +129,9 @@ class UniversalMemoryFabric:
         # TASK-MEM-005-R1: no ambient shared-key default. MEMORA_API_KEY is
         # Memora's own key and the old "memora_api" literal was a placeholder
         # credential; an explicitly passed key wins, otherwise
-        # _dispatch_to_cloud resolves the presented owner's own credential.
+        # _dispatch_to_cloud resolves the presented owner's own credential
+        # (TASK-FRG-042: the per-agent {OWNER}_API_KEY first — the FRG-037
+        # alias order — with {OWNER}_MEMORA_API_KEY only as fallback).
         self.api_key = api_key
         self.timeout = timeout
 
@@ -433,13 +435,26 @@ class UniversalMemoryFabric:
             logger.debug(f"Local record save failed: {e}")
 
     def _dispatch_to_cloud(self, entry: MemoryEntry) -> bool:
+        # TASK-FRG-042: Memora's POST /v1/memories takes its own scope
+        # enum (PRIVATE / SHARED / UNIVERSAL); the fabric's values
+        # ("agent" / "group" / "universal") 422. UNIVERSAL posts from an
+        # agent identity stay 403 BY DESIGN — Memora only lets its own
+        # service identity author UNIVERSAL memories; universal writes go
+        # via the Memora promotion path (MEM-018). The fabric still posts
+        # them and lets Memora enforce the 403; record() keeps the local
+        # copy regardless (its contract).
+        memora_scope = {
+            MemoryScope.AGENT: "PRIVATE",
+            MemoryScope.GROUP: "SHARED",
+            MemoryScope.UNIVERSAL: "UNIVERSAL",
+        }[entry.scope]
         url = f"{self.base_url}/v1/memories"
         payload = {
             "id": entry.id,
             "content_text": entry.content_text,
             "memory_type": entry.memory_type,
             "namespace": entry.namespace,
-            "scope": entry.scope.value,
+            "scope": memora_scope,
             "owner": entry.owner_agent,
             "source": entry.source,
             "confidence": entry.confidence,
@@ -448,11 +463,16 @@ class UniversalMemoryFabric:
         }
         # TASK-MEM-005-R1: the credential must belong to the identity being
         # presented (entry.owner_agent): the fabric's explicitly passed key
-        # wins, otherwise the owner's own {OWNER}_MEMORA_API_KEY ->
-        # {OWNER}_API_KEY chain. No resolvable key -> stay local (the
-        # existing graceful-degrade path).
+        # wins, otherwise the owner's own {OWNER}_API_KEY ->
+        # {OWNER}_MEMORA_API_KEY chain. TASK-FRG-042: the per-agent key
+        # wins — the FRG-037 alias order (FORGE_API_KEY first). The
+        # dedicated {OWNER}_MEMORA_API_KEY alias stays only as a fallback:
+        # on the live Forge env it holds a stale value Memora rejects,
+        # while {OWNER}_API_KEY is the credential Memora verifies.
+        # No resolvable key -> stay local (the existing graceful-degrade
+        # path).
         owner = (entry.owner_agent or "").upper()
-        key = self.api_key or os.getenv(f"{owner}_MEMORA_API_KEY") or os.getenv(f"{owner}_API_KEY")
+        key = self.api_key or os.getenv(f"{owner}_API_KEY") or os.getenv(f"{owner}_MEMORA_API_KEY")
         if not key:
             return False
         headers = {

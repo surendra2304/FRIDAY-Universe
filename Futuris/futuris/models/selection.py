@@ -60,9 +60,15 @@ class SelectionOutcome:
     is_fallback: bool = False
     # TASK-FUT-017: the pre-fit memory estimate + shortlist decision, so a
     # capped selection says what it cost and what it dropped.
+    # TASK-FUT-052: the kept total + dropped names ride here too, so the
+    # live metadata carries them (``FitCostShortlist.as_metadata()``
+    # writes them, but no live caller invoked it -- 0/300 live rows
+    # carried them; FUT-017 §5).
     fit_cost_estimates_mb: dict[str, float] = field(default_factory=dict)
     fit_cost_budget_mb: float | None = None
     fit_cost_capped: bool = False
+    fit_cost_kept_total_mb: float | None = None
+    fit_cost_dropped: list[str] = field(default_factory=list)
 
     def metadata(self) -> dict[str, object]:
         """Provenance fragment to merge into ``Forecast.model_metadata``."""
@@ -76,6 +82,18 @@ class SelectionOutcome:
             meta["fit_memory_budget_mb"] = self.fit_cost_budget_mb
             meta["fit_memory_estimates_mb"] = dict(self.fit_cost_estimates_mb)
             meta["fit_cost_capped"] = self.fit_cost_capped
+            # TASK-FUT-052: the kept total is recorded on every selection
+            # (it is the live distribution the cap is audited against);
+            # dropped names only when something actually dropped, mirroring
+            # ``FitCostShortlist.as_metadata()``.
+            if self.fit_cost_kept_total_mb is not None:
+                meta["fit_memory_kept_total_mb"] = round(
+                    self.fit_cost_kept_total_mb, 6
+                )
+            if self.fit_cost_dropped:
+                meta["candidates_dropped_by_fit_cost_cap"] = sorted(
+                    self.fit_cost_dropped
+                )
         if self.skipped:
             meta["candidates_skipped"] = sorted(self.skipped)
             meta["degraded_reason"] = self.degraded_reason
@@ -223,4 +241,8 @@ def select_best_adapter(
         fit_cost_estimates_mb=dict(shortlist.estimates_mb),
         fit_cost_budget_mb=fit_budget_mb,
         fit_cost_capped=shortlist.capped,
+        # TASK-FUT-052: carry the shortlist's kept total + dropped names
+        # into the outcome so metadata() records them live.
+        fit_cost_kept_total_mb=shortlist.total_kept_mb,
+        fit_cost_dropped=list(shortlist.dropped),
     )

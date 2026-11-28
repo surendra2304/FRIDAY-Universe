@@ -5,6 +5,9 @@ on:
     branches: [ main, arena/* ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
+    # TASK-REL-111: manual full-suite runs (broken-test probe) and ad-hoc
+    # re-runs; a dispatch is a non-PR event, so it runs the full suite.
   schedule:
     # TASK-REL-120: nightly full-suite run (02:00 UTC / 07:30 IST).
     # Non-PR events run the full suite: detect-voice-changes forces
@@ -190,6 +193,14 @@ jobs:
     runs-on: ubuntu-latest
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.friday == 'true'
+    env:
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -202,6 +213,30 @@ jobs:
       - name: Install dependencies
         run: |
           pip install fastapi uvicorn httpx pydantic pytest pytest-cov requests numpy scipy matplotlib pandas ruff
+
+      # TASK-REL-111: restore this agent's pytest-testmon database.
+      # REL-125 split the per-agent suites into per-agent jobs, so each
+      # job restores only its own subtree's .testmondata (the old single
+      # test-job step restored all eleven paths on one runner). The key
+      # is per-agent: one shared key across jobs would make the jobs
+      # overwrite each other's cache entries. The test job keeps
+      # REL-123's root-only restore for the engine suites.
+      - name: Restore testmon data (TASK-REL-111)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: FRIDAY/.testmondata
+          key: testmon-friday-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
+          restore-keys: |
+            testmon-friday-${{ runner.os }}-${{ github.ref }}-
+            testmon-friday-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f FRIDAY/.testmondata
 
       # TASK-REL-088: FRIDAY tier-1 tests. Own venv from
       # TASK-INF-032: tests/test_llm_escalation.py rides in this
@@ -246,7 +281,7 @@ jobs:
         working-directory: FRIDAY
         run: |
           python3 -m venv .venv-friday-ci
-          .venv-friday-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio
+          .venv-friday-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-IG-FRD-006-FIX-01: test_reliability.py is collected here so
@@ -291,7 +326,7 @@ jobs:
             --step "Run FRIDAY tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-friday" \
-            -- .venv-friday-ci/bin/python -m pytest -q \
+            -- .venv-friday-ci/bin/python -m pytest -q $TESTMON \
             tests/test_tier1_resilience_and_contracts.py tests/e2e/test_tier1_features.py \
             tests/test_llm_escalation.py \
             tests/test_frd044_spotify_voice_control.py \
@@ -330,6 +365,14 @@ jobs:
     runs-on: ubuntu-latest
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.memora == 'true'
+    env:
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -343,6 +386,30 @@ jobs:
         run: |
           pip install fastapi uvicorn httpx pydantic pytest pytest-cov requests numpy scipy matplotlib pandas ruff
 
+      # TASK-REL-111: restore this agent's pytest-testmon database.
+      # REL-125 split the per-agent suites into per-agent jobs, so each
+      # job restores only its own subtree's .testmondata (the old single
+      # test-job step restored all eleven paths on one runner). The key
+      # is per-agent: one shared key across jobs would make the jobs
+      # overwrite each other's cache entries. The test job keeps
+      # REL-123's root-only restore for the engine suites.
+      - name: Restore testmon data (TASK-REL-111)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: Memora/.testmondata
+          key: testmon-memora-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
+          restore-keys: |
+            testmon-memora-${{ runner.os }}-${{ github.ref }}-
+            testmon-memora-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f Memora/.testmondata
+
       - name: Run Memora vector tenant and transaction regressions
         working-directory: Memora
         env:
@@ -352,7 +419,7 @@ jobs:
           DATABASE_URL: sqlite:///./data/memora_ci_test.db
         run: |
           python3 -m venv .venv-vector-ci
-          .venv-vector-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt
+          .venv-vector-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest-testmon
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary (wrapper path is
           # repo-root-relative from this step's working directory).
@@ -362,7 +429,7 @@ jobs:
             --step "Run Memora vector tenant and transaction regressions" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-memora" \
-            -- .venv-vector-ci/bin/python -m pytest -q \
+            -- .venv-vector-ci/bin/python -m pytest -q $TESTMON \
             tests/test_oracle_vector_tenant_isolation.py \
             tests/test_oracle_23ai_vector.py \
             tests/test_memory_tenant_admin_maintenance_isolation.py \
@@ -381,6 +448,12 @@ jobs:
           # test_task_receipt_truthfulness.py or
           # test_memory_write_share_authorization.py (verified locally:
           # 2 failures in-process, 6/6 green standalone).
+          # TASK-REL-138: this invocation runs WITHOUT --testmon. It
+          # shares Memora/.testmondata with the invocation above; that
+          # run refreshes the recorded file hashes, so a second
+          # testmon invocation could deselect tests whose shared
+          # dependencies changed in the PR (the hazard REL-123 avoided
+          # in the root job). Full run here is the safe direction.
           # TASK-REL-086: same failure-summary wrapper as above.
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
@@ -416,9 +489,12 @@ jobs:
           DATABASE_URL: sqlite:///./data/memora_ci_tier1.db
         run: |
           python3 -m venv .venv-memora-ci
-          .venv-memora-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio
+          .venv-memora-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
+          # TASK-REL-138: no --testmon here either — same shared
+          # Memora/.testmondata hazard as the viking invocation above;
+          # only the first Memora invocation selects.
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-memora" \
@@ -472,6 +548,14 @@ jobs:
     runs-on: ubuntu-latest
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.cortex == 'true'
+    env:
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -484,6 +568,30 @@ jobs:
       - name: Install dependencies
         run: |
           pip install fastapi uvicorn httpx pydantic pytest pytest-cov requests numpy scipy matplotlib pandas ruff
+
+      # TASK-REL-111: restore this agent's pytest-testmon database.
+      # REL-125 split the per-agent suites into per-agent jobs, so each
+      # job restores only its own subtree's .testmondata (the old single
+      # test-job step restored all eleven paths on one runner). The key
+      # is per-agent: one shared key across jobs would make the jobs
+      # overwrite each other's cache entries. The test job keeps
+      # REL-123's root-only restore for the engine suites.
+      - name: Restore testmon data (TASK-REL-111)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: Cortex/.testmondata
+          key: testmon-cortex-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
+          restore-keys: |
+            testmon-cortex-${{ runner.os }}-${{ github.ref }}-
+            testmon-cortex-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f Cortex/.testmondata
 
       # TASK-REL-080: Cortex tier-1 tests (CTX-003 G5 re-run). The test job
       # ran repo-root suites only, so Cortex tests never ran in CI. The two
@@ -498,7 +606,7 @@ jobs:
         working-directory: Cortex
         run: |
           python3 -m venv .venv-cortex-ci
-          .venv-cortex-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pyyaml aiosqlite
+          .venv-cortex-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pyyaml aiosqlite pytest-testmon
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary — this is the step
           # that runs test_f3_peer_transport_exponential_backoff, the test
@@ -513,7 +621,7 @@ jobs:
             --step "Run Cortex tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-cortex" \
-            -- .venv-cortex-ci/bin/python -m pytest -q \
+            -- .venv-cortex-ci/bin/python -m pytest -q $TESTMON \
             tests/unit/test_e2e_tier1.py tests/e2e/test_e2e_tier1.py \
             tests/unit/test_ig2_cor_agent_budgets.py \
             tests/unit/test_conversational_agents_earn027.py \
@@ -575,6 +683,14 @@ jobs:
     runs-on: ubuntu-latest
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.stratex == 'true'
+    env:
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -587,6 +703,30 @@ jobs:
       - name: Install dependencies
         run: |
           pip install fastapi uvicorn httpx pydantic pytest pytest-cov requests numpy scipy matplotlib pandas ruff
+
+      # TASK-REL-111: restore this agent's pytest-testmon database.
+      # REL-125 split the per-agent suites into per-agent jobs, so each
+      # job restores only its own subtree's .testmondata (the old single
+      # test-job step restored all eleven paths on one runner). The key
+      # is per-agent: one shared key across jobs would make the jobs
+      # overwrite each other's cache entries. The test job keeps
+      # REL-123's root-only restore for the engine suites.
+      - name: Restore testmon data (TASK-REL-111)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: Stratex/.testmondata
+          key: testmon-stratex-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
+          restore-keys: |
+            testmon-stratex-${{ runner.os }}-${{ github.ref }}-
+            testmon-stratex-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f Stratex/.testmondata
 
       # TASK-REL-088: Stratex tier-1 tests. Own venv from
       # Stratex/requirements.txt + pytest + pytest-asyncio. One deselect is
@@ -618,7 +758,7 @@ jobs:
         working-directory: Stratex
         run: |
           python3 -m venv .venv-stratex-ci
-          .venv-stratex-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio
+          .venv-stratex-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -627,7 +767,7 @@ jobs:
             --step "Run Stratex tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-stratex" \
-            -- .venv-stratex-ci/bin/python -m pytest -q \
+            -- .venv-stratex-ci/bin/python -m pytest -q $TESTMON \
             tests/test_tier1_resilience_and_contracts.py \
             tests/test_str078_lumibot_backtest.py \
             rigorous_backtest/ig/tests/test_mispricing_scan.py \
@@ -675,6 +815,14 @@ jobs:
     runs-on: ubuntu-latest
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.forge == 'true'
+    env:
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -687,6 +835,30 @@ jobs:
       - name: Install dependencies
         run: |
           pip install fastapi uvicorn httpx pydantic pytest pytest-cov requests numpy scipy matplotlib pandas ruff
+
+      # TASK-REL-111: restore this agent's pytest-testmon database.
+      # REL-125 split the per-agent suites into per-agent jobs, so each
+      # job restores only its own subtree's .testmondata (the old single
+      # test-job step restored all eleven paths on one runner). The key
+      # is per-agent: one shared key across jobs would make the jobs
+      # overwrite each other's cache entries. The test job keeps
+      # REL-123's root-only restore for the engine suites.
+      - name: Restore testmon data (TASK-REL-111)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: Forge/.testmondata
+          key: testmon-forge-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
+          restore-keys: |
+            testmon-forge-${{ runner.os }}-${{ github.ref }}-
+            testmon-forge-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f Forge/.testmondata
 
       # TASK-REL-088: Forge tier-1 tests. Own venv from
       # Forge/requirements.txt + pytest + pytest-asyncio + respx (one test
@@ -716,7 +888,7 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           python3 -m venv .venv-forge-ci
-          .venv-forge-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx
+          .venv-forge-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx pytest-testmon
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -725,7 +897,7 @@ jobs:
             --step "Run Forge tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-forge" \
-            -- .venv-forge-ci/bin/python -m pytest -q \
+            -- .venv-forge-ci/bin/python -m pytest -q $TESTMON \
             tests/unit/test_tier1_resilience.py tests/unit/test_deep_upgrade_tier1.py \
             tests/unit/test_mem031_forge_session_capture.py \
             tests/unit/test_task_frg031_preview.py \
@@ -761,6 +933,14 @@ jobs:
     runs-on: ubuntu-latest
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.inference == 'true'
+    env:
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -774,6 +954,30 @@ jobs:
         run: |
           pip install fastapi uvicorn httpx pydantic pytest pytest-cov requests numpy scipy matplotlib pandas ruff
 
+      # TASK-REL-111: restore this agent's pytest-testmon database.
+      # REL-125 split the per-agent suites into per-agent jobs, so each
+      # job restores only its own subtree's .testmondata (the old single
+      # test-job step restored all eleven paths on one runner). The key
+      # is per-agent: one shared key across jobs would make the jobs
+      # overwrite each other's cache entries. The test job keeps
+      # REL-123's root-only restore for the engine suites.
+      - name: Restore testmon data (TASK-REL-111)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: Inference/.testmondata
+          key: testmon-inference-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
+          restore-keys: |
+            testmon-inference-${{ runner.os }}-${{ github.ref }}-
+            testmon-inference-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f Inference/.testmondata
+
       # TASK-REL-088: Inference tier-1 set (no tier-1-named suite exists,
       # so tier-1 = the health-contract + importability core files).
       # Own venv from Inference/requirements.txt + pytest + pytest-asyncio
@@ -784,7 +988,7 @@ jobs:
         working-directory: Inference
         run: |
           python3 -m venv .venv-inference-ci
-          .venv-inference-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite
+          .venv-inference-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-IG-INF-01-FIX-01: tests/test_ig_inf01_long_context_routing.py
@@ -803,7 +1007,7 @@ jobs:
             --step "Run Inference tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-inference" \
-            -- .venv-inference-ci/bin/python -m pytest -q \
+            -- .venv-inference-ci/bin/python -m pytest -q $TESTMON \
             tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py
 
       # TASK-REL-088: Sentinel tier-1 set (health-contract + durability +
@@ -837,6 +1041,14 @@ jobs:
     runs-on: ubuntu-latest
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.sentinel == 'true'
+    env:
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -849,6 +1061,30 @@ jobs:
       - name: Install dependencies
         run: |
           pip install fastapi uvicorn httpx pydantic pytest pytest-cov requests numpy scipy matplotlib pandas ruff
+
+      # TASK-REL-111: restore this agent's pytest-testmon database.
+      # REL-125 split the per-agent suites into per-agent jobs, so each
+      # job restores only its own subtree's .testmondata (the old single
+      # test-job step restored all eleven paths on one runner). The key
+      # is per-agent: one shared key across jobs would make the jobs
+      # overwrite each other's cache entries. The test job keeps
+      # REL-123's root-only restore for the engine suites.
+      - name: Restore testmon data (TASK-REL-111)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: Sentinel/.testmondata
+          key: testmon-sentinel-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
+          restore-keys: |
+            testmon-sentinel-${{ runner.os }}-${{ github.ref }}-
+            testmon-sentinel-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f Sentinel/.testmondata
 
       # TASK-REL-088: Sentinel tier-1 set (health-contract + durability +
       # foundation core files; no tier-1-named suite exists). Own venv
@@ -872,7 +1108,7 @@ jobs:
         working-directory: Sentinel
         run: |
           python3 -m venv .venv-sentinel-ci
-          .venv-sentinel-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio
+          .venv-sentinel-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -881,7 +1117,7 @@ jobs:
             --step "Run Sentinel tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-sentinel" \
-            -- .venv-sentinel-ci/bin/python -m pytest -q \
+            -- .venv-sentinel-ci/bin/python -m pytest -q $TESTMON \
             tests/security/test_health_readiness.py tests/security/test_health_durability_truthfulness.py tests/unit/test_foundation.py tests/unit/test_ig_sen_device_posture.py tests/test_ig2_sen_extortion_mail_triage.py tests/security/test_sen033_sentinel_repo_implement.py
 
       # TASK-REL-088: IntelX tier-1 set (health-contract core files; no
@@ -927,6 +1163,14 @@ jobs:
     runs-on: ubuntu-latest
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.intelx == 'true'
+    env:
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -939,6 +1183,30 @@ jobs:
       - name: Install dependencies
         run: |
           pip install fastapi uvicorn httpx pydantic pytest pytest-cov requests numpy scipy matplotlib pandas ruff
+
+      # TASK-REL-111: restore this agent's pytest-testmon database.
+      # REL-125 split the per-agent suites into per-agent jobs, so each
+      # job restores only its own subtree's .testmondata (the old single
+      # test-job step restored all eleven paths on one runner). The key
+      # is per-agent: one shared key across jobs would make the jobs
+      # overwrite each other's cache entries. The test job keeps
+      # REL-123's root-only restore for the engine suites.
+      - name: Restore testmon data (TASK-REL-111)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: IntelX/.testmondata
+          key: testmon-intelx-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
+          restore-keys: |
+            testmon-intelx-${{ runner.os }}-${{ github.ref }}-
+            testmon-intelx-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f IntelX/.testmondata
 
       # TASK-REL-088: IntelX tier-1 set (health-contract core files; no
       # tier-1-named suite exists). Own venv from IntelX/requirements.txt
@@ -974,7 +1242,7 @@ jobs:
         working-directory: IntelX
         run: |
           python3 -m venv .venv-intelx-ci
-          .venv-intelx-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite
+          .venv-intelx-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -983,7 +1251,7 @@ jobs:
             --step "Run IntelX tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-intelx" \
-            -- .venv-intelx-ci/bin/python -m pytest -q \
+            -- .venv-intelx-ci/bin/python -m pytest -q $TESTMON \
             tests/test_intelx_health_contract.py tests/test_health.py tests/test_healthz_liveness.py tests/test_ig_intelx_wiring_feeds.py tests/test_db002_watch_seen.py tests/test_db002_watch_envelopes.py tests/test_db002_migration.py tests/test_int051_intelx_repos_wave3.py tests/test_ig_intelx_telegram_topic_search.py tests/test_ig_intelx_tor_metrics.py tests/test_int056_synthesis_failure.py tests/test_standing_watches.py tests/test_int052_image_ela.py
 
       # TASK-REL-088: Futuris tier-1 set (health-contract core files; no
@@ -1006,6 +1274,14 @@ jobs:
     runs-on: ubuntu-latest
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.futuris == 'true'
+    env:
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -1018,6 +1294,30 @@ jobs:
       - name: Install dependencies
         run: |
           pip install fastapi uvicorn httpx pydantic pytest pytest-cov requests numpy scipy matplotlib pandas ruff
+
+      # TASK-REL-111: restore this agent's pytest-testmon database.
+      # REL-125 split the per-agent suites into per-agent jobs, so each
+      # job restores only its own subtree's .testmondata (the old single
+      # test-job step restored all eleven paths on one runner). The key
+      # is per-agent: one shared key across jobs would make the jobs
+      # overwrite each other's cache entries. The test job keeps
+      # REL-123's root-only restore for the engine suites.
+      - name: Restore testmon data (TASK-REL-111)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: Futuris/.testmondata
+          key: testmon-futuris-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
+          restore-keys: |
+            testmon-futuris-${{ runner.os }}-${{ github.ref }}-
+            testmon-futuris-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f Futuris/.testmondata
 
       # TASK-REL-088: Futuris tier-1 set (health-contract core files; no
       # tier-1-named suite exists). Own venv from Futuris/requirements.txt
@@ -1037,7 +1337,7 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           python3 -m venv .venv-futuris-ci
-          .venv-futuris-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite
+          .venv-futuris-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           # TASK-INT-037: tests/integrations/test_memora_cloud_fallback_keys_futuris.py
@@ -1053,7 +1353,7 @@ jobs:
             --step "Run Futuris tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-futuris" \
-            -- .venv-futuris-ci/bin/python -m pytest -q \
+            -- .venv-futuris-ci/bin/python -m pytest -q $TESTMON \
             tests/test_futuris_health_contract.py tests/api/test_health.py tests/integrations/test_memora_cloud_fallback_keys_futuris.py
 
       # TASK-REL-088: VyralX tier-1 set (recovery + health-labelling core
@@ -1090,6 +1390,14 @@ jobs:
     runs-on: ubuntu-latest
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.vyralx == 'true'
+    env:
+      # TASK-REL-111/138: pytest-testmon selection on every event. On
+      # pull_request the restored cache selects affected tests only; on
+      # every other event (push = merge to main, schedule = nightly,
+      # dispatch) the REL-138 reset step below deletes the restored
+      # data first, so --testmon selects every test (full suite) AND
+      # writes fresh data the cache step saves under the main key.
+      TESTMON: '--testmon'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -1102,6 +1410,30 @@ jobs:
       - name: Install dependencies
         run: |
           pip install fastapi uvicorn httpx pydantic pytest pytest-cov requests numpy scipy matplotlib pandas ruff
+
+      # TASK-REL-111: restore this agent's pytest-testmon database.
+      # REL-125 split the per-agent suites into per-agent jobs, so each
+      # job restores only its own subtree's .testmondata (the old single
+      # test-job step restored all eleven paths on one runner). The key
+      # is per-agent: one shared key across jobs would make the jobs
+      # overwrite each other's cache entries. The test job keeps
+      # REL-123's root-only restore for the engine suites.
+      - name: Restore testmon data (TASK-REL-111)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: VyralX/.testmondata
+          key: testmon-vyralx-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
+          restore-keys: |
+            testmon-vyralx-${{ runner.os }}-${{ github.ref }}-
+            testmon-vyralx-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly. The reset
+      # deletes restored data on non-PR events, so --testmon selects
+      # every test AND writes fresh data the cache step saves under
+      # the main key for later PRs (mirrors REL-123's root-job reset;
+      # before this, non-PR runs passed no flag and never seeded).
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f VyralX/.testmondata
 
       # TASK-REL-088: VyralX tier-1 set (recovery + health-labelling core
       # files; no tier-1-named suite exists). VyralX has no
@@ -1131,7 +1463,7 @@ jobs:
         working-directory: VyralX
         run: |
           python3 -m venv .venv-vyralx-ci
-          .venv-vyralx-ci/bin/python -m pip install --disable-pip-version-check -r requirements.lock pytest pytest-asyncio
+          .venv-vyralx-ci/bin/python -m pip install --disable-pip-version-check -r requirements.lock pytest pytest-asyncio pytest-testmon
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -1140,7 +1472,7 @@ jobs:
             --step "Run VyralX tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-vyralx" \
-            -- .venv-vyralx-ci/bin/python -m pytest -q \
+            -- .venv-vyralx-ci/bin/python -m pytest -q $TESTMON \
             tests/test_recovery_and_readiness.py tests/test_obs003_health_labelling.py \
             tests/test_vyr075_claude_ads_e2e.py tests/test_vyr075_format_clone_e2e.py \
             tests/test_vyr075_hyperframes_render.py tests/test_vyr075_ltx2_reject.py \
@@ -1297,6 +1629,11 @@ jobs:
     needs: detect-voice-changes
     if: needs.detect-voice-changes.outputs.voice == 'true'
     timeout-minutes: 25
+    env:
+      # TASK-REL-111/138: same testmon selection as the per-agent jobs;
+      # the REL-138 reset step below forces the full suite (and a fresh
+      # cache save) on non-PR events.
+      TESTMON: '--testmon'
     defaults:
       run:
         working-directory: FRIDAY
@@ -1312,8 +1649,29 @@ jobs:
       - name: Install FRIDAY production and test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          python -m pip install -r requirements.txt pytest-testmon
           python -m pip install -e ".[dev]"
+
+      # TASK-REL-111/138: restore the voice job's pytest-testmon
+      # database. REL-138 gives this job its own cache namespace
+      # (testmon-friday-voice-): the voice and test-friday jobs run
+      # disjoint test sets on separate runners, so sharing one cache
+      # key only let concurrent saves drop each other's newest
+      # records. Separate keys keep both selections exact.
+      - name: Restore testmon data (TASK-REL-111)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: FRIDAY/.testmondata
+          key: testmon-friday-voice-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
+          restore-keys: |
+            testmon-friday-voice-${{ runner.os }}-${{ github.ref }}-
+            testmon-friday-voice-${{ runner.os }}-refs/heads/main
+      # TASK-REL-138: full suite on merge to main / nightly (see the
+      # per-agent reset steps): delete restored data on non-PR events
+      # so --testmon runs everything and saves fresh data.
+      - name: Reset testmon data for full-suite run (TASK-REL-138)
+        if: github.event_name != 'pull_request'
+        run: rm -f .testmondata
       - name: Lint changed voice surfaces
         run: |
           python -m ruff check \
@@ -1337,7 +1695,7 @@ jobs:
       # 404f5014 were appended here (voice-regressions is their home job).
       - name: Run voice, LiveKit, Gemini, and CLI regressions
         run: |
-          python -m pytest -q \
+          python -m pytest -q $TESTMON \
             tests/test_voice_gemini_only.py \
             tests/test_voice_confirmation_policy.py \
             tests/test_voice_language_profiles.py \
