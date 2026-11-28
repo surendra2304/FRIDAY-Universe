@@ -14816,14 +14816,14 @@ tasks:
     next_action: 'MERGED via PR #2379 (WATCH285; M8 COMPLETE hub #2045 #1803).'
   - id: TASK-REL-137
     title: 'Reliability: fleet memory audit sweep - map every agent memory store (Speed Round 3)'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_tp2
-    branch: null
-    pr: null
+    branch: musetp2/task-rel-137-fleet-memory-audit
+    pr: 2437
     contributors: []
     priority: P2
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T23:30:00+05:30'
+    updated_at: '2026-11-29T04:36:06+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-REL-137-EVIDENCE.md
