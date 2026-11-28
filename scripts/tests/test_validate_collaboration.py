@@ -38,6 +38,17 @@ Cases:
   L. Grandfathering: the same record VERIFIED but dated 2026-11-27
      (before the effective date), with neither new field, passes --
      the gates do not reach back before they land.
+  M. CLOSED without evidence_keys (TASK-REL-133): the other terminal
+     state is gated too -- CLOSED on the effective date with no
+     ``evidence_keys`` fails, exit 1.
+  N. VERIFIED with one whitespace-only evidence key (TASK-REL-133):
+     all five keys present but ``live_probe_output`` blank fails --
+     presence without content is not evidence.
+  O. New record, ``created_at: null``, ``updated_at`` on the effective
+     date, no live_proof_route (TASK-REL-133): omitting ``created_at``
+     no longer evades gate 2 when the record is newly touched.
+  P. New record with a whitespace-only live_proof_route
+     (TASK-REL-133): a blank route fails gate 2.
 """
 
 from __future__ import annotations
@@ -298,9 +309,12 @@ def set_rel107_fixture(
         if value is not None:
             date_match = re.search(rf"^    {field}: .*\n", segment, re.M)
             assert date_match is not None, f"REL-107-FIXTURE {field} line not found"
+            # TASK-REL-133: the literal string "null" writes a YAML null
+            # date (case O); anything else is a quoted date string.
+            rendered = "null" if value == "null" else f'"{value}"'
             segment = (
                 segment[: date_match.start()]
-                + f'    {field}: "{value}"\n'
+                + f"    {field}: {rendered}\n"
                 + segment[date_match.end() :]
             )
     if pr is not None:
@@ -530,6 +544,72 @@ def case_l_grandfathered_before_effective_date() -> None:
     print("L. VERIFIED dated 2026-11-27, no new fields -> VALID (grandfathered, exit 0)")
 
 
+def case_m_closed_without_evidence_keys() -> None:
+    with tempfile.TemporaryDirectory(prefix="rel133-closed-no-keys-") as tmp:
+        tree = build_tree(Path(tmp))
+        set_rel107_fixture(
+            tree / "docs/collaboration/WORK_BOARD.yaml",
+            status="CLOSED",
+            live_proof_route="validator run against the REL-133 fixture",
+        )
+        result = run_validator(tree)
+    assert result.returncode == 1, f"CLOSED-without-evidence-keys must FAIL:\n{result.stdout}"
+    assert "TASK-REL-107-FIXTURE" in result.stderr and "status CLOSED" in result.stderr, result.stderr
+    print("M. CLOSED without evidence_keys -> INVALID (exit 1):", result.stderr.strip().split(": ", 1)[-1][:120])
+
+
+def case_n_terminal_with_blank_evidence_key() -> None:
+    with tempfile.TemporaryDirectory(prefix="rel133-blank-key-") as tmp:
+        tree = build_tree(Path(tmp))
+        merged = live_merged_prs(tree)  # pristine board, before the mutation
+        good_pr = sorted(merged)[0]
+        set_rel107_fixture(
+            tree / "docs/collaboration/WORK_BOARD.yaml",
+            status="VERIFIED",
+            pr=str(good_pr),
+            evidence_keys={
+                "diff": "https://github.com/surendra2304/FRIDAY-Universe/pull/2093/files",
+                "ci_link": "https://github.com/surendra2304/FRIDAY-Universe/actions/runs/1",
+                "deploy_proof": "deployed on main cb3a9c6d",
+                "live_probe_output": " ",
+                "non_author_verdict": "Muse TP6 VERIFIED review 6086258484",
+            },
+            live_proof_route="validator run against the REL-133 fixture",
+        )
+        prs_file = tree / "merged_prs.txt"
+        prs_file.write_text("\n".join(str(n) for n in sorted(merged)) + "\n", encoding="utf-8")
+        result = run_validator(tree, ("--merged-prs", "merged_prs.txt"))
+    assert result.returncode == 1, f"VERIFIED-with-blank-key must FAIL:\n{result.stdout}"
+    assert "TASK-REL-107-FIXTURE" in result.stderr and "live_probe_output" in result.stderr, result.stderr
+    print("N. VERIFIED with whitespace-only live_probe_output -> INVALID (exit 1):", result.stderr.strip().split(": ", 1)[-1][:120])
+
+
+def case_o_undated_new_record_without_live_proof_route() -> None:
+    with tempfile.TemporaryDirectory(prefix="rel133-undated-no-route-") as tmp:
+        tree = build_tree(Path(tmp))
+        set_rel107_fixture(
+            tree / "docs/collaboration/WORK_BOARD.yaml",
+            created="null",
+        )
+        result = run_validator(tree)
+    assert result.returncode == 1, f"undated-new-record-without-route must FAIL:\n{result.stdout}"
+    assert "TASK-REL-107-FIXTURE" in result.stderr and "created_at missing" in result.stderr, result.stderr
+    print("O. created_at null + updated 2026-11-28, no live_proof_route -> INVALID (exit 1):", result.stderr.strip().split(": ", 1)[-1][:120])
+
+
+def case_p_new_record_with_blank_live_proof_route() -> None:
+    with tempfile.TemporaryDirectory(prefix="rel133-blank-route-") as tmp:
+        tree = build_tree(Path(tmp))
+        set_rel107_fixture(
+            tree / "docs/collaboration/WORK_BOARD.yaml",
+            live_proof_route="   ",
+        )
+        result = run_validator(tree)
+    assert result.returncode == 1, f"new-record-with-blank-route must FAIL:\n{result.stdout}"
+    assert "TASK-REL-107-FIXTURE" in result.stderr and "live_proof_route" in result.stderr, result.stderr
+    print("P. new record with whitespace-only live_proof_route -> INVALID (exit 1):", result.stderr.strip().split(": ", 1)[-1][:120])
+
+
 def main() -> int:
     cases = (
         case_a_pristine,
@@ -544,6 +624,10 @@ def main() -> int:
         case_j_new_record_without_live_proof_route,
         case_k_terminal_with_all_keys_and_route,
         case_l_grandfathered_before_effective_date,
+        case_m_closed_without_evidence_keys,
+        case_n_terminal_with_blank_evidence_key,
+        case_o_undated_new_record_without_live_proof_route,
+        case_p_new_record_with_blank_live_proof_route,
     )
     for case in cases:
         case()

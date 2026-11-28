@@ -34,6 +34,18 @@ Strictness notes (TASK-REL-069):
   gate 2, all without the new fields, so the live board would go red
   on landing; with 2026-11-28 zero records are in scope and the board
   stays VALID. Same grandfathering mechanism as REL-087.
+- (TASK-REL-133) Gate 2 scope hardened: a record whose ``created_at``
+  is missing/unparseable but whose ``updated_at`` is on/after the
+  effective date is treated as a new record and must carry
+  ``live_proof_route``. Before this, a new record could evade gate 2
+  by omitting ``created_at`` while carrying a current ``updated_at``.
+  Measured on the 2026-11-28 board (598 records): zero records match
+  the widened scope, so the live board stays VALID. Records with both
+  dates missing (185 carry ``created_at: null``; 51 of them terminal)
+  remain grandfathered -- a snapshot validator cannot tell a legacy
+  undated record from a new undated one, and failing them would turn
+  the board red on landing; the template's ``created_at`` convention
+  plus diff review is the control there.
 """
 
 from __future__ import annotations
@@ -376,6 +388,13 @@ def check_board_live_proof_route(board: dict[str, Any]) -> None:
     non-empty ``live_proof_route`` string naming how the task is proven
     against the live service. Earlier records are grandfathered: the rule
     is about new records, so only ``created_at`` brings a record under it.
+
+    TASK-REL-133: a record with a missing/unparseable ``created_at`` but
+    an ``updated_at`` on/after the effective date is also in scope -- it
+    is new or newly touched, and omitting ``created_at`` must not evade
+    the gate. Records with both dates missing stay grandfathered (185 on
+    the 2026-11-28 board carry ``created_at: null``); a snapshot cannot
+    distinguish them from legacy records.
     """
     tasks = board.get("tasks")
     if not isinstance(tasks, list):
@@ -385,13 +404,20 @@ def check_board_live_proof_route(board: dict[str, Any]) -> None:
         if not isinstance(task, dict):
             continue
         created = _record_date(task.get("created_at"))
-        if created is None or created < EVIDENCE_GATE_EFFECTIVE:
+        updated = _record_date(task.get("updated_at"))
+        if created is not None:
+            if created < EVIDENCE_GATE_EFFECTIVE:
+                continue
+            scope = f"created {created}"
+        elif updated is not None and updated >= EVIDENCE_GATE_EFFECTIVE:
+            scope = f"created_at missing, updated {updated}"
+        else:
             continue
         task_id = task.get("id")
         route = task.get("live_proof_route")
         if not isinstance(route, str) or not route.strip():
             errors.append(
-                f"{task_id}: created {created} without a live_proof_route "
+                f"{task_id}: {scope} without a live_proof_route "
                 "(must name the live-proof route)"
             )
     if errors:
