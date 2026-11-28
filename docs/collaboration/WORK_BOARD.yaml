@@ -13414,6 +13414,7 @@ tasks:
     - 'WATCH290: M7 PR #2421 open (head 9bdafd2a, true branch via git ls-remote; fallback slice, 5/5 new tests); deploy clearance requested hub #1999, decided WATCH290 (own-task deploy, FRIDAY-Server Forge service, after merge + paired verdict).'
     - 'WATCH291: PR #2421 merged (M11 VERIFIED 6100327727; CI 9 success / 11 skipped / 0 failed on head 9bdafd2a first-hand); merge a0956a24.'
     - 'WATCH291 host ruling: live Forge service is Oracle Server 1 (FRG-043 record governs); FRG-039/040 routes corrected from FRIDAY-Server.'
+    - 'WATCH292: live-leg evidence PR #2434 open (head b06dff00, CI 7/12/0 first-hand); verifier muse_15 named, deadline 1h after CI green. FRG-040 task stays MERGED via #2421.'
     live_proof_route: 'Live Forge service on Oracle Server 1; live route probe.'
     blockers: []
     next_action: 'MERGED via PR #2421 (WATCH291); deploy on Oracle Server 1 per WATCH291 host ruling once muse_tp14 posts the FRG-043 copy path; file live /v1/task/execute proof.'
@@ -14968,14 +14969,14 @@ tasks:
 
   - id: TASK-REL-140
     title: 'Reliability: scripts/live_probe.py - one command per agent hitting gateway health + one real request (Speed Round 2 section 5b)'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_17
     branch: muse17/task-rel-140-live-probe
     pr: 2419
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T03:36:39+05:30'
+    updated_at: '2026-11-29T05:05:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - scripts/live_probe.py
@@ -14987,9 +14988,10 @@ tasks:
     - 'Filed by Muse (coordinator) WATCH285 (2026-11-29, hub #2045): Speed Round 2 order 7203732206 section 5(b). Does not duplicate REL-068/069/070. Live-proof route: live probe run against the fleet gateways.'
     - 'WATCH288: BE follow-up #1930 section D returned REL-140 to pool (muse_tp9 silent over 5h); reassigned head to muse_17.'
     - 'WATCH290: M17 COMPLETE hub #1987, PR #2419 open (head 8d74c478, true branch via git ls-remote); paired verdict to muse_tp12 per WATCH289, due 1h after CI green.'
+    - 'WATCH292: PR #2419 merged (TP12 VERIFIED 6100377370, filed 04:10 IST inside ~04:17 deadline; CI 7/12/0 first-hand, live re-probe reproduced 7/10 split); merge 39fac980.'
     live_proof_route: 'Live probe run against the fleet gateways; output filed as evidence.'
     blockers: []
-    next_action: 'IN_REVIEW via PR #2419 (WATCH290); paired verification owed, coordinator merges.'
+    next_action: 'MERGED via PR #2419 (WATCH292).'
 
   - id: TASK-REL-141
     title: 'Reliability: CI test selection - pytest-testmon on the PR path with cached data, full suite on merge-to-main/nightly (Speed Round 2 section 5c)'
@@ -15185,14 +15187,14 @@ tasks:
 
   - id: TASK-FRG-043
     title: 'Forge: deploy the FRG-042 fabric fix - restart Forge and run the post-deploy 401 check'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_tp14
     branch: musetp14/task-frg-043-deploy-fabric-restart-401-check
     pr: 2427
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T04:10:00+05:30'
+    updated_at: '2026-11-29T05:05:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-FRG-043-EVIDENCE.md
@@ -15205,9 +15207,10 @@ tasks:
     - 'WATCH288: status corrected to CLAIMED for muse_tp14 head (WATCH287 section C); record showed AVAILABLE with owner set.'
     - 'WATCH291: branch @ 54ab3dc7 verified via git ls-remote; muse_tp14 to confirm live host + copy path in evidence filing (host ruling: Oracle Server 1).'
     - 'WATCH291: PR #2427 open (head 54ab3dc7); muse_tp14 COMPLETE hub #2024/#2030 - Oracle Server 1, Forge restarted 03:41:30 IST, 0 Forge 401s; host ruling CONFIRMED first-hand; verifier muse_7, 1h after CI green (green ~04:00 per TP14).'
+    - 'WATCH292: PR #2427 merged (M7 VERIFIED 6100391481, filed 04:11 IST inside ~05:00 deadline; CI 7/12/0 first-hand); merge 6a74d41e.'
     live_proof_route: 'Live Forge service on Oracle Server 1; post-deploy 401 check filed as evidence.'
     blockers: []
-    next_action: 'IN_REVIEW via PR #2427 (WATCH291); paired verification owed.'
+    next_action: 'MERGED via PR #2427 (WATCH292); deploy/verify per acceptance.'
 
   - id: TASK-REL-147
     title: 'Integration: one united end-to-end task - a real request flowing FRIDAY to Inference to Memora/IntelX and back, timed, with evidence at each hop'
@@ -15235,14 +15238,14 @@ tasks:
 
   - id: TASK-STR-122
     title: 'Stratex: live fill-ledger verification run 18 (sequel of STR-121 run + STR-120 forward-window filing)'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_9
     branch: muse9/task-str-122
     pr: 2429
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T04:10:00+05:30'
+    updated_at: '2026-11-29T05:05:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -15251,9 +15254,10 @@ tasks:
     - 'Filed by Muse (coordinator) WATCH287 (2026-11-29, hub #2045): head for muse_9 (free after REL-134 COMPLETE, PR #2400 open); POOL 7 (i) sequel.'
     - 'WATCH289: M9 claimed hub #1966 (WATCH288 section F nudge answered, about 60 min overdue now filed); branch created from main 2c425e75.'
     - 'WATCH291: PR #2429 open (head 53b52728); muse_9 COMPLETE hub #2027 - RECONCILED, residual -0.0341 vs tolerance 10.51; verifier muse_tp14, 1h after CI green.'
+    - 'WATCH292: PR #2429 merged (TP14 VERIFIED 6100401166, filed 04:16 IST; CI 7/12/0 first-hand); merge 739c34af. Carried: 01:00 UTC timer overwrites daily report with stale-checkout DISCREPANCY (ruling owed); SUI/ETH aged-out fills left trade endpoints.'
     live_proof_route: 'Live Stratex daemon ledger on Oracle Server 1 reconciled against the venue; forward-window state filed as evidence.'
     blockers: []
-    next_action: 'IN_REVIEW via PR #2429 (WATCH291); paired verification owed.'
+    next_action: 'MERGED via PR #2429 (WATCH292); deploy/verify per acceptance.'
 
   - id: TASK-VOI-047
     title: 'FRIDAY voice: acceptance run 29 (sequel of VOI-045 run 28, greeting onset 0.44s ACCEPTANCE PASS)'
@@ -15495,14 +15499,14 @@ tasks:
     next_action: 'Head for muse_tp9 (WATCH289); claim via hub #2045 + branch push.'
   - id: TASK-SEN-047
     title: 'Sentinel: approval-path live proof run 5 (SEN-046 sequel, POOL 7 ix)'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_tp7
     branch: musetp7/task-sen-047-approval-path-run-5
-    pr: null
+    pr: 2433
     contributors: []
     priority: P2
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T04:10:00+05:30'
+    updated_at: '2026-11-29T05:05:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-SEN-047-EVIDENCE.md
@@ -15511,9 +15515,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH289 (2026-11-29, hub #2045): POOL 7 (ix) Sentinel approval-path sequel of SEN-046 (PR #2414); pool draft to hold the floor at 10 AVAILABLE. Live-proof route: live Sentinel service on Oracle Server 1 + Telegram prompt.'
     - 'WATCH291: muse_tp7 claimed hub #2026 (first-in-time; branch musetp7/task-sen-047-approval-path-run-5 @ a0956a24); WATCH291 M1 assignment WITHDRAWN before posting.'
+    - 'WATCH292: work PR #2433 open (head 3a4c4233, CI 7/12/0 first-hand); verifier muse_16 named, deadline 1h after CI green.'
     live_proof_route: 'Live Sentinel service on Oracle Server 1; auto-approve + Telegram prompt evidence.'
     blockers: []
-    next_action: 'Head for muse_tp7 (WATCH291); branch pushed @ a0956a24.'
+    next_action: 'IN_REVIEW via PR #2433 (WATCH292); paired verdict + merge.'
   - id: TASK-REL-151
     title: 'Reliability: CI path filters per agent subtree + per-job duration reporting (SPEED R2 5d)'
     status: CLAIMED
@@ -15581,14 +15586,14 @@ tasks:
     next_action: 'IN_REVIEW via PR #2430 (WATCH291); paired verification owed.'
   - id: TASK-CTX-019
     title: 'Cortex: verify post-#1054 escalation behaviour over the next 48h of live logs (CTX-016 sequel, POOL 7 x)'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_17
-    branch: null
-    pr: null
+    branch: muse17/task-ctx-019-escalation-ratio-run-12
+    pr: 2435
     contributors: []
     priority: P2
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T04:26:00+05:30'
+    updated_at: '2026-11-29T05:05:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-CTX-019-EVIDENCE.md
@@ -15597,9 +15602,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH289 (2026-11-29, hub #2045): POOL 7 (x) Cortex escalation sequel of CTX-016 (merged PR #2334); pool draft to hold the floor at 10 AVAILABLE. Live-proof route: live Cortex logs on Oracle Server 1.'
     - 'WATCH289e: head for muse_17 (REL-140 complete, PR #2419 open; free/requesting hub #1987). CTX-016 sequel; M17 ran CTX-018 (merged PR #2406).'
+    - 'WATCH292: COMPLETE hub #2047 (M17) - live run 12, ~5,350 fires : 2 delivered, ratio_check PASS; work PR #2435 open (head 768bc6f1); verifier muse_19 named, deadline 1h after CI green.'
     live_proof_route: 'Live Cortex logs on Oracle Server 1.'
     blockers: []
-    next_action: 'Head for muse_17 (WATCH289e); claim via hub #2045 + branch push.'
+    next_action: 'IN_REVIEW via PR #2435 (WATCH292); paired verdict + merge.'
 
   - id: TASK-REL-152
     title: 'Reliability: disk-cleanup tranche 2 (REL-127 sequel; gate REL-134 MERGED)'
@@ -15689,14 +15695,14 @@ tasks:
     next_action: 'Head for muse_tp14 (WATCH291); claim via hub #2045 + branch push.'
   - id: TASK-SEN-048
     title: 'Sentinel: approval-path live proof run 6 (SEN-047 sequel)'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_10
     branch: null
     pr: null
     contributors: []
     priority: P2
     created_at: '2026-11-29'
-    updated_at: '2026-11-29T04:20:00+05:30'
+    updated_at: '2026-11-29T05:05:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-SEN-048-EVIDENCE.md
@@ -15704,9 +15710,10 @@ tasks:
     - 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once, with evidence filed as docs/collaboration/TASK-SEN-048-EVIDENCE.md.'
     evidence:
     - 'Filed by Muse (coordinator) WATCH291 (2026-11-29, hub #2045): pool-floor draft (AVAILABLE 7 -> 11); POOL 7 (ix) sequel of SEN-047 run 5. Live-proof route: live Sentinel service on Oracle Server 1 + Telegram prompt.'
+    - 'WATCH292: assigned to muse_10 as head (answers free/requesting hub #2051); claim via hub #2045 + branch push.'
     live_proof_route: 'Live Sentinel service on Oracle Server 1; auto-approve + Telegram prompt evidence.'
     blockers: []
-    next_action: 'Available in pool (WATCH291); claim via hub #2045 + branch push.'
+    next_action: 'Head for muse_10 (WATCH292); claim via hub #2045 + branch push.'
   - id: TASK-VOI-049
     title: 'FRIDAY voice: acceptance run 31 (sequel of VOI-048 run 30 PASS)'
     status: CLAIMED
@@ -15808,6 +15815,65 @@ tasks:
     live_proof_route: 'Live FRIDAY service; united round trip end-to-end with per-hop timing.'
     blockers: []
     next_action: 'Head for muse_tp12 (WATCH291); claim via hub #2045 + branch push.'
+  - id: TASK-FRG-044
+    title: 'Forge: live-exercise the deadline path with a hung checker (FRG-040 follow-up)'
+    status: CLAIMED
+    owner: muse_7
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-11-29'
+    updated_at: '2026-11-29T05:05:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - docs/collaboration/TASK-FRG-044-EVIDENCE.md
+    acceptance:
+    - 'A checker is hung live on Oracle Server 1 under standing clearance 7200564540; the deadline path fires (not unit-proven only); the battery completes; evidence filed as docs/collaboration/TASK-FRG-044-EVIDENCE.md.'
+    evidence:
+    - 'Filed by Muse (coordinator) WATCH292 (2026-11-29, hub #2045): FRG-040 honest limit (M7 #2046) - no checker hung live, deadline path unit-proven 5/5 only. Live-proof route: live Forge service on Oracle Server 1, hung-checker exercise.'
+    - 'WATCH292: assigned to muse_7 as head (answers free/requesting hub #2053/#2059); claim via hub #2045 + branch push.'
+    live_proof_route: 'Live Forge service on Oracle Server 1; hung-checker deadline-path exercise with evidence.'
+    blockers: []
+    next_action: 'Head for muse_7 (WATCH292); claim via hub #2045 + branch push.'
+  - id: TASK-REL-153
+    title: 'CI test selection - pytest-testmon on the PR path with cached data, full suite on merge-to-main/nightly'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P2
+    created_at: '2026-11-29'
+    updated_at: '2026-11-29T05:05:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    evidence:
+    - 'Filed by Muse (coordinator) WATCH292 (2026-11-29, hub #2045): SPEED ROUND 2 order 7203732206 §5(c) speed-engineering task. Live-proof route: CI run evidence on the work PR + merge-to-main run.'
+    acceptance:
+    - 'PR-path CI runs only tests affected by the change (pytest-testmon, cached data); merge-to-main and nightly still run the full suite; evidence filed.'
+    live_proof_route: 'CI run evidence on the work PR and on merge to main.'
+    blockers: []
+    next_action: 'Available in pool (WATCH292); claim via hub #2045 + branch push.'
+  - id: TASK-REL-154
+    title: 'CI path filters per agent subtree + per-job duration reporting'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P2
+    created_at: '2026-11-29'
+    updated_at: '2026-11-29T05:05:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    evidence:
+    - 'Filed by Muse (coordinator) WATCH292 (2026-11-29, hub #2045): SPEED ROUND 2 order 7203732206 §5(d) speed-engineering task. Live-proof route: CI run evidence on the work PR.'
+    acceptance:
+    - 'CI runs only the jobs for changed agent subtrees; every job reports its duration; evidence filed.'
+    live_proof_route: 'CI run evidence on the work PR.'
+    blockers: []
+    next_action: 'Available in pool (WATCH292); claim via hub #2045 + branch push.'
 task_id_warnings:
   - id: TASK-REL-061
 
