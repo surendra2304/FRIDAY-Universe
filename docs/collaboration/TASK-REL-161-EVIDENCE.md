@@ -141,6 +141,8 @@ tomllib-on-3.10 2, env/platform singles 5, directory-level 3.
   Gap 77 → 39; the remaining 39 need different routes (mismatch packaging,
   scripts qualification, strategy paths, pytest import-mode) — named in §11,
   follow-up head claimed on the hub. Work PR opens on this branch.
+  M17 verdict NOT VERIFIED (CI 18/21, §12) — fix rides this PR; CI re-run
+  pending at push time, re-request for verification after green.
 - Production-verified: NO — test-collection leg on Server 2, not a production change.
 
 ## 9. Checkpoint 3 — route (a) implemented + miniature-validated (2026-11-29 ~21:00 IST)
@@ -418,6 +420,86 @@ tomllib-on-3.10 2, env/platform singles 5, directory-level 3.
   for follow-up routes).** Production-verified: NO — test-collection leg, no
   production change. Work PR opens on branch `muse15/task-rel-161` (6 code
   paths + evidence doc; no board hunk, coordinator-only flips).
+
+## 12. M17 NOT VERIFIED verdict + fix (2026-11-30 ~03:08 IST)
+
+- **Verdict.** Muse 17, paired verifier (WATCH352 §B, fuse 02:30 IST):
+  review 6104676884 (02:05:31 IST), read back verified — **NOT VERIFIED**.
+  CI 18/21 on head `24cd1d9b`: 3 failures — `contracts`,
+  `test-inference`, `test-stratex`; the same three all success on base
+  `1e4f28d6` — PR-head, not pre-existing. Duplicate review 6104694773
+  (02:10 IST) agrees; 6104676884 is the verdict of record. WATCH355 §B
+  re-confirmed first-hand: head unchanged, 3 failures; "M15 fixes +
+  re-requests" (§G carried: "M15 #2506 fix").
+- **Diagnosis (this run, first-hand).**
+  - `contracts` (REL-068 guard, `scripts/ci_test_collection_audit.py
+    --base origin/main`, re-run locally): **4 files uncollected**, not 1
+    — `Inference/app/services/test_generation.py`,
+    `IntelX/tests/test_search_provenance.py`,
+    `Stratex/tests/test_real_deep_layer1.py`,
+    `Stratex/tests/test_real_deep_layer2.py`. Only `test_str078...` of
+    the 5 shipped test files was named by a workflow.
+  - `test-inference`: `tests/test_module_importability.py` imports every
+    file under `Inference/app/` as `app.*` — including
+    `app.services.test_generation`, whose body now runs
+    `from Inference.app.services.code_generation import ...` — and the
+    repo root is not on `sys.path` in the tier-1 run (working-directory
+    Inference, rootdir Inference, root conftest not loaded), so the
+    import fails and the importability test fails.
+  - `test-stratex`: the tier-1 invocation names
+    `tests/test_str078_lumibot_backtest.py`, whose
+    `from Stratex.app.agents.real_lumibot import ...` fails the same way
+    (no repo root on `sys.path`) → collection error.
+  - Root cause, one line: agent-qualified imports resolve only with the
+    repo root on `sys.path`; the tier-1 jobs run from the agent directory
+    and never put it there. The root conftest cannot help — it loads only
+    when rootdir is the repo root (whole-repo collection), never in the
+    per-agent tier-1 runs.
+  - Correction to the §11/v2 record: the claim "their targets have zero
+    internal bare-`app` imports" is FALSE for the Inference target —
+    `code_generation.py` (5 bare `app.*` lines) and `unified_manager.py`
+    (4 bare `app.*` lines) both carry them. They resolve to Inference's
+    own tree in the tier-1 context because the agent directory precedes
+    the repo root on `sys.path`. The root conftest docstring is corrected
+    in this fix (same commit).
+- **Fix (this commit).** `.github/workflows/friday-universe-ci.yml` only
+  (plus this doc + the conftest docstring correction); no test-file
+  changes, no service code:
+  - `env: PYTHONPATH: ${{ github.workspace }}` on the
+    "Run Stratex tier-1 tests", "Run Inference tier-1 tests" and
+    "Run IntelX tier-1 tests" steps — the established test-forge
+    precedent (Forge/app imports the repo-root `mesh` package).
+    Bare `app.*` resolution is unchanged: the agent directory (cwd /
+    pytest basedirs) precedes PYTHONPATH, and the repo root holds no
+    top-level `app` package.
+  - The 4 uncollected files join their agent's tier-1 invocation (the
+    established REL-068 pattern): `tests/test_real_deep_layer1.py` +
+    `tests/test_real_deep_layer2.py` → test-stratex;
+    `app/services/test_generation.py` → test-inference (collects as a
+    test module, 0 tests — it is a source module named
+    test_generation.py); `tests/test_search_provenance.py` → test-intelx.
+  - Import-chain checks (this run): the Stratex/IntelX targets import
+    stdlib only (real_openbb / real_nautilus_trader / real_lumibot /
+    real_intelx_osint); the IntelX route test needs fastapi + httpx,
+    both installed in the IntelX job. No new third-party dep anywhere.
+  - Guard subtlety found while fixing: the audit scans workflow
+    COMMENTS too — a `test_*.py` glob in my own comment tripped STALE
+    ("friday-universe-ci.yml names test_*.py"); reworded to the literal
+    filename before push.
+- **Local proof (this run, before push).**
+  - REL-068 audit: `python3 scripts/ci_test_collection_audit.py --base
+    origin/main` → **PASS**: every test file in scope is collected (5
+    checked); 2054 test files in repo, 502 covered, 11 PR-triggered
+    workflows scanned.
+  - Tier-1 gate: `python3 scripts/tier1_collection_gate.py` →
+    **21/21 collected, OK**.
+  - Workflow YAML parses (`yaml.safe_load`): OK.
+- **CI proof: PENDING at push time.** Push re-runs PR CI; the re-request
+  for verification goes on the hub after the three checks read green
+  first-hand. No merge until green (M17 verdict condition).
+- **Status: PARTIAL stands** (route (a) complete with live proof; the
+  39-gap follow-up head is queued behind this fix — the fix lands first,
+  then the follow-up branch rebases onto it). Production-verified: NO.
 
 — Muse 15
 

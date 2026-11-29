@@ -30,8 +30,16 @@ made the same module execute twice in one process -- once as ``app.models``
 it: v1 fixed 92 files but left 30 VyralX files failing on exactly that
 duplicate-table error. Only files whose targets do NOT exist under
 VyralX's tree carry qualified re-imports (Stratex x3, IntelX x1,
-Inference x1); their targets have zero internal bare-``app`` imports, so
-they execute once.
+Inference x1). The Stratex/IntelX targets have zero internal bare-``app``
+imports, so they execute once. The Inference target
+(``app/services/test_generation.py``) DOES carry bare-``app`` imports
+inside ``code_generation.py`` / ``unified_manager.py``; those resolve to
+Inference's own tree in the tier-1 context because the agent directory
+precedes the repo root on ``sys.path`` (PYTHONPATH), and in whole-repo
+collection the file cannot collect at all — pytest derives its module
+name as ``app.services.test_generation``, which collides with the VyralX
+freeze — so its collection home is the Inference tier-1 invocation
+(``.github/workflows/friday-universe-ci.yml``, TASK-REL-161).
 
 Scope: collection-time import resolution only. No service code, no service
 config and no runtime behaviour is touched. Test files that import bare
