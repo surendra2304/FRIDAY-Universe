@@ -62,7 +62,7 @@ jobs:
       # viking + tier-1 invocations.
       - name: Restore testmon data (TASK-REL-123)
         if: needs.detect-voice-changes.outputs.any_code == 'true'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .testmondata
@@ -237,7 +237,7 @@ jobs:
       # overwrite each other's cache entries. The test job keeps
       # REL-123's root-only restore for the engine suites.
       - name: Restore testmon data (TASK-REL-111)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: FRIDAY/.testmondata
           key: testmon-friday-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
@@ -421,7 +421,7 @@ jobs:
       # overwrite each other's cache entries. The test job keeps
       # REL-123's root-only restore for the engine suites.
       - name: Restore testmon data (TASK-REL-111)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             Memora/.testmondata
@@ -607,7 +607,7 @@ jobs:
       # overwrite each other's cache entries. The test job keeps
       # REL-123's root-only restore for the engine suites.
       - name: Restore testmon data (TASK-REL-111)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: Cortex/.testmondata
           key: testmon-cortex-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
@@ -742,7 +742,7 @@ jobs:
       # overwrite each other's cache entries. The test job keeps
       # REL-123's root-only restore for the engine suites.
       - name: Restore testmon data (TASK-REL-111)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: Stratex/.testmondata
           key: testmon-stratex-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
@@ -877,7 +877,7 @@ jobs:
       # overwrite each other's cache entries. The test job keeps
       # REL-123's root-only restore for the engine suites.
       - name: Restore testmon data (TASK-REL-111)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: Forge/.testmondata
           key: testmon-forge-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
@@ -1004,7 +1004,7 @@ jobs:
       # overwrite each other's cache entries. The test job keeps
       # REL-123's root-only restore for the engine suites.
       - name: Restore testmon data (TASK-REL-111)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: Inference/.testmondata
           key: testmon-inference-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
@@ -1112,7 +1112,7 @@ jobs:
       # overwrite each other's cache entries. The test job keeps
       # REL-123's root-only restore for the engine suites.
       - name: Restore testmon data (TASK-REL-111)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: Sentinel/.testmondata
           key: testmon-sentinel-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
@@ -1234,7 +1234,7 @@ jobs:
       # overwrite each other's cache entries. The test job keeps
       # REL-123's root-only restore for the engine suites.
       - name: Restore testmon data (TASK-REL-111)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: IntelX/.testmondata
           key: testmon-intelx-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
@@ -1345,7 +1345,7 @@ jobs:
       # overwrite each other's cache entries. The test job keeps
       # REL-123's root-only restore for the engine suites.
       - name: Restore testmon data (TASK-REL-111)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: Futuris/.testmondata
           key: testmon-futuris-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
@@ -1461,7 +1461,7 @@ jobs:
       # overwrite each other's cache entries. The test job keeps
       # REL-123's root-only restore for the engine suites.
       - name: Restore testmon data (TASK-REL-111)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: VyralX/.testmondata
           key: testmon-vyralx-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
@@ -1701,7 +1701,7 @@ jobs:
       # key only let concurrent saves drop each other's newest
       # records. Separate keys keep both selections exact.
       - name: Restore testmon data (TASK-REL-111)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: FRIDAY/.testmondata
           key: testmon-friday-voice-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
