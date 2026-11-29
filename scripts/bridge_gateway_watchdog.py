@@ -8,10 +8,14 @@ whole fleet depends on from the outside:
   * the public gateway ingress  GET https://friday-universe.duckdns.org/health
   * the engineering bridge      GET https://friday-universe.duckdns.org/bridge/health
     (public liveness route; MCP itself lives at /bridge/mcp)
+  * the bridge MCP route         POST https://friday-universe.duckdns.org/bridge/mcp
+    (JSON-RPC initialize + tools/list; the health route can be 200 while
+    MCP is wedged — MCP calls were already failing ~3 min before the
+    2026-11-29 outage showed on the health routes)
 
 On 2026-11-29 the bridge was unreachable for 6 consecutive watch runs and
 again ~16:52-17:08 IST, and both times workers noticed before any monitor
-did. This watchdog closes that gap: it probes both endpoints on a short
+did. This watchdog closes that gap: it probes three endpoints on a short
 cadence (60 s timer), raises a visible alert within minutes of an outage
 starting, and records the detection latency as evidence.
 
@@ -51,9 +55,16 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
+MCP_URL_DEFAULT = "https://friday-universe.duckdns.org/bridge/mcp"
+MCP_PROTOCOL_VERSION = "2025-06-18"
+MCP_CLIENT_NAME = "bridge-gateway-watchdog"
+MCP_CLIENT_VERSION = "2.0.0"
+
+
 DEFAULT_ENDPOINTS = [
     ("gateway", "https://friday-universe.duckdns.org/health"),
     ("bridge", "https://friday-universe.duckdns.org/bridge/health"),
+    ("mcp", MCP_URL_DEFAULT),
 ]
 STATE_DEFAULT = "/var/lib/friday-universe/bridge-gateway-watchdog-state.json"
 PROBE_TIMEOUT_S = 10.0
@@ -123,6 +134,92 @@ def _judge_body(status: int, body: str) -> tuple[bool, str]:
     return True, "200"
 
 
+def _read_sse_json(payload: bytes) -> dict | None:
+    """First JSON-RPC result/error object from an SSE (or plain JSON) body."""
+    text = payload.decode("utf-8", errors="replace")
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("data:"):
+            line = line[5:].strip()
+        elif not line.startswith("{"):
+            continue
+        try:
+            obj = json.loads(line)
+        except (ValueError, TypeError):
+            continue
+        if isinstance(obj, dict) and ("result" in obj or "error" in obj):
+            return obj
+    return None
+
+
+def _mcp_headers(session: str | None = None) -> dict[str, str]:
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream",
+        "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
+    }
+    if session:
+        headers["Mcp-Session-Id"] = session
+    return headers
+
+
+def _mcp_call(url: str, payload: dict, timeout: float,
+              session: str | None = None) -> tuple[dict | None, str | None]:
+    """One MCP JSON-RPC POST. Returns (parsed result/error object, session id)."""
+    body = json.dumps(payload).encode()
+    req = urllib.request.Request(url, data=body, method="POST",
+                                 headers=_mcp_headers(session))
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return _read_sse_json(resp.read()), resp.headers.get("Mcp-Session-Id")
+
+
+def probe_mcp(name: str, url: str, timeout: float = PROBE_TIMEOUT_S) -> ProbeResult:
+    """One MCP probe: initialize + tools/list. No credential: the public
+    bridge MCP route answers initialize unauthenticated (verified 2026-11-30
+    from Server 1: HTTP 200, session id issued, protocol 2025-06-18)."""
+    start = time.monotonic()
+
+    def fail(http_status: int | None, error: str) -> ProbeResult:
+        latency = (time.monotonic() - start) * 1000
+        return ProbeResult(name, url, False, http_status, round(latency, 1),
+                           error=error[:200])
+
+    try:
+        init, session = _mcp_call(url, {
+            "jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": MCP_PROTOCOL_VERSION,
+                       "capabilities": {},
+                       "clientInfo": {"name": MCP_CLIENT_NAME,
+                                      "version": MCP_CLIENT_VERSION}},
+        }, timeout)
+        if init is None or "result" not in init:
+            return fail(None, "MCP initialize: no result")
+        if not session:
+            return fail(None, "MCP initialize: no session id")
+        server = (init.get("result") or {}).get("serverInfo", {}) or {}
+        try:
+            _mcp_call(url, {"jsonrpc": "2.0",
+                            "method": "notifications/initialized"},
+                      timeout, session)
+        except Exception:  # noqa: BLE001 — notification is best-effort
+            pass
+        listed, _ = _mcp_call(url, {
+            "jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {},
+        }, timeout, session)
+        if listed is None or "result" not in listed:
+            return fail(None, "MCP tools/list: no result")
+        tools = (listed.get("result") or {}).get("tools", []) or []
+        latency = (time.monotonic() - start) * 1000
+        return ProbeResult(
+            name, url, True, 200, round(latency, 1),
+            detail=(f"200 MCP {server.get('name', '?')} "
+                    f"{server.get('version', '?')}, {len(tools)} tools"))
+    except urllib.error.HTTPError as exc:
+        return fail(exc.code, f"HTTP {exc.code}")
+    except Exception as exc:  # noqa: BLE001 — a probe must never crash the cycle
+        return fail(None, f"{type(exc).__name__}: {exc}")
+
+
 def load_state(path: Path) -> dict:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -159,7 +256,10 @@ def run_cycle(endpoints: list[tuple[str, str]], state: dict, threshold: int,
     state["last_cycle_at"] = iso(now)
     worst = 0
     for name, url in endpoints:
-        res = probe(name, url, timeout=timeout)
+        if url.rstrip("/").endswith("/bridge/mcp"):
+            res = probe_mcp(name, url, timeout)
+        else:
+            res = probe(name, url, timeout=timeout)
         ep = state["endpoints"].setdefault(name, {
             "url": url, "consecutive_failures": 0, "alerting": False,
             "first_failure_at": None, "alerted_at": None, "last_ok_at": None,

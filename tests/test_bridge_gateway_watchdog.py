@@ -18,7 +18,7 @@ SPEC.loader.exec_module(wd)
 
 
 class _Handler(BaseHTTPRequestHandler):
-    mode = "ok"  # ok | unhealthy | error500
+    mode = "ok"  # ok | unhealthy | error500 | mcp_error500
 
     def do_GET(self):  # noqa: N802
         if self.mode == "error500":
@@ -31,6 +31,35 @@ class _Handler(BaseHTTPRequestHandler):
         ).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):  # noqa: N802
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length else b""
+        if self.mode == "mcp_error500":
+            self.send_response(500)
+            self.end_headers()
+            self.wfile.write(b"boom")
+            return
+        try:
+            method = json.loads(raw or b"{}").get("method", "")
+        except ValueError:
+            method = ""
+        if method == "initialize":
+            payload = {"jsonrpc": "2.0", "id": 1, "result": {
+                "protocolVersion": "2025-06-18",
+                "serverInfo": {"name": "stub-bridge", "version": "9.9"},
+                "capabilities": {}}}
+        elif method == "tools/list":
+            payload = {"jsonrpc": "2.0", "id": 2, "result": {
+                "tools": [{"name": "run_shell"}, {"name": "read_text"}]}}
+        else:
+            payload = {"jsonrpc": "2.0", "id": 0, "result": {}}
+        body = ("event: message\ndata: " + json.dumps(payload) + "\n\n").encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Mcp-Session-Id", "stub-session-1")
         self.end_headers()
         self.wfile.write(body)
 
@@ -132,3 +161,35 @@ def test_transient_blip_never_alerts(stub):
     assert wd.run_cycle(eps, state, 2, None) == 0
     assert state["alerts"] == []
     assert state["endpoints"]["stub"]["consecutive_failures"] == 0
+
+
+def _mcp_url(stub: str) -> str:
+    return stub.replace("/health", "/bridge/mcp")
+
+
+def test_mcp_probe_ok(stub):
+    res = wd.probe_mcp("mcp", _mcp_url(stub))
+    assert res.ok and res.http_status == 200
+    assert "stub-bridge" in res.detail and "2 tools" in res.detail
+
+
+def test_mcp_probe_http500_fails(stub):
+    _Handler.mode = "mcp_error500"
+    res = wd.probe_mcp("mcp", _mcp_url(stub))
+    assert not res.ok and res.http_status == 500
+
+
+def test_mcp_cycle_alerts_then_recovers(stub):
+    state = {"endpoints": {}, "alerts": []}
+    eps = [("mcp", _mcp_url(stub))]
+    assert wd.run_cycle(eps, state, 2, None) == 0
+    assert state["alerts"] == []
+    _Handler.mode = "mcp_error500"
+    assert wd.run_cycle(eps, state, 2, None) == 2
+    assert state["alerts"] == []
+    assert wd.run_cycle(eps, state, 2, None) == 1
+    assert len(state["alerts"]) == 1
+    assert state["alerts"][0]["kind"] == "down"
+    _Handler.mode = "ok"
+    assert wd.run_cycle(eps, state, 2, None) == 0
+    assert state["alerts"][-1]["kind"] == "recovery"
