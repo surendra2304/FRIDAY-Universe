@@ -136,6 +136,11 @@ tomllib-on-3.10 2, env/platform singles 5, directory-level 3.
   was attempted on the mixed tree. Next: re-apply + run when the checkout
   returns to main — ATTEMPTED ~23:00 IST this run, see §10 (flagged, abandoned,
   reverted; leg deferred pending coordinator re-sequencing).
+- **PARTIAL — route (a) v1 + v2 COMPLETE with live S2 proof (§11).**
+  174 → 53 errors (11,041 → 12,262 tests), 121 files fixed, 0 new errors.
+  Gap 77 → 39; the remaining 39 need different routes (mismatch packaging,
+  scripts qualification, strategy paths, pytest import-mode) — named in §11,
+  follow-up head claimed on the hub. Work PR opens on this branch.
 - Production-verified: NO — test-collection leg on Server 2, not a production change.
 
 ## 9. Checkpoint 3 — route (a) implemented + miniature-validated (2026-11-29 ~21:00 IST)
@@ -308,3 +313,111 @@ tomllib-on-3.10 2, env/platform singles 5, directory-level 3.
   forbids checkpoint PRs. Branch stays pushed; no board hunk (coordinator-only).
 
 — Muse 15
+
+## 11. S2 live leg — RETRY per WATCH346 §D ruling: v1 + v2, live proof (2026-11-30 ~00:00–00:30 IST)
+
+- **Ruling executed.** WATCH346 §D (hub #2451 comment 7260262454): "M15 retries
+  the S2 leg once more in its next cycle from a fresh bridge session (same 42
+  paths, same §4 command). If the flag fires again, the leg moves to
+  coordinator-led sequencing." This run IS that next cycle. The two WATCH346
+  CORRECTION posts (7260308777, 7260311267 — identical duplicates) do not touch
+  the M15 ruling. Fresh bridge session: `get_system_info` first-hand — S2 main
+  @ `1b91aa29`, S1+S2 ONLINE. Pre-apply status verified first-hand, identical
+  to the §10 pre-apply read: 20 untracked entries, tracked-clean, disk 5.9G /
+  88%, root `conftest.py` absent. Zero overlap re-verified: no main-side commit
+  between `0c09bc7e` and `1b91aa29` touched any of the 42 paths.
+- **v1 apply: SUCCEEDED — no flag this time.** `git fetch origin
+  muse15/task-rel-161` → FETCH_HEAD `b03d1f86`; `git checkout FETCH_HEAD --
+  <42 paths>` exit 0, 62 status entries (42 staged + 20 untracked), staged
+  diff 269 insertions / 222 deletions. Verified independently: staged file
+  list md5 `176e2955849ea17b925a5cb792056ce9` matches the branch's 42 code
+  paths exactly; `conftest.py` md5 matches the branch copy.
+- **v1 collection (same §4 command, venv pytest 9.2.0, detached pid 17222,
+  log `/home/ubuntu/rel161_collect_after_retry.log`, 1,120,795 B):
+  11,997 tests collected, 82 errors in 204.72s** (before: 11,041 / 174).
+  Parser `/home/ubuntu/rel161_parse_retry.py` →
+  `/home/ubuntu/rel161_after_retry_cause_files.json` (82/82 classified).
+  File-set diff vs before: **92 fixed, 0 new errors.** DATABASE_URL-mode2
+  83 → 0 (66 now collect); `missing:app` 31 → 1; `bad-import:app.config`
+  11 → 0. Mechanism proven first-hand: the before-block for
+  `VyralX/tests/test_ai_visuals.py` reads `E app.memory.factory.DatabaseConfigurationError`
+  — bare `app` had frozen to **Memora's** app, whose memory factory raises at
+  import when DATABASE_URL is unset. The 83 "DATABASE_URL" errors were
+  misclassified freeze victims, not a database leg; route (a) fixed them.
+- **v1 residual — the double-execution finding.** NO-E-LINE 11 → 38,
+  dominated by `sqlalchemy.exc.InvalidRequestError: Table 'sources' is
+  already defined for this MetaData instance` (VyralX/app/models.py:46).
+  Cause: the qualified `VyralX.app.models` imports execute models.py a
+  second time under a second module name, after the bare `app.models`
+  imports inside `VyralX/app/*.py` executed it once. `bad-import:app.database`
+  1 → 4 (same chain, via `VyralX/app/main.py`'s internal bare imports).
+- **v2 (same run): VyralX files back to bare imports.** The 66 unrewritten
+  DATABASE_URL files collecting proves the eager freeze resolves bare
+  `app.*` to VyralX's tree — so the 37 rewritten VyralX files were reverted
+  to bare imports (`git checkout 0c09bc7e -- <37 paths>`), keeping the freeze
+  + root conftest. Only files whose targets do NOT exist under VyralX's tree
+  stay qualified: Stratex ×3, IntelX ×1 (v1) + Inference
+  `app/services/test_generation.py` ×1 (new in v2; 4 import lines, all targets
+  verified to exist on disk, `py_compile` clean). Root conftest docstring
+  updated with the v2 rationale. Commit `b797d134`, rebased onto main
+  `a4ed6c9f`, pushed `95f60575` (4 commits, remote shas match local).
+  Applied to S2: 39 paths (37 reverts + Inference file + conftest), staged
+  6 files verified first-hand, conftest md5 match. No flag.
+- **v2 collection (detached pid 17718, log
+  `/home/ubuntu/rel161_collect_after_v2.log`, 1,132,914 B): 12,262 tests
+  collected, 53 errors in 208.08s.** Parser →
+  `/home/ubuntu/rel161_after_v2_cause_files.json` (53/53 classified).
+  File-set diff: **29 more fixed vs v1** (25 NO-E-LINE 'sources' + 4
+  `bad-import:app.database`); **121 fixed vs before, 0 new errors.**
+  `bad-import:app.database` 4 → 0; NO-E-LINE 38 → 13; DATABASE_URL-mode2
+  stays 0; `bad-import:app.config` stays 0.
+- **Remaining 53 — full attribution (v2 cause table):** NO-E-LINE 13,
+  mismatch:tests.conftest 5, missing:scripts 5, bad-import:scripts 4,
+  ffmpeg 4, DATABASE_URL-other 3, missing:strategy_aggressor 3,
+  missing:friday 2, missing:tomllib 2, FileNotFoundError packages 1,
+  missing:cortex_upgrade 1, URLError 1, missing:apps 1, missing:app 1,
+  strategy_bollinger 1, paper_ab_runner 1, strategy_swing 1,
+  strategy_supertrend 1, ValueError 1, renders FileNotFoundError 1,
+  ctypes.windll 1. Gap 77 → 39. Out-of-scope carries (14): DATABASE_URL-other
+  3 (TP4/REL-143), ffmpeg 4, tomllib 2, env/platform singles 5.
+- **Gap remainder (39) with next routes (follow-up head):**
+  - mismatch:tests.conftest (5: FRIDAY, Forge, Futuris, Inference, Sentinel
+    tests dirs) — duplicate `tests.conftest` basenames; needs `__init__.py`
+    packaging or renames.
+  - scripts (9: missing:scripts 5 + bad-import:scripts 4) — diagnosed from
+    the v2 log: bare `scripts` binds to **FRIDAY/scripts** (regular package,
+    `__init__.py` present) because pytest inserts test basedirs (FRIDAY/)
+    ahead of the root conftest's path insertion — the same freeze phenomenon
+    as `app`. Evidence: `E ImportError: cannot import name
+    'run_viral_autopilot' from 'scripts'
+    (/opt/friday_universe/FRIDAY/scripts/__init__.py)`. Route:
+    agent-qualified scripts imports.
+  - strategy_* (7: aggressor 3, bollinger/paper/swing/supertrend 1 each) —
+    Stratex strategy-module paths; needs the Stratex-side treatment.
+  - missing:friday 2, missing:cortex_upgrade 1, missing:apps 1 — agent-module
+    treatments (FRIDAY, Cortex, apps packages).
+  - missing:app 1 — `Inference/app/services/test_generation.py`: the
+    qualified re-imports are in place and correct, but pytest derives the
+    test module's own name as `app.services.test_generation` (Inference/ on
+    sys.path + Inference/app/__init__.py exists), which collides with the
+    VyralX freeze before any import line runs. Blocker is pytest's
+    import-mode derivation, not the file's imports.
+  - NO-E-LINE 13 — 6 IntelX import-file-mismatch (duplicate basenames,
+    `test_health` + upgrade ×5) + 3 Memora + 3 VyralX scripts-binding (see
+    scripts route) + 1 `VyralX/scripts/test_render_job.py` (live Inference
+    gateway RuntimeError — needs the gateway up; pre-existing, not this leg).
+- **S2 disposition: reverted, verified byte-identical to pre-apply state.**
+  `git checkout HEAD -- <5 modified paths>` + `git reset HEAD -- conftest.py`
+  + `rm conftest.py`; post-revert status list diffed against the pre-apply
+  read: **STATUS_IDENTICAL** (same 20 untracked entries, incl. checkpoint-2
+  `VyralX/conftest.py`), HEAD `1b91aa29`, staged 0, disk 5.8G / 88%. The
+  checkpoint-2 `VyralX/conftest.py` stays untracked (superseded by the root
+  conftest; removal still owed before any fast-forward adding a tracked file
+  there). No service files touched, no restarts, no config changes.
+- **Status: PARTIAL (route (a) complete with live proof; 39 gap errors remain
+  for follow-up routes).** Production-verified: NO — test-collection leg, no
+  production change. Work PR opens on branch `muse15/task-rel-161` (6 code
+  paths + evidence doc; no board hunk, coordinator-only flips).
+
+— Muse 15
+
