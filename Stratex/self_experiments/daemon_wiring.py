@@ -167,6 +167,42 @@ class DaemonWiringHandle:
         return not self.thread.is_alive()
 
 
+def _wire_loop_logging() -> None:
+    """Make the loop's cycle logs visible (G7).
+
+    The loop logs every cycle outcome (ran / skipped + reason) at
+    INFO on ``self_experiments.loop``, but that logger is never
+    configured: the daemon's ``get_logger()`` only configures the
+    ``stratex_daemon`` logger, and nothing configures the root, so
+    Python drops the loop's INFO records silently (lastResort only
+    shows WARNING+). A cap-blocked loop then leaves no trace at
+    all — no ledger write on a skip, no log line — so an outside
+    probe cannot tell a healthy capped loop from a dead thread.
+    That is exactly how a healthy loop came to be filed as a stuck
+    counter (trial 4011, 2026-11-29).
+
+    Mirror the daemon logger's handlers onto the loop logger so
+    every cycle reaches bot.log and the journal. Best-effort and
+    silent when the daemon logger has no handlers (tests, or a
+    caller that never configured logging): the loop then behaves
+    exactly as before. Never raises, never touches the loop's
+    judgement or scheduling.
+    """
+    import logging
+
+    daemon_logger = logging.getLogger("stratex_daemon")
+    if not daemon_logger.handlers:
+        return
+    from . import loop as _loop_module
+
+    loop_logger = _loop_module.logger
+    for handler in daemon_logger.handlers:
+        if handler not in loop_logger.handlers:
+            loop_logger.addHandler(handler)
+    loop_logger.setLevel(logging.INFO)
+    loop_logger.propagate = False
+
+
 def start(
     work_probe: Callable[[], bool],
     store_dir: Path | None = None,
@@ -194,6 +230,11 @@ def start(
     )
     if loop_obj is None:
         return None
+    # G7: the loop's cycle logs were dropped (its logger is never
+    # configured) — wire them to the daemon's handlers before the
+    # first cycle runs, so every skip reason and every trial is
+    # visible in bot.log and the journal.
+    _wire_loop_logging()
     control = _ThreadControl()
     thread = threading.Thread(
         target=_thread_main,
