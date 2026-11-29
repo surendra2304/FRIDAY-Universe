@@ -37,7 +37,8 @@ jobs:
             cd /opt/friday_universe
             echo "=== Ledger persistence drill $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
             SNAPSHOT() {
-              /opt/friday_universe/venv/bin/python - <<'EOF'
+              # sudo: the snapshot reads /etc/friday-universe/db-credentials.env (root-only)
+              sudo /opt/friday_universe/venv/bin/python - <<'EOF'
               import json, sys
               sys.path.insert(0, "scripts")
               from oracle_db import resolve_target, connect, list_tables
@@ -50,7 +51,8 @@ jobs:
                       for table in list_tables(conn):
                           with conn.cursor() as cur:
                               cur.execute(f'SELECT COUNT(*) FROM "{table}"')
-                          counts[table] = int(cur.fetchone()[0])
+                              # fetch inside the with: the cursor closes on __exit__ (DPY-1006)
+                              counts[table] = int(cur.fetchone()[0])
                       conn.close()
                       out[agent] = counts
                   except Exception as exc:
