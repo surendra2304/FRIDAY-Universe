@@ -8,9 +8,11 @@
 TASK-REL-158 AVAILABLE/null — hub assignment governs; flip rides tomorrow's board PR.
 **Weekly usage:** 13% of free weekly limit (resets Dec 5 21:25 IST, verified first-hand).
 
-**Five states:** implemented YES / tested YES / merged NO / deployed NO /
-production-verified PARTIAL (live healthy path verified with no false alert;
-real-outage proof deferred by coordinator ruling — see §4).
+**Five states:** implemented YES / tested YES / merged YES (PR #2469,
+merge `996c86fb`, 2026-11-29T13:18:49Z) / deployed NO (fleet-CD timer
+install leg in §6) / production-verified PARTIAL (live healthy path
+verified with no false alert; real-outage proof deferred by coordinator
+ruling — see §4).
 
 ## 1. Gap (verified against main `e7dcfdac`)
 
@@ -80,3 +82,22 @@ scenarios; CI on this PR re-verifies) / merged NO / deployed NO (fleet
 deploy route post-merge, per WATCH328 §B) / production-verified PARTIAL
 (live healthy path + stub-outage latency proven; real-outage proof
 deferred by coordinator ruling to the next genuine incident).
+
+## 6. Deploy leg (2026-11-29, post-merge, first-hand)
+
+- PR #2469 merged 2026-11-29T13:18:49Z (merge `996c86fb`; TP8 VERIFIED
+  review 6103011773). WATCH330 §F names the 60 s timer deploy via the
+  fleet route as the next leg.
+- Fleet CD pulled the merge to both servers: Server 1 and Server 2
+  checkouts at `996c86fb` on `main`, watchdog script + units present in
+  the checkout (read-only bridge probes this run).
+- The timer itself is NOT installed: `bridge-gateway-watchdog.timer`
+  LoadState=not-found on both servers. Fleet CD has no install block
+  for these units (the STR-044 timer is the only timer-install block),
+  and the WATCH328 ruling forbids a hand-run `systemctl enable`.
+- This follow-up adds the STR-044-style install block to the Server 1
+  fleet-CD job (Server 1 only: the watchdog must survive a Server 2 /
+  bridge-host outage, the failure class it exists to detect) plus
+  executable block tests. Deployed flips to YES only after this PR
+  merges, the CD run installs + enables the timer, and the first live
+  cycle (state file + `--status` exit 0, no false alert) is filed.
