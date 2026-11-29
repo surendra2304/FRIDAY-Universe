@@ -19,3 +19,28 @@ Live Futuris scheduler on IntelX-Server; accuracy table + DSN audit filed as evi
 
 - Claimed this run (2026-11-29 ~15:15 IST). Work starts with the forecasting audit: locate the Futuris scheduler + forecast store, then score the oldest unscored forecasts.
 - No secrets in this file or any commit: DSN names only, never values.
+
+## Census 2026-11-29 16:04 IST (probe 10:34:53Z) — forecasting leg
+
+- Service: Futuris PID 122335 (restarted ~02:03Z Nov 29; was 63602), /health
+  degraded (storage ok 13/13, forecasting unknown / NO_MODEL_PROBE).
+- Unscored 0, event-only 0 — queue empty; scores 1315 (+31 vs FUT-057),
+  forecasts 2146 (+124). Last 8 as_of hours (03–10 UTC) 11/11 standard targets.
+- Newest score: checkout resolved 10:33:31Z, scored 10:33:35Z; pred 990.97,
+  observed 2538.49, pct 60.96%, hit. Observed flat 3277.05 for 06:33–09:33Z,
+  then 2538.49 — plateau broke.
+- Calibration all: n=1315, underconfident, MAE 885.66, mean pct 50.41%,
+  coverage_80 1.0, rolling 30d hit 0.8943.
+- Live fleet-demand: n=160 (+21), overconfident, coverage_90 0.13125 (was 0.0),
+  MAE 1662.21, mean pct 80.06%. 24h window live: n=21, MAE 26.59, hit 1.0 —
+  recent live scores much better than all-time; coincides with service restart,
+  cause unverified.
+- Method: read-only census script fut058_census.py (sha256 a3aa673e…),
+  in-process on IntelX-Server, zero rows written. Full JSON /tmp/fut058_census.json.
+- F2/F4 carried (see run log).
+
+Filed as checkpoint 2 on 2026-11-29 ~17:10 IST. A fresh census at 17:01 was not
+possible: gateway friday-universe.duckdns.org/health = 000 (new outage from
+~16:52 IST, M16 first-hand hub #2451 comment 7255152790), bridge MCP
+unreachable (4 failed calls this run); DSN leg deferred until the gateway
+returns.
