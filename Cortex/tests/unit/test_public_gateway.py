@@ -14,7 +14,7 @@ from cortex_api.db_models import LeadModel, VisitorModel
 from cortex_api.main import app
 from fastapi.testclient import TestClient
 
-from tests.conftest import auth_headers
+from Cortex.tests.conftest import auth_headers
 
 
 def test_tracing_header_propagation():

@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.abspath("apps/api/src"))
 
 from cortex_api.db_models import LeadModel, ProfileModel, VisitorModel
 
-from tests.conftest import auth_headers
+from Cortex.tests.conftest import auth_headers
 
 OWN_TENANT = "tenant_test"
 OTHER_TENANT = "tenant_other"

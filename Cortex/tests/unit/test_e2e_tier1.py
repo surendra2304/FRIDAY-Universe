@@ -29,7 +29,7 @@ from cortex_upgrade.cache import TTLCache
 from cortex_upgrade.memora_cloud_fallback import MemoraClient
 from cortex_upgrade.paths import workspace_root
 from cortex_upgrade.persistence import DurableStore
-from tests.conftest import FakeRedis, friday_headers
+from Cortex.tests.conftest import FakeRedis, friday_headers
 
 ROOT_DIR = workspace_root()
 
@@ -596,7 +596,7 @@ def test_f9_http_404_envelope_format(client):
 
 def test_f9_http_403_forbidden_envelope_format(client, monkeypatch):
     """F9.4: 403 Forbidden returns standard envelope with error code."""
-    from tests.conftest import auth_headers
+    from Cortex.tests.conftest import auth_headers
 
     headers = auth_headers(role="cortex_viewer", tenant_id="tenant_a")
     # Provisioning requires CORTEX_ADMIN role
@@ -786,7 +786,7 @@ def test_f13_db_password_redaction():
 
 def test_f13_list_api_keys_never_returns_plaintext(api_client):
     """F13.5: GET /v1/api-keys lists keys with prefix only, never plaintext or full hash."""
-    from tests.conftest import auth_headers
+    from Cortex.tests.conftest import auth_headers
 
     headers = auth_headers(role="cortex_admin", tenant_id="tenant_test")
     res = api_client.get("/v1/api-keys", headers=headers)
