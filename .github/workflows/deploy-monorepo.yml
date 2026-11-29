@@ -233,6 +233,30 @@ jobs:
             fi
             # END STR-044 TIMER INSTALL (TASK-STR-044)
 
+            # ── TASK-REL-158 bridge/gateway watchdog timer ───────────────────
+            # The watchdog probes the public gateway + bridge endpoints every
+            # 60 s and alerts on sustained failure (alert-only, no service
+            # control; WATCH328 ruling). Its units ship in deploy/ and are
+            # installed + enabled here so the schedule lands with the merge —
+            # no hand-run systemctl enable. Server 1 only: the watchdog must
+            # survive a Server 2 (bridge host) outage, which is the failure
+            # class it exists to detect. The unit dir is overridable
+            # (REL158_SYSTEMD_DIR) so the block is executable under test with
+            # fake sudo/systemctl — see
+            # tests/test_fleet_cd_rel158_timer_install.py.
+            # BEGIN REL-158 TIMER INSTALL (TASK-REL-158)
+            if echo "$CHANGED_AGENTS" | grep -Eqw "deploy|scripts" || echo "$CHANGED_AGENTS" | grep -qxF ".github" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              REL158_UNIT_DIR="${REL158_SYSTEMD_DIR:-/etc/systemd/system}"
+              if [ -f deploy/bridge-gateway-watchdog.service ] && [ -f deploy/bridge-gateway-watchdog.timer ]; then
+                echo "=== Installing bridge/gateway watchdog timer (TASK-REL-158) ==="
+                sudo cp deploy/bridge-gateway-watchdog.service deploy/bridge-gateway-watchdog.timer "$REL158_UNIT_DIR/"
+                sudo systemctl daemon-reload
+                sudo systemctl enable --now bridge-gateway-watchdog.timer
+                systemctl list-timers --all bridge-gateway-watchdog.timer || true
+              fi
+            fi
+            # END REL-158 TIMER INSTALL (TASK-REL-158)
+
             # ── TASK-OBS-001 post-deploy health gate ─────────────────────────────
             # A unit under Restart=always can sit in a crash loop and still read
             # "active". Probe each restarted agent over HTTP and surface failures
