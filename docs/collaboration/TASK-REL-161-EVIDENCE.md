@@ -124,11 +124,85 @@ tomllib-on-3.10 2, env/platform singles 5, directory-level 3.
 
 ## 7. Status
 
-- **CLAIMED + CHECKPOINT 2.** Branch pushed, before baseline DONE (11,041 / 174),
-  gap table re-measured (77), diagnosis filed, conftest experiment RUN — NEGATIVE
-  (0/39 VyralX files fixed, §8). Next: route (a), agent-qualified re-imports
-  in the 43 `app.*` test files + root conftest.py for the repo root on sys.path.
+- **CLAIMED + CHECKPOINT 3 (route (a) IMPLEMENTED, S2 live leg DEFERRED).**
+  Branch pushed, before baseline DONE (11,041 / 174), gap table re-measured
+  (77), diagnosis filed, conftest experiment RUN — NEGATIVE (0/39 VyralX files
+  fixed, §8). Route (a) implemented this run (§9): 41 test files rewritten
+  (222 import lines, all targets verified to exist), root `conftest.py`
+  (eager freeze), miniature-validated. S2 full-collection leg DEFERRED —
+  the shared S2 checkout is occupied by TP13's TASK-DATA-003 branch
+  (`musetp13/task-data-003 @ be711705`); my files were applied and fully
+  reverted (81 → 38 status entries, verified first-hand). No collection run
+  was attempted on the mixed tree. Next: re-apply + run when the checkout
+  returns to main.
 - Production-verified: NO — test-collection leg on Server 2, not a production change.
+
+## 9. Checkpoint 3 — route (a) implemented + miniature-validated (2026-11-29 ~21:00 IST)
+
+- **Implementation (local branch `muse15/task-rel-161`, pushed @ `3124cacc`,
+  43 files, parent `db47ab2a`):** 41 of the 43 test files rewritten —
+  `app.X` → `<Agent>.app.X` (222 import lines, every rewritten target
+  verified to exist on disk, all 43 files `py_compile` clean). The 2 files
+  with zero rewrites (`test_backfill_public_metadata.py`,
+  `test_mesh_preflight.py`) load modules by file path via
+  `importlib.util.spec_from_file_location`; they need no rewrite — the
+  loaded scripts' bare `app.*` imports resolve through the freeze (§9b).
+  New root `conftest.py` (47 lines): repo root on `sys.path`, VyralX/ first,
+  then eagerly `import app`.
+- **Mechanism — first-hand, miniature-validated (§9a).** Bare `app` is a
+  REGULAR package, not a namespace: 5 agents have `app/__init__.py`
+  (Forge, Inference, Memora, Sentinel, VyralX). Whichever agent directory
+  is first on `sys.path` when `app` is first imported wins the name for the
+  whole pytest process (proven by probe: `app.__file__` =
+  `.../Inference/app/__init__.py`, frozen path `[Inference/app]`). That is
+  why checkpoint 2's per-agent conftest could not work: it loads after the
+  freeze, and `app.config` was already cached as `Forge/app/config` (a
+  directory, "unknown location"). The root conftest fixes the freeze at the
+  source by importing `app` eagerly, before any test module loads, with
+  VyralX/ first — VyralX owns the only regular `app/config.py`,
+  `app/database.py`, `app/models.py`, `app/worker.py` repo-wide, so every
+  bare `app.*` import inside VyralX's modules resolves to VyralX's own
+  tree. The 4 non-VyralX files (3 Stratex + 1 IntelX) are re-imported
+  qualified because their targets (`Stratex.app.agents.*`,
+  `IntelX.app.agents.*`) do not exist under VyralX's tree — and their
+  targets have zero internal bare-`app` imports, so they need nothing else.
+- **Miniature validation (real layout, real pytest 9.2.0, local venv):**
+  a faithful miniature (Forge/Inference/Memora/Stratex/VyralX trees with
+  the real `__init__.py` layout, colliding `tests.conftest` files, VyralX
+  `database.py` doing `from app.config import get_settings` internally)
+  went from **1 test collected / 8 errors** to **5 collected / 5 errors**
+  after route (a) — the 3 fixed files are the Stratex qualified-import
+  file, the VyralX qualified+internal-import file, and (bonus) a Memora
+  file importing `from app.config import Settings`; the 5 remaining errors
+  are exactly the pre-existing `mismatch:tests.conftest` dirs. The root
+  conftest caused **no new conftest collision** (plain `conftest` modules
+  coexist; only the dotted `tests.conftest` ones collide).
+- **Regression check (first-hand, local):** zero currently-passing test
+  files in the collecting dirs import bare `app.*` at top level outside
+  the 43 (checked against the S2 before-cause lists, 174 files) — so
+  flipping the frozen `app` to VyralX's tree cannot break any
+  currently-passing top-level import. Residual caveat (honest): any
+  other-agent file importing a bare-`app` name that happens to exist in
+  VyralX's tree will now *collect* against VyralX's module (wrong-agent
+  binding at runtime, e.g. the miniature's Memora file). The S2 run will
+  quantify this by bucket; if it materialises, those files get their own
+  qualified re-imports.
+- **S2 live leg DEFERRED (not attempted).** At ~20:50 IST the shared S2
+  checkout was found on TP13's branch `musetp13/task-data-003 @ be711705`
+  (moved there after the ~20:05 IST bridge check that read main
+  `db47ab2a`). My branch files were applied via
+  `git fetch + git checkout FETCH_HEAD -- .`, then **fully reverted** the
+  same run (`git checkout HEAD -- <43 paths>` + remove the 2 new files;
+  status 81 → 38 entries, verified: the only remaining match is the
+  pre-existing untracked `VyralX/conftest.py` from checkpoint 2). No
+  collection was run on the mixed tree — the before/after comparison
+  would have been meaningless and the apply could have interfered with
+  TP13's work. Next step: re-apply + run the full collection when the
+  checkout returns to main.
+- **S2 disposition:** `VyralX/conftest.py` (checkpoint 2) still present,
+  untracked; superseded by the root conftest, removal still owed before
+  any fast-forward adding a tracked file there. No service files touched,
+  no restarts, no config changes. S2 bridge UP (both servers ONLINE).
 
 ## 8. Checkpoint 2 — conftest experiment: NEGATIVE (2026-11-29 ~19:14 IST)
 
