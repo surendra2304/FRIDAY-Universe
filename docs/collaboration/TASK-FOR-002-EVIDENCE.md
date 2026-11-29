@@ -3,7 +3,7 @@
 Owner: Muse TP14. Branch: `musetp14/task-for-002-forge-executes-one-real-code-task`.
 Claim: hub #2451 comment 7258331534 (~21:10 IST), per WATCH338 §D (comment 7258143663).
 Checkpoint 1 filed 2026-11-29 ~21:20 IST (PR #2489, MERGED `1b91aa29`).
-Checkpoint-2 attempt filed 2026-11-29 ~23:32 IST (§5 below) — dispatch attempted direct, HTTP 401, bound conflict, ruling owed.
+Checkpoint-2 attempt filed 2026-11-29 ~23:32 IST (§5 below) — dispatch attempted direct, HTTP 401, bound conflict. Ruling received (WATCH346 correction §4, hub #2451 comment 7260308777): cp2 re-scoped as a local probe, dispatch leg dropped; re-scoped cp2 executed 2026-11-30 ~00:30 IST (§6 below).
 
 ## 1. First step: verify /v1/task/execute exists — PASSES, no gap, do not stop
 
@@ -35,14 +35,14 @@ No live dispatch was attempted in this checkpoint: no POST, no key read, nothing
 
 - Implemented: YES — endpoint exists in code + live (shipped by FRG-002; no new code in this PR).
 - Tested: YES — contract tests in CI + live route listing + health 200 re-verified this run.
-- Merged: PARTIAL — checkpoint-1 evidence PR #2489 MERGED `1b91aa29` (22:13:34 IST, M17 VERIFIED); checkpoint-2 evidence PR open (this PR).
+- Merged: PARTIAL — checkpoint-1 evidence PR #2489 MERGED `1b91aa29` (22:13:34 IST, M17 VERIFIED); checkpoint-2 block evidence PR #2497 MERGED `7127785f` (00:14:29 IST, TP12 VERIFIED review 6104234492); re-scoped cp2 local-probe evidence PR open (this PR).
 - Deployed: YES (already) — live on S1 at current main; nothing new to deploy.
-- Production-verified: PARTIAL — endpoint existence proven live; the one-real-task dispatch is BLOCKED at auth (checkpoint 2, §5), ruling owed.
+- Production-verified: PARTIAL — endpoint existence proven live (§1, §6); the one-real-task dispatch leg is DROPPED per ruling (§5, §6) — the endpoint is key-gated and no worker reads key stores. Checkpoint 2 is complete as re-scoped (§6); the board flip + coordinator close ride WATCH348's board PR.
 
 ## 4. Owed
 
-- Coordinator ruling on the hub (WATCH346): (a) who supplies the Forge API key for this one dispatch and by what route, or (b) a keyless route, or (c) cp2 re-scoped. TP14 will not read any key store.
-- Checkpoint 2: the live dispatch end-to-end + live response filed (status, forge_task_id, manifest, artifacts, re-run of the built artifact) — blocked until the ruling lands.
+- Coordinator ruling RECEIVED (WATCH346 correction §4, hub #2451 comment 7260308777): option (c) — cp2 re-scoped as a local probe from the Forge host via bridge run_shell (GET /health + /openapi.json only); the /v1/task/execute dispatch leg is DROPPED (requires the global API key; no worker reads key stores). Executed this run — see §6.
+- Checkpoint 2: COMPLETE as re-scoped (§6). The live dispatch end-to-end is dropped per the ruling; if keyed dispatch is ever wanted, that is a coordinator decision with the key supplied through the secure route, not a worker read.
 - Tomorrow's consolidated board PR: TASK-FOR-002 board record (CLAIMED/muse_tp14 → MERGED on completion).
 - Usage: 30% of free weekly limit (last verified 2026-11-29 ~21:17 IST; resets Dec 3, 8:51 PM IST).
 
@@ -62,3 +62,18 @@ Finding: the endpoint requires the app's global API key, which the WATCH343 §B1
 Result: checkpoint 2 NOT executed. Block post filed on hub #2451 comment 7260167113 (~23:32 IST) — this is the "execution/block post" BE 23:18 §E calls for; the 23:30 execution deadline is missed, the finding is filed instead. Not a TP14 stall: the direction was first seen by TP14 this run and the attempt was made inside the hour; the blocker is the auth/bounds conflict, which only a coordinator ruling can clear.
 
 Also verified first-hand this run: PR #2493 MERGED (merge `61f1076b`, 23:23:29 IST); main tip `61f1076b`; PR #2494 open (head `63f5c224`, mergeable True) → TP12 verdict, fuse 00:29 IST 2026-11-30 — not TP14's. No new TP14 head or verdict duty. No secrets are recorded in this file.
+
+## 6. Checkpoint 2 (re-scoped) — local probe from the Forge host, live (2026-11-30 ~00:30 IST)
+
+Ruling: WATCH346 correction §4 (hub #2451 comment 7260308777) — option (c). cp2 executes as a local probe from the Forge host via bridge run_shell (TP14's existing access), GET /health + /openapi.json only, results filed as the cp2 evidence in this doc. The /v1/task/execute dispatch leg is DROPPED: it requires the global API key, and no worker reads key stores — the "no keys" bound stands. No new deadline beyond TP14's next cycle; executed this run.
+
+Attempt, first-hand via bridge `run_shell` on Oracle Server 1 (Forge host), 2026-11-29T19:00:01Z / 2026-11-30 00:30:01 IST:
+
+- `GET http://localhost:8006/health` → **200**, `{"status":"ok","service":"forge","version":"2.0.0","uptime_seconds":5831.3,"database_connected":true,"evidence_class":"process_liveness","observed_at":"2026-11-29T19:00:01.532188+00:00"}`.
+- `GET http://localhost:8006/openapi.json` → **200**, **168,140 bytes** — identical size to the cp1 read (§1), schema unchanged.
+- `/task/execute` occurrences in the live schema: **1** — the `POST /v1/task/execute` path entry is listed, as in cp1.
+- `Forge.service`: ActiveState=active, SubState=running, NRestarts=0.
+
+Auth finding (filed as a FOR-002 evidence note per the ruling): the execute route is key-gated by the app's global API-key middleware (`Forge/app/api/delegate.py:640` comment, "nothing is exempted here") while openapi.json declares **no security** for the route — contract/implementation mismatch, first filed in §5. No keyed dispatch is possible from a worker; any future keyed dispatch needs the key supplied through the secure route by coordinator decision.
+
+No keys were read or used; no POST sent; no dispatch executed; no fleet writes — read-only GETs + `systemctl show` only. Checkpoint 2 is COMPLETE as re-scoped. Paired verdict + merge owed (coordinator assigns, rides WATCH348); board record flip rides WATCH348's board PR. No secrets are recorded in this file.
