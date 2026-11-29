@@ -51,18 +51,22 @@ jobs:
       # and any PR with no usable cache still run everything.
       # Live proof of selection is filed in
       # docs/collaboration/TASK-REL-123-EVIDENCE.md (§ Live proof).
-      # Only the engine-suites invocation uses --testmon. The other
-      # pytest invocations in this job (HTTP tests, per-agent venv
-      # suites) run without the flag, so testmon is inactive there and
-      # they neither read nor write .testmondata — a second invocation
-      # sharing one data file would otherwise see "nothing changed"
-      # and deselect everything. The per-agent suites keep their
-      # REL-120 subtree gating instead.
+      # TASK-REL-141: the HTTP-tests invocation now also uses --testmon,
+      # with its own data file (TESTMON_DATAFILE=.testmondata-http). A
+      # second invocation sharing one data file would see "nothing
+      # changed" and deselect everything (the hazard REL-123 avoided
+      # by leaving HTTP unselected); a separate data file per
+      # invocation keeps selection independent. The per-agent venv
+      # suites keep their REL-120 subtree gating instead. The
+      # test-memora job applies the same per-invocation rule to its
+      # viking + tier-1 invocations.
       - name: Restore testmon data (TASK-REL-123)
         if: needs.detect-voice-changes.outputs.any_code == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: .testmondata
+          path: |
+            .testmondata
+            .testmondata-http
           key: testmon-${{ github.ref_name }}-${{ github.sha }}
           restore-keys: |
             testmon-${{ github.ref_name }}-
@@ -75,7 +79,7 @@ jobs:
       # tests — the full suite is the backstop for selection misses.
       - name: Reset testmon data for full-suite run (TASK-REL-123)
         if: needs.detect-voice-changes.outputs.any_code == 'true' && github.event_name != 'pull_request'
-        run: rm -f .testmondata
+        run: rm -f .testmondata .testmondata-http
 
       # Checklist I5: the seven engine suites run as ONE invocation so coverage
       # accumulates across them, then scripts/coverage_gate.py enforces the
@@ -163,13 +167,24 @@ jobs:
           sleep 5
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
+          # TASK-REL-141: HTTP tests run with --testmon on their own
+          # data file (.testmondata-http) — affected tests only on PR,
+          # full suite on merge/nightly (the reset step deleted the
+          # data). Separate data file per invocation: sharing one file
+          # would make this invocation see "nothing changed" and
+          # deselect everything.
+          if [ -f .testmondata-http ]; then
+            echo "testmon: cached HTTP data present - running affected tests only"
+          else
+            echo "testmon: no cached HTTP data - full run (cache miss)"
+          fi
           python3 scripts/ci_failure_summary.py \
             --pytest \
             --check "test-job" \
             --step "Start API server and run HTTP tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test" \
-            -- python3 -m pytest tests/test_real_http_api.py tests/test_real_deep_http_api.py tests/test_real_deep_workflow_http.py tests/test_real_dashboard_http.py -v --tb=short
+            -- env TESTMON_DATAFILE=.testmondata-http python3 -m pytest --testmon tests/test_real_http_api.py tests/test_real_deep_http_api.py tests/test_real_deep_workflow_http.py tests/test_real_dashboard_http.py -v --tb=short
           kill %1
 
       - name: Upload test results
@@ -408,7 +423,10 @@ jobs:
       - name: Restore testmon data (TASK-REL-111)
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: Memora/.testmondata
+          path: |
+            Memora/.testmondata
+            Memora/.testmondata-viking
+            Memora/.testmondata-tier1
           key: testmon-memora-${{ runner.os }}-${{ github.ref }}-${{ github.sha }}
           restore-keys: |
             testmon-memora-${{ runner.os }}-${{ github.ref }}-
@@ -420,7 +438,7 @@ jobs:
       # before this, non-PR runs passed no flag and never seeded).
       - name: Reset testmon data for full-suite run (TASK-REL-138)
         if: github.event_name != 'pull_request'
-        run: rm -f Memora/.testmondata
+        run: rm -f Memora/.testmondata Memora/.testmondata-viking Memora/.testmondata-tier1
 
       - name: Run Memora vector tenant and transaction regressions
         working-directory: Memora
@@ -460,12 +478,12 @@ jobs:
           # test_task_receipt_truthfulness.py or
           # test_memory_write_share_authorization.py (verified locally:
           # 2 failures in-process, 6/6 green standalone).
-          # TASK-REL-138: this invocation runs WITHOUT --testmon. It
-          # shares Memora/.testmondata with the invocation above; that
-          # run refreshes the recorded file hashes, so a second
-          # testmon invocation could deselect tests whose shared
-          # dependencies changed in the PR (the hazard REL-123 avoided
-          # in the root job). Full run here is the safe direction.
+          # TASK-REL-141: this invocation now runs WITH --testmon on
+          # its own data file (TESTMON_DATAFILE=.testmondata-viking).
+          # A second invocation sharing Memora/.testmondata would see
+          # "nothing changed" and deselect everything (the hazard
+          # REL-123 avoided in the root job); a separate data file
+          # keeps its selection independent of the invocation above.
           # TASK-REL-086: same failure-summary wrapper as above.
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
@@ -473,7 +491,7 @@ jobs:
             --step "Run Memora vector tenant and transaction regressions" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-memora" \
-            -- .venv-vector-ci/bin/python -m pytest -q \
+            -- env TESTMON_DATAFILE=.testmondata-viking .venv-vector-ci/bin/python -m pytest -q --testmon \
             tests/test_viking_context_durability.py
 
       # TASK-REL-080: Cortex tier-1 tests (CTX-003 G5 re-run). The test job
@@ -504,16 +522,16 @@ jobs:
           .venv-memora-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
-          # TASK-REL-138: no --testmon here either — same shared
-          # Memora/.testmondata hazard as the viking invocation above;
-          # only the first Memora invocation selects.
+          # TASK-REL-141: this invocation now runs WITH --testmon on
+          # its own data file (TESTMON_DATAFILE=.testmondata-tier1) —
+          # same per-invocation rule as the viking invocation above.
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-memora" \
             --step "Run Memora tier-1 tests" \
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-memora" \
-            -- .venv-memora-ci/bin/python -m pytest -q \
+            -- env TESTMON_DATAFILE=.testmondata-tier1 .venv-memora-ci/bin/python -m pytest -q --testmon \
             tests/test_tier1_resilience_contracts.py \
             tests/test_mem030_obsidian_vault.py \
             tests/test_mem031_memora_verify_wave3.py \
