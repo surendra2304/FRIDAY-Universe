@@ -194,6 +194,118 @@ def test_wiring_missing_store_is_loud_not_silent(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# (c2) G7: the loop's cycle logs must reach the daemon's handlers
+# ---------------------------------------------------------------------------
+
+
+def test_wiring_mirrors_daemon_handlers_onto_loop_logger(tmp_path, monkeypatch):
+    """G7: the loop logs every cycle outcome (ran / skipped + reason)
+    at INFO on ``self_experiments.loop``, but that logger is never
+    configured — the daemon's get_logger() only configures
+    ``stratex_daemon`` — so the records were dropped silently and a
+    cap-blocked loop left no trace (trial 4011 was filed as a stuck
+    counter on a healthy loop). start() must mirror the daemon
+    logger's handlers onto the loop logger so every cycle reaches
+    bot.log and the journal."""
+    import logging
+
+    import self_experiments.loop as loop_module
+
+    monkeypatch.setenv("STRATEX_SELF_EXPERIMENTS", "on")
+    fake = FakeLoop()
+    monkeypatch.setattr(
+        loop_module, "start_if_enabled", lambda store_dir, data_dir, **kw: fake
+    )
+
+    daemon_logger = logging.getLogger("stratex_daemon")
+    loop_logger = loop_module.logger
+    saved_daemon_handlers = list(daemon_logger.handlers)
+    saved_loop_handlers = list(loop_logger.handlers)
+    saved_loop_level = loop_logger.level
+    saved_loop_propagate = loop_logger.propagate
+    for handler in saved_daemon_handlers:
+        daemon_logger.removeHandler(handler)
+    for handler in saved_loop_handlers:
+        loop_logger.removeHandler(handler)
+    records = []
+
+    class ListHandler(logging.Handler):
+        def emit(self, record):
+            records.append(record)
+
+    handler = ListHandler()
+    daemon_logger.addHandler(handler)
+    try:
+        handle = daemon_wiring.start(
+            work_probe=lambda: True, store_dir=FIXTURE_STORE, data_dir=tmp_path / "d"
+        )
+        assert handle is not None
+        try:
+            assert handler in loop_logger.handlers
+            assert loop_logger.level == logging.INFO
+            assert loop_logger.propagate is False
+            # A cycle log emitted on the loop logger reaches the
+            # daemon's handler (bot.log / journal in production).
+            loop_logger.info(
+                "self-experiment cycle skipped: daily_cap_reached "
+                "(load1=0.50 load5=0.60)"
+            )
+            assert len(records) == 1
+            assert "daily_cap_reached" in records[0].getMessage()
+            assert records[0].name == "self_experiments.loop"
+        finally:
+            assert handle.stop(timeout=5.0) is True
+    finally:
+        for handler in list(loop_logger.handlers):
+            loop_logger.removeHandler(handler)
+        for handler in saved_loop_handlers:
+            loop_logger.addHandler(handler)
+        loop_logger.setLevel(saved_loop_level)
+        loop_logger.propagate = saved_loop_propagate
+        daemon_logger.removeHandler(handler)
+        for handler in saved_daemon_handlers:
+            daemon_logger.addHandler(handler)
+
+
+def test_wiring_no_daemon_handlers_leaves_loop_logger_alone(tmp_path, monkeypatch):
+    """When the daemon logger has no handlers (tests, or a caller
+    that never configured logging), start() must not crash and must
+    leave the loop logger exactly as it was."""
+    import logging
+
+    import self_experiments.loop as loop_module
+
+    monkeypatch.setenv("STRATEX_SELF_EXPERIMENTS", "on")
+    fake = FakeLoop()
+    monkeypatch.setattr(
+        loop_module, "start_if_enabled", lambda store_dir, data_dir, **kw: fake
+    )
+
+    daemon_logger = logging.getLogger("stratex_daemon")
+    loop_logger = loop_module.logger
+    saved_daemon_handlers = list(daemon_logger.handlers)
+    saved_loop_handlers = list(loop_logger.handlers)
+    saved_loop_level = loop_logger.level
+    saved_loop_propagate = loop_logger.propagate
+    for handler in saved_daemon_handlers:
+        daemon_logger.removeHandler(handler)
+    try:
+        handle = daemon_wiring.start(
+            work_probe=lambda: True, store_dir=FIXTURE_STORE, data_dir=tmp_path / "d"
+        )
+        assert handle is not None
+        try:
+            assert list(loop_logger.handlers) == saved_loop_handlers
+            assert loop_logger.level == saved_loop_level
+            assert loop_logger.propagate == saved_loop_propagate
+        finally:
+            assert handle.stop(timeout=5.0) is True
+    finally:
+        for handler in saved_daemon_handlers:
+            daemon_logger.addHandler(handler)
+
+
+# ---------------------------------------------------------------------------
 # The daemon hook (autonomy/run_daemon.py)
 # ---------------------------------------------------------------------------
 
