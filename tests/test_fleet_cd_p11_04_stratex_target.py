@@ -342,9 +342,24 @@ def test_stratex_restarts_both_units_and_gates_8003() -> None:
 def test_missing_secrets_warns_instead_of_failing() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     strat = _job_chunk(STRATEX_JOB)
-    assert "not configured" in strat.lower() or "STRATEX_HOST" in strat
-    assert "secrets.STRATEX_HOST == ''" in strat
-    assert "secrets.STRATEX_SSH_KEY == ''" in strat
+    # The `secrets` context is NOT available in an `if:` conditional:
+    # a dispatch with secrets in a step `if:` fails workflow parsing
+    # (422, first dry-run dispatch of this PR). Presence is therefore
+    # published as job-level env booleans and the step gates read those.
+    assert "secrets.STRATEX_HOST" in strat
+    assert "secrets.STRATEX_SSH_KEY" in strat
+    assert "STRATEX_HOST_SET: ${{ secrets.STRATEX_HOST != '' }}" in strat
+    assert "STRATEX_SSH_KEY_SET: ${{ secrets.STRATEX_SSH_KEY != '' }}" in strat
+    assert "env.STRATEX_HOST_SET == 'true'" in strat
+    assert "env.STRATEX_SSH_KEY_SET == 'true'" in strat
+    assert "env.STRATEX_HOST_SET != 'true'" in strat
+    assert "env.STRATEX_SSH_KEY_SET != 'true'" in strat
+    # No `if:` anywhere in the workflow may reference `secrets` —
+    # GitHub rejects the whole workflow parse when one does.
+    for m in re.finditer(r"(?m)^\s+if: (.+)$", text):
+        assert "secrets." not in m.group(1), (
+            f"`secrets` in an if: conditional is rejected by GitHub: {m.group(1)}"
+        )
 
 
 def test_three_deploy_scripts_all_valid_bash() -> None:

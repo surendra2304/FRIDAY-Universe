@@ -659,6 +659,14 @@ jobs:
     needs: detect-changes
     if: ${{ needs.detect-changes.outputs.stratex == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
+    # Secret presence as plain booleans: the `secrets` context is NOT
+    # available in an `if:` conditional (a dispatch with secrets in a
+    # step `if:` fails workflow parsing with 422), so the step gates
+    # below read these env flags instead. Only presence is published
+    # (true/false); no secret value ever reaches a log or a condition.
+    env:
+      STRATEX_HOST_SET: ${{ secrets.STRATEX_HOST != '' }}
+      STRATEX_SSH_KEY_SET: ${{ secrets.STRATEX_SSH_KEY != '' }}
     steps:
       - name: Resolve Stratex-Server target (dry-run)
         if: ${{ inputs.dry_run == true }}
@@ -669,7 +677,7 @@ jobs:
           if [ "${{ secrets.STRATEX_SSH_KEY != '' }}" = "true" ]; then echo "STRATEX_SSH_KEY: SET"; else echo "STRATEX_SSH_KEY: MISSING — owner step: populate from Server 2 /opt/friday_universe/CREDENTIALS.md (values never in the repo)"; fi
           echo "No-op plan: read-only probe only — branch guard, rev reachability, change set, service states, /health. No checkout change, no restart."
       - name: Update Changed Agents on Stratex-Server
-        if: ${{ secrets.STRATEX_HOST != '' && secrets.STRATEX_SSH_KEY != '' }}
+        if: ${{ env.STRATEX_HOST_SET == 'true' && env.STRATEX_SSH_KEY_SET == 'true' }}
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         with:
           host: ${{ secrets.STRATEX_HOST }}
@@ -921,6 +929,6 @@ jobs:
             fi
             echo "=== Health gate passed on Stratex-Server ==="
       - name: Stratex-Server target not configured (owner step)
-        if: ${{ inputs.dry_run != true && (secrets.STRATEX_HOST == '' || secrets.STRATEX_SSH_KEY == '') }}
+        if: ${{ inputs.dry_run != true && (env.STRATEX_HOST_SET != 'true' || env.STRATEX_SSH_KEY_SET != 'true') }}
         run: |
           echo "::warning::Stratex-Server deploy skipped: STRATEX_HOST / STRATEX_SSH_KEY secrets are not populated. Owner step: add both from Server 2 /opt/friday_universe/CREDENTIALS.md (values never in the repo). The target is wired; deploys start flowing once the secrets exist."
