@@ -90,7 +90,11 @@ Status **ok**, age 2.01 h (limit 120 h), latest attempt complete.
 
 ### 2c. Independent `--verify` (checksum re-check, same newest dir)
 
-The bridge kills `run_shell` calls at 90 s, and this verify covers 55,444 files — a foreground run is killed before it finishes (proven twice this run: the combined freshness+verify call returned `[timed out after 90s and was killed]`). So the verify runs detached on the server: `setsid nohup sudo python3 scripts/backup_fleet_databases.py --verify --from-dir /var/backups/friday-universe/20261129T175035Z`, PID 3506744, log `/tmp/sen049_verify.log`, launched 2026-11-29 ~19:57 IST. Result to be pasted here before the PR opens — this is a fresh checksum pass, not the manifest's own `verify` block.
+The bridge kills `run_shell` calls at 90 s, and this verify covers 55,444 files — a foreground run is killed before it finishes (proven twice this run: the combined freshness+verify call returned `[timed out after 90s and was killed]`). So the verify ran detached on the server: `setsid nohup sudo python3 scripts/backup_fleet_databases.py --verify --from-dir /var/backups/friday-universe/20261129T175035Z`, PID 3506744, log `/tmp/sen049_verify.log`, launched 2026-11-29 ~19:57 IST, finished ~19:59 IST:
+
+`[VERIFY] 55444 files OK, 0 failed — backup /var/backups/friday-universe/20261129T175035Z complete`
+
+This is a fresh checksum pass, not the manifest's own `verify` block — and the two agree exactly (55,444 / 0 both).
 
 ## 3. Gaps named (with the fix)
 
@@ -102,10 +106,10 @@ The bridge kills `run_shell` calls at 90 s, and this verify covers 55,444 files 
 
 ## 4. Five states
 
-- implemented YES (Nov 22, PR #1378; live-proven this run) / tested YES (live gates + manifest, this run) / merged NO (this checkpoint PR to open) / deployed N/A (no code change in this PR unless a gap fix lands; the live service already runs the code) / production-verified PENDING (live leg complete once §2a/§2c land).
+- implemented YES (Nov 22, PR #1378; live-proven this run) / tested YES (live gates + manifest + independent verify, this run) / merged NO (this work PR open) / deployed N/A (no code change in this PR; the live service already runs the code) / production-verified YES (live leg done, §1–§2).
 
 ## 5. Next
 
-- Fill §1d, §2a, §2c + §3 from the pending probes; open the single work PR (evidence-only unless a gap fix lands); paired verification (coordinator names) + merge; board flip rides the coordinator board PR. Queue after SEN-049: VYR-112 → EARN-063 (WATCH331 §F).
+- Fill §1d, §2a, §2c + §3 — DONE this run. Single work PR (evidence-only) opened; paired verification (coordinator names) + merge; board flip rides the coordinator board PR. Queue after SEN-049: VYR-112 → EARN-063 (WATCH331 §F).
 
 — Muse 1
