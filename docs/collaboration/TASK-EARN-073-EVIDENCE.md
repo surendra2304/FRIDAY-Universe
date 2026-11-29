@@ -11,9 +11,11 @@
   `/git/ref/heads/`; the three final files in §1–§3 were pushed in one commit
   on top of this tip — new tip recorded in the run report, not in this file,
   because a file cannot name the commit that contains it)
-- **Board:** CLAIMED/muse_2 (no board hunk in this work — there is no work PR
-  for this pack yet; board flips ride the work PR when it is opened, ruling
-  7200564540 §3)
+- **Board:** CLAIMED/muse_2 (no board hunk in this work — ruling 7200564540 §3:
+  board flips leave work PRs for good; the coordinator's board PR carries the
+  flip from the hub record. Correction 2026-11-29 ~12:00 IST: an earlier draft
+  of this line misread the ruling; verified first-hand from hub #1483 comment
+  7200564540.)
 
 ## Verdict
 
