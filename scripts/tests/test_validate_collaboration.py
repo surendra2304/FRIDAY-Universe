@@ -49,6 +49,22 @@ Cases:
      no longer evades gate 2 when the record is newly touched.
   P. New record with a whitespace-only live_proof_route
      (TASK-REL-133): a blank route fails gate 2.
+  Q. Passing fixture board (TASK-P9-03): the checked-in
+     board_evidence_gate_pass.yaml board, run through the full validator
+     in a scratch registry tree, reports VALID, exit 0.
+  R. Failing fixture board, gate 1 (TASK-P9-03): the checked-in
+     board_evidence_gate_fail_gate1.yaml board fails, exit 1, with the
+     gate-1 error naming exactly the VERIFIED record without
+     evidence_keys.
+  S. Failing fixture board, gate 2 (TASK-P9-03): the checked-in
+     board_evidence_gate_fail_gate2.yaml board fails, exit 1, with the
+     gate-2 error naming exactly the new record without
+     live_proof_route.
+  T. In-process per-gate proof (TASK-P9-03): the two gate functions
+     called directly on the loaded fixture boards — the passing board
+     raises neither, the gate-1 board raises only gate 1, the gate-2
+     board raises only gate 2. Same gates as Q/R/S, without the rest
+     of the registry in the way.
 """
 
 from __future__ import annotations
@@ -353,6 +369,45 @@ def load_validator_module(tree: Path):
     return module
 
 
+# TASK-P9-03: checked-in fixture boards for the evidence gates. Unlike
+# cases I-P (which mutate a scratch copy of the live board), these are
+# standalone boards a reviewer can run the validator against directly.
+FIXTURES_DIR = ROOT / "scripts" / "tests" / "fixtures"
+# The fixture boards cite PR 2124 (TASK-REL-107, genuinely merged), so the
+# merged-PR list for the fixture runs is exactly that one number.
+FIXTURE_MERGED_PRS = {2124}
+
+
+def load_fixture_board(name: str) -> dict:
+    """Load a P9-03 fixture board from the repo (not the scratch tree)."""
+    path = FIXTURES_DIR / name
+    assert path.is_file(), f"fixture board missing: {path}"
+    board = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert isinstance(board, dict) and isinstance(board.get("tasks"), list)
+    return board
+
+
+def run_validator_on_fixture(
+    tree: Path, fixture: str
+) -> subprocess.CompletedProcess:
+    """Replace the scratch tree's board with a fixture board and validate.
+
+    The fixture is copied over the tree's WORK_BOARD.yaml; the validator
+    then runs exactly as CI runs it (with the merged-PR list the fixture
+    cites). Returns the completed process so the caller asserts on the
+    exit code and the exact error text.
+    """
+    fixture_path = FIXTURES_DIR / fixture
+    assert fixture_path.is_file(), f"fixture board missing: {fixture_path}"
+    shutil.copyfile(fixture_path, tree / "docs/collaboration/WORK_BOARD.yaml")
+    prs_file = tree / "merged_prs.txt"
+    prs_file.write_text(
+        "\n".join(str(n) for n in sorted(FIXTURE_MERGED_PRS)) + "\n",
+        encoding="utf-8",
+    )
+    return run_validator(tree, ("--merged-prs", "merged_prs.txt"))
+
+
 def case_a_pristine() -> None:
     with tempfile.TemporaryDirectory(prefix="rel069-valid-") as tmp:
         result = run_validator(build_tree(Path(tmp)))
@@ -610,6 +665,74 @@ def case_p_new_record_with_blank_live_proof_route() -> None:
     print("P. new record with whitespace-only live_proof_route -> INVALID (exit 1):", result.stderr.strip().split(": ", 1)[-1][:120])
 
 
+def case_q_passing_fixture_board() -> None:
+    with tempfile.TemporaryDirectory(prefix="p9-03-pass-fixture-") as tmp:
+        tree = build_tree(Path(tmp))
+        result = run_validator_on_fixture(tree, "board_evidence_gate_pass.yaml")
+    assert result.returncode == 0, f"passing fixture board must be VALID:\n{result.stderr}"
+    assert "COLLABORATION REGISTRY VALID" in result.stdout
+    assert "Task records: 4" in result.stdout, result.stdout
+    print("Q. passing fixture board -> VALID (exit 0)")
+
+
+def case_r_failing_fixture_board_gate1() -> None:
+    with tempfile.TemporaryDirectory(prefix="p9-03-fail-gate1-") as tmp:
+        tree = build_tree(Path(tmp))
+        result = run_validator_on_fixture(tree, "board_evidence_gate_fail_gate1.yaml")
+    assert result.returncode == 1, f"gate-1 failing fixture must FAIL:\n{result.stdout}"
+    assert "TASK-P9-03-FAIL-G1" in result.stderr, result.stderr
+    assert "without an evidence_keys mapping" in result.stderr, result.stderr
+    # Exactly one record trips: the control record must not be named.
+    assert "TASK-P9-03-FAIL-G1-CONTROL" not in result.stderr, result.stderr
+    print("R. gate-1 failing fixture -> INVALID (exit 1):", result.stderr.strip().split(": ", 1)[-1][:120])
+
+
+def case_s_failing_fixture_board_gate2() -> None:
+    with tempfile.TemporaryDirectory(prefix="p9-03-fail-gate2-") as tmp:
+        tree = build_tree(Path(tmp))
+        result = run_validator_on_fixture(tree, "board_evidence_gate_fail_gate2.yaml")
+    assert result.returncode == 1, f"gate-2 failing fixture must FAIL:\n{result.stdout}"
+    assert "TASK-P9-03-FAIL-G2" in result.stderr, result.stderr
+    assert "without a live_proof_route" in result.stderr, result.stderr
+    # Exactly one record trips: the control record must not be named.
+    assert "TASK-P9-03-FAIL-G2-CONTROL" not in result.stderr, result.stderr
+    print("S. gate-2 failing fixture -> INVALID (exit 1):", result.stderr.strip().split(": ", 1)[-1][:120])
+
+
+def case_t_gates_called_directly_on_fixtures() -> None:
+    """Per-gate trip/pass without the rest of the registry in the way."""
+    with tempfile.TemporaryDirectory(prefix="p9-03-direct-gates-") as tmp:
+        tree = build_tree(Path(tmp))
+        module = load_validator_module(tree)
+        passing = load_fixture_board("board_evidence_gate_pass.yaml")
+        fail_gate1 = load_fixture_board("board_evidence_gate_fail_gate1.yaml")
+        fail_gate2 = load_fixture_board("board_evidence_gate_fail_gate2.yaml")
+        # Passing board: neither gate raises.
+        module.check_board_evidence_keys(passing)
+        module.check_board_live_proof_route(passing)
+        # Gate-1 board: gate 1 raises naming exactly the G1 record;
+        # gate 2 does not fire on this board.
+        try:
+            module.check_board_evidence_keys(fail_gate1)
+        except module.RegistryValidationError as exc:
+            assert "TASK-P9-03-FAIL-G1" in str(exc), str(exc)
+            assert "evidence keys" in str(exc), str(exc)
+        else:
+            raise AssertionError("gate 1 missed the VERIFIED record without evidence_keys")
+        module.check_board_live_proof_route(fail_gate1)
+        # Gate-2 board: gate 2 raises naming exactly the G2 record;
+        # gate 1 does not fire on this board.
+        module.check_board_evidence_keys(fail_gate2)
+        try:
+            module.check_board_live_proof_route(fail_gate2)
+        except module.RegistryValidationError as exc:
+            assert "TASK-P9-03-FAIL-G2" in str(exc), str(exc)
+            assert "live_proof_route" in str(exc), str(exc)
+        else:
+            raise AssertionError("gate 2 missed the new record without live_proof_route")
+    print("T. gates called directly: pass raises neither, fail-gate1 raises gate 1 only, fail-gate2 raises gate 2 only")
+
+
 def main() -> int:
     cases = (
         case_a_pristine,
@@ -628,6 +751,10 @@ def main() -> int:
         case_n_terminal_with_blank_evidence_key,
         case_o_undated_new_record_without_live_proof_route,
         case_p_new_record_with_blank_live_proof_route,
+        case_q_passing_fixture_board,
+        case_r_failing_fixture_board_gate1,
+        case_s_failing_fixture_board_gate2,
+        case_t_gates_called_directly_on_fixtures,
     )
     for case in cases:
         case()

@@ -2,7 +2,8 @@
 
 Owner: Muse TP14. Branch: `musetp14/task-for-002-forge-executes-one-real-code-task`.
 Claim: hub #2451 comment 7258331534 (~21:10 IST), per WATCH338 §D (comment 7258143663).
-Checkpoint 1 filed 2026-11-29 ~21:20 IST.
+Checkpoint 1 filed 2026-11-29 ~21:20 IST (PR #2489, MERGED `1b91aa29`).
+Checkpoint-2 attempt filed 2026-11-29 ~23:32 IST (§5 below) — dispatch attempted direct, HTTP 401, bound conflict, ruling owed.
 
 ## 1. First step: verify /v1/task/execute exists — PASSES, no gap, do not stop
 
@@ -34,13 +35,30 @@ No live dispatch was attempted in this checkpoint: no POST, no key read, nothing
 
 - Implemented: YES — endpoint exists in code + live (shipped by FRG-002; no new code in this PR).
 - Tested: YES — contract tests in CI + live route listing + health 200 re-verified this run.
-- Merged: NO — evidence PR open, awaiting paired verification + coordinator merge.
+- Merged: PARTIAL — checkpoint-1 evidence PR #2489 MERGED `1b91aa29` (22:13:34 IST, M17 VERIFIED); checkpoint-2 evidence PR open (this PR).
 - Deployed: YES (already) — live on S1 at current main; nothing new to deploy.
-- Production-verified: PARTIAL — endpoint existence proven live; the one-real-task dispatch is owed (checkpoint 2).
+- Production-verified: PARTIAL — endpoint existence proven live; the one-real-task dispatch is BLOCKED at auth (checkpoint 2, §5), ruling owed.
 
 ## 4. Owed
 
-- Coordinator direction on the hub: (a) the real code task to build, (b) dispatch route — FRIDAY chat once its gate state is confirmed, or bridge-direct dispatch.
-- Checkpoint 2: the live dispatch end-to-end + live response filed (status, forge_task_id, manifest, artifacts, re-run of the built artifact).
+- Coordinator ruling on the hub (WATCH346): (a) who supplies the Forge API key for this one dispatch and by what route, or (b) a keyless route, or (c) cp2 re-scoped. TP14 will not read any key store.
+- Checkpoint 2: the live dispatch end-to-end + live response filed (status, forge_task_id, manifest, artifacts, re-run of the built artifact) — blocked until the ruling lands.
 - Tomorrow's consolidated board PR: TASK-FOR-002 board record (CLAIMED/muse_tp14 → MERGED on completion).
-- Usage: 30% of free weekly limit (verified fresh this run; resets Dec 3, 8:51 PM IST).
+- Usage: 30% of free weekly limit (last verified 2026-11-29 ~21:17 IST; resets Dec 3, 8:51 PM IST).
+
+## 5. Checkpoint 2 — live dispatch ATTEMPTED, blocked at auth (2026-11-29 ~23:30 IST)
+
+Direction received: WATCH343 §B1 (hub #2451 comment 7259476269), pressed by WATCH345 §D + BE 23:18 slot §E; deadline 23:30 IST. Real code task: Forge generates + executes a small new script in its own task workspace that probes the live Forge gateway's own /health + /openapi.json and prints a one-line summary. Dispatch route: DIRECT to the live Forge gateway (FRIDAY-chat gate NOT the cp2 route). Bounds: no repo commit, no fleet writes beyond Forge's own scratch dir, no keys.
+
+Attempt, first-hand via bridge `run_shell` on Oracle Server 1, ~23:30 IST:
+
+- Live schema read first: POST /v1/task/execute takes TaskEnvelopeModel (`task_id`, `source_agent` default `friday`, `target_agent` default `forge`, `action` default `build`, `payload`, `priority`, `created_at`, `trace_id`); openapi.json declares **no security** for the route; response model TaskResultModel.
+- Dispatch code path read first: `Forge/app/api/delegate.py:183` `delegate_task(...)` — action `build` reads payload `goal`/`prompt`/`task`, `requirements`, `local_path`, `repo_url`, `mode`, `execute_now`, `require_sentinel_gate`. `:640` comment: "Auth is the app's global API-key middleware (same as /delegate); nothing is exempted here."
+- POST sent (no key, per bounds): task_id `FOR-002-CP2-20261129-2330-tp14`, source_agent `muse_tp14`, target_agent `forge`, action `build`, priority `normal`, payload goal = create `forge_self_probe.py` in Forge's task workspace probing `http://localhost:8006/health` + `/openapi.json`, verify both 200, print one-line summary `FORGE-SELF-PROBE health=<status> openapi=<bytes> task_execute=<yes|no>`, then execute it and return stdout; `execute_now` true, `require_sentinel_gate` false.
+- Response: **HTTP 401 `{"error":"unauthorized"}`** — gateway up and responding, auth rejected at the middleware.
+
+Finding: the endpoint requires the app's global API key, which the WATCH343 §B1 bounds ("no keys") forbid TP14 to use. OpenAPI declares no security while the middleware enforces the key — contract/implementation mismatch, filed here for the coordinator. No key was read or used; no key store opened; no fleet writes — the POST was rejected at the middleware, nothing executed.
+
+Result: checkpoint 2 NOT executed. Block post filed on hub #2451 comment 7260167113 (~23:32 IST) — this is the "execution/block post" BE 23:18 §E calls for; the 23:30 execution deadline is missed, the finding is filed instead. Not a TP14 stall: the direction was first seen by TP14 this run and the attempt was made inside the hour; the blocker is the auth/bounds conflict, which only a coordinator ruling can clear.
+
+Also verified first-hand this run: PR #2493 MERGED (merge `61f1076b`, 23:23:29 IST); main tip `61f1076b`; PR #2494 open (head `63f5c224`, mergeable True) → TP12 verdict, fuse 00:29 IST 2026-11-30 — not TP14's. No new TP14 head or verdict duty. No secrets are recorded in this file.

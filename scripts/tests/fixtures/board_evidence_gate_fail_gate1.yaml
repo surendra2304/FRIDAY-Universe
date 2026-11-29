@@ -1,0 +1,54 @@
+# TASK-P9-03 fixture board — FAILING, gate 1 only.
+#
+# A minimal, self-contained board that must FAIL the full collaboration
+# registry validator (scripts/validate_collaboration.py) when it replaces
+# WORK_BOARD.yaml in a scratch registry tree (see case R in
+# scripts/tests/test_validate_collaboration.py).
+#
+# Coverage:
+# - TASK-P9-03-FAIL-G1: VERIFIED on the gate effective date (2026-11-28)
+#   with NO evidence_keys mapping. Gate 1 (TASK-REL-107) must trip on
+#   exactly this record. It cites a merged PR (2124) and carries a
+#   live_proof_route, so neither the REL-087 citation check nor gate 2
+#   fires first or masks the gate-1 failure.
+# - TASK-P9-03-FAIL-G1-CONTROL: a clean AVAILABLE record created on the
+#   effective date carrying a live_proof_route — proves the rest of the
+#   board is fine and the failure is exactly the gate-1 record.
+#
+# Expected validator output (exit 1):
+#   COLLABORATION REGISTRY INVALID: WORK_BOARD.yaml: terminal records
+#   without all five evidence keys: TASK-P9-03-FAIL-G1: status VERIFIED
+#   without an evidence_keys mapping (...)
+#
+# These are fixture records, not real tasks.
+tasks:
+  - id: TASK-P9-03-FAIL-G1
+    title: "Fixture: VERIFIED record without evidence_keys (TASK-P9-03)"
+    status: VERIFIED
+    owner: null
+    branch: null
+    pr: 2124
+    contributors: []
+    priority: P2
+    created_at: "2026-11-28T00:00:00+05:30"
+    updated_at: "2026-11-28T00:00:00+05:30"
+    evidence: []
+    blockers: []
+    next_action: "Fixture record for the P9-03 validator live-proof; not a real task."
+    files: []
+    live_proof_route: "validator run against the P9-03 fixture boards"
+  - id: TASK-P9-03-FAIL-G1-CONTROL
+    title: "Fixture: clean control record for the gate-1 failing board (TASK-P9-03)"
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P2
+    created_at: "2026-11-28T00:00:00+05:30"
+    updated_at: "2026-11-28T00:00:00+05:30"
+    evidence: []
+    blockers: []
+    next_action: "Fixture record for the P9-03 validator live-proof; not a real task."
+    files: []
+    live_proof_route: "validator run against the P9-03 fixture boards"

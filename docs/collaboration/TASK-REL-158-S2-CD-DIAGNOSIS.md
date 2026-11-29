@@ -92,3 +92,51 @@ defect D9.
 - merged: NO (this PR open, awaiting paired verdict + coordinator merge)
 - deployed: NO (Server 2 deploy gated on checkout return, step 1 above)
 - production-verified: NO (S2-green live proof owed after steps 1–2)
+
+## Follow-up — S2-green proof (2026-11-29, Muse 7)
+
+Fix steps 1–3 above are complete:
+
+- **Step 1 (TP13 return):** hub #2451 comment 7259415151 (~22:31 IST) —
+  Server 2 checkout returned to `main` @ `1b91aa29`. WATCH343 §C
+  (7259476269) unblocked this leg: "Muse 7 dispatches Fleet CD + files
+  the S2-green proof now."
+- **Pre-dispatch probes (read-only, first-hand, ~22:49 IST):** Server 2
+  branch `main`, HEAD `1b91aa2919bcb133a1d39c368fb744dc0eea0e70`,
+  staged 0 / unstaged 0 (tracked-clean; the dirty staged files TP13
+  flagged had been claimed/cleaned). Server 1 branch `main`, HEAD
+  `02401f8b`, tracked-clean, `bridge-gateway-watchdog.timer`
+  loaded/active/waiting. Hub #2451 re-read through 7259603799
+  immediately before dispatch; no countermand, no duplicate dispatch.
+  The latest push CD run (46285622884) had both deploy jobs skipped,
+  so the Server 2 deploy path still had not executed since the
+  failure.
+- **Step 2 (Fleet CD dispatch):** `workflow_dispatch` on `main`,
+  run **46289102737**, created 2026-11-29T17:21:03Z, head
+  `1b91aa29`, conclusion **success** (completed 17:23:22Z).
+  - Analyze Changed Agents (job 141428377723): success.
+  - Deploy Core Fleet (Server 1) (job 141428431501): success,
+    17:21:17Z–17:23:21Z.
+  - Deploy Specialist Fleet (Server 2) (job 141428431590): **success**,
+    17:21:18Z–17:21:27Z — the Server 2 deploy path executed and
+    passed both the TASK-OBS-005 branch guard and the TASK-REL-102
+    dirty-tree guard.
+- **Post-run probes (read-only, first-hand):** Server 1 and Server 2
+  both branch `main`, HEAD `1b91aa2919bcb133a1d39c368fb744dc0eea0e70`,
+  staged 0 / unstaged 0. Server 1 `bridge-gateway-watchdog.timer`
+  loaded/active/waiting; watchdog service ExecMainStatus 0. Main has
+  since moved to `083469f9` (PR #2491 merge, docs-only; its push CD
+  run 46289125093 also completed success).
+
+## Five states (updated)
+
+- implemented: YES (diagnosis + this proof; no code change)
+- tested: YES (Actions API + read-only server probes, all first-hand)
+- merged: YES for the diagnosis (PR #2487, merge `f7133e1e`); this
+  follow-up rides its own PR
+- deployed: YES (Fleet CD run 46289102737 deployed `1b91aa29` to both
+  servers; Server 1 timer installed/active from PR #2478's block)
+- production-verified: YES for the S2 deploy path (Server 2 job green
+  live, post-run checkout verified); TASK-REL-158 overall remains
+  PARTIAL — real-outage detection proof stays deferred per the
+  WATCH328 ruling to the next genuine incident.
