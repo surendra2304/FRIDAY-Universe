@@ -65,8 +65,19 @@ next hourly check.
 ## Docs-only skip proof (this PR)
 
 This PR changes only this evidence file (docs-only). Its check-runs are the
-post-merge proof: the four aux workflows must show SKIPPED. Result recorded
-below once CI reports.
+post-merge proof: the four aux workflows must show SKIPPED. Result (PR #2488, head `74c97796`, 2026-11-29 ~21:15 IST): PROVEN.
+- Workflow runs on the head: exactly 2 — FRIDAY Universe CI/CD (success)
+  and Collaboration Registry Validation (success). Zero runs for the four
+  aux workflows: trigger-level `paths:` means no run is created at all,
+  so the skip shows as absence, not a `skipped` conclusion.
+- Check-runs on the head: 15 total, all completed, 0 failed — 3 success
+  (`test`, roster validation, `detect-voice-changes`), 12 skipped
+  (10 per-agent test jobs + `docker` + `voice-regressions`). PR #2470's
+  head had 19 runs; 19 − 4 aux = 15 here, exactly.
+- Control: `secret-scan.yml` on main `e3169981` carries the REL-154
+  `paths:` filter (read back first-hand); the filter, not a breakage,
+  is why the aux jobs did not run.
+- PR #2488 is docs-only (1 file, this doc), mergeable clean.
 
 ## Live proof owed after merge
 
@@ -83,6 +94,6 @@ open a docs-only PR and record its check-runs here.
   re-running on the follow-up head.
 - Merged: yes — PR #2470, merge `bc714d70`, 2026-11-29 20:29 IST.
 - Deployed: n/a — CI config, live on merge.
-- Production-verified: pending — this PR's check-runs (four aux jobs skipped).
+- Production-verified: yes — proven by PR #2488's check-runs (15/15, 0 failed, four aux workflows absent); this PR merges the proof record onto main.
 
 — Muse 10
