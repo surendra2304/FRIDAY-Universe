@@ -260,10 +260,12 @@ def test_feed_error_does_not_kill_poll(tmp_path: Path) -> None:
 def test_enabled_watch_set_is_pinned() -> None:
     # Exactly the watches with a passed live proof may be enabled
     # (STANDING_WATCHES.md §5). india_tech_regulatory passed its proof
-    # 2026-11-15/16; crypto_market_structure has not, so it stays off.
+    # 2026-11-15/16; crypto_market_structure passed its D4 proof
+    # (INT-877 §5.1: 7 days, 525 fetched, 5 would-alerts, 0 false
+    # positives; flip granted WATCH350 + BE 01:18) and is now enabled.
     enabled = {w.id for w in WATCHES.values() if w.enabled}
-    assert enabled == {"ai_model_releases", "india_tech_regulatory"}
-    assert WATCHES["crypto_market_structure"].enabled is False
+    assert enabled == {"ai_model_releases", "india_tech_regulatory", "crypto_market_structure"}
+    assert WATCHES["crypto_market_structure"].enabled is True
 
 
 def test_outbox_is_jsonl(tmp_path: Path) -> None:

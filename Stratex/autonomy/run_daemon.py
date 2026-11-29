@@ -3727,6 +3727,23 @@ class StratexTradingEngine:
             # TASK-STR-PHASE2-001: surface the breaker baseline, venue
             # alerts and active measurement alerts so health checks can
             # prove the breaker is armed and totals are venue-gated.
+            # TASK-P10-01: report the market-data transport truthfully.
+            # The multi-venue engine has no websocket: market data arrives
+            # over Binance REST, and get_risk_summary() already observes
+            # per-venue connectivity in venue_health (bool per venue, from
+            # a live account read each cycle). Surface that observation:
+            # binance_connected is True only when the venue answered, False
+            # when it did not, and OMITTED when no observation exists yet
+            # (REL-067: an omitted flag stays unknown, never defaulted).
+            # websocket_connected is never emitted: this engine has no
+            # websocket, and emitting either value would be fabrication.
+            venue_health = risk.get("venue_health") or {}
+            binance_health = venue_health.get("binance_futures")
+            if isinstance(binance_health, dict):
+                binance_health = binance_health.get("ok")
+            market_data_flags = {"market_data_transport": "rest"}
+            if binance_health is not None:
+                market_data_flags["binance_connected"] = bool(binance_health)
             measurement_alerts = []
             try:
                 from measurement import fill_ledger as _fl
@@ -3756,6 +3773,7 @@ class StratexTradingEngine:
                 if getattr(self.engine, "venues", None)
                 else [],
             }
+            payload.update(market_data_flags)
             if error is not None:
                 payload["last_error"] = str(error)[:500]
             return payload
