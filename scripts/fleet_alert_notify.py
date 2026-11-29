@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """TASK-OBS-014 — fleet alert forwarder (the FLEET_ALERT_COMMAND).
 
-The fleet health watcher (`scripts/fleet_health_watcher.py`) invokes this
-script once per NEW alert, with two environment variables:
+Two producers invoke this script once per NEW alert, with two
+environment variables: the fleet health watcher
+(`scripts/fleet_health_watcher.py`) and — since TASK-P9-11 — the
+bridge/gateway watchdog (`scripts/bridge_gateway_watchdog.py`, which
+also fires it once on recovery so the owner learns the bridge is
+back):
 
   FLEET_ALERT_TEXT  the raw alert line, e.g.
                     ``[CRITICAL] SERVICE_DOWN Memora: ActiveState=inactive ...``
@@ -17,23 +21,35 @@ there). It adds no second sender and no new credentials: the gateway
 resolves the bot token / chat id from the process environment, then the
 repo-root ``.env``, exactly as the deployed FRIDAY service does.
 
-Wired as the watcher's alert command on both Oracle servers via a
-systemd drop-in (see docs/collaboration/TASK-OBS-014-FLEET-ALERT-COMMAND.md):
+Wired as the fleet health watcher's alert command on both Oracle
+servers via a systemd drop-in (see
+docs/collaboration/TASK-OBS-014-FLEET-ALERT-COMMAND.md), and since
+TASK-P9-11 as the bridge/gateway watchdog's alert command on
+Server 1 (where its timer runs) via the same drop-in shape:
 
-  Environment=FLEET_ALERT_COMMAND=/opt/friday_universe/venv/bin/python /opt/friday_universe/scripts/fleet_alert_notify.py
+  Environment="FLEET_ALERT_COMMAND=/opt/friday_universe/venv/bin/python /opt/friday_universe/scripts/fleet_alert_notify.py"
 
 Design rules (locked by tests/test_fleet_alert_notify.py):
 
 - The alert text is passed through RAW. The watcher hands raw text to
   the command and the gateway escapes it once (OBS-010 single-escape
   point); this script must never escape, truncate or reformat it.
-- Severity is always ALERT. RECOVERED alerts never reach the command
-  (the watcher prints and closes them before dispatch), so every
-  alert this script sees is a real incident the owner wants now.
+- Severity is always ALERT. The fleet health watcher's RECOVERED
+  alerts never reach the command (it prints and closes them before
+  dispatch); the bridge/gateway watchdog DOES fire it on recovery
+  (TASK-P9-11) — a "[RECOVERED] bridge healthy again" page is
+  exactly what the owner wants after a bridge outage, so recovery
+  forwards at the same severity and the text says what it is.
 - The event key is stable per condition — ``fleet_alert:<service>:<alert>``
-  from FLEET_ALERT_JSON — so the gate's per-key cooldown dedupes a
-  flapping service. When the JSON is missing or unparsable, the key
-  falls back to a hash of the text (stable per distinct text).
+  from FLEET_ALERT_JSON for the fleet health watcher, and
+  ``fleet_alert:bridge_gateway:<endpoint>:<kind>`` for the
+  bridge/gateway watchdog (its payload carries ``endpoint``/``kind``,
+  not ``service``/``alert``; without this the key fell back to a
+  text hash, and watchdog texts embed timestamps, so the gate's
+  per-key cooldown could never recognise a flapping endpoint) — so
+  the gate's per-key cooldown dedupes a flapping service/endpoint.
+  When the JSON is missing or unparsable, the key falls back to a
+  hash of the text (stable per distinct text).
 - Exit codes: 0 = sent, or deliberately held by the gate (below bar /
   duplicate / cooldown / daily cap / kill switch off — the gate held
   it, the watcher must not treat that as failure); 2 = the alert did
@@ -89,6 +105,12 @@ def _event_key(text: str) -> str:
         alert = str(data.get("alert") or "").strip()
         if service and alert:
             return f"fleet_alert:{service}:{alert}"
+        # Bridge/gateway watchdog payload (TASK-P9-11): {"kind": "down" |
+        # "recovery", "endpoint": "gateway" | "bridge", ...}.
+        endpoint = str(data.get("endpoint") or "").strip()
+        kind = str(data.get("kind") or "").strip()
+        if endpoint and kind:
+            return f"fleet_alert:bridge_gateway:{endpoint}:{kind}"
     digest = hashlib.sha1(text.encode("utf-8")).hexdigest()[:12]
     return f"fleet_alert:text:{digest}"
 
