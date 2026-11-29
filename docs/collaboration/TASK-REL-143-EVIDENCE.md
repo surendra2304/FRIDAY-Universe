@@ -93,3 +93,19 @@ A green whole-repo `run_workspace_test` run is not obtainable from this task's s
 - No repo file written yet (bridge down; repo writes go through it). Checkpoint 1 + this evidence file are drafted and saved locally; filing to branch `musetp4/task-rel-143` + work PR ride bridge recovery.
 - No DATABASE_URL provisioned, no Futuris code changed, no credential handled.
 - No claim conflict: no competing REL-143 claim on hub #2045 through comment 2105 (WATCH293 is the latest coordinator post).
+
+## 8. Whole-repo collection — verdict + attribution (runs 1 + 2, 2026-11-29 15:36–16:08 IST)
+
+Environment: Oracle Server 2, checkout `musetp12/task-rel-155-live-probe @ 6d194a33` (S2 working tree; main has since moved to `5bd8494b`). Same venv/pytest as §3.
+
+Run 1 — launched 15:36 IST (detached `setsid`), log `/home/ubuntu/rel143_collect.log` (575,670 B):
+`5996 tests collected, 270 errors in 214.65s`. Did NOT abort on the Futuris conftest (recorded as one error, continued). Aborted later on `scripts/test_strict_auth_matrix.py:14` raising `SystemExit("FRIDAY_MCP_TOKEN is not set; refusing to probe the gateway.")` at import → pytest INTERNALERROR, `mainloop: caught unexpected SystemExit!`. The 270 errors were counted but the ERRORS detail section never printed. Correction to §4: a conftest ImportError does not abort whole-repo collection; the SystemExit did.
+
+Run 2 (attribution) — launched 16:04 IST, finished 16:08 IST, log `/home/ubuntu/rel143_collect2.log` (1,073,623 B):
+`pytest --collect-only -q --tb=line --ignore=scripts/test_strict_auth_matrix.py -p no:cacheprovider` → `10035 tests collected, 273 errors in 283.89s (0:04:43)`. Complete run, no abort. 273 distinct files error.
+
+Attribution by directory: VyralX 131, Stratex 106, IntelX 11, Cortex 6, Memora 5, root tests/ 3, Futuris 3, Inference 2, FRIDAY 2, scripts 1, pro001_scratch 1, Sentinel 1, Forge 1.
+
+Attribution by message (top): 83× `app.memory.factory.DatabaseConfigurationError: No memory database is configured. Set DATABASE_URL to an 'oracle+oracledb://…'` (VyralX 81, Inference 1, tests 1) — a second DATABASE_URL failure mode, distinct component from Futuris; 53× `ModuleNotFoundError: No module named 'flask'`; 39× `No module named 'binance'` (+13× Stratex execution-package ImportError from the same missing `binance`); 14× `No module named 'app.database'`; 11× `cannot import name 'Settings' from 'app.config'`; 8× `No module named 'app.config'`; 6× `respx`; 3× `strategy_aggressor`; 3× `scipy`; 3× `app.models`; Futuris DATABASE_URL RuntimeError on all 3 Futuris files (`Futuris/tests` dir via conftest, `Futuris/scripts/e2e_system_test.py`, `Futuris/scripts/test_stratex_integration.py`).
+
+Re-scope consequence: leg (a) (DATABASE_URL on the bridge host) clears 86/273 errors (83 + 3). The remaining ~187 need a venv-deps leg (flask, binance, scipy, respx, …) or collection exclusions. (a) alone does not green the run. Ruling (a)/(b) still owed; WATCH321 and BE 15:48 do not rule it.
