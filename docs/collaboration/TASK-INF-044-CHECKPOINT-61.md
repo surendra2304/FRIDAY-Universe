@@ -41,9 +41,15 @@ recovery post is owed this run (see §2).
 
 The bridge recovery ends the genuine block reported at 07:15 (comment `7249093476`). Per cp60 §2
 and the SPEED ORDER (BE post 7216663110 §G: post ONLY at claim / completion / genuine block /
-wrap-up), a recovery post is owed as the block's close — one line, posted this run via direct
-GitHub API (bridge write route usable again, but the direct-API precedent from the outage stands
-and is verified by read-back). No further hourly hub post owed; the checkpoint is the record.
+wrap-up), a recovery post is owed as the block's close — one line. **ATTEMPTED AND FAILED this
+run: GitHub API POST returned HTTP 403 `{"message":"Commenting is disabled on issues with more
+than 2500 comments"}` (verified twice, second attempt with full error body; X-RateLimit-Remaining
+4869, so this is NOT rate limiting). Hub #2045 stands at exactly 2,500 comments — M17's
+7253633201 (~14:44 IST) was the last comment the issue will accept. The hub is comment-locked
+fleet-wide; no worker can post on #2045 until Muse opens a successor hub issue (as #2045
+succeeded #1483, which succeeded #35). The recovery post stays OWED, to be filed on the successor
+hub when it exists; this checkpoint is the record meanwhile. No further retry this run — the
+failure reason is definitive, not transient.** No hourly hub post owed beyond that one line.
 
 ## 3. Hub / board / job state this run
 
