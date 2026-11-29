@@ -325,6 +325,11 @@ jobs:
           # test must run in PR CI); it runs in this venv (mocked Gemini
           # client, no live server — see
           # docs/collaboration/TASK-FRD-069-EVIDENCE.md).
+          # TASK-REL-001: tests/test_intent_classifier_tier.py (2026-11-14
+          # wave) rides in this invocation; it previously ran only in
+          # owner-workflows.yml's path-gated contracts job, never in this
+          # PR CI list. Local proof in this venv recipe: 14 passed — see
+          # docs/collaboration/TASK-REL-001-EVIDENCE.md.
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-friday" \
@@ -348,6 +353,7 @@ jobs:
             tests/test_ig_frd_003_job_hunt.py \
             tests/test_voi046_malloc_trim.py \
             tests/test_gemini_turn_ordering_frd069.py \
+            tests/test_intent_classifier_tier.py \
             --deselect tests/test_reliability.py::test_retry_on_network_failure \
             --deselect tests/test_reliability.py::test_retry_on_rate_limit \
             --deselect tests/test_reliability.py::test_no_retry_on_auth_error
@@ -894,7 +900,12 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           python3 -m venv .venv-forge-ci
-          .venv-forge-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx pytest-testmon
+          # TASK-REL-001: aiosqlite added — the 2026-11-14 wave files
+          # below import app.memory.sqlite_test_backend, which needs it;
+          # without it collection fails (proven locally). Local proof
+          # with this recipe + PYTHONPATH: 19 passed — see
+          # docs/collaboration/TASK-REL-001-EVIDENCE.md.
+          .venv-forge-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx pytest-testmon aiosqlite
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -910,6 +921,10 @@ jobs:
             tests/test_frg021_interface_binding.py \
             tests/test_frg027_forge_repos_wave3.py \
             tests/unit/test_memora_integration.py \
+            tests/unit/test_task_forge_002_developer_retry.py \
+            tests/unit/test_task_forge_002_recovery_escalation.py \
+            tests/unit/test_task_forge_002_routing.py \
+            tests/unit/test_task_forge_002_truthful_completion.py \
             --deselect tests/unit/test_memora_integration.py::test_memora_client_local_fallback \
             --deselect tests/unit/test_memora_integration.py::test_recall_survives_a_degenerate_query \
             --deselect tests/unit/test_memora_integration.py::test_recall_still_finds_the_real_memory \
