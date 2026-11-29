@@ -1,0 +1,16 @@
+[Unit]
+Description=FRIDAY Universe bridge/gateway health watchdog (TASK-REL-158)
+# One probe cycle of the public gateway + bridge liveness endpoints;
+# triggered by the timer every 60s. Judge liveness by the TIMER and the
+# state file: scripts/bridge_gateway_watchdog.py --status (exit 0 = fresh).
+Documentation=https://github.com/surendra2304/FRIDAY-Universe
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/friday_universe
+ExecStart=/opt/friday_universe/venv/bin/python scripts/bridge_gateway_watchdog.py --once
+# Alert forwarding (optional; env vars FLEET_ALERT_TEXT / FLEET_ALERT_JSON):
+#   Environment=FLEET_ALERT_COMMAND=curl -s -X POST .../notify -d "$FLEET_ALERT_TEXT"
+User=ubuntu
+Nice=5
+StateDirectory=friday-universe
