@@ -1,0 +1,165 @@
+{
+ "task": "TASK-EARN-075",
+ "shop": "cometworks (Redbubble)",
+ "markup": "10% (default)",
+ "format": "3000x3000 transparent PNG (RGBA)",
+ "font": "DejaVu Sans Bold",
+ "renderer": "earn075-render.py (PIL 10.2.0, deterministic)",
+ "designs": [
+  {
+   "slug": "stay-curious",
+   "title": "Stay Curious",
+   "phrase": "STAY CURIOUS",
+   "file": "earning/redbubble/batch-2/stay-curious-3000x3000.png",
+   "size_px": [
+    3000,
+    3000
+   ],
+   "mode": "RGBA",
+   "bytes": 122918,
+   "sha256": "38a64d869597917c684d831675906fe92a27a29881b58d412fb2cf3778bdf44e",
+   "ink_bbox": [
+    300,
+    1041,
+    2701,
+    1960
+   ],
+   "ink_center_y": 1500.5,
+   "canvas_center_y": 1500,
+   "description": "Bold typography poster text, teal on transparent with amber bars.",
+   "tags": [
+    "typography",
+    "stay curious",
+    "curiosity",
+    "inspirational",
+    "minimal",
+    "bold text"
+   ],
+   "markup": "10%"
+  },
+  {
+   "slug": "make-it-happen",
+   "title": "Make It Happen",
+   "phrase": "MAKE IT HAPPEN",
+   "file": "earning/redbubble/batch-2/make-it-happen-3000x3000.png",
+   "size_px": [
+    3000,
+    3000
+   ],
+   "mode": "RGBA",
+   "bytes": 91028,
+   "sha256": "6a20ec992b8c057ef93d71409561c6a717776348af7da237c04fb81ad81276fb",
+   "ink_bbox": [
+    517,
+    907,
+    2532,
+    1863
+   ],
+   "ink_center_y": 1385.0,
+   "canvas_center_y": 1500,
+   "description": "Bold motivational typography with a coral four-point star.",
+   "tags": [
+    "typography",
+    "motivation",
+    "make it happen",
+    "hustle",
+    "inspirational",
+    "bold text"
+   ],
+   "markup": "10%"
+  },
+  {
+   "slug": "less-but-better",
+   "title": "Less But Better",
+   "phrase": "LESS BUT BETTER",
+   "file": "earning/redbubble/batch-2/less-but-better-3000x3000.png",
+   "size_px": [
+    3000,
+    3000
+   ],
+   "mode": "RGBA",
+   "bytes": 79935,
+   "sha256": "b5ac0942f4cdda073f670f7fbbc1e2a70077fa64a425d50353407ab470fbd78e",
+   "ink_bbox": [
+    300,
+    927,
+    2701,
+    2075
+   ],
+   "ink_center_y": 1501.0,
+   "canvas_center_y": 1500,
+   "description": "Minimalist typography, navy on transparent with mint rules.",
+   "tags": [
+    "typography",
+    "minimalist",
+    "less but better",
+    "simplicity",
+    "design",
+    "bold text"
+   ],
+   "markup": "10%"
+  },
+  {
+   "slug": "do-the-work",
+   "title": "Do The Work",
+   "phrase": "DO THE WORK",
+   "file": "earning/redbubble/batch-2/do-the-work-3000x3000.png",
+   "size_px": [
+    3000,
+    3000
+   ],
+   "mode": "RGBA",
+   "bytes": 136836,
+   "sha256": "252ec0af7e6937c7b1fb783a11d9ccb80e2f9ec46831a62c00515154a021157b",
+   "ink_bbox": [
+    240,
+    240,
+    2761,
+    2761
+   ],
+   "ink_center_y": 1500.5,
+   "canvas_center_y": 1500,
+   "description": "Bold typography inside a red circle outline.",
+   "tags": [
+    "typography",
+    "do the work",
+    "discipline",
+    "motivation",
+    "work ethic",
+    "bold text"
+   ],
+   "markup": "10%"
+  },
+  {
+   "slug": "create-every-day",
+   "title": "Create Every Day",
+   "phrase": "CREATE EVERY DAY",
+   "file": "earning/redbubble/batch-2/create-every-day-3000x3000.png",
+   "size_px": [
+    3000,
+    3000
+   ],
+   "mode": "RGBA",
+   "bytes": 108822,
+   "sha256": "ff5760d795ccc60565c956c6627e0b47e65764620201fe400317092833136a52",
+   "ink_bbox": [
+    300,
+    1078,
+    2701,
+    1922
+   ],
+   "ink_center_y": 1500.0,
+   "canvas_center_y": 1500,
+   "description": "Bold typography poster text, plum on transparent with gold bars.",
+   "tags": [
+    "typography",
+    "create every day",
+    "creativity",
+    "artist",
+    "inspirational",
+    "bold text"
+   ],
+   "markup": "10%"
+  }
+ ]
+}
