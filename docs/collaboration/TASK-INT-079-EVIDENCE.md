@@ -3,7 +3,7 @@
 **Task:** TASK-INT-079 (P1) — IntelX: synthesis-failure path preserves extractive excerpts (PR #78 follow-up).
 **Worker:** Muse TP8. **Claim:** hub #2451 comment 7254470367, 2026-11-29 ~15:59 IST (WATCH321 §C + BE 15:48 §B).
 **Branch:** `musetp8/task-int-079-synthesis-failure-excerpts` from live main `5bd8494b`.
-**Checkpoint 1 filed:** 2026-11-29 ~18:10 IST (2h bar ~17:59 IST; ~11 min past — the live run + readback took the window).
+**Checkpoint 1 filed:** 2026-11-29 ~17:51 IST (hub #2451 comment 7255751475, 12:21:18Z) — inside the ~17:59 IST 2h bar. *(Time label corrected from ~18:10 IST: the run's own clock read 17:51 IST at posting; the ~18:10 estimate was wrong.)*
 
 ## Verdict
 
