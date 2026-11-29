@@ -8,7 +8,7 @@ from pathlib import Path
 # Add Stratex to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from app.agents.real_openbb import (
+from Stratex.app.agents.real_openbb import (
     OpenBBResearchEngine,
     OpenBBScreener,
     SecurityProfile,

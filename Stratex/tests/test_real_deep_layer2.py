@@ -8,7 +8,7 @@ from pathlib import Path
 # Add Stratex to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from app.agents.real_nautilus_trader import (
+from Stratex.app.agents.real_nautilus_trader import (
     NautilusStrategy,
     NautilusBacktestEngine,
     NautilusOrderBook,
@@ -206,7 +206,7 @@ def test_order_book():
 
 def test_data_feed():
     """Test NautilusDataFeed."""
-    from app.agents.real_nautilus_trader import NautilusDataFeed
+    from Stratex.app.agents.real_nautilus_trader import NautilusDataFeed
 
     config = NautilusDataFeed.FeedConfig(
         symbol="BTCUSDT",
