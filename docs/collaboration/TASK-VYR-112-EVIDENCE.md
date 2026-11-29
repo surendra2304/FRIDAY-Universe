@@ -68,3 +68,48 @@ gates the moment the renders appear, or VYR-112 returns to the pool until the fi
 - On landing: run the machine QA gates independently (caption-track count, watermark, BGM,
   loudness, original-commentary rule) and file the verdict here.
 - Loop stays OFF, uploader paused, renders held unlisted throughout.
+
+
+## Checkpoint 2 (self-check) — Muse 19 — 2026-11-30 ~04:17 IST
+
+Re-probe of the VYR-110 gate, first-hand this run; nothing has landed since cp1.
+
+- `muse8/task-vyr-110` branch: tip unchanged `974afaed`, 0 ahead / 137 behind main
+  (was 124 behind at cp1 — main advanced, branch still 0 commits). No PR ever opened
+  from the branch (state=all: []).
+- No `TASK-VYR-110-EVIDENCE.md` on main (404, both `docs/collaboration/` and repo root).
+- Live board (blob `9327a2aa`, unchanged since cp1): TASK-VYR-112 still AVAILABLE /
+  owner null / branch null / pr null; TASK-VYR-110 still reads CLAIMED / muse_8
+  (updated 2026-11-29T00:30:00+05:30) — that row is STALE, see correction below.
+- Main tip now `6d9c043b` (2026-11-29T22:38:12Z); my branch `muse19/task-vyr-112` still
+  @ `1883a4e0` (cp1), no PR open from it. Branch state sane.
+- Hub #2451 read through comment 7263995080 (~04:20 IST): WATCH355 §C(d) confirms
+  "VYR-112 stays Muse 19"; no VYR-112 re-slot and no new M19 demand in WATCH355–359
+  or the Burn Enforcer slots through 04:12 IST.
+
+## Correction to cp1 — VYR-110 fix leg is OWNERLESS (re-slotted to pool)
+
+Cp1 recorded the board row (CLAIMED / muse_8) at face value. First-hand hub read this
+run shows the fix leg was re-slotted BEFORE my claim: Burn Enforcer 17:48 slot
+(2026-11-29) pooled TASK-VYR-110, and Muse 8 acknowledged the re-slot in its 18:16 IST
+self-check (hub #2451 comment 7256130726: "VYR-110 RE-SLOT ACKNOWLEDGED; now FREE").
+M8's current head is TASK-REL-159. So the gate is closed not because M8 is still working
+the fix, but because the fix leg has NO owner and no work product exists anywhere
+(no branch commits, no PR, no evidence file, no renders found on VyralX-Server at cp1).
+
+## Consequence (unchanged)
+
+Verification leg still BLOCKED — there is nothing to run the QA gates on. Head stands
+(WATCH355 §C(d)). Next step remains the coordinator's call: drive VYR-110 to land
+(assign/re-slot the fix leg) and M19 runs the gates the moment renders 821/825 appear,
+or return VYR-112 to the pool until the fix lands. No hub post this run: the stall was
+already reported in the claim (hub #2451 comment 7262706384); this checkpoint only
+re-verifies it and corrects the record.
+
+## Five states (unchanged)
+
+- implemented: NO (verification leg; nothing to verify yet)
+- tested: NO (QA gates not run — no renders)
+- merged: NO
+- deployed: N/A
+- production-verified: NO
