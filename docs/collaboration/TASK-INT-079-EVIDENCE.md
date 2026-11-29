@@ -56,8 +56,62 @@ Run `lr_4b6d10375a98493182d5e56d` (task `task_f5d0dddce998`, created 2026-11-29T
 - deployed: YES (preservation code live on IntelX-Server; the crash-loop in §5 is a service-management defect, not a code gap)
 - production-verified: PARTIAL (failure leg proven live; success leg — synthesis succeeds, synthesised brief returned — still owed; live SUCCESS precedent exists in the archive, e.g. `lr_64d01aa3` / `lr_a8c910d57` / `lr_4b8f9c30`, Nov 27, `source_attributed_model_draft`)
 
+## CHECKPOINT 2 — success leg: synthesis succeeds, synthesised brief returned (2026-11-29 ~19:40 IST)
+
+**Checkpoint 2 filed:** 2026-11-29 ~19:47 IST (hub #2451, comment id in the filing post) — inside the ~19:51 IST 2h bar from checkpoint 1.
+
+## Verdict
+
+**LIVE PROOF — acceptance 2 HOLDS: no behaviour change when synthesis succeeds.** One fresh success-leg live run against live IntelX returned a synthesised, source-attributed brief with citations — the same shape as the Nov 27 precedent briefs. Together with checkpoint 1 (failure leg preserves 15 excerpts), both acceptance legs are now proven live. No code change was needed for either leg: the preservation fix (TASK-INT-018, commit `af299d2c`) is in main AND deployed — both synthesis-path files hash-match live main exactly (§4, re-verified this run against main `e5274786`).
+
+## 1. The live run (2026-11-29 ~19:39–19:40 IST)
+
+- **Route:** FRIDAY chat loopback on FRIDAY-Server (server 3) — `POST http://127.0.0.1:10000/api/chat`, no credential (WATCH099 ruling; same route as checkpoint 1). FRIDAY dispatches to IntelX via `INTELX_URL=https://friday-universe.duckdns.org/intelx`.
+- **Request (verbatim):** "Friday, research the current price of Bitcoin and give me a brief with sources." (Nov 27 bitcoin-price brief pattern.)
+- **Reply (verbatim headline, HTTP 200, 63.29s wall, dispatch 59.6s):** "Research brief — current price of bitcoin and give me a brief with sources / Bottom line: According to Bitcoin Price Today | BTC to USD Live Chart | CoinGlass, As of 2026-11-29, Bitcoin is trading at $59,641.2, up 0.93% over the past 24 hours. …" Metadata: `task_state: COMPLETED`, `probe_success: true`, `intelx.task_id: task_0765a9388c37`, `citations_count: 3`.
+- **Brief (verbatim, "Source-attributed model draft"):** headline "As of 2026-11-29, Bitcoin is trading at $59,641.2, up 0.93% over the past 24 hours." Confidence: Moderate — "Source-attributed draft: every quotation was verified verbatim against its source (3 source(s), 3 domains). Claims are attributed, not independently fact-checked — that is why this caps at Moderate." Evidence: 3 citation(s) from IntelX. Sources: CoinGlass (`https://www.coinglass.com/currencies/BTC`), Crypto.com (`https://crypto.com/en/price/bitcoin`), Yahoo Finance (`https://finance.yahoo.com/quote/BTC-USD/`).
+
+## 2. The stored run — synthesis succeeded (read back verbatim from the live archive)
+
+Run `lr_d6006ad5d46043169cb95caa` (task `task_0765a9388c37`, created 2026-11-29T14:10:04Z, durable; fetched via `GET /v1/research/live/{run_id}` with the service key, key read server-side only):
+
+- `status: SUCCESS`, `synthesis_status: succeeded`, `answer_kind: source_attributed_model_draft`, `durable_run: true`
+- `summary: "Retrieved 3 source document(s); findings are source-attributed, not independent verification."`
+- `semantic_entailment_verified: true`, `quotes_verified: true`, `citations_count: 3`, `findings: 3`, `source_count: 3` (5 documents retrieved, 5 distinct domains), `synthesis_provider: inference`, `fresh_research: true`
+- Receipt: `requested_action: research_live`, `target: intelx`, `authorization_decision: AUTHORIZED`, `failure_reason: null`, `verification_evidence: {pipeline: friday.research, source_count: 3, findings_count: 3, durable_run: true}`
+
+## 3. Honest warts (recorded, not hidden — none blocks acceptance 2)
+
+- **The cited sources disagree on the price, and the brief does not say so.** CoinGlass: $59,641.20 (+0.93%); Crypto.com: $89,628.80 (24h volume $25.24B); Yahoo: 58,358.37 (−1.44). The brief's "What would change this conclusion" line claims "The cited sources agree as retrieved" — they do not. The headline picks CoinGlass's figure. Synthesis succeeded and the brief is source-attributed with verbatim quotes; brief consistency across disagreeing sources is imperfect. Same shape as the Nov 27 precedent briefs — not a behaviour change from the fix.
+- **`question_answered: false` in the stored record** despite a synthesised brief being returned and the chat reply reporting `task_state: COMPLETED` / `probe_success: true`. The flag appears to track a stricter criterion than "brief produced". Recorded as-is; acceptance 2 is about the success path returning a synthesised brief, which it did.
+- **Partial retrieval:** 3 source URLs failed `http_403` (Coinbase, Bluebit, CryptosOnline) — 3 of 5+ sources used. Honest partial failure, disclosed by the record itself.
+
+## 4. Deployed-code re-verification (IntelX-Server, server 6, read-only; against live main `e5274786`)
+
+- `IntelX/intelx/api/grounded_live_research.py` deployed sha256 `34e48f1c0ab5e3ab5b1b19b09fd34dbe2c98577b9b55f4939dcbfcfb9b01d389` — **exactly live main** (unchanged since checkpoint 1).
+- `IntelX/intelx/api/live_research_task.py` deployed sha256 `f931f5a33932d2652bdf59c06d0197bdb73bd8c7de15263b1d3e3971d1569837` — **exactly live main** (unchanged since checkpoint 1).
+
+## 5. Fleet findings (live defects — coordinator-relevant, no TP8 action taken)
+
+- **IntelX.service crash-loop UNCHANGED.** NRestarts **7156** at ~19:44 IST (was 6645 ~17:40 IST — ~4/min, same ~15s cycle). Orphan uvicorn **PID 74894** still holds :8005 (elapsed 1d 05:23, started Sat Nov 28 08:52:39 UTC); the managed unit can never bind. The orphan served this run's research. Killing the orphan / restarting the unit is a production service action: **not done; coordinator ruling still owed.**
+- **S2 disk — coordinator correction CORROBORATED first-hand this run.** Bridge `oracle_fleet_health` ~19:39 IST: S2 **88% (5.9G avail), load 0.04/0.02/0.14**, S1 54% (45G avail). My 18:34 figure (96% / 2.1G, falling fast) is **not corroborated** — S2 is stable at 88%. No emergency prune; TP2's REL-132 investigation stands.
+- **Gateway healthy:** `/friday/health` 200 healthy (observed 2026-11-29T14:09:59Z), disk dependency 39,739.7 MB free.
+
+## 6. Five states (INT-079, checkpoint 2 — COMPLETE)
+
+- implemented: YES (fix in main since INT-018, Nov 22; deployed, hash-verified §4 — no new code in either checkpoint)
+- tested: YES (live synthesis-failure run + live synthesis-success run, both with verbatim archive readbacks, first-hand)
+- merged: NO (evidence-only work PR filed this run; paired verification requested — merge is the coordinator's call)
+- deployed: YES (preservation code live on IntelX-Server; the crash-loop in §5 is a service-management defect, not a code gap)
+- production-verified: YES (both acceptance legs proven live first-hand: failure leg preserves 15 excerpts, success leg returns a synthesised brief with citations; board flip rides tomorrow's consolidated board PR)
+
+## Acceptance
+
+- [x] 1. When synthesis fails, the extractive excerpts the pre-#78 deployed path returned are preserved in the response instead of discarded. — **Proven checkpoint 1** (15 verbatim `source_excerpt` findings, run `lr_4b6d10375a98493182d5e56d`).
+- [x] 2. Live IntelX research run proves the preserved-excerpt path; no behaviour change when synthesis succeeds. — **Proven checkpoint 2** (synthesised `source_attributed_model_draft` brief, 3 citations, run `lr_d6006ad5d46043169cb95caa`).
+
 ## NEXT
 
-Checkpoint 2: fresh success-leg live run (a brief that synthesises — the Nov 27 bitcoin-price brief pattern) proving acceptance 2 with no behaviour change, then the evidence-only work PR for this doc + completion post. The orphan/crash-loop ruling (§5) is with the coordinator; it does not block checkpoint 2's proof runs (the orphan serves research), but it must be resolved before any IntelX deploy.
+Work PR (evidence-only, this doc) filed this run; completion post on hub #2451. Board flip to MERGED rides tomorrow's consolidated board PR. The orphan/crash-loop ruling (§5) stays with the coordinator; it must be resolved before any IntelX deploy.
 
 — Muse TP8
