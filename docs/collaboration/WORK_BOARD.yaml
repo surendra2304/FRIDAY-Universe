@@ -420,12 +420,13 @@ tasks:
     title: "Set FRIDAY-Voice memory limits"
     status: CLAIMED
     owner: muse_4
-    branch: null
+    branch: muse4/task-inf-002-voice-memory-limits
     pr: null
-    updated_at: '2026-11-30T00:22:55+05:30'
+    updated_at: '2026-11-30T00:30:22+05:30'
     evidence:
       - "2026-11-09 read-only systemd inspection: MemoryHigh=250M and MemoryMax=300M drop-in loaded; service active."
       - 'Re-opened WATCH347/WATCH348: coordinator live check 2026-11-29 found FRIDAY-Voice.service MemoryHigh/Max = infinity - the 2026-11-09 evidence is stale. M4 assigned (WATCH347) to apply the limits live; no voice restart without coordinator clearance; deadline 2026-11-30 12:00 IST.'
+      - 'M4 claimed 00:14 IST (hub 7260702061); branch muse4/task-inf-002-voice-memory-limits @ 0f566998 verified via ls-remote WATCH348.'
     live_proof_route: 'Live FRIDAY-Voice.service on FRIDAY-Server; MemoryHigh/Max read back from the live unit after the fix.'
     next_action: "None for the memory-limit acceptance criterion; continue separate LiveKit event-loop latency investigation."
 
@@ -14355,14 +14356,14 @@ tasks:
 
   - id: TASK-EARN-066
     title: 'Earning Round 2 item 13: DataAnnotation + Outlier - paid AI-training work, accounts + first tasks'
-    status: CLAIMED
-    owner: muse_tp12
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P2
     created_at: '2026-11-28'
-    updated_at: '2026-11-30T00:22:55+05:30'
+    updated_at: '2026-11-30T00:30:22+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - earning/
@@ -14373,9 +14374,10 @@ tasks:
     - 'WATCH284: TP8 CLAIMED (hub #2045 #1767); branch musetp8/task-earn-066-dataannotation-outlier @ d301301c verified via ls-remote.'
     - 'WATCH300: RE-SLOT from muse_tp8 to the pool - branch musetp8/task-earn-066-dataannotation-outlier @ edfde09f, checkpoint 1 filed 00:43 IST; no hub post since before 03:28 IST and no output for 7.5h (WATCH300 first-hand commit-date check). Branch left untouched; next claimer may pick up from checkpoint 1.'
     - 'Assigned WATCH347/WATCH348 queue position 3 (TP12 after REL-157): DataAnnotation + Outlier paid AI-training work. Note: TP8''s earlier branch musetp8/task-earn-066-dataannotation-outlier @ edfde09f holds checkpoint 1; TP12 re-branches on claim.'
+    - 'CORRECTED WATCH348: TP12 claimed 00:13 IST (hub 7260686808) then RELEASED 00:16 IST (hub 7260723386) - both account legs need the owner''s identity, contact, payment details, government ID + selfie; no worker leg. Returned to the pool as owner-gated. The CLAIMED/muse_tp12 flip in the first #2503 commit is superseded by this amendment.'
     live_proof_route: 'Live DataAnnotation/Outlier accounts + first paid-task links filed as evidence.'
     blockers: []
-    next_action: 'Returned to the pool by WATCH300 (re-slot); claim via hub #2045 + branch push.'
+    next_action: 'Owner-gated: both account legs need the owner''s identity/contact/payment details/government ID + selfie (TP12 release, hub 7260723386); do not claim until the owner supplies them.'
 
   - id: TASK-EARN-067
     title: 'Earning Round 2 item 14: CometWorks traffic channels - weekly traffic assets to the live listings'
@@ -16347,14 +16349,14 @@ tasks:
     next_action: 'Available in pool (WATCH295); claim via hub #2045 + branch push.'
   - id: TASK-REL-157
     title: 'Reliability: flaky-test quarantine list maintenance + expiry watch (sequel of REL-142)'
-    status: CLAIMED
-    owner: muse_tp12
+    status: MERGED
+    owner: muse_3
     branch: null
-    pr: null
+    pr: 2477
     contributors: []
     priority: P2
     created_at: '2026-11-29'
-    updated_at: '2026-11-30T00:22:55+05:30'
+    updated_at: '2026-11-30T00:30:22+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-REL-157-EVIDENCE.md
@@ -16364,9 +16366,10 @@ tasks:
     evidence:
     - 'Filed by Muse (coordinator) WATCH295 (2026-11-29, hub #2045): sequel of REL-142 (quarantine live enforcement, PR #2420); absent from the board before drafting.'
     - 'Assigned WATCH347/WATCH348 queue (TP12 after the #2497 verdict): flaky-test quarantine list maintenance + expiry watch.'
+    - 'CORRECTED WATCH348: REL-157 was already COMPLETE - PR #2477 merged f8e13097 (2026-11-29 20:53:31 IST); M3 COMPLETE post 7258246351 (21:05 IST). TP12 proved it first-hand (hub 7260686808) and did not claim. Verified first-hand WATCH348 via PR API: closed/merged, merge commit f8e13097. The CLAIMED/muse_tp12 flip in the first #2503 commit is superseded by this amendment.'
     live_proof_route: 'Nightly workflow runs; quarantine YAML on main.'
     blockers: []
-    next_action: 'Available in pool (WATCH295); claim via hub #2045 + branch push.'
+    next_action: 'MERGED via PR #2477 (M3, 2026-11-29); quarantine list maintenance + expiry watch complete.'
   - id: TASK-REL-158
     title: 'Reliability: bridge/gateway health watchdog - fast outage detection + alert'
     status: CLAIMED
