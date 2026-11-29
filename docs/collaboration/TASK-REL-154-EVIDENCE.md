@@ -40,9 +40,18 @@ paths:
 
 ## Verification on this PR
 
-This PR touches the workflow files themselves, so the four aux jobs run on
-it — proving the filters evaluate and the jobs still run when their inputs
-change. CI check-runs for this PR: (filled after CI runs — see below).
+CI on head `c2aaac5f` (run 46264439633): 19 check-runs — the four aux jobs
+SUCCESS (Import all agent entrypoints under Python 3.12; Validate
+monorepo-only policy and workflow syntax; Scan changed commits for
+secrets; Validate fleet layout and mirror safety), `test` success,
+`detect-voice-changes` success, 11 per-agent test jobs skipped (no agent
+code changed), and 1 failure: `Validate roster, task IDs and file
+ownership` — its step 6 (`gh pr list --state merged --limit 5000`)
+failed with `HTTP 504: 504 Gateway Timeout (https://api.github.com/graphql)`;
+the actual validator steps never ran (skipped). Transient GitHub API
+failure, unrelated to this diff. The follow-up commit recording these
+results re-triggered CI; the registry re-run result is recorded by the
+next hourly check.
 
 ## Live proof owed after merge
 
@@ -54,7 +63,9 @@ open a docs-only PR and record its check-runs here.
 ## Five states
 
 - Implemented: yes — this PR.
-- Tested: CI on this PR (results appended below once the runs complete).
+- Tested: CI on this PR — 18/19 green on head `c2aaac5f` (all four aux
+  jobs success); the registry job failed on a transient GitHub 504 and is
+  re-running on the follow-up head.
 - Merged: no — awaiting paired verification and coordinator merge.
 - Deployed: n/a — CI config, live on merge.
 - Production-verified: pending the post-merge docs-only skip proof.
