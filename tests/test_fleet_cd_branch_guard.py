@@ -7,7 +7,7 @@ CHECKOUT check (its HEAD can be an ancestor of the deploy revision)
 while the fast-forward advances the WRONG branch and main stays
 stranded — defect D9, three recurrences on 2026-11-16/17.
 
-The fix is a marked guard block inside both deploy jobs' SAFE CHECKOUT
+The fix is a marked guard block inside all three deploy jobs' SAFE CHECKOUT
 sections, asserting `git branch --show-current` == "main" BEFORE the
 ff-only merge and failing loudly (naming the branch) otherwise. These
 tests extract that exact block from the workflow file and EXECUTE it
@@ -19,7 +19,7 @@ under bash in scratch git repos, so what is tested is what deploys:
     as before);
 (c) a detached HEAD -> the guard exits 1 (no branch to fast-forward).
 
-Plus structural pins: exactly two guard blocks (one per deploy job),
+Plus structural pins: exactly three guard blocks (one per deploy job),
 byte-identical, and each positioned before its job's ff-only merge.
 """
 
@@ -92,18 +92,18 @@ def _run_guard(block: str, repo: Path) -> subprocess.CompletedProcess:
 # -- structural pins -------------------------------------------------------
 
 
-def test_two_identical_guard_blocks() -> None:
+def test_three_identical_guard_blocks() -> None:
     blocks = _guard_blocks()
-    assert len(blocks) == 2, "expected one guard block per deploy job"
-    assert blocks[0] == blocks[1], "the two jobs' guard blocks must stay identical"
+    assert len(blocks) == 3, "expected one guard block per deploy job"
+    assert blocks[0] == blocks[1] == blocks[2], "the three jobs' guard blocks must stay identical"
 
 
 def test_guard_precedes_each_ff_only_merge() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     guard_at = [i for i in range(len(text)) if text.startswith(BEGIN, i)]
     ff_at = [i for i in range(len(text)) if text.startswith("merge --ff-only", i)]
-    assert len(guard_at) == 2 and len(ff_at) == 2
-    assert guard_at[0] < ff_at[0] < guard_at[1] < ff_at[1], (
+    assert len(guard_at) == 3 and len(ff_at) == 3
+    assert guard_at[0] < ff_at[0] < guard_at[1] < ff_at[1] < guard_at[2] < ff_at[2], (
         "each job's branch guard must run before its ff-only merge"
     )
 
@@ -141,17 +141,17 @@ def _job_scripts() -> list[str]:
     return scripts
 
 
-def test_second_chance_sweep_in_both_jobs() -> None:
+def test_second_chance_sweep_in_all_jobs() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert text.count("second-chance sweep after 60s settle (TASK-OBS-005)") == 2
-    assert text.count("STILL_FAILED") >= 2
+    assert text.count("second-chance sweep after 60s settle (TASK-OBS-005)") == 3
+    assert text.count("STILL_FAILED") >= 3
 
 
-def test_both_job_scripts_are_valid_bash() -> None:
+def test_all_job_scripts_are_valid_bash() -> None:
     import re
 
     scripts = _job_scripts()
-    assert len(scripts) == 2, f"expected 2 deploy scripts, found {len(scripts)}"
+    assert len(scripts) == 3, f"expected 3 deploy scripts, found {len(scripts)}"
     for script in scripts:
         assert BEGIN in script
         neutralised = re.sub(r"\$\{\{[^}]*\}\}", "0" * 40, script)

@@ -39,12 +39,12 @@ def checkout(tmp_path):
 def sync(local, target):
     text = WORKFLOW.read_text()
     blocks = text.split("# BEGIN SAFE CHECKOUT")[1:]
-    assert len(blocks) == 2
+    assert len(blocks) == 3
     def block(part):
         lines = part.split("# END SAFE CHECKOUT")[0].splitlines()[1:]
         return "\n".join(line[12:] for line in lines)
-    first, second = map(block, blocks)
-    assert first == second
+    first, second, third = map(block, blocks)
+    assert first == second == third
     program = first.replace("${{ github.sha }}", target)
     return subprocess.run(["bash", "-c", program], cwd=local, text=True,
                           capture_output=True, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})

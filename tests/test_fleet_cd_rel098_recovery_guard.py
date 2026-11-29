@@ -134,6 +134,8 @@ def _job_script(job):
         chunk = text[text.index("deploy-server1:"):text.index("deploy-server2:")]
     else:
         chunk = text[text.index("deploy-server2:"):]
+        if "deploy-stratex:" in chunk:
+            chunk = chunk[:chunk.index("deploy-stratex:")]
     lines = chunk[chunk.index("script: |") + len("script: |"):].splitlines()
     out = []
     for ln in lines:
@@ -148,7 +150,7 @@ def _job_script(job):
 def _guard_blocks():
     text = WORKFLOW.read_text(encoding="utf-8")
     parts = text.split(GUARD_BEGIN)[1:]
-    assert len(parts) == 2, f"expected 2 guard blocks, found {len(parts)}"
+    assert len(parts) == 3, f"expected 3 guard blocks, found {len(parts)}"
     return [GUARD_BEGIN + p.split(GUARD_END)[0] + GUARD_END for p in parts]
 
 
@@ -253,7 +255,7 @@ S2_ACTIVE = ["Cortex", "IntelX", "Futuris", "VyralX-Daemon"]
 
 def test_guard_blocks_identical_and_placed():
     blocks = _guard_blocks()
-    assert blocks[0] == blocks[1], "S1/S2 guard blocks must stay in sync"
+    assert blocks[0] == blocks[1] == blocks[2], "all three guard blocks must stay in sync"
     text = WORKFLOW.read_text(encoding="utf-8")
     s1 = text.split("deploy-server2:")[0]
     s2 = text.split("deploy-server2:")[1]
@@ -287,8 +289,8 @@ def test_cd_map_verification_pr1642():
     assert "sudo systemctl restart FRIDAY.service" not in s1
     assert "sudo systemctl restart Inference.service" not in s1
     assert "sudo systemctl restart Stratex.service" not in s1
-    # Every restart in both jobs is recorded for the guard, daemon included.
-    assert text.count('RESTART_ATTEMPTED="$RESTART_ATTEMPTED') == 3
+    # Every restart in all three jobs is recorded for the guard, daemon included.
+    assert text.count('RESTART_ATTEMPTED="$RESTART_ATTEMPTED') == 5
     # Rollback script mirrors the same map (PR #1642 follow-up 2).
     rb = ROLLBACK.read_text(encoding="utf-8")
     assert "SERVER1_SERVICES=(Memora Forge Sentinel)" in rb
