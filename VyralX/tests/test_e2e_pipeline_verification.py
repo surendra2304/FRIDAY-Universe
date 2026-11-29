@@ -14,18 +14,18 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from VyralX.app.config import get_settings
-from VyralX.app.database import get_db
-from VyralX.app.main import app
-from VyralX.app.models import RenderJob, VideoProject
-from VyralX.app.services.distribution import (
+from app.config import get_settings
+from app.database import get_db
+from app.main import app
+from app.models import RenderJob, VideoProject
+from app.services.distribution import (
     generate_distribution_package,
 )
-from VyralX.app.services.hooks import generate_viral_hooks, select_optimal_hook
-from VyralX.app.services.montage import render_montage
-from VyralX.app.services.sentinel import compute_provenance_hash, verify_render_publish_policy
-from VyralX.app.services.task_dispatch import dispatch_agent_task
-from VyralX.app.services.visual_motion import SUPPORTED_MOTIONS, assign_scene_motions, build_motion_filter
+from app.services.hooks import generate_viral_hooks, select_optimal_hook
+from app.services.montage import render_montage
+from app.services.sentinel import compute_provenance_hash, verify_render_publish_policy
+from app.services.task_dispatch import dispatch_agent_task
+from app.services.visual_motion import SUPPORTED_MOTIONS, assign_scene_motions, build_motion_filter
 
 
 # ============================================================================

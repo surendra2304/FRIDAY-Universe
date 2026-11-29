@@ -27,8 +27,8 @@ def _ensure_app_imports() -> None:
     tree containing only the script's import chain.
     """
     try:
-        import VyralX.app.config
-        import VyralX.app.database
+        import app.config
+        import app.database
 
         if hasattr(app.config, "get_settings") and hasattr(app.database, "Base"):
             return
@@ -50,7 +50,7 @@ def _ensure_app_imports() -> None:
 
 _ensure_app_imports()
 
-from VyralX.app.models import PublishJob  # noqa: E402
+from app.models import PublishJob  # noqa: E402
 
 _SCRIPT_PATH = Path(__file__).resolve().parent.parent / "scripts" / "sync_youtube_metrics.py"
 _spec = importlib.util.spec_from_file_location("sync_youtube_metrics", _SCRIPT_PATH)

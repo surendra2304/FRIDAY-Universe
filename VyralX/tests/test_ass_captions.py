@@ -3,10 +3,10 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from VyralX.app.database import Base, SessionLocal, engine
-from VyralX.app.main import app
-from VyralX.app.models import VideoProject
-from VyralX.app.services.captions import _ass_timestamp, write_ass
+from app.database import Base, SessionLocal, engine
+from app.main import app
+from app.models import VideoProject
+from app.services.captions import _ass_timestamp, write_ass
 
 
 def test_ass_timestamp_conversion():
@@ -82,7 +82,7 @@ def test_write_ass_validation_failures(tmp_path):
 
 def test_download_project_ass_captions_endpoint(tmp_path, monkeypatch):
     import uuid
-    from VyralX.app.config import get_settings
+    from app.config import get_settings
 
     settings = get_settings()
     monkeypatch.setattr(settings, "data_dir", tmp_path / "data")

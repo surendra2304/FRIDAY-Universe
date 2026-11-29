@@ -7,13 +7,13 @@ from pathlib import Path
 import pytest
 from sqlalchemy import inspect, text, create_engine
 
-from VyralX.app.database import SessionLocal
-from VyralX.app.migrations import run_additive_migrations
-from VyralX.app.models import PublishJob, RenderJob
-from VyralX.app.services.content import _configured_channel_strategy, _extract_json
-from VyralX.app.services.peers import post_peer_json
-from VyralX.app.services.trends import rank_candidates
-from VyralX.app.worker import claim_publish_job, claim_render_job, recover_interrupted_jobs
+from app.database import SessionLocal
+from app.migrations import run_additive_migrations
+from app.models import PublishJob, RenderJob
+from app.services.content import _configured_channel_strategy, _extract_json
+from app.services.peers import post_peer_json
+from app.services.trends import rank_candidates
+from app.worker import claim_publish_job, claim_render_job, recover_interrupted_jobs
 
 
 def test_trend_ranking_is_bounded_and_does_not_grant_rights():
@@ -103,9 +103,9 @@ def test_worker_returns_publish_to_review_if_attribution_changes_after_approval(
     from uuid import uuid4
 
     from app import worker
-    from VyralX.app.database import SessionLocal
-    from VyralX.app.models import Asset, PublishJob, RenderJob, Source
-    from VyralX.app.worker import process_publish_job
+    from app.database import SessionLocal
+    from app.models import Asset, PublishJob, RenderJob, Source
+    from app.worker import process_publish_job
 
     suffix = uuid4().hex[:10]
     render_path = tmp_path / "completed-render.mp4"
@@ -222,7 +222,7 @@ def test_additive_migrations_upgrade_existing_job_tables(tmp_path: Path):
 
 
 def test_agent_task_schema_has_an_allowlisted_contract():
-    from VyralX.app.schemas import AgentTaskRequest
+    from app.schemas import AgentTaskRequest
 
     request = AgentTaskRequest(
         task_id="friday-task-001",
@@ -238,8 +238,8 @@ def test_agent_task_schema_has_an_allowlisted_contract():
 
 
 def test_worker_claims_agent_task_and_increments_attempts():
-    from VyralX.app.models import AgentTask
-    from VyralX.app.worker import claim_agent_task
+    from app.models import AgentTask
+    from app.worker import claim_agent_task
 
     with SessionLocal() as db:
         task = AgentTask(
@@ -267,7 +267,7 @@ def test_worker_claims_agent_task_and_increments_attempts():
 
 
 def test_caption_writer_creates_valid_srt_and_rejects_reverse_cues(tmp_path: Path):
-    from VyralX.app.services.captions import write_srt
+    from app.services.captions import write_srt
 
     output = write_srt(
         [
@@ -285,7 +285,7 @@ def test_caption_writer_creates_valid_srt_and_rejects_reverse_cues(tmp_path: Pat
 
 
 def test_pexels_media_url_allowlist_rejects_arbitrary_hosts():
-    from VyralX.app.services.pexels import _safe_file_url
+    from app.services.pexels import _safe_file_url
 
     assert _safe_file_url("https://videos.pexels.com/video-files/123/clip.mp4")
     assert _safe_file_url("https://videos.pexels.com:443/video-files/123/clip.mp4")
@@ -309,7 +309,7 @@ def test_content_generation_uses_actual_inference_task_contract(monkeypatch):
     import json
     from types import SimpleNamespace
 
-    from VyralX.app.services import content as content_service
+    from app.services import content as content_service
 
     settings = SimpleNamespace(
         inference_url="http://inference:8000",
@@ -377,7 +377,7 @@ def test_content_generation_uses_actual_inference_task_contract(monkeypatch):
 def test_youtube_ambiguous_upload_is_flagged_for_reconciliation(tmp_path: Path, monkeypatch):
     from types import SimpleNamespace
 
-    from VyralX.app.services import youtube as youtube_service
+    from app.services import youtube as youtube_service
 
     video = tmp_path / "video.mp4"
     video.write_bytes(b"fake video bytes")
@@ -428,7 +428,7 @@ def test_youtube_ambiguous_upload_is_flagged_for_reconciliation(tmp_path: Path, 
 
 
 def test_caption_segmentation_spans_target_duration():
-    from VyralX.app.services.captions import segment_script
+    from app.services.captions import segment_script
 
     cues = segment_script(
         "Solar panels turn sunlight into electricity. An inverter converts direct current to usable alternating current.",
@@ -442,7 +442,7 @@ def test_caption_segmentation_spans_target_duration():
 
 
 def test_project_scene_selection_uses_unique_candidates_and_mp4_files():
-    from VyralX.app.services.project_pipeline import _choose_candidate, _scene_query
+    from app.services.project_pipeline import _choose_candidate, _scene_query
 
     items = [
         {
@@ -467,7 +467,7 @@ def test_project_scene_selection_uses_unique_candidates_and_mp4_files():
 def test_montage_renderer_builds_concat_and_voiceover_command(tmp_path: Path, monkeypatch):
     from types import SimpleNamespace
 
-    from VyralX.app.services import montage
+    from app.services import montage
 
     media_dir = tmp_path / "media"
     render_dir = tmp_path / "renders"
@@ -523,9 +523,9 @@ def test_montage_renderer_builds_concat_and_voiceover_command(tmp_path: Path, mo
 def test_video_project_task_creates_durable_queued_project():
     from uuid import uuid4
 
-    from VyralX.app.database import SessionLocal
-    from VyralX.app.models import VideoProject
-    from VyralX.app.services.task_dispatch import dispatch_agent_task
+    from app.database import SessionLocal
+    from app.models import VideoProject
+    from app.services.task_dispatch import dispatch_agent_task
 
     project_key = "test-project-" + uuid4().hex[:12]
     payload = {
@@ -555,9 +555,9 @@ def test_publish_rights_gate_checks_all_montage_assets(tmp_path: Path):
     import json
     from uuid import uuid4
 
-    from VyralX.app.database import SessionLocal
-    from VyralX.app.models import Asset, RenderJob, Source
-    from VyralX.app.services.rights import append_stock_attribution, verified_render_sources
+    from app.database import SessionLocal
+    from app.models import Asset, RenderJob, Source
+    from app.services.rights import append_stock_attribution, verified_render_sources
 
     suffix = uuid4().hex[:12]
     source_a = Source(
@@ -624,9 +624,9 @@ def test_publish_rights_gate_checks_all_montage_assets(tmp_path: Path):
 def test_auto_trend_resolution_uses_public_metadata_as_topic_seed(monkeypatch):
     from uuid import uuid4
 
-    from VyralX.app.database import SessionLocal
-    from VyralX.app.models import VideoProject
-    from VyralX.app.services import project_pipeline
+    from app.database import SessionLocal
+    from app.models import VideoProject
+    from app.services import project_pipeline
 
     project_key = "trend-project-" + uuid4().hex[:12]
     with SessionLocal() as db:
@@ -664,7 +664,7 @@ def test_auto_trend_resolution_uses_public_metadata_as_topic_seed(monkeypatch):
 
 
 def test_pexels_uses_official_video_api_endpoints():
-    from VyralX.app.services.pexels import PEXELS_SEARCH_URL, PEXELS_VIDEO_URL
+    from app.services.pexels import PEXELS_SEARCH_URL, PEXELS_VIDEO_URL
 
     assert PEXELS_SEARCH_URL == "https://api.pexels.com/videos/search"
     assert PEXELS_VIDEO_URL == "https://api.pexels.com/videos/videos/{video_id}"
@@ -673,7 +673,7 @@ def test_pexels_uses_official_video_api_endpoints():
 def test_probe_reports_audio_stream_count(tmp_path: Path, monkeypatch):
     from types import SimpleNamespace
 
-    from VyralX.app.services import probe
+    from app.services import probe
 
     media = tmp_path / "sample.mp4"
     media.write_bytes(b"fixture")
@@ -688,7 +688,7 @@ def test_probe_reports_audio_stream_count(tmp_path: Path, monkeypatch):
 
 
 def test_peer_get_json_uses_validated_path_and_query_params(monkeypatch):
-    from VyralX.app.services import peers
+    from app.services import peers
 
     peer = peers.Peer(name="intelx", base_url="http://intelx:8000", api_key="peer-test-key")
     monkeypatch.setattr(peers, "configured_peers", lambda: {"intelx": peer})
@@ -716,7 +716,7 @@ def test_peer_get_json_uses_validated_path_and_query_params(monkeypatch):
 def test_local_voiceover_rate_tracks_target_duration(tmp_path: Path, monkeypatch):
     from types import SimpleNamespace
 
-    from VyralX.app.services import voiceover
+    from app.services import voiceover
 
     media_dir = tmp_path / "media"
     media_dir.mkdir()
@@ -735,9 +735,9 @@ def test_local_voiceover_rate_tracks_target_duration(tmp_path: Path, monkeypatch
 
 
 def test_project_task_without_key_is_idempotent_across_dispatch_retries():
-    from VyralX.app.database import SessionLocal
-    from VyralX.app.models import VideoProject
-    from VyralX.app.services.task_dispatch import dispatch_agent_task
+    from app.database import SessionLocal
+    from app.models import VideoProject
+    from app.services.task_dispatch import dispatch_agent_task
 
     payload = {
         "topic": "How geothermal energy works",
@@ -762,9 +762,9 @@ def test_memora_project_memory_is_opt_in_private_and_idempotent():
     from types import SimpleNamespace
     from uuid import uuid4
 
-    from VyralX.app.database import SessionLocal
-    from VyralX.app.models import VideoProject
-    from VyralX.app.services import project_pipeline
+    from app.database import SessionLocal
+    from app.models import VideoProject
+    from app.services import project_pipeline
 
     project_key = "memora-test-" + uuid4().hex[:12]
     with SessionLocal() as db:
@@ -818,7 +818,7 @@ def test_memora_project_memory_is_opt_in_private_and_idempotent():
 def test_memora_context_unwraps_response_envelopes_and_filters_other_namespaces(monkeypatch):
     from types import SimpleNamespace
 
-    from VyralX.app.services import project_pipeline
+    from app.services import project_pipeline
 
     monkeypatch.setattr(project_pipeline, "get_settings", lambda: SimpleNamespace(memora_read_enabled=True))
     monkeypatch.setattr(project_pipeline, "configured_peers", lambda: {"memora": object()})
@@ -857,7 +857,7 @@ def test_memora_context_unwraps_response_envelopes_and_filters_other_namespaces(
 def test_memora_context_distinguishes_provider_errors_from_invalid_responses(monkeypatch):
     from types import SimpleNamespace
 
-    from VyralX.app.services import project_pipeline
+    from app.services import project_pipeline
 
     monkeypatch.setattr(project_pipeline, "get_settings", lambda: SimpleNamespace(memora_read_enabled=True))
     monkeypatch.setattr(project_pipeline, "configured_peers", lambda: {"memora": object()})
@@ -879,9 +879,9 @@ def test_memora_write_does_not_mark_error_envelopes_as_stored(monkeypatch):
     from types import SimpleNamespace
     from uuid import uuid4
 
-    from VyralX.app.database import SessionLocal
-    from VyralX.app.models import VideoProject
-    from VyralX.app.services import project_pipeline
+    from app.database import SessionLocal
+    from app.models import VideoProject
+    from app.services import project_pipeline
 
     project_key = "memora-error-" + uuid4().hex[:12]
     with SessionLocal() as db:
@@ -916,7 +916,7 @@ def test_memora_write_does_not_mark_error_envelopes_as_stored(monkeypatch):
 def test_memora_context_reads_only_vyralx_private_namespace(monkeypatch):
     from types import SimpleNamespace
 
-    from VyralX.app.services import project_pipeline
+    from app.services import project_pipeline
 
     monkeypatch.setattr(project_pipeline, "get_settings", lambda: SimpleNamespace(memora_read_enabled=True))
     monkeypatch.setattr(project_pipeline, "configured_peers", lambda: {"memora": object()})
@@ -967,7 +967,7 @@ def test_channel_strategy_is_disabled_without_editorial_overrides():
 def test_youtube_success_checkpoint_is_private_and_attempt_scoped(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    from VyralX.app.services import youtube as youtube_service
+    from app.services import youtube as youtube_service
 
     settings = SimpleNamespace(youtube_token_file=tmp_path / "secrets" / "youtube-token.json")
     monkeypatch.setattr(youtube_service, "get_settings", lambda: settings)
@@ -988,7 +988,7 @@ def test_youtube_success_checkpoint_is_private_and_attempt_scoped(tmp_path, monk
 def test_worker_recovers_upload_only_from_matching_success_checkpoint(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    from VyralX.app.services import youtube as youtube_service
+    from app.services import youtube as youtube_service
 
     settings = SimpleNamespace(youtube_token_file=tmp_path / "secrets" / "youtube-token.json")
     monkeypatch.setattr(youtube_service, "get_settings", lambda: settings)
@@ -1028,7 +1028,7 @@ def test_worker_recovers_upload_only_from_matching_success_checkpoint(tmp_path, 
 def test_youtube_upload_resumes_from_server_confirmed_offset(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    from VyralX.app.services import youtube as youtube_service
+    from app.services import youtube as youtube_service
 
     video = tmp_path / "video.mp4"
     video.write_bytes(b"0123456789")
@@ -1125,7 +1125,7 @@ def test_youtube_upload_resumes_from_server_confirmed_offset(tmp_path, monkeypat
 def test_upload_session_checkpoint_is_private_and_attempt_scoped(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    from VyralX.app.services import youtube as youtube_service
+    from app.services import youtube as youtube_service
 
     settings = SimpleNamespace(youtube_token_file=tmp_path / "secrets" / "youtube-token.json")
     monkeypatch.setattr(youtube_service, "get_settings", lambda: settings)
@@ -1156,7 +1156,7 @@ def test_upload_session_checkpoint_is_private_and_attempt_scoped(tmp_path, monke
 def test_worker_recovers_interrupted_upload_to_resumable_without_bumping_attempt(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    from VyralX.app.services import youtube as youtube_service
+    from app.services import youtube as youtube_service
 
     video = tmp_path / "recoverable.mp4"
     video.write_bytes(b"0123456789")
@@ -1224,9 +1224,9 @@ def test_worker_checks_sentinel_policy_and_keeps_upload_resumable_after_transpor
     from types import SimpleNamespace
 
     from app import worker
-    from VyralX.app.models import Asset, PublishJob, RenderJob, Source
-    from VyralX.app.services import youtube as youtube_service
-    from VyralX.app.worker import process_publish_job
+    from app.models import Asset, PublishJob, RenderJob, Source
+    from app.services import youtube as youtube_service
+    from app.worker import process_publish_job
 
     video = tmp_path / "reviewed-render.mp4"
     video.write_bytes(b"resumable-upload-fixture")
@@ -1356,9 +1356,9 @@ def test_worker_blocks_queued_publish_if_source_was_used_before_upload(tmp_path,
 
     import pytest
     from app import worker
-    from VyralX.app.database import SessionLocal
-    from VyralX.app.models import Asset, PublishJob, RenderJob, Source
-    from VyralX.app.worker import process_publish_job
+    from app.database import SessionLocal
+    from app.models import Asset, PublishJob, RenderJob, Source
+    from app.worker import process_publish_job
 
     suffix = uuid4().hex[:10]
     source_url = f"https://licensed.example/video/{suffix}"

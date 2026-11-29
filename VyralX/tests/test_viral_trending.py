@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from VyralX.app.config import Settings
-from VyralX.app.services import viral_trending
+from app.config import Settings
+from app.services import viral_trending
 
 
 def _item(video_id, *, views=1_000_000, duration="PT40S", published="2026-11-01T00:00:00Z"):

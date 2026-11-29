@@ -7,10 +7,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.services.code_generation import extract_code
-from app.utils.logger import logger
+from Inference.app.services.code_generation import extract_code
+from Inference.app.utils.logger import logger
 
-from app.providers.unified_manager import (
+from Inference.app.providers.unified_manager import (
     UnifiedExecutionRequest,
     unified_provider_manager,
 )
@@ -51,7 +51,7 @@ def attempt_sequence() -> list[tuple[str, str]]:
     to DEFAULT_ATTEMPT_SEQUENCE when the registry is unpopulated.
     """
     try:
-        from app.agents.registry import agent_registry
+        from Inference.app.agents.registry import agent_registry
 
         agent = agent_registry.get_agent("test_generator")
         if agent is not None:

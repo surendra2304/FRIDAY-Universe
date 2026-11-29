@@ -8,7 +8,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.pool import QueuePool
 
-from VyralX.app.database import (
+from app.database import (
     PROVISIONED_TABLES,
     _mask_url_password,
     get_db,
@@ -56,8 +56,8 @@ def test_make_engine_sqlite_configuration():
 
 
 def test_verify_database_connection_with_sqlite_test_engine(tmp_path):
-    import VyralX.app.models  # noqa: F401
-    from VyralX.app.database import Base
+    import app.models  # noqa: F401
+    from app.database import Base
     db_file = tmp_path / "test_conn.db"
     test_engine = create_engine(f"sqlite:///{db_file}")
     Base.metadata.create_all(bind=test_engine)

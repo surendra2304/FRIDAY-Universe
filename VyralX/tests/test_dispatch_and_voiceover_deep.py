@@ -9,10 +9,10 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from VyralX.app.database import SessionLocal
-from VyralX.app.models import Asset, ContentPack, PublishJob, RenderJob, Source, VideoProject
-from VyralX.app.services.task_dispatch import dispatch_agent_task
-from VyralX.app.services.voiceover import synthesize_voiceover
+from app.database import SessionLocal
+from app.models import Asset, ContentPack, PublishJob, RenderJob, Source, VideoProject
+from app.services.task_dispatch import dispatch_agent_task
+from app.services.voiceover import synthesize_voiceover
 
 
 def test_voiceover_validation_and_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

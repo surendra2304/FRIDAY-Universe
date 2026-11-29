@@ -9,13 +9,13 @@ import httpx
 import pytest
 from fastapi import HTTPException
 
-from VyralX.app.database import engine
-from VyralX.app.init_db import init_database
-from VyralX.app.security import require_api_key
-from VyralX.app.services.discovery import discover_youtube_videos
-from VyralX.app.services.pexels import import_video_file, search_videos
-from VyralX.app.services.thumbnail import extract_thumbnail
-from VyralX.app.services.youtube_analytics import fetch_video_metrics
+from app.database import engine
+from app.init_db import init_database
+from app.security import require_api_key
+from app.services.discovery import discover_youtube_videos
+from app.services.pexels import import_video_file, search_videos
+from app.services.thumbnail import extract_thumbnail
+from app.services.youtube_analytics import fetch_video_metrics
 
 
 def test_init_database():

@@ -10,10 +10,10 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from VyralX.app.database import SessionLocal
-from VyralX.app.main import app
-from VyralX.app.models import AgentTask, PublishJob, RenderJob, VideoProject
-from VyralX.app.worker import recover_interrupted_jobs, run_once
+from app.database import SessionLocal
+from app.main import app
+from app.models import AgentTask, PublishJob, RenderJob, VideoProject
+from app.worker import recover_interrupted_jobs, run_once
 
 client = TestClient(app)
 
@@ -143,7 +143,7 @@ def test_recover_interrupted_jobs_all_queues():
 
 
 def test_agent_task_deadline_and_retry(monkeypatch: pytest.MonkeyPatch):
-    from VyralX.app.worker import process_agent_task
+    from app.worker import process_agent_task
 
     # 1. Expired deadline
     with SessionLocal() as db:

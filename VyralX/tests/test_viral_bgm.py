@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from VyralX.app.config import Settings
-from VyralX.app.services import viral_bgm
+from app.config import Settings
+from app.services import viral_bgm
 
 
 def _settings(tmp_path: Path, **overrides) -> Settings:
@@ -98,7 +98,7 @@ def test_phonk_preferred_for_high_energy_categories(tmp_path):
 
 
 def test_prepare_music_bed_labels_phonk_and_falls_back(tmp_path, monkeypatch):
-    from VyralX.app.services import viral_remix
+    from app.services import viral_remix
 
     settings = _settings(tmp_path)
     _stock(

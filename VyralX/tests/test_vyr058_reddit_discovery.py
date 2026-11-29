@@ -30,12 +30,12 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from VyralX.app.config import Settings
-from VyralX.app.database import Base
-from VyralX.app.models import PublishJob
-from VyralX.app.services import reddit_discovery as rd
-from VyralX.app.services import viral_loop
-from VyralX.app.services.viral_discovery import Candidate
+from app.config import Settings
+from app.database import Base
+from app.models import PublishJob
+from app.services import reddit_discovery as rd
+from app.services import viral_loop
+from app.services.viral_discovery import Candidate
 
 
 # --------------------------------------------------------------------------- #
@@ -133,7 +133,7 @@ def test_select_video_posts_filters_and_ranks():
         _post("good1", url="https://youtu.be/BBBBBBBBBBB", score=50,
               num_comments=99),
     ]
-    from VyralX.app.services.reddit_trends import parse_listing
+    from app.services.reddit_trends import parse_listing
 
     parsed = parse_listing(_listing(*posts))
     selected, skipped = rd.select_video_posts(parsed, min_score=5)
@@ -148,7 +148,7 @@ def test_select_video_posts_filters_and_ranks():
 
 
 def test_select_video_posts_nsfw_opt_in():
-    from VyralX.app.services.reddit_trends import parse_listing
+    from app.services.reddit_trends import parse_listing
 
     parsed = parse_listing(_listing(_post("n1", over_18=True)))
     selected, _ = rd.select_video_posts(parsed)

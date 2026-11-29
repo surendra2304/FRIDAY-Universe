@@ -17,15 +17,27 @@ This conftest runs before any test module loads. It pins the bare ``app``
 name to VyralX's tree (VyralX owns the only regular ``app/config.py``,
 ``app/database.py``, ``app/models.py`` and ``app/worker.py`` repo-wide) by
 importing ``app`` eagerly, and puts the repo root on ``sys.path`` so the
-agent-qualified re-imports (``from VyralX.app.config import ...``) used by
-the REL-161 files resolve. Later ``sys.path`` insertions by pytest (test
-basedirs) cannot change an already-imported regular package.
+agent-qualified re-imports (``from Stratex.app.agents import ...``) used by
+the non-VyralX REL-161 files resolve. Later ``sys.path`` insertions by
+pytest (test basedirs) cannot change an already-imported regular package.
+
+VyralX test files deliberately keep their bare ``app.*`` imports: the
+freeze resolves them to VyralX's own tree. Qualifying them (route (a) v1)
+made the same module execute twice in one process -- once as ``app.models``
+(via the bare imports inside ``VyralX/app/*.py``) and once as
+``VyralX.app.models`` -- which breaks SQLAlchemy table registration
+(``Table 'sources' is already defined``). The S2 after-retry run proved
+it: v1 fixed 92 files but left 30 VyralX files failing on exactly that
+duplicate-table error. Only files whose targets do NOT exist under
+VyralX's tree carry qualified re-imports (Stratex x3, IntelX x1,
+Inference x1); their targets have zero internal bare-``app`` imports, so
+they execute once.
 
 Scope: collection-time import resolution only. No service code, no service
 config and no runtime behaviour is touched. Test files that import bare
 ``app.*`` for another agent's modules still fail loudly instead of binding
 to VyralX's modules: those need their own agent-qualified re-import (the
-Stratex/IntelX files in this leg already carry one).
+Stratex/IntelX/Inference files in this leg already carry one).
 """
 
 import os

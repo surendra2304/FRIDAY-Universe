@@ -10,9 +10,9 @@ from fastapi.testclient import TestClient
 
 from sqlalchemy import select
 
-from VyralX.app.database import SessionLocal
-from VyralX.app.main import app
-from VyralX.app.models import Asset, ContentPack, PublishJob, RenderJob, Source, VideoProject
+from app.database import SessionLocal
+from app.main import app
+from app.models import Asset, ContentPack, PublishJob, RenderJob, Source, VideoProject
 
 client = TestClient(app)
 
@@ -358,7 +358,7 @@ def test_api_content_and_render_and_publish_flow(tmp_path: Path, monkeypatch: py
 
 
 def test_api_reconcile_and_thumbnails_and_analytics(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    from VyralX.app.models import VideoMetric
+    from app.models import VideoMetric
 
     dummy_render_file = tmp_path / "thumb_render.mp4"
     dummy_render_file.write_bytes(b"VID" * 100)

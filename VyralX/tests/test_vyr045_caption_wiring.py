@@ -20,11 +20,11 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
-from VyralX.app.models import PublishJob
-from VyralX.app.services import scene_analysis
-from VyralX.app.services import viral_framing
-from VyralX.app.services import viral_quality as vq
-from VyralX.app.services import viral_remix as vr
+from app.models import PublishJob
+from app.services import scene_analysis
+from app.services import viral_framing
+from app.services import viral_quality as vq
+from app.services import viral_remix as vr
 
 
 # --------------------------------------------------------------------------- #

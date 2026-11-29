@@ -8,9 +8,9 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from VyralX.app.database import SessionLocal
-from VyralX.app.main import app
-from VyralX.app.models import Asset, ContentPack, Source
+from app.database import SessionLocal
+from app.main import app
+from app.models import Asset, ContentPack, Source
 
 client = TestClient(app)
 

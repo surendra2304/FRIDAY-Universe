@@ -16,11 +16,11 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from VyralX.app.config import Settings
-from VyralX.app.database import Base
-from VyralX.app.models import PublishJob
-from VyralX.app.services import viral_loop
-from VyralX.app.services.viral_discovery import Candidate
+from app.config import Settings
+from app.database import Base
+from app.models import PublishJob
+from app.services import viral_loop
+from app.services.viral_discovery import Candidate
 
 
 @pytest.fixture()
@@ -190,7 +190,7 @@ def test_cycle_routes_by_audio_rule_and_holds_everything(tmp_path, db, monkeypat
 
 def test_cycle_excludes_already_used_sources(tmp_path, db, monkeypatch):
     settings = _settings(tmp_path)
-    from VyralX.app.models import Source
+    from app.models import Source
 
     db.add(Source(
         title="old", source_url="https://www.youtube.com/watch?v=voiced1",

@@ -18,9 +18,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from VyralX.app.config import Settings
-from VyralX.app.services import real_media_routes
-from VyralX.app.services.real_hyperframes import (
+from app.config import Settings
+from app.services import real_media_routes
+from app.services.real_hyperframes import (
     HyperframesManager,
     VideoScript,
     render_film,

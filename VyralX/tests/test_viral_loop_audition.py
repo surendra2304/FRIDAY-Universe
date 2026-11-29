@@ -17,12 +17,12 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from VyralX.app.config import Settings
-from VyralX.app.database import Base
-from VyralX.app.models import PublishJob
-from VyralX.app.services import viral_loop
-from VyralX.app.services.source_analysis import SpeechReport
-from VyralX.app.services.viral_discovery import Candidate
+from app.config import Settings
+from app.database import Base
+from app.models import PublishJob
+from app.services import viral_loop
+from app.services.source_analysis import SpeechReport
+from app.services.viral_discovery import Candidate
 
 _CUE = {"start": 0.0, "end": 2.0, "text": "hello world", "speech": True}
 

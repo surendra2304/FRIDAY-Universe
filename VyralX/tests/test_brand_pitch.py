@@ -17,10 +17,10 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from VyralX.app.database import Base
-from VyralX.app.models import BrandPitchDraft, VideoMetric
-from VyralX.app.services import brand_pitch
-from VyralX.app.services.brand_pitch import (
+from app.database import Base
+from app.models import BrandPitchDraft, VideoMetric
+from app.services import brand_pitch
+from app.services.brand_pitch import (
     BLANK,
     CONTACT_PLACEHOLDER,
     PITCH_TEMPLATE,

@@ -7,10 +7,10 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, inspect, text
 
-from VyralX.app.database import SessionLocal
-from VyralX.app.main import app
-from VyralX.app.migrations import _oracle_declaration, run_additive_migrations
-from VyralX.app.models import VideoProject
+from app.database import SessionLocal
+from app.main import app
+from app.migrations import _oracle_declaration, run_additive_migrations
+from app.models import VideoProject
 
 
 def test_review_flag_persists_across_session_and_cannot_change_on_replay():
