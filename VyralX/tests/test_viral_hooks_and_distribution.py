@@ -5,18 +5,18 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import get_settings
-from app.database import get_db
-from app.main import app
-from app.models import RenderJob, VideoProject
-from app.services.distribution import (
+from VyralX.app.config import get_settings
+from VyralX.app.database import get_db
+from VyralX.app.main import app
+from VyralX.app.models import RenderJob, VideoProject
+from VyralX.app.services.distribution import (
     format_instagram_reels_metadata,
     format_tiktok_metadata,
     format_youtube_metadata,
     generate_distribution_package,
 )
-from app.services.hooks import generate_viral_hooks, score_hook_virality, select_optimal_hook
-from app.services.visual_motion import assign_scene_motions, build_motion_filter
+from VyralX.app.services.hooks import generate_viral_hooks, score_hook_virality, select_optimal_hook
+from VyralX.app.services.visual_motion import assign_scene_motions, build_motion_filter
 
 
 # --- Hooks Unit Tests ---

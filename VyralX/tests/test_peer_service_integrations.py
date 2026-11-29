@@ -8,13 +8,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.database import SessionLocal
-from app.models import Asset, ContentPack, PublishJob, RenderJob, Source
-from app.services.content import generate_content_pack
-from app.services.rights import source_is_publishable
-from app.services.sentinel import verify_render_publish_policy
-from app.services.task_dispatch import dispatch_agent_task
-from app.worker import process_publish_job
+from VyralX.app.database import SessionLocal
+from VyralX.app.models import Asset, ContentPack, PublishJob, RenderJob, Source
+from VyralX.app.services.content import generate_content_pack
+from VyralX.app.services.rights import source_is_publishable
+from VyralX.app.services.sentinel import verify_render_publish_policy
+from VyralX.app.services.task_dispatch import dispatch_agent_task
+from VyralX.app.worker import process_publish_job
 
 
 def _make_dummy_media(tmp_path: Path, filename: str = "render.mp4", size: int = 1024) -> Path:

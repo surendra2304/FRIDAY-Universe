@@ -8,7 +8,7 @@ from pathlib import Path
 # Add VyralX to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from app.agents.real_money_printer import (
+from VyralX.app.agents.real_money_printer import (
     MoneyPrinterScriptGenerator,
     MoneyPrinterVideoAssembler,
     VideoSegment,
@@ -139,7 +139,7 @@ def test_video_assembler():
 
 def test_pipeline():
     """Test MoneyPrinterPipeline."""
-    from app.agents.real_money_printer import MoneyPrinterPipeline
+    from VyralX.app.agents.real_money_printer import MoneyPrinterPipeline
 
     config = MoneyPrinterPipeline.PipelineConfig(
         topic="Stock Market Investing",
@@ -182,7 +182,7 @@ def test_pipeline():
 
 def test_pipeline_auto_keywords():
     """Test pipeline auto-generates keywords when none provided."""
-    from app.agents.real_money_printer import MoneyPrinterPipeline
+    from VyralX.app.agents.real_money_printer import MoneyPrinterPipeline
 
     config = MoneyPrinterPipeline.PipelineConfig(
         topic="Cryptocurrency",
@@ -200,7 +200,7 @@ def test_pipeline_auto_keywords():
 
 def test_pipeline_chinese():
     """Test pipeline with Chinese language."""
-    from app.agents.real_money_printer import MoneyPrinterPipeline
+    from VyralX.app.agents.real_money_printer import MoneyPrinterPipeline
 
     config = MoneyPrinterPipeline.PipelineConfig(
         topic="加密货币交易",

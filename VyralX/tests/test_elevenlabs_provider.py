@@ -6,8 +6,8 @@ from unittest.mock import MagicMock
 import httpx
 import pytest
 
-from app.config import Settings
-from app.services.voiceover import synthesize_voiceover
+from VyralX.app.config import Settings
+from VyralX.app.services.voiceover import synthesize_voiceover
 
 
 def test_elevenlabs_config_validation():

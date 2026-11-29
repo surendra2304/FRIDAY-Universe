@@ -8,9 +8,9 @@ from uuid import uuid4
 
 import pytest
 
-from app.database import SessionLocal
-from app.models import Asset, ContentPack, PublishJob, RenderJob, Source, VideoProject
-from app.services import project_pipeline
+from VyralX.app.database import SessionLocal
+from VyralX.app.models import Asset, ContentPack, PublishJob, RenderJob, Source, VideoProject
+from VyralX.app.services import project_pipeline
 
 
 @pytest.mark.parametrize("review_required", [True, False])

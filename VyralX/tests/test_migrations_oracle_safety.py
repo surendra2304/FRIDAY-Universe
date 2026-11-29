@@ -18,7 +18,7 @@ import re
 
 from sqlalchemy import create_engine, inspect, text
 
-from app.migrations import ADDITIVE_COLUMNS, _oracle_declaration, run_additive_migrations
+from VyralX.app.migrations import ADDITIVE_COLUMNS, _oracle_declaration, run_additive_migrations
 
 
 def test_882_columns_translate_to_nullable_on_oracle():

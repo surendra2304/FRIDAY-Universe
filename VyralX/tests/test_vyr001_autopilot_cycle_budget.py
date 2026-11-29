@@ -27,9 +27,9 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.config import Settings
-from app.database import Base
-from app.services.viral_discovery import Candidate
+from VyralX.app.config import Settings
+from VyralX.app.database import Base
+from VyralX.app.services.viral_discovery import Candidate
 from scripts import run_viral_autopilot as autopilot
 
 
@@ -145,7 +145,7 @@ def test_no_deadline_preserves_unbounded_behaviour(tmp_path, db, monkeypatch):
 
 
 def test_drain_capped_by_remaining_budget(tmp_path, db, monkeypatch):
-    import app.worker as worker
+    import VyralX.app.worker as worker
 
     clock = {"now": 0.0}
     monkeypatch.setattr(time, "monotonic", lambda: clock["now"])

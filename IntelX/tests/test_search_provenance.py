@@ -11,7 +11,7 @@ import os
 
 import pytest
 
-from app.agents.real_intelx_osint import IntelXSearchEngine, IntelXSearchQuery
+from IntelX.app.agents.real_intelx_osint import IntelXSearchEngine, IntelXSearchQuery
 
 
 @pytest.fixture

@@ -9,7 +9,7 @@ back 0.0 on any input. The fix indexes the signal list.
 """
 import pytest
 
-from app.agents.real_lumibot import LumibotBacktest, LumibotManager
+from Stratex.app.agents.real_lumibot import LumibotBacktest, LumibotManager
 
 
 def _rising(n=60):

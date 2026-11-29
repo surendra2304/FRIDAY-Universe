@@ -9,15 +9,15 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import get_settings
-from app.database import SessionLocal
-from app.main import app
-from app.models import PublishJob, VideoMetric
-from app.services import youtube as yt
-from app.services.source_analysis import SpeechReport
-from app.services.viral_remix import build_metadata
-from app.worker import _apply_job_thumbnail
-import app.worker as worker
+from VyralX.app.config import get_settings
+from VyralX.app.database import SessionLocal
+from VyralX.app.main import app
+from VyralX.app.models import PublishJob, VideoMetric
+from VyralX.app.services import youtube as yt
+from VyralX.app.services.source_analysis import SpeechReport
+from VyralX.app.services.viral_remix import build_metadata
+from VyralX.app.worker import _apply_job_thumbnail
+import VyralX.app.worker as worker
 
 
 def _candidate(**overrides):

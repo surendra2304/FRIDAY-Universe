@@ -10,10 +10,10 @@ from unittest.mock import MagicMock
 import pytest
 from requests.exceptions import RequestException
 
-from app.database import SessionLocal
-from app.models import Asset, PublishJob, RenderJob, Source
-from app.services import youtube as yt
-from app.worker import process_publish_job
+from VyralX.app.database import SessionLocal
+from VyralX.app.models import Asset, PublishJob, RenderJob, Source
+from VyralX.app.services import youtube as yt
+from VyralX.app.worker import process_publish_job
 
 
 def _make_dummy_video(tmp_path: Path, filename: str = "video.mp4", size: int = 2048) -> Path:

@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.config import Settings
-from app.services import forced_alignment
+from VyralX.app.config import Settings
+from VyralX.app.services import forced_alignment
 
 
 def _settings() -> SimpleNamespace:

@@ -17,9 +17,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.config import Settings
-from app.services import real_media_routes
-from app.services.real_open_higgsfield import (
+from VyralX.app.config import Settings
+from VyralX.app.services import real_media_routes
+from VyralX.app.services.real_open_higgsfield import (
     STUDIO_UNAVAILABLE_REASON,
     GenerationRequest,
     MultiModelStudio,

@@ -15,16 +15,16 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import get_settings
-from app.database import SessionLocal
-from app.main import app
-from app.models import AgentTask, Asset, ContentPack, PublishJob, RenderJob, Source, VideoProject
-from app.services.forced_alignment import ForcedAlignmentError
-from app.services.project_pipeline import execute_project_pipeline
-from app.services.renderer import render_video_with_moviepy
-from app.services.rights import append_stock_attribution
-from app.services.task_dispatch import dispatch_agent_task
-from app.worker import process_publish_job, process_render_job
+from VyralX.app.config import get_settings
+from VyralX.app.database import SessionLocal
+from VyralX.app.main import app
+from VyralX.app.models import AgentTask, Asset, ContentPack, PublishJob, RenderJob, Source, VideoProject
+from VyralX.app.services.forced_alignment import ForcedAlignmentError
+from VyralX.app.services.project_pipeline import execute_project_pipeline
+from VyralX.app.services.renderer import render_video_with_moviepy
+from VyralX.app.services.rights import append_stock_attribution
+from VyralX.app.services.task_dispatch import dispatch_agent_task
+from VyralX.app.worker import process_publish_job, process_render_job
 
 client = TestClient(app)
 settings = get_settings()

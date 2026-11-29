@@ -5,9 +5,9 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.database import Base
-from app.models import PublishJob, VideoMetric
-from app.services.ypp_tracker import compute_ypp_progress, tracked_public_figures
+from VyralX.app.database import Base
+from VyralX.app.models import PublishJob, VideoMetric
+from VyralX.app.services.ypp_tracker import compute_ypp_progress, tracked_public_figures
 
 
 class TestComputeYppProgress(unittest.TestCase):

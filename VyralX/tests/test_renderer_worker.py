@@ -8,16 +8,16 @@ from unittest.mock import patch
 
 import pytest
 
-from app.database import SessionLocal
-from app.models import Asset, RenderJob, Source
-from app.services.renderer import (
+from VyralX.app.database import SessionLocal
+from VyralX.app.models import Asset, RenderJob, Source
+from VyralX.app.services.renderer import (
     PRESETS,
     _posix_resource_limiter,
     _verify_disk_space,
     render_video,
     render_video_with_moviepy,
 )
-from app.worker import claim_render_job, process_render_job
+from VyralX.app.worker import claim_render_job, process_render_job
 
 
 def test_presets_aspect_ratios():

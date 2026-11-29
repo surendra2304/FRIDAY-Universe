@@ -6,12 +6,12 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app.config import get_settings
-from app.database import get_db
-from app.main import app
-from app.models import PublishJob, VideoMetric
-from app.services.audio_mixer import select_bgm_track_for_tone, synthesize_ambient_pad_bgm
-from app.services.youtube_analytics import (
+from VyralX.app.config import get_settings
+from VyralX.app.database import get_db
+from VyralX.app.main import app
+from VyralX.app.models import PublishJob, VideoMetric
+from VyralX.app.services.audio_mixer import select_bgm_track_for_tone, synthesize_ambient_pad_bgm
+from VyralX.app.services.youtube_analytics import (
     calculate_engagement_rate,
     classify_performance_tier,
     extract_top_performing_topics,

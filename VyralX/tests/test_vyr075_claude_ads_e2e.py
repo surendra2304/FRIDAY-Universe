@@ -16,8 +16,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.config import Settings
-from app.services import real_media_routes
+from VyralX.app.config import Settings
+from VyralX.app.services import real_media_routes
 
 
 def _client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
@@ -110,7 +110,7 @@ def test_ads_module_makes_no_platform_calls():
     """
     import re
 
-    from app.services import real_claude_ads
+    from VyralX.app.services import real_claude_ads
 
     source = Path(real_claude_ads.__file__).read_text(encoding="utf-8")
     assert "import httpx" not in source
