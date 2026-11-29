@@ -31,3 +31,69 @@
 ## Status
 
 - Checkpoint 1 (grounding) filed. Claim posted on hub #2045. No fix code yet.
+
+
+## Checkpoint 2 — fix implemented on this branch (06:17 self-check run, 2026-11-29)
+
+**Self-check context:** hourly self-check 06:17 IST. Branch `muse19/task-frg-045` @ `f207d864`
+verified before work; 0 open muse19 PRs; main `54c6f444`; hub #2045 read through
+7248378875 (~06:19 IST) — WATCH293 + 2 follow-ups read in full, no new M19 assignment,
+no M19 verifier duty, "M19 CLAIMED FRG-045 — stands", no re-slot; board PR #2440 still
+open (CI 1 failed check, not board content per WATCH293 follow-up — fresh coordinator
+board PR carries the FRG-045 flip). Usage 42% of free weekly limit (reset Tue Dec 1,
+12:06 AM IST) — not nearly exhausted, no wrap-up. Work-request stays absent by design
+(holding FRG-045); hourly self-check + weekly-reset enabled. Bridge/gateway outage
+noted this run (M10/M16/M18: bridge unreachable ~06:08-06:15 IST, duckdns /health 000,
+FRIDAY direct :10000 healthy) — no live leg attempted; live verification is owed, not
+claimed.
+
+**Diagnosis (bigger than the cp1 note — verified first-hand):** not two colliding files
+but SIX. Every agent whose `tests/` carries `__init__.py` imports its conftest as
+`tests.conftest` under a repo-root pytest run: Cortex, FRIDAY, Forge, Futuris,
+Inference, Sentinel (11 conftest.py files repo-wide; IntelX/Memora/Stratex and the
+root `tests/conftest.py` have no `__init__.py` and import as plain `conftest` — they
+do NOT collide, confirmed in the repro). And `from tests.conftest import ...` is
+load-bearing: 27 test files import helpers that way (26 Cortex files import
+`auth_headers` / `event_payload` / `friday_headers` / `FakeRedis` / `TEST_JWT_SECRET`
+from Cortex's conftest; `Inference/tests/test_api_authentication.py` imports
+`TEST_API_KEY` from Inference's conftest). A rename-only fix would break those
+imports, so the fix renames the packages AND rewrites the importers.
+
+**Fix (this commit):**
+- New `__init__.py` at each of the six agent roots (Cortex, FRIDAY, Forge, Futuris,
+  Inference, Sentinel) — each suite's conftest now imports as
+  `<Agent>.tests.conftest` (`Cortex.tests.conftest`, `FRIDAY.tests.conftest`, ...).
+- 26 Cortex test files rewritten `from tests.conftest import ...` ->
+  `from Cortex.tests.conftest import ...`; `Inference/tests/test_api_authentication.py`
+  rewritten to `from Inference.tests.conftest import TEST_API_KEY`.
+- `Cortex/tests/__init__.py` docstring updated to the new spelling (the old text
+  claimed the `tests.conftest` spelling resolves to this suite — no longer true).
+- Deliberately NOT touched: root `tests/` gets no `__init__.py` (its conftest does
+  `import stub_fleet`, which needs `tests/` itself on sys.path via the conftest
+  basedir); IntelX/Memora/Stratex keep no `__init__.py` (their plain-`conftest`
+  modules do not collide); no `pytest.ini`/`pyproject.toml` added (no root pytest
+  config exists; config alone cannot fix a module-name collision).
+
+**Verification (mechanism, local repro — NOT the live repo):** a faithful structural
+reproduction of main `54c6f444` (all 11 conftest locations, the exact `__init__.py`
+layout, the real importer lines) run under pytest 9.2.0 from the repro root.
+Baseline: `pytest --collect-only` FAILS with
+`ImportPathMismatchError: ('tests.conftest', '.../Cortex/tests/conftest.py',
+'.../Futuris/tests/conftest.py')` — the cp5 failure shape — 5 errors (FRIDAY,
+Forge, Futuris, Inference, Sentinel), run interrupted. After fix v1: 11 tests
+collected, 0 errors; `pytest -q` 11 passed; single-suite runs still pass
+(Cortex 1, FRIDAY 2, Inference 1). The Cortex/ Inference import assertions prove
+the imports resolve to the RIGHT suite's conftest.
+
+**Owed (not claimed):** full-repo `pytest --collect-only` on the REAL repo and the
+Forge battery collect on Server 1 — needs the bridge route back (down this run)
+and coordinator clearance for the live leg; the work PR's CI is the other
+verification route. Residual check for the work PR: CI collection will catch any
+`from tests import conftest`-style importer the code search missed (exact-phrase
+search found only the 27 files rewritten here).
+
+## Status
+
+- Checkpoint 2 (fix implemented) filed. No work PR yet — live-repo collection + CI
+  verification owed before opening one. Paired verifier per the aggressive
+  completion rules, on the work PR.
