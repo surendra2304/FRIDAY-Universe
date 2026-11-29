@@ -125,6 +125,58 @@ class TestForwarding:
         assert notify_mod.main() == 0
         assert keys == ["fleet_alert:Memora:SERVICE_DOWN"] * 2
 
+    def test_watchdog_down_payload_gets_stable_endpoint_key(self, notify_mod, monkeypatch):
+        # TASK-P9-11: bridge_gateway_watchdog payloads carry
+        # endpoint/kind, not service/alert. The key must be stable per
+        # endpoint+kind even though the text embeds fresh timestamps,
+        # so the gate's per-key cooldown can dedupe a flapping bridge.
+        keys = []
+        monkeypatch.setattr(
+            notify_mod, "notify_owner",
+            lambda text, *, severity, event_key: keys.append(event_key) or "sent",
+        )
+        down_json = (
+            '{"kind": "down", "endpoint": "bridge", '
+            '"url": "https://friday-universe.duckdns.org/bridge/health", '
+            '"reason": "URLError: [Errno 111] Connection refused", '
+            '"first_failure_at": "2026-11-29T19:29:05Z", '
+            '"alerted_at": "2026-11-29T19:30:07Z", "detection_latency_s": 62.9}'
+        )
+        _set_alert(monkeypatch, "[CRITICAL] bridge DOWN: first failure 19:29:05Z", down_json)
+        assert notify_mod.main() == 0
+        _set_alert(monkeypatch, "[CRITICAL] bridge DOWN: first failure 20:01:11Z", down_json)
+        assert notify_mod.main() == 0
+        assert keys == ["fleet_alert:bridge_gateway:bridge:down"] * 2
+
+    def test_watchdog_recovery_payload_forwards_with_recovery_key(self, notify_mod, monkeypatch):
+        # The watchdog fires the command on recovery too (unlike the
+        # fleet health watcher): the owner learns the bridge is back.
+        calls = []
+        monkeypatch.setattr(
+            notify_mod, "notify_owner",
+            lambda text, *, severity, event_key: calls.append((text, severity, event_key)) or "sent",
+        )
+        recovery_json = (
+            '{"kind": "recovery", "endpoint": "gateway", '
+            '"url": "https://friday-universe.duckdns.org/health", '
+            '"down_since": "2026-11-29T19:29:05Z", '
+            '"recovered_at": "2026-11-29T19:35:38Z"}'
+        )
+        text = "[RECOVERED] gateway healthy again at 2026-11-30 01:05:38 IST"
+        _set_alert(monkeypatch, text, recovery_json)
+        assert notify_mod.main() == 0
+        assert calls == [(text, 1, "fleet_alert:bridge_gateway:gateway:recovery")]
+
+    def test_watchdog_payload_missing_kind_falls_back(self, notify_mod, monkeypatch):
+        calls = []
+        monkeypatch.setattr(
+            notify_mod, "notify_owner",
+            lambda text, *, severity, event_key: calls.append(event_key) or "sent",
+        )
+        _set_alert(monkeypatch, "[CRITICAL] bridge DOWN", '{"endpoint": "bridge"}')
+        assert notify_mod.main() == 0
+        assert calls[0].startswith("fleet_alert:text:")
+
 
 class TestExitCodes:
     @pytest.mark.parametrize("result", ["sent"])
