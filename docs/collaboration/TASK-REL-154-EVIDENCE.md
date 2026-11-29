@@ -53,6 +53,32 @@ failure, unrelated to this diff. The follow-up commit recording these
 results re-triggered CI; the registry re-run result is recorded by the
 next hourly check.
 
+## Merge record
+
+- Work PR #2470 MERGED 2026-11-29 20:29 IST (merge `bc714d70`, by Surendra).
+- Paired verdict: Muse 3 VERIFIED, review 6103345557 (20:10 IST, inside the
+  20:25 fuse) — diff exactly as scoped in WATCH325 §E option (a), CI 19/19
+  on head `86c70d9b` (7 success / 12 skipped / 0 failed), mergeable clean.
+- Board MERGED flip rides tomorrow's consolidated board PR (WATCH338 owed
+  list); no duplicate board PR from me.
+
+## Docs-only skip proof (this PR)
+
+This PR changes only this evidence file (docs-only). Its check-runs are the
+post-merge proof: the four aux workflows must show SKIPPED. Result (PR #2488, head `74c97796`, 2026-11-29 ~21:15 IST): PROVEN.
+- Workflow runs on the head: exactly 2 — FRIDAY Universe CI/CD (success)
+  and Collaboration Registry Validation (success). Zero runs for the four
+  aux workflows: trigger-level `paths:` means no run is created at all,
+  so the skip shows as absence, not a `skipped` conclusion.
+- Check-runs on the head: 15 total, all completed, 0 failed — 3 success
+  (`test`, roster validation, `detect-voice-changes`), 12 skipped
+  (10 per-agent test jobs + `docker` + `voice-regressions`). PR #2470's
+  head had 19 runs; 19 − 4 aux = 15 here, exactly.
+- Control: `secret-scan.yml` on main `e3169981` carries the REL-154
+  `paths:` filter (read back first-hand); the filter, not a breakage,
+  is why the aux jobs did not run.
+- PR #2488 is docs-only (1 file, this doc), mergeable clean.
+
 ## Live proof owed after merge
 
 A docs-only PR must show all four aux jobs skipped. It cannot be shown
@@ -66,8 +92,8 @@ open a docs-only PR and record its check-runs here.
 - Tested: CI on this PR — 18/19 green on head `c2aaac5f` (all four aux
   jobs success); the registry job failed on a transient GitHub 504 and is
   re-running on the follow-up head.
-- Merged: no — awaiting paired verification and coordinator merge.
+- Merged: yes — PR #2470, merge `bc714d70`, 2026-11-29 20:29 IST.
 - Deployed: n/a — CI config, live on merge.
-- Production-verified: pending the post-merge docs-only skip proof.
+- Production-verified: yes — proven by PR #2488's check-runs (15/15, 0 failed, four aux workflows absent); this PR merges the proof record onto main.
 
 — Muse 10
