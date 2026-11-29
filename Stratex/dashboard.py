@@ -1289,6 +1289,10 @@ def get_engine_health_data():
             # instead of claiming connectivity it never observed.
             "binance_connected": hb.get("binance_connected"),
             "websocket_connected": hb.get("websocket_connected"),
+            # TASK-P10-01: the multi-venue engine has no websocket; its
+            # market data arrives over Binance REST. Pass the transport
+            # through so the capability report can tell the two apart.
+            "market_data_transport": hb.get("market_data_transport"),
             "active_strategy": hb.get("strategy", "none"),
             "strategies": hb.get("strategies", []),
             "timeframes": hb.get("timeframes", []),
@@ -1383,7 +1387,9 @@ def _stratex_capability_report(engine_data, now_iso):
     alternate witnesses); trading_capable from engine health + executable
     strategies + evaluation freshness + panic/kill-switch state;
     market_data from the heartbeat's connectivity flags (unknown when the
-    heartbeat omits them — never defaulted True); database from a live
+    heartbeat omits them — never defaulted True); a heartbeat that reports
+    transport "rest" counts as connected when binance answered, because
+    the multi-venue engine has no websocket (TASK-P10-01); database from a live
     Oracle SELECT 1. Returns (capabilities, dependencies, derived_status,
     db_backend, db_status). No secret or raw exception text is ever placed
     in a detail: reason codes are stable uppercase strings.
@@ -1464,9 +1470,22 @@ def _stratex_capability_report(engine_data, now_iso):
 
     binance = engine_data.get("binance_connected")
     websocket = engine_data.get("websocket_connected")
+    transport = engine_data.get("market_data_transport")
     if binance is True and websocket is True:
         market_entry = _entry("ok", "binance connected, websocket connected")
-    elif binance is None or websocket is None:
+    elif (
+        binance is True
+        and websocket is not False
+        and (websocket is True or transport == "rest")
+    ):
+        # TASK-P10-01: the multi-venue engine has no websocket — its
+        # market data arrives over Binance REST. A binance flag observed
+        # True with the heartbeat's transport "rest" is a connected
+        # market-data feed; the missing websocket flag is not a failure.
+        market_entry = _entry(
+            "ok", "binance connected over REST, no websocket in use"
+        )
+    elif binance is None or (websocket is None and transport != "rest"):
         market_entry = _entry(
             "unknown",
             "heartbeat omits market-data flags",
@@ -2096,7 +2115,14 @@ def get_status():
     engine_data = get_engine_health_data()
     components["engine"] = "OK" if engine_data["healthy"] else "ERROR"
     components["binance"] = _conn_state(engine_data.get("binance_connected"))
-    components["data"] = _conn_state(engine_data.get("websocket_connected"))
+    # TASK-P10-01: the multi-venue engine has no websocket; its market
+    # data arrives over Binance REST. When the heartbeat says so, the
+    # data component follows the binance flag instead of a websocket
+    # flag that can never be observed.
+    if engine_data.get("market_data_transport") == "rest":
+        components["data"] = _conn_state(engine_data.get("binance_connected"))
+    else:
+        components["data"] = _conn_state(engine_data.get("websocket_connected"))
     components["execution"] = "OK" if engine_data["healthy"] else "ERROR"
     # The strategy component must reflect whether the engine can actually
     # generate a signal. Reporting "OK" while zero validated strategies are
