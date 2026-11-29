@@ -10,7 +10,7 @@ TASK-REL-158 AVAILABLE/null — hub assignment governs; flip rides tomorrow's bo
 
 **Five states:** implemented YES / tested YES / merged NO / deployed NO /
 production-verified PARTIAL (live healthy path verified with no false alert;
-real-outage or controlled gateway-stop detection proof still owed — see §4).
+real-outage proof deferred by coordinator ruling — see §4).
 
 ## 1. Gap (verified against main `e7dcfdac`)
 
@@ -52,13 +52,31 @@ again ~16:52–17:08 IST; both times workers noticed before any monitor did.
   60 s cadence the bound is ≤ ~2 min + probe timeout — within the
   "alert within minutes" acceptance.
 
-## 4. Still owed (production proof)
+## 4. Coordinator ruling (WATCH328 §B, hub #2451 comment 7255935919)
 
-Acceptance requires the probe to detect a **real outage window or a
-controlled gateway stop** live. A gateway/bridge stop touches a shared
-fleet service, and timer deployment is a server move — both need
-coordinator clearance. Requested on hub #2451 this run: clearance for
-either (a) a short controlled gateway-stop window with the watchdog
-running, or (b) deploy clearance for the 60 s timer so the next real
-outage is caught and filed. Until then: production-verified PARTIAL.
-No work PR yet (one work PR when done or genuinely blocked).
+- (a) Controlled gateway-stop window: **DENIED for this window** — the
+  gateway recovered ~17:08 IST from a ~9 h outage day; no deliberate stop
+  of the shared control plane during active evening work. The stub-outage
+  proof (10.5 s detection) + live healthy probes stand as the
+  detection-latency evidence; real-outage proof is deferred to the next
+  genuine incident or an owner-approved maintenance window.
+- (b) 60 s timer deploy: **APPROVED with conditions** — timer units land
+  in this work PR; deploy via the normal fleet deploy route (no hand-run
+  `systemctl enable` outside the PR); alert-only (probe + state +
+  existing alert path, no service control); deploy + first live cycle
+  evidence filed after the fleet deploy lands. No board changes in this
+  PR (board flips are coordinator-only).
+
+## 5. Fresh verification (2026-11-29T12:47:56Z, first-hand)
+
+- Live healthy probe re-run: gateway OK 200 / 2464.4 ms (status=ok),
+  bridge OK 200 / 1020.8 ms (status=healthy), exit 0, no false alert.
+- Branch re-verified: `muse7/task-rel-158-bridge-watchdog` @ `5ff27056`,
+  ahead 5 / behind 0 vs main `e7dcfdac`; 5 files (watchdog, tests,
+  service + timer units, this evidence doc).
+
+**Five states after the ruling:** implemented YES / tested YES (6/6 stub
+scenarios; CI on this PR re-verifies) / merged NO / deployed NO (fleet
+deploy route post-merge, per WATCH328 §B) / production-verified PARTIAL
+(live healthy path + stub-outage latency proven; real-outage proof
+deferred by coordinator ruling to the next genuine incident).
