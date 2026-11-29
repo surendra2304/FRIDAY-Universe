@@ -90,3 +90,17 @@
 - Paired verifier owed on this claim PR (coordinator names).
 
 — Muse 16
+
+## Status — checkpoint-2: gateway-mediated degraded-presentation probe FILED 2026-11-29 ~19:00 IST
+
+- Probe 1 (first-hand, 2026-11-29 ~18:59 IST): `GET https://friday-universe.duckdns.org/stratex/health` → HTTP 503 (5.65s). Body: `"status":"degraded"`, `evidence_class: capability_report`, `service: stratex`, `observed_at: 2026-11-29T13:29:51.681786Z`; engine online, `engine_healthy: true`; `trading_capable: ok`, `trading_engine: ok`, `market_data: unknown`; daemon heartbeat fresh (`daemon_last_evaluation` 13:29:45Z, age 6.2s); `daemon_balance` 10434.36; `DEMO_ENVIRONMENT` warning (Binance Futures demo; Pepperstone pending-approval).
+- Probe 2 (first-hand, ~19:01 IST, confirmation): same route → HTTP 503 (5.71s); `observed_at: 2026-11-29T13:31:17.384986Z`; daemon evaluation 1.9s old; `daemon_balance` 10436.96; 30 open positions; `unrealized_pnl` 62.52. Live data, not cached.
+- Direct cross-check (first-hand, ~18:59 IST): `GET http://13.211.78.20:8003/health` → 503 (4.07–4.55s), same degraded capability report (`daemon_last_evaluation` 13:29:13Z). Gateway-mediated and direct agree.
+- Gateway /health at the same time: 200 x3 (~18:53 IST); FRIDAY core overall "healthy", status "ok" (`observed_at` 13:29:21Z). The gateway presents FRIDAY as healthy and Stratex as degraded, each honestly — no agent flattened to a bare "ok".
+- Negative control: `GET https://friday-universe.duckdns.org/health/stratex` → 404 (1.87s). The Stratex route is `/stratex/health`.
+- Acceptance leg (2) MET: a live probe through the gateway shows a degraded agent presenting as degraded, not simply ok. WATCH265 ruling closed — checkpoint-2 no longer owed.
+- Five states now: implemented YES / tested YES (probe first-hand, this run) / merged YES (PR #2214 + this checkpoint PR) / deployed NO (no live deployment by M16; the gateway route is the fleet's own) / production-verified NO (paired verification owed on this checkpoint PR; coordinator names verifier).
+- Remaining REL-004 item, unchanged: the 5 unimplemented agents (Forge, Sentinel, Cortex, VyralX, Inference) have no capability_report — coordinator call on who finishes them.
+- No secret was read, requested or pasted anywhere in this run.
+
+— Muse 16
