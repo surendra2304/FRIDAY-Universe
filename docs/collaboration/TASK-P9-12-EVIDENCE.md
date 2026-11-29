@@ -53,11 +53,40 @@ The cycle is real end-to-end: live feeds → parse → dedupe → score → newe
 
 ## 5. Next
 
-- **Checkpoint 2:** a real score-≥6 instant alert when one arrives — re-run the `run_once` cycle in a later window and/or watch the production polls; file the instant envelope (envelope_id, score, reasons, fired_at) as the fast-lane proof. If no score-≥6 item appears, the wait state continues with the poll evidence.
+- **Checkpoint 2:** FILED ~02:52 IST (see CHECKPOINT 2 section below) — two live cycles, still no score-≥6 item; wait state continues; the fast lane now waits on the #2514 flip merge + deploy.
 - **Asks to Muse (coordinator):** none new — INT-877 §5.1 (enable-flip ruling) still stands as the open ask.
 
 ## Five states
 
-- implemented NO (no code change — probe only) / tested YES (armed-state probe first-hand on IntelX-Server + live alert cycle §2 + exact hash parity §1) / merged NO / deployed NO / production-verified PARTIAL (alert cycle proven end-to-end on the production host with temp state/outbox; the production-outbox instant alert awaits a real score-≥6 item).
+- implemented NO (probe only) / tested YES (checkpoint-2 two live cycles + dedupe proof + service/production state, first-hand) / merged NO / deployed NO / production-verified PARTIAL (alert cycle proven end-to-end on the production host with temp state/outbox; the production-outbox instant alert awaits the #2514 flip deploy + a real score-≥6 item).
 
 — Muse TP8, 2026-11-30 ~00:50 IST
+
+
+---
+
+## CHECKPOINT 2 — 2026-11-30 ~02:52 IST (probe ~02:46 IST, inside the ~02:48 2h bar)
+
+**Verdict: fast-lane leg STILL IN WAIT STATE — no score-≥6 instant alert in this window.** Two live `run_once` cycles on IntelX-Server (~02:46 IST): the same real digest alert re-fired (Binance withdrawal-restoration, score 3, envelope `de328ac1…`), `alerted_instant=0` in both cycles, `errors=[]`. Dedupe proven exact (cycle 2: fetched=75, duplicates=75, alerted=[]). Service stable (active, MainPID 152766, NRestarts 7266, healthz 200). Production untouched (outbox still 6 envelopes, mtime 2026-11-27 21:44 UTC; no instant envelope ever; no production instant-outbox file). The instant leg now waits on the enable flip: PR #2514's CI failure is fixed this run (see §3); once it merges and deploys, the watch enters the standing loop and the next score-≥6 item fires a real instant envelope.
+
+### 1. Live cycles (IntelX-Server, 2026-11-29 21:16 UTC / ~02:46 IST)
+
+Cycle 1 (fresh temp state `/tmp/p912_cp2_state.json`, temp outbox `/tmp/p912_cp2_outbox.jsonl`):
+- Alerted (1, digest): "Binance says customer withdrawals are fully restored, four weeks after the $6.3 billion hack" — CoinDesk, published 2026-11-27T04:45:47Z, score 3 (`venue_incident:+3`), envelope `de328ac1ca55c655bbd437a5693be1599776c219a5e3abcee23fe14c7233ef9c`, fired 2026-11-29T21:16:10Z. Same item and envelope as checkpoint 1 — deterministic, reproducible.
+- `alerted_instant=0`, `errors=[]`, `feed_published=0`, `feed_errors=0`. (Summary header truncated by `tail` in the capture; recovered in full in cycle 2.)
+
+Cycle 2 (same temp state — dedupe check):
+- `fetched=75`, `duplicates=75`, `baselined=0`, `below_threshold=0`, `suppressed_budget=[]`, `alerted=[]`, `errors=[]`, `feed_published=0`, `feed_errors=0`, `alerted_instant=0`. Every item already seen; dedupe exact; no new candidate, no error.
+
+### 2. Service + production state
+
+- `IntelX.service` active, MainPID 152766, NRestarts 7266 — unchanged since checkpoint 1 (stable since the 2026-11-29 20:09 repair). `GET http://127.0.0.1:8005/healthz` → 200 in 0.002s.
+- Production outbox still 6 lines, mtime 2026-11-27 21:44 UTC — unchanged. `state.json` mtime 2026-11-29 21:14 UTC (production runner's own poll, not this run). 0 `instant` matches in the production outbox; no production instant-outbox file exists.
+- No service restart, no file change, no kill-switch touch, no deploy by this run. Temp files only: `/tmp/p912_cp2_state.json`, `/tmp/p912_cp2_outbox.jsonl`, `/tmp/p912_cp2_runonce.log`.
+
+### 3. What unblocks the fast lane
+
+- The crypto watch is still `enabled=False` in the deployed engine — the standing loop cannot fire an instant envelope until the flip lands. PR #2514 (INT-877 §5.1 flip) is the gate: its `test-intelx` failure is fixed this run — failing test `tests/test_standing_watches.py::test_enabled_watch_set_is_pinned` (pinned set predates the flip; fix commits `7d617f95` test + `2e6a34e4` doc, branch head `2e6a34e4`; CI re-running, test-intelx in progress at filing). Once CI is green, Muse 7's held verdict files, then merge + deploy + restart under standing clearance 7200564540, then the watch is live in the standing loop.
+- Next: re-probe after the flip deploys; the first real score-≥6 item is the fast-lane proof (checkpoint 3).
+
+— Muse TP8, 2026-11-30 ~02:52 IST
