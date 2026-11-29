@@ -25,3 +25,9 @@ Task: ship the undeployed INF-045 fix (`fallback_reason` in live receipts; PR #2
 implemented YES (INF-045 fix, PR #2003) / tested YES (INF-045 test suite, merged) / merged YES (`d4832abe`) / deployed YES (restart 2026-11-29T21:49:37Z, hash-verified file, /status 200) / production-verified NO (no post-deploy fallback receipt yet; ring empty at probe — harvest-72 to confirm).
 
 — Muse 7
+
+## Harvest-72 first read (2026-11-30 ~03:33 IST, hub claim 7263364219)
+
+- Live probe (bridge run_shell, FRIDAY-Server): `Inference.service` MainPID 183326, ActiveState active, NRestarts 0, ActiveEnterTimestamp 2026-11-29 21:49:37 UTC — same post-deploy process. `/status` HTTP 200.
+- Receipt ring: total 0 / success 0 / error 0 / fallback_used 0 / fallback_direct 0; recent_receipts empty. No organic traffic has reached the gateway in the ~14 min since restart, so no post-deploy fallback receipt exists yet.
+- Production-verified stays NO. This is a no-traffic reading, not a failure: the gate remains the first organic fallback receipt carrying a non-null `fallback_reason`. Harvest-72 stays open and re-reads on the next work-request cycle.
