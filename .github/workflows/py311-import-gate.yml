@@ -12,6 +12,13 @@ name: Python 3.11+ Import Gate
 on:
   pull_request:
     branches: [main]
+    # TASK-REL-154 (WATCH325 §E option (a)): run on PRs only when a
+    # non-docs file changes; docs-only PRs skip this workflow.
+    # Pushes to main stay unfiltered as the safety net.
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!**.md'
   push:
     branches: [main]
 

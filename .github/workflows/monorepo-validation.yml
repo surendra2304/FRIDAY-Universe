@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # TASK-REL-154 (WATCH325 §E option (a)): run on PRs only when a
+    # non-docs file changes; docs-only PRs skip this workflow.
+    # Pushes to main stay unfiltered as the safety net.
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!**.md'
   workflow_dispatch:
 
 permissions:
