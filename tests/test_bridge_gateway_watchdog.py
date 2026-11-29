@@ -94,6 +94,35 @@ def test_threshold_then_alert_then_recovery(stub):
     assert state["alerts"][-1]["kind"] == "recovery"
 
 
+def test_alert_command_fires_on_down_and_recovery(stub, tmp_path):
+    # TASK-P9-11: the wired FLEET_ALERT_COMMAND (fleet_alert_notify.py)
+    # must be invoked once on the down alert AND once on recovery,
+    # with FLEET_ALERT_TEXT / FLEET_ALERT_JSON carrying the watchdog
+    # payload shape (endpoint/kind) the forwarder keys on.
+    sink = tmp_path / "alerts.log"
+    cmd = (
+        f'printf "%s\\n%s\\n" "$FLEET_ALERT_TEXT" "$FLEET_ALERT_JSON" >> {sink}'
+    )
+    state = {"endpoints": {}, "alerts": []}
+    eps = [("stub", stub)]
+    assert wd.run_cycle(eps, state, 2, cmd) == 0
+    assert not sink.exists()  # healthy: command never invoked
+    _Handler.mode = "error500"
+    assert wd.run_cycle(eps, state, 2, cmd) == 2
+    assert not sink.exists()  # below threshold: still silent
+    assert wd.run_cycle(eps, state, 2, cmd) == 1
+    lines = sink.read_text(encoding="utf-8").splitlines()
+    assert lines[0].startswith("[CRITICAL] stub DOWN")
+    payload = json.loads(lines[1])
+    assert payload["kind"] == "down" and payload["endpoint"] == "stub"
+    _Handler.mode = "ok"
+    assert wd.run_cycle(eps, state, 2, cmd) == 0
+    lines = sink.read_text(encoding="utf-8").splitlines()
+    assert lines[2].startswith("[RECOVERED] stub healthy again")
+    payload = json.loads(lines[3])
+    assert payload["kind"] == "recovery" and payload["endpoint"] == "stub"
+
+
 def test_transient_blip_never_alerts(stub):
     state = {"endpoints": {}, "alerts": []}
     eps = [("stub", stub)]
