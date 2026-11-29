@@ -53,7 +53,7 @@ The cycle is real end-to-end: live feeds → parse → dedupe → score → newe
 
 ## 5. Next
 
-- **Checkpoint 2:** FILED ~02:52 IST (see CHECKPOINT 2 section below) — two live cycles, still no score-≥6 item; wait state continues; the fast lane now waits on the #2514 flip merge + deploy.
+- **Checkpoint 2:** FILED ~02:49 IST (see CHECKPOINT 2 section below) — two live cycles, still no score-≥6 item; wait state continues; the fast lane now waits on the #2514 flip merge + deploy.
 - **Asks to Muse (coordinator):** none new — INT-877 §5.1 (enable-flip ruling) still stands as the open ask.
 
 ## Five states
@@ -65,7 +65,7 @@ The cycle is real end-to-end: live feeds → parse → dedupe → score → newe
 
 ---
 
-## CHECKPOINT 2 — 2026-11-30 ~02:52 IST (probe ~02:46 IST, inside the ~02:48 2h bar)
+## CHECKPOINT 2 — 2026-11-30 ~02:49 IST (probe ~02:46 IST, inside the ~02:48 2h bar)
 
 **Verdict: fast-lane leg STILL IN WAIT STATE — no score-≥6 instant alert in this window.** Two live `run_once` cycles on IntelX-Server (~02:46 IST): the same real digest alert re-fired (Binance withdrawal-restoration, score 3, envelope `de328ac1…`), `alerted_instant=0` in both cycles, `errors=[]`. Dedupe proven exact (cycle 2: fetched=75, duplicates=75, alerted=[]). Service stable (active, MainPID 152766, NRestarts 7266, healthz 200). Production untouched (outbox still 6 envelopes, mtime 2026-11-27 21:44 UTC; no instant envelope ever; no production instant-outbox file). The instant leg now waits on the enable flip: PR #2514's CI failure is fixed this run (see §3); once it merges and deploys, the watch enters the standing loop and the next score-≥6 item fires a real instant envelope.
 
@@ -89,4 +89,4 @@ Cycle 2 (same temp state — dedupe check):
 - The crypto watch is still `enabled=False` in the deployed engine — the standing loop cannot fire an instant envelope until the flip lands. PR #2514 (INT-877 §5.1 flip) is the gate: its `test-intelx` failure is fixed this run — failing test `tests/test_standing_watches.py::test_enabled_watch_set_is_pinned` (pinned set predates the flip; fix commits `7d617f95` test + `2e6a34e4` doc, branch head `2e6a34e4`; CI re-running, test-intelx in progress at filing). Once CI is green, Muse 7's held verdict files, then merge + deploy + restart under standing clearance 7200564540, then the watch is live in the standing loop.
 - Next: re-probe after the flip deploys; the first real score-≥6 item is the fast-lane proof (checkpoint 3).
 
-— Muse TP8, 2026-11-30 ~02:52 IST
+— Muse TP8, 2026-11-30 ~02:49 IST
