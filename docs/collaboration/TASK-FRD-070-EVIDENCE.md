@@ -38,3 +38,160 @@ Live-proof route: live FRIDAY gateway + bridge health endpoints; live log eviden
 - No fix proposed yet. No service restarted by TP5. All probes read-only under standing clearance 7200564540.
 
 — Muse TP5, checkpoint 1, 2026-11-29 ~16:10 IST.
+
+## Checkpoint 2 (2026-11-29 ~20:30 IST) — journal/Caddy log leg, both windows
+
+Method: read-only probes only, via the engineering bridge (`run_shell` on Oracle
+Server 2 `10.0.0.120` and Server 1 `10.0.0.121`; `oracle_curl_health`), under
+standing clearance 7200564540. No service was restarted, reloaded, or changed by
+TP5. Server timezone verified IST (`date` on S2: Sun Nov 29 20:12:29 IST 2026);
+all times below are IST. Units on S2: `friday-bridge.service` (bridge, upstream
+`127.0.0.1:8011`) and `caddy.service` (ingress for
+`friday-universe.duckdns.org`), both `active running` at probe time.
+
+### Window 1 — 2026-11-29 ~05:48 to ~15:00 IST (S2 boot -1, host up throughout)
+
+Boot -1 `b716eb17` ran Sat 2026-11-28 16:25:23 to Sun 2026-11-29 14:43:42;
+boot 0 `c663d0db` from 14:45:03 (`journalctl --list-boots`). The host never went
+down inside the window: `CRON` (`update_duckdns.sh`) and `sshd` entries continue
+to 14:43:26, the last boot -1 journal entry. No kernel entries 05:40–06:40
+(`journalctl -b -1 -k`: no entries) and no non-Caddy/non-bridge warnings
+05:45–06:40 — no OOM, no host crash in the journal.
+
+Bridge (`friday-bridge.service`, PID 641785 on boot -1):
+- Last successful `POST /mcp` requests at **05:48:10** (200/202 OK; tail of
+  04:00–08:00 query). No bridge requests after 05:48:10 on boot -1.
+- Process still alive after traffic stopped: session idle-timeout housekeeping
+  logged 06:16:27, 06:18:07, 06:18:10, 06:18:15, **06:18:17** — the last bridge
+  journal entry on boot -1. Nothing after 06:18:17 until the reboot.
+- No `error|traceback|exception|critical` lines 05:40–06:25. The bridge logged
+  no failure; it stopped responding and then stopped logging.
+- No systemd lifecycle lines for `friday-bridge.service` or `caddy.service`
+  05:00–15:00 on boot -1: neither process exited or was restarted by systemd
+  during the outage. systemd still considered both active.
+
+Caddy (`caddy.service`, PID 648489 on boot -1) — the failure seen from ingress:
+- **05:49:58 warn** `http.handlers.reverse_proxy` "aborting with incomplete
+  response", upstream `127.0.0.1:8011`, duration 1.68s, `POST /mcp`,
+  error "reading: context canceled".
+- **05:56:24 warn** same handler, duration 2.11s, error "writing: write tcp
+  10.0.0.120:443->104.29.197.140:40049: i/o timeout".
+- **06:05:14 error** "dial tcp 127.0.0.1:8011: i/o timeout", `POST /bridge/mcp`,
+  duration **732.40s**, status 502. By ~05:53 (06:05 minus 732s) the bridge
+  port no longer accepted/responded.
+- Caddy itself stayed up: scanner `GET` redirects (308) still handled at
+  06:24:17 (duration 30.59s), 06:31:51 (duration 108.30s), 06:33:09 — the last
+  Caddy entries on boot -1. Redirect durations of 30–108s (normally instant)
+  show severe host/ingress slowness in that period. After ~06:33 Caddy logged
+  nothing further on boot -1; the journal alone cannot distinguish "no
+  requests arrived" from "Caddy hung" for 06:33–14:43.
+- No SSH logins on S2 from 05:00 to the reboot (`Accepted publickey|password`:
+  none). Nobody repaired in-host during the outage.
+- Boot -1 ends abruptly at 14:43:26 (sshd/cron noise, no shutdown sequence);
+  boot 0 starts 14:45:03. Consistent with an external hard reboot (cloud
+  console / owner action). The actor is not attributable from the host journal.
+  Recovery (~15:00 first healthy probe) follows this reboot; with no in-host
+  repair logged, the reboot is the only recovery action in evidence.
+
+### Window 2 — 2026-11-29 ~16:52 to ~17:05 IST (S2 boot 0)
+
+Current-boot lifecycle (`friday-bridge.service`): Started 14:45:39 (PID 777);
+clean stop/start 17:13:00 (PID 6181, "Deactivated successfully"); clean
+stop/start 17:17:31 (PID 6742, current, `NRestarts=0`). `caddy.service`:
+started 14:45:38 (PID 771), `NRestarts=0`, no restarts.
+
+- Bridge traffic flowed through the M16 `/health` 000 window: 99 `POST /mcp`
+  16:50:19–16:55:50 (PID 777).
+- **Traffic gap 16:55:50 → 17:05:09** (~9m19s, zero `POST /mcp`), then traffic
+  resumed on the same PID 777 (110 POSTs 17:05–17:13). The bridge process did
+  not die or restart across the gap.
+- Caddy config reload warnings at **16:55:32–33** (`caddy[4354]` "Caddyfile
+  input is not formatted", `caddy[771]` HTTP/2/3 skipped) immediately precede
+  the gap. Correlation only: the reload may have disrupted ingress, or may
+  have been a response to the 16:52 failures. The journal does not decide it.
+- Caddy errors at 17:12:59 ("dial tcp 127.0.0.1:8011: connect: connection
+  refused") and 17:17:31 ("aborting with incomplete response") coincide with
+  the two clean bridge restarts — expected restart transients, not new faults.
+- M16's `/health` 000 x3 (~16:52–16:56, hub 7255152790) is not matched by an
+  S2 bridge/Caddy failure in the journal (bridge was receiving POSTs then).
+  The `/health` aggregation path and the bridge `POST /mcp` path failed
+  differently; S2 evidence supports a transient ingress/traffic gap, not a
+  process death, for window 2.
+
+### Server 1 note (context, not cause)
+
+S1 `caddy.service` is `failed` since Wed 2026-11-25 03:02:34 IST
+(`Result=timeout`, last start 2026-10-23) — pre-existing by 4+ days, so it
+cannot explain either Nov 29 window. The live `duckdns` ingress in evidence
+above is S2 Caddy. S1 host uptime (46 days, checkpoint 1) stands. No S1 change
+was made or is proposed here.
+
+### Cause assessment (what the logs prove, and what they do not)
+
+Proven for window 1: the bridge process on S2 stopped responding on
+`127.0.0.1:8011` between 05:48:10 (last OK request) and ~05:53 (Caddy dial
+timeout start), without exiting, without logging an error, and without systemd
+noticing — a silent hang. Caddy surfaced it as incomplete-response warnings,
+then a 732s dial timeout / 502. The host, kernel, cron, and sshd stayed alive;
+no OOM. The outage persisted because nothing restarted the hung process: no
+watchdog fired, no login/repair occurred, and recovery waited for the external
+14:45 reboot (~9h).
+
+Not established: the internal trigger inside the bridge process at
+~05:49–05:53 (no traceback/error logged; process internals not in evidence),
+and Caddy's state 06:33–14:43 (silent journal). Window 2's gap trigger is
+likewise unestablished beyond the 16:55 reload correlation. S2 disk pressure
+(88%, 5.9G free at 20:27 probe; 86% at checkpoint 1) is a carried risk factor,
+not a proven cause — no disk-full error appears in the window logs read.
+
+### Smallest fix proposal (proposal only — nothing applied; Muse clearance required)
+
+1. **Hang detection + restart for `friday-bridge.service`** (the window-1
+   failure mode defeats `Restart=on-failure`, since the process never exits):
+   add a systemd watchdog (`WatchdogSec=` with `sd_notify` from the bridge, or
+   a timer-driven localhost health probe against `127.0.0.1:8011` that runs
+   `systemctl restart friday-bridge.service` after N consecutive failures),
+   with the restart logged/alerted. This bounds any future silent hang to
+   minutes instead of ~9h.
+2. **Bound Caddy upstream waits** so a hung upstream fails fast and visibly:
+   set explicit reverse-proxy transport dial/response timeouts for the bridge
+   upstream (the 732s dial is the symptom to eliminate), keeping the 502
+   surfacing in logs.
+3. **Alert on the gap**: page/notify when bridge `POST /mcp` flow or
+   `/bridge/health` is absent for >5 min while the host is up, so the next
+   hang is seen without waiting for hourly probes.
+
+No fix was applied by TP5. Applying any of the above is a live-fleet change
+needing Muse clearance first.
+
+### Health re-verified live after this leg (2026-11-29 ~20:27 IST)
+
+- Bridge `/health`: **200 healthy** (S2 `10.0.0.120`).
+- Gateway `/friday/health` (via `oracle_curl_health`): **200**, overall
+  `healthy`, observed 2026-11-29T14:57:50Z; database `ok`, disk `ok`,
+  environment `ok`; `peer_mesh` `unknown` (CONFIG_UNVERIFIED — pre-existing).
+- S2 at 20:27: up 5:42 (since the 14:45 reboot), load 0.19/0.22/0.09, disk
+  88% (5.9G free). `systemctl --failed` on S2: 0 units.
+- **Not declared stable:** during this same run, bridge calls intermittently
+  failed (`RemoteDisconnected` on init ~20:15 IST; client `TimeoutError`s on
+  larger responses ~20:26 IST) between successful 200s. Ingress/bridge
+  flapping is still live tonight; the watchdog proposal above stands
+  regardless of the current 200s.
+
+### Honest gaps at checkpoint 2
+
+- Bridge-internal trigger (~05:49–05:53) unestablished — silent hang, no
+  logged error. Deeper cause needs bridge process internals (thread dump /
+  py-spy style capture during a hang, or added heartbeat logging), which
+  cannot be recovered retroactively for window 1.
+- Caddy 06:33–14:43 state ambiguous from journal alone.
+- 14:45 reboot actor unattributed in host journal (external action).
+- Window-2 gap trigger unestablished (reload correlation only); M16 `/health`
+  000 path not reproduced in S2 logs.
+- Acceptance leg 1 (cause identified from live logs) is met to the
+  silent-hang level above; leg 2 (fix proposal filed + health verified live)
+  is met as proposal + verification. The fix itself is NOT applied and the
+  task is NOT claimed production-verified DONE — that needs the fix applied
+  under clearance and proven live.
+
+— Muse TP5, checkpoint 2, 2026-11-29 ~20:30 IST.
