@@ -262,6 +262,117 @@ class GeminiLLMProvider(BaseLLMProvider):
             "parameters": self._sanitize_parameters_for_gemini(tool_def.get("parameters", {})),
         }
 
+    @staticmethod
+    def _part_function_call(part: Any) -> Any | None:
+        return getattr(part, "function_call", None)
+
+    @staticmethod
+    def _part_function_response(part: Any) -> Any | None:
+        return getattr(part, "function_response", None)
+
+    @staticmethod
+    def _normalize_contents_for_gemini(
+        contents: list[genai_types.Content],
+    ) -> list[genai_types.Content]:
+        """Enforce Gemini's turn-shape invariants on outgoing contents.
+
+        Gemini rejects a request with 400 INVALID_ARGUMENT when a
+        function-call turn does not come immediately after a user turn
+        or a function-response turn, or when a function-response turn
+        does not come immediately after the function-call turn it
+        answers. FRIDAY's history can arrive in those shapes: the tool
+        loop slices the stored conversation by raw message count
+        (TASK-FRD-069), so a window can open mid-turn on an assistant
+        tool-call turn or a tool-result turn; a batched tool call fans
+        out to one TOOL message per result; and the phantom-redirect
+        path appends a bare assistant text turn. Repair without
+        silently dropping information:
+        1. merge consecutive same-role turns (parts concatenated in
+           order), so a batched call's responses share one user turn
+           and an assistant text turn merges with the following
+           tool-call turn into one valid model turn;
+        2. drop function-call parts from a leading model turn (they
+           have no user turn before them); drop the turn if it
+           becomes empty;
+        3. convert an orphaned function-response part (no matching
+           function call in the immediately preceding model turn) to
+           a plain-text part carrying the tool name and result, so
+           the information survives as ordinary user text.
+        """
+        if not contents:
+            return contents
+
+        # 1. Merge consecutive same-role turns.
+        merged: list[genai_types.Content] = []
+        for content in contents:
+            parts = list(getattr(content, "parts", []) or [])
+            if not parts:
+                continue
+            if merged and merged[-1].role == content.role:
+                merged[-1].parts.extend(parts)
+            else:
+                merged.append(
+                    genai_types.Content(role=content.role, parts=list(parts))
+                )
+
+        # 2. A leading model turn has no user turn before it: its
+        # function-call parts are unplaceable. Keep any text parts.
+        if merged and merged[0].role == "model":
+            kept = [
+                p
+                for p in merged[0].parts
+                if GeminiLLMProvider._part_function_call(p) is None
+            ]
+            if kept:
+                merged[0] = genai_types.Content(role="model", parts=kept)
+            else:
+                merged.pop(0)
+
+        # 3. A function response is valid only when the immediately
+        # preceding model turn called that same function. Orphaned
+        # responses (their call was trimmed away) become plain text.
+        repaired: list[genai_types.Content] = []
+        for content in merged:
+            if content.role != "user":
+                repaired.append(content)
+                continue
+            new_parts: list[genai_types.Part] = []
+            for part in content.parts:
+                fn_resp = GeminiLLMProvider._part_function_response(part)
+                if fn_resp is None:
+                    new_parts.append(part)
+                    continue
+                resp_name = getattr(fn_resp, "name", "") or ""
+                prev = repaired[-1] if repaired else None
+                matched = False
+                if prev is not None and prev.role == "model":
+                    for prev_part in prev.parts:
+                        fn_call = GeminiLLMProvider._part_function_call(prev_part)
+                        if fn_call is not None and (
+                            getattr(fn_call, "name", "") or ""
+                        ) == resp_name:
+                            matched = True
+                            break
+                if matched:
+                    new_parts.append(part)
+                else:
+                    try:
+                        resp_json = json.dumps(
+                            getattr(fn_resp, "response", None), default=str
+                        )
+                    except Exception:
+                        resp_json = str(getattr(fn_resp, "response", ""))
+                    new_parts.append(
+                        genai_types.Part.from_text(
+                            text=f"[tool {resp_name} returned: {resp_json}]"
+                        )
+                    )
+            if new_parts:
+                repaired.append(
+                    genai_types.Content(role="user", parts=new_parts)
+                )
+        return repaired
+
     def _build_contents_and_config(
         self,
         messages: list[Message],
@@ -371,7 +482,84 @@ class GeminiLLMProvider(BaseLLMProvider):
 
         config = genai_types.GenerateContentConfig(**config_kwargs)
 
+        # TASK-FRD-069: the history handed to this provider can hold a
+        # function-call turn after a model turn (or a function-response
+        # turn after no call at all) — Gemini rejects the whole request
+        # with 400 INVALID_ARGUMENT. Normalize the shape here, at the
+        # single Gemini boundary, so no caller can emit it.
+        contents = self._normalize_contents_for_gemini(contents)
+
         return contents, config
+
+    @staticmethod
+    def _normalize_payload_contents(
+        contents: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Dict-payload mirror of _normalize_contents_for_gemini.
+
+        Same three repairs, in the legacy ``{"role": ..., "parts": [...]}``
+        vocabulary (tool messages keep the ``"function"`` role this
+        serializer has always emitted): merge consecutive same-role
+        turns; drop function-call parts from a leading model turn;
+        convert an orphaned function-response part to plain text.
+        """
+        if not contents:
+            return contents
+
+        merged: list[dict[str, Any]] = []
+        for content in contents:
+            parts = list(content.get("parts") or [])
+            if not parts:
+                continue
+            if merged and merged[-1]["role"] == content["role"]:
+                merged[-1]["parts"].extend(parts)
+            else:
+                merged.append({"role": content["role"], "parts": list(parts)})
+
+        if merged and merged[0]["role"] == "model":
+            kept = [p for p in merged[0]["parts"] if "functionCall" not in p]
+            if kept:
+                merged[0] = {"role": "model", "parts": kept}
+            else:
+                merged.pop(0)
+
+        repaired: list[dict[str, Any]] = []
+        for content in merged:
+            if content["role"] not in ("user", "function"):
+                repaired.append(content)
+                continue
+            new_parts: list[dict[str, Any]] = []
+            for part in content["parts"]:
+                fn_resp = part.get("functionResponse")
+                if fn_resp is None:
+                    new_parts.append(part)
+                    continue
+                resp_name = fn_resp.get("name", "") or ""
+                prev = repaired[-1] if repaired else None
+                matched = False
+                if prev is not None and prev["role"] == "model":
+                    for prev_part in prev["parts"]:
+                        fn_call = prev_part.get("functionCall")
+                        if fn_call is not None and (
+                            fn_call.get("name", "") or ""
+                        ) == resp_name:
+                            matched = True
+                            break
+                if matched:
+                    new_parts.append(part)
+                else:
+                    try:
+                        resp_json = json.dumps(
+                            fn_resp.get("response"), default=str
+                        )
+                    except Exception:
+                        resp_json = str(fn_resp.get("response", ""))
+                    new_parts.append(
+                        {"text": f"[tool {resp_name} returned: {resp_json}]"}
+                    )
+            if new_parts:
+                repaired.append({"role": content["role"], "parts": new_parts})
+        return repaired
 
     def _build_gemini_payload(
         self,
@@ -426,7 +614,8 @@ class GeminiLLMProvider(BaseLLMProvider):
             generation_config["thinking_config"] = {"thinking_level": self.thinking_level.upper()}
 
         payload: dict[str, Any] = {
-            "contents": contents,
+            # TASK-FRD-069: same turn-shape repair as the live SDK path.
+            "contents": self._normalize_payload_contents(contents),
             "generationConfig": generation_config,
         }
         if system_instruction_parts:

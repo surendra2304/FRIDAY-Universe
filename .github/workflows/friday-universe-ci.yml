@@ -320,6 +320,11 @@ jobs:
           # must run in PR CI); it runs in this venv (fabricated trim +
           # mocked libc, no live server — see
           # docs/collaboration/TASK-VOI-046-EVIDENCE.md).
+          # TASK-FRD-069: tests/test_gemini_turn_ordering_frd069.py rides in
+          # this invocation so the REL-068 guard sees it collected (a PR
+          # test must run in PR CI); it runs in this venv (mocked Gemini
+          # client, no live server — see
+          # docs/collaboration/TASK-FRD-069-EVIDENCE.md).
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-friday" \
@@ -342,6 +347,7 @@ jobs:
             tests/test_frd068_memory_reporting.py \
             tests/test_ig_frd_003_job_hunt.py \
             tests/test_voi046_malloc_trim.py \
+            tests/test_gemini_turn_ordering_frd069.py \
             --deselect tests/test_reliability.py::test_retry_on_network_failure \
             --deselect tests/test_reliability.py::test_retry_on_rate_limit \
             --deselect tests/test_reliability.py::test_no_retry_on_auth_error
