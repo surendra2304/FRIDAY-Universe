@@ -501,5 +501,55 @@ tomllib-on-3.10 2, env/platform singles 5, directory-level 3.
   39-gap follow-up head is queued behind this fix — the fix lands first,
   then the follow-up branch rebases onto it). Production-verified: NO.
 
+## 13. Contracts fix — stub-identity revert (2026-11-30 ~04:00–04:30 IST)
+
+- **CI state at fix time.** Head `7f3b1135` (fix commit): 20/21 checks
+  green; only `contracts` failed (run 46313540554, job 141505242995,
+  completed 03:13:42 IST). The REL-068 guard step PASSED in CI and
+  locally — the failure was the later step "Goal-specific code and
+  honest generated-test contracts" (Inference, 17 files).
+- **Diagnosis (first-hand, local repro of the exact CI invocation).**
+  The v2 qualification of `Inference/app/services/test_generation.py`
+  (`from Inference.app.* import ...`) broke the REL-026 stub identity:
+  the tests patch
+  `app.providers.unified_manager.unified_provider_manager.execute`
+  (bare `app`), while the service called `execute` on the
+  separately-executed qualified module — the stub never fired, the
+  service called the real gemini/groq providers, no credentials in CI,
+  all three attempts degraded → 14 failures (7 in
+  `test_forge_goal_and_test_generation.py`, 7 in
+  `test_test_generation_reliability_rel026.py`).
+  Dead end recorded: the first hypothesis (root-conftest VyralX freeze)
+  is DISPROVED — `pytest --trace-config` shows the root conftest does
+  NOT load for Inference-scoped invocations (rootdir resolves under
+  Inference), so bare `app` resolves to Inference's own tree.
+  Local repro first hit a missing-`aiosqlite` collection error
+  (`test_universal_task_and_waterfall.py`); CI does NOT hit it — the
+  contracts job's "Install workflow contract dependencies" step installs
+  aiosqlite — so no workflow change was needed.
+- **Fix (this commit).** Revert the 4 imports in
+  `Inference/app/services/test_generation.py` to bare `app.*`
+  (`code_generation`, `logger`, `unified_manager`, `registry`);
+  `conftest.py` docstring corrected (qualified re-imports now Stratex x3
+  + IntelX x1 only; Inference stays bare on purpose, with the §13
+  reason). Workflow file touched comment-only (tier-1 comment reworded:
+  `test_generation.py` is now a regression pin, not a shipped file — it
+  no longer differs from main after the revert). No service code, config
+  or dependency changed.
+- **Local proof (this run, venv `~/workspace/rel161-venv` = pytest +
+  Inference/requirements.txt + the contracts-deps list + aiosqlite).**
+  - Contracts invocation (17 files, repo root, `PYTHONPATH=Inference`)
+    → **274 passed, 0 failed, exit 0** (before fix: 14 failed).
+  - Tier-1 invocation (8 files incl. `app/services/test_generation.py`,
+    from `Inference/`, `PYTHONPATH=<repo root>`) → **65 passed, 0
+    failed, exit 0** — bare imports still collect in tier-1.
+  - REL-068 audit `--base 1cfc8c13` → **PASS** (5 files checked).
+  - Whole-repo `--collect-only` of the file still errors (now at
+    `app.memory.factory` needing `DATABASE_URL`) — collection home
+    stays tier-1, unchanged from the qualified-imports version.
+- **CI proof: PENDING at push time.** Push re-runs PR CI; re-verification
+  requested from M17 after `contracts` reads green first-hand. No merge
+  until green (M17 verdict condition).
+
 — Muse 15
 

@@ -1065,13 +1065,14 @@ jobs:
           # collected by no PR-triggered workflow, so the routing-deadline
           # defaults-pinning test added there would have run nowhere).
           # TASK-REL-161: app/services/test_generation.py is collected
-          # here for the same reason (this PR ships it; the REL-068
-          # collection guard failed PR #2506 while it was uncollected).
-          # It is a source module named test_generation.py, so pytest
-          # collects it as a test module (0 tests); its `Inference.app.*`
-          # imports resolve via the PYTHONPATH above, and its targets'
-          # bare `app.*` imports resolve to Inference's own tree because
-          # the agent dir precedes the repo root on sys.path.
+          # here as the regression pin for the contracts fix: the file's
+          # import style broke the contracts step (qualified
+          # Inference.app.* imports broke the REL-026 stub identity, 14
+          # failures) and it now stays on bare app.* imports (evidence
+          # §13). It is a source module named test_generation.py, so
+          # pytest collects it as a test module (0 tests); its bare
+          # app.* imports resolve to Inference's own tree because the
+          # agent dir precedes the repo root on sys.path.
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-inference" \
