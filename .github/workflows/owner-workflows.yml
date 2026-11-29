@@ -66,12 +66,6 @@ on:
 
 permissions:
   contents: read
-  # TASK-P9-02: actions/cache needs the actions scope to restore + save
-  # the pytest-testmon data files (write covers restore and save).
-  # Without it the cache steps fail closed and every run is a full run.
-  # (The detect-changes job below carries its own permissions block
-  # and does not use the cache.)
-  actions: write
 
 jobs:
   detect-changes:
@@ -201,80 +195,22 @@ jobs:
         env:
           GUARD_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 scripts/ci_test_collection_audit.py
-      # TASK-P9-02 (Speed §5c): pytest-testmon selection on the PR path.
-      # The nine pytest invocations below run with --testmon, each on
-      # its own data file (TESTMON_DATAFILE): contracts, forge, memora,
-      # inference, futuris, intelx-health, intelx-synth, stratex,
-      # vyralx. A second invocation sharing one data file would see
-      # "nothing changed" and deselect everything (the hazard
-      # REL-123/REL-141 avoided with separate data files per
-      # invocation). pytest-testmon is installed by the shared install
-      # step above. The data files are restored from the Actions cache:
-      # same-branch first (a second push on one PR reuses the first
-      # push's data), then main (populated by the full-suite runs on
-      # merge). Cache miss = full run: with no data file testmon treats
-      # every test as new. On a PR only the path-selected steps run, so
-      # only their data files are rewritten; the rest keep the restored
-      # (main) data, which stays valid for their invocation.
-      - name: Restore testmon data (TASK-P9-02)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            .testmondata-owner-contracts
-            .testmondata-owner-forge
-            .testmondata-owner-memora
-            .testmondata-owner-inference
-            .testmondata-owner-futuris
-            .testmondata-owner-intelx-health
-            .testmondata-owner-intelx-synth
-            .testmondata-owner-stratex
-            .testmondata-owner-vyralx
-          key: testmon-owner-${{ github.ref_name }}-${{ github.sha }}
-          restore-keys: |
-            testmon-owner-${{ github.ref_name }}-
-            testmon-owner-main-
-      # TASK-P9-02: full suite on merge to main. The reset deletes any
-      # restored data before the test steps, so --testmon selects every
-      # test AND writes fresh data that the cache step above saves for
-      # later PRs. Without the reset, a merge run would inherit main's
-      # data and deselect tests — the full suite is the backstop for
-      # selection misses. (The detect-changes job already forces every
-      # contracts step to run on non-PR events; this reset makes those
-      # runs full runs. Mirrors REL-123's root-job reset in
-      # friday-universe-ci.yml.)
-      - name: Reset testmon data for full-suite run (TASK-P9-02)
-        if: github.event_name != 'pull_request'
-        run: >-
-          rm -f .testmondata-owner-contracts .testmondata-owner-forge
-          .testmondata-owner-memora .testmondata-owner-inference
-          .testmondata-owner-futuris .testmondata-owner-intelx-health
-          .testmondata-owner-intelx-synth .testmondata-owner-stratex
-          .testmondata-owner-vyralx
       - name: Install workflow contract dependencies
         # TASK-STR-113 follow-up: gate on any_code, not shared/friday.
         # Every agent contracts step needs these deps (e.g. httpx);
         # on an agent-only PR shared/friday are false, so the install
         # was skipped and the agent step failed at collection.
         # any_code covers every path any step gate can match.
-        # TASK-P9-02: pytest-testmon is installed here (not per-agent)
-        # because every contracts pytest step below runs with --testmon
-        # on its own data file; the per-agent requirements installs do
-        # not carry it. Pinned to the same 2.x range as
-        # requirements-ci.txt (REL-111).
         if: needs.detect-changes.outputs.any_code == 'true'
         run: >-
-          python -m pip install pytest pytest-asyncio 'pytest-testmon>=2.2,<3' fastapi uvicorn httpx
+          python -m pip install pytest pytest-asyncio fastapi uvicorn httpx
           pydantic-settings 'sqlalchemy[asyncio]' rich python-dotenv psutil beautifulsoup4
           google-genai 'livekit-agents>=1,<2' mcp icalendar recurring-ical-events
           pillow pyperclip openai numpy PyYAML google-api-python-client anthropic aiosqlite
       - name: Exercise four workflow and authority contracts (no external calls)
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.friday == 'true'
-        env:
-          TESTMON_DATAFILE: .testmondata-owner-contracts
-        # TASK-P9-02: --testmon on its own data file (see the restore
-        # step above); affected tests only on PR, full suite on merge.
         run: |
-          python -m pytest -q --testmon \
+          python -m pytest -q \
             tests/test_live_research_task_contract.py \
             tests/test_safe_fleet_deploy.py \
             tests/test_fleet_cd_rel098_recovery_guard.py \
@@ -327,12 +263,9 @@ jobs:
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.forge == 'true'
         env:
           PYTHONPATH: Forge
-          TESTMON_DATAFILE: .testmondata-owner-forge
-        # TASK-P9-02: --testmon on its own data file (see the restore
-        # step above); affected tests only on PR, full suite on merge.
         run: |
           python -m pip install -r Forge/requirements-verification.txt
-          python -m pytest -q --testmon Forge/tests/unit/test_response_parser.py \
+          python -m pytest -q Forge/tests/unit/test_response_parser.py \
             Forge/tests/unit/test_parser_and_webstudio_regressions.py \
             Forge/tests/unit/test_generated_test_ingestion.py \
             Forge/tests/unit/test_gate_blocked_rel026.py \
@@ -380,12 +313,9 @@ jobs:
           MEMORA_ENV: testing
           ENVIRONMENT: testing
           MEMORA_EMBEDDING_MODE: hashing
-          TESTMON_DATAFILE: .testmondata-owner-memora
-        # TASK-P9-02: --testmon on its own data file (see the restore
-        # step above); affected tests only on PR, full suite on merge.
         run: |
           python -m pip install -r Memora/requirements.txt
-          python -m pytest -q --testmon Memora/tests/test_direct_evidence_ranking.py \
+          python -m pytest -q Memora/tests/test_direct_evidence_ranking.py \
             Memora/tests/test_hybrid_search.py \
             Memora/tests/test_oracle_vector_tenant_isolation.py \
             Memora/tests/test_cross_tenant_context_isolation.py \
@@ -396,12 +326,9 @@ jobs:
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.inference == 'true'
         env:
           PYTHONPATH: Inference
-          TESTMON_DATAFILE: .testmondata-owner-inference
-        # TASK-P9-02: --testmon on its own data file (see the restore
-        # step above); affected tests only on PR, full suite on merge.
         run: |
           python -m pip install -r Inference/requirements.txt
-          python -m pytest -q --testmon Inference/tests/test_forge_goal_and_test_generation.py \
+          python -m pytest -q Inference/tests/test_forge_goal_and_test_generation.py \
             Inference/tests/test_test_generation_reliability_rel026.py \
             Inference/tests/test_unified_manager_cache_scope.py \
             Inference/tests/test_forge_code_review_is_evidence_based.py \
@@ -428,12 +355,9 @@ jobs:
           # themselves run against throwaway SQLite engines; nothing here
           # connects to Oracle. Same mock value as validate-monorepo.yml.
           DATABASE_URL: oracle+oracledb://mock:mock@localhost:1521/FREE
-          TESTMON_DATAFILE: .testmondata-owner-futuris
-        # TASK-P9-02: --testmon on its own data file (see the restore
-        # step above); affected tests only on PR, full suite on merge.
         run: |
           python -m pip install -r Futuris/requirements.txt aiosqlite
-          python -m pytest -q --testmon \
+          python -m pytest -q \
             Futuris/tests/test_futuris_health_contract.py \
             Futuris/tests/api/test_health.py \
             Futuris/tests/api/test_hostile_inputs.py \
@@ -449,12 +373,9 @@ jobs:
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.intelx == 'true'
         env:
           PYTHONPATH: IntelX
-          TESTMON_DATAFILE: .testmondata-owner-intelx-health
-        # TASK-P9-02: --testmon on its own data file (see the restore
-        # step above); affected tests only on PR, full suite on merge.
         run: |
           python -m pip install -r IntelX/requirements.txt aiosqlite
-          python -m pytest -q --testmon \
+          python -m pytest -q \
             IntelX/tests/test_intelx_health_contract.py \
             IntelX/tests/test_health.py \
             IntelX/tests/test_healthz_liveness.py \
@@ -463,21 +384,14 @@ jobs:
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.intelx == 'true'
         env:
           PYTHONPATH: IntelX
-          TESTMON_DATAFILE: .testmondata-owner-intelx-synth
-        # TASK-P9-02: --testmon on its own data file (see the restore
-        # step above); affected tests only on PR, full suite on merge.
         run: |
           python -m pip install -r IntelX/requirements.txt
-          python -m pytest -q --testmon IntelX/tests/test_int005_verification_pass.py
+          python -m pytest -q IntelX/tests/test_int005_verification_pass.py
       - name: Stratex forward-test and self-experiment contracts
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.stratex == 'true'
-        env:
-          TESTMON_DATAFILE: .testmondata-owner-stratex
-        # TASK-P9-02: --testmon on its own data file (see the restore
-        # step above); affected tests only on PR, full suite on merge.
         run: |
           python -m pip install 'pandas>=2.2,<4' requests flask flask-cors python-binance
-          python -m pytest -q --testmon \
+          python -m pytest -q \
             Stratex/tests/test_fwd018_bollinger_variants.py \
             Stratex/tests/test_fwd018_ichimoku_variants.py \
             Stratex/tests/test_fwd018_lane_visibility.py \
@@ -524,12 +438,9 @@ jobs:
           MEDIA_DIR: /tmp/vyralx-contract-media
           RENDER_DIR: /tmp/vyralx-contract-renders
           PYTHONPATH: VyralX
-          TESTMON_DATAFILE: .testmondata-owner-vyralx
-        # TASK-P9-02: --testmon on its own data file (see the restore
-        # step above); affected tests only on PR, full suite on merge.
         run: |
           python -m pip install 'edge-tts>=6.1,<8.0' 'yt-dlp>=2025.1'
-          python -m pytest -q --testmon VyralX/tests/test_review_required_project.py \
+          python -m pytest -q VyralX/tests/test_review_required_project.py \
             VyralX/tests/test_project_pipeline_e2e.py VyralX/tests/test_project_review.py \
             VyralX/tests/test_viral_framing.py VyralX/tests/test_vyr014_quality_gates.py \
             VyralX/tests/test_vyr031_script_stage_yield.py VyralX/tests/test_vyr032_doubled_caption.py \

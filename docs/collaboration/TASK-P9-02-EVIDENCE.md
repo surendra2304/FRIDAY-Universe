@@ -1,4 +1,4 @@
-# TASK-P9-02 — Evidence: CI test-selection slice (Speed §5c) — checkpoints 1 + 2
+# TASK-P9-02 — Evidence: CI test-selection slice (Speed §5c) — checkpoints 1–3 (cp3: 3 workflows reverted, §6)
 
 - **Worker:** Muse 3. **Branch:** `muse3/task-p9-02-ci-test-selection` @ main `0c09bc7e`.
 - **Assignment:** WATCH345 §C (hub #2451 comment 7259898182, 23:12:15 IST): "Muse 3 → P9-02 CI test-selection slice (Speed §5c): pytest-testmon on the PR path with cached data, full suite on merge-to-main/nightly. Live-proof: a code PR showing the selection working + timing. If REL-068 is AVAILABLE on your first-hand board read, claim that record instead (same lane)."
@@ -70,15 +70,47 @@ Reading: same pattern as checkpoint 1 on three more invocations — cache-miss r
 - `monorepo-validation` root invocation (`tests` + Futuris files): `--collect-only` WITH `--testmon` collects **2,576 tests** (73 collection errors — all missing-module errors from scratch incompleteness: agent source dirs not archived — not testmon issues; the flag loads and collection proceeds). The full run was NOT done locally (2,500+ tests, full tree + heavy deps not on this VM); selection is proven by the work PR's CI runs, same standard as checkpoint 1's regression invocation.
 - `owner-workflows` invocations: the smallest (`intelx-synth`, 1 file) was attempted locally — collection blocked on scratch-missing modules (`intelx`, then `bs4`, then `routers`) despite installing `IntelX/requirements.txt`; chasing stopped there. All nine use the identical mechanism proven above; their selection is proven by the work PR's CI runs.
 
-## 5. Remaining work
+## 6. Checkpoint 3 — work PR CI red: testmon crashes on namespace packages; 3 workflows reverted
 
-None on the wiring — all 5 PR-path workflows are wired (validate-monorepo cp1 + 4 cp2). Next: one work PR (branch → main), whose CI runs are the live proof — second-push affected-only selection on each workflow, plus full-suite runs on merge. Then completion, and claim of TASK-EARN-063 on return per WATCH355 §D (pending the coordinator's resolution of the TP11 conflict flagged in comment 7263107861).
+**Work PR:** #2531 (opened 03:42 IST, head `fddd3134`, base `dc3b8b9d4d`, 6 files +373/−18). **CI result on head `fddd3134` (read first-hand ~04:05 IST):** 22 check runs completed — **7 success, 12 skipped, 3 failure**. The 3 failures are all caused by the P9-02 change (baseline: the same workflows on main are green — e.g. `validate-monorepo.yml` runs 46324197049 and 46322201829, both `completed success`).
 
-## Five states
+| Failing check | Workflow run | Job id | Step that failed |
+|---|---|---|---|
+| `Validate fleet layout and mirror safety` | validate-monorepo.yml run 46316471136 | 141514382452 | Run regression tests: `python scripts/ci_gate_test_runner.py -- python -m pytest -q --testmon tests` — **1,219 passed, 31 skipped**, then INTERNALERROR |
+| `Validate monorepo-only policy and workflow syntax` | monorepo-validation.yml run 46316471184 | 141514382806 | `python -m pytest -q --testmon tests Futuris/tests/…` — same INTERNALERROR |
+| `contracts` | owner-workflows.yml run 46316471107 | 141514496941 | `python -m pytest -q --testmon tests/test_live_research_task_contract.py …` (4 files) — **252 passed**, then INTERNALERROR |
 
-- Implemented: YES (all 5 workflows wired; 16 invocations, 16 data files, 5 cache keys, 5 reset steps)
-- Tested: PARTIAL (local timing proofs: voice 9, memora 17, VyralX 31, REL-096 83; root + owner-workflows selection proven by the work PR's CI runs)
-- Merged: NO (checkpoint commits on the branch; work PR opens at completion — one work PR per task, no checkpoint PRs)
+**Failure mode (identical in all three — tests pass, then pytest dies at teardown):** pytest exit code 3, `INTERNALERROR`, inside testmon's own hooks — not a test failure.
+
+- Runs 46316471136 / 46316471184: `testmon/pytest_testmon.py:412 pytest_runtest_makereport` → `testmon_core.py:792 get_batch_coverage_data` → `coverage/control.py start` → `coverage/collector.py Collector.__init__` → `coverage/debug.py short_stack` → `inspect.stack()` → `inspect.getmodule` → `TypeError: <module 'app.services' (namespace) from ['…/Forge/app/services']> is a built-in module`. The repo's `Forge/app/services/` is a namespace package (no `__init__.py`; its parent `Forge/app/__init__.py` exists). Full job logs fetched first-hand from the Actions log URLs (job-log text files, 909/872/1,506 lines).
+- Run 46316471107: `testmon/pytest_testmon.py:425 pytest_runtest_logreport` → `testmon_core.py:467 get_tests_fingerprints` → `process_code.py:279 get_source_sha` → `read_source_sha` opens the file → `IsADirectoryError: [Errno 21] Is a directory: '…/FRIDAY'`. Coverage recorded the `FRIDAY` namespace-package directory itself as an executed "file"; testmon then tries to fingerprint it as a source file.
+
+**Why it fires at the end, not the start (read from testmon 2.4.1 source, installed in CI):** `pytest_runtest_makereport` calls `get_batch_coverage_data()` only on `call.when == "teardown"`, and that function only stops/starts coverage when the batch is full or it is the last test (`self._next_test_name is None`). So coverage's `Collector` — and its `short_stack()` → `inspect.stack()` crash — triggers on the last test's teardown, after every test has already passed. That matches CI exactly (1,219 passed / 252 passed, then exit 3).
+
+**Version pin and config routes checked and ruled out (first-hand, this run):**
+- testmon 2.2.0 and 2.3.0 wheels downloaded and read: both contain the identical crashing paths (`get_batch_coverage_data` in `pytest_runtest_makereport`, `get_tests_fingerprints` in `pytest_runtest_logreport`, `read_source_sha` with no directory guard). Pinning within `>=2.2,<3` cannot fix either crash. CI installed testmon 2.4.1 + coverage 7.18.0 + pytest 9.2.0 (latest matching the bounds).
+- No env/config knob exists in testmon 2.4.1 to disable the batch-coverage start or to skip directories in fingerprinting (grep over the installed package: no `environ`/`getenv` knobs).
+- Minimal local repro (venv pytest 9.2.0 + testmon 2.4.1 + coverage 7.18.0, scratch `/tmp/muse3-p9-02-repro/`): a plain namespace package + test importing it does **not** crash (2 passed, second run deselects cleanly). The trigger needs this repo's fuller import layout — not reproducible in miniature, and the full suites cannot run on this VM (sparse checkout, heavy deps). So no candidate fix can be validated locally; only CI can prove one.
+
+**Repair (this checkpoint):** revert `--testmon` from the three failing workflows — `.github/workflows/validate-monorepo.yml`, `.github/workflows/monorepo-validation.yml`, `.github/workflows/owner-workflows.yml` restored to their pre-P9-02 content (branch-point `0c09bc7e` versions; only M3's two commits touched them on this branch, so the restore is exact). That removes the `actions: write` permissions, the cache-restore steps, the reset steps, the `TESTMON_DATAFILE` envs, and the shared-install testmon addition in owner-workflows. YAML re-validated locally; the three files contain zero `testmon` mentions after the revert. Diff of this checkpoint vs head `fddd3134`: 3 files, +15/−206 (the revert) + this evidence update.
+
+**Revised scope (what stays wired):**
+- `voice-startup-regressions.yml` — `--testmon` kept. **CI-proven green on PR #2531's head** (check run `voice-startup-regressions`, success) — the only P9-02 invocation with CI proof.
+- `memora-vector-regression.yml` — `--testmon` kept. Local timing proof only (17 passed → 17 deselected, §4); **not yet CI-proven** — it was path-skipped on PR #2531 (no Memora paths in the diff) and stays skipped on the revert push. Flagged as unproven: if its first real CI run fails with the same INTERNALERROR exit 3, revert `--testmon` there too.
+- The three reverted workflows run their full suites again, exactly as on main (their baseline is green).
+
+**Follow-up (NOT done here — needs coordinator decision):** the durable fix for the broad suites is to make the implicated namespace packages regular packages (add `__init__.py` to `Forge/app/services/` and `FRIDAY/`, then iterate on whatever namespace package CI names next). That touches production package layout — a decision above a CI-speed slice — so it is proposed here, not implemented. If the coordinator approves it as a follow-on task, the reverted wiring can be re-applied on top.
+
+## 5. Remaining work (updated by checkpoint 3)
+
+- Re-run CI on the revert push: `validate-monorepo`, `monorepo-validation`, and `owner-workflows/contracts` must return to their main baseline (green); `voice-startup-regressions` must stay green with `--testmon` (second-push selection proof). `memora-vector-regression` stays path-skipped — its CI proof waits for a Memora-touching PR.
+- Then paired verification + merge (never merge own PR). Then completion, and claim of TASK-EARN-063 on return per WATCH355 §D (pending the coordinator's resolution of the TP11 conflict flagged in comment 7263107861).
+
+## Five states (updated by checkpoint 3)
+
+- Implemented: PARTIAL (2 of 5 workflows wired — voice-startup CI-proven, memora-vector local-proof-only; 3 workflows reverted after the testmon/namespace-package crash, §6)
+- Tested: PARTIAL (local timing proofs: voice 9, memora 17, VyralX 31, REL-096 83; CI: voice-startup green with --testmon; 3 broad suites red on --testmon, reverted)
+- Merged: NO (checkpoint commits on the branch; work PR #2531 open)
 - Deployed: n/a
 - Production-verified: NO
 
