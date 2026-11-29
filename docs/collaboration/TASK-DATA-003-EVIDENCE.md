@@ -114,12 +114,77 @@ Memora restart, (b) coordination with TP4/REL-003 before any Stratex touch,
 snapshot. Gateway stable since ~17:08 IST recovery; bridge healthy (both Oracle
 servers ONLINE, `get_system_info` first-hand).
 
-## Next (checkpoint 2)
+## CHECKPOINT 2 — F4/F5 workflow fix + backup verify/dry-run — 2026-11-29 ~20:53 IST
 
-1. PR the F4/F5 workflow fix (snapshot fetch inside `with`, sudo) — evidence-only
-   change to the drill workflow, paired review.
-2. `sudo --verify` on the newest backup (`20261129T152538Z`) + `--dry-run`
-   inventory for MEMORA,STRATEX.
+All probes first-hand via the FRIDAY bridge this run. No service was restarted.
+No ledger row was written. No credential value was read or copied.
+
+### F4/F5 fix — workflow file fixed, live-proven, PR #2485 open
+
+- `.github/workflows/ledger-persistence-drill.yml`: fetch moved INSIDE the `with`
+  block (F4); SNAPSHOT() python now runs under `sudo` (F5). Diff +4/-2 lines
+  (two one-line comments included). No other change. Workflow file unchanged on
+  main since the branch base (`e7dcfdac`..`origin/main` empty for this path).
+- Live proof (Server 1, sudo, read-only, ~20:47 IST): the fixed snippet returns
+  full MEMORA counts with no DPY-1006 — MEMORY_RECORDS 678, AUDIT_LOGS 7851,
+  EVENT_LOG 1449, MEMORY_RELATIONSHIPS 2794, MEMORA_VECTOR_STORE 678. F3
+  baseline (~17:59 IST) was 674/7819/1443/2792/674: ledger alive and growing.
+- PR #2485 open (head `9c3833b4`, 2 commits on the branch, base main) — fix
+  commit + checkpoint-1 evidence; this checkpoint-2 evidence follows as a
+  third commit. Awaiting paired verdict.
+
+### Backup --verify — newest set VERIFIED; older set timed out (owed, not claimed)
+
+- `sudo python3 scripts/backup_fleet_databases.py --verify` (newest set
+  `20261129T175035Z`, superseding `20261129T152538Z`): **55,444 files OK,
+  0 failed — backup complete.** Verified first-hand ~20:40–20:51 IST.
+- `--verify --from-dir /var/backups/friday-universe/20261129T152538Z`: **NOT
+  completed — killed by the 600s bridge timeout** after the first verify
+  consumed the budget. No result claimed for that set; re-run owed (single-set
+  run, longer timeout).
+
+### --dry-run inventory MEMORA,STRATEX — ~20:44 IST
+
+- MEMORA: 16 tables, 14,597 rows — matches the live snapshot above.
+- STRATEX: 4 tables (ORDER_AUDIT_EVENTS, ORDER_INTENTS, PORTFOLIO_EQUITY_STATE,
+  TRADING_JOURNAL), 0 rows each — schema exists and is reachable via the backup
+  script, but empty (daemon dead since Nov 24, F2; no order intents written).
+
+### F10 — STRATEX credentials: present for the backup script, missing for the drill path
+
+- The backup script connects to STRATEX ("from env:STRATEX_DATABASE_URL") — it
+  loads the per-agent env file `/opt/friday_universe/Stratex/.env` (exists).
+  The drill workflow's direct `oracle_db.py` path does NOT load per-agent .env
+  files and still errors "no Oracle credentials found" (re-proven ~20:47 IST).
+  `/etc/friday-universe/db-credentials.env` has 0 STRATEX lines (count only, no
+  values read); neither the bridge-user env nor the sudo env carries
+  STRATEX_DATABASE_URL. F6 therefore STANDS for the drill path; the STRATEX leg
+  needs either REL-143 credentials in the shared env file or the workflow to
+  load Stratex/.env. No workaround inside DATA-003 — tracked as a dependency.
+- Consequence: the workflow's STRATEX leg will record `__error__` on both
+  BEFORE and AFTER snapshots until then.
+
+### F11 — comparison silently passes an unsnapshotted agent (observation, fix owed)
+
+- If an agent's snapshot errors, its counts are `{"__error__": "..."}` and the
+  comparison loop compares the error string on both sides (equal → no failure)
+  and can print PASS without ever snapshotting that ledger. Fix owed separately
+  (fail the drill when any agent errors); NOT folded into PR #2485 — kept
+  minimal for paired review. Flagged to Muse in the hub post.
+
+### F9 update — restart leg still gated
+
+- WATCH330 §C stands: Memora restart only AFTER PR #2485 merges AND the owner
+  types 'restart' in main chat. Stratex leg HELD until TP4/REL-003 diagnosis
+  (coordinator 7257180237: MemoryMax raise cleared for TP4; restart fires when
+  the diagnosis lands — TP4 owns it, not DATA-003). No restart attempted this run.
+
+## Next (checkpoint 3)
+
+1. Paired verdict on PR #2485; merge (peer/coordinator) → Memora restart leg
+   unblocks (still needs the owner's typed 'restart').
+2. Re-run `--verify` for set `20261129T152538Z` alone (longer timeout) → result
+   as a follow-up evidence commit.
 3. Design the write→read-back leg: one Memora memory write + read-back across
-   the (cleared) Memora restart; Stratex leg stays pending REL-143 credentials.
-4. Hub clearance ask (F9) — await Muse's direction before any restart.
+   the (cleared) Memora restart; Stratex leg pending REL-143 / F10.
+4. F11 comparison-guard fix (separate small PR, or fold in on reviewer direction).
