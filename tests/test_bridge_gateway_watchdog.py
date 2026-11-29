@@ -1,0 +1,105 @@
+"""TASK-REL-158 — bridge/gateway watchdog tests (local stub server, no network)."""
+import importlib.util
+import json
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+import pytest
+
+SPEC = importlib.util.spec_from_file_location(
+    "bridge_gateway_watchdog",
+    Path(__file__).resolve().parents[1] / "scripts" / "bridge_gateway_watchdog.py",
+)
+wd = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = wd
+SPEC.loader.exec_module(wd)
+
+
+class _Handler(BaseHTTPRequestHandler):
+    mode = "ok"  # ok | unhealthy | error500
+
+    def do_GET(self):  # noqa: N802
+        if self.mode == "error500":
+            self.send_response(500)
+            self.end_headers()
+            self.wfile.write(b"boom")
+            return
+        body = json.dumps(
+            {"status": "unhealthy" if self.mode == "unhealthy" else "healthy"}
+        ).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):  # silence
+        pass
+
+
+@pytest.fixture()
+def stub():
+    server = HTTPServer(("127.0.0.1", 0), _Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    _Handler.mode = "ok"
+    yield f"http://127.0.0.1:{server.server_port}/health"
+    server.shutdown()
+
+
+def test_healthy_probe_ok(stub):
+    res = wd.probe("stub", stub)
+    assert res.ok and res.http_status == 200
+
+
+def test_self_reported_unhealthy_fails(stub):
+    _Handler.mode = "unhealthy"
+    res = wd.probe("stub", stub)
+    assert not res.ok and "unhealthy" in res.detail
+
+
+def test_http500_fails(stub):
+    _Handler.mode = "error500"
+    res = wd.probe("stub", stub)
+    assert not res.ok and res.http_status == 500
+
+
+def test_unreachable_fails():
+    res = wd.probe("dead", "http://127.0.0.1:1/health", timeout=2)
+    assert not res.ok and res.error
+
+
+def test_threshold_then_alert_then_recovery(stub):
+    state = {"endpoints": {}, "alerts": []}
+    eps = [("stub", stub)]
+    # healthy: no alert, exit 0
+    assert wd.run_cycle(eps, state, 2, None) == 0
+    assert state["alerts"] == []
+    # one failure: degraded (2), no alert yet
+    _Handler.mode = "error500"
+    assert wd.run_cycle(eps, state, 2, None) == 2
+    assert state["alerts"] == []
+    # second consecutive failure: alert (1) with latency recorded
+    assert wd.run_cycle(eps, state, 2, None) == 1
+    assert len(state["alerts"]) == 1
+    assert state["alerts"][0]["kind"] == "down"
+    assert state["alerts"][0]["detection_latency_s"] >= 0
+    # still down: no duplicate alert
+    assert wd.run_cycle(eps, state, 2, None) == 1
+    assert len(state["alerts"]) == 1
+    # recovery: one recovery alert, back to 0
+    _Handler.mode = "ok"
+    assert wd.run_cycle(eps, state, 2, None) == 0
+    assert state["alerts"][-1]["kind"] == "recovery"
+
+
+def test_transient_blip_never_alerts(stub):
+    state = {"endpoints": {}, "alerts": []}
+    eps = [("stub", stub)]
+    _Handler.mode = "error500"
+    wd.run_cycle(eps, state, 2, None)
+    _Handler.mode = "ok"
+    assert wd.run_cycle(eps, state, 2, None) == 0
+    assert state["alerts"] == []
+    assert state["endpoints"]["stub"]["consecutive_failures"] == 0
