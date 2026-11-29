@@ -42,7 +42,7 @@ sponsored, careers, conference, summit, interview, livestream.
 *Noise budget:* max **1 alert per poll**, max **3 alerts per day**,
 poll every 30 min.
 
-### 2.2 `crypto_market_structure` — crypto market-structure changes  ·  designed, disabled
+### 2.2 `crypto_market_structure` — crypto market-structure changes  ·  enabled (INT-877 §5.1 flip)
 
 *Owner value.* Stratex trades Binance demo futures under a strict
 rulebook. ETF decisions, listing/delisting notices, leverage/margin rule
@@ -172,7 +172,7 @@ defaults were untouched. Full transcript: issue #35 completion comment.
   its own live proof of the same shape as §5's. `india_tech_regulatory`
   passed its proof 2026-11-15/16 (1 alert + 1 cap-suppressed, dedupe
   exact, zero false positives) and is now enabled;
-  `crypto_market_structure` remains disabled pending its own proof.
+  `crypto_market_structure` passed its proof (INT-877 §5.1: 7 days, 525 fetched, 5 would-alerts, 0 false positives; flip granted WATCH350 + BE 01:18) and is now enabled.
 * Google AI's feed carries a deep archive (2,000+ items) — the baseline
   rule absorbs it, but the first poll is heavier than steady state.
 * Significance is deterministic regex scoring, not a model judgment.
@@ -192,7 +192,7 @@ one `DomainSpec` plus its watches — never an engine change.
 | Domain | Watches | State |
 |---|---|---|
 | `ai_models` | `ai_model_releases` | enabled (INT-007 proof) |
-| `markets` | `crypto_market_structure` | designed, disabled |
+| `markets` | `crypto_market_structure` | enabled (INT-877 §5.1 flip) |
 | `india_regulatory` | `india_tech_regulatory` | enabled (INT-007 proof) |
 | `platforms_policy` | `platform_policy` | **new, disabled** |
 | `tools_infra` | `fleet_tools` | **new, disabled** |
