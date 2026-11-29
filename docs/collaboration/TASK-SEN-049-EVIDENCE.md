@@ -77,7 +77,7 @@ Backup root `/var/backups/friday-universe/` holds 4 dirs today; newest **`202611
 | VYRALX | 10 | 333 |
 | VYRALX_MEDIA | 1 | 36 |
 
-**140 tables, 173,936 rows total; every agent present, none with 0 tables.** Changes vs Nov 27 (SEN-022): FRIDAY 24→26 tables, INTELX 20→22, VYRALX_MEDIA added; per-table `row_count` is now present (see §3).
+**140 tables, 174,936 rows total; every agent present, none with 0 tables.** Changes vs Nov 27 (SEN-022): FRIDAY 24→26 tables, INTELX 20→22, VYRALX_MEDIA added; per-table `row_count` is now present (see §3).
 - `configs`: 48 files; `agent_envs`: **10** (all ten agents).
 
 ### 2b. Freshness (`check_backup_freshness.py --json`, checked 2026-11-29T14:21:18Z)
