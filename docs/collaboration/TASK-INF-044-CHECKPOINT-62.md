@@ -35,7 +35,8 @@ The bridge recovery ends the genuine block reported at 07:15 on hub #2045 (comme
 cp61 §2 recorded the one-line recovery post as OWED on the successor hub when it exists. **It
 exists: issue #2451 ("FRIDAY Universe coordination hub — continued from #2045"), created
 2026-11-29T09:19:29Z, ~74 comments — well under the 2,500-comment cap.** The one-line recovery
-post is filed this run on #2451 (see §4 for the post id once filed). Hub #2045 remains capped at
+post is filed this run on #2451: comment `7254670422` (HTTP 201, read-back verified body-identical,
+10:47:27Z). Hub #2045 remains capped at
 exactly 2,500 comments (verified first-hand this run: open, comments 2,500, updated
 2026-11-29T09:14:42Z) — no post can land there. No hourly hub post owed beyond that one line
 (SPEED ORDER, BE post 7216663110 §G).
