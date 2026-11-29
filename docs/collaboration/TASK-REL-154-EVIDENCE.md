@@ -1,0 +1,62 @@
+# TASK-REL-154 — Evidence
+
+## Ruling (scope)
+
+WATCH325 §E (hub #2451 comment 7255390947, 2026-11-29 ~17:24 IST): option (a).
+REL-154 is NOT a dupe of REL-125 — REL-125 gated the ten `test-<agent>` jobs,
+but the four auxiliary workflows still ran unconditionally on every PR.
+Re-scoped to (a): add path filtering to those four auxiliary workflows +
+live proof on a docs-only PR showing the aux jobs skipped. Option (b)
+(close as dupe) was rejected.
+
+## Change (this PR)
+
+`pull_request` trigger gains a `paths:` filter on all four workflows:
+
+```yaml
+paths:
+  - '**'
+  - '!docs/**'
+  - '!**.md'
+```
+
+| Workflow | Before | After |
+|---|---|---|
+| `monorepo-validation.yml` | runs on every PR | runs only when a non-docs file changes |
+| `validate-monorepo.yml` | runs on every PR | runs only when a non-docs file changes |
+| `py311-import-gate.yml` | runs on every PR | runs only when a non-docs file changes |
+| `secret-scan.yml` | runs on every PR | runs only when a non-docs file changes |
+
+- `push` to `main` stays unfiltered on all four: the merge-push run is the
+  safety net, so a secret or breakage in a docs-only change is still caught
+  when it lands on main. `workflow_dispatch` is unchanged where present.
+- Each aux workflow is a single job, so trigger-level `paths:` gates the
+  whole workflow — the same effect as REL-125's per-job paths-filter gating
+  in the big CI workflow, without adding a detect job to four files.
+- Verified first-hand before editing: none of the four had any `paths:`
+  filter (read from main `e7dcfdac`).
+- Verified after editing: each file parses as YAML; byte diff vs main
+  `e7dcfdac` shows only the `on:` block changed (7 added lines per file).
+
+## Verification on this PR
+
+This PR touches the workflow files themselves, so the four aux jobs run on
+it — proving the filters evaluate and the jobs still run when their inputs
+change. CI check-runs for this PR: (filled after CI runs — see below).
+
+## Live proof owed after merge
+
+A docs-only PR must show all four aux jobs skipped. It cannot be shown
+pre-merge: a docs-only PR opened now would still carry the workflow-file
+changes in its diff, so the jobs would run. Sequence: merge this PR, then
+open a docs-only PR and record its check-runs here.
+
+## Five states
+
+- Implemented: yes — this PR.
+- Tested: CI on this PR (results appended below once the runs complete).
+- Merged: no — awaiting paired verification and coordinator merge.
+- Deployed: n/a — CI config, live on merge.
+- Production-verified: pending the post-merge docs-only skip proof.
+
+— Muse 10
