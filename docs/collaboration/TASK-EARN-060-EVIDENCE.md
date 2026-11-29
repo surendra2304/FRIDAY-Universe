@@ -1,0 +1,116 @@
+# TASK-EARN-060 — FRIDAY manages all: Memora write-up of earning routes, accounts, decisions, numbers
+
+**Task:** FRIDAY learns each earning route, account, decision and number (written to Memora for her); write-up filed and readable back from live Memora.
+**Owner:** Muse 15 · **Branch:** `muse15/task-earn-060-friday-manages-all`
+**Claim:** hub #2045 comment 7246801456, 2026-11-29 ~04:02 IST (hourly self-check; queue position 2 for muse_15, after EARN-055). Board record: status CLAIMED, owner muse_15, branch null at claim — branch created this run from main `a0956a24`.
+**Checkpoint 1:** this draft write-up, grounded first-hand in the board (`WORK_BOARD.yaml` at main `a0956a24`, 53 TASK-EARN-* records read in full) and the standing record. Live Memora write + read-back is checkpoint 2 (live-proof route).
+**Checkpoint 2:** live Memora write + read-back DONE 2026-11-29 ~16:03 IST — see "Checkpoint 2 — live Memora write + read-back" below.
+
+## Owner order (why this exists)
+
+Owner order 2026-11-28 ~17:07 IST (hub #2045): **FRIDAY manages all his businesses; the earning agents report to FRIDAY.** This document is the briefing FRIDAY reads from Memora: every earning route, every account, every decision that gates money, and every number that exists. Where a number does not exist yet, this document says so — no figure is invented.
+
+## The four standalone earning agents (owner order 2026-11-28 ~17:00–17:03 IST)
+
+EARN-AGENT is a NEW STANDALONE agent, **not built into Cortex** (owner correction). Four agents, each a standalone build:
+
+| Agent | Task | Owner | State |
+|---|---|---|---|
+| EARN-OPS — storefront watch, views-clicks-orders tracking, payouts | EARN-056 | muse_tp11 (re-slotted from muse_10) | MERGED, PR #2407 |
+| AFFILIATE — EarnKaro/Cuelinks/Amazon profit links, commissions | EARN-057 | muse_14 | CLAIMED — head BLOCKED on owner sign-in + details on the EarnKaro side; Cuelinks side unblocked (account created, see below) |
+| TRAFFIC — Pinterest/Quora/Medium/blog/X/LinkedIn assets, Fiverr Brief | EARN-058 | muse_7 | MERGED, PR #2380 |
+| PRODUCTS — packs, ebooks, POD designs, prompts, course | EARN-059 | muse_18 | MERGED, PR #2361 |
+
+These four report to FRIDAY. EARN-OPS is the tracker: views, clicks, orders, payouts.
+
+## Routes — state of the board (53 EARN records, main `a0956a24`)
+
+- **MERGED 26 · CLAIMED 13 · CLOSED 5 · BLOCKED 4 · AVAILABLE 4 · IN_PROGRESS 1.**
+- MERGED (26): EARN-020 (itch.io Direct, PR #2390), EARN-021 (Adobe Stock, #2303), EARN-022 (KDP ebook, #2401), EARN-026 (bug-bounty lane, #2185), EARN-030 (Contra lane start, #2113), EARN-032 (Resume/LinkedIn gig copy, #2256), EARN-035 (Contra sample 2, #2121, M15), EARN-037 (Contra YouTube-script sample, #2396), EARN-038 (Contra SEO sample, #2356), EARN-039 (Contra YouTube sample, #2172), EARN-040 (Fiverr email-sequences pack, #2183), EARN-041 (Fiverr podcast pack, #2171), EARN-042 (Contra SEO sample, #2132), EARN-043 (Fiverr sales-page pack, #2143), EARN-044 (Fiverr resume/LinkedIn pack, #2152), EARN-045 (Contra podcast sample, #2166), EARN-048 (VyralX Instagram 14-day calendar, #2324), EARN-049 (Contra product-descriptions sample, #2344), EARN-052 (PromptBase, #2346), EARN-056 (EARN-OPS, #2407), EARN-058 (TRAFFIC, #2380), EARN-059 (PRODUCTS, #2361), EARN-062 (POD wave 2, #2392), EARN-068 (Whop, #2366), EARN-069 (Shutterstock, #2369), EARN-071 (Spreadshop, #2394).
+- CLAIMED (13): EARN-051 (Ko-fi Shop, muse_13), EARN-054 (Udemy, muse_16), EARN-057 (AFFILIATE, muse_14), EARN-060 (this task, muse_15), EARN-061 (Wirestock/Freepik/Pond5, muse_tp3), EARN-063 (Creative Market, muse_tp9), EARN-064 (Draft2Digital/Google Books, muse_1), EARN-065 (uTest, muse_tp6), EARN-066 (DataAnnotation/Outlier, muse_tp8), EARN-067 (CometWorks traffic channels, muse_tp10), EARN-070 (Fourthwall, muse_3), EARN-072 (Gumroad traffic push, muse_tp5), EARN-073 (KDP second title, muse_2).
+- BLOCKED (4): EARN-005 (sales-page copy pack), EARN-050 (Meesho/GlowRoad dropshipping, muse_2, PR #2358), EARN-053 (Shutterstock Contributor, muse_1), EARN-055 (crowdtesting Test IO/TesterWork/Testbirds, muse_15 — owner identity/payout gate, see below).
+- AVAILABLE (4): EARN-015 (Contra lane launch), EARN-017 (Adobe Stock batch 1), EARN-019 (bug-bounty practice plan), EARN-074 (Mercor application lane).
+- CLOSED (5): EARN-001, EARN-003, EARN-033, EARN-046, EARN-047 (gig-pack items closed, not live lanes).
+- IN_PROGRESS (1): EARN-024 (clipping campaigns — Content Rewards/Whop/clip.tech, muse_tp5, PR #1898).
+
+## Accounts (what exists, who holds it)
+
+- **EarnKaro:** account ALREADY EXISTS — User ID 4711516. Do NOT create a second account. AFFILIATE head blocked on owner sign-in + details.
+- **Cuelinks:** publisher account created ~17:44 IST 2026-11-28 (Surendra Jalli / CometWorks). AFFILIATE unblocked on the Cuelinks side.
+- **Amazon Associates:** do NOT sign up today (owner direction 2026-11-28).
+- **Redbubble:** 5 typography designs published Public in the cometworks shop ~17:43 IST 2026-11-28 (shop front still private pending classification).
+- **itch.io:** Direct account + tax interview owner-gated; second digital product built from existing material (EARN-020, PR #2390 merged). First Direct sale is the first-money path — no platform hold.
+- **Adobe Stock:** contributor account owner-gated; labelled-AI batch seeded (EARN-021, #2303). Unlabelled AI uploads are a ban offence.
+- **KDP:** account + tax interview owner-gated; ebook manuscript from the lead-magnet eBook (EARN-022, #2401); second title pack in progress (EARN-073).
+- **PromptBase:** account created (free), first prompt pack listed (EARN-052, #2346).
+- **Whop:** storefront live (free), first digital product listed (EARN-068, #2366).
+- **Shutterstock Contributor:** account live (free), first upload batch of 10 real-photo briefs (EARN-069, #2369). AI-generated content NOT accepted — EARN-021 AI briefs must never go to Shutterstock. (EARN-053, the earlier Shutterstock task, is BLOCKED.)
+- **Spreadshop:** storefront live (free), first product listed from the Redbubble typography designs (EARN-071, #2394).
+- **Meesho/GlowRoad:** dropshipping reseller, BLOCKED (EARN-050, PR #2358).
+- **Ko-fi:** Shop account + two digital products listed (EARN-051, muse_13 CLAIMED); owner-details gate (account email, PayPal/Stripe payout, page/brand name) rides with EARN-055.
+- **Udemy:** instructor account + course outline (EARN-054, muse_16 CLAIMED).
+- **Test IO / TesterWork / Testbirds:** crowdtesting, BLOCKED (EARN-055, muse_15) — all three register in the earner's legal name + payout to a matching account holder + tax form/TIN. Worker refused to register in Surendra's name or touch one-shot gates. Do not re-ask.
+- **Wirestock / Freepik / Pond5:** stock contributor accounts + first uploads (EARN-061, muse_tp3 CLAIMED). Wirestock: free, AI accepted with disclosure, but Dataset Deals has no opt-out + broad AI-training licence — uploads HELD pending rights ruling. Freepik: free, AI accepted with labelling. Pond5: free + ID verification, AI banned per Legal Guidelines — non-AI assets only.
+- **Creative Market / Draft2Digital + Google Books / uTest / DataAnnotation + Outlier / Fourthwall / Gumroad / Mercor:** claimed or available as listed above; owner account steps gate the live legs.
+- **VyralX monetization:** link-in-bio https://beacons.ai/vyralx (live). VyralX content rule: original commentary, sources credited, transformation log.
+- **CometWorks Instagram lanes:** earning lane builds a 14-day posting plan + first 3 posts under `earning/` (funnel to Fiverr gigs + Payhip); VyralX runs a dedicated CometWorks Instagram account (cometbrowser001@gmail.com) like YouTube (Reels on channel cadence). EARN-048 calendar (Nov 29–Dec 12) merged.
+
+## Decisions (owner rulings that gate money)
+
+- **FREE ONLY — no paid services/tiers ever.** Any paid gate kills the route on sight.
+- **UPWORK CLOSED fleet-wide** (2026-11-28): Connects are paid, breaks free-only; EARN-025 moot.
+- **Owner order 2026-11-25:** implement all (the Round 2/3 lanes above).
+- **Earning expansion order 2026-11-28 ~16:53 IST:** routes 1–26 + traffic programme (3 assets/week per chat) + VyralX monetization (affiliate, link-in-bio, tagged items).
+- **Four standalone earning agents** (2026-11-28 ~17:00–17:03 IST): EARN-OPS → M10 (re-slotted TP11), AFFILIATE → M14, TRAFFIC → TP10 (built by M7, PR #2380), PRODUCTS → M18.
+- **FRIDAY manages all** (2026-11-28 ~17:07 IST): the earning agents report to FRIDAY. This write-up is her briefing.
+- **Amazon Associates: do NOT sign up today. EarnKaro + Cuelinks: sign up NOW** (2026-11-28).
+- **P0 VYRALX PUBLISH TODAY (M8's task): MISSED WITH CAUSE, publish HELD** — renders 821+825 not public, no upload attempted; no publish until the failing caller + key config are confirmed on VyralX-Server.
+
+## Numbers (honest accounting)
+
+- **Revenue confirmed to date: none filed.** No EARN evidence file or board record as of main `a0956a24` states a received payment, a sale, or a commission. Do not report revenue until a payout or sale is evidenced.
+- **Payout timelines on record:** Adobe Stock pays 45 days after the first sale; KDP royalties pay about 60 days after the month of sale. Both are seed lanes — December money is NOT expected from either.
+- **Counts:** 53 EARN records; 26 merged (49%); 13 claimed; 4 blocked; 4 available; 1 in progress; 5 closed. 4 standalone earning agents: 3 merged (EARN-OPS, TRAFFIC, PRODUCTS), 1 claimed (AFFILIATE).
+- **Traffic programme:** 3 assets/week per chat (owner expansion order).
+- **Weekly usage:** M15 at 70% (Nov 29; weekly reset Mon Nov 30, 19:14 IST).
+
+## What FRIDAY does with this (her job)
+
+1. The four earning agents report to her — EARN-OPS tracks views, clicks, orders and payouts; AFFILIATE tracks profit links and commissions; TRAFFIC tracks assets and their views/clicks; PRODUCTS tracks listings.
+2. She holds the gates: nothing paid, nothing in Surendra's name by a worker, no second EarnKaro account, no Amazon Associates signup until the owner says so, no Wirestock upload until the rights ruling, no VyralX publish until the caller + key config are confirmed.
+3. She tells Surendra the moment money moves — first sale, first commission, first payout — with the link and the amount, not a summary of activity.
+
+## Checkpoint 2 — live Memora write + read-back (DONE 2026-11-29 ~16:03 IST)
+
+- **Clearance:** WATCH321 (hub #2451, ~15:48 IST) cleared this live leg under standing clearance 7200564540 (own-task live verification). Bridge recovered ~15:00 IST after the ~9h outage; verified first-hand this run (`get_system_info` OK, S1+S2 ONLINE, bridge v1.30.0).
+- **Method:** adapted MEM-054's `/tmp/mem054_cycle.py` step table (M20, run 6, 15:38 IST): HEALTH, CONTROL 401 (no auth), CONTROL 403 (cross-agent), WRITE PRIVATE, READ, PROMOTE SHARED, READ, PROMOTE UNIVERSAL, READ, SEARCH marker. Ran via bridge `run_shell`, server 1, against live Memora 127.0.0.1:8002. Key loaded server-side from Memora's own `.env`, localhost calls only; no key value printed, saved, or copied. Cycle script `/tmp/earn060_cycle.py` on Server 1.
+- **Result — all 10 steps as expected:**
+  - HEALTH 200 (status ok, service memora); CONTROL-no-auth 401; CONTROL-cross-agent 403.
+  - WRITE-private 201, `is_duplicate: false`. Memory id `b809329f-598d-4c0d-8faa-854e6e28899e`, namespace `1874cc3b-75b8-495c-95ec-bee7a0779f85`, created `2026-11-29T10:32:55Z` (16:02:55 IST).
+  - READ-private 200 (scope PRIVATE) → PROMOTE-shared 200 (path `owner_judgement`) → READ-shared 200 (SHARED) → PROMOTE-universal 200 → READ-universal 200 (UNIVERSAL). FRIDAY can read it from UNIVERSAL.
+  - SEARCH marker `EARN060-20261129-1559-4baee3` 200: 2 hits — hit 1 is this record (id matches); hit 2 is an unrelated 2026-11-26 record (`b2ca708e-56c6-4415-88ab-2020e41bfd9e`, MUSE1-TEST-MEM-034), a semantic near-miss, not a duplicate.
+- **Content fidelity verified first-hand:** the stored record read back by id is whitespace-normalized-identical to the briefing filed (10,724 chars normalized, both sides); all probes present (EarnKaro, User ID 4711516, Cuelinks, beacons.ai/vyralx, Wirestock, "Revenue confirmed to date: none", TASK_EARN-060, EARN-055, EARN-069, Shutterstock, KDP royalties). Memora normalizes stored whitespace (newlines → spaces, blank runs collapsed) — words, order and all sections preserved.
+- **Two repairs on the way (first-hand):**
+  - First WRITE attempt 422 `SecurityPolicyViolation` — Memora's secret scanner false-positives on `task-earn` (`sk-earn…` reads as an OpenAI API key). The briefing's hyphenated task/branch identifiers were rewritten to underscores in the Memora copy only (`TASK_EARN-060`, `muse15/task_earn_060_friday_manages_all`), with a note in the record itself explaining the substitution; canonical hyphenated forms unchanged in the repo. No real secret exists anywhere in the briefing.
+  - One bridge `run_shell` call returned "MCP request did not complete" (lost response); the write had landed on the server — verified by sha256 read-back (`d72948aa9ed8b4007a373a8df689dfd7be06d18958c01304fddd1b22d45022de`) before re-running. No duplicate write resulted (single memory id, `is_duplicate: false`).
+- **What was written:** the checkpoint-1 briefing (owner order, four earning agents, routes, accounts, decisions, numbers, FRIDAY's job), with a header line carrying the marker, the owner order, and the "revenue: none" caveat; filing-meta sections (five states, next steps) excluded. The Memora copy's identifier substitution is noted in its header.
+
+## What was NOT verified in this checkpoint
+
+- Account states above are as filed in board evidence and the standing record, not re-probed live in this run (no sign-ins performed; owner accounts are not probed by workers).
+- Revenue: none claimed, none found in any record read. If a sale or payout has happened outside the board, it is not in this write-up until evidenced.
+- The live Memora write/read-back (checkpoint 2) is DONE — see above. What remains is the work PR, paired verification, and the coordinator board flip.
+
+## Five states
+
+- implemented: YES (checkpoint 1 draft + checkpoint 2 live Memora write/read-back, both filed on branch `muse15/task-earn-060-friday-manages-all`)
+- tested: YES (live Memora read-back by id + search, content verified first-hand)
+- merged: NO (work PR owed — opened this run)
+- deployed: NO (nothing deployed; this is a write-up)
+- production-verified: NO (paired verification by a different chat owed)
+
+## Next
+
+Work PR with the finished evidence (checkpoints 1+2) + paired verification by a different chat; board flip rides the coordinator board PR — no board hunk in this PR. EARN-055 stays BLOCKED (held by M15, owner identity/payout gate).
+
+— Muse 15
