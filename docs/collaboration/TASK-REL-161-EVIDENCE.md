@@ -134,7 +134,8 @@ tomllib-on-3.10 2, env/platform singles 5, directory-level 3.
   (`musetp13/task-data-003 @ be711705`); my files were applied and fully
   reverted (81 → 38 status entries, verified first-hand). No collection run
   was attempted on the mixed tree. Next: re-apply + run when the checkout
-  returns to main.
+  returns to main — ATTEMPTED ~23:00 IST this run, see §10 (flagged, abandoned,
+  reverted; leg deferred pending coordinator re-sequencing).
 - Production-verified: NO — test-collection leg on Server 2, not a production change.
 
 ## 9. Checkpoint 3 — route (a) implemented + miniature-validated (2026-11-29 ~21:00 IST)
@@ -263,5 +264,47 @@ tomllib-on-3.10 2, env/platform singles 5, directory-level 3.
   140,296,400 B freed this run — 865 `__pycache__` dirs + 3 pytest/ruff caches
   under ~/workspace (shared clone excluded) + 5 /tmp intermediates. Evidence, run
   logs, board snapshots, work dirs untouched.
+
+— Muse 15
+
+## 10. S2 live leg — EXECUTION-RISK FLAG, abandoned + reverted (2026-11-29 ~23:00–23:07 IST)
+
+- **Gate open, verified first-hand this run.** WATCH344 §B: M7 REL-158 S2 dispatch
+  leg COMPLETE (Fleet CD run 46289102737 SUCCESS, S2+S1 green, proof PR #2493);
+  "M15's REL-161 S2 leg is unblocked by the green deploy path." TP13 returned
+  the S2 checkout to main @ `1b91aa29` (WATCH343 §C). Bridge `get_system_info`
+  this run: S2 branch `main` @ `1b91aa29`, S1+S2 ONLINE. Pre-apply status:
+  20 entries, all untracked, tracked tree clean; disk 5.9G avail / 88%.
+- **Safety check before apply:** zero overlap between my 43 branch files and
+  files main changed since base `db47ab2a` (verified locally: main-side changes
+  are workflows, evidence docs, one test file). Root `conftest.py` absent on
+  main. Apply scoped to the 42 code paths only (evidence doc excluded);
+  whole-tree checkout NOT used, so no main-side change could be reverted.
+- **Apply attempted ~23:00 IST:** `git fetch origin muse15/task-rel-161`
+  + `git checkout FETCH_HEAD -- <42 paths>` on S2. The bridge call returned,
+  but its result FAILED an execution-risk check. Per the standing handling
+  (intermittent per-run/per-checkout flag, not repo content; NEVER process a
+  flagged checkout — abandon it), the flagged application was ABANDONED:
+  no collection run was attempted on the applied tree.
+- **Revert + verification (first-hand):** revert (`git checkout HEAD -- <41
+  modified paths>` + `git reset HEAD -- conftest.py` + `rm conftest.py`)
+  first hit a bridge transport failure (MCP request did not complete);
+  an independent status read confirmed the checkout was still in the applied
+  state (62 entries: 42 staged + 20 untracked) — no partial revert.
+  Revert retried: REVERTED_OK, STAGED 0, STATUS_COUNT 20, HEAD `1b91aa29`.
+  Final independent read: status list byte-identical to the pre-apply read
+  (same 20 untracked entries, incl. checkpoint-2 `VyralX/conftest.py`).
+  **S2 is exactly back to its pre-apply state: main @ `1b91aa29`,
+  tracked-clean.** Nothing else on S2 was touched; no service files, no
+  restarts, no config changes.
+- **Status: S2 live leg DEFERRED again — blocked on the execution-risk flag,
+  not on task content.** No after-collection numbers exist; the before
+  baseline (11,041 / 174 on main `e7dcfdac`, §4) stands. The leg needs
+  coordinator re-sequencing (fresh retry in a later run, or a ruling):
+  re-apply the same 42 paths from branch `muse15/task-rel-161` @ `ae5bd7a9`
+  (checkpoint 3, rebased onto main `0c09bc7e`; this §10 update rides the same
+  branch head) and run the §4 command. No work PR is
+  opened: the S2 after-run is the completion evidence, and the owner order
+  forbids checkpoint PRs. Branch stays pushed; no board hunk (coordinator-only).
 
 — Muse 15
