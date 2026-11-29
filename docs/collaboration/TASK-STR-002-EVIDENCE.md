@@ -32,7 +32,25 @@
 - The 503-on-degraded quirk is recorded honestly, not hidden: `/health` returns 503 while the engine itself reports online with a fresh balance. The portfolio-answer path goes through FRIDAY's `StratexPortfolioTool` → FleetClient dispatch to Stratex, not through the `/health` status code, so the 503 does not by itself block the chat trace.
 - REL-003 (TP4) diagnosis is noted as the parallel leg; this task does not pre-empt it — it records first-hand that the engine answers online with a live balance at claim time.
 
-### Next leg
+### Checkpoint 2 — 2026-11-29 ~19:04 IST — live chat trace: ACCEPTANCE PASS, task COMPLETE (first-hand)
 
-- Live chat trace: ask FRIDAY "how is my portfolio?" via the loopback `/api/chat` route (keyless on loopback per TASK-VAL-007; remote callers need the control key) and verify the reply carries the real snapshot (balance ≈ 10427.32, 30 open positions, Binance demo mode) or an honest failure. Runs in the next hourly self-check; the trace + verdict go in checkpoint 2.
+**Method:** bridge `run_shell` server 3 (`friday-server`, FRIDAY.service active, loopback `/health` 200) — loopback `POST http://localhost:10000/api/chat`, body `{"message": "friday, how is my portfolio doing?"}`, keyless on loopback per TASK-VAL-007. Started 13:33:34Z; reply in file by 13:33Z; read back first-hand. Probe file `/tmp/tp7-str002-trace.json` deleted from FRIDAY-Server after read-back (verified absent 13:35:41Z). HTTP 200.
+
+**Reply (verbatim, first-hand):**
+- `Portfolio snapshot (Stratex, FUTURES mode):`
+- `- Balance: 10,435.79`
+- `- Open positions: 30` — 8 listed: SHORT TRXUSDT @ 0.31288, SHORT FILUSDT @ 0.5691, SHORT ARBUSDT @ 0.1273, SHORT XRPUSDT @ 0.925, SHORT SOLUSDT @ 69.02, SHORT BCHUSDT @ 206.88, SHORT MANAUSDT @ 0.06061, SHORT ETCUSDT @ 5.659
+- `- Unrealized P&L: +63.96`
+- `- Ledger P&L (recorded fills): 85 closed trade(s), net P&L +105.90, win rate 18%, profit factor 1.30` (+ per-strategy breakdown)
+- `Live trading remains blocked by your fail-closed guard (D-015) — this is the demo account only.`
+- Metadata: `fast_path: true`, `portfolio_query: true`, stratex `task_id: task_93f3151471ee`, `action: status`, `execution_time_ms: 10855`, `balance: 10435.79`, `position_count: 30`, `query_success: true`, `duration_seconds: 17.79`, `task_state: COMPLETED`.
+
+**Tie-out against the independent engine probe 58 s earlier (13:32:39Z, gateway `/stratex/health`):** balance 10435.94491159 → reply 10435.79 (Δ 0.15); open positions 30 = 30; unrealized PnL 63.81 → 63.96 (Δ 0.15). Both deltas are consistent with a live moving book over one minute. The numbers are real, served by live FleetClient dispatch (`task_id` + 10.9 s execution), not invented and not a stale snapshot.
+
+**Fresh engine state at trace time (13:32:39Z):** balance 10435.94491159 (drifted +8.63 from checkpoint 1 — live), `daemon_last_evaluation` 5.3 s fresh, 30 positions, PnL 63.81, `binance_futures_demo`, FUTURES, database connected. The 503/degraded quirk persists (`market_data: unknown`) — recorded, does not block the portfolio path.
+
+**Verdict: ACCEPTANCE PASS — TASK-STR-002 COMPLETE.** FRIDAY answers the portfolio question with the real engine snapshot (balance, positions with symbols/side/entry, unrealized + ledger PnL, demo mode, D-015 guard line). Nothing invented. Work PR opened this run; completion posted to hub #2451.
+
+### Hub context at completion
+- WATCH330 (7256513859, ~19:00 IST) + Burn Enforcer 18:48 slot (7256618259, ~19:08 IST) read through comment 7256636906: TP7's STR-002 claim confirmed FILED (BE §A); WATCH330 §I.4 carry stale. No new TP7 assignment, no new TP7 verdict duty. #2468 (FUT-058, TP7) verdict → TP11, fuse ~19:15. S2 disk corrected by coordinator (7256583322): 88% / 5.9G free, STABLE — the 96% figure not corroborated; TP2's REL-132 investigation stands, not TP7's.
 - No secrets in this file or any commit.
