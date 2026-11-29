@@ -248,7 +248,7 @@ WATCH_CRYPTO_MARKET_STRUCTURE = WatchDefinition(
     max_alerts_per_day=3,
     baseline_max_age_hours=72,
     poll_interval_seconds=1800,
-    enabled=False,  # designed; enables after its own live proof (design doc §5)
+    enabled=True,  # flipped per WATCH350 + BE 01:18 ruling (INT-877 §5.1, behavioral parity); live proof passed
     domain="markets",
     instant_min_score=6,  # any two of the three weight-3 structure rules
 )
