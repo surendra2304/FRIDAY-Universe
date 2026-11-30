@@ -22,6 +22,14 @@ code.line.number) decomposes it:
   resort when the line could not be played at all, and no greeting
   stack fires once the user has spoken.
 
+TASK-P18-02 (2026-11-30) inverts the D8 priority: the generated
+greeting is now primary (the recorded line was identical every
+session — owner defect 1) and the shipped WAV survives only as the
+dead-air fallback when the model greeting never materializes. The
+one-greeting-owner rule and the user-spoke suppression are
+unchanged; only which greeting fires first flips, and the tests
+below pin the new order.
+
 TASK-VOI-016 (2026-11-17) supersedes the D5 half of the fix above:
 re-run #10d proved the settle-hold itself is a defect — it delayed
 the session start by the greeting's whole stretched playback
@@ -130,7 +138,7 @@ def test_entrypoint_counts_the_job_active_for_the_warm_guard():
     assert "ctx.add_shutdown_callback(_voi014_job_finished)" in src
 
 
-# ---------- D8: _greet_when_ready is fallback-only ----------
+# ---------- D8: one greeting owner; TASK-P18-02 inverts the priority ----------
 
 def _greet_src() -> str:
     src = inspect.getsource(w.entrypoint)
@@ -158,16 +166,47 @@ def test_greet_when_ready_user_spoke_blocks_every_greeting():
     assert first_gate < greet_src.index("sess.generate_reply(user_input=_greeting_prompt)")
 
 
-def test_model_greeting_only_after_the_line_could_not_play():
+def test_model_greeting_first_wav_only_as_dead_air_fallback():
     greet_src = _greet_src()
-    failed_at = greet_src.index("VOICE fixed-line greeting could not be played")
     reply_at = greet_src.index("sess.generate_reply(user_input=_greeting_prompt)")
-    played_return_at = greet_src.index(
-        'logger.info("VOICE fixed-line greeting played (recorded line)")'
-    )
-    # A played line returns; the model greeting sits strictly behind
-    # the could-not-play branch.
-    assert played_return_at < failed_at < reply_at
+    fallback_at = greet_src.index("VOICE generated greeting never materialized")
+    play_at = greet_src.index('_play_fixed_line(ctx.room, "greeting")')
+    delivered_at = greet_src.index("VOICE generated greeting delivered (model spoke)")
+    # The generated greeting is requested first; a delivered model
+    # greeting returns before the fallback can fire; the WAV plays
+    # only after the model watch expires with nothing materialized.
+    assert reply_at < delivered_at < fallback_at < play_at
+
+
+# ---------- TASK-P18-02: _greeting_delivered watch ----------
+
+def _turn(last_assistant_ts=0.0, spoke=False):
+    return {
+        "last_assistant_ts": last_assistant_ts,
+        "spoke": spoke,
+    }
+
+
+def test_greeting_delivered_on_assistant_item():
+    assert w._greeting_delivered(_turn(12.0), 10.0, False) is True
+
+
+def test_greeting_delivered_on_agent_speaking():
+    assert w._greeting_delivered(_turn(0.0, True), 0.0, False) is True
+
+
+def test_greeting_not_delivered_on_silence():
+    # No assistant item, no speech: the watch must keep waiting so
+    # the dead-air fallback can fire.
+    assert w._greeting_delivered(_turn(0.0), 0.0, False) is False
+
+
+def test_greeting_not_delivered_by_a_stale_assistant_item():
+    # The turn dict is shared across watchdog rebuilds: an assistant
+    # item from BEFORE the greeting request must not certify it.
+    assert w._greeting_delivered(_turn(10.0), 10.0, False) is False
+    # Nor must speech that already happened before the request.
+    assert w._greeting_delivered(_turn(0.0, True), 0.0, True) is False
 
 
 def test_handlers_mark_user_spoke():
