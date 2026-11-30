@@ -644,6 +644,10 @@ jobs:
           # TASK-VYR-059: tests/unit/test_ig2_cor_agent_budgets.py rides in
           # this invocation so the REL-068 guard sees it collected (CTX-008
           # shipped it uncollected; it blocked this PR's contracts check).
+          # TASK-P11-14: tests/unit/test_risk_assessment_report.py rides in
+          # this invocation — the new regression tests for the /risk/report 500
+          # fix; without this the tier-1 job never collects them (on PR #2547
+          # testmon deselected all 198 collected tests and 0 ran).
           # Proven locally in the same venv: 14 passed.
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
@@ -655,6 +659,7 @@ jobs:
             tests/unit/test_e2e_tier1.py tests/e2e/test_e2e_tier1.py \
             tests/unit/test_ig2_cor_agent_budgets.py \
             tests/unit/test_conversational_agents_earn027.py \
+            tests/unit/test_risk_assessment_report.py \
             --deselect tests/unit/test_e2e_tier1.py::test_f16_readme_contains_env_vars_table \
             --deselect tests/unit/test_e2e_tier1.py::test_f16_env_example_contains_all_core_settings \
             --deselect tests/e2e/test_e2e_tier1.py::test_f16_readme_contains_env_vars_table \
