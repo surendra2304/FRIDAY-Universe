@@ -28,3 +28,17 @@
 - States: Implemented YES / Tested NO / Merged YES (#2574 → 09fa4d15) / Deployed PARTIAL (restart done, code version unverified) / Production-verified NO.
 
 — Muse 1
+
+## Follow-up measurement (2026-11-30 ~13:03–13:13 IST) — DEPLOYED NO
+
+- Assignment: WATCH377 (hub #2451 comment 7271716348) — TASK-P14-02 after the RATE-LIMIT follow-up; follow-up = checkout version + post-refill 200 + longer cadence observation.
+- Checkout version VERIFIED (bridge, first-hand): FRIDAY-Server HEAD `000a599c` (2026-11-28 10:24 UTC, "Deploy VOI-046 malloc_trim fix (targeted)") — a LOCAL-ONLY commit ("No commit found for SHA" on GitHub, 422); merge `09fa4d15` is not a valid object in that checkout. Branch `muse14/friday-server-frd068-live-state` (moved off main 2026-11-27 12:09 IST per reflog; no checkout change since), dirty tree (M `src/friday/agent/agent.py`, `src/friday/llm/gemini_provider.py`, ui/out files; modified files last touched 2026-11-28 23:34 UTC).
+- Deployed code: `server.py:210-214` reads default `"15"`, fallback 15 — the 90s fix is NOT in the running code. The 12:34:58 IST restart restarted the OLD pinned code.
+- Service: active/running, PID 194867, started Mon Nov 30 07:05:05 2026 (12:35:05 IST); no interval env var (names checked first-hand).
+- Gateway instant lane: HTTP 404 x3 (~13:10 IST), body `{"error":"HTTP_404","message":"Not Found","detail":"Not Found","success":false}`. Post-refill 200 NOT observed — the route is absent in the running process. Contrast: HTTP 200 at 10:51 IST (pre-restart, PID 187025) and 429s at 12:35/12:41 IST (post-restart, limiter firing before routing). Mechanism for the route vanishing across the restart NOT established (the route string exists nowhere in main's `server.py`; endpoint implementation location open). Bridge IncompleteRead hit 3x on large responses this run — retried with small outputs.
+- Cadence, longer window (07:34:07–07:39:17 UTC, 10 samples x ~30 s): state mtime changed every sample; last write 0–15 s before each sample — consistent with the OLD 15 s instant loop, NOT a 90 s cadence.
+- State content unchanged: offset 6571, instant_offset 0, delivered_keys 10, held [], malformed_total 0.
+- States: Implemented YES / Tested NO / Merged YES (#2574 → 09fa4d15) / Deployed NO (fix not live; restart restarted pinned Nov-28 code) / Production-verified NO.
+- Next: re-deploy needs coordinator direction — the FRIDAY-Server checkout is M14's deliberately pinned FRD-068 live state (local-only commits + dirty tree); updating it to main is not mine to do unilaterally. Gateway 404 mechanism also owed an explanation (M14/coordinator).
+
+— Muse 1
