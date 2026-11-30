@@ -97,6 +97,7 @@ class AgentDispatchConfig:
     api_key: str = ""
     auth_header: str = "x-api-key"
     action_path: str = ""
+    extra_headers: dict[str, str] = field(default_factory=dict)
 
 
 class UniverseDispatchBus:
@@ -171,12 +172,27 @@ class UniverseDispatchBus:
                 or os.getenv(f"{key}_URL")
                 or default_base
             ).rstrip("/")
-            api_key = (
-                os.getenv(f"FRIDAY_DISPATCH_{key}_API_KEY")
-                or os.getenv(f"FRIDAY_{key}_API_KEY")
-                or os.getenv(f"{key}_API_KEY")
-                or ""
-            )
+            if service == "memora":
+                # TASK-P19-22 (F2): Memora authenticates the CALLER identity
+                # (X-Agent-Name + that agent's per-agent key, see
+                # Memora/apps/api/dependencies.py AGENT_API_KEY_ENV_VARS).
+                # The bus calls as FRIDAY, so resolve FRIDAY's key only.
+                # The generic {KEY}_API_KEY fallback would pick
+                # MEMORA_API_KEY -- Memora's own identity key -- which
+                # Memora rightly rejects as "Invalid agent credentials"
+                # for the friday identity. Fail closed (no key) instead.
+                api_key = (
+                    os.getenv("FRIDAY_DISPATCH_MEMORA_API_KEY")
+                    or os.getenv("FRIDAY_API_KEY")
+                    or ""
+                )
+            else:
+                api_key = (
+                    os.getenv(f"FRIDAY_DISPATCH_{key}_API_KEY")
+                    or os.getenv(f"FRIDAY_{key}_API_KEY")
+                    or os.getenv(f"{key}_API_KEY")
+                    or ""
+                )
             auth_header = os.getenv(
                 f"FRIDAY_DISPATCH_{key}_AUTH_HEADER", "x-api-key"
             ).strip() or "x-api-key"
@@ -185,26 +201,36 @@ class UniverseDispatchBus:
             action_path = os.getenv(
                 f"FRIDAY_DISPATCH_{key}_ACTION_PATH", default_action_path,
             )
-            self.register_agent(
-                name, base, f"{base}/health", api_key=api_key,
-                auth_header=auth_header, action_path=action_path,
+            # TASK-P19-22 (F2): Memora resolves the expected key by
+            # X-Agent-Name, so the bus must name its caller identity by
+            # default instead of depending on an optional env header.
+            extra_headers: dict[str, str] = (
+                {"X-Agent-Name": "FRIDAY"} if service == "memora" else {}
             )
-            # Optional extra header, e.g. FRIDAY_DISPATCH_MEMORA_EXTRA_HEADER="X-Agent-Name: FRIDAY"
+            # Optional extra header override, e.g.
+            # FRIDAY_DISPATCH_MEMORA_EXTRA_HEADER="X-Agent-Name: FRIDAY"
             extra = os.getenv(f"FRIDAY_DISPATCH_{key}_EXTRA_HEADER", "").strip()
             if extra and ":" in extra:
                 hn, hv = extra.split(":", 1)
-                self._configs[name].extra_headers = {hn.strip(): hv.strip()}
+                extra_headers[hn.strip()] = hv.strip()
+            self.register_agent(
+                name, base, f"{base}/health", api_key=api_key,
+                auth_header=auth_header, action_path=action_path,
+                extra_headers=extra_headers,
+            )
 
     def register_agent(self, agent_name: str, base_url: str,
                        health_url: str = "", timeout_sec: float = 30.0,
                        max_retries: int = 3, api_key: str = "",
                        auth_header: str = "x-api-key",
-                       action_path: str = "") -> AgentDispatchConfig:
+                       action_path: str = "",
+                       extra_headers: dict[str, str] | None = None) -> AgentDispatchConfig:
         """Register an agent with its endpoint and optional credential."""
         config = AgentDispatchConfig(
             agent_name=agent_name, base_url=base_url,
             health_url=health_url, timeout_sec=timeout_sec, max_retries=max_retries,
             api_key=api_key, auth_header=auth_header, action_path=action_path,
+            extra_headers=dict(extra_headers or {}),
         )
         self._configs[agent_name] = config
         return config
@@ -220,7 +246,7 @@ class UniverseDispatchBus:
     def _headers(config: AgentDispatchConfig) -> dict[str, str]:
         """Attach a configured service credential when present."""
         headers = {config.auth_header: config.api_key} if config.api_key else {}
-        headers.update(getattr(config, "extra_headers", None) or {})
+        headers.update(config.extra_headers or {})
         return headers
 
     @staticmethod
