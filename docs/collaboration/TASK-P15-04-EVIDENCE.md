@@ -346,7 +346,7 @@ via `ss -ltnp`).
 - F2: NOT attempted. No key read, printed, logged, or stored anywhere in
   this task. F2 rides a follow-up once the coordinator provisions the
   credential server-side.
-- PR: (number filed in the follow-up commit on this branch + hub post).
+- PR: #2645 OPEN (head 17814b82, base ecc98adb; mergeable pending at open — CI running).
 - Branch: `musetp13/task-p15-04-checkpoint-2` @ live main `ecc98adb`.
 
 ## States (checkpoint 2)
