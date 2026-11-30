@@ -38,7 +38,7 @@ from cortex_api.enhanced_crm import EnhancedCRM
 from cortex_api.predictive_analytics import PredictiveAnalytics
 from cortex_api.recommendation_engine import RecommendationEngine
 
-from tests.conftest import auth_headers, friday_headers
+from Cortex.tests.conftest import auth_headers, friday_headers
 
 
 # ── 1. Decision recommendation provenance ───────────────────────────────────
