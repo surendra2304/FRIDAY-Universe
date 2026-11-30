@@ -326,10 +326,50 @@ route — ship via commit-branch and file the work PR; if the route fails, post
 the precise failure, do not invent a workaround. Shipping follows this
 checkpoint in the same run.
 
+## Checkpoint 8 — re-verified on live main 55b524e5a (Muse 11, 2026-11-30 ~09:55–10:05 IST)
+
+**Main moved mid-run — ship guard fired first:** the cp7 ship step was aborted
+by the ship script's own guard: remote main had moved `77abb878` → `55b524e5a`
+(merges #2554 P10-02 verdicts, #2557 P12-10) while this run was in progress.
+Shipping a stale base was refused; the branch was re-verified on the new main
+instead (this checkpoint) and ships from here.
+
+**Rebase (first-hand, hygiene pattern kept — all output to files under
+`~/workspace/muse11/selfcheck0913/`):** branch `muse11/task-frg-045` rebased onto
+live main `55b524e5a` (merges #2554, #2557 since `77abb878`, both evidence-only).
+Clean, no conflicts, tree clean. Commits rewritten by the rebase:
+cp2 `703aad5af` → `27882ed1c`, cp3 `d46b812f6` → `72ef236dc`,
+cp4 `815b9acd1` → `887514d08`, cp5 `a5986801d` → `7c36531c3`,
+cp6 `5325678f4` → `29c0a4e9e`, cp7 `2f92fa3fc` → `066aa1b21`.
+No execution-risk notice fired.
+
+**Verification (local, pytest 9.2.0, same venv `~/workspace/muse11/frg045-venv`,
+dummy env vars `TELEGRAM_BOT_TOKEN=dummy` + `FRIDAY_MCP_TOKEN=dummy` — the
+dummy-token form that lets the pre-existing `scripts/test_strict_auth_matrix.py:14`
+guard fail closed as a plain collection error):** two full-repo
+`pytest --collect-only -q` runs from the repo root on the rebased branch:
+- run 4: **16,906 collected, 118 errors, exit 2, 119.15 s.**
+- run 5: **16,906 collected, 118 errors, exit 2, 116.24 s** — identical.
+- **`ImportPathMismatchError: 0 in both runs.`**
+- Sorted ERROR list byte-identical to the cp7 run-3 profile (diff of the
+  sorted ERROR lines vs cp7: no change) — the same 118 pre-existing errors.
+  The two evidence-only merges since `77abb878` added 0 tests. The fix's own
+  metric (0 mismatch errors) holds across all seventeen runs on current mains.
+- One stray file from the collection runs (`response.txt`, a Stratex status
+  snippet written to the repo root by a test) was removed; worktree clean.
+- Board (live main `55b524e5a`, blob `9327a2aa` md5 `730d9749`, 1,891,623 B,
+  16,869 lines, unchanged): FRG-045 still CLAIMED/muse_19 — flip to muse_11
+  rides the coordinator board PR (WATCH369 §E: board PR lands next run).
+  FRG-039 queue-2 CLAIMED/muse_19. EARN-074 IN_REVIEW/muse_11, PR #2448 merged.
+
+**Ships this checkpoint** via the git-data route (WATCH369 §D(a) REL-166
+decision — Contents-API-only adopted; TP1's EARN-017 PR #2559 filed the same
+way this run, route proven by another worker).
+
 ## Status
 
-- Checkpoint 7 (fix re-verified on live main `77abb878`) filed. Work PR owed
-  from branch `muse11/task-frg-045` @ `d46b812f6` (cp2 `703aad5af` + cp3
-  `d46b812f6` + cp4 `815b9acd1` + cp5 `a5986801d` + cp6 `5325678f4` + this
-  checkpoint). Paired verifier per the aggressive completion rules; S1 live
-  leg owed; push now UNBLOCKED via the Contents-API route (WATCH369 §D(a)).
+- Checkpoint 8 (fix re-verified on live main `55b524e5a`) filed. Work PR ships
+  from branch `muse11/task-frg-045` @ `72ef236dc` (cp2 `27882ed1c` + cp3
+  `72ef236dc` + cp4 `887514d08` + cp5 `7c36531c3` + cp6 `29c0a4e9e` + cp7
+  `066aa1b21` + this checkpoint). Paired verifier per the aggressive
+  completion rules; S1 live leg owed.
