@@ -27,6 +27,10 @@ class DAGExecutionResult:
     nodes_executed: int
     summary: str
     graph: DAGGraph | None = None
+    # TASK-P13-10 (slice 2): the Memora self-upgrade block recalled before
+    # this run, "" when nothing relevant existed. Records what the run
+    # learned from, so the loop is visible in the result, not just in logs.
+    lessons_applied: str = ""
 
 
 class AutonomousDAGOrchestrator:
@@ -69,6 +73,34 @@ class AutonomousDAGOrchestrator:
         scheduler = DagScheduler(graph)
         scheduler.validate()
         executed_count = 0
+
+        # TASK-P13-10 (slice 2): close the recall loop. Slice 1 (P11-20)
+        # writes a task-level lesson per run, but nothing ever recalled it:
+        # recall_memories scores by token overlap with the query, and the
+        # DAG loop prompts no model (BaseAgent.prompt_model is the only
+        # recall site). Recall here, from the task's own descriptive words
+        # (graph title + node titles + target files), and carry the block
+        # on the result. A recall failure must never fail the task.
+        descriptive = " ".join(
+            [graph.title or ""]
+            + [n.title for n in graph.nodes.values()]
+            + [f for n in graph.nodes.values() for f in (n.target_files or ())]
+        )
+        lessons_applied = ""
+        try:
+            lessons_applied = (
+                memora_client.build_self_upgrade_context(
+                    "forge", descriptive, domain="code_synthesis"
+                )
+                or ""
+            )
+        except Exception as exc:
+            logger.debug(f"Memora lesson recall failed: {exc}")
+        if lessons_applied:
+            logger.info(
+                f"Applying {len(lessons_applied)} chars of recalled Memora "
+                f"lessons to task '{task_id}'"
+            )
 
         logger.info(f"Beginning DAG execution for task '{task_id}' with {len(graph.nodes)} nodes")
 
@@ -126,12 +158,24 @@ class AutonomousDAGOrchestrator:
         # Task-level lesson (TASK-P11-20): one record summarising the whole
         # task, so future tasks can recall the outcome. Per-node records
         # above already exist; this is the missing task-level one.
+        # TASK-P13-10 (slice 2): the slice-1 record was unrecallable — its
+        # content held only the task id plus nodes_executed/progress, and
+        # recall_memories scores by token overlap with the query, so no real
+        # prompt ever matched it. Carry the descriptive words (node titles
+        # + target files, bounded) so a future similar task recalls it.
+        lesson_words = " ".join(
+            [n.title for n in graph.nodes.values()]
+            + [f for n in graph.nodes.values() for f in (n.target_files or ())]
+        )[:300]
         try:
             memora_client.learn_from_outcome(
                 agent_name="forge",
                 task_name=task_id,
                 status="success" if success else "failure",
-                actions_taken=f"nodes_executed={executed_count} progress={progress:.2f}",
+                actions_taken=(
+                    f"nodes_executed={executed_count} progress={progress:.2f}"
+                    f" work={lesson_words}"
+                ),
                 domain="code_synthesis",
             )
         except Exception as exc:
@@ -144,6 +188,7 @@ class AutonomousDAGOrchestrator:
             nodes_executed=executed_count,
             summary="All DAG nodes completed successfully" if success else "DAG execution failed or incomplete",
             graph=graph,
+            lessons_applied=lessons_applied,
         )
 
 
