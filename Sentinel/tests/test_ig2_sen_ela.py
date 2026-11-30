@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 PIL = pytest.importorskip("PIL")
 from PIL import Image  # noqa: E402
 
-from app.services.media_ela import (  # noqa: E402
+from Sentinel.app.services.media_ela import (  # noqa: E402
     ElaInputError, analyse_image_bytes,
 )
 

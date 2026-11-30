@@ -11,7 +11,7 @@ from friday.memory.in_memory import InMemoryConversationMemory
 from friday.skills.advisory_supervisor import AdvisorySupervisorSkill
 from friday.skills.registry import SkillRegistry
 from friday.skills.trading_bot_operator import TradingBotOperator
-from tests.mock_trading_bot import MockTradingBotServer
+from FRIDAY.tests.mock_trading_bot import MockTradingBotServer
 
 
 def _assert_mock_response_disclaims_live_data(response):

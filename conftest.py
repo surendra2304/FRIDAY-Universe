@@ -1,5 +1,24 @@
 """Root conftest for the FRIDAY Universe monorepo (TASK-REL-161 route (a)).
 
+Follow-up checkpoint 3 (TASK-REL-161 follow-up, remaining 39):
+  * FRIDAY / Futuris / Sentinel tests collect whole-repo after the
+    agent-root ``__init__.py`` packaging (distinct ``<Agent>.tests.conftest``
+    module names) plus the qualification of the few bare imports that
+    cannot resolve under the VyralX freeze (Sentinel ``app.services.*`` ->
+    ``Sentinel.app.services.*``; FRIDAY / Inference bare ``tests.*`` ->
+    ``<Agent>.tests.*`` — the bare name collides with the repo-root
+    ``tests/`` namespace package once the agent root is a package).
+  * Forge / Inference tests do NOT collect whole-repo and are excluded
+    below (``collect_ignore``). Their conftests import bare ``app.core.*``
+    and their app trees carry 146 / 140 internal bare-``app`` imports, so
+    no qualification can make them collect under the freeze without the
+    dual-execution hazard this file documents for VyralX (same module
+    executing as both ``app.X`` and ``<Agent>.app.X``). Their collection
+    home is tier-1 (agent-dir invocation, bare ``app`` = own tree) — the
+    same precedent as ``Inference/app/services/test_generation.py``.
+    Verified: ``collect_ignore`` in this file does not affect tier-1 runs
+    (the root conftest is not loaded when pytest runs from the agent dir).
+
 Why this file exists
 -------------------
 Every agent ships its own ``app/`` package (``VyralX/app``, ``Forge/app``,
@@ -84,3 +103,8 @@ if os.path.isdir(os.path.join(_FRIDAY_SRC, "friday")) and _FRIDAY_SRC not in sys
 
 # Freeze `app` NOW, before any test module can freeze it to another agent.
 import app  # noqa: F401  (intentional: pins the bare `app` package)
+
+# TASK-REL-161 follow-up checkpoint 3: Forge/tests and Inference/tests
+# cannot collect under the VyralX freeze (see docstring) — their
+# collection home is tier-1 (agent-dir invocation, bare `app` = own tree).
+collect_ignore = ["Forge/tests", "Inference/tests"]

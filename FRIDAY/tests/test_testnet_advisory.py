@@ -10,7 +10,7 @@ from friday.operators.testnet_advisory_operator import TestnetAdvisoryOperator
 from friday.skills.registry import SkillRegistry
 from friday.skills.testnet_advisory_monitor import TestnetAdvisoryMonitorSkill
 from friday.skills.trading_bot_operator import TradingBotOperator
-from tests.mock_trading_bot import MockTradingBotServer
+from FRIDAY.tests.mock_trading_bot import MockTradingBotServer
 
 
 @pytest.fixture(scope="module")

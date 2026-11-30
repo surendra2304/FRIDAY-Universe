@@ -11,7 +11,7 @@ from friday.operators.forge_supervisor_operator import ForgeSupervisorOperator
 from friday.skills.forge_manager import ForgeManagerSkill
 from friday.skills.forge_templates import ForgeTemplateLibrary, TaskTemplateType
 from friday.workflows.forge_review_workflow import ForgeReviewWorkflow
-from tests.mock_forge_api import MockForgeServer
+from FRIDAY.tests.mock_forge_api import MockForgeServer
 
 
 @pytest.fixture

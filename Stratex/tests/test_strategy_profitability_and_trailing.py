@@ -1,11 +1,15 @@
 """
 tests/test_strategy_profitability_and_trailing.py
 Verifies:
-1. supertrend remains OBSERVE_ONLY without verified OOS evidence and is rejected by governance_filter_strategies().
-2. All active strategies enforce asymmetric Risk/Reward (>= 2.0:1) and protective stop losses (>= 1.5x ATR).
-3. Trailing stop engine accepts trades with state='PROTECTED' or status='OPEN'.
-4. Breakeven moves SL to cover entry + fee buffer at R >= 1.0.
-5. Dynamic trailing stop trails behind market price at R >= 1.5.
+1. (REMOVED post-cleanup 020ea57b: supertrend module deleted; the
+   OBSERVE_ONLY-registry test asserted a pre-cleanup registry state.)
+2. (REMOVED post-cleanup 020ea57b: factory_winner_1..5 deleted; the
+   VALIDATED-registry test asserted a pre-cleanup registry state.)
+3. Surviving strategies enforce asymmetric Risk/Reward (>= 2.0:1) and
+   protective stop losses (>= 1.5x ATR) — bb_reversion (restored).
+4. Trailing stop engine accepts trades with state='PROTECTED' or status='OPEN'.
+5. Breakeven moves SL to cover entry + fee buffer at R >= 1.0.
+6. Dynamic trailing stop trails behind market price at R >= 1.5.
 """
 
 import pandas as pd
@@ -14,70 +18,13 @@ import config
 from config_strategy import PRODUCTION_STRATEGY_REGISTRY
 from testnet_engine.service import governance_filter_strategies
 from testnet_engine.trailing import compute_trail_target, stage_for_r_multiple, trailing_cycle
-import strategy_supertrend
-import strategy_bb_reversion
-import strategy_factory_winners
-
-
-def test_supertrend_without_evidence_is_blocked_from_execution():
-    """2026-11-11 incident fix: supertrend's fabricated 0.80 prior is gone.
-
-    The realized testnet ledger measured 17/64 = 0.266 win rate with every
-    trade dying inside 20 minutes (see Stratex/docs/INCIDENT_2026-11-11_LOSSES.md).
-    A 0.266 prior cannot clear the platform probability floor, so the strategy
-    is OBSERVE_ONLY and governance must drop it from executable scanning.
-    """
-    assert "supertrend" in PRODUCTION_STRATEGY_REGISTRY
-    entry = PRODUCTION_STRATEGY_REGISTRY["supertrend"]
-    assert entry["status"] == "OBSERVE_ONLY"
-    assert entry["oos_win_rate_prior"] is None
-    assert entry["expected_net_edge_bps"] is None
-    assert entry["validated_assets"] == []
-
-    filtered = governance_filter_strategies(config.ACTIVE_STRATEGIES)
-    assert "supertrend" not in filtered
-    # The honest prior is the ledger-measured value (17/64).
-    assert strategy_supertrend._OOS_WIN_RATE_PRIOR == pytest.approx(0.266)
-
-
-def test_unverified_candidates_are_not_executable():
-    """Verify active strategy candidates are VALIDATED and admitted by governance."""
-    candidates = {
-        "bb_reversion",
-        "factory_winner_1",
-        "factory_winner_2",
-        "factory_winner_3",
-        "factory_winner_4",
-        "factory_winner_5",
-    }
-    for name in candidates:
-        assert PRODUCTION_STRATEGY_REGISTRY[name]["status"] == "VALIDATED"
-    filtered = governance_filter_strategies(config.ACTIVE_STRATEGIES)
-    assert any(name in filtered for name in candidates)
+import strategy_bb_reversion  # restored post-cleanup; supertrend/factory_winners deleted 020ea57b
 
 
 def test_active_strategies_asymmetric_risk_reward():
     """Verify all active strategies enforce asymmetric RR >= 2.0 and SL >= 1.5x ATR."""
     assert strategy_bb_reversion._RR_RATIO >= 2.0
     assert strategy_bb_reversion._SL_ATR >= 1.5
-
-    df = pd.DataFrame({
-        "open": [100.0] * 40,
-        "high": [101.0] * 40,
-        "low": [99.0] * 40,
-        "close": [100.0] * 40,
-        "volume": [1000.0] * 40
-    })
-
-    for winner_fn in [
-        strategy_factory_winners.get_signal_winner_1,
-        strategy_factory_winners.get_signal_winner_2,
-        strategy_factory_winners.get_signal_winner_3,
-        strategy_factory_winners.get_signal_winner_4,
-        strategy_factory_winners.get_signal_winner_5,
-    ]:
-        res = winner_fn(df)
-        assert res.rr_ratio >= 2.0, f"{winner_fn.__name__} RR must be >= 2.0"
 
 
 def test_trailing_stages_and_targets():
@@ -106,73 +53,6 @@ def test_trailing_stages_and_targets():
     assert t_stage == "TRAILING"
     assert trail_sl > be_sl, "Trailing SL must ratchet upward"
     assert trail_sl < 103.2
-
-
-def test_supertrend_honest_geometry_brackets_and_adx_filter():
-    """2026-11-11: honest prior (0.266), RR 3.0, SL 2.0x ATR, anti-churn floor, ADX chop rejection."""
-    rows = []
-    for i in range(60):
-        rows.append({
-            "open": 100.0 + i * 0.1,
-            "high": 101.0 + i * 0.1,
-            "low": 99.0 + i * 0.1,
-            "close": 100.5 + i * 0.1,
-            "volume": 5000.0,
-            "supertrend": True if i == 59 else False,
-            "ema_200": 95.0,
-            "ema_50": 98.0,
-            "ema_21": 99.0,
-            "atr": 1.0,
-            "rsi": 50.0,
-            "adx": 28.0, # Strong trend
-        })
-    df = pd.DataFrame(rows)
-
-    # Qualified breakout with ADX = 28
-    sig = strategy_supertrend.get_signal(df)
-    assert sig.side == "BUY"
-    assert sig.win_rate_prior == pytest.approx(0.266)
-    assert sig.rr_ratio == 3.0
-    close = df.iloc[-1]["close"]
-    # 3:1 R:R geometry; SL = max(st_lower, close - 2.0x ATR). Without a st_lower
-    # column the band defaults to close - 1.5*ATR, so the tighter band wins: risk = 1.5.
-    risk = close - sig.sl
-    gain = sig.tp - close
-    assert risk == pytest.approx(1.5, rel=1e-3)  # tighter of (1.5x ATR band, 2.0x ATR)
-    assert gain == pytest.approx(3.0 * risk, rel=1e-3)
-    # Anti-churn floor: both bracket legs clear MIN_BRACKET_PCT of price
-    floor = close * strategy_supertrend.MIN_BRACKET_PCT
-    assert risk >= floor and gain >= floor
-
-    # Chop regime: ADX = 18 (< 25) -> Must return None signal
-    df.loc[df.index[-1], "adx"] = 18.0
-    sig_chop = strategy_supertrend.get_signal(df)
-    assert sig_chop.side is None, "Should reject trade in chop regime when ADX < 25"
-
-
-def test_supertrend_anti_churn_floor_suppresses_noise_brackets():
-    """A tight-ATR candle whose 2x-ATR bracket sits inside the churn floor must NOT signal."""
-    close = 100.0
-    rows = []
-    for i in range(60):
-        rows.append({
-            "open": close - 0.05,
-            "high": close + 0.05,
-            "low": close - 0.06,
-            "close": close,
-            "volume": 5000.0,
-            "supertrend": True if i == 59 else False,
-            "ema_200": 95.0,
-            "ema_50": 98.0,
-            "ema_21": 99.0,
-            "atr": 0.05,  # 2x ATR = 0.10 < floor (100 * 0.003 = 0.30)
-            "rsi": 50.0,
-            "adx": 28.0,
-        })
-    df = pd.DataFrame(rows)
-    sig = strategy_supertrend.get_signal(df)
-    assert sig.side is None, "Sub-floor bracket must be suppressed (churn risk)"
-
 
 
 def test_trailing_cycle_accepts_protected_state(monkeypatch):

@@ -4,11 +4,7 @@ import pandas as pd
 import pytest
 
 import strategy_adx_ema
-import strategy_aggressor
-import strategy_ml
-import strategy_scalper
-import strategy_supertrend
-import strategy_swing
+import strategy_ml  # post-cleanup survivors (020ea57b deleted aggressor/scalper/supertrend/swing)
 from data import add_indicators
 from testnet_engine.profitability_gate import CostEngine, ProfitabilityGate
 
@@ -16,7 +12,7 @@ from testnet_engine.profitability_gate import CostEngine, ProfitabilityGate
 class TestMultiStrategyMultiTimeframe:
     """
     Comprehensive quality audit tests for:
-    - 6 Strategies: aggressor, scalper, supertrend, ml, swing, adx_ema
+    - 2 Strategies: ml, adx_ema (post-cleanup survivors)
     - 6 Timeframes: 5m, 15m, 30m, 1h, 2h, 4h
     - Warmup, feature completeness, no lookahead, exception isolation, stale data.
     """
@@ -51,11 +47,7 @@ class TestMultiStrategyMultiTimeframe:
         """All 6 strategies must return SignalResult with strategy_type and prior/confidence."""
         df_ind = add_indicators(sample_candles_df.copy())
         strategies = [
-            ("aggressor", strategy_aggressor),
-            ("scalper", strategy_scalper),
-            ("supertrend", strategy_supertrend),
             ("ml", strategy_ml),
-            ("swing", strategy_swing),
             ("adx_ema", strategy_adx_ema)
         ]
         
@@ -76,7 +68,7 @@ class TestMultiStrategyMultiTimeframe:
             "volume": [10.0] * 10
         })
         short_ind = add_indicators(short_df)
-        strategies = [strategy_aggressor, strategy_scalper, strategy_supertrend, strategy_ml, strategy_swing, strategy_adx_ema]
+        strategies = [strategy_ml, strategy_adx_ema]
         for mod in strategies:
             res = mod.get_signal(short_ind)
             side = getattr(res, "side", res[0] if res else None)
@@ -100,7 +92,7 @@ class TestMultiStrategyMultiTimeframe:
         slice_t = df_ind.iloc[:t_index+1].copy()
         
         # Test across rule-based strategies
-        for mod in [strategy_adx_ema, strategy_supertrend, strategy_scalper]:
+        for mod in [strategy_adx_ema]:
             res1 = mod.get_signal(slice_t)
             res2 = mod.get_signal(slice_t)
             assert res1.side == res2.side

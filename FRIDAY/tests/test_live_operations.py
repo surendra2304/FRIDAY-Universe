@@ -15,7 +15,7 @@ from friday.trading.incident_manager import LiveIncidentManager
 from friday.trading.live_analytics import LivePerformanceAnalytics
 from friday.trading.live_operations import LiveOperationsCenter
 from friday.workflows.live_briefing_workflow import LiveMorningBriefingWorkflow
-from tests.mock_trading_bot import MockTradingBotServer
+from FRIDAY.tests.mock_trading_bot import MockTradingBotServer
 
 
 @pytest.fixture(scope="module")

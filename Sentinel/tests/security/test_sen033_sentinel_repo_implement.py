@@ -18,7 +18,7 @@ SENTINEL_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = SENTINEL_ROOT.parent
 sys.path.insert(0, str(SENTINEL_ROOT))
 
-from app.services.cyber_skills_service import CyberSkillsService, ds  # noqa: E402
+from Sentinel.app.services.cyber_skills_service import CyberSkillsService, ds  # noqa: E402
 
 
 @pytest.fixture(scope="module")
