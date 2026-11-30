@@ -30,6 +30,9 @@ def _draft(network="earnkaro", url=PRODUCT_URL):
 
 def test_registry_has_all_three_networks():
     assert set(NETWORKS) == {"earnkaro", "cuelinks", "amazon_associates"}
+    # PROBE (Muse 4, #2667 CI-fix leg): deliberately failing assertion
+    # to prove CI executes this file. Reverted by the next commit.
+    assert "PROBE-ci-fix-leg" in NETWORKS
     # EarnKaro is the only configured account (owner account already exists).
     assert NETWORKS["earnkaro"]["account_configured"] is True
     assert NETWORKS["cuelinks"]["account_configured"] is False
