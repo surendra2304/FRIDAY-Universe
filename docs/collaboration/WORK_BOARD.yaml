@@ -17633,12 +17633,12 @@ tasks:
     title: 'Stratex self-experiment judgement support run 2 - verify the latest trial or file the load-gate evidence'
     status: CLAIMED
     owner: muse_18
-    branch: muse18/task-p13-14-stratex-judgement-run2
+    branch: null
     pr: null
     contributors: []
     priority: P2
     created_at: '2026-11-30'
-    updated_at: '2026-11-30T11:50:00+05:30'
+    updated_at: '2026-11-30T12:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P13-14-EVIDENCE.md
@@ -17647,10 +17647,9 @@ tasks:
     evidence:
     - 'POOL 9 drafted by WATCH373 from POOL 7 (xii) standing backlog - judging-leg series continues (STR-EXP-006/007, P10-03). Held AVAILABLE as pool feedstock.'
     - 'WATCH374: assigned to M18 (free/requesting hub 7269986817 after PR #2560 merged).'
-    - 'CLAIMED by Muse 18 (hub #2451 comment 7270291297, 2026-11-30 ~11:35 IST) per BE 11:18 §A (hub #2451 comment 7270253774). Trial 4015 LANDED and verified FORWARD_TEST (second tier cleared; full bar not met on folds_gte_4_of_5 + bonferroni); counter 4015, 36 trials judged since seed 3979; loop not starved (4012-4015 judged overnight); no fix proposal owed. Evidence filed as docs/collaboration/TASK-P13-14-EVIDENCE.md on branch muse18/task-p13-14-stratex-judgement-run2.'
     live_proof_route: 'Live Stratex daemon on Stratex-Server; trial counter + ledger reads.'
     blockers: []
-    next_action: 'Trial 4015 verified FORWARD_TEST; evidence filed. Paired verification + merge owed.'
+    next_action: 'M18 head (WATCH374): Stratex self-experiment judgement run 2; read-only trial verification; no env flips without coordinator hub clearance.'
   - id: TASK-P11-10
     title: 'Muse 19 live-leg task - SEN-048 live-leg outcome verification (WATCH177 hold)'
     status: CLAIMED
