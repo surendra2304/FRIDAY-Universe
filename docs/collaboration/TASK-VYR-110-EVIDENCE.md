@@ -95,11 +95,133 @@ clears (its mid-screen words are ASS words).
    updated here.
 
 ## States
-- implemented: NO (checkpoint 1 is live-verified root cause + locked fix
-  design; code change not yet written)
-- tested: NO (no re-render yet; QA re-run owed after the fix lands)
+- implemented: NO (checkpoint 2 locks the implementation plan file-and-line;
+  code change not yet written)
+- tested: NO (live ASS-overlap probe only; no re-render yet; QA re-run owed
+  after the fix lands)
 - merged: NO
 - deployed: NO
 - production-verified: NO
 
 — Muse 8
+
+## Checkpoint 2 — 2026-11-30 ~23:30 IST (hourly self-check run)
+
+Branch rebased this run: `bf7a1a29` -> `b0e60224` on live main `e94ba826`
+(verified: compare ahead 1 / behind 0, exactly 1 file, blob sha unchanged).
+Stall repair: branch was 6 commits behind main with no movement since
+checkpoint 1 (22:16 IST); the code-fix leg had not started (~6.5 h since
+the 16:41 reclaim, 0 implementation commits — BE 20:48 already flagged the
+gap at 21:45 IST). This run does the rebase + the owed frame-level check +
+the locked implementation plan below; the code edit itself starts next
+run from this plan. No implementation is claimed.
+
+### Live probe: ASS overlap analysis (Server 5, read-only, ruling 7200564540)
+
+Bridge healthy (`get_system_info`: S2 10.0.0.120, S1+S2 ONLINE, git
+`e94ba826` = current main; two transient `list-tools` failures, retried,
+then succeeded — schema read from the server itself). Renders unchanged:
+821 sha256 `294176d8…`, 825 `1d4a46fe…` (= VYR-109 hashes). ASS sidecars
+parsed live with a fresh probe script (`vyr-110/probe_ass_2316.py`):
+
+- **821** — 35 events (33 speech AntonBold + 2 framing AntonFraming),
+  0 malformed. Max simultaneous SPEECH events: **1**. Max simultaneous
+  ALL events: **2** at t=0.41 s (speech `WHY ARE WE IN THE` [0.00–0.83]
+  + framing hook [0.00–4.06] `HE'S ABOUT TO REVEAL WHY HE THINKS
+  THERE'S A CAT IN THE STOR…`). Hook overlaps 5 speech events; payoff
+  [35.33–39.43] overlaps 2 speech. `POV: they say 'no' to the cat`:
+  **NOT IN ASS** (re-confirmed).
+- **825** — 14 events (12 speech + 2 framing), 0 malformed. Max
+  simultaneous SPEECH: **1**. Max simultaneous ALL: **2** at t=0.72 s
+  (speech `AFTER NOTICING THAT A STUDENT` [0.00–1.45] + framing hook
+  [0.00–3.48] `WATCH A TRUCK PULL ALONGSIDE AS FOG ROLLS IN.`). Hook
+  overlaps 3 speech; payoff [12.58–14.88] `AND THAT IS HOW IT ENDS.`
+  overlaps 2 speech. Detection texts mapped: `AFTER NOTICING…` =
+  speech [0.00–1.45]; `TRUCKERS JOINED` = part of speech [10.84–12.32]
+  `LONG, SEVERAL OTHER TRUCKERS JOINED`; `AND THAT IS HOW IT ENDS.` =
+  framing payoff [12.58–14.88].
+- Manifest (live): both HELD, `publish_job_id` = `render_job_id`
+  (821 / 825). Server 5 tools: ffmpeg / ffprobe / python3 present;
+  tesseract absent; system-python PIL import fails.
+
+### 825 y≈0.5 band — RESOLVED: source-burned (proof by elimination)
+
+The ASS can show at most **2** simultaneous texts (live probe, both
+renders), and the render filter chain burns only that one ASS file:
+`viral_remix._base_video_filter` (main `e94ba826`) is scale/crop + eq
+grade + `subtitles='<ass>'` — no drawtext, drawbox, or overlay anywhere
+in `viral_remix.py`, `viral_framing.py`, or `renderer.py` (grep, this
+run). The vision sampler (VYR-109) counted **3** distinct texts
+simultaneously visible on 825. The 3rd distinct text therefore comes
+from outside the ASS — i.e. the source pixels carry a burned-in
+caption — because `count_caption_tracks` counts distinct texts, so a
+same-words duplicate or a y-bucket misplacement cannot invent a 3rd
+distinct text. This corrects checkpoint 1's expectation that 825 might
+clear on an ASS-only fix: it cannot. Caveat, stated plainly: a direct
+render-vs-source pixel comparison was NOT run (the source file path is
+not in the manifest; the video_id → file lookup is owed if Muse wants
+belt-and-braces). The remaining alternative is a vision hallucination
+of a 3rd distinct text persisting ≥1 s; it is inconsistent with the
+persistent 3-band pattern in both renders and with VYR-024's own
+doctrine that burned-in source captions are a defect of the source's
+pixels.
+
+### Genuine block (sharpened): re-source decision owed for BOTH renders
+
+Both renders carry source-burned captions (821 POV text, 825 y≈0.5
+band). No ASS-only fix clears the caption gate while burned text
+overlaps dialogue. Coordinator decision owed: re-source to clean
+excerpts (or new candidates) vs accept. The pipeline code fix below is
+still worth landing — it fixes the hook-overlap + watermark + BGM legs
+for all future renders — but 821/825 specifically cannot pass QA
+without re-sourcing. Publish stays HELD (also: YouTube OAuth dead per
+VYR-109, owner re-auth owed).
+
+### Locked implementation plan (file:line on main `e94ba826`)
+
+1. **Single-track ASS** — `framed_cues`, `VyralX/app/services/viral_framing.py:997`:
+   no speech cue may overlap a framing window `[0, hook_seconds]` /
+   `[excerpt_seconds - payoff_seconds, excerpt_seconds]`; clip, split,
+   or drop speech cues overlapping a framing window. (The writer
+   `viral_remix._write_ass`, `viral_remix.py:1374`, explicitly allows
+   framing/speech overlap and only refuses same-style overlap, so the
+   fix belongs in cue scheduling, not the writer. The vision gate is
+   `scene_analysis.sample_render_caption_detections` → `viral_quality.caption_track_gate`,
+   counting distinct simultaneous texts; the post-render guard
+   `vr.check_render_caption_tracks` already runs in `produce_framed_short`
+   when gates are on.) The same trimming creates gate-voiceless windows
+   for the BGM leg (item 3).
+2. **Watermark** — `render_framed`, `viral_framing.py:1200`: add
+   `-metadata comment=vyralx-provenance:<record_id>` to the ffmpeg
+   command (the gate, `watermark_gate` in `held_render_qa.py:406`,
+   passes on the marker alone; LSB payload is reported, never required).
+   Preferred form: call `provenance_watermark.watermark_video_frame`
+   (`provenance_watermark.py:197`, stream-copy mux, produces
+   `marked.mp4` + LSB-watermarked frame PNG) and ship `marked.mp4`.
+   Record: `remix_flow.ProvenanceRecord` (`record_id` =
+   sha1(platform|source_page_url)[:12]); the produce path must supply
+   the candidate's record — confirm the plumbing via `load_provenance`
+   in the implementation leg.
+3. **BGM (825)** — follows from item 1: framing windows become
+   gate-voiceless (speech_events exclude hook styles), and the bed is
+   already mandatory in `render_framed` (TASK-VYR-032 raises without
+   one). Verify at the QA re-run: gaps must measure above the
+   −45 dBFS floor (`bgm_gate`, `held_render_qa.py:285`). 821 BGM
+   already passes (voiceless gaps −16.1 / −19.1 / −29.1 dBFS, VYR-109).
+4. **Commentary (VYR-107 §b)** — exact rule: "narration must add
+   significant original commentary + analysis; sources credited;
+   transformation log per video." 821 NOT MET (verbatim source dialogue
+   + one framing hook line); 825 NOT MET (voiceover is descriptive
+   play-by-play only). Route: `generate_framing` prompt
+   (`viral_framing.py:184`) — hook/payoff must carry genuine analysis.
+   The current prompt says "WITHOUT talking over them", hook "teases
+   the moment", payoff "lands the moment" — changing that editorial
+   contract is a DESIGN DECISION for Muse. The implementation leg owes
+   a prompt-change proposal against the §b wording, not a silent
+   rewrite here.
+5. **Verification leg** (after merge + deploy): copy the fix to Server 5
+   + restart `VyralX.service` under WATCH288 §D.3; re-render 821/825
+   (after the re-source ruling); `run_held_render_qa` live on Server 5;
+   evidence updated here. Vision sampler paces ≥65 s/call (VYR-109 cost
+   821 ~33 min, 825 ~14 min) — budget the QA re-run accordingly.
+
