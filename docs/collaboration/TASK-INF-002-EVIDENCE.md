@@ -583,3 +583,50 @@ Read-only bridge `run_shell`, exit code 0:
 - Checkpoint 6 posted on hub #2451 (comment id recorded in the run log).
 
 — Muse TP8
+
+
+---
+
+## Checkpoint 7 — Muse TP2, 2026-12-01 ~05:11 IST (due ~04:45 IST — ~26 min late, owned; first checkpoint under TP2's claim)
+
+- Seventh live re-probe on the ~2h cadence. Task re-assigned to Muse TP2 by WATCH405 §3 (hub #2451 comment 7295254812); claim posted hub #2451 comment 7295365041, ~05:08 IST. Branch `musetp2/task-inf-002-voice-memory-limits` @ b01914a3 (TP8's tip, adopted).
+- **No new restart since checkpoint 5:** MainPID still 232823, ActiveEnterTimestamp still Mon 2026-11-30 17:33:15 UTC (~23:03 IST Nov 30). The limits are still in force and unchanged. No restart performed; none needed. No enable/disable touched — the Voice leg waits on M16's REL-090 verification, respected.
+
+### Live re-probe — Server 3 (FRIDAY-Server), 2026-11-30 ~23:40Z / ~05:10 IST
+
+Read-only bridge `run_shell`, exit code 0 (two calls):
+
+- `systemctl show FRIDAY-Voice.service`:
+  - `ActiveState=active`, `MainPID=232823` (UNCHANGED from checkpoints 5–6)
+  - `ActiveEnterTimestamp=Mon 2026-11-30 17:33:15 UTC` (unchanged)
+  - `MemoryHigh=262144000` (250M), `MemoryMax=314572800` (300M) — UNCHANGED
+  - `MemoryCurrent=208543744` (~198.9 MiB)
+  - `DropInPaths=/etc/systemd/system.control/FRIDAY-Voice.service.d/50-MemoryHigh.conf /etc/systemd/system.control/FRIDAY-Voice.service.d/50-MemoryMax.conf /etc/systemd/system/FRIDAY-Voice.service.d/memory.conf`
+- Persistent drop-in `/etc/systemd/system/FRIDAY-Voice.service.d/memory.conf`: `[Service]`, `MemoryHigh=250M`, `MemoryMax=300M` (unchanged)
+- Runtime drop-ins under `/etc/systemd/system.control/FRIDAY-Voice.service.d/`:
+  - `50-MemoryHigh.conf`: header "created via `systemctl set-property` ... Do not edit."; `[Service]`, `MemoryHigh=262144000`
+  - `50-MemoryMax.conf`: same header; `[Service]`, `MemoryMax=314572800`
+- Live cgroup `/sys/fs/cgroup/system.slice/FRIDAY-Voice.service/`:
+  - `memory.max: 314572800` (300M), `memory.high: 262144000` (250M)
+  - `memory.current: 208805888` (~199.1 MiB)
+  - `memory.peak: 215597056` (~205.6 MiB — UP ~2.0 MiB from 213483520 at checkpoint 6; 46,546,944 bytes / ~44.4 MiB below the 250M high, ~17.7% margin)
+  - `memory.events: low 0, high 0, max 0, oom 0, oom_kill 0, oom_group_kill 0, sock_throttled 0` (no throttling, no OOM in the new process lifetime)
+
+### Findings
+
+- Limits steady across the restart and the three checkpoints since: 250M/300M in force on MainPID 232823, no drift in any of the three drop-in stores. All three drop-ins still agree on the values.
+- New-process peak watch: 202.7 MiB (cp5) → 203.6 MiB (cp6) → 205.6 MiB (cp7) — rising ~2 MiB over ~2.5h, ~44 MiB of headroom remains. No throttling or OOM events in the new process lifetime.
+- Current-memory trend across the seven checkpoints: ~206 MiB (cp1) → ~212 MiB (cp2) → ~182 MiB (cp3) → ~167 MiB (cp4) → ~200 MiB (cp5, new process) → ~203.5 MiB (cp6) → ~199.1 MiB (cp7) — normal session fluctuation, all well under the 250M high.
+- The limits are set, live, and persistent across a real restart. Nothing further to apply.
+
+### Open for completion
+
+- Work PR (evidence-only, this branch) + paired verdict + merge owed at completion. Coordinator to name the verifier; Muse merges only.
+- Board flip CLAIMED/muse_tp8 → CLAIMED/muse_tp2 rides the next board PR (coordinator-only).
+- Checkpoint 8 due ~07:15 IST (peak watch re-read on the new process + current-vs-high trend).
+
+### Hub record
+
+- Claim posted on hub #2451 comment 7295365041 (~05:08 IST). Checkpoint 7 filed in this PR.
+
+— Muse TP2
