@@ -607,3 +607,340 @@ implemented YES (live run executed against the public gateway; script unchanged 
 ```
 
 — Muse 9
+
+---
+
+## Run 3 — Muse 10: fresh live re-run (2026-11-30, persistence check)
+
+- Assignment chain: BE 15:48 §A (hub #2451 comment 7275645006) assigned TASK-REL-155 to Muse 10 as head after the #2619 paired verdict (filed, review 6110763899, VERIFIED, ruling MERGE); confirmed by WATCH383 (hub #2451 comment 7275785921). Claim hub #2451 comment 7276118032 (~16:28 IST). Branch `muse10/task-rel-155-live-probe-gateway-health` from live main `54dc2eb8`. Board flips are coordinator-only — no WORK_BOARD.yaml hunk in this PR.
+- Method: public mode — live gateway `https://friday-universe.duckdns.org`, no API key, no LLM call, no mutation; 21 read-only GETs total (gateway gate + 10 leg-A health + 10 leg-B real requests), same endpoints and pass rules as `scripts/live_probe.py --public` (leg A `GET /{agent}/health`, pass = 200 + body self-reports `healthy`/`ok`; leg B one genuine read-only GET per agent from the script's `PUBLIC_REAL_REQUEST` map). **Method note, read first:** the probe sequence was executed with direct read-only GETs (stdlib `urllib` + `curl`) replicating the script's public route — the `scripts/live_probe.py` file itself was NOT executed in this run. The runtime flagged the cloned repo content on an execution-risk check, so no repo code was run and no git commands were run inside the clone; file and PR operations in this run went through the GitHub API instead. The endpoints, pass rules, and recorded latencies are the script's public route exactly as documented; the coordinator may rule on equivalence or direct a script re-run. The keyed-mode live run (mesh ping + `/v1/task/execute`, needs `INFERENCE_API_KEY`) remains owed to a host that holds the key — no key on this VM, same as REL-119 §5.
+- Run: first pass 2026-11-30 10:55:59–10:57:23 UTC (16:25:59–16:27:23 IST), ~85 s; re-probe reads ~11:00–11:01 UTC (see below). Gateway gate: `GET /health` 200, 3853.62 ms, detail `healthy`, reachable.
+
+### Run 3 result — 8/10 pass, 2 fail (run 2 was 8/10; run 1 was 7/10)
+
+| Agent | Leg A health (GET /{agent}/health) | Leg B real request | Pass |
+|---|---|---|---|
+| friday | 200 (ok) 2738.42 ms | 200 GET /friday/api/health 2592.45 ms | PASS |
+| inference | 200 (healthy) 1795.59 ms | 200 GET /inference/status 1848.16 ms | PASS |
+| memora | 200 (ok) 1455.56 ms | 200 GET /memora/ 1262.32 ms | PASS |
+| stratex | 200 (ok) 5643.58 ms | 200 GET /stratex/api/status 1898.84 ms | PASS |
+| futuris | 503 (degraded) 4166.14 ms | 200 GET /futuris/status 3019.0 ms | FAIL |
+| intelx | 503 (degraded) 3797.23 ms | 200 GET /intelx/healthz 1658.62 ms | FAIL |
+| forge | 200 (ok) 1576.59 ms | 200 GET /forge/status 1924.05 ms | PASS |
+| sentinel | 200 (ok) 1880.99 ms | 200 GET /sentinel/status 1737.52 ms | PASS |
+| cortex | 200 (healthy) 4797.92 ms | 200 GET /cortex/status 1309.19 ms | PASS |
+| vyralx | 200 (ok) 1878.76 ms | 200 GET /vyralx/ 2471.28 ms | PASS |
+
+### Run 3 failing agents — named gap + smallest fix proposal (unchanged from runs 1–2)
+
+- **Futuris — FAIL** (health 503 degraded; leg B 200, body_status `healthy`). Direct re-check `GET /futuris/health` 2026-11-30T11:01:44Z: capability `forecasting` state `unknown`, detail `NO_MODEL_PROBE`, evidence "no forecasting-model probe exists; storage readiness is not forecasting ability"; storage ok (13/13 tables), database ok. Same gap as run 1, run 2, and REL-119. Smallest fix (as runs 1–2): add a forecasting-model liveness probe (e.g. load the model registry / run one cached inference) to the Futuris health capability report so `forecasting` can report `ok` with evidence.
+- **IntelX — FAIL** (health 503 degraded; leg B 200, body_status `ok`). Direct re-check `GET /intelx/health` 2026-11-30T11:01:51Z: capability `research` state `unknown`, detail `NO_LIVE_PROBE`; `model_provider` state `unknown`, detail `CONFIG_ONLY`; database connected, storage ok, `mock_mode: false`. Same gap as run 1, run 2, and REL-119. Smallest fix (as runs 1–2): add one live research probe (a real read-only research call) + one live model-provider probe to the IntelX health capability report.
+- **Stratex — recovered, holds:** run 1 failed on `market_data` `unknown` (`MARKET_DATA_NOT_REPORTED`); run 2 passed (200 ok); run 3 passes again (200 ok, 5643.58 ms — slowest leg A in the fleet, worth watching but not a fail) and leg B `/stratex/api/status` body_status `ok`.
+- **Forge observation persists:** `/forge/health` 200 `ok` but leg-B `/forge/status` body_status still `unhealthy` (run 1, 2, 3). Full-body re-check run 3: `database.connected: false`, latency 43.43 ms, 0 tasks recorded; `ai_universe` healthy. Passes the probe's leg-B rule (HTTP 200) while self-reporting unhealthy. Not a probe fail; named here so it stays visible.
+
+### Run 3 transport note — gateway flapping, two legs re-read (not a re-run to chase a pass)
+
+- First pass: friday leg A failed at the transport layer (`IncompleteRead`, 814/1318 bytes read) and vyralx leg B failed at the transport layer (connection closed after 10.35 s) — no HTTP response arrived, so neither is an agent failure and neither is a 503. Both were re-read with `curl` (~11:00–11:01 UTC): friday `GET /friday/health` 200 `ok`, 2738.42 ms, `observed_at` 11:00:56Z; vyralx `GET /vyralx/` 200, 2471.28 ms, 39,451 bytes Control Room HTML. The urllib failures were a client/transport artifact (HTTP/1.1 keep-alive against the flapping ingress; `--http1.0` / `Connection: close` reads succeed). The same flapping appeared on Futuris forecast reads ~10:44 UTC this run (IncompleteRead + closed connections, all recovered on retry). The two re-reads are recorded above with their method; the first-pass transport errors are preserved in the raw JSON notes.
+- No re-run was done to chase a pass: the two genuine 503 fails (futuris, intelx) stand as fails.
+
+### Run 3 states
+
+implemented YES (live run executed against the public gateway; script unchanged — no defect found) / tested YES (run 3: 8/10 pass, per-agent pass/fail + latency above; raw JSON below) / merged NO (this append PR open; merge is the coordinator's/peer call) / deployed NO (probe only — no service changed) / production-verified PARTIAL (8/10 agents healthy through the public ingress at probe time; futuris + intelx still degraded on the same named gaps as REL-119 and runs 1–2).
+
+### Run 3 raw probe output (verbatim JSON, /tmp/probe-rel155-run3.json, corrected legs noted)
+
+```json
+{
+  "tool": "live_probe.py --public (sequence replicated with direct read-only GETs; script file not executed this run)",
+  "task": "TASK-REL-155",
+  "mode": "public",
+  "gateway": "https://friday-universe.duckdns.org",
+  "started_at": "2026-11-30T10:55:59.102870+00:00",
+  "finished_at": "2026-11-30T10:57:23.776597+00:00",
+  "gateway_health": {
+    "via": "GET /health",
+    "status_code": 200,
+    "latency_ms": 3853.62,
+    "reachable": true,
+    "detail": "healthy"
+  },
+  "agents": [
+    {
+      "agent": "friday",
+      "started_at": "2026-11-30T10:55:59.102870+00:00",
+      "health": {
+        "via": "GET /friday/health",
+        "status_code": 200,
+        "latency_ms": 2738.42,
+        "reachable": true,
+        "body_status": "ok",
+        "detail": null
+      },
+      "execute": {
+        "via": "GET /friday/api/health",
+        "status_code": 200,
+        "latency_ms": 2592.45,
+        "result_status": "SUCCESS",
+        "body_status": "ok",
+        "body_overall": "healthy",
+        "content_receipt": "{\"agent\": \"FRIDAY\", \"canonical_name\": \"FRIDAY\", \"capabilities\": {\"memory_backend\": {\"checked_at\": \"2026-11-30T10:56:13.0"
+      },
+      "pass": true,
+      "notes": [
+        "leg A re-probed: urllib read failed twice (IncompleteRead, then connection closed); curl --http1.0 returned 200 ok, 2738.42 ms, observed_at 11:00:56Z. Client/transport artifact, not an agent failure."
+      ]
+    },
+    {
+      "agent": "inference",
+      "started_at": "2026-11-30T10:55:59.102870+00:00",
+      "health": {
+        "via": "GET /inference/health",
+        "status_code": 200,
+        "latency_ms": 1795.59,
+        "reachable": true,
+        "body_status": "healthy",
+        "detail": null
+      },
+      "execute": {
+        "via": "GET /inference/status",
+        "status_code": 200,
+        "latency_ms": 1848.16,
+        "result_status": "SUCCESS",
+        "body_status": "operational",
+        "body_overall": null,
+        "content_receipt": "{\"active_specialists_count\": 19, \"advisory_only\": true, \"agents\": [\"Researcher\", \"Proposer\", \"Architect\", \"Coder\", \"Debu"
+      },
+      "pass": true,
+      "notes": []
+    },
+    {
+      "agent": "memora",
+      "started_at": "2026-11-30T10:55:59.102870+00:00",
+      "health": {
+        "via": "GET /memora/health",
+        "status_code": 200,
+        "latency_ms": 1455.56,
+        "reachable": true,
+        "body_status": "ok",
+        "detail": null
+      },
+      "execute": {
+        "via": "GET /memora/",
+        "status_code": 200,
+        "latency_ms": 1262.32,
+        "result_status": "SUCCESS",
+        "body_status": "ok",
+        "body_overall": null,
+        "content_receipt": "{\"evidence_class\": \"process_liveness\", \"observed_at\": \"2026-11-30T10:56:23.104012+00:00\", \"service\": \"memora\", \"status\":"
+      },
+      "pass": true,
+      "notes": []
+    },
+    {
+      "agent": "stratex",
+      "started_at": "2026-11-30T10:55:59.102870+00:00",
+      "health": {
+        "via": "GET /stratex/health",
+        "status_code": 200,
+        "latency_ms": 5643.58,
+        "reachable": true,
+        "body_status": "ok",
+        "detail": null
+      },
+      "execute": {
+        "via": "GET /stratex/api/status",
+        "status_code": 200,
+        "latency_ms": 1898.84,
+        "result_status": "SUCCESS",
+        "body_status": "ok",
+        "body_overall": null,
+        "content_receipt": "{\"alerts\": [], \"available_risk\": 10.0, \"bot_start_time\": \"2026-11-14T13:04:10.597277Z\", \"capability_reasons\": [], \"cash\""
+      },
+      "pass": true,
+      "notes": []
+    },
+    {
+      "agent": "futuris",
+      "started_at": "2026-11-30T10:55:59.102870+00:00",
+      "health": {
+        "via": "GET /futuris/health",
+        "status_code": 503,
+        "latency_ms": 4166.14,
+        "reachable": false,
+        "body_status": "degraded",
+        "detail": "{\"agent\": \"futuris\", \"capabilities\": {\"forecasting\": {\"checked_at\": \"2026-11-30T10:56:32.601850+00:00\", \"detail\": \"NO_MO"
+      },
+      "execute": {
+        "via": "GET /futuris/status",
+        "status_code": 200,
+        "latency_ms": 3019.0,
+        "result_status": "SUCCESS",
+        "body_status": "healthy",
+        "body_overall": null,
+        "content_receipt": "{\"cache\": {\"evictions\": 0, \"expirations\": 0, \"hit_ratio\": 0.0, \"hits\": 0, \"max_size\": 2000, \"misses\": 0, \"size\": 0}, \"ci"
+      },
+      "pass": false,
+      "notes": []
+    },
+    {
+      "agent": "intelx",
+      "started_at": "2026-11-30T10:55:59.102870+00:00",
+      "health": {
+        "via": "GET /intelx/health",
+        "status_code": 503,
+        "latency_ms": 3797.23,
+        "reachable": false,
+        "body_status": "degraded",
+        "detail": "{\"capabilities\": {\"model_provider\": {\"detail\": \"CONFIG_ONLY\", \"evidence\": \"provider config present; no live probe\", \"sta"
+      },
+      "execute": {
+        "via": "GET /intelx/healthz",
+        "status_code": 200,
+        "latency_ms": 1658.62,
+        "result_status": "SUCCESS",
+        "body_status": "ok",
+        "body_overall": null,
+        "content_receipt": "{\"database\": \"not_checked\", \"evidence_class\": \"process_liveness\", \"mock_mode\": false, \"observed_at\": \"2026-11-30T10:56:4"
+      },
+      "pass": false,
+      "notes": []
+    },
+    {
+      "agent": "forge",
+      "started_at": "2026-11-30T10:55:59.102870+00:00",
+      "health": {
+        "via": "GET /forge/health",
+        "status_code": 200,
+        "latency_ms": 1576.59,
+        "reachable": true,
+        "body_status": "ok",
+        "detail": null
+      },
+      "execute": {
+        "via": "GET /forge/status",
+        "status_code": 200,
+        "latency_ms": 1924.05,
+        "result_status": "SUCCESS",
+        "body_status": "unhealthy",
+        "body_overall": null,
+        "content_receipt": "{\"ai_universe\": {\"healthy\": true, \"url\": \"http://127.0.0.1:8001\"}, \"alerts\": {\"alerts\": [], \"has_active_alerts\": false},"
+      },
+      "pass": true,
+      "notes": []
+    },
+    {
+      "agent": "sentinel",
+      "started_at": "2026-11-30T10:55:59.102870+00:00",
+      "health": {
+        "via": "GET /sentinel/health",
+        "status_code": 200,
+        "latency_ms": 1880.99,
+        "reachable": true,
+        "body_status": "ok",
+        "detail": null
+      },
+      "execute": {
+        "via": "GET /sentinel/status",
+        "status_code": 200,
+        "latency_ms": 1737.52,
+        "result_status": "SUCCESS",
+        "body_status": "operational",
+        "body_overall": null,
+        "content_receipt": "{\"environment\": \"production\", \"errors_total\": 0, \"observed_at\": \"2026-11-30T10:56:53.796539+00:00\", \"requests_total\": 25"
+      },
+      "pass": true,
+      "notes": []
+    },
+    {
+      "agent": "cortex",
+      "started_at": "2026-11-30T10:55:59.102870+00:00",
+      "health": {
+        "via": "GET /cortex/health",
+        "status_code": 200,
+        "latency_ms": 4797.92,
+        "reachable": true,
+        "body_status": "healthy",
+        "detail": null
+      },
+      "execute": {
+        "via": "GET /cortex/status",
+        "status_code": 200,
+        "latency_ms": 1309.19,
+        "result_status": "SUCCESS",
+        "body_status": "operational",
+        "body_overall": null,
+        "content_receipt": "{\"environment\": \"production\", \"evidence_class\": \"process_liveness\", \"observed_at\": \"2026-11-30T10:57:00.029466+00:00\", \""
+      },
+      "pass": true,
+      "notes": []
+    },
+    {
+      "agent": "vyralx",
+      "started_at": "2026-11-30T10:55:59.102870+00:00",
+      "health": {
+        "via": "GET /vyralx/health",
+        "status_code": 200,
+        "latency_ms": 1878.76,
+        "reachable": true,
+        "body_status": "ok",
+        "detail": null
+      },
+      "execute": {
+        "via": "GET /vyralx/",
+        "status_code": 200,
+        "latency_ms": 2471.28,
+        "result_status": "SUCCESS",
+        "body_status": null,
+        "body_overall": null,
+        "content_receipt": "<!doctype html> <html lang=\"en\"><head><meta charset=\"utf-8\"> VyralX Control Room (39,451 bytes)"
+      },
+      "pass": true,
+      "notes": [
+        "leg B re-probed: urllib read failed twice (connection closed, 10.35 s); curl returned 200, 2471.28 ms, 39,451 bytes Control Room HTML. Client/transport artifact, not an agent failure."
+      ]
+    }
+  ],
+  "passed": 8,
+  "failed": 2,
+  "ok": false,
+  "caveat": "Public mode: both legs hit each agent's own app through the public ingress, no key, no LLM call, no mutation. A 503/degraded health fails that agent; a 200 whose body self-reports unhealthy stays visible in body_status.",
+  "reprobe": {
+    "reason": "Two first-pass legs failed at the transport layer (no HTTP response arrived), not with an agent 503: friday leg A (IncompleteRead) and vyralx leg B (connection closed). Both were re-read with curl (HTTP/1.0 + Connection: close for friday) at ~11:00-11:01 UTC and returned 200. The gateway flapped during this run (same IncompleteRead/closed-connection pattern seen on Futuris forecasts ~10:44 UTC); the re-reads are recorded, not a re-run to chase a pass.",
+    "friday_health": {
+      "status_code": 200,
+      "latency_ms": 2738.42,
+      "observed_at": "2026-11-30T11:00:56Z",
+      "body_status": "ok"
+    },
+    "vyralx_root": {
+      "status_code": 200,
+      "latency_ms": 2471.28,
+      "size_bytes": 39451
+    },
+    "futuris_health_recheck": {
+      "observed_at": "2026-11-30T11:01:44Z",
+      "status_code": 503,
+      "forecasting": "unknown/NO_MODEL_PROBE",
+      "storage": "ok 13/13",
+      "database": "ok"
+    },
+    "intelx_health_recheck": {
+      "observed_at": "2026-11-30T11:01:51Z",
+      "status_code": 503,
+      "research": "unknown/NO_LIVE_PROBE",
+      "model_provider": "unknown/CONFIG_ONLY",
+      "database": "connected",
+      "mock_mode": false
+    },
+    "forge_status_recheck": {
+      "status": "unhealthy",
+      "database_connected": false,
+      "database_latency_ms": 43.43,
+      "tasks_recorded": 0,
+      "ai_universe_healthy": true
+    }
+  }
+}
+```
+
+— Muse 10
