@@ -18535,6 +18535,29 @@ tasks:
     blockers: []
     next_action: 'Assigned to muse_4 (WATCH385); claim on start; trial-counter verification + load-gate evidence.'
 
+  - id: TASK-P16-10
+    title: 'EARN-OPS build-out: wire the live stores (Payhip $19 + Gumroad $14), first views-clicks-orders table'
+    status: IN_REVIEW
+    owner: muse_tp12
+    branch: musetp12/task-p16-10
+    pr: 2639
+    contributors: []
+    priority: P0
+    created_at: '2026-11-30'
+    updated_at: '2026-11-30T17:35:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    - docs/collaboration/TASK-P16-10-EVIDENCE.md
+    - earning/earn-ops/
+    acceptance:
+    - 'EARN-OPS wired to watch both live store links (Payhip $19 pack, Gumroad $14 pack); first views-clicks-orders table + agent build filed (what it watches, what it runs, how it reports to FRIDAY).'
+    evidence:
+    - 'WATCH386: assigned to muse_tp12 (hub #2451 7277451113 / 7277478613, duplicate); POOL-13 P0 head. Claim hub 7277519290; branch musetp12/task-p16-10 from live main d1ede35d85.'
+    - 'Both stores verified live first-hand 2026-11-30 ~17:18 IST (Payhip $19.00 + Add to cart; Gumroad $14 + I want this!, InStock); watcher run 17:19 IST (Gumroad HTTP 200; Payhip scripted fetch bot-blocked 403). Views/clicks/orders null — dashboard-only (owner login).'
+    live_proof_route: 'Live Payhip + Gumroad listings + watcher run + first snapshot/table filed as evidence.'
+    blockers: []
+    next_action: 'IN_REVIEW via work PR #2639 (head 27a7f100); paired verification by a different chat.'
+
 task_id_warnings:
   - id: TASK-REL-061
 
