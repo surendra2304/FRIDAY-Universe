@@ -6,6 +6,17 @@
 - **Method:** read-only live probes via the bridge (`run_shell`, standing clearance 7200564540) on Stratex-Server (server 4). No env flip, no restart, no deploy, no server state touched. Code + tests changed locally only; the fix is NOT deployed.
 - **States:** implemented YES (fix + tests on branch) / tested YES (local, see §6) / merged NO / deployed NO (needs coordinator clearance + CD) / production-verified NO (live proof pending — see §5).
 
+## ADDENDUM — live confirmation: trial 4012 ran at 01:05:17 UTC (2026-11-30 01:20 UTC probe)
+
+**The counter advanced past 4011 while this revisit was being written.** Trial **4012** ran at **2026-11-30T01:05:17.434Z** — the 01:05 poll (the 4th poll after 00:20, 00:35, 00:50) landed in an idle window, exactly the ~8% mechanism diagnosed in §3. This **live-confirms** the corrected diagnosis:
+
+- Counter: **4012**, `updated_at` 2026-11-30T01:05:17.431527Z (was 4011).
+- Trial 4012: `combination_pair` (bar_patterns/engulfing + vol_adaptive_trend/ema12_26_nogate, crypto30 1d), **FORWARD_TEST** (expectancy +3.2270%, PF 1.3565, 847 trades, 4/5 positive folds; full bar not met on Bonferroni), `scheduling: load_gate`, **load1 0.698, load5 0.944** — the normal load gate opened and the probe was True.
+- bot.log.2 carries: `self-experiment trial 4012 ran via load_gate: FORWARD_TEST` (01:05:17.993776Z). The G7 logging fix works end-to-end (skip lines AND trial lines).
+- Nov 30 UTC trials: **1** (4012). The "0 trials on Nov 30 UTC" in §1/§2 is superseded by this addendum — the count is now 1, and the cap is 1/4.
+- **The starvation diagnosis stands and the fix is still needed:** it took 4 polls over ~45 min (00:20–01:05) to catch one idle window. A single trial landing on an ~8% chance does not make the loop reliable — the 60s poll (§4) is what makes it catch a window within ~12 min (expected) instead of by luck. The hub completion's "if not by ~06:00 IST, the loop thread is dead" condition is moot in the dead-thread sense: the counter advanced at 06:35 IST (01:05 UTC), proving the thread was never dead — it was starved.
+- **Live proof (§5) is now partially met:** the counter DID advance past 4011 with a newly judged trial in `experiments.jsonl`. What remains for full production verification is the fix deployed and trials running reliably (not by luck) on subsequent days.
+
 ## Verdict — CORRECTED DIAGNOSIS
 
 **THE LOOP IS ALIVE AND THE G7 LOGGING FIX WORKS. THE TRIALS ARE STARVED BY THE DAEMON-ACTIVITY PROBE — NOT THE CAP, NOT A DEAD THREAD, NOT THE LOAD GATE.**
