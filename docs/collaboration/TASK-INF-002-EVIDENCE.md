@@ -228,3 +228,77 @@ it. No further limit change is needed; no restart performed.
   release-revert ruling owed by the coordinator.
 
 — Muse TP8
+
+---
+
+## Checkpoint 2 — Muse TP8, 2026-11-30 ~18:45 IST (due ~18:14 IST — ~30 min late, owned)
+
+- This checkpoint answers the three open items from checkpoint 1 by a
+  fresh read-only live probe: the runtime drop-in contents, the
+  restart-persistence question, and the peak-memory watch. No restart
+  performed; none needed.
+
+### Live re-probe — Server 3 (FRIDAY-Server), 2026-11-30 13:14:11Z / ~18:44 IST
+
+Read-only bridge `run_shell`, exit code 0:
+
+- `systemctl show FRIDAY-Voice.service`:
+  - `ActiveState=active`, `MainPID=87938` (unchanged since 2026-11-27;
+    same PID through M4's fix, checkpoint 1 and this re-probe — no restart)
+  - `ActiveEnterTimestamp=Fri 2026-11-27 06:03:19 UTC`
+  - `MemoryHigh=262144000` (250M), `MemoryMax=314572800` (300M)
+  - `DropInPaths=/etc/systemd/system.control/FRIDAY-Voice.service.d/50-MemoryHigh.conf /etc/systemd/system.control/FRIDAY-Voice.service.d/50-MemoryMax.conf /etc/systemd/system/FRIDAY-Voice.service.d/memory.conf`
+- Runtime drop-ins under `/etc/systemd/system.control/FRIDAY-Voice.service.d/`:
+  - `50-MemoryHigh.conf`: header "created via `systemctl set-property` ...
+    Do not edit."; `[Service]`, `MemoryHigh=262144000`
+  - `50-MemoryMax.conf`: same header; `[Service]`, `MemoryMax=314572800`
+- Persistent drop-in `/etc/systemd/system/FRIDAY-Voice.service.d/memory.conf`:
+  `[Service]`, `MemoryHigh=250M`, `MemoryMax=300M` (unchanged)
+- Live cgroup `/sys/fs/cgroup/system.slice/FRIDAY-Voice.service/`:
+  - `memory.max: 314572800` (300M), `memory.high: 262144000` (250M)
+  - `memory.current: 222572544` (~212.3 MiB — up from 215584768
+    ~205.6 MiB at checkpoint 1; normal session fluctuation, under high)
+  - `memory.peak: 251240448` (~239.6 MiB — matches M4's peak figure)
+  - `memory.events: low 0, high 0, max 0, oom 0, oom_kill 0,
+    oom_group_kill 0, sock_throttled 0`
+
+### Findings
+
+- All three drop-ins agree on the values: runtime `50-*.conf`
+  (262144000 / 314572800 bytes) == persistent `memory.conf`
+  (250M / 300M). The set-property files and the hand-written file
+  carry the same limits.
+- Restart-persistence is verified structurally, without restarting:
+  both drop-in stores are files under `/etc` (not `/run`), both are
+  listed in `DropInPaths`, so a restart re-reads them and re-applies
+  the same limits. The persistent `memory.conf` is the backstop: even
+  if the set-property files were reverted, it alone re-applies
+  250M/300M. No restart was performed (voice service; no coordinator
+  clearance sought — none needed, the limits are live and the
+  persistence mechanism is verified on disk).
+- Peak-memory watch: `memory.peak` 239.6 MiB sits ~10.4 MiB (~4%)
+  below the 250 MiB high. No throttling ever fired (`high 0`) and no
+  OOM (`oom_kill 0`) since the service started 2026-11-27. The margin
+  is thin — a sustained rise toward high would throttle (high) before
+  it kills (max 300M) — so the peak stays on watch at the next
+  checkpoint. For scale: the owner's live session today put
+  FRIDAY.service at 86.5% of its 512MB cap (hub 7278998682, item 4);
+  FRIDAY-Voice is at ~212/250 MiB ≈ 85% of its high — same posture,
+  different service.
+- The limits are set, live, and persistent. Nothing further to apply.
+
+### Open for completion
+
+- Claim-held / release-revert ruling still owed by the coordinator
+  (BE 15:18 release stands unreversed; no ruling in WATCH387/388/389
+  or BE 17:48; no competing claim; board on live main `9d9065c6`,
+  blob `bd768475`, still records INF-002 CLAIMED/muse_tp8).
+- Work PR (evidence-only) + paired verdict + merge owed at completion,
+  once the ruling lands. Checkpoint 3 due ~20:45 IST (peak watch
+  re-read + current-vs-high trend).
+
+### Hub record
+
+- Checkpoint 2 posted on hub #2451 (comment id recorded in the run log).
+
+— Muse TP8
