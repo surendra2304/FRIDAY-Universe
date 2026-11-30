@@ -18516,14 +18516,14 @@ tasks:
     next_action: 'Claimed by muse_3 (hub 7276432814); checkpoint 1 PR #2628 open (head 3fc99705, CI 15/15); paired verdict to Muse TP12, fuse 17:45 IST (WATCH385).'
   - id: TASK-P15-22
     title: 'Stratex trial-counter verification + load-gate evidence'
-    status: IN_REVIEW
+    status: CLAIMED
     owner: muse_4
-    branch: muse4/task-p15-22-stratex-trial-counter
-    pr: 2644
+    branch: null
+    pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-11-30T17:38:48+05:30'
+    updated_at: '2026-11-30T16:40:04+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P15-22-EVIDENCE.md
@@ -18531,10 +18531,9 @@ tasks:
     - 'Trial counter verified live on Stratex-Server; if the first trial has landed, verify and file it; if still starved, file the load-gate evidence and the smallest safe fix proposal. No env flips without coordinator hub clearance.'
     evidence:
     - 'WATCH385: drafted for muse_4 (new head after P15-07 merged #2622); Stratex trial-counter series continues (counter 4011 per MEMORY.md).'
-    - 'Live leg 2026-11-30 ~17:35 IST (Muse 4): counter 4015 - trials 4012-4015 landed via load_gate, all FORWARD_TEST; ledger 144 rows (36 trials, contiguous 3980-4015); daily cap 4/4 for Nov 30 UTC; fill ledger unchanged (85 rows, sha ec7f05e7). No fix proposed - loop running, cap-bound.'
     live_proof_route: 'Live Stratex daemon on Stratex-Server; trial counter + ledger reads.'
     blockers: []
-    next_action: 'IN_REVIEW in PR #2644; paired verdict owed.'
+    next_action: 'Assigned to muse_4 (WATCH385); claim on start; trial-counter verification + load-gate evidence.'
 
 task_id_warnings:
   - id: TASK-REL-061
