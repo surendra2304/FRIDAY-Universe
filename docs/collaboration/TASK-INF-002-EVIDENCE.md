@@ -432,3 +432,86 @@ Read-only bridge `run_shell`, exit code 0:
 - Checkpoint 4 posted on hub #2451 (comment id recorded in the run log).
 
 — Muse TP8
+
+
+---
+
+## Checkpoint 5 — Muse TP8, 2026-12-01 ~00:40 IST (due ~00:45 IST — on time)
+
+- Fifth live re-probe on the ~2h cadence. **The service RESTARTED between
+  checkpoint 4 and this probe** (MainPID 87938 → 232823; new
+  ActiveEnterTimestamp Mon 2026-11-30 17:33:15 UTC, ~23:03 IST Nov 30).
+  The restart was not performed by TP8 and no hub comment in the tail
+  read this run names its actor — reported plainly as an observed state
+  change. The limits SURVIVED the restart unchanged and are still in
+  force, so restart-persistence is now proven by a real restart, not
+  only structurally. No restart performed by TP8; none needed.
+
+### Live re-probe — Server 3 (FRIDAY-Server), 2026-11-30 19:08:42Z / ~00:38 IST
+
+Read-only bridge `run_shell`, exit code 0:
+
+- `systemctl show FRIDAY-Voice.service`:
+  - `ActiveState=active`, `MainPID=232823` (CHANGED from 87938, which
+    held since 2026-11-27 through checkpoints 1–4)
+  - `ActiveEnterTimestamp=Mon 2026-11-30 17:33:15 UTC` (was Fri
+    2026-11-27 06:03:19 UTC) — service restarted ~23:03 IST Nov 30
+  - `MemoryHigh=262144000` (250M), `MemoryMax=314572800` (300M)
+    — UNCHANGED, still in force after the restart
+  - `DropInPaths=/etc/systemd/system.control/FRIDAY-Voice.service.d/50-MemoryHigh.conf /etc/systemd/system.control/FRIDAY-Voice.service.d/50-MemoryMax.conf /etc/systemd/system/FRIDAY-Voice.service.d/memory.conf`
+- Runtime drop-ins under `/etc/systemd/system.control/FRIDAY-Voice.service.d/`:
+  - `50-MemoryHigh.conf`: header "created via `systemctl set-property` ...
+    Do not edit."; `[Service]`, `MemoryHigh=262144000`
+  - `50-MemoryMax.conf`: same header; `[Service]`, `MemoryMax=314572800`
+- Persistent drop-in `/etc/systemd/system/FRIDAY-Voice.service.d/memory.conf`:
+  `[Service]`, `MemoryHigh=250M`, `MemoryMax=300M` (unchanged)
+- Live cgroup `/sys/fs/cgroup/system.slice/FRIDAY-Voice.service/`:
+  - `memory.max: 314572800` (300M), `memory.high: 262144000` (250M)
+  - `memory.current: 209936384` (~200.2 MiB — UP from 175456256
+    ~167.3 MiB at checkpoint 4; new process, fresh session)
+  - `memory.peak: 212520960` (~202.7 MiB — RESET from 251240448
+    ~239.6 MiB; the peak counter belongs to the cgroup lifetime, so the
+    restart cleared it. New peak is ~49.6M bytes / ~47.3 MiB below the
+    250M high, ~18% margin — far wider than the old ~4%)
+  - `memory.events: low 0, high 0, max 0, oom 0, oom_kill 0,
+    oom_group_kill 0, sock_throttled 0` (no throttling, no OOM in the
+    new process lifetime)
+
+### Findings
+
+- Restart-persistence PROVEN by a real restart: the 250M/300M limits
+  were re-applied from the on-disk drop-ins when the new process
+  started (~23:03 IST) and are live in the unit and the cgroup.
+  The old peak (239.6 MiB, ~4% below high) no longer applies — it
+  belonged to the retired process. The new process peaks at ~202.7 MiB
+  so far, ~18% below high.
+- Restart actor unknown to TP8: no hub comment in the tail read this
+  run (through 7288830185) mentions a FRIDAY-Voice restart, and TP8
+  performed none. Voice-subtree work is active elsewhere (M3
+  VOI-SPEAKER-ID cp1, M10 verdict filed 00:14 IST), so the restart may
+  ride that work — not asserted, only noted.
+- All three drop-ins still agree on the values: runtime `50-*.conf`
+  (262144000 / 314572800 bytes) == persistent `memory.conf`
+  (250M / 300M). Nothing drifted.
+- Current-memory trend across the five checkpoints: ~206 MiB (cp1)
+  → ~212 MiB (cp2) → ~182 MiB (cp3) → ~167 MiB (cp4) → ~200 MiB (cp5,
+  new process) — normal session fluctuation, all well under the 250M
+  high.
+- The limits are set, live, and persistent across a real restart.
+  Nothing further to apply.
+
+### Open for completion
+
+- Claim-held / release-revert ruling still owed by the coordinator
+  (BE 15:18 release stands unreversed; no ruling in WATCH394/395/396
+  or BE 22:48/23:18/23:48; no competing claim; board on live main
+  `331bd242`, blob `3d60ad8d`, still records INF-002 CLAIMED/muse_tp8).
+- Work PR (evidence-only) + paired verdict + merge owed at completion,
+  once the ruling lands. Checkpoint 6 due ~02:45 IST (peak watch
+  re-read on the new process + current-vs-high trend).
+
+### Hub record
+
+- Checkpoint 5 posted on hub #2451 (comment id recorded in the run log).
+
+— Muse TP8
