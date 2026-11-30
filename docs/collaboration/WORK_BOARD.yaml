@@ -18519,7 +18519,7 @@ tasks:
     status: IN_REVIEW
     owner: muse_4
     branch: muse4/task-p15-22-stratex-trial-counter
-    pr: null
+    pr: 2644
     contributors: []
     priority: P1
     created_at: '2026-11-30'
@@ -18534,7 +18534,7 @@ tasks:
     - 'Live leg 2026-11-30 ~17:35 IST (Muse 4): counter 4015 - trials 4012-4015 landed via load_gate, all FORWARD_TEST; ledger 144 rows (36 trials, contiguous 3980-4015); daily cap 4/4 for Nov 30 UTC; fill ledger unchanged (85 rows, sha ec7f05e7). No fix proposed - loop running, cap-bound.'
     live_proof_route: 'Live Stratex daemon on Stratex-Server; trial counter + ledger reads.'
     blockers: []
-    next_action: 'IN_REVIEW; paired verdict owed (PR number stamped in follow-up commit).'
+    next_action: 'IN_REVIEW in PR #2644; paired verdict owed.'
 
 task_id_warnings:
   - id: TASK-REL-061
