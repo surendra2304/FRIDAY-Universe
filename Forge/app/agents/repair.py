@@ -100,13 +100,32 @@ def validate_replacement(original: str, candidate: str) -> str | None:
         visit(tree.body)
         return found
 
+    def signature_key(args: ast.arguments) -> str:
+        # TASK-P16-07 (WF-009 slice): live gateway repairs routinely add
+        # type annotations (``def add(a: Number, b: Number) -> Number``)
+        # to an otherwise API-identical signature. Annotations do not
+        # change the callable contract, so compare names, order,
+        # defaults and vararg/kwarg shape with annotations stripped.
+        # Renames, reorders, added/removed parameters and default
+        # changes still reject; a broken annotation name still fails
+        # the coordinator's mandatory re-test after repair.
+        stripped = copy.deepcopy(args)
+        for group in (stripped.posonlyargs, stripped.args, stripped.kwonlyargs):
+            for arg in group:
+                arg.annotation = None
+        if stripped.vararg is not None:
+            stripped.vararg.annotation = None
+        if stripped.kwarg is not None:
+            stripped.kwarg.annotation = None
+        return ast.dump(stripped)
+
     old_defs, new_defs = definitions(old), definitions(new)
     for key, node in old_defs.items():
         other = new_defs.get(key)
         if other is None or type(node) is not type(other):
             return 'definition_removed_or_retyped:' + key
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if ast.dump(node.args) != ast.dump(other.args):
+            if signature_key(node.args) != signature_key(other.args):
                 return 'signature_changed:' + key
         # Protect all test functions and entire classes containing tests,
         # including aliased TestCase bases, decorators and setup/teardown.
