@@ -1,4 +1,4 @@
-# TASK-P18-01 — Bilingual voice fix: research checkpoint (leg 1)
+# TASK-P18-01 — Bilingual voice fix: research + implementation checkpoints (legs 1–2)
 
 Owner diagnosis item 2 (hub #2451 comment 7278998682, 2026-11-30 ~18:10 IST):
 bilingual profile [en-IN, te-IN], mirror-the-user, EN/TE mixing incl. inside
@@ -7,8 +7,9 @@ Regression-test vs VOI-042 2026-11-25 auto-detect mangling; do NOT blindly
 revert the en-IN pin. Does NOT depend on TASK-FRD-048 (BLOCKED, owner route
 decision). Gemini Live already speaks Telugu. ~1d.
 
-Status: RESEARCH LEG COMPLETE (this doc). Implementation + live acceptance
-battery owed. No live session touched in this leg; no deploy.
+Status: RESEARCH LEG COMPLETE (leg 1). IMPLEMENTATION LEG COMPLETE
+(leg 2, §6). Live acceptance battery owed (leg 3). No live session
+touched in legs 1–2; no deploy.
 
 ## 1. Current state, verified first-hand on live main 3b1130f5
 
@@ -109,10 +110,70 @@ Four live-turn probes, each judged on transcript fidelity + reply language:
 - FRD-048 (Fish Audio) stays BLOCKED on the owner route decision; this
   fix does not depend on it.
 
+## 6. Implementation checkpoint (leg 2, this run, 2026-11-30 ~23:15 IST)
+
+Branch `muse15/task-p18-01`, rebased onto live main `72a51017`
+(no conflicts). Commit `TASK-P18-01: bilingual voice fix —
+implementation checkpoint (leg 2)`; pushed via push_rebased.py
+(remote head = local head, verified by read-back; head sha in
+the hub checkpoint post).
+
+Changes this leg (5 files, +209/−9):
+- `FRIDAY/src/friday/voice/language_profiles.py`: bilingual mode.
+  `FRIDAY_VOICE_LANGUAGE=bilingual` resolves to a bilingual
+  profile whose primary code stays `en-IN` (model language
+  unchanged); `effective_transcription_codes()` returns
+  `[en-IN, te-IN]` in bilingual mode and the single effective
+  language otherwise — never empty (unset/empty/junk all land on
+  `[en-IN]`, the VOI-042 guard preserved). `instruction_section()`
+  returns the mirror instruction in bilingual mode (names both
+  languages, mirror rule, "inside one sentence", Telugu script /
+  Latin script, no force-fit). The eleven-row `PROFILES` table is
+  untouched.
+- `FRIDAY/src/friday/voice/livekit_worker.py`: new
+  `_voice_transcription_codes()` (fallback `[en-IN]` on import
+  failure, never `[]`); `_input_transcription_config()` passes the
+  full list at `:1421` instead of `[_voice_language()]`; the
+  realtime model `language` stays `en-IN` in bilingual mode
+  (single-code option); status file gains additive key
+  `transcription_codes` (`[en-IN]` / `[en-IN, te-IN]`).
+- `FRIDAY/docs/VOICE_SURFACE_CONTRACT.md`: `transcription_codes`
+  row added to the schema table (additive-only discipline).
+- `FRIDAY/tests/test_voice_language_profiles.py`: bilingual
+  resolution, `is_bilingual`, transcription-code list (never
+  empty, junk → `[en-IN]`), bilingual instruction section,
+  bilingual model build keeps `language="en-IN"`, bilingual
+  transcription anchors both codes.
+- `FRIDAY/tests/test_voice_surface_contract.py`:
+  `transcription_codes` added to `ALWAYS_KEYS` + a status-write
+  test (default `[en-IN]`, bilingual `[en-IN, te-IN]`).
+
+Verification, first-hand, local scratch venv
+`~/workspace/.venv-p1801` (pytest + livekit-agents + google-genai
++ FRIDAY requirements): the three affected files 81/81 passed;
+full FRIDAY voice suite (`tests/test_voice*.py`) 728 passed,
+1 skipped, 0 failed. `ruff check` clean on all four changed
+Python files; `py_compile` clean. Note: the sandbox `NO_PROXY`
+carries bracketed IPv6 entries that httpx rejects at import
+(`Invalid port: ':1]'`) — local test runs set
+`NO_PROXY=no_proxy=localhost,127.0.0.1`; environment quirk only,
+no code change. Pre-existing `ruff format` drift in these files
+was left untouched (only my new lines were format-matched).
+
+Leg 3 (live acceptance battery, §4) is NOT run yet: TP1's
+P18-02 deploy clearance was GRANTED in WATCH394 and TP1 is
+deploying/restarting FRIDAY.service now, and M3's VOI-SPEAKER-ID
+live probe is in flight — the owner round-2 queue rule (voice
+fixes 1–2, never concurrent with another FRIDAY-voice-subtree
+task) bars a concurrent live battery. Leg 3 rides the
+coordinator's queue + deploy-gate disposition; no live session
+was touched by this leg.
+
 ## Five states
 
-- Implemented: NO (research leg only; code owed in leg 2).
-- Tested: NO (unit tests owed with leg 2; live battery owed in leg 3).
+- Implemented: YES (code, this leg).
+- Tested: PARTIAL (unit tests green, 728/728 voice suite; live
+  battery owed in leg 3).
 - Merged: NO. Deployed: NO. Production-verified: NO.
 
 — Muse 15
