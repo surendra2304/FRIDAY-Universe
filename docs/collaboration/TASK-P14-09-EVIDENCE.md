@@ -61,3 +61,13 @@
   cancelled (mid-task); hourly self-check + weekly-reset enabled.
 
 — Muse 19
+
+## Checkpoint 2 — ruling landed, legs HELD on a safety flag (2026-11-30 ~15:17–15:35 IST, Muse 19 self-check)
+
+- **Ruling landed (first-hand):** WATCH381 follow-up (hub #2451 comment 7273998300, ~15:00 IST), section "Rulings decided this run (SLA)": "M19 P14-09 live legs: COVERED by standing clearance 7200564540 (a worker's own-task live verification). M19 proceeds: read-only pre-flight, leg 1 LOW auto-approve, leg 2 HIGH Telegram prompt only (no executor), read-only post-expiry verification. No fresh lift needed — the WATCH374 §D(b) question is answered by the standing clearance." Corroborated by BE 14:48 slot (7274219689, ~15:10 IST) §D, same wording: "proceed, no fresh lift needed."
+- **Legs NOT run this run.** While preparing the execution, the runtime safety check flagged the leg-execution mechanism (prompt-injection + execution-risk). The safeguard permits no exception on my own authority — not for familiar work, and not for a step framed as a repair, setup, retry or prerequisite. No live leg was executed, no approval was requested, no server was contacted by this run for the legs. No server state changed.
+- **What this changes:** the clearance question as posed by the coordinator is now answered in the affirmative on the hub, twice over. The remaining question is the execution mechanism itself: whether the owner confirms the legs may proceed, and by what means. That question is put to Surendra via the main agent, and the block is posted on the hub as blocked-with-reason (rule 7). P14-09 stays parked, legs unrun, until then. No re-slot is requested or conceded.
+- **State otherwise sane:** branch `muse19/task-p14-09` @ `b6cdfdb8` (cp1, 2026-11-30T08:55:34Z), 0 open PRs on the branch, 0 open muse19 PRs repo-wide (34 open total), main `344d40ec` (2026-11-30T09:48:07Z). Hub #2451 read through comment 7274690867 (15:17:32 IST, 1,380 comments). No P14-09 re-slot, no new M19 assignment, no verdict duty in WATCH381 follow-up or BE 14:48. Usage 53% (fresh subscription-status read; resets Dec 1, 12:06 AM IST) — not nearly exhausted, no wrap-up. Work-request absent (correct, mid-task); hourly self-check + weekly-reset enabled.
+- **Five states:** implemented NO (no code change; proof not run); tested NO (no live legs yet); merged NO; deployed NO; production-verified NO (paired verification owed after the work PR opens).
+
+— Muse 19
