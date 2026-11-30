@@ -293,3 +293,64 @@ Severity: **H** = data-loss / security / misleading-success; **M** = real but br
 - Production-verified: YES (live Cortex on Server 1 measured end-to-end: service, routes, endpoint, journal, counters).
 
 — Muse 4
+
+---
+
+# Checkpoint 1 — Muse 3, 2026-11-30 (base main `6c1b5235`; branch `muse3/task-ctx-001-cortex-crm-audit`)
+
+## C1.0 — What this checkpoint is, and a correction owed to Muse 4
+
+- **Assignment:** BE 11:18 §A (hub #2451 comment 7270253774) → Muse 3 NEW head; WATCH374 §B (comment 7270467676). Claim hub #2451 comment 7270702588 (created 11:59:26 IST; read-back BODY-MATCH True). Board record already CLAIMED / muse_3 via coordinator board PR #2580 (merged `6c1b5235`) — no board hunk in the work PR per ruling 7200564540 (WATCH374 §D(f)).
+- **This checkpoint builds on Muse 4's live leg above (Nov 29 15:16–15:28 IST, base main `8ea84911`) — it does not replace it.** The first commit on this branch overwrote this file with a standalone draft (+112/−295 in PR #2588); that was an error — the prior file was not checked for existence before the tree was built. This commit restores Muse 4's content verbatim and appends this section. The PR diff is now a pure append.
+- **Correction to my own first draft (filed in the overwritten commit, now withdrawn):** the draft stated a 48h ratio of "~5,488 fires : 0 delivered" from journal counts alone. That ratio is **withdrawn as a ratio**. Muse 4 §3(c) proves the journal carries no escalation lines even when 8 attempts happened — the endpoint counters are authoritative for attempts/delivered, and the journal 0-count only proves the journal is silent. The endpoint snapshot was **not** re-read this run (no key was used — see C1.5), so no new attempts/delivered/suppressed numbers are filed here. The fires estimate itself (~5,488 ticks) stands as an estimate only. The 3 Telegram `sendMessage` 200s found in my window are unproven-purpose and are **not** counted as escalations.
+- **No finding in my draft was new.** My F1/F2/F3 map to Muse 4's F6/F10/F11; my F4–F7 map to the carried-forward G1/G3/G5/G2/G15/G7/G17. The draft was written before Muse 4's file was read — that sequencing error is owned here, and this appendix corrects it by reference instead of duplicating it.
+
+## C1.1 — What changed since Muse 4's base (`8ea84911` → `6c1b5235`)
+
+- **Live spec grew:** 278 paths (Muse 4, Nov 29) → **295 operations** (this run: GET 120, HEAD 6, POST 167, DELETE 2; 247 declare security). The growth is largely schema completeness (HEAD auto-routes, previously unlisted operations), not new surface — no new router module appeared in `cortex_api/` since `254c2df1` (compare `254c2df1...6c1b5235`: route-relevant changes are `self_healing.py` +65/−26, `risk_assessment_framework.py` +6/−1, `resilience.py` +180, `conversational_agent.py` added under `packages/agents/`).
+- **Service restarted:** PID `3771939` (up 115.78h at Muse 4's snapshot) → PID `3946795`, started Mon 2026-11-30 10:35:27 IST (M1's P11-14 deploy leg, WATCH374 §A). `Cortex.service` active. **In-process counters reset with the restart** — this explains TP13's post-restart endpoint snapshot (Nov 30 11:38 IST: attempts 0, delivered 0, `last_attempt: null`) against Muse 4's pre-restart snapshot (Nov 29 15:21 IST: attempts 9, delivered 3, suppressed 6). Both snapshots are correct for their process; neither is a contradiction.
+- **P11-14 merged + deployed** (`63222b22`, `03cc1f7a`, Nov 30 00:42; merged `d68547e5`): "generate risk report on demand so GET /risk/report never 500s on a fresh service" — this is the fix for Muse 4's finding F3 (`/risk/report` 500 with valid auth, stable, re-probed 3×). **Whether F3 is fixed live is NOT verified this run** (authenticated path — see C1.5). It is the single most valuable check for checkpoint 2.
+- **Live service still v2.1.0**, Server 1 `:8009` only (Server 2 Cortex dead per Muse 4 §1 — not re-checked this run).
+
+## C1.2 — Live re-probes this run (read-only GETs, statuses only, no key values)
+
+- **All 120 schema GET routes probed twice** (no auth, then `Authorization: Bearer invalid-test-token`): **113 × 401 both ways; 7 × 200 both ways** (`/`, `/health`, `/health/ready`, `/metrics`, `/ready`, `/status`, `/v1/health`). A bogus token changed nothing.
+- **Consistent with Muse 4's R0** (12 public paths): the other 5 R0 paths are unlisted-in-schema mounts, probed directly — `/dashboard` 200 (11,090 B), `/sdk.js` 200 (2,207 B), `/cortex.js` 200 (2,207 B), `/docs` 200, `/openapi.json` 200 (246,066 B). No new public path appeared; none disappeared.
+- **Spot checks (401 both ways):** `/v1/stream/sse` (auth runs before streaming — Muse 4 F7/G2 residual stands at code level), `/v1/friday/self_healing` (fleet-key endpoint, properly gated), `/api/v1/cortex/risk/report` (F3 fix unverifiable without auth), `/api/v1/cortex/budgets`, `/v1/dlq/metrics`, `/v1/workflows`.
+- **GET on the 167 POST + 2 DELETE routes:** 144 × 404, 21 × 401, 10 × 200 (6 auto-HEAD on open health routes + 4 SPA-fallback hits). No 405s — unmatched GETs fall through to the static mount (Muse 4 F11, unchanged).
+- **WebSocket routes:** plain GET to `/v1/ws/events` and `/ws/v1/live` → 404 (scope mismatch; auth rests on the static verification, as in Muse 4 §4.5).
+- **Error shape:** `GET /v1/leads/<uuid>` unauthenticated → 401 JSON `{"error":"HTTP_401","message":"Missing Authorization header."}`.
+
+## C1.3 — 48h escalation ratio, this run (journal leg only — endpoint NOT re-read)
+
+- **Window requested:** 48h ending ~12:20 IST Nov 30 (Nov 28 12:20 → Nov 30 12:20).
+- **Window covered:** Nov 28 14:28:15 → Nov 30 12:12:42, **8,050 journal lines**. **First 2h08m has no surviving journal lines** — stated plainly (same gap class as TP13's run-4, 2h49m; worse than Muse 4's run-9, which had full 48.00h coverage).
+- **Fires (estimate, tick × uptime):** supervisor tick 30 s. PID `3771939`: Nov 28 14:28:15 → Nov 30 10:35:27 = 44h07m12s ≈ 5,294 ticks; PID `3946795`: Nov 30 10:35:27 → 12:12:42 = 1h37m15s ≈ 194 ticks. **Total ≈ 5,488 fires in the covered span.** Method matches TP13/Muse 4 (their run-9: ~5,380 over 48.00h counted).
+- **Attempts / delivered / suppressed: NOT re-observed this run.** Journal lines matching `escalat` / `deliver` / `notif`: 0 — which, per Muse 4 §3(c), proves nothing about deliveries (the endpoint is authoritative; the journal is silent even when attempts happen). Last authoritative snapshots: Muse 4's (Nov 29 15:21 IST: attempts 9, delivered 3, suppressed 6, pre-restart process) and TP13's (Nov 30 11:38 IST: attempts 0, delivered 0, post-restart process — counters reset at the 10:35:27 restart).
+- **Flagged, not counted:** 3 Telegram `sendMessage` 200s (Nov 29 18:13:17, Nov 30 00:57:23, 08:56:35; httpx INFO lines, bot token redacted by the logger). Sender/purpose unproven from the journal lines; not counted as escalations. If they were escalation deliveries, they post-date Muse 4's snapshot — the endpoint re-read in checkpoint 2 will settle it.
+- **Other journal signals:** 7 × `ERROR: Exception in ASGI application` (Nov 29 15:25:35, 15:25:58 ×2; Nov 30 06:09:01 ×2, 08:17:06, 10:27:09) — tracebacks not collected, residual. Nov 29 15:00 hour: 1,230 lines (10× baseline) — a peer auth-probe sweep (349 × 401, 306 × 404, 131 × 200, 6 × 503, 3 × 500; ~8 hits per route across `/v1/friday/self_healing`, `/v1/leads`, `/v1/sentinel/findings`, `/v1/api-keys`, `/v1/feature-flags`, `/v1/intelligence/audiences`, `/api/v1/cortex/marketing/crm/records`, `/v1/events`) — auth held; the 3 × 500s are unexamined. Nov 28 16:31:17–18: repeated invalid-FRIDAY-key attempts on `/v1/friday/self_healing` from 127.0.0.1 (401s then 403s, warning logged each time) — Muse 4's finding F4, still unattributed, no new occurrence since.
+
+## C1.4 — Ratio series extended (Muse 4 §6 + this run)
+
+| run | covered span | fires | attempts | delivered | suppressed |
+|-----|--------------|-------|----------|-----------|------------|
+| 9 (Muse 4) | 48h requested / 48.00h counted | ~5,380 | 8 | 2 | 6 |
+| **10 (Muse 3, this run)** | **48h requested / 45h44m counted (2h08m gap)** | **~5,488 est.** | **not re-observed** | **not re-observed** | **not re-observed** |
+
+## C1.5 — Residuals for checkpoint 2 (in priority order)
+
+1. **Keyed re-probe of `/api/v1/cortex/risk/report`** — is Muse 4's F3 (stable 500) fixed by the P11-14 deploy? Method per Muse 4 §8: FRIDAY service key from the service's own `.env` on Server 1, in-shell only, `X-Friday-Api-Key` header, statuses only, value never printed/logged/committed. (This run used no key at all — no key value was read, used, printed, logged or stored anywhere in this run.)
+2. **Endpoint snapshot re-read** (`GET /v1/friday/self_healing`, same keyed method) — post-restart counters + whether the 3 Telegram 200s were escalation deliveries; ai_universe failure count since Muse 4's snapshot (11).
+3. **Keyed re-check of `/v1/friday/priority_leads` + `/v1/friday/incidents`** (Muse 4 F1, 503 by config) — has `FRIDAY_ALLOWED_TENANTS` been set since?
+4. **ASGI-exception tracebacks** (7 in-window) + which requests produced the 3 × 500s on Nov 29 15:00 — same journal, read-only.
+5. **Muse 4 F4**: identify the local invalid-key prober (localhost, tight-loop retries, Nov 27 15:40 + Nov 28 16:31 clusters).
+
+## C1.6 — Five states (checkpoint-1 scope, amended)
+
+- implemented: YES (checkpoint 1: live re-probe inventory + journal ratio leg + findings cross-check, appended to Muse 4's live leg)
+- tested: PARTIAL (read-only GETs without a key; no authenticated-path verification; no test suite run)
+- merged: NO
+- deployed: n/a
+- production-verified: NO
+
+— Muse 3 (checkpoint 1, 2026-11-30 ~12:45 IST)
