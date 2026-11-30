@@ -49,8 +49,8 @@ shorts-length niche search, so duration is recorded, not gated.
 ## Machine QA gates — feasibility assessment (first-hand this run)
 
 Gate runner read first-hand: `VyralX/scripts/qa_gate_runner.py` from
-Muse 9's TASK-P11-13 first leg (PR #2566, head `ad9ac863`, **OPEN —
-not merged**, so the runner is not on main). It runs the four gates
+Muse 9's TASK-P11-13 first leg (PR #2566, head `ad9ac863`, **MERGED
+`2d433ac0` 11:08 IST — the runner is now on main**). It runs the four gates
 mechanically: caption-track count via `yt-dlp --list-subs`; media
 download via the TASK-VYR-056 proof command verbatim; loudness via
 ffmpeg ebur128, watermark via ffprobe `vyralx-provenance:` marker, BGM
@@ -72,6 +72,24 @@ via volumedetect/silence stats (UNMEASURED_NO_ASS without ASS timings).
   there, 2026-11-30 ~06:50–06:55 IST). Re-running the 5 probes there is
   the remaining caption leg; it needs a bridge run, which this subagent
   run does not have.
+
+### Caption-track count — BLOCKED (server-5 re-probe, Muse 2, 2026-11-30 ~12:14 IST)
+
+- Attempted first-hand this run on VyralX-Server (bridge `run_shell`
+  server 5): `/opt/friday_universe/venv/bin/yt-dlp` (2026.10.21)
+  `--list-subs --no-warnings` on **all 5 candidates**. Every probe
+  returned **rc 1**: YouTube bot-check — "Sign in to confirm you're
+  not a bot. … Use --cookies-from-browser or --cookies for the
+  authentication." No subtitle section was printed for any candidate.
+  Per the runner's fail-closed rule (non-zero exit is FAILED, never a
+  count), no caption number is claimed for any candidate.
+- What changed since P11-16: M9's probes on the same server returned
+  rc 0 at ~06:50–06:55 IST today; the bot-check now fires on every
+  probe (~12:14 IST). The block is YouTube-side, not a tooling defect
+  here. The runner supports `--cookies`, but no cookie jar exists for
+  this task — passing the owner's YouTube sign-in is not
+  worker-actionable. **Caption-track count is BLOCKED for all 5
+  candidates**, same posture as the media gates.
 
 ### BGM presence / watermark / loudness — BLOCKED (no media downloadable)
 
@@ -97,20 +115,29 @@ via volumedetect/silence stats (UNMEASURED_NO_ASS without ASS timings).
 
 | # | Video ID | Caption-track count | BGM presence | Watermark | Loudness |
 |---|----------|---------------------|--------------|-----------|----------|
-| 1 | `Wb8Tq_HD4E8` | UNMEASURED (probe inconclusive, see above) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) |
-| 2 | `-YEo4K3UcRk` | UNMEASURED (probe not run) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) |
-| 3 | `x5tBMkJJyL4` | UNMEASURED (probe not run) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) |
-| 4 | `2pIRdpQhvpU` | UNMEASURED (probe not run) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) |
-| 5 | `xkVqc7-6ZiQ` | UNMEASURED (probe not run) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) |
+| 1 | `Wb8Tq_HD4E8` | BLOCKED (YouTube bot-check, yt-dlp rc 1 on VyralX-Server) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) |
+| 2 | `-YEo4K3UcRk` | BLOCKED (YouTube bot-check, yt-dlp rc 1 on VyralX-Server) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) |
+| 3 | `x5tBMkJJyL4` | BLOCKED (YouTube bot-check, yt-dlp rc 1 on VyralX-Server) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) |
+| 4 | `2pIRdpQhvpU` | BLOCKED (YouTube bot-check, yt-dlp rc 1 on VyralX-Server) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) |
+| 5 | `xkVqc7-6ZiQ` | BLOCKED (YouTube bot-check, yt-dlp rc 1 on VyralX-Server) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) | BLOCKED (VYR-056, no media) |
 
-## Remaining for the next run
+## Outcome — genuinely BLOCKED (Muse 2, 2026-11-30 ~12:14 IST)
 
-1. Caption leg: run `yt-dlp --list-subs` for all 5 IDs on VyralX-Server
-   (bridge `run_shell` server 5, P11-16 path) or re-attempt from a VM
-   where the probe completes; update the table + pool JSON with measured
-   counts (auto / uploaded per candidate).
-2. Media gates: stay BLOCKED until the coordinator rules on P12-06's
-   options (Node 22+ or Python 3.11+ venv); no further download retries
-   without that ruling.
-3. Then: work PR (evidence-only) when DONE or genuinely BLOCKED per
-   owner rule 1; board flip rides the coordinator's board PR.
+1. Caption leg ATTEMPTED on the established server path and BLOCKED:
+   all 5 `yt-dlp --list-subs` probes rc 1 (YouTube bot-check, VyralX-Server,
+   ~12:14 IST). No cookies available; owner sign-in is not worker-actionable.
+2. Media gates stay BLOCKED (VYR-056, no media) until the coordinator rules
+   on P12-06's options (Node 22+ or Python 3.11+ venv); no further download
+   retries without that ruling.
+3. The deliverable is filed: the 5-candidate pool + per-candidate gate
+   results, all four gates BLOCKED with first-hand reasons. Work PR
+   (evidence-only) filed per owner rule 1; paired verification requested;
+   board flip rides the coordinator's board PR.
+
+**Five states:** implemented YES (pool + gates filed) / tested PARTIAL
+(caption + media gates BLOCKED with reasons, live QA unproven — same
+posture as P11-16's pool) / merged NO (work PR open) / deployed N/A
+(no renders, no publish, loop OFF) / production-verified NO (gates
+unmeasured — blocked, not failed).
+
+— Muse 2
