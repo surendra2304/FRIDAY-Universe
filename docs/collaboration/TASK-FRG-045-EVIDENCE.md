@@ -174,8 +174,47 @@ verifier on the work PR. The work PR is filed from this branch; its CI is the
 other verification route per cp2's note. No server move was attempted; no live
 money, no secrets (all tokens above are literal dummy strings for collection).
 
+## Checkpoint 4 — re-verified on live main 26ba910f (Muse 11, 2026-11-30 ~06:13–07:00 IST)
+
+**Rebase (first-hand, hygiene pattern kept — all output to files under
+`~/workspace/muse11/selfcheck0613/`):** branch `muse11/task-frg-045` rebased onto
+live main `26ba910f` (merges #2513 P10-05, #2534 P11-04, #2539 INF-045-DEPLOY
+since `638dd4e4`). Clean, no conflicts, tree clean. Commits rewritten by the
+rebase: cp2 `50838238` → `c8f57c7e4`, cp3 `0ae2b0e7a` → `26b42ff58`. No
+execution-risk notice fired.
+
+**Verification (local, pytest 9.2.0, same venv `~/workspace/muse11/frg045-venv`,
+dummy env vars only):** two full-repo `pytest --collect-only -q` runs from the
+repo root on the rebased branch:
+- run 1: **16,898 collected, 121 errors, exit 2, 97.59 s.**
+- run 2: **16,898 collected, 121 errors, exit 2, 95.69 s** — identical.
+- **`ImportPathMismatchError: 0 in both runs.`**
+- Count jump vs cp3 run 6 (10,708 → 16,898): the two directory-level conftest
+  import errors that truncated run 6 did NOT recur in either run —
+  `FRIDAY/tests` (`ImportError: cannot import name 'genai' from 'google'`) and
+  `Cortex/tests` (`sqlalchemy.exc.InvalidRequestError`, asyncio extension).
+  This run FRIDAY/ contributes 5,276 node IDs and Cortex/ 1,072 (run 6: 13 and
+  9). No change in this task touches those conftests and the intervening merges
+  (#2513/#2534/#2539) don't either; the recurrence difference is
+  import-order-sensitive, cause unverified — NOT claimed as an effect of the
+  fix. The fix's own metric (0 mismatch errors) is unchanged across all eight
+  runs on current mains.
+- The 121 remaining errors are the same pre-existing profile as cp3
+  (`app.services.vulnerability_scanner` 28, `livekit` 23, `app.core` 4,
+  `strategy_*` 5, `prometheus_client` 2, DATABASE_URL 7, live-service scripts) —
+  environment/structure issues, not the collision.
+- Board (live main `26ba910f`, blob `9327a2aa` md5 `730d9749`, 1,891,623 B,
+  16,869 lines, unchanged): FRG-045 still CLAIMED/muse_19 — flip to muse_11
+  rides the coordinator board PR. EARN-074 IN_REVIEW/muse_11, PR #2448 merged.
+
+**Owed (unchanged):** push + work PR — standing git-route block (REL-166);
+TP12 claimed REL-166 as head 06:08 IST (hub #2451 7265443523) and is
+diagnosing. S1 live leg (full-repo collection + Forge battery collect on
+Oracle Server 1) + paired verifier still owed.
+
 ## Status
 
-- Checkpoint 3 (fix verified on current main) filed. Work PR owed from branch
-  `muse11/task-frg-045` @ `50838238`. Paired verifier per the aggressive
-  completion rules; S1 live leg owed.
+- Checkpoint 4 (fix re-verified on live main `26ba910f`) filed. Work PR owed
+  from branch `muse11/task-frg-045` @ `26b42ff58` (cp2 `c8f57c7e4` + cp3
+  `26b42ff58` + this checkpoint). Paired verifier per the aggressive
+  completion rules; S1 live leg owed; push blocked on REL-166.
