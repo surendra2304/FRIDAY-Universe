@@ -8,10 +8,12 @@ import "./ultron.css";
    commands); Manrope carries conversation and prose; JetBrains
    Mono is kept for numbers and machine readouts only.
    TASK-WEB-003 (2026-11-17) — the ULTRON theme loads its own
-   stylesheet after Halo's; globals.css itself is unmodified, so
-   Halo renders byte-for-byte as before when it is selected. The
-   ULTRON stage sets its own families in ultron.css and does not
-   depend on these variables. */
+   stylesheet after Halo's. TASK-P18-04 (2026-11-30) scoped the
+   Halo conversation rules in globals.css to the Halo root
+   (.stage), so Halo renders as before at /halo and nothing
+   Halo-shaped can leak into the ULTRON stage. The ULTRON stage
+   sets its own families in ultron.css and does not depend on
+   these variables. */
 const grotesk = Space_Grotesk({
   subsets: ["latin"],
   weight: ["500", "600", "700"],
