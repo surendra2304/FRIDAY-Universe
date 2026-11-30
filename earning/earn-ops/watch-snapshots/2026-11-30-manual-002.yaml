@@ -1,0 +1,53 @@
+# EARN-OPS watch snapshot — MANUAL read-back (TASK-P16-10, first live-store watch)
+# Method: manual — scripted fetch (earning/earn-ops/watch.py, exit 1: Gumroad
+# verified live, Payhip scripted fetch bot-blocked 403) COMBINED with an
+# independent browser crawl of both listing pages (2026-11-30 17:18 IST).
+# live = account + published listing exists (schema v1 definition).
+snapshot_id: 2026-11-30-manual-002
+checked_at: "2026-11-30 ~17:20 IST"
+checked_by: muse_tp12
+method: manual
+main_head: d1ede35d85
+storefronts:
+  - name: payhip
+    live: true
+    listings_live: 1
+    product_title: "30-Day Social Media Content Pack for Small Businesses - 30 Ready-to-Post Captions, Calendar & Hashtag Bank"
+    price_usd: 19.00
+    price_checked: true
+    checkout_marker: true
+    http_status: 403
+    fetch_blocked: true
+    views: null
+    clicks: null
+    orders: null
+    payout_flag: unknown
+    payout_note: "dashboard-only: views/clicks/orders are not exposed on the public listing page; they come from the Payhip seller dashboard (owner login). Null until a dashboard read-back lands."
+    source: "https://payhip.com/b/QuJx6 — browser crawl 2026-11-30 17:18 IST (page crawled <1 min before read): title + $19.00 + 'Add to cart' + full product copy read first-hand; scripted fetch 17:19 IST returned HTTP 403 (store bot-guard blocks scripted fetches — NOT a down listing)"
+    gate: "Dashboard read-back owner-gated: real views/clicks/orders need the Payhip seller dashboard (owner login). Watcher never logs in, never asks for owner credentials."
+  - name: gumroad
+    live: true
+    listings_live: 1
+    product_title: "YouTube Creator Starter Pack"
+    price_usd: 14.00
+    price_checked: true
+    checkout_marker: true
+    http_status: 200
+    fetch_blocked: false
+    views: null
+    clicks: null
+    orders: null
+    payout_flag: unknown
+    payout_note: "dashboard-only: views/clicks/orders are not exposed on the public listing page; they come from the Gumroad seller dashboard (owner login). Null until a dashboard read-back lands."
+    source: "https://cometview.gumroad.com/l/yzdzyc — browser crawl 2026-11-30 17:18 IST (page crawled <1 min before read): title + $14 + 'I want this!' + InStock + 1 file ZIP 13.8 KB read first-hand; scripted fetch 17:19 IST HTTP 200, price + checkout markers found"
+    gate: "Dashboard read-back owner-gated: real views/clicks/orders need the Gumroad seller dashboard (owner login). Watcher never logs in, never asks for owner credentials."
+totals:
+  views: null
+  clicks: null
+  orders: null
+notes:
+  - "First EARN-OPS snapshot over LIVE stores (TP11 manual-001 was 0/0/0 — no store live then). Both listings verified live first-hand this run."
+  - "Views/clicks/orders are null (not zero): dashboard-only on both stores, owner login required. The first table with real counts rides the first dashboard read-back."
+  - "Payhip scripted fetch is bot-blocked (HTTP 403); the watcher records fetch_blocked: true and the snapshot leans on the browser crawl for Payhip. Gumroad scripted fetch works (HTTP 200)."
+  - "Payhip listing copy refresh is M7 TASK-EARN-078 (PR #2635 open); this watch reads the live listing as-is and does not edit store copy."
+  - "Next snapshot re-checks: both listings still live + prices unchanged; dashboard read-back for real views/clicks/orders (owner login); Payhip fetch workaround (browser-route fetch) if the 403 persists."
