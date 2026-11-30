@@ -406,6 +406,7 @@ jobs:
             Stratex/tests/test_str047_scope_admission.py \
             Stratex/tests/test_exp004_daemon_wiring.py \
             Stratex/tests/test_str_exp_006_starvation_breaker.py \
+            Stratex/tests/test_str_exp_007_probe_poll.py \
             Stratex/tests/test_pep001_pepperstone_ctrader_adapter.py \
             Stratex/tests/test_fwd026_adoption_opened_at.py \
             Stratex/tests/test_fwd020_supertrend_bare_lane.py \
