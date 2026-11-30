@@ -1,0 +1,66 @@
+"""TASK-P18-05: the owner's side of the live transcript.
+
+The page renders both sides of a talk session in real time. FRIDAY's
+side rides the SDK's transcription forwarding
+(RoomOutputOptions.transcription_enabled=True in _start); the
+owner's side rides the room data channel because the SDK forwards
+agent-side transcription only. These tests pin the data-channel
+contract the page consumer (VoiceCall.tsx) depends on:
+
+- ``_user_transcript_payload``: one JSON payload per turn carrying
+  the utterance id, the text as-is (Telugu included), and the final
+  flag — partials and their final share the id so the panel settles
+  the dimmed partial in place.
+- ``_publish_user_transcript``: publishes reliably on the
+  friday.user_transcript topic, and a publish failure is swallowed
+  (False) — the transcript surface must never disturb the call.
+"""
+import asyncio
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from friday.voice import livekit_worker as w  # noqa: E402
+
+
+def test_payload_shape_partial_and_final_share_id():
+    partial = json.loads(w._user_transcript_payload(3, "check Strat", False))
+    final = json.loads(w._user_transcript_payload(3, "check Stratex", True))
+    assert partial == {"id": "u-3", "text": "check Strat", "final": False}
+    assert final == {"id": "u-3", "text": "check Stratex", "final": True}
+
+
+def test_payload_keeps_telugu_as_is():
+    payload = w._user_transcript_payload(0, "నమస్కారం ఫ్రైడే", True)
+    assert json.loads(payload)["text"] == "నమస్కారం ఫ్రైడే"
+
+
+def test_publish_reliable_on_topic():
+    calls = []
+
+    async def publish_data(data, reliable=False, topic=None):
+        calls.append((data, reliable, topic))
+
+    room = SimpleNamespace(
+        local_participant=SimpleNamespace(publish_data=publish_data)
+    )
+    ok = asyncio.run(w._publish_user_transcript(room, 1, "hello", True))
+    assert ok is True
+    assert len(calls) == 1
+    data, reliable, topic = calls[0]
+    assert reliable is True
+    assert topic == w.USER_TRANSCRIPT_TOPIC == "friday.user_transcript"
+    assert json.loads(data) == {"id": "u-1", "text": "hello", "final": True}
+
+
+def test_publish_failure_is_swallowed():
+    async def publish_data(data, reliable=False, topic=None):
+        raise RuntimeError("room gone")
+
+    room = SimpleNamespace(
+        local_participant=SimpleNamespace(publish_data=publish_data)
+    )
+    assert asyncio.run(w._publish_user_transcript(room, 2, "hi", False)) is False

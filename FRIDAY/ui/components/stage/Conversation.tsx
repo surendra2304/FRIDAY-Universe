@@ -6,6 +6,7 @@ import ShinyText from "../reactbits/ShinyText";
 import { ControlGate } from "../ControlGate";
 import { CHAT_CEILING_MS, clockTime, fetchHistory, sendChat } from "@/lib/wire";
 import { hasStoredControlKey, isControlAuthError, startControlSessionRefresh } from "@/lib/controlSession";
+import type { LiveTurn } from "../VoiceCall";
 
 /* ================================================================
    The stream — the written half of the conversation, living
@@ -38,9 +39,13 @@ function nextId(): string {
 export function Conversation({
   onBusyChange,
   composerRef,
+  liveTurns,
 }: {
   onBusyChange?: (busy: boolean) => void;
   composerRef?: RefObject<HTMLTextAreaElement | null>;
+  /* TASK-P18-05: live voice turns streamed from the room; partials
+     render dimmed until their final settles the same id. */
+  liveTurns?: LiveTurn[];
 }) {
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [restored, setRestored] = useState(false);
@@ -90,7 +95,7 @@ export function Conversation({
   useEffect(() => {
     const el = streamRef.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [bubbles, busy]);
+  }, [bubbles, busy, liveTurns]);
 
   /* TASK-P18-04: the composer textarea grows with the draft, up to
      the 120px cap both themes set in CSS, then scrolls inside
@@ -155,7 +160,7 @@ export function Conversation({
   return (
     <section className="stream-wrap" aria-label="Conversation">
       <div className="stream" ref={streamRef}>
-        {bubbles.length === 0 && !busy && (
+        {bubbles.length === 0 && !busy && !(liveTurns && liveTurns.length > 0) && (
           <p className="stream-empty">
             Nothing here yet. Start the line and speak, or write the first thing below — either way, it lands in
             the same conversation.
@@ -168,6 +173,11 @@ export function Conversation({
             <time className="bubble-time" dateTime={new Date(bubble.at).toISOString()}>
               {clockTime(bubble.at)}
             </time>
+          </article>
+        ))}
+        {(liveTurns ?? []).map((turn) => (
+          <article key={turn.id} className={`bubble ${turn.role}${turn.final ? "" : " is-partial"}`}>
+            <p className="bubble-text">{turn.text}</p>
           </article>
         ))}
         {busy && (

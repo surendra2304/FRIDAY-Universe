@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { VoiceLinkControls, VoicePhase } from "../VoiceCall";
+import type { LiveTurn, VoiceLinkControls, VoicePhase } from "../VoiceCall";
 import { Conversation } from "../stage/Conversation";
 import { UltronOrb } from "./UltronOrb";
 import {
@@ -78,6 +78,17 @@ function frameText(frame: ActivityFrame): string {
 export function UltronStage() {
   const [voicePhase, setVoicePhase] = useState<VoicePhase>("resting");
   const [chatBusy, setChatBusy] = useState(false);
+  /* TASK-P18-05: live voice turns for the conversation panel.
+     Partials and their final share an id, so an upsert settles the
+     dimmed partial in place; the list keeps the newest 40 turns. */
+  const [liveTurns, setLiveTurns] = useState<LiveTurn[]>([]);
+  const upsertLiveTurn = useCallback((turn: LiveTurn) => {
+    setLiveTurns((current) => {
+      const at = current.findIndex((t) => t.id === turn.id);
+      const next = at >= 0 ? current.map((t, i) => (i === at ? turn : t)) : [...current, turn];
+      return next.slice(-40);
+    });
+  }, []);
   const [fleet, setFleet] = useState<FleetSnapshot | null>(null);
   const [fleetOk, setFleetOk] = useState(false);
   const [telemetry, setTelemetry] = useState<HostTelemetry | null>(null);
@@ -336,7 +347,7 @@ export function UltronStage() {
               <span className="ultron-ell">…</span>
             </div>
             <p className="ultron-plan-line">{planLine}</p>
-            <VoiceCall onPhase={setVoicePhase} linkRef={linkRef} />
+            <VoiceCall onPhase={setVoicePhase} linkRef={linkRef} onLiveTurn={upsertLiveTurn} />
             {wakeArmed && !callLive && (
               <WakeListener
                 enabled
@@ -448,7 +459,7 @@ export function UltronStage() {
               <h2>CONVERSATION</h2>
               <span className="ultron-tag">HANDS-FREE SESSION</span>
             </div>
-            <Conversation onBusyChange={setChatBusy} composerRef={composerRef} />
+            <Conversation onBusyChange={setChatBusy} composerRef={composerRef} liveTurns={liveTurns} />
           </section>
 
           <section className="ultron-panel" aria-label="Control">

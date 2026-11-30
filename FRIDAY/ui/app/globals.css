@@ -615,6 +615,13 @@ button {
   border-bottom-left-radius: 6px;
 }
 
+/* TASK-P18-05: a live voice turn still being spoken — dimmed
+   until its final settles the same bubble. Scoped to .stage per
+   TASK-P18-04; the ULTRON twin lives in ultron.css. */
+.stage .bubble.is-partial {
+  opacity: 0.55;
+}
+
 .stage .bubble.is-error {
   border-color: rgba(251, 191, 36, 0.4);
   color: #fde9c0;
