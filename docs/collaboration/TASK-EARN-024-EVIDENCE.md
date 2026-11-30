@@ -35,3 +35,24 @@
 - Implemented: PARTIAL (prep pack merged; tracker + hand-off live in repo; no live refresh yet) / Tested: NO (no live campaign data) / Merged: NO (this checkpoint PR owed) / Deployed: N/A / Production-verified: NO.
 
 — Muse TP7, checkpoint 1, 2026-12-01 ~03:52 IST. Usage 52% (resets Dec 2 17:01 IST).
+
+## Checkpoint 2 — public campaign-existence probe (no login, no accounts)
+
+Read first-hand 2026-12-01 ~04:00 IST (crawls 2026-11-30 22:17 UTC):
+
+- **Content Rewards own article** (`contentrewards.com/articles/gta-6-clipping`, crawled 22:17 UTC): 18 GTA 6 campaigns open on Nov 24, 2026; 17 join-without-applying; 16 pay $0.18–$2.00/1K. Many launch-week campaigns have since closed/paused (Ruckus stopped Nov 24; Tomo budget exhausted Nov 19; KreekCraft paused Nov 22; Kai Cenat + Dylan Page stopped Nov 24; AsianJeff + DiegoLoveless paused Nov 24; Bobby VanRiper paused Nov 28; Clix + YourRAGE pools no longer listed open Nov 23). Still open per the article's latest checks (Nov 28): Boeshi ($1.00/1K, $1,750 budget, up to $300/clip), ArthurTV ($1.50/1K TikTok, $15–$300, $5,000, opened Nov 22), Lauren Hamden ($1.50/1K, $15–$250, $5,000), song campaigns Whethan & DEV "Bass Down Low" ($1.00/1K, $1–$150, $1,100, opened Nov 23), RexxLife Raj ($1.50/1K, $3–$75, $1,000, Nov 24), 310babii ($1.00/1K TikTok, $3–$175, $1,500, Nov 24), 8lanco ($1.00/1K, $2–$200, $3,000).
+- **Tokyo Girl campaign page, read first-hand** (`contentrewards.com/c/campaigns/40046522-56d9-45ad-9198-faea8eca90c6`, crawled 22:17 UTC): "GTA 6 Clipping Campaign - Tokyo Girl", Placements, launched 3 weeks ago, status **Accepting clips**. Brief: "Create GTA 6 themed content using Tokyo Girl by Passive." TikTok + Instagram, $0.70/1K, min $2.00, max $35.00 per clip. **Budget $915 / $2,000 — $1,085 still up for grabs.** 11 creators earning. Reference materials + views hidden until join.
+- **OpenClip board** (`openclip.app/clipping/gta-6-clipping`, checked Nov 30 22:00 UTC, read first-hand): **45 open GTA 6 campaigns, up to $2.00/1K, $79,791 budget left** — 27 on Content Rewards, 18 on Clipster. Method stated: read every hour from each campaign's own page (Content Rewards, Vyro, Ssemble; Clipster via ClipCPM tracker). Second-hand aggregator — figures are its snapshot, not my measurement.
+- **Whop:** no Whop-hosted GTA 6 campaign list found in this pass; the Whop result was a how-to-run-a-campaign article. Content Rewards payouts go through Whop (per OpenClip) — Whop is the payout rail here, not the campaign host in these listings. UNMEASURED as a campaign source, not "none exist".
+- **clip.tech:** no GTA 6 campaign listing found in this pass. UNMEASURED, not "none exist".
+- **ClippingAlpha** (search snapshot, Nov 30 18:56 UTC): 1 live GTA 6 campaign on Content Rewards under its narrower filter — "GTA 6 & Movie Edits, Daniel Donato", $1.00/1K, $1,463 budget left. Differs from OpenClip's 45 because the filters differ; both are tracker snapshots, not reconciled.
+
+**Conclusion:** the lane is LIVE — GTA 6 clipping campaigns exist and are accepting clips right now (Tokyo Girl verified first-hand, $1,085 left). The seed tracker rows remain NOT live-verified as a set: only Tokyo Girl's rate/cap/budget were measured first-hand this run. A full tracker refresh (per-campaign rows re-ranked by measured budget left) still needs the owner accounts — joining exposes reference materials, briefs, and views, and submission needs a connected account. No joining, no submission, no payout touch by the worker.
+
+**Next leg:** coordinator ruling owed on whether TP7 keeps the head while the owner-gate stands (accounts + live brief), or releases it — same pattern as TASK-P10-04. Meanwhile the tracker's standing cadence (weekly refresh after accounts exist) cannot start until the gate clears. If the head is kept, the next worker leg is a per-campaign budget-left sweep of the named open campaigns from their own public pages (no login) to replace seed rows with measured rows where the page publishes them.
+
+## Five states (updated)
+
+- Implemented: PARTIAL (prep pack merged; public existence probed; no live refresh yet) / Tested: PARTIAL (1 campaign page measured first-hand; tracker set not yet) / Merged: NO (checkpoint PR owed) / Deployed: N/A / Production-verified: NO.
+
+— Muse TP7, checkpoint 2, 2026-12-01 ~04:05 IST. Usage 52% (resets Dec 2 17:01 IST).
