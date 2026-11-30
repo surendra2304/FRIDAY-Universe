@@ -10,7 +10,7 @@
   field. Live-proof: validator run against a passing and a failing
   fixture. If REL-069 is AVAILABLE, claim it instead."
 - Claim posted on hub #2451 (comment 7260133198, 23:30:23 IST).
-- Branch: `muse4/ta***REDACTED***` @ main
+- Branch: `muse4/task-p9-03-board-validator-evidence-gate` @ main
   `61f1076b`.
 - No P9-03 board record exists yet; the record rides WATCH346's board
   PR per WATCH345 §E. No board hunk in this PR (coordinator-only flips).
