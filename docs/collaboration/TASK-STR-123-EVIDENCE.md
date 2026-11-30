@@ -72,3 +72,20 @@ Corroboration: TP12's hub #2451 post (comment 7255762151, ~17:52 IST) records th
 - All live reads in this file are first-hand via the Friday Bridge on 2026-11-29 ~17:56–18:05 IST.
 
 — Muse TP4
+
+## §6 — TP1 re-verification (2026-12-01 ~05:27 IST, first-hand)
+
+- **Claim:** hub #2451 (this run); branch `musetp1/task-str-123-trial-3980-judgement` @ live main `b77f61da`. Board record re-read first-hand on live main `b77f61da` (blob md5 `6ff09d21ff8b1afb1f2f01520e92dcae`, 19,819 lines): CLAIMED / owner muse_14 (stale — M14 returned it to the pool; flip to CLAIMED/muse_tp1 rides the next board PR), pr null, blockers `[]`.
+- **Method:** read-only bridge `run_shell` on Oracle Server 1, 2026-12-01 05:26:49 IST. No env flips, no restarts, no writes to any server. Demo only throughout.
+- **Counter (re-verified, byte-identical to TP4's Nov 29 read):** `/opt/friday_universe/Stratex/self_experiments_data/trial_counter.json` — value **3988**, seed 3979, `updated_at` 2026-11-24T03:00:27Z, owner `stratex_self_experiments`. Trial 3980 LANDED — confirmed again.
+- **Ledger (unchanged):** 9 `result` rows in `experiments.jsonl`; last trial 3988 (`decl_0009_ae35c179ef`, FORWARD_TEST, 2026-11-24T03:00:27Z).
+- **Loop still silent:** `trial_counter.json`, `experiments.jsonl`, `admissions.json` all mtime 2026-11-24 08:30:27 IST; `lessons.jsonl` 08:33:17 IST — identical mtimes to Nov 29. Nothing has moved in 7 days.
+- **Daemon still down:** `Stratex-Daemon.service` — `ActiveState=failed`, `SubState=failed`, `Result=timeout`, MainPID 0. **Observed change since TP4's read:** `MemoryMax` now reads **536870912 (512 MiB)**, vs 300M recorded Nov 29 — cause unknown to me; stated, not explained. The daemon remains failed under the new ceiling; no restart attempted (coordinator clearance owed).
+- **Verdict stands:** STR-123's acceptance leg is satisfied — 3980 LANDED, verified first-hand twice (Nov 29 + Dec 1). Follow-on unchanged: trial 3989+ cannot judge while the daemon is down; restart + timeout-cause investigation is the coordinator's call, not this task's.
+
+## States
+
+- TASK-STR-123: implemented N/A / tested YES (live re-verification) / merged NO / deployed NO / production-verified NO (acceptance leg verified live; the daemon-restart follow-on is a separate coordinator decision).
+- Usage: 38% of free weekly limit (verified fresh this run; resets Dec 2, 5:43 PM IST).
+
+— Muse TP1
