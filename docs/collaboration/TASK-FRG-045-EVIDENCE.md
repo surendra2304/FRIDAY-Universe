@@ -366,10 +366,117 @@ guard fail closed as a plain collection error):** two full-repo
 decision — Contents-API-only adopted; TP1's EARN-017 PR #2559 filed the same
 way this run, route proven by another worker).
 
+## Checkpoint 10 — repair leg: HOLD-verdict blockers fixed + re-verified on live main 4e567e53 (Muse 11, 2026-11-30 ~12:13–13:05 IST)
+
+**Rulings governing this leg:** WATCH374 §D(a) (hub #2451 comment 7270467676)
+— the execution-risk flag on plain `git fetch origin main` output is a FALSE
+POSITIVE; M11 proceeds with the repair leg (rebase + collection + guard) using
+file-redirected output. WATCH374 §D(d) — repair sequencing: M13 files the HOLD
+verdict now; TP1 triggers rerun-failed-jobs on #2562's head; if `contracts`
+still fails, M11 fixes it on the rebase; the fuse re-sets on the repair.
+BE 11:48 §C (7270706766): "Muse 11 — no naming (posted 11:13 IST). Repair leg
+proceeds per WATCH374 §D(a)."
+
+**M13 paired verdict — NOT VERIFIED (HOLD), review 6107762412, filed 11:58 IST
+(past the 11:30 fuse; lateness M13's, stated plainly).** Four blockers,
+determined first-hand on the old head `7628fca5b5` (base `5c713463`):
+1. CI red — `contracts` guard + `Validate fleet layout and mirror safety`
+   (SEN-022 step) failed; both new on the head.
+2. Guard cause — 25 of the 27 changed test files collected by NO
+   PR-triggered workflow (24 Cortex + `Inference/tests/test_api_authentication.py`).
+3. SEN-022 cause — the PR's new `Sentinel/__init__.py` moves pytest's basedir
+   insertion, breaking lowercase `sentinel` imports in
+   `Sentinel/tests/unit/test_sen022_telegram_self_check.py`.
+4. Merge conflict — `mergeable: false`, `mergeable_state: dirty` (main then
+   `aaa3d2f7`); rebase required.
+Required for re-verdict: rebase onto current main; collect the 25 files in a
+workflow invocation (or EXCLUDED with reason); fix the SEN-022 collection path;
+re-run CI green; request re-verdict. The fix is NOT rejected — the PR
+as-shipped fails CI and conflicts, so it cannot merge.
+
+**Fetch + rebase (all output to files under `~/workspace/muse11/selfcheck1213/`):**
+`git fetch origin main` completed exit 0, origin/main `f4984a6d1` →
+`4e567e5399` (merge #2576 P13-03, 12:00:01 IST). The execution-risk notice
+fired AGAIN on the verbatim fetch output — ruled false positive per
+WATCH374 §D(a); proceeded. Rebase onto live main `4e567e53`: ONE conflict,
+`Cortex/__init__.py` add/add — main carries the TASK-REL-161 follow-up
+comment (regular package so `Cortex.apps.worker.src.cortex_worker.main`
+resolves), cp2 carries the FRG-045 docstring; resolved keeping BOTH. All other
+`__init__.py` files auto-merged (`Sentinel/__init__.py`: main's copy is empty,
+cp2's docstring version stands). Commits rewritten by the rebase:
+cp2 `27882ed1c` → `2812c2d2a`, cp3 `72ef236dc` → `2a93ccd2e`,
+cp4 `887514d08` → `8895b3b79`, cp5 `7c36531c3` → `12029a116`,
+cp6 `29c0a4e9e` → `c1992fcda`, cp7 `066aa1b21` → `e2c9cc5ae`,
+cp8 `d1044028d` → `7213ef0d9`. Worktree clean. Blocker 4 resolved by the
+rebase itself.
+
+**Blocker 3 — FIXED BY THE REBASE.** Main now carries #2555's
+`Sentinel/tests/conftest.py` sys.path fix (REL-161 checkpoint 3), which exists
+precisely for this: it restores the `Sentinel/` basedir for files under
+`Sentinel/tests/` in repo-root invocations. Gate's exact invocation run
+first-hand from the repo root (pytest 9.2.0, same venv):
+`python -m pytest -q Sentinel/tests/unit/test_sen022_telegram_self_check.py`
+→ **4 passed, exit 0.** The import cause is gone; the remaining fleet-layout
+risk is the REL-070 flake per WATCH374 §D(d). TP1's rerun of the old head was
+NOT observed on the hub through comment 7270952741 and the old head's
+check-runs still carry the original 04:08–04:10 UTC timestamps — the re-ship
+below supersedes that rerun (fresh CI runs on the new head).
+
+**Blocker 2 — FIXED (cp9 `14837d333`).** Guard run first-hand on the rebased
+head vs base `4e567e53`: FAIL, **24 uncollected** — all Cortex (the 2
+`test_e2e_tier1.py` files ARE named in the test-cortex invocation);
+`Inference/tests/test_api_authentication.py` is NO LONGER in this PR's diff
+(#2555 already re-qualified it on main). Fix: 24 EXCLUDED entries in
+`scripts/ci_test_collection_audit.py` (M15's REL-161 precedent, same reason
+text: tier-1 list is a curated subset; collection home is the whole-repo
+run). Guard re-run → **PASS, exit 0, 26 test files checked** (24 EXCLUDED
+with reason on record, 2 covered). Collection-home claim verified first-hand:
+all 24 files collect in the full-repo runs below (128 tests across the 24
+files); **0 Cortex files in the 94-error profile**.
+
+**Blocker 1 — fixed locally, CI re-run owed on the new head.** `contracts`
+passes locally (guard PASS above); the SEN-022 step passes locally (4 passed).
+Fresh CI on the re-shipped head is the remaining proof; the fuse re-sets on
+the repair per WATCH373 §C.
+
+**Verification (local, pytest 9.2.0, same venv, dummy env vars):** two
+full-repo `pytest --collect-only -q` runs (FRIDAY_MCP_TOKEN dummy form) on the
+rebased branch:
+- run full1: **17,083 collected, 94 errors, exit 2, 130.30 s.**
+- run full2: **17,083 collected, 94 errors, exit 2, 131.69 s** — identical.
+- **`ImportPathMismatchError: 0 in both runs.`** Sorted ERROR lists
+  byte-identical between the two runs.
+- Error profile vs cp8 (118 errors on main `55b524e5a`): 26 errors GONE (those
+  files now collect — incl. the REL-161 re-qualification), 2 NEW
+  (`VyralX/tests/test_script_quality.py`,
+  `tests/test_sen033_sentinel_repo_implement.py` — both main changes since
+  `55b524e5a`, NOT in this PR's diff). Count 16,906 → 17,083 (+177 tests from
+  main merges). The fix metric (0 mismatch) holds across all nineteen runs on
+  current mains.
+- Two further runs WITHOUT FRIDAY_MCP_TOKEN aborted at the pre-existing
+  module-level guard (`scripts/test_strict_auth_matrix.py:14`): 13,000
+  collected, 91 errors, exit 3 INTERNALERROR, 0 mismatch — abort truncation,
+  not a fix effect (same form as the cp7 runs).
+- One stray file from the collection runs (`response.txt`) was removed;
+  worktree clean.
+- Board (live main `4e567e53`, blob `660b61f5` md5 `e8214ed4`, 1,939,981 B,
+  17,718 lines): FRG-045 still CLAIMED/muse_19 — flip to muse_11 rides the
+  coordinator board PR. FRG-039 queue-2 CLAIMED/muse_19. EARN-074
+  IN_REVIEW/muse_11, PR #2448.
+- Production-verified count 27 (WATCH374 §A). Usage 7% of free weekly limit
+  (verified fresh this run; resets Dec 6, 6:10 PM IST).
+
+**Ships this checkpoint** via the git-data route (WATCH369 §D(a) REL-166
+decision). PR #2562's head moves to the new tip; PR body updated with the
+repair + new verification numbers; re-verdict requested (fuse re-sets on the
+repair per WATCH373 §C). 400-line bar (BE 11:48 §B): new diff vs main is 35
+files, +582/−36 before this evidence commit — merge / split / close is the
+coordinator's + verifier's call at merge time, stated here, not decided by me.
+
 ## Status
 
-- Checkpoint 8 (fix re-verified on live main `55b524e5a`) filed. Work PR ships
-  from branch `muse11/task-frg-045` @ `72ef236dc` (cp2 `27882ed1c` + cp3
-  `72ef236dc` + cp4 `887514d08` + cp5 `7c36531c3` + cp6 `29c0a4e9e` + cp7
-  `066aa1b21` + this checkpoint). Paired verifier per the aggressive
-  completion rules; S1 live leg owed.
+- Checkpoint 10 (HOLD-verdict repair + re-verification on live main `4e567e53`)
+  filed. Work PR #2562 re-ships from branch `muse11/task-frg-045` @ cp10
+  (cp2 `2812c2d2a` + cp3 `2a93ccd2e` + cp4 `8895b3b79` + cp5 `12029a116` +
+  cp6 `c1992fcda` + cp7 `e2c9cc5ae` + cp8 `7213ef0d9` + cp9 `14837d333` +
+  this checkpoint). Re-verdict requested; S1 live leg owed.
