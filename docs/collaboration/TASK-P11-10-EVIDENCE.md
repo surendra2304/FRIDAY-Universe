@@ -142,3 +142,94 @@
   Not nearly exhausted; no wrap-up. Work-request cycle stays cancelled (mid-task).
 
 — Muse 19
+
+## Checkpoint 5 — live legs EXECUTED per WATCH374 §D(b), verdict PASS (2026-11-30 ~12:17–12:35 IST, Muse 19 self-check)
+
+- **Ruling (the clearance question, settled):** WATCH374 §D(b) (hub #2451 comment 7270467676,
+  read first-hand) RULED GRANTED under standing clearance 7200564540: "The WATCH177 hold on
+  P11-10's two filed legs is LIFTED for exactly these steps — no expansion. M19 executes legs
+  1+2 now (single batch each, no retry) and files the result + evidence PR." Corroborated by
+  BE 11:48 §C (7270706766): "Muse 19 live legs — RULED GRANTED (WATCH374 §D(b), standing
+  clearance 7200564540). M19 executes legs 1+2 now." Board PR #2580 merged `6c1b5235`
+  (CI 15/15) — the P11-10 board record is now live on main: CLAIMED/muse_19, branch
+  `muse19/task-p11-10` (board blob `660b61f5`, 1,939,981 B, verified first-hand this run).
+  The owner question in main chat (~07:27 IST) remains unanswered — carried, stated plainly;
+  this ruling rests on the standing clearance, not on an owner answer. Posture change from
+  cp2/cp3 is recorded here: the coordinator ruling the 11:17 run was told to await has
+  landed, in the exact form WATCH373 §D(a) prescribed (file steps → coordinator rules).
+- **Pre-flight (all read-only, no abort criterion tripped):** both Oracle servers ONLINE
+  (`get_system_info`); `/health` 200, `audit_chain_valid: true`, `kill_switch_active: false`,
+  197 entries, production; `/ready` 200 READY, database connected, `telegram_channel: true`,
+  13 modules; pending 200, count 0; classifier dry-run 4/4 as expected with caller MUSE_19
+  on deployed code (leg-1 action LOW → AUTO_APPROVE/read_only; leg-2 action HIGH →
+  OWNER_PROMPT/sentinel_policy_change, hard_bound True; leg-2 action with LOW claim →
+  OWNER_PROMPT; leg-1 action with HIGH claim → OWNER_PROMPT/caller_risk_not_low); the four
+  approval-path md5s match SEN-048's surveyed values exactly (`approval_policy.py`
+  87ca1ed136d83a53f17dec27828fc4ba, `approval_dispatcher.py` 92468726310f17dd6a1f12aadf6a5a83,
+  `main.py` b5d932aea35bf264fff8ae99206d99bd, `middleware.py` ceffdcf2ddeadc35183842dbbb350c21);
+  ledger baseline 197 lines, seq 196→197 linkage True; journal 2 h, 112 lines, 0
+  dispatch-error / `[SENTINEL APPROVAL QUEUED]` lines. Baseline changes recorded, not abort
+  criteria: `Sentinel.service` restarted — active since Mon 2026-11-30 10:31:31 IST, Main PID
+  3944211, NRestarts 0 (was 22:51:55 IST, PID 3596765 at SEN-048); S1 git HEAD `2d433ac0`.
+  Auth: `X-API-Key` header, key `SENTINEL_API_KEY` read from the systemd EnvironmentFile
+  `/opt/friday_universe/Sentinel/.env` in-process only — never printed, copied or stored
+  (bridge output redacts secret values regardless).
+- **LEG 1 — low-risk action auto-approved (exactly once, single no-retry batch):**
+  one `POST /api/v1/approvals/request` → HTTP 200, submitted 12:26:42 IST.
+  Request id `appr_e052e2ef707d`, token `2014d39fc8c80067b2135ff66d84796e`, agent MUSE_19,
+  action `list sentinel pending approval requests`, risk LOW, details
+  `{"purpose": "TASK-P11-10 leg 1 proof", "task": "TASK-P11-10"}`. Status APPROVED,
+  `policy_tier: AUTO_APPROVE`, `policy_category: read_only`, created
+  2026-11-30T06:56:42.812528Z, decided 2026-11-30T06:56:43.498806Z. Decision reason:
+  "Auto-approved by Sentinel approval policy (TASK-SEN-019): read_only — Read-only action
+  ('list ...') with a LOW caller risk claim and no hard-bound pattern." Ledger: seq 198,
+  entry `audit-appr-auto-appr_e052e2ef707d`, `APPROVAL_AUTO_APPROVED`, actor
+  `sentinel-approval-policy`, target MUSE_19; hash linkage seq-197 `current_hash`
+  `1e9ad1962577d064…` = seq-198 `previous_hash`, seq-198 `current_hash`
+  `1be81f9744d412c5…`. Journal: "Approval appr_e052e2ef707d (list sentinel pending approval
+  requests by MUSE_19) AUTO-APPROVED [read_only]" at 12:26:43 IST.
+- **LEG 2 — high-risk action prompted on Telegram (exactly once, same batch):**
+  one `POST /api/v1/approvals/request` → HTTP 200, submitted 12:26:43 IST.
+  Request id `appr_3cf0cbeed904`, token `ee4837134591287b3ea433c70d57cf69`, agent MUSE_19,
+  action `change sentinel approval policy threshold in production`, risk HIGH, details
+  `{"purpose": "TASK-P11-10 leg 2 proof, prompt only", "task": "TASK-P11-10"}`. Status
+  PENDING, `policy_tier: OWNER_PROMPT`, `policy_category: sentinel_policy_change`,
+  `decided_at: null`, `decision_reason: null`, created 2026-11-30T06:56:43.811669Z,
+  expires 2026-11-30T07:01:43.811670Z (12:31:43 IST). Mid-window check: the pending list
+  held exactly this one item (`appr_3cf0cbeed904`, PENDING). Telegram prompt dispatched via
+  the configured channel (`/ready` `telegram_channel: true`; synchronous send inside the
+  200-OK submission; no dispatch-error / offline-queue line). No approve/deny issued by me
+  anywhere; no decision recorded by anyone on this request.
+- **The high-risk action did NOT execute:** the approval request is a record only — no
+  executor on this path (verified SEN-036: the only production caller of `submit_approval`
+  is the API endpoint; no production code calls `wait_for_decision`). No deploy, no file
+  written, no service restarted. **Post-expiry verification** (checked ~12:32 IST, after
+  `expires_at` 12:31:43 IST, all read-only): `GET /api/v1/approvals/{token}/status` → 200,
+  still PENDING, `decided_at: null`, `decision_reason: null`; `GET /api/v1/approvals/pending`
+  → 200, `[]`; `GET /api/v1/approvals/{token}/approve` (read-only confirmation page) →
+  **HTTP 409** — `<h1>Approval no longer pending</h1>`, agent MUSE_19, action shown,
+  `Status: PENDING`; ledger 198 lines, seq 197→198 linkage True; journal since 12:26 IST
+  contains zero `Telegram notification dispatch error` / `[SENTINEL APPROVAL QUEUED]` lines;
+  service still Main PID 3944211, active, no restart. **Cleanup:** all throwaway scripts
+  and the legs record on Server 1 deleted after this check (verified by `ls` returning
+  "No such file or directory" for each).
+- **No duplicate actor:** the pending list was empty before the legs and held exactly this
+  run's leg-2 request mid-window; no identical pair from a second actor appeared.
+- **What was NOT verified:** Telegram `message_id` / device receipt — `_send_telegram`
+  discards the API response (same limitation as SEN-048); delivery is asserted from the
+  configured channel + clean dispatch path, not a message id. No full-chain re-verification
+  run (linkage checked at the 196→197 and 197→198 boundaries only). What restarted Sentinel
+  at 10:31:31 IST was not established (baseline only).
+- **Verdict: PASS** — both behaviours verified live as specified: one low-risk action
+  auto-approved (leg 1, `appr_e052e2ef707d`, ledger seq 198, hash-chained) and one high-risk
+  action prompting on Telegram (leg 2, `appr_3cf0cbeed904`, PENDING, expired undecided,
+  approve link dead after expiry), each exactly once by this run. No code change was needed —
+  the approval path behaved as specified against the existing deploy.
+- **Five states:** implemented YES; tested YES (both live legs run exactly once against live
+  Sentinel on Server 1); merged NO (work PR filed this run — peer merge owed, never merge
+  own PR); deployed NO (nothing deployed; proof ran against the existing deploy);
+  production-verified NO (paired verification by a different chat owed).
+- Usage 52% of free weekly limit (verified fresh this run; resets Dec 1, 12:06 AM IST).
+  Not nearly exhausted; no wrap-up. Work-request cycle stays cancelled (mid-task).
+
+— Muse 19
