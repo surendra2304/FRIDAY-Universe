@@ -95,18 +95,21 @@ def main():
            f"{profile} exists ({profile.stat().st_size} B)"
            if profile.is_file() else f"{profile} absent")
 
-    # E7 — guest / introduced-person / addressee handling in the voice layer
+    # E7 — guest / introduced-person / addressee handling in the voice layer.
+    # Match per source LINE; 'reintroduce yourself' in the greeting prompt
+    # (gemini_live_session.py:301) is not guest handling and is excluded.
     hits = []
     for py in list(VOICE.glob("*.py")) + list((VOICE / "audio").glob("*.py")):
-        text = py.read_text(errors="replace")
-        for pat in ("guest", "introduc", "addressee"):
-            if re.search(pat, text, re.I):
-                hits.append(f"{py.name}:{pat}")
-    # 'reintroduce yourself' in the greeting prompt is not guest handling.
-    hits = [h for h in hits if "reintroduce" not in h]
+        for i, line in enumerate(py.read_text(errors="replace").splitlines(), 1):
+            low = line.lower()
+            if re.search(r"guest|addressee", low):
+                hits.append(f"{py.name}:{i}:{line.strip()[:80]}")
+            elif re.search(r"introduc", low) and "reintroduce" not in low:
+                hits.append(f"{py.name}:{i}:{line.strip()[:80]}")
     expect("E7-guest-handling",
            bool(hits),
-           "; ".join(hits) if hits else "no guest/introduced-person/addressee handling in src/friday/voice")
+           "; ".join(hits) if hits else "no guest/introduced-person/addressee handling in src/friday/voice"
+           " (only hit is the greeting prompt 'do not reintroduce yourself')")
 
     # E8 — session/conversation layer tracks the current speaker
     sess_src = ""
