@@ -15,6 +15,11 @@ from affiliate_agent import (
     share,
 )
 
+# CI wiring (TASK-EARN-057, #2667 CI-fix leg): this file runs in the
+# "test" job's engine invocation (friday-universe-ci.yml) via
+# --testmon; testmon selects it whenever it or affiliate_agent.py
+# changes. Proven to execute by the probe commit on this branch.
+
 PRODUCT_URL = "https://www.amazon.in/dp/1847941834"
 PRODUCT_NAME = "Atomic Habits (paperback) — James Clear"
 
@@ -30,9 +35,6 @@ def _draft(network="earnkaro", url=PRODUCT_URL):
 
 def test_registry_has_all_three_networks():
     assert set(NETWORKS) == {"earnkaro", "cuelinks", "amazon_associates"}
-    # PROBE (Muse 4, #2667 CI-fix leg): deliberately failing assertion
-    # to prove CI executes this file. Reverted by the next commit.
-    assert "PROBE-ci-fix-leg" in NETWORKS
     # EarnKaro is the only configured account (owner account already exists).
     assert NETWORKS["earnkaro"]["account_configured"] is True
     assert NETWORKS["cuelinks"]["account_configured"] is False
