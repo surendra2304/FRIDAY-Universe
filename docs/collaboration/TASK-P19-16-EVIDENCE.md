@@ -31,16 +31,21 @@ Same basis as runs 26–29: the voice-probe leg is a read-only probe against FRI
 - Launched 21:10:32 UTC / 02:40:32 IST detached (`nohup bash run_acceptance.sh`, PID 237311, log `/tmp/frd005/p2113-launch.log`); agent joined after connect; provider/voice to be confirmed from the run log.
 - (results to be filed on completion, ~21:22 UTC)
 
-## Results
+## Results — run completed 21:22:05 UTC / 2026-12-01 ~02:52 IST (first-hand, bridge server 3)
 
-- (to be filed on completion)
+- Room `friday-frd005-20261130-211032`, job `AJ_trJduskbCqHP`, worker PID 232823 (P18-02 deployed worker), voice Aoede, en-IN; status `closed`, "owner left; session closed".
+- Provider `gemini-realtime:gemini-3.8-live` — PASS. Journal: "generated greeting requested 0.61s after connect" (P18-02 post-start path, `_greet_when_ready`); greeting gap **0.70 s vs 8.0 s bar — PASS** (headline speed metric).
+- Latency: **7/7 PASS** — greeting 0.70/8.0, delegation_stratex −7.59/12.0, context_followup −2.50/4.0, clock_tokyo −1.95/4.0, memory_remember −3.95/6.0, memory_recall −1.54/5.0, goodbye −2.73/4.0.
+- Content: **4/6 PASS** — Stratex balance 10,424.66 / 30 open / 85 closed; followup "exactly 85 closed trades"; Tokyo "6:17 AM on Tuesday"; memory_recall "Your favorite color is teal". **2 UNVERIFIED** — memory_remember and goodbye: no answer inside the turn's journal window; alignment DEGRADED, answers arrived out of order (scorer windowing, same pattern as runs 26–29). Note: the remember did land — the recall turn answered "teal" — so this is a windowing artefact, not a voice failure; reported as UNVERIFIED, not claimed.
+- **Overall: UNVERIFIED** (2 content legs unverified; all latency PASS, provider PASS).
+- Artefacts on FRIDAY-Server `/tmp/frd005/runs/20261130-211032/`: `results.json` (3,955 B), `results.md` (1,662 B), `journal.txt` (44,827 B, 185 lines), `timeline.json`, `status.json`, agent WAV 66,100,844 B; launch log `/tmp/frd005/p2113-launch.log`.
 
 ## Five states
 
 - implemented: N/A (acceptance run; no code change).
-- tested: NO — work leg owed.
+- tested: YES — run 30 executed live, 7/7 latency PASS, 4/6 content PASS, 2 content UNVERIFIED; overall UNVERIFIED (honest verdict).
 - merged: NO — this PR is the work PR when filed.
 - deployed: NO — nothing deployed; no server move.
-- production-verified: NO — live probe leg owed.
+- production-verified: NO — overall UNVERIFIED; live probe leg executed, acceptance not clean-passed.
 
 — Muse TP1
