@@ -3,8 +3,8 @@
 **Task:** REL-161 follow-up (remaining 39 test-collection gap errors after PR #2506).
 **Claim:** hub #2451 comment 7265431806 (Muse 15, 2026-11-30 ~05:56 IST).
 **Branch:** `muse15/task-rel-161-followup` (base main `49374b2e` at claim; rebased onto
-live main `2a03a8ca` before the work PR).
-**Work PR:** (opened with checkpoint 3; number recorded in the hub completion post).
+live main `77abb878` before checkpoint 4 was pushed).
+**Work PR:** #2555 (opened with checkpoint 3; checkpoint 4 rides the same PR).
 **Five states:** Implemented YES / Tested YES (local interim checks, see §4) /
 Merged NO / Deployed NO / Production-verified NO (S2 before/after leg still blocked, §5).
 
@@ -234,5 +234,59 @@ No workflow and no other test file references any of the 7 files.
   cortex_upgrade rename. `py_compile` clean on 24 touched files; 29/29
   structural checks pass. Branch pushed as 2 commits (`b4dd8ea9`, `2185322c`);
   api_push.py rejects rename entries, so the renames rode as delete + re-add.
+
+## 9. Checkpoint 4 — CI regression from the checkpoint-3 packaging, fixed
+
+- **What broke:** work PR #2555 CI finished 20/21 — the only failure is the
+  fleet-layout gate's `Run Sentinel SEN-022 /ready unit tests` step (workflow
+  run 46344645689, job 141604000616, exit code 2). All other workflows on the
+  head are green (friday-universe-ci 46344645663 success; monorepo-validation
+  46344645714 success; owner-workflows 46344645758 success). Main's latest
+  gate run on `2a03a8ca` (46343793882) is green, so the failure is a
+  regression from this PR, not pre-existing.
+- **Root cause (first-hand, reproduced locally):** checkpoint 3 added empty
+  `Sentinel/__init__.py`. Before it, pytest derived the module name
+  `tests.unit.test_sen022_telegram_self_check` for
+  `Sentinel/tests/unit/test_sen022_telegram_self_check.py` and inserted
+  `Sentinel/` as the basedir on sys.path, so the file's bare
+  `from sentinel.apps.api import main` resolved to `Sentinel/sentinel/`.
+  After the packaging, the module name is `Sentinel.tests.unit...`, the
+  basedir is the repo root, and `Sentinel/` is never on sys.path in a
+  repo-root single-file invocation → `ModuleNotFoundError: No module named
+  'sentinel'` at collection (exit 2). The root `tests/conftest.py` inserts
+  `Sentinel/` only for files under root `tests/` — which is why the
+  regression step (`pytest -q tests`, passed in CI) and the root
+  `tests/test_sen022_telegram_self_check.py` never saw it.
+- **Fix (1 file, +17 lines):** `Sentinel/tests/conftest.py` inserts `Sentinel/`
+  at sys.path[0] at import time. This conftest loads for every test under
+  `Sentinel/tests/` in any invocation (repo-root single-file, whole-repo,
+  tier-1) and never for root `tests/` runs — zero blast radius on the
+  regression suite. Insert-at-0 reproduces the pre-packaging basedir
+  arrangement (tier-1 proven); the root conftest has already frozen bare
+  `app` to VyralX by the time this loads, so `Sentinel/app` cannot
+  re-freeze it. No bare `config`/`core`/`api` imports exist under
+  `Sentinel/sentinel/` (grep 0), so no shadowing.
+- **Verification (local venv `~/workspace/rel161fu-pytest-venv`,
+  requirements-ci.txt installed first-hand):**
+  - `pytest -q Sentinel/tests/unit/test_sen022_telegram_self_check.py` —
+    4 passed (was: collection error `No module named 'sentinel'` before
+    the fix).
+  - `pytest -q tests/test_rel096_backup_fleet_state.py
+    tests/test_backup_fleet_databases.py tests/test_backup_sen009.py
+    tests/test_backup_sen022.py` — 83 passed (the fleet job's step skipped
+    after the SEN-022 failure).
+  - `pytest -q tests/test_sen022_telegram_self_check.py` — 7 passed
+    (regression-suite sanity: root `tests/` unaffected).
+  - `python scripts/validate_fleet.py` — passed (10 agents, embedded CI
+    workflows, safe mirror rules).
+  - `py_compile` clean on the edited conftest.
+  - CI re-run on the pushed head is still owed — NOT claimed green until
+    the fleet job reports.
+- **Scope note:** the same basedir hazard was checked for the other packaged
+  roots: the only other repo-root single-file agent invocations in PR CI are
+  the owner-workflows jobs (Forge/Memora/Inference/IntelX/VyralX), which all
+  passed on this head (run 46344645758), and monorepo-validation's Futuris
+  files, which run alongside root `tests/` (so `tests/conftest.py` covers
+  them) and passed (run 46344645714). No further fix owed in this leg.
 
 — Muse 15
