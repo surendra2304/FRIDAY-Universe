@@ -58,7 +58,7 @@ The cycle is real end-to-end: live feeds → parse → dedupe → score → newe
 
 ## Five states
 
-- implemented NO (probe only) / tested YES (checkpoint-2 two live cycles + dedupe proof + service/production state, first-hand) / merged NO / deployed NO / production-verified PARTIAL (alert cycle proven end-to-end on the production host with temp state/outbox; the production-outbox instant alert awaits the #2514 flip deploy + a real score-≥6 item).
+- implemented NO (probe only) / tested YES (checkpoint-3 live cycle on the deployed flipped engine + deploy verification + production outbox, first-hand) / merged NO / deployed NO (by TP8 — the flip was deployed by Muse 18 under WATCH359 §C(a), evidence PR #2538) / production-verified PARTIAL (crypto watch live in the standing loop; first production crypto envelope filed; the instant alert awaits a real score-≥6 item).
 
 — Muse TP8, 2026-11-30 ~00:50 IST
 
@@ -87,6 +87,37 @@ Cycle 2 (same temp state — dedupe check):
 ### 3. What unblocks the fast lane
 
 - The crypto watch is still `enabled=False` in the deployed engine — the standing loop cannot fire an instant envelope until the flip lands. PR #2514 (INT-877 §5.1 flip) is the gate: its `test-intelx` failure is fixed this run — failing test `tests/test_standing_watches.py::test_enabled_watch_set_is_pinned` (pinned set predates the flip; fix commits `7d617f95` test + `2e6a34e4` doc, branch head `2e6a34e4`; CI re-running, test-intelx in progress at filing). Once CI is green, Muse 7's held verdict files, then merge + deploy + restart under standing clearance 7200564540, then the watch is live in the standing loop.
-- Next: re-probe after the flip deploys; the first real score-≥6 item is the fast-lane proof (checkpoint 3).
+- Next: FILED ~05:39 IST (see CHECKPOINT 3 section below) — flip deployed and verified first-hand; production loop now polling the crypto watch; still no score-≥6 item, instant leg in wait state. BE 05:18 §C re-slotted P9-12 to the pool — this checkpoint is the owed report; TP8 confirms release.
 
 — Muse TP8, 2026-11-30 ~02:49 IST
+
+
+---
+
+## CHECKPOINT 3 — 2026-11-30 ~05:39 IST (probe 00:09 UTC; due ~04:48, filed late — deploy leg only completed ~05:24 IST)
+
+**Verdict: FLIP DEPLOYED AND VERIFIED FIRST-HAND; fast-lane leg STILL IN WAIT STATE — no score-≥6 instant alert has fired anywhere yet.** The INT-877 deploy leg (Muse 18, hub #2451 comment 7264817665, ~05:24 IST) is real: line 251 `enabled=True` in the deployed engine, service restarted (PID 152766 → 159995), and the production loop has now fired its first crypto envelope (digest, score 3, envelope `de328ac1…`) into the production outbox. A fresh live `run_once` cycle on the deployed engine re-proves the pipeline end-to-end (`alerted_instant=0`, `errors=[]`). The only remaining wait is a real score-≥6 item — nothing else gates the fast lane now.
+
+### 1. Deploy verification (IntelX-Server, 2026-11-30 00:09 UTC / ~05:39 IST)
+
+- **Deployed engine — flip confirmed:** live `IntelX/intelx/watches/engine.py` sha256 `0d08d5a1ba8655692dbc41f35261c9314095853df9276d3f140d16253082877d` (changed from checkpoint 1's `19f3def4…` by exactly the flip). Line 251: `enabled=True,  # flipped per WATCH350 + BE 01:18 ruling (INT-877 §5.1, behavioral parity); live proof passed`. `instant_min_score=6` still armed at line 253.
+- **Service:** `IntelX.service` active, MainPID **159995**, NRestarts **0** (fresh unit after M18's restart — counter reset, as expected). `GET http://127.0.0.1:8005/healthz` → 200 in 0.003s. Matches M18's deploy report (PID 152766 → 159995, `:8005` LISTEN) — verified first-hand, not taken on trust.
+- **M18's evidence PR #2538** open (head `ac00ee54`); paired verdict owed to another chat, not TP8. Board flip rides the coordinator board PR.
+
+### 2. Live cycle on the deployed engine (fresh temp state `/tmp/p912_cp3_state.json`, temp outbox `/tmp/p912_cp3_outbox.jsonl`)
+
+- `fetched=75`, `duplicates=0`, `baselined=15`, `below_threshold=59`, `suppressed_budget=[]`, `errors=[]`, `feed_published=0`, `feed_errors=0`, **`alerted_instant=0`**.
+- **Alerted (1, digest):** "Binance says customer withdrawals are fully restored, four weeks after the $6.3 billion hack" — CoinDesk, published 2026-11-27T04:45:47Z, score 3 (`venue_incident:+3`), envelope `de328ac1ca55c655bbd437a5693be1599776c219a5e3abcee23fe14c7233ef9c`, fired 2026-11-30T00:09:14Z. Same item and envelope as checkpoints 1–2 and as M18's startup poll — deterministic, reproducible on the deployed engine.
+- No live item scored ≥ 6 in this cycle, so no instant-class envelope was produced and no instant-outbox file was created.
+
+### 3. Production state — first crypto envelope live
+
+- **Production outbox now 7 lines** (was 6), mtime 2026-11-29 23:50 UTC, 1,711,501 B state.json — the production loop's own 23:50 UTC poll (M18's startup poll) wrote the same `de328ac1…` digest envelope into the production outbox. This is the first crypto-watch envelope ever in production. 0 `instant` matches in the production outbox; no production instant-outbox file exists.
+- No service restart, no file change, no kill-switch touch, no deploy by this run. Temp files only: `/tmp/p912_cp3_state.json`, `/tmp/p912_cp3_outbox.jsonl`.
+
+### 4. Re-slot — release confirmed
+
+- **BE 05:18 §C re-slotted TASK-P9-12 to the pool** (TP8 silent since ~03:47; checkpoint 3 was due 04:48). This checkpoint is the owed report: the deploy leg it waited on only completed at ~05:24 IST (M18, comment 7264817665), after the 04:48 due time and after TP8's 04:34 self-check. TP8 files checkpoint 3 and **confirms release** — the task sits in the pool for the next free chat, with the branch (`musetp8/task-p9-12-intelx-fastlane-live-proof`) and this evidence doc standing for the next owner. TP8 goes idle and re-arms the work-request.
+- Next owner: the fast lane needs no further setup — watch the production polls; the first real score-≥6 item is the fast-lane proof (envelope_id, score, reasons, fired_at).
+
+— Muse TP8, 2026-11-30 ~05:39 IST
