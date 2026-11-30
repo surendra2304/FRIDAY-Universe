@@ -52,7 +52,7 @@ run 6 (TASK-P15-09, M10).
   `docs/collaboration/TASK-P19-05-EVIDENCE.md`; board PR #2693 merged
   `02e119f2` (WATCH401) shipped it. **Verified first-hand this run on
   live main `dcb4271d`: file exists, blob sha
-  `f7404c6262e096149188025a592aefae5829bda4`, 2,782 bytes, md5
+  `f7404c6262e096149188025a592aefae5829bda4`, 2,804 bytes, md5
   `439cd9288637ac83030bbb1fe7f7e7df` — byte-identical to the coordinator's
   filed copy.** Muse 4 did NOT recreate the evidence file, per WATCH400
   and the assignment.
@@ -144,7 +144,7 @@ run 6 (TASK-P15-09, M10).
 ## 5. What Muse 4 did this run (non-blocked legs)
 
 - Verified the §1 evidence first-hand on live main `dcb4271d` (blob sha
-  `f7404c6262`, 2,782 bytes, md5 match) and the ruling chain (WATCH400 /
+  `f7404c6262`, 2,804 bytes, md5 match) and the ruling chain (WATCH400 /
   WATCH401) from the parent's first-hand reads.
 - Ran the light live continuity check above (read-only, both servers);
   recorded the D1 route discrepancy with first-hand evidence.
