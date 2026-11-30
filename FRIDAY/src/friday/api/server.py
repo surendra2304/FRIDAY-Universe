@@ -208,10 +208,10 @@ intelx_watch_state: dict[str, Any] = {
 # main lane's cycle. Inert while FRIDAY_PROACTIVE_INTELX_WATCH is off.
 try:
     INTELX_INSTANT_WATCH_INTERVAL_SECONDS = max(
-        5, int(os.getenv("FRIDAY_PROACTIVE_INTELX_INSTANT_WATCH_INTERVAL_SECONDS", "15"))
+        5, int(os.getenv("FRIDAY_PROACTIVE_INTELX_INSTANT_WATCH_INTERVAL_SECONDS", "90"))
     )
 except ValueError:
-    INTELX_INSTANT_WATCH_INTERVAL_SECONDS = 15
+    INTELX_INSTANT_WATCH_INTERVAL_SECONDS = 90
 intelx_instant_watch_state: dict[str, Any] = {
     "running": False,
     "interval_seconds": INTELX_INSTANT_WATCH_INTERVAL_SECONDS,
