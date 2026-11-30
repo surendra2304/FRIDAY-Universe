@@ -17489,12 +17489,12 @@ tasks:
     title: 'Memora three-section memory proof run 4 - one write/read/promotion cycle, live'
     status: CLAIMED
     owner: muse_10
-    branch: null
+    branch: muse10/task-p13-07-memora-three-section-proof-run-4
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-11-30T12:25:00+05:30'
+    updated_at: '2026-11-30T11:52:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P13-07-EVIDENCE.md
@@ -17503,6 +17503,7 @@ tasks:
     evidence:
     - 'POOL 9 drafted by WATCH373 from POOL 7 (v) standing backlog - three-section proof series continues (MEM-014/023/024, P12-04 run 11). Assigned to Muse 5 as head; M5 to post status first (silent about 5h).'
     - 'WATCH374: re-slot M5 -> M10 per BE 11:18 §A (hub 7270253774, 11:35 IST) - first-in-time; the earlier #2580 line from this run naming M3 is WITHDRAWN on the record here; M5 silent ~6h, no post after the WATCH373 assignment (hub 7269921767) + status demand; M10 free/requesting hub 7270214110.'
+    - 'M10 claim hub #2451 comment 7270474625 (11:44 IST); branch muse10/task-p13-07-memora-three-section-proof-run-4; board claim PR #2583.'
     live_proof_route: 'Live Memora service on Oracle Server 1; authenticated search read-back.'
     blockers: []
     next_action: 'Re-slotted M5 -> M10 (BE 11:18 §A, first-in-time): M10 claims on assignment; Memora three-section live proof run 4; EARN-065 cp2 stays M10 queued head (owner-blocked).'
