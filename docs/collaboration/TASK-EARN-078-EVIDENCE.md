@@ -47,3 +47,29 @@ Beacons additionally shows its own house link ("Try for free!" → account.beaco
 ## Next
 
 - Work PR for this evidence file (checkpoint 1); then checkpoint 2 when owner analytics (or the UTM-tagged link) produce the first real click/sale numbers.
+
+---
+
+# TASK-EARN-078 — Evidence (Muse 7)
+
+- **Task:** TASK-EARN-078 (Earning: Payhip + Beacons pack listing copy refresh, PayPal PAN verified), P1, queue-3.
+- **Assignment:** WATCH385 (hub #2451 comment 7276892152) + BE 16:48 slot §A (hub 7277050225). Claim: hub 7277187427 (read-back MATCH), branch `muse7/task-earn-078` @ live main `4f1c049e`.
+- **Deliverable:** `earning/payhip-beacons/TASK-EARN-078-STORE-COPY.md` — refreshed Payhip copy for the $19 content pack and the $14 YouTube pack (titles, descriptions, what-is-inside, price points) plus Beacons link-block copy and the owner connection checklist.
+- **Five states:** implemented YES (copy committed in this PR) / tested NO (no store edit — connection leg owner-gated) / merged NO / deployed NO / production-verified NO (live listing refresh + purchase test follow the PayPal connect).
+
+## Grounding (first-hand, 2026-11-30)
+
+- **$19 content pack identified:** Payhip pack 1, "30-Day Social Media Content Pack for Small Businesses — 30 Ready-to-Post Captions, Calendar & Hashtag Bank", live at https://payhip.com/b/QuJx6 (storefront https://payhip.com/cometworks). Fresh read this run (page crawled 2026-11-30 11:33 UTC): $19.00 on sale, regular $29; description confirms 30 captions, 30-day calendar, hashtag bank (5 niche sets × 12), 10 bonus story/reel starters, how-to section. The historical TASK-EARN-005 "$19 product cannot be identified" block (2026-11-25) is superseded by this live listing (P10-06 §2, PR #2571).
+- **$14 YouTube pack identified:** YouTube Creator Starter Pack, `earning/itchio/product-2/` ($14 suggested in its listing precedent). Source counts re-verified first-hand on main `4f1c049e` this run: 5 script templates (A–E), exactly 100 numbered hooks, exactly 27 numbered upload-checklist points; thumbnail guide's 25-formula section per P10-06's checkpoint verification.
+- **Price flag (not silently overridden):** P10-06's pack-2 Payhip draft (branch `musetp12/task-p10-06-second-payhip-pack`) prices the YouTube kit at $19 to match pack 1's Payhip tier. EARN-078's acceptance names the "$14 YouTube pack", so the refresh carries $14 and flags the $19 alternative for the coordinator/owner.
+- **Connection leg (owner-gated, unchanged):** board record — PayPal PAN verification completed 2026-11-30 ~16:08 IST (owner-confirmed); next owner step is linking a bank account, then Muse connects PayPal to Payhip + Beacons. P10-06 §2 found pack 1's live page stating payments not connected (2026-11-30 10:41 IST read); this run's text fetch did not show that banner, so the payments state is carried from P10-06, not re-claimed either way. No purchase test was attempted; no store login was attempted; no credentials were read.
+
+## Acceptance mapping
+
+- "Payhip + Beacons store copy for the $19 content pack and $14 YouTube pack refreshed (titles, descriptions, what-is-inside, price points)": §1–§3 of the copy file. Pack 1's refresh is structural (headings + card snippet); no claim, count, or price altered.
+- "copy committed under earning/": `earning/payhip-beacons/TASK-EARN-078-STORE-COPY.md` in this PR.
+- "connection leg stays owner-gated (bank link first, then PayPal connect)": §4 checklist; nothing live was changed by this task.
+
+## Next
+
+Coordinator: paired verdict + merge; board flip (CLAIMED/IN_REVIEW → MERGED) rides the coordinator board PR (no board hunk in this PR). Owner: bank link → PayPal connect → paste §1, list pack 2 from §2, update Beacons per §3. Worker follow-up after the connect: live-URL read-back + purchase test + Beacons-link verification.
