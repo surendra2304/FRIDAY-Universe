@@ -69,3 +69,75 @@
 - Merged: NO — evidence PR not yet filed.
 - Deployed: N/A (evidence-only).
 - Production-verified: PARTIAL — service live + storage healthy + hourly forecast batches observed (§2–§4); unscored-queue/score-total leg carried from TP7 18:03 IST, not re-verified this run.
+
+---
+
+## Checkpoint 3 — TP7 takeover + scoring cycle 2 (2026-11-30 ~15:15 IST)
+
+- **Re-slot:** Burn Enforcer 14:48 slot (hub #2451 comment 7274219689) §A/§C — TASK-FUT-059 re-slotted from Muse 12 to Muse TP7 (M12 silent since 12:58 IST; M12's checkpoint-2 evidence above merged to main as commit 78a849f1, branch deleted post-merge, no open M12 PR). TP7 claim hub #2451 comment 7274555886; SHA correction hub #2451 comment 7274593070 (live main c233ca81, merge #2605 — f8a24c69 is the open PR #2608 head, not main).
+- **Branch:** `musetp7/task-fut-059-forecast-scoring-cycle2` from main `c233ca81`. Board record first-hand on live main c233ca81: CLAIMED / muse_12, branch null, pr null, P1, blockers []; board flip rides the next coordinator board PR.
+- **Method for cycle 2 (this run):** WATCH328 directed path STANDS — bridge read-only route + anonymous-read GETs on the public Futuris API through the gateway. The flagged FUT-057 probe scripts (`fut057_mcp.py` / `fut057_census.py` / `fut057_recount.py`) are NOT run; no `run_shell`, no writes, no score sweep. Fresh probes this run: `/futuris/health`, `/futuris/v1/forecasts` (latest cycles + per-target latest rows for the standard 11), `/futuris/v1/evaluation/calibration` per target (accuracy table). Unscored-queue count / score total remain not re-verifiable on this route (see §5) — carried honestly, not reconstructed.
+- **Carried findings:** F5 (8 active non-fleet targets share one synthetic input series), F6 (2 targets insufficient_data), F7 (fleet-demand prediction flat) — re-checked against the fresh cycle-2 rows below.
+- **Status:** claimed this run; live leg in progress.
+
+## Cycle-2 results — live probes 2026-11-30 09:46–09:50 UTC / 15:16–15:20 IST (all via the directed read-only route)
+
+### Health — live browser read, probe 09:49:57Z
+- `GET https://friday-universe.duckdns.org/futuris/health` loaded in the live browser (browser task 06d23754, 09:49–09:50 UTC): `{"status":"degraded","service":"futuris","version":"2.0.0","observed_at":"2026-11-30T09:49:57.153019+00:00", capabilities.storage ok "live schema inspection: 13/13 required tables present", capabilities.forecasting "unknown" / "NO_MODEL_PROBE", dependencies.database ok "live round-trip (schema inspection over a fresh connection) + all required tables present", storage ready true, expected 13, present 13, missing []}`.
+- The three `browser.open` 503s on this endpoint minutes earlier (09:46 UTC) were transient gateway flapping — the sibling `/futuris/v1/forecasts` endpoint served fresh data in the same window, and the health endpoint loaded normally on the live-browser retry. Same posture as FUT-057/FUT-058: storage/database healthy, forecasting capability unprobed. No service started, restarted or stopped by this task.
+
+### Latest cycle — standard-11 table (probe 09:42 UTC batch, crawled 09:46–09:48 UTC)
+All 11 targets have one fresh row in the latest cycle (batch now writes ~:42 past the hour, not :03 as on Nov 29).
+
+| Target | as_of UTC | Prediction | Model | Status | Evidence |
+|---|---|---|---|---|---|
+| friday:fleet:forecast_demand_24h | 09:42:19 | 242.0 | naive@v1:44136fa355b3678a | active | live, telemetry verified |
+| intelx:research:finding_volume_24h | 09:42:15 | 0 | none | insufficient_data | synthetic |
+| macro:DGS10:yield_shift_30d | 09:42:06 | 2085.6 | auto_arima@v1:232fadabc855b372 | active | synthetic |
+| macro:SPY:return_exceedance_24h | 09:42:06 | 2085.6 | auto_arima@v1:232fadabc855b372 | active | synthetic |
+| macro:T10Y2Y:curve_inversion_30d | 09:42:06 | 2085.6 | auto_arima@v1:232fadabc855b372 | active | synthetic |
+| macro:UNRATE:unemployment_drift_90d | 09:42:06 | 2085.6 | auto_arima@v1:232fadabc855b372 | active | synthetic |
+| service:checkout:capacity_exceedance_24h | 09:42:06 | 2085.6 | auto_arima@v1:232fadabc855b372 | active | synthetic |
+| trading:BTCUSDT:price_variance_24h | 09:42:06 | 2085.6 | auto_arima@v1:232fadabc855b372 | active | synthetic |
+| trading:ETHUSDT:price_variance_24h | 09:42:06 | 2085.6 | auto_arima@v1:232fadabc855b372 | active | synthetic |
+| trading:SOLUSDT:price_variance_24h | 09:42:06 | 2085.6 | auto_arima@v1:232fadabc855b372 | active | synthetic |
+| vyralx:trends:topic_volume_24h | 09:42:06 | 0 | none | insufficient_data | synthetic |
+
+- **F5 STANDS:** the 8 active non-fleet targets share identical as_of (09:42:06.846149Z), identical prediction (2085.6), identical model and the same evidence snapshot `snapshot_checkout_requests_per_minute_20261130T094206Z.parquet` (content_hash `c9952b78…` identical across all 8). Same synthetic series re-labelled per target.
+- **F6 STANDS:** intelx finding_volume and vyralx topic_volume return prediction 0, status `insufficient_data` — stored series all zeros in the 28-day window; the service refuses to present an unmeasured intake as a forecast.
+- **F7 BROKEN (change since Nov 29):** fleet-demand prediction is 242.0 this cycle — it was 250.962962962963 identical across 10/11/12 UTC on Nov 29. The fleet row is now fitted on Futuris's own stored daily series (provider `forecast_requests`, 28 points, model `naive`, evidence_class `live`, `input_telemetry_verified: true`). The flat-pattern family is gone for this target.
+- Verdict on acceptance leg 1: rows are produced hourly for 11/11 targets, but "real forecasts" is NOT established for the 8 synthetic-shared-series targets (F5). This is a finding for the coordinator, not a pass.
+
+### Accuracy table — calibration per target (probe 09:48 UTC, `data_freshness: live_persisted`)
+| Target | Resolved pairs (n) | ECE | bin_counts |
+|---|---|---|---|
+| friday:fleet:forecast_demand_24h | 122 | 0.5074 | [60,0,0,0,0,0,0,0,0,62] |
+| service:checkout:capacity_exceedance_24h | 197 | 0.181 | [146,5,4,5,6,10,3,10,4,4] |
+| macro:SPY:return_exceedance_24h | 130 | 0.1969 | [96,2,2,3,4,5,3,7,4,4] |
+| trading:BTCUSDT:price_variance_24h | 141 | 0.2074 | [100,4,2,3,4,8,3,9,4,4] |
+| trading:ETHUSDT:price_variance_24h | 134 | 0.2022 | [97,3,2,3,4,6,3,8,4,4] |
+| trading:SOLUSDT:price_variance_24h | 133 | 0.1981 | [97,3,2,3,4,6,3,7,4,4] |
+| macro:DGS10:yield_shift_30d | 125 | 0.1892 | [94,2,2,3,4,3,3,6,4,4] |
+| macro:T10Y2Y:curve_inversion_30d | 125 | 0.1892 | [94,2,2,3,4,3,3,6,4,4] |
+| macro:UNRATE:unemployment_drift_90d | 125 | 0.1892 | [94,2,2,3,4,3,3,6,4,4] |
+| intelx:research:finding_volume_24h | 0 | 0.0 | [] insufficient_data |
+| vyralx:trends:topic_volume_24h | 0 | 0.0 | [] insufficient_data |
+
+- **Total resolved pairs across the 9 scored targets: 1,232.** All observed frequencies 0.0 in every bin (no event occurred in any bin) — same as M12's probe.
+- **Scoring is live and accumulating:** checkout grew 169 → 197 (+28 resolved pairs) since M12's probe ~13:03Z Nov 29 (~21 h). DGS10/T10Y2Y/UNRATE calibration is identical (n=125, ECE 0.1892, same bins), consistent with F5.
+- Verdict on acceptance leg 2: scoring rows exist live and are growing, which is the observable half of "oldest unscored forecasts scored". The unscored-queue count / score total itself is NOT re-verifiable on the directed read-only route (M12 §5) — carried honestly, not reconstructed. Last verified queue state: TP7 FUT-058 checkpoint 3 (Nov 29 18:03 IST, probe 12:33:27Z): unscored 0, event-only 0, scores 1316, forecasts 2168; the scheduler drains the queue within seconds of resolution (FUT-057 §2).
+- Verdict on acceptance leg 3: accuracy table filed above (this section).
+
+## Acceptance verdict (cycle 2, TP7)
+
+1. Latest scheduler cycles produce real forecasts — PARTIAL: 11/11 rows hourly, 9 active; "real" not established for the 8 synthetic-shared-series targets (F5 carried).
+2. Next-oldest unscored forecasts scored — PARTIAL: scoring live and accumulating (+28 checkout pairs since Nov 29); queue count not re-verifiable on the directed route (carried).
+3. Accuracy table filed — DONE (table above, 11 targets, 1,232 resolved pairs).
+
+## Five states (cycle 2)
+
+- Implemented: N/A (verification task; no product code changed).
+- Tested: PARTIAL — fresh live read-only probes first-hand (health via live browser, forecast lists, per-target rows, calibration for all 11); full census not possible on the directed route.
+- Merged: NO — work PR open, paired verification owed.
+- Deployed: N/A (evidence-only).
+- Production-verified: PARTIAL — service live + storage healthy + hourly batches observed; F5/F6 findings stand, F7 broken (fleet prediction now live and moving).
