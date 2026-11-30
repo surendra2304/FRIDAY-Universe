@@ -178,7 +178,7 @@ delivered messages is ≥ 1 but is not recoverable from the snapshot.
   copied, or recorded: the key was read transiently inside the probe
   command, and the unauthenticated curl recorded only its 401.
 - Exact commands (read-only; aggregation via pipes only), all on Server 1
-  via the FRIDAY Bridge, 2026-11-30 ~14:26–14:40 IST. Server clock
+  via the FRIDAY Bridge, 2026-11-30 ~14:26–14:30 IST. Server clock
   verified first-hand this run: `Mon Nov 30 14:26:24 IST 2026`
   (08:56:24Z).
 - `systemctl show Cortex.service -p ActiveState,SubState,Result,NRestarts,ActiveEnterTimestamp,InactiveEnterTimestamp`
