@@ -9,7 +9,7 @@ from friday.memory.in_memory import InMemoryConversationMemory
 from friday.operators.advisory_watchdog import AdvisoryWatchdogOperator
 from friday.operators.manager import OperatorManager
 from friday.skills.trading_bot_operator import TradingBotOperator
-from tests.mock_trading_bot import MockTradingBotServer
+from FRIDAY.tests.mock_trading_bot import MockTradingBotServer
 
 
 @pytest.fixture(scope="module")

@@ -30,7 +30,7 @@ client = TestClient(app)
 # 1. Vulnerability scanner must label its simulated dataset -----------------
 
 def test_vuln_scan_labels_simulated_output():
-    from app.services.vulnerability_scanner import VulnerabilityScanner
+    from Sentinel.app.services.vulnerability_scanner import VulnerabilityScanner
 
     scanner = VulnerabilityScanner()
     result = scanner.scan(target="https://example.com", scan_type="full")
@@ -40,7 +40,7 @@ def test_vuln_scan_labels_simulated_output():
 
 
 def test_vuln_scan_results_and_report_label_simulated():
-    from app.services.vulnerability_scanner import VulnerabilityScanner
+    from Sentinel.app.services.vulnerability_scanner import VulnerabilityScanner
 
     scanner = VulnerabilityScanner()
     scan = scanner.scan(target="https://example.org", scan_type="full")
@@ -53,7 +53,7 @@ def test_vuln_scan_results_and_report_label_simulated():
 # 2. SOAR actions must not claim execution that never happened ---------------
 
 def test_response_actions_not_claimed_executed():
-    from app.services.automated_response_orchestrator import AutomatedResponseOrchestrator
+    from Sentinel.app.services.automated_response_orchestrator import AutomatedResponseOrchestrator
 
     orch = AutomatedResponseOrchestrator()
     playbook = orch.create_playbook(
@@ -74,7 +74,7 @@ def test_response_actions_not_claimed_executed():
 # 3. Behavioral model training must not invent metrics -----------------------
 
 def test_behavioral_train_reports_only_real_metrics():
-    from app.services.behavioral_anomaly_detector import BehavioralAnomalyDetector
+    from Sentinel.app.services.behavioral_anomaly_detector import BehavioralAnomalyDetector
 
     detector = BehavioralAnomalyDetector()
     model = detector.train_model("user")

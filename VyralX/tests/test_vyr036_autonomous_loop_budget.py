@@ -23,7 +23,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from scripts import autonomous_loop as al
+from VyralX.scripts import autonomous_loop as al
 
 
 def _catalog(count: int = 5) -> dict[str, dict]:

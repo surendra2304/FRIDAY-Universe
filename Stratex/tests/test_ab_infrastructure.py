@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from config_ab import ABExperimentConfig
-from scripts.compare_ab_performance import (
+from Stratex.scripts.compare_ab_performance import (
     compute_ab_comparison,
     generate_markdown_report,
 )

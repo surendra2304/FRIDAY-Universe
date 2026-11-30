@@ -1,5 +1,24 @@
 """Root conftest for the FRIDAY Universe monorepo (TASK-REL-161 route (a)).
 
+Follow-up checkpoint 3 (TASK-REL-161 follow-up, remaining 39):
+  * FRIDAY / Futuris / Sentinel tests collect whole-repo after the
+    agent-root ``__init__.py`` packaging (distinct ``<Agent>.tests.conftest``
+    module names) plus the qualification of the few bare imports that
+    cannot resolve under the VyralX freeze (Sentinel ``app.services.*`` ->
+    ``Sentinel.app.services.*``; FRIDAY / Inference bare ``tests.*`` ->
+    ``<Agent>.tests.*`` — the bare name collides with the repo-root
+    ``tests/`` namespace package once the agent root is a package).
+  * Forge / Inference tests do NOT collect whole-repo and are excluded
+    below (``collect_ignore``). Their conftests import bare ``app.core.*``
+    and their app trees carry 146 / 140 internal bare-``app`` imports, so
+    no qualification can make them collect under the freeze without the
+    dual-execution hazard this file documents for VyralX (same module
+    executing as both ``app.X`` and ``<Agent>.app.X``). Their collection
+    home is tier-1 (agent-dir invocation, bare ``app`` = own tree) — the
+    same precedent as ``Inference/app/services/test_generation.py``.
+    Verified: ``collect_ignore`` in this file does not affect tier-1 runs
+    (the root conftest is not loaded when pytest runs from the agent dir).
+
 Why this file exists
 -------------------
 Every agent ships its own ``app/`` package (``VyralX/app``, ``Forge/app``,
@@ -51,6 +70,12 @@ config and no runtime behaviour is touched. Test files that import bare
 ``app.*`` for another agent's modules still fail loudly instead of binding
 to VyralX's modules: those need their own agent-qualified re-import (the
 Stratex/IntelX files in this leg already carry one).
+
+Follow-up: FRIDAY/src is also on sys.path (below), so the src-layout
+`friday` package resolves repo-wide in whole-repo collection
+(missing:friday x2). Single identity: the one `src.friday` importer
+was re-pointed to `friday.*`, so no module executes twice under two
+names.
 """
 
 import os
@@ -68,5 +93,18 @@ _VYRALX = os.path.join(ROOT, "VyralX")
 if os.path.isdir(os.path.join(_VYRALX, "app")) and _VYRALX not in sys.path:
     sys.path.insert(0, _VYRALX)
 
+# FRIDAY's own package lives at FRIDAY/src/friday (src layout). The
+# FRIDAY/tests conftest inserts FRIDAY/src for its own suite; the
+# whole-repo run needs it too, so `friday.*` imports resolve repo-wide
+# (TASK-REL-161 follow-up: missing:friday x2).
+_FRIDAY_SRC = os.path.join(ROOT, "FRIDAY", "src")
+if os.path.isdir(os.path.join(_FRIDAY_SRC, "friday")) and _FRIDAY_SRC not in sys.path:
+    sys.path.insert(0, _FRIDAY_SRC)
+
 # Freeze `app` NOW, before any test module can freeze it to another agent.
 import app  # noqa: F401  (intentional: pins the bare `app` package)
+
+# TASK-REL-161 follow-up checkpoint 3: Forge/tests and Inference/tests
+# cannot collect under the VyralX freeze (see docstring) — their
+# collection home is tier-1 (agent-dir invocation, bare `app` = own tree).
+collect_ignore = ["Forge/tests", "Inference/tests"]

@@ -1183,6 +1183,11 @@ jobs:
       # Sentinel working directory would load the root conftest.
       - name: Run Sentinel tier-1 tests
         working-directory: Sentinel
+        env:
+          # TASK-REL-161 follow-up: the re-qualified test files import
+          # `Sentinel.app.services.*`, so the repo root must be on
+          # PYTHONPATH (same shape as the test-inference precedent).
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           python3 -m venv .venv-sentinel-ci
           .venv-sentinel-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon

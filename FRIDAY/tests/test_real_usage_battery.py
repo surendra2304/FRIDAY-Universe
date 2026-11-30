@@ -41,7 +41,7 @@ from friday.tools.builtin.remember import RememberFactTool
 from friday.tools.builtin.skill_tools import RunSkillTool
 from friday.tools.builtin.task_management import ManageTasksTool
 from friday.tools.registry import ToolRegistry
-from tests.mock_nexus_api import MockNexusServer
+from FRIDAY.tests.mock_nexus_api import MockNexusServer
 
 
 class OwnerApprover:
