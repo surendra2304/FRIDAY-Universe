@@ -123,6 +123,20 @@ class AutonomousDAGOrchestrator:
         success = scheduler.is_complete()
         progress = scheduler.progress()
 
+        # Task-level lesson (TASK-P11-20): one record summarising the whole
+        # task, so future tasks can recall the outcome. Per-node records
+        # above already exist; this is the missing task-level one.
+        try:
+            memora_client.learn_from_outcome(
+                agent_name="forge",
+                task_name=task_id,
+                status="success" if success else "failure",
+                actions_taken=f"nodes_executed={executed_count} progress={progress:.2f}",
+                domain="code_synthesis",
+            )
+        except Exception as exc:
+            logger.debug(f"Memora task-level learn write failed: {exc}")
+
         return DAGExecutionResult(
             task_id=task_id,
             success=success,
