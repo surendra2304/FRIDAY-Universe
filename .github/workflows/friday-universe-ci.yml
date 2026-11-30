@@ -1568,7 +1568,8 @@ jobs:
             tests/test_vyr058_reddit_discovery.py tests/test_ig2_vyr10_creative_audit.py \
             tests/test_ig3_vyr01_named_lists.py \
             tests/test_vyr082_layered_marketing.py tests/test_vyr072_fix01_doubled_caption.py \
-            tests/test_vyr032_doubled_caption.py tests/test_viral_framing.py  # TASK-VYR-072-FIX-01: collected here for the same reason (REL-068 guard)
+            tests/test_vyr032_doubled_caption.py tests/test_viral_framing.py \
+            tests/test_qa_gate_runner.py  # TASK-P11-13: collected here for the same reason (REL-068 guard)
 
       - name: Report job duration
         if: always()
