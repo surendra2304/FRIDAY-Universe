@@ -19508,14 +19508,14 @@ tasks:
     next_action: 'Claimed by muse_13 (WATCH399); Stratex fill-ledger reconciliation run 11 in progress.'
   - id: TASK-P19-18
     title: 'Memora: three-section memory live proof run 10'
-    status: CLAIMED
-    owner: muse_13
-    branch: muse13/task-p19-18-memora-three-section-live-proof-run10
-    pr: 2687
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T02:17:00+05:30'
+    updated_at: '2026-12-01T01:56:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P19-18-EVIDENCE.md
@@ -19525,7 +19525,7 @@ tasks:
     - 'WATCH398: POOL-17 draft; follow-up of TASK-P19-03 run 9. Feedstock AVAILABLE.'
     live_proof_route: 'Live Memora service on FRIDAY-Server; real write/read/promotion cycle.'
     blockers: []
-    next_action: 'CLAIMED by muse_13 (hub 7291318164); live proof run 10 in progress.'
+    next_action: 'AVAILABLE - feedstock (WATCH398); claim on start.'
   - id: TASK-P19-19
     title: 'VyralX: supervised-cycle candidate pool run 10 (most-popular discovery + machine QA gates)'
     status: AVAILABLE
