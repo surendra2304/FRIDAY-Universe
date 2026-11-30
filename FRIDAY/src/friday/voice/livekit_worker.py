@@ -2383,6 +2383,51 @@ def _append_transcript(transcript: list, role: str, text: str) -> bool:
     return True
 
 
+# TASK-P18-05: the owner's side of the live transcript. The SDK's
+# transcription forwarding (RoomOutputOptions.transcription_enabled)
+# carries the agent's speech only, so user turns are published on the
+# room data channel under this topic; the page consumer
+# (VoiceCall.tsx) renders them as owner bubbles, partials dimmed and
+# finals settled under the same utterance id.
+USER_TRANSCRIPT_TOPIC = "friday.user_transcript"
+
+
+def _user_transcript_payload(seq: int, text: str, is_final: bool) -> bytes:
+    """One user-transcript data-channel payload (TASK-P18-05).
+
+    ``seq`` identifies the utterance: every partial of one utterance
+    and its final share the seq, so the page can settle the dimmed
+    partial bubble in place instead of stacking duplicates.
+    """
+    return json.dumps(
+        {"id": f"u-{seq}", "text": text, "final": bool(is_final)},
+        ensure_ascii=False,
+    ).encode("utf-8")
+
+
+async def _publish_user_transcript(room, seq: int, text: str, is_final: bool) -> bool:
+    """Publish one user transcript turn to the room (TASK-P18-05).
+
+    Best-effort by contract: the live transcript is a page surface,
+    never a voice-path dependency — a publish failure is logged and
+    swallowed so it can never disturb the call. Returns True when
+    the payload was handed to the room.
+    """
+    try:
+        await room.local_participant.publish_data(
+            _user_transcript_payload(seq, text, is_final),
+            reliable=True,
+            topic=USER_TRANSCRIPT_TOPIC,
+        )
+        return True
+    except Exception:
+        logger.warning(
+            "VOICE user transcript publish failed (seq=%s final=%s)",
+            seq, is_final, exc_info=True,
+        )
+        return False
+
+
 def _turn_unanswered_in_listening(
     turn: dict, now: float, threshold_s: "float | None" = None
 ) -> bool:
@@ -4144,7 +4189,22 @@ async def entrypoint(ctx: JobContext):
             input_watch["last_transcript_ts"] = time.time()
             if getattr(ev, "is_final", None):
                 input_watch["inactivity_closes"] = 0
+            # TASK-P18-05: stream the owner's words to the page as
+            # they land — partials dimmed, the final settling the
+            # same utterance id. Best-effort: a publish failure must
+            # never disturb the voice path (see
+            # _publish_user_transcript).
+            _utt_seq = int(turn.get("user_utt_seq") or 0)
+            _utt_text = getattr(ev, "transcript", "") or ""
+            if _utt_text:
+                asyncio.ensure_future(
+                    _publish_user_transcript(
+                        ctx.room, _utt_seq, _utt_text,
+                        bool(getattr(ev, "is_final", None)),
+                    )
+                )
             if getattr(ev, "is_final", None):
+                turn["user_utt_seq"] = _utt_seq + 1
                 # TASK-VOI-014: the user has spoken — no greeting
                 # stack may fire from here on (defect D8).
                 greeting_state["user_spoke"] = True
@@ -4263,7 +4323,12 @@ async def entrypoint(ctx: JobContext):
                 pre_connect_audio_timeout=3.0,
             ),
             room_output_options=RoomOutputOptions(
-                transcription_enabled=False,
+                # TASK-P18-05: forward FRIDAY's speech transcription to
+                # the room so the page can render her side of the live
+                # transcript. The owner's side rides the data channel
+                # (see _publish_user_transcript) because the SDK
+                # forwards agent-side transcription only.
+                transcription_enabled=True,
                 audio_sample_rate=24000,
             ),
         )

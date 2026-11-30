@@ -1840,7 +1840,8 @@ jobs:
             tests/test_voice_instant_routing.py \
             tests/test_voice_session_build_overlap.py \
             tests/test_voice_task_board.py \
-            tests/test_voice_place_finder.py
+            tests/test_voice_place_finder.py \
+            tests/test_voice_live_transcript_p1805.py
       - name: Report job duration
         if: always()
         run: |
