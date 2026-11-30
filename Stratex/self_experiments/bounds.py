@@ -69,13 +69,26 @@ LOAD_GATE_FRACTION = 0.7
 # ---------------------------------------------------------------------------
 # Starvation-breaker scheduling (TASK-STR-EXP-006)
 #
-# The whole-box load gate above never opens on the production host
+# The whole-box load gate above rarely opens on the production host
 # (2 CPUs, 7 agents, 15-second daemon scans: 1-minute load sits at
-# 3-4 against a 1.4 gate, so no trial has run since arming on
-# 2026-11-20). These constants schedule ONE niced trial when the
-# loop is starved; they change WHEN a trial runs, never how it is
-# judged — the frozen judgement bars above are not consulted here
-# and are unchanged, as is the frozen admission gate (judge.py).
+# 3-4 against a 1.4 gate in the daytime, though it does drop below
+# 1.4 in the early-morning hours — live proof 2026-11-30: load1
+# 0.69-0.75 at 00:20-00:50 UTC). These constants schedule ONE niced
+# trial when the loop is starved; they change WHEN a trial runs,
+# never how it is judged — the frozen judgement bars above are not
+# consulted here and are unchanged, as is the frozen admission gate
+# (judge.py).
+#
+# Correction (TASK-STR-JUDGING-REVISIT, 2026-11-30): the load gate
+# is NOT the persistent blocker. The persistent blocker is the
+# daemon-activity probe (loop.py: work_probe): the daemon's scan
+# (~31-33s) overruns its 15s scan interval, so the daemon is
+# mid-scan ~92% of the time and the probe is True only in the
+# ~1-6s idle windows between scans. The loop skipped on
+# work_in_progress at 00:20, 00:35, 00:50 UTC Nov 30 with the load
+# gate open and the cap at 0/4 — 0 trials on Nov 30 UTC. The fix is
+# DEFAULT_POLL_SECONDS below (60s), which samples the probe often
+# enough to catch an idle window.
 # ---------------------------------------------------------------------------
 
 #: No completed trial in this long means the loop is starved and the
@@ -98,7 +111,19 @@ BREAKER_LOAD_CEILING_FRACTION = 2.0
 #: always pre-empt it.
 LOOP_THREAD_NICE = 19
 
-DEFAULT_POLL_SECONDS = 900.0
+#: Seconds between loop polls (TASK-STR-JUDGING-REVISIT, 2026-11-30):
+#: was 900.0 (15 min). A 15-min poll almost never catches the
+#: daemon-activity probe open, because the daemon's scan (~31-33s)
+#: overruns its 15s scan interval, so the daemon is mid-scan ~92%
+#: of the time and the probe is True only in the ~1-6s idle windows
+#: between scans — live proof 2026-11-30: the loop skipped on
+#: work_in_progress at 00:20, 00:35, 00:50 UTC with load1 0.69-0.75
+#: (gate open, cap 0/4), and 0 trials ran on Nov 30 UTC. A 60s poll
+#: samples the probe ~15x more often and catches an idle window
+#: within ~12 min (expected), so trials run on the days the load
+#: gate opens. The daily cap (4) still bounds the trials; the
+#: judgement bars, the load gate, and the breaker are unchanged.
+DEFAULT_POLL_SECONDS = 60.0
 
 #: The OOS era every slice-1 experiment is judged on (the RD-002
 #: programme's recorded folds).
