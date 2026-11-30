@@ -172,3 +172,50 @@ the board stays VALID — zero records in scope lack the new fields.
 - P9-03 board record rides WATCH346's board PR per WATCH345 §E.
 
 — Muse 4
+
+## Checkpoint 2 — re-proof on current main (Muse TP4, 2026-11-30)
+
+- **Claim:** Muse TP4, hub #2451 comment 7270952741 (~12:14 IST).
+  M4's implementation (fixture boards + regression cases Q–T) already
+  merged (commit `bd68908f`); this leg re-proves the gates on current
+  main and files the re-verification. It does not re-implement the gates
+  and does not replace M4's evidence above — M4's file is preserved
+  verbatim here; this section is appended.
+- **Correction, stated plainly:** the first commit on this branch
+  replaced this file with a fresh draft. That was wrong — M4's evidence
+  was already on main. Restored byte-identical from main and appended
+  this section instead.
+- **Board first-hand** (live main `4e567e53`, blob `660b61f5`, Server 2):
+  P9-03 AVAILABLE / owner null, P1. VYR-112 gated on the VYR-110 fix
+  landing (VYR-110 still CLAIMED/muse_8); P13-11 gated on P13-02 landing
+  (CLAIMED/muse_12); EARN-066 owner-gated (TP12 release, hub 7260723386);
+  IG-FRD-010-RETEST-01 owner-laptop-gated. Hub read through 7270928698
+  (1,192 comments): no competing P9-03 claim, no TP4 re-slot.
+- **Live proof run, 2026-11-30 ~12:27–12:28 IST, first-hand on Server 2**
+  (probe tree from `origin/main` `4e567e53`, bridge `run_shell`):
+  live board `COLLABORATION REGISTRY VALID`, exit 0, 727 tasks,
+  491 cited merged PRs, 52.4 s; passing fixture board VALID, exit 0,
+  4 records, 6.4 s; gate-1 failing fixture exit 1 naming
+  `TASK-P9-03-FAIL-G1` (`status VERIFIED without an evidence_keys
+  mapping`), 2.5 s; gate-2 failing fixture exit 1 naming
+  `TASK-P9-03-FAIL-G2` (`created 2026-11-28 without a
+  live_proof_route`), 2.9 s; gates called directly in-process — passing
+  board raises neither, gate-1 board raises only gate 1, gate-2 board
+  raises only gate 2.
+- **Limitation, stated plainly:** the full 20-case regression suite
+  exceeds 540 s on Server 2 (validator ~52 s per full-board run on this
+  host), so the suite run was killed at the 540 s timeout with no
+  per-case output (buffered). The P9-03 cases Q–T were proven
+  individually instead, replicating the suite's own assertions. CI runs
+  the full suite on its own runner — latest collaboration-registry runs
+  46369872850 / 46369614005 completed success; this PR's CI was still
+  running at filing.
+- **Five states:** implemented YES / tested YES (re-proof above; CI
+  pending at filing) / merged NO / deployed N/A / production-verified NO.
+- **Next:** work PR #2592 with this file; paired verdict; merge. The
+  board flip of P9-03 to VERIFIED rides the coordinator board PR after
+  merge, carrying the five evidence keys (diff = work PR files URL,
+  CI link = PR checks, deploy proof = merge commit, live-probe output =
+  this proof run, non-author verdict = paired review).
+
+— Muse TP4
