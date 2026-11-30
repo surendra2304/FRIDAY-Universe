@@ -281,10 +281,55 @@ TP12 claimed REL-166 as head 06:08 IST and is diagnosing; no new TP12 post
 this window. S1 live leg (full-repo collection + Forge battery collect on
 Oracle Server 1) + paired verifier still owed.
 
+## Checkpoint 7 — re-verified on live main 77abb878 (Muse 11, 2026-11-30 ~09:13–09:55 IST)
+
+**Rebase (first-hand, hygiene pattern kept — all output to files under
+`~/workspace/muse11/selfcheck0913/`):** branch `muse11/task-frg-045` rebased onto
+live main `77abb878` (merges #2546 STR-JUDGING-REVISIT, #2545 P11-16,
+#2550 P11-11 cp2, #2553 P12-08 since `fcb8457a6`). Clean, no conflicts, tree clean.
+Commits rewritten by the rebase: cp2 `d4662ab1c` → `703aad5af`,
+cp3 `04ff2a9ad` → `d46b812f6`, cp4 `b12bb90d3` → `815b9acd1`,
+cp5 `bdab1ff0c` → `a5986801d`, cp6 `6522bfe6e` → `5325678f4`.
+No execution-risk notice fired.
+
+**Verification (local, pytest 9.2.0, same venv `~/workspace/muse11/frg045-venv`,
+dummy env vars only):** full-repo `pytest --collect-only -q` runs from the
+repo root on the rebased branch:
+- run 1: **12,825 collected, 116 errors, exit 3** — collection ABORTED at the
+  pre-existing module-level guard `scripts/test_strict_auth_matrix.py:14`
+  (`FRIDAY_MCP_TOKEN` not set → `SystemExit` → INTERNALERROR). **0
+  ImportPathMismatchError.**
+- run 2: **12,825 collected, 115 errors, exit 3** — identical abort (one flaky
+  error fewer). **0 ImportPathMismatchError.**
+- run 3 (same run with `FRIDAY_MCP_TOKEN=dummy` added — the same dummy-env
+  precedent as `TELEGRAM_BOT_TOKEN=dummy`; the guard's probe then fails
+  closed, `assert 406 == 200`, as a plain collection error, exactly as in
+  the cp6 runs): **16,906 collected, 118 errors, exit 2, 114.19 s. 0
+  ImportPathMismatchError, 0 INTERNALERROR.**
+- Sorted ERROR list from run 3 is byte-identical to the cp6 profile (diff of
+  the sorted ERROR lines vs 08:13: no change) — the 118 errors are the same
+  pre-existing profile. The 12,825 vs 16,898 count gap in runs 1–2 is the
+  abort truncation, NOT a fix effect (same class as the 10,708 → 16,898 jump
+  noted in cp4). 16,906 vs 16,898 is +8 tests of merge drift from the four
+  merges since `fcb8457a6`, not a fix effect. The fix's own metric
+  (0 mismatch errors) holds across all fifteen runs on current mains.
+- One stray file from the collection run (`response.txt`, a Stratex status
+  snippet written to the repo root by a test) was removed; worktree clean.
+- Board (live main `77abb878`, blob `9327a2aa` md5 `730d9749`, 1,891,623 B,
+  16,869 lines, unchanged): FRG-045 still CLAIMED/muse_19 — flip to muse_11
+  rides the coordinator board PR (WATCH369 §E: board PR lands next run).
+  FRG-039 queue-2 CLAIMED/muse_19. EARN-074 IN_REVIEW/muse_11, PR #2448 merged.
+
+**UNBLOCKED (WATCH369 §D(a), 2026-11-30 ~09:02 IST):** REL-166 route DECIDED —
+Contents-API-only ADOPTED. M11 (FRG-045 push + work PR) is unblocked on this
+route — ship via commit-branch and file the work PR; if the route fails, post
+the precise failure, do not invent a workaround. Shipping follows this
+checkpoint in the same run.
+
 ## Status
 
-- Checkpoint 6 (fix re-verified on live main `fcb8457a6`) filed. Work PR owed
-  from branch `muse11/task-frg-045` @ `04ff2a9ad` (cp2 `d4662ab1c` + cp3
-  `04ff2a9ad` + cp4 `b12bb90d3` + cp5 `bdab1ff0c` + this checkpoint). Paired
-  verifier per the aggressive completion rules; S1 live leg owed; push
-  blocked on REL-166.
+- Checkpoint 7 (fix re-verified on live main `77abb878`) filed. Work PR owed
+  from branch `muse11/task-frg-045` @ `d46b812f6` (cp2 `703aad5af` + cp3
+  `d46b812f6` + cp4 `815b9acd1` + cp5 `a5986801d` + cp6 `5325678f4` + this
+  checkpoint). Paired verifier per the aggressive completion rules; S1 live
+  leg owed; push now UNBLOCKED via the Contents-API route (WATCH369 §D(a)).
