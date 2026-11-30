@@ -85,6 +85,10 @@ jobs:
       # accumulates across them, then scripts/coverage_gate.py enforces the
       # F13.4 (Tier-1 spec): lint before tests so style/import errors fail
       # fast with a readable report.
+      # TASK-EARN-057: earning/affiliate/test_affiliate_agent.py runs in
+      # this invocation — paired verification (review 6117458465) found
+      # CI never executed the earning tests (earning/ absent from the
+      # any_code filter above); testmon selects it as a new file.
       - name: Lint (ruff check)
         if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.friday == 'true'
         # Net widened 2026-11-12 (ZAI Agent 2): the tools/builtin exclusion was
@@ -137,6 +141,7 @@ jobs:
             tests/test_real_universe_dashboard.py \
             tests/test_real_deep_layer4b.py \
             tests/test_coverage_gate.py \
+            earning/affiliate/test_affiliate_agent.py \
             -v --tb=short \
             --cov=FRIDAY/apps/core/src/friday_core \
             --cov-report=term-missing \
@@ -1667,6 +1672,11 @@ jobs:
               - 'IntelX/**'
               - 'Futuris/**'
               - 'VyralX/**'
+              # TASK-EARN-057: earning/ was missing here — an earning-only
+              # PR matched no filter, so any_code was false and every
+              # pytest step skipped (paired verification, review
+              # 6117458465: the 19 earning tests never ran in CI).
+              - 'earning/**'
             siblings:
               - 'Memora/**'
               - 'Stratex/**'
