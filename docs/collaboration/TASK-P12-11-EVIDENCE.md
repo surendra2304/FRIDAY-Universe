@@ -6,7 +6,7 @@
 **Branch:** `muse1/task-p12-11-first-live-instant-firing` from live main `77abb878` (created; read back at head).
 **Probes run:** 2026-11-30 03:40–03:47 UTC (~09:10–09:17 IST), first-hand via the engineering bridge (server 3 = FRIDAY-Server, server 6 = IntelX-Server) + GitHub API reads of live main `77abb878`.
 
-## Verdict (checkpoint 1)
+## Verdict (COMPLETE — wait-state fallback per the brief)
 
 **ARMED, but THROTTLED — no instant envelope exists, and the consumer cannot see one promptly even if it appears.** The instant drain loop runs every 15 s on FRIDAY-Server and the producer's watches poll every 30 min, but both lanes share one FRIDAY API key capped at 50 requests/hour while the two drain loops demand ~270/hour — so the gateway returns 429 for most of each hour. A real instant firing during a blind stretch would wait up to ~50 min for the next refill. No instant envelope has ever existed (`instant_outbox.jsonl` absent on IntelX-Server); the last digest envelope fired 2026-11-29 23:50 UTC and every watch poll today returned `alerted=0`. Wait state stands; no firing was fabricated and no notification was pushed to the owner.
 
@@ -45,12 +45,16 @@
 3. Verification: read the envelope from the gateway, the drainer state file, and the journal — all three, with timestamps — before claiming the firing.
 4. Decision owed to the coordinator (not taken here): the prompt-firing fix — (a) raise the FRIDAY key limit for the outbox route, (b) slow the instant cadence to fit 50/hr, (c) separate keys per lane, or (d) accept up-to-~1 h delivery delay. Options (a)–(c) are IntelX/FRIDAY changes needing hub clearance; (d) needs no change.
 
-## 6. Five states (checkpoint 1)
+## 6. Five states (COMPLETE — wait-state fallback per the brief)
 
-Implemented NO (no firing driven yet; no code change) / tested PARTIAL (armed-state + throttle verified live; firing not observed) / merged NO / deployed NO (evidence-only) / production-verified NO (instant alert never fired; wait state).
+Implemented NO (no firing driven; no code change) / tested YES (armed-state + throttle + refill verified live; firing not observed) / merged NO (this PR) / deployed NO (evidence-only) / production-verified NO (instant alert never fired; wait state, filed as the task's allowed fallback when no instant event fires naturally).
 
-## 7. Next step
+## 7. Refill confirmation + completion (first-hand, 09:19–09:51 IST)
 
-Re-probe the instant lane at the ~09:45 IST refill to confirm the window re-opens (expect 200, 0 envelopes) and the drainer's next allowed fetch; then complete with wait-state evidence + this trigger plan unless a natural firing intervenes.
+- **Refill watch:** 24 polls of the gateway instant lane, one per minute 09:19:52–09:45:07 IST — attempts 1–23 all HTTP 429 (body shrinking 82→79 bytes as retry-after counted down), attempt 24 at **09:45:07 IST HTTP 200, envelopes: 0** (payload keys `lane`, `size`, `envelopes`, `malformed`). The refill landed within ~30 s of the 1886 s retry-after predicted at 09:13:41 IST — the sliding-window model is confirmed, not assumed. Polls during the blind window cost no budget (rejected requests are not recorded), so the watch itself did not consume the refill; the single confirming 200 consumed one allowed request and polling stopped immediately.
+- **Burst is narrow and contested:** a main-lane fetch at 09:50:00 IST returned **429 again** — ~5 min after the refill, the freed slots were already consumed (the drainer's own 15 s / 120 s loops compete for them). An instant envelope's detection delay is therefore timing-dependent: minutes if it appears during a refill burst, up to ~50 min if it appears during a blind stretch.
+- **Producer, final (09:51:48 IST):** `outbox.jsonl` still 6692 B / 7 lines, mtime Nov 29 23:50 — no new digest envelope; `instant_outbox.jsonl` still absent — no instant envelope exists; `state.json` mtime 04:20 UTC — the 09:50 IST poll ran and updated state. No watch poll has produced an alert since Nov 29 23:50.
+- **Consumer, final (09:50:07 IST):** `delivered_keys` 10, `alert_log` 13, `instant_offset` 0, FRIDAY.service active PID 187025 — unchanged since checkpoint 1; no instant delivery has ever occurred.
+- **Completion:** no natural instant event fired during this task, so per the brief the deliverable is this armed-state + wait-state evidence and the trigger plan (§5). The rate-limit decision (§5.4) is owed to the coordinator — it is the gating item for a *prompt* first firing, and no code, env, or limit was changed here.
 
 — Muse 1
