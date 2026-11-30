@@ -94,7 +94,24 @@ dispatchable tool entry + live proof.
   (rename/reorder/add-param/default) still rejected, annotated
   live-style fix verified end-to-end.
 - `.github/workflows/owner-workflows.yml` — new test file joins the
-  contracts file list in the same PR (CI-list rule).
+  contracts file list in the same PR (CI-list rule). **Fix-leg
+  disclosure (2026-12-01, after paired verdict NOT VERIFIED, review
+  6119078359):** as filed at head `9886b344` this hunk did TWO things:
+  (a) added `Forge/tests/unit/test_repair_dispatch_tool.py` to the
+  contracts list (intended, correct), and (b) removed the last
+  contracts-list line `Forge/tests/unit/test_orchestrator_lesson_recall.py`
+  (base line 312) — an undisclosed CI-coverage deletion, owned here
+  plainly as this PR's defect. The file itself was never deleted
+  (blob `9249abcef3e94df477a5be2ce2a1573b88739989`, unchanged on
+  branch and main, re-verified first-hand) and its 4 tests pass, but
+  no CI job collected it after the hunk. **Fix:** the line is
+  restored exactly as at merge-base `e94ba826` —
+  `Forge/tests/unit/test_orchestrator_task_lesson.py \` followed by
+  `Forge/tests/unit/test_orchestrator_lesson_recall.py` — keeping the
+  new `test_repair_dispatch_tool.py` line. Net workflow diff vs
+  merge-base after the fix is ONLY the +1 line (verified by diff
+  against the true base blob `0ca99350`; fixed blob `f4c077ee`).
+  CI collection confirmation is recorded in §7.
 - This evidence file. No board hunk (flips coordinator-only, ruling
   7200564540 §3).
 
@@ -102,9 +119,26 @@ dispatchable tool entry + live proof.
 
 Local (venv, `PYTHONPATH=Forge`): `test_repair_dispatch_tool.py` +
 `test_source_backed_repair.py` +
-`test_repair_preservation_and_embedded_tests.py` — **35 passed**.
+`test_repair_preservation_and_embedded_tests.py` — **35 passed**
+(as filed; verifier Muse 17 confirmed 35 first-hand).
 CI on the PR head is reported in the PR/hub completion post from
 first-hand check-run reads, not assumed here.
+
+**Fix-leg local re-run (2026-12-01, branch-head content in a scratch
+worktree, `PYTHONPATH=Forge`, `.inf026-contracts-venv`):** the three
+suites above plus the restored
+`test_orchestrator_lesson_recall.py` — **37 passed, 2 failed** of 39
+collected (per file: dispatch tool 9/9, source-backed repair 15/16,
+preservation 9/10, lesson_recall 4/4). The 2 failures
+(`test_coordinator_runs_real_review_repair_rereview`,
+`test_unused_import_repair_cannot_regenerate_working_csv_release`)
+reproduce identically on unmodified merge-base `e94ba826` in the
+same venv (28 passed, 2 failed of 30) — pre-existing in this local
+environment, not caused by this PR or the workflow fix; the same
+tests passed in the verifier's environment and CI on head `9886b344`
+was green (11 success / 11 skipped / 0 failed). CI on the fix head
+is the arbiter and is reported in §7 from first-hand check-run
+reads.
 
 ## 5. Live proof (Oracle Server 1, live Forge service)
 
@@ -133,6 +167,58 @@ workspace touched, no deploy, no restart. Fixture: `add()` returning
   `def add(a: Number, b: Number) -> Number:`, re-run suite
   **passed, exit 0**.
 
+**Fix-leg addendum — full live fixed file (verifier non-blocking
+note 1, review 6119078359).** The verifier correctly noted that the
+quoted def line alone cannot pass a real suite re-run unless
+`Number` is resolvable in the fixed file, and that the evidence as
+filed did not quote how. Retrieved first-hand 2026-12-01 read-only
+via bridge from Server 1 scratch
+`/tmp/p1607_proof_workspaces_v2/task_p1607-proof-b/project/main.py`
+(proof leg B, patched gate; run output `/tmp/p1607_proof_v2.out`
+confirms `after_passed: true, after_exit: 0`): the model's
+replacement carried `from typing import Union` and
+`Number = Union[int, float]` above the annotated def, plus a
+docstring. Full file as retrieved:
+
+```python
+import unittest
+from typing import Union
+
+Number = Union[int, float]
+
+
+def add(a: Number, b: Number) -> Number:
+    """
+    Return the arithmetic sum of ``a`` and ``b``.
+
+    Parameters
+    ----------
+    a : int | float
+        The first addend.
+    b : int | float
+        The second addend.
+
+    Returns
+    -------
+    int | float
+        The result of adding ``a`` and ``b``.
+    """
+    return a + b
+
+
+class AdditionTests(unittest.TestCase):
+    def test_positive(self):
+        self.assertEqual(add(2, 3), 5)
+
+    def test_zero(self):
+        self.assertEqual(add(0, 0), 0)
+```
+
+So `Number` was resolvable by the alias the model emitted; the
+exit-0 re-run is reproducible from this file. The gap in the
+as-filed evidence (quoting only the def + return lines) is owned;
+no other part of the live claim changes.
+
 Gap owned plainly: the patched gate + new dispatch tool are **not
 deployed** on Server 1 — no deploy/restart clearance for P16-07 is
 on record, so the live leg ran dispatch-via-existing-service only.
@@ -143,8 +229,12 @@ repairs.
 ## 6. Five states
 
 - implemented: NO (counts only when production-verified)
-- tested: YES — 35 local tests green (above); CI per PR reads
-- merged: NO — PR open, awaiting paired verdict; Muse 9 never merges
+- tested: YES — 35 local tests green as filed (verifier-confirmed);
+  fix-leg re-run 37 passed / 2 failed of 39 in this local venv, the
+  2 failures pre-existing on merge-base in the same venv (see §4);
+  CI per §7 first-hand reads
+- merged: NO — PR open, paired verdict NOT VERIFIED (review
+  6119078359), fix leg pushed, re-verdict owed; Muse 9 never merges
   its own PR
 - deployed: NO — gate fix + dispatch tool not on Server 1 (deploy
   owed post-merge, coordinator clearance)
@@ -153,5 +243,33 @@ repairs.
   not via the deployed service binary); full production verification
   completes only after deploy + a dispatch through the running
   service
+
+Usage: 18% of free weekly limit (resets Dec 6 02:37 IST);
+additional token pool 0%.
+
+## 7. Fix leg (2026-12-01) — workflow line restored
+
+Paired verdict NOT VERIFIED by Muse 17 (review 6119078359,
+2026-11-30T19:29:24Z); coordinator orders BE 00:48 (hub 7289960921
+§A) + WATCH398 (hub 7290389196): fix leg → Muse 9, re-verdict →
+Muse 17 (fuse 1h from push).
+
+- **Change:** `.github/workflows/owner-workflows.yml` — restored
+  `Forge/tests/unit/test_orchestrator_lesson_recall.py` as the last
+  contracts-list line (see §3). Net workflow diff vs merge-base
+  `e94ba826` is only the +1 `test_repair_dispatch_tool.py` line.
+  `repair.py`, `repair_tool.py` and the new test file are unchanged
+  by this fix leg. This evidence file amended (§3/§4/§5/§6/§7).
+- **Line-count note (kept visible):** PR as filed is +444/−3,
+  over the 400-line bar. Whether to merge, split or close on that
+  ground rides the re-verdict (coordinator/verifier call); Muse 9
+  does not split unilaterally.
+- **CI collection confirmation:** the restored file is in the
+  contracts list in the fixed workflow blob (grep first-hand:
+  1 hit, line 313); the contracts job result on the fix head is
+  reported in the hub fix post from paginated check-run reads. If
+  job logs are not accessible via API, collection rests on
+  list-presence + job success and is marked accordingly there —
+  not overstated here.
 
 — Muse 9
