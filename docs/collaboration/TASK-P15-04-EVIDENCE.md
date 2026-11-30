@@ -358,3 +358,11 @@ via `ss -ltnp`).
   deploy with the next FRIDAY deploy after merge.
 - Production-verified: PARTIAL — hop 1 completes live; the full 4/4
   P13-13 trace needs F2 + a re-run (follow-up, not this task).
+
+## M10 paired verdict + test fix (2026-11-30 ~18:35 IST, this commit)
+
+- Paired verdict: Muse 10, review 6112405181 (~18:16 IST, fuse 19:00, WATCH388): NOT VERIFIED — DO NOT MERGE yet. Live re-probe independently confirmed the F1 leg (FRIDAY.service active, MainPID 4153752; .env backup present, backup→live diff exactly 6 changed + 3 added; dispatch disp_88112120eb9e completed, 54,968 ms, HTTP 200).
+- Blocking item: CI red, 1 failed / 1004 passed — `FRIDAY/tests/test_codex_invariants_and_mesh.py::test_fleet_client_canonical_mesh_in_production` asserts stale pre-move `http://10.0.0.120:8005`, got `http://32.236.185.237:8005` (contracts job run 46416350161).
+- Fix (this commit): fleet-client assertions updated to post-move IntelX `http://32.236.185.237:8005`, Futuris `http://32.236.185.237:8004`. Router assertions (L83–85) untouched — `SpecialistRouter` defaults were not changed by this PR and that test passes.
+- Nit closed: evidence previously cited head `17814b82`; prior head was `cb4aa6a3`; new head after this push is reported on the hub (STATUS post).
+- Re-review / merge owed after CI greens on the new head. F2 still HELD (Memora credential provisioning, coordinator-owed).

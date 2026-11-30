@@ -107,8 +107,8 @@ def test_fleet_client_canonical_mesh_in_production():
             assert client.inference_url == "http://10.0.0.121:8001"
             assert client.stratex_url == "http://127.0.0.1:18003"
             assert client.vyralx_url == "http://16.176.9.247:8010"
-            assert client.intelx_url == "http://10.0.0.120:8005"
-            assert client.futuris_url == "http://10.0.0.120:8004"
+            assert client.intelx_url == "http://32.236.185.237:8005"
+            assert client.futuris_url == "http://32.236.185.237:8004"
             assert client.sentinel_url == "http://127.0.0.1:8008"
 
 
