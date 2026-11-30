@@ -104,8 +104,92 @@ your memory recall and research tools, naming each store."
 
 ## Five states
 
-- implemented: PARTIAL (leg 1: hop map + one verified end-to-end dispatch)
-- tested: NO (paired verification owed; content caveat open)
+- implemented: COMPLETE (leg 1: hop map + one verified end-to-end dispatch; leg 2: fresh hop re-probe + hop-citable-figures test + Memora recall test)
+- tested: NO (paired verification owed on checkpoint PR)
 - merged: NO
 - deployed: N/A (evidence-only so far; no service change)
 - production-verified: NO
+
+## Leg 2 — hop-citable figures + Memora recall read (2026-11-30 ~11:22–11:25 IST)
+
+All probes read-only unless stated; bridge init 200, FRIDAY-Cloud-Engineering-
+Bridge v1.30.0. No key store read; no credential value read, printed or stored.
+Hop probes are localhost curls run on each server via bridge run_shell.
+
+### Fresh hop re-probe (first-hand, ~11:22–11:23 IST)
+
+| Hop | Endpoint | Result | Time |
+|---|---|---|---|
+| S1 Inference :8001 /health | Oracle Server 1 (friday-universe-vnic), localhost | 200 | 0.50 s |
+| S1 Memora :8002 /health | Oracle Server 1, localhost | 200, status ok | 0.005 s |
+| S1 Forge :8006 /health | Oracle Server 1, localhost | 200 | 0.009 s |
+| S1 gateway :8765 /health | Oracle Server 1, localhost | 200 | 0.91 s |
+| S3 FRIDAY api :10000 /health | FRIDAY-Server (friday-server), localhost | 200 | 0.80 s |
+| S3 Inference :8001 /health | FRIDAY-Server, localhost | 200 | 0.003 s |
+| S3 Inference :8001 /ready | FRIDAY-Server, localhost | 200 | 0.75 s |
+| S3 :8081 /health | FRIDAY-Server, localhost | 200 | 0.001 s |
+| S6 Futuris :8004 /health | IntelX-Server (ip-172-26-4-138), localhost | 503, status degraded, storage ok | 1.03 s |
+| S6 Futuris :8004 /ready | IntelX-Server, localhost | 200, database connected (oracle) | 1.81 s |
+| S6 IntelX :8005 /health | IntelX-Server, localhost | 503, status degraded, database connected, mock_mode false | 2.57 s |
+
+Memora :8002 /health body (11:22:32 IST): status ok; memory_store ok
+(SELECT 1 succeeded); event_store ok (oracle backend).
+
+FRIDAY's own view (S3 :10000 /api/status/public, 11:22:45 IST): overall
+degraded, 7/9 healthy. Inference REACHABLE 181 ms; Memora ONLINE 1087 ms;
+Stratex ONLINE 5427 ms; IntelX DEGRADED 4027 ms; Futuris DEGRADED.
+
+Cross-path note: from Server 2, S1 Inference :8001 via public IP
+140.245.208.100 timed out at 8 s (CODE=000) and the S1 Memora public-IP
+curl hung, killing that run_shell call (exit -15). Localhost probes on S1
+work; the public-IP path to S1 stalls. Not on the P9-10 path; noted, not
+chased this leg.
+
+### Memora recall read (direct, keyless)
+
+- POST /v1/memories/search → 405 Method Not Allowed (search is GET).
+- GET /v1/memories/search?q=FRIDAY%20Universe%20fleet%20memory%20stores&limit=3
+  → 401 "Missing agent credentials" (0.003 s).
+- AUTH GATE stands (same as leg 1 finding 1): memory search needs agent
+  credentials. No key store was read. The recall leg therefore runs through
+  the FRIDAY dispatch path, where FRIDAY holds her key server-side.
+
+### Leg-2 dispatch (the hop-citable-figures test)
+
+Route: FRIDAY api POST /api/agents/inference/task (same entry point as leg 1),
+directive: "P9-10 leg-2 probe 11:30 IST: (1) For each of Memora, IntelX and
+Futuris, report the live HTTP status code and response time of its /health
+endpoint exactly as you read it right now through your tools — quote the
+endpoint URL, the status code and the latency for each hop. (2) Then use your
+memory recall (Memora) to recall any stored memory about the FRIDAY Universe
+fleet memory stores, and quote exactly what Memora returns, including whether
+the recall hit or missed. Report ONLY figures you actually read from a live
+hop or a live recall. If any hop or recall cannot be read, say so plainly
+instead of guessing a number."
+
+- POST S3 :10000 /api/agents/inference/task → HTTP 200, total 1.67 s.
+- task_id `task_65011fe838eb`, state COMPLETED, success true,
+  task_completion_verified true, endpoint_response_received true.
+- Contract used: /v1/task/execute. routed_through_memora: true.
+  routed_through_inference: false.
+- Model: groq openai/gpt-oss-20b. Tokens: 269 prompt / 33 completion /
+  302 total. Inference latency 358 ms; FRIDAY-side latency 1526 ms.
+- Execution timestamp 2026-11-30T05:54:16Z (11:24:16 IST).
+- Model response (33 tokens, verbatim): "I cannot fetch live HTTP status
+  codes or perform a live recall." Confidence 0.55.
+
+### Findings filed with the dispatch
+
+1. CONTENT CAVEAT CLOSED — in the honest direction. Leg 1's caveat was that
+   the model's status claims were uncorroborated. Leg 2 asked for figures
+   the hops can actually return, and the model refused to invent them: it
+   cannot fetch live HTTP status codes or perform a live recall through the
+   /v1/task/execute contract. The chain executes end-to-end with a verified
+   receipt, but live-grounded figures must come from first-hand probes (the
+   table above), not from the model's reply.
+2. `routed_through_memora: true` is a routing flag, not evidence of a
+   recall — no recall content was returned, and the model states it cannot
+   perform a live recall. Do not cite the flag as a recall.
+3. NO POST-HOC TRAIL (again): GET /api/tasks/task_65011fe838eb →
+   TASK_NOT_FOUND (404). FRIDAY does not persist completed dispatch tasks;
+   the POST response receipt is the only durable record. Filed verbatim above.
