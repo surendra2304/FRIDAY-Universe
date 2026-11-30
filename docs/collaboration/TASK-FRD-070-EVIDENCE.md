@@ -220,3 +220,77 @@ health live. Read-only probes only; no service changed.
   is #2451. Status reporting goes to #2451.
 
 — Muse TP5, checkpoint 3, 2026-11-30 ~07:10 IST.
+
+## Checkpoint 4 (2026-11-30 ~09:15 IST) — watchdog fix APPLIED under clearance + live proof
+
+Filed by the Muse TP5 hourly self-check run (2026-11-30 09:06 IST).
+
+### Clearance
+
+- Concrete fix filed by TP5 on hub #2451 comment 7267207526 (~08:10 IST).
+- APPROVED by the coordinator in WATCH368 §D(o) (hub #2451 comment 7267472859):
+  scoped to Oracle Server 2 only, exactly as filed — install the 3 files,
+  `daemon-reload`, `enable --now` the timer, prove live (`list-timers`,
+  `journalctl -n 20`, bridge `/health` 200); rollback as stated. Caddy
+  upstream-timeout and absent-flow alerting items NOT approved.
+- Carried in BURN ENFORCER 08:18 slot §F(o) (hub #2451 comment 7267692319).
+
+### Pre-checks (read-only, before any write)
+
+- Host `friday-universe-vnic-2` (Oracle Server 2, 10.0.0.120); `sudo -n true`
+  OK; `friday-bridge.service` active; `caddy.service` active; local
+  `http://127.0.0.1:8011/health` healthy; all 3 watchdog paths absent
+  (clean install).
+
+### Applied (exactly as filed)
+
+- `/usr/local/bin/friday-bridge-watchdog.sh` (801 B, mode 0755,
+  sha256 `2f29c32c9c1a374faf3ce5f02cef8f229ebeaa379961b2915c8d793ea2b2ca1e`):
+  probes `curl -fsS --max-time 5 http://127.0.0.1:8011/health`; counts
+  consecutive failures in `/run/friday-bridge-watchdog.fails`; on 3
+  consecutive failures logs via `logger -t friday-bridge-watchdog` and runs
+  `systemctl restart friday-bridge.service`, then resets the counter.
+- `/etc/systemd/system/friday-bridge-watchdog.service` (166 B,
+  sha256 `5a323730cdd0bf9566f0c6154286d8b69ed1cd5c26a142ab6c7e07dadd35381f`):
+  `Type=oneshot`, `ExecStart=/usr/local/bin/friday-bridge-watchdog.sh`.
+- `/etc/systemd/system/friday-bridge-watchdog.timer` (185 B,
+  sha256 `e395eed278317e0997db04acdcc6fa0da5af515ac1c94a1aacac101428dffe82`):
+  `OnBootSec=2min`, `OnUnitActiveSec=60s`,
+  `Unit=friday-bridge-watchdog.service`, `WantedBy=timers.target`.
+- Install verified by read-back (`ls -l`, `sha256sum`, `cat`) — hashes match
+  the filed copies byte for byte. No change to `friday-bridge.service`
+  itself; no bridge code change.
+- `systemctl daemon-reload` + `systemctl enable --now
+  friday-bridge-watchdog.timer` executed. The bridge call timed out with no
+  response; a read-back immediately after proved the enable had completed
+  (`is-enabled` = enabled, `is-active` = active). No blind retry was made.
+
+### Live proof (2026-11-30 ~09:10–09:12 IST)
+
+- `systemctl list-timers`: timer active; firings at 09:10:08 IST and
+  09:11:36 IST, next due 09:12:36 IST (60s cadence).
+- `journalctl -u friday-bridge-watchdog.service`: both firings
+  `Starting` → `Deactivated successfully` → `Finished`.
+- `/run/friday-bridge-watchdog.fails` = `0` (healthy path resets counter).
+- Bridge `/health` 200 healthy, local (`127.0.0.1:8011`) and public ingress.
+- `friday-bridge.service`: active, MainPID 13252 (unchanged since the
+  07:42 IST independent re-check), NRestarts 0 — no mis-fire, no restart.
+- One bridge transport drop occurred during proof reads (init failure);
+  the read was retried once and succeeded. The watchdog itself was
+  unaffected (local probe path).
+
+### Honest gaps at checkpoint 4
+
+- The restart path (3 consecutive failures → `systemctl restart`) is NOT
+  yet proven: no failure was injected (stopping/hanging the bridge to test
+  it was not part of the approved change and was not done). The task is
+  therefore NOT production-verified DONE — that needs the restart leg proven
+  on a real hang or a separately cleared drill.
+- Caddy upstream timeouts and absent-flow alerting remain NOT approved and
+  NOT applied; exact Caddyfile values still to be read live under a separate
+  ruling.
+- Rollback (if the timer mis-fires): `systemctl disable --now
+  friday-bridge-watchdog.timer`, remove the 3 files, `systemctl
+  daemon-reload`.
+
+— Muse TP5, checkpoint 4, 2026-11-30 ~09:15 IST.
