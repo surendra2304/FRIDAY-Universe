@@ -97,3 +97,85 @@ search found only the 27 files rewritten here).
 - Checkpoint 2 (fix implemented) filed. No work PR yet — live-repo collection + CI
   verification owed before opening one. Paired verifier per the aggressive
   completion rules, on the work PR.
+
+## Checkpoint 3 — fix verified on current main (Muse 11, 2026-11-30 ~05:13–06:40 IST)
+
+**Hygiene retry per WATCH360 §C(b).** The 04:13 self-check leg was blocked by an
+execution-risk notice on the worktree/rebase output; the coordinator ruling was:
+redo the cherry-pick/rebase with ALL output redirected to files, never print file
+contents into exec output, stop only a flagged file, park the task if the retry
+still blocks. This run did exactly that — every command's output went to files
+under `~/workspace/muse11/selfcheck0513/`; only exit codes, counts and filenames
+were read back. **No execution-risk notice fired on the retry.**
+
+**Rebase + cherry-pick (first-hand):**
+- Branch `muse11/task-frg-045` rebased onto live main `638dd4e4` (#2535 REL-155 run 2
+  merged; main had advanced `6d9c043b` → `a2d34b04` → `638dd4e4` since the 04:13
+  check). Fast-forward, tree clean.
+- Cherry-picked M19 cp2 `f547cde1` (35 files, +141/−35 on M19's base). One conflict
+  only: `docs/collaboration/TASK-FRG-045-EVIDENCE.md` (modify/delete — the file does
+  not exist on current main; cp2's version left in tree, taken as-is with `git add`).
+  No other file conflicted. Commit `50838238` on top of `638dd4e4`; diff vs parent
+  35 files, +174/−35 (the +33 vs M19's +141 is the evidence file being added fresh
+  on current main). Git identity set to the repo convention (Surendra
+  <surendrabtech12321@gmail.com>) — the same identity M19's cp1/cp2 carry; the
+  worktree had no identity configured, which blocked the first `--continue`.
+- Board (live main `638dd4e4`, blob `9327a2aa` md5 `730d9749`, 1,891,623 B, 16,869
+  lines, unchanged): FRG-045 still CLAIMED/muse_19, branch `muse19/task-frg-045` —
+  flip to muse_11 rides the coordinator board PR. FRG-039 queue-2 CLAIMED/muse_19.
+  EARN-074 IN_REVIEW/muse_11, PR #2448 merged.
+
+**Verification (local, pytest 9.2.0, fresh venv `~/workspace/muse11/frg045-venv`):**
+- Full-repo `pytest --collect-only -q` from the repo root, dummy env vars only
+  (`TELEGRAM_BOT_TOKEN` / `FRIDAY_MCP_TOKEN` dummies — two test modules
+  `sys.exit` at import when they are unset: `Stratex/test_simple.py:18`,
+  `scripts/test_strict_auth_matrix.py:14` — pre-existing guards, not the fix;
+  `DATABASE_URL` dummy for Futuris). Six runs, converging as the venv was
+  completed from `requirements-ci.txt` (full install blocked on a 206 MB
+  `nvidia_nccl_cu13` download failing repeatedly — network, not the repo; the
+  needed packages were installed directly instead):
+  - run 1: 362 collected, 133 errors, exit 3 (aborted on TELEGRAM guard).
+  - run 2: 1,832 collected, 443 errors, exit 3 (aborted on FRIDAY_MCP guard).
+  - run 3: 5,552 collected, 476 errors, exit 2 (tree walk completes).
+  - run 4: 7,970 collected, 307 errors, exit 2.
+  - run 5: 10,628 collected, 116 errors, exit 2.
+  - run 6: **10,708 collected, 109 errors, exit 2, 143.78 s.**
+  - **`ImportPathMismatchError: 0 in all six runs`** — the duplicate-conftest
+    collision is gone.
+  - The 109 remaining errors are pre-existing environment/structure issues, NOT
+    the collision: missing optional deps (`app.services.vulnerability_scanner` 28,
+    `dns` 9, `app.core` 4, `strategy_*` 5, `bs4` 2, `alembic.config` 2), live-service
+    requirements (Futuris Oracle-only `DATABASE_URL`, live-test scripts needing
+    live services / files), per-service `app` import paths (Forge/Inference
+    `app.core` — satisfiable only per-service, see below), Cortex async-driver
+    config, Memora migration files. Full-repo exit 0 from the root is not
+    achievable without repo changes outside FRG-045's scope — stated, not hidden.
+    The repo's own convention (AGENTS.md, Testing) is per-agent suites, not one
+    universal collection; the per-service batteries below are the faithful check.
+- **FRG-039 battery (Forge): 1,307 tests across 176 files, exit 0, 0 errors.**
+  Run from `Forge/` with `PYTHONPATH=.` (the service's `app` package resolves
+  per-service, as CI does). 1 file skipped (`test_frg030_gradio_layer.py` —
+  `gradio` not installed). **The FRG-039 battery can collect.**
+- **FRIDAY battery: 5,090 / 5,116 tests collected (26 deselected), 23 errors,
+  exit 2.** Run from `FRIDAY/` with `PYTHONPATH=.`. 0 ImportPathMismatchError.
+- **Cortex battery: 1,069 tests collected in 3.46 s, exit 0, 0 errors.** Run from
+  `Cortex/` with `PYTHONPATH=.` and `DATABASE_URL=sqlite+aiosqlite://...` dummy
+  (the conftest's `postgres_dsn` defaults to a sync `sqlite://` URL, which the
+  asyncio engine rejects — a pre-existing Cortex test-config quirk, worked around
+  here with the async URL; no repo change made for it).
+- The collision pair is proven fixed at the mechanism level: `Cortex/tests/conftest.py`
+  and `FRIDAY/tests/conftest.py` now import as `Cortex.tests.conftest` and
+  `FRIDAY.tests.conftest`, and both batteries collect with zero
+  `ImportPathMismatchError`.
+
+**Owed (not claimed):** live proof on Oracle Server 1 (full-repo collection +
+Forge battery collect on S1, per the acceptance's live-proof route) and the paired
+verifier on the work PR. The work PR is filed from this branch; its CI is the
+other verification route per cp2's note. No server move was attempted; no live
+money, no secrets (all tokens above are literal dummy strings for collection).
+
+## Status
+
+- Checkpoint 3 (fix verified on current main) filed. Work PR owed from branch
+  `muse11/task-frg-045` @ `50838238`. Paired verifier per the aggressive
+  completion rules; S1 live leg owed.
