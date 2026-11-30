@@ -44,7 +44,7 @@ dipping, wire wrapping, hula hoop, knife sharpening, watercolor
 bloom, gift wrapping). Six queries yielded zero fresh
 shorts-length candidates (hacky sack, pogo stick, scooter, oil
 pastel blending, brush lettering, billiards trick shot); the other
-fourteen yielded 33 fresh shorts-length rows. No query was
+fourteen yielded 31 genuinely-fresh shorts-length rows (33 rows passed the then-246 exclusion set; 2 of them — `LYVpTHq00cA` and `faueKHeDRgQ` — were already candidates in `TASK-P9-08-POOL.json` and are not fresh; corrected this run per paired verdict review 6106065280). No query was
 rejected by the niche guard and no candidate was rejected by it
 (0 rejected queries, 0 rejected candidates).
 
@@ -64,7 +64,7 @@ rejected by the niche guard and no candidate was rejected by it
 - **`VyralX/data/` is ABSENT on S2** (same as
   VYR-091/094/095/096/097/098/090/099/108/111): no cookie jar, no
   published/rejected manifests. Exclusion set loaded this run: the
-  246-id repo union (see below) — no S2 manifests back it. Flat
+  repo union (246 as originally filed; 254 corrected — see below) — no S2 manifests back it. Flat
   search still runs rc 0 without the cookie jar.
 - **VyralX-Server is LIVE** (verified this run, bridge `run_shell`
   server 5): host `ip-172-26-12-48`, `VyralX.service` active,
@@ -79,7 +79,7 @@ rejected by the niche guard and no candidate was rejected by it
 ## Candidate pool — ranked by views (most-popular first)
 
 Machine-readable pool: `docs/collaboration/TASK-P11-16-POOL.json`.
-Thirty-three fresh shorts-length rows were found, all rankable
+Thirty-one genuinely-fresh shorts-length rows were found (33 rows passed the original 246-set; 2 were P9-08 duplicates — see Exclusion set), all rankable
 (no null view_count/uploader anomalies this cycle). The top 8
 filed below all carry a measured caption gate (all probes rc 0;
 no drop-and-replace needed). No view gate exists in the
@@ -92,9 +92,9 @@ acceptance.
 | 3 | "Charlie Chaplin cycling down a tightrope - Clip from The Circus (1928)" (YouTube, id `5xTlNPY3fRM`) | YouTube search, query "incredible tightrope walking trick short"; https://youtube.com/shorts/5xTlNPY3fRM | 46s — PASS | 432,374; uploader Charlie Chaplin | Caption-track MEASURED 0 auto / 0 uploaded; rest same as #1 |
 | 4 | "\"Transmission\" // One-take story shot entirely on a FPV drone" (YouTube, id `8EsjNUIgZVE`) | YouTube search, query "incredible drone racing trick short"; https://youtube.com/shorts/8EsjNUIgZVE | 53s — PASS | 316,451; uploader Mikhail Parkhomenko | Caption-track MEASURED 158 auto / 0 uploaded; rest same as #1 |
 | 5 | "HD Time Lapse - Bread Rising and Baking" (YouTube, id `i1w09QKf9GU`) | YouTube search, query "satisfying bread dough kneading short"; https://youtube.com/shorts/i1w09QKf9GU | 34s — PASS | 181,924; uploader mschoennagel | Caption-track MEASURED 0 auto / 0 uploaded; rest same as #1 |
-| 6 | "Trampoline Tricks WIN" (YouTube, id `LYVpTHq00cA`) | YouTube search, query "amazing trampoline trick short"; https://youtube.com/shorts/LYVpTHq00cA | 33s — PASS | 138,885; uploader watawin | Caption-track MEASURED 158 auto / 0 uploaded; rest same as #1 |
-| 7 | "Such a nice kite trick" (YouTube, id `NpgxUj2drsc`) | YouTube search, query "incredible kite surfing trick short"; https://youtube.com/shorts/NpgxUj2drsc | 41s — PASS | 69,282; uploader Pentiummania | Caption-track MEASURED 158 auto / 0 uploaded; rest same as #1 |
-| 8 | "Insane Trampoline Trick Shot" (YouTube, id `o41O_iaQk74`) | YouTube search, query "amazing trampoline trick short"; https://youtube.com/shorts/o41O_iaQk74 | 43s — PASS | 57,355; uploader Kevin Libertowski | Caption-track MEASURED 0 auto / 0 uploaded; rest same as #1 |
+| 6 | "Such a nice kite trick" (YouTube, id `NpgxUj2drsc`) | YouTube search, query "incredible kite surfing trick short"; https://youtube.com/shorts/NpgxUj2drsc | 41s — PASS | 69,282; uploader Pentiummania | Caption-track MEASURED 158 auto / 0 uploaded; rest same as #1 |
+| 7 | "Insane Trampoline Trick Shot" (YouTube, id `o41O_iaQk74`) | YouTube search, query "amazing trampoline trick short"; https://youtube.com/shorts/o41O_iaQk74 | 43s — PASS | 57,355; uploader Kevin Libertowski | Caption-track MEASURED 0 auto / 0 uploaded; rest same as #1 |
+| 8 | "Hanging by a thread: Tightrope walker achieves 35m high stunt in Paris" (YouTube, id `NgX008qYtdw`) | YouTube search, query "incredible tightrope walking trick short"; https://youtube.com/shorts/NgX008qYtdw | 51s — PASS | 49,319; uploader CGTN | Caption-track MEASURED 0 auto / 0 uploaded (live this run); rest same as #1 |
 
 Cautions, recorded not recommended: candidate 1 is
 tutorial-framed from a brand channel (Tech Deck) —
@@ -105,11 +105,10 @@ licence/origin re-check owed (the niche guard is phrase-based
 and did not reject it; its title names no banned-niche phrase);
 candidate 4 is a one-take FPV short film; candidate 5 is a
 rising/baking timelapse rather than kneading as queried;
-candidate 6 carries a compilation-style title. Honest traction
+candidate 8 is a news-brand upload (CGTN) — licence/origin re-check owed. Honest traction
 note: the top candidate has 1,416,015 views — above VYR-108's
 top (579,107), below VYR-111's top (11,028,756) — and ranks 2–6
-are all above 100k; below rank 8 the pool thins (49,319, then
-45,736). Traction does not imply licence clearance. Candidates
+are all above 100k; below rank 8 the pool thins (45,736 next). Traction does not imply licence clearance. Candidates
 are filed by the machine gates only; the audition judges
 suitability.
 
@@ -117,11 +116,11 @@ suitability.
 
 | Query | Returned | Shorts-length | Fresh |
 |---|---|---|---|
-| "amazing trampoline trick short" | 10 | 4 | 4 — `LYVpTHq00cA`, `o41O_iaQk74`, `gP6lOZjOVrg`, `6slQ_y_eJkU` |
+| "amazing trampoline trick short" | 10 | 4 | 3 genuinely fresh — `o41O_iaQk74`, `gP6lOZjOVrg`, `6slQ_y_eJkU` (4th row `LYVpTHq00cA` is a P9-08 candidate, not fresh) |
 | "amazing hacky sack trick short" | 10 | 0 | 0 |
 | "amazing fingerboard trick short" | 10 | 2 | 2 — `Lq2L3KGVzkY`, `Ia6Jb7Ur-qo` |
 | "amazing pogo stick trick short" | 10 | 0 | 0 |
-| "amazing unicycle trick short" | 10 | 2 | 2 — `faueKHeDRgQ`, `EjSmwrth3cA` |
+| "amazing unicycle trick short" | 10 | 2 | 1 genuinely fresh — `EjSmwrth3cA` (`faueKHeDRgQ` is a P9-08 candidate, not fresh) |
 | "amazing scooter trick short" | 10 | 0 | 0 |
 | "incredible tightrope walking trick short" | 10 | 4 | 4 — `5xTlNPY3fRM`, `NgX008qYtdw`, `rxc3Jw--HdM`, `XELe-pvSN7Q` |
 | "incredible top spinning trick short" | 10 | 2 | 2 — `6UA4LDDJ338`, `UxX25TO-Rfg` |
@@ -142,30 +141,34 @@ All 20 searches rc 0; niche guard on S2: `check_query` ALLOW for
 all 20 queries before issuing; `check_candidate` over all 200
 returned entries: 0 rejections. Raw per-query output saved at
 `/tmp/p1116_q{0..19}.jsonl` on S2. Not filed (fresh,
-shorts-length, rankable, below the top-8 cut): `NgX008qYtdw`
-(49,319), `26NcFLl6Q2c` (45,736), `Ia6Jb7Ur-qo` (22,473),
+shorts-length, rankable, below the top-8 cut): `26NcFLl6Q2c` (45,736), `Ia6Jb7Ur-qo` (22,473),
 `gP6lOZjOVrg` (15,643), `tI3i2X3FqIQ` (14,654), `6slQ_y_eJkU`
 (7,952), `rxc3Jw--HdM` (3,613), `x6Ar9F6GXSA` (1,223),
 `OEcSwwqOO4I` (1,172), `6UA4LDDJ338` (538), `HeiyDeTgQYg` (476),
-`faueKHeDRgQ` (434), `H9omBWDPcp4` (247), `UxX25TO-Rfg` (157),
+`H9omBWDPcp4` (247), `UxX25TO-Rfg` (157),
 `8uS00Dzsb_0` (112), `XELe-pvSN7Q` (101), `EjSmwrth3cA` (98),
 `MFdhjtER5Ew` (88), `Ad7f7gxaHio` (60), `eXkFXeniJTQ` (27),
 `RsvMvq_sj14` (22), `dRnhp0sAeMY` (11), `z_3AnAHnymo` (8),
 `wb4enbZ6Dk4` (3), `YOqyfDCrvmA` (3). They are not in this pool's
 `excluded_ids` and remain eligible next cycle.
 
-## Exclusion set — 246 unique ids, verified first-hand
+## Exclusion set — 254 unique ids, verified first-hand (corrected)
 
-Assembled from the 31 pool JSONs on main (the 30 in the local
-tree plus `TASK-VYR-111-POOL.json` fetched from main via the
-Contents API this run; pools 109/110/112–116 verified absent on
-main, HTTP 404): union of all candidate ids + all
-`excluded_ids` fields = 246 ids (verified by direct
-recomputation this run; full list in `TASK-P11-16-POOL.json`
-(`excluded_ids`)). Pool disjointness: the 8 filed ids are
-disjoint from the 246-set and from each other; all 33 fresh
-shorts-length ids are likewise disjoint from the 246-set
-(`excluded_known` false on every row). The S2 exclusion gap
+Assembled from the 31 pool JSONs on main (30 `TASK-VYR-*-POOL.json`
+plus `TASK-P9-08-POOL.json`; pools 109/110/112–116 verified absent
+on main, HTTP 404): union of all candidate ids + all
+`excluded_ids` fields = 254 ids (recomputed first-hand this run
+from current main; full list in `TASK-P11-16-POOL.json`
+(`excluded_ids`)). The originally-filed 246 omitted P9-08's 8
+candidates (`7SaqoURs5MY`, `DeVZCOn6pN4`, `LRRJ0DDK88E`,
+`LYVpTHq00cA`, `PnXk2pLFhdY`, `eWIhn16RsHU`, `faueKHeDRgQ`,
+`n8PF7QYN-5c`); two of them (`LYVpTHq00cA`, `faueKHeDRgQ`) had
+been counted fresh — both removed this run, `NgX008qYtdw`
+(49,319 views, verified disjoint from the 254-set) promoted to
+rank 8 with its caption gate measured live this run. Pool
+disjointness: the 8 filed ids are disjoint from the 254-set and
+from each other; all 31 genuinely-fresh shorts-length ids are
+likewise disjoint from the 254-set. The S2 exclusion gap
 stands (S2 manifests absent, carried decision owed to Muse).
 
 ## Machine QA gates — caption-track MEASURED; BGM/watermark/loudness BLOCKED (re-probed)
@@ -182,7 +185,7 @@ cookie jar, one call per candidate (raw outputs at
 | `5xTlNPY3fRM` | none ("has no automatic captions") | 0 | 0 auto / 0 uploaded |
 | `8EsjNUIgZVE` | 158 languages listed | 0 | 158 auto / 0 uploaded |
 | `i1w09QKf9GU` | none | 0 | 0 auto / 0 uploaded |
-| `LYVpTHq00cA` | 158 languages listed | 0 | 158 auto / 0 uploaded |
+| `NgX008qYtdw` | none ("has no automatic captions") | 0 | 0 auto / 0 uploaded (measured live this run, rc 0; raw `/tmp/p1116fix_sub_NgX008qYtdw.txt` on VyralX-Server) |
 | `NpgxUj2drsc` | 158 languages listed | 0 | 158 auto / 0 uploaded |
 | `o41O_iaQk74` | none | 0 | 0 auto / 0 uploaded |
 
@@ -220,7 +223,7 @@ direction per VYR-056).
 
 ## States
 
-- Implemented YES (discovery + pool + evidence filed; work PR open) /
+- Implemented YES (discovery + corrected pool + evidence filed; work PR open; duplicate removed + NgX008qYtdw promoted per verdict 6106065280) /
   tested PARTIAL (live discovery 20/20 queries rc 0; caption-track
   gates measured live 8/8 filed candidates + control, all rc 0;
   BGM/watermark/loudness BLOCKED on a re-probed download path) /
