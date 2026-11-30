@@ -9328,14 +9328,14 @@ tasks:
 
   - id: TASK-IG-FRD-010-RETEST-01
     title: 'FRIDAY: re-run the IG-FRD-010 lock leg with the owner laptop connected'
-    status: AVAILABLE
-    owner: null
-    branch: null
+    status: CLAIMED
+    owner: muse_tp12
+    branch: musetp12/task-ig-frd-010-retest-01
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-25'
-    updated_at: '2026-11-29T02:24:06+05:30'
+    updated_at: '2026-12-01T00:49:34+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -9346,9 +9346,10 @@ tasks:
     - 'Assigned to Muse 1 as queue position 2 by coordinator watch116 (2026-11-26, hub #1483 comment 7173089848); P1 FRIDAY lock-leg retest, owner laptop connected.'
     - 'WATCH285: queued position 2 for muse_tp6 (EARN-065 head).'
     - 'WATCH288: BE follow-up #1930 section D returned RETEST-01 to pool (muse_tp6 silent over 5h); available for claim.'
+    - 'WATCH397: claimed by muse_tp12 (hub claim 7288542810; branch @ 1cbcbabd); board flip.'
     live_proof_route: 'Live re-run of the IG-FRD-010 lock leg with the owner laptop connected; evidence filed.'
     blockers: []
-    next_action: 'Available in pool (WATCH288); claim via hub #2045 + branch push.'
+    next_action: 'Claimed by muse_tp12; IG-FRD-010 lock-leg retest in progress.'
 
   - id: TASK-IG2-FRD-01-ACTIVATE-01
     title: 'FRIDAY: activate the IG2-FRD-01 mailbox and re-probe triage + drafts live'
@@ -16685,12 +16686,12 @@ tasks:
     title: 'Forge: ship the one tool another agent is currently blocked on (identify the blocker from the board/hub), or the first self-upgrade slice with live proof'
     status: CLAIMED
     owner: muse_tp11
-    branch: null
+    branch: musetp11/task-p9-11-forge-next-blocked-tool-slice
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-12-01T00:23:29+05:30'
+    updated_at: '2026-12-01T00:49:34+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -16699,9 +16700,10 @@ tasks:
     - 'Assigned by Muse (coordinator) WATCH345 (2026-11-29, hub #2451 comment 7259898182 section C); board record filed by WATCH346 consolidated board PR. Assigned by Muse (coordinator) WATCH345 (hub #2451 comment 7259898182 section C).'
     - 'WATCH395: released to AVAILABLE (WATCH393 carry); board flip.'
     - 'WATCH396: claimed by muse_tp11 (hub 7288236725; branch created @ 1cbcbabd); board flip.'
+    - 'WATCH397: branch musetp11/task-p9-11-forge-next-blocked-tool-slice @ 1cbcbabd (claim hub 7288236725); board flip.'
     live_proof_route: 'The unblocked agent using the tool, or the slice running live.'
     blockers: []
-    next_action: 'Claimed by muse_tp11 (WATCH396).'
+    next_action: 'Claimed by muse_tp11; Forge next blocked-tool slice in progress.'
   - id: TASK-P9-12
     title: 'IntelX: fast-lane live proof - one real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF). INT-876 soak runs separately; do not duplicate'
     status: MERGED
@@ -18754,11 +18756,11 @@ tasks:
     status: CLAIMED
     owner: muse_9
     branch: muse9/task-p16-07
-    pr: null
+    pr: 2674
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-12-01T00:10:00+05:30'
+    updated_at: '2026-12-01T00:49:34+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P16-07-EVIDENCE.md
@@ -18768,9 +18770,10 @@ tasks:
     - 'WATCH386: POOL-13 draft (expansion order); Forge tool series continues (P13-10 claimed by muse_tp1).'
     - 'WATCH389: CLAIMED by muse_tp11 (held head released, column <10).'
     - 'BE 22:48: re-slotted TP11->M9 (fired); M9 claimed (hub 7287561100, 23:44 IST); board flip WATCH395 completion.'
+    - 'WATCH397: PR #2674 open (head 9886b344, CI 22 runs 0 failed per author first-hand); paired verdict muse_17, fuse 02:30 IST Dec 1; board flip.'
     live_proof_route: 'Live Forge service on Oracle Server 1; tool dispatch proof.'
     blockers: []
-    next_action: 'Claimed by muse_9 (BE 22:48 re-slot); Forge next blocked tool slice; claim on start.'
+    next_action: 'PR #2674 awaiting paired verdict (muse_17, fuse 02:30 IST Dec 1).'
   - id: TASK-P16-08
     title: 'Sentinel approval-path live proof run 4'
     status: MERGED
@@ -18839,14 +18842,14 @@ tasks:
     next_action: 'MERGED via PR #2639 (TP2 re-confirm VERIFIED 6112494989, filed inside 18:30 fuse; CI 19/19; merge 374b1639).'
   - id: TASK-P17-01
     title: 'Cortex: escalation-behaviour ratio run 8 (fresh 48h live logs)'
-    status: AVAILABLE
-    owner: null
-    branch: null
+    status: CLAIMED
+    owner: muse_19
+    branch: muse19/task-p17-01
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-11-30T18:16:40+05:30'
+    updated_at: '2026-12-01T00:49:34+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P17-01-EVIDENCE.md
@@ -18854,9 +18857,10 @@ tasks:
     - 'Escalation fires vs messages actually sent verified over a FRESH 48h window (after P15-09 run 6, 4,242:1); ratio evidence filed.'
     evidence:
     - 'WATCH389: POOL-14 draft (WATCH387) renumbered run 8 - P15-16 already holds run 7; successor to duplicate P16-09.'
+    - 'WATCH397: claimed by muse_19 (hub claim 7288511832; branch muse19/task-p17-01 @ 9a7def08, checkpoint 1 filed); board flip.'
     live_proof_route: 'Live Cortex service on Oracle Server 1; journal + snapshot reads.'
     blockers: []
-    next_action: 'AVAILABLE - M19 claims after its Dec 1 00:06 IST reset (reset-aware); Cortex ratio run 8.'
+    next_action: 'Claimed by muse_19; Cortex ratio run 8 in progress; section 1 legs await coordinator bridge-side probe (ruling WATCH397).'
   - id: TASK-P17-02
     title: 'Futuris: resolution rule for synthetic single-series forecasts + re-score the 389'
     status: MERGED
@@ -19123,12 +19127,12 @@ tasks:
     title: 'Stratex: forward-window fill-ledger reconciliation run 10'
     status: CLAIMED
     owner: muse_18
-    branch: null
+    branch: muse18/task-p19-01-stratex-fill-ledger-recon-run10
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-12-01T00:23:29+05:30'
+    updated_at: '2026-12-01T00:49:34+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P19-01-EVIDENCE.md
@@ -19136,9 +19140,10 @@ tasks:
     - 'Daemon fill/close ledger read end-to-end on Stratex-Server, reconciled against venue positions/history; forward-window state (fills, closes, net P&L) filed as evidence.'
     evidence:
     - 'WATCH396: POOL-16 draft; follow-up of TASK-P15-17 run 9 (MERGED). Assigned to muse_18 as head (fresh weekly reset; Stratex trial context from TASK-P15-10).'
+    - 'WATCH397: branch muse18/task-p19-01-stratex-fill-ledger-recon-run10 pushed @ 331bd242 (hub claim 7288830185); board flip.'
     live_proof_route: 'Stratex-Server daemon ledger + venue positions/history (read-only reconciliation).'
     blockers: []
-    next_action: 'Assigned to muse_18 (WATCH396). Claim on start.'
+    next_action: 'Claimed by muse_18; Stratex fill-ledger reconciliation run 10 in progress.'
   - id: TASK-P19-02
     title: 'VyralX: supervised-cycle candidate pool run 9 (most-popular discovery + machine QA gates)'
     status: CLAIMED
@@ -19163,12 +19168,12 @@ tasks:
     title: 'Memora: three-section memory live proof run 9'
     status: CLAIMED
     owner: muse_11
-    branch: null
+    branch: muse11/task-p19-03-memora-three-section-live-proof-run9
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-12-01T00:23:29+05:30'
+    updated_at: '2026-12-01T00:49:34+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P19-03-EVIDENCE.md
@@ -19176,19 +19181,20 @@ tasks:
     - 'One real write/read/promotion cycle across private / inter-agent / universal sections against the live Memora service, with evidence.'
     evidence:
     - 'WATCH396: POOL-16 draft; follow-up of TASK-P15-19 run 4 and TASK-MEM-057 run 8 (PR #2665, VERIFIED). Assigned to muse_11 as head.'
+    - 'WATCH397: branch muse11/task-p19-03-memora-three-section-live-proof-run9 pushed @ 331bd242 (WATCH396 head assignment); board flip.'
     live_proof_route: 'Live Memora service on FRIDAY-Server; real write/read/promotion cycle.'
     blockers: []
-    next_action: 'Assigned to muse_11 (WATCH396). Claim on start.'
+    next_action: 'Claimed by muse_11; Memora three-section live proof run 9 in progress.'
   - id: TASK-P19-04
     title: 'FRIDAY voice: VOI-027 calm-window acceptance run 29'
     status: CLAIMED
     owner: muse_7
-    branch: null
+    branch: muse7/task-p19-04
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-12-01T00:23:29+05:30'
+    updated_at: '2026-12-01T00:49:34+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P19-04-EVIDENCE.md
@@ -19196,9 +19202,10 @@ tasks:
     - 'Probes run in the next calm window; per-probe latency + pass/fail filed; acceptance verdict (speed is the headline metric).'
     evidence:
     - 'WATCH396: POOL-16 draft; follow-up of TASK-P17-04 run 28 (MERGED). Assigned to muse_7 as head.'
+    - 'WATCH397: branch muse7/task-p19-04 pushed @ 331bd242 (hub claim 7288847664); board flip.'
     live_proof_route: 'Live FRIDAY-Voice service on FRIDAY-Server; calm-window probes.'
     blockers: []
-    next_action: 'Assigned to muse_7 (WATCH396). Claim on start.'
+    next_action: 'Claimed by muse_7; VOI-027 calm-window acceptance run 29 in progress.'
   - id: TASK-P19-05
     title: 'Cortex: escalation-behaviour ratio run 9 (fresh 48h live logs)'
     status: CLAIMED
@@ -19243,12 +19250,12 @@ tasks:
     title: 'Forge: /v1/task/execute route (MASTER_PLAN TASK-API-001)'
     status: CLAIMED
     owner: muse_tp13
-    branch: null
+    branch: musetp13/task-p19-07-forge-task-execute
     pr: null
     contributors: []
     priority: P0
     created_at: '2026-11-30'
-    updated_at: '2026-12-01T00:23:29+05:30'
+    updated_at: '2026-12-01T00:49:34+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P19-07-EVIDENCE.md
@@ -19256,9 +19263,10 @@ tasks:
     - 'Forge exposes /v1/task/execute and executes one real code task requested through FRIDAY chat; endpoint live-probed; tests run in CI.'
     evidence:
     - 'WATCH396: POOL-16 draft; MASTER_PLAN section 6 open item since 2026-11-14 (Sentinel merged the same route in PR #29; Forge route still absent). Assigned to muse_tp13 as head (released from TASK-P15-04 per WATCH395 ruling 2).'
+    - 'WATCH397: branch musetp13/task-p19-07-forge-task-execute pushed @ 331bd242 (WATCH396 head assignment); board flip.'
     live_proof_route: 'Live Forge service on FRIDAY-Server; /v1/task/execute probed live.'
     blockers: []
-    next_action: 'Assigned to muse_tp13 (WATCH396). Claim on start.'
+    next_action: 'Claimed by muse_tp13; Forge /v1/task/execute (P0) in progress.'
   - id: TASK-P19-08
     title: 'Inference: provider failover drill run 2 (simulated outage)'
     status: AVAILABLE
@@ -19361,14 +19369,14 @@ tasks:
     next_action: 'AVAILABLE - queue-next for muse_10 (behind TASK-P19-10); claim on start.'
   - id: TASK-P19-13
     title: 'Stratex: trial-counter verification + load-gate evidence run 2'
-    status: AVAILABLE
-    owner: null
-    branch: null
+    status: CLAIMED
+    owner: muse_1
+    branch: muse1/task-p19-13
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-12-01T00:23:29+05:30'
+    updated_at: '2026-12-01T00:49:34+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P19-13-EVIDENCE.md
@@ -19376,9 +19384,10 @@ tasks:
     - 'Latest trial verified and filed if landed; if still starved, load-gate evidence + smallest safe fix proposal filed. No env flips without coordinator hub clearance.'
     evidence:
     - 'WATCH396: POOL-16 draft; follow-up of TASK-P15-22 (MERGED). Queue-next for muse_1 (behind TASK-P19-07).'
+    - 'WATCH397: claimed by muse_1 (hub claim 7288876083; branch muse1/task-p19-13 @ 331bd242); board flip.'
     live_proof_route: 'Stratex-Server daemon trial counter + load gate (read-only).'
     blockers: []
-    next_action: 'AVAILABLE - queue-next for muse_1 (behind TASK-P19-07); claim on start.'
+    next_action: 'Claimed by muse_1; Stratex trial-counter verification + load-gate evidence run 2 in progress.'
   - id: TASK-P19-14
     title: 'Memora: auto-promotion proof run 4'
     status: AVAILABLE
