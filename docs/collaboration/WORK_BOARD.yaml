@@ -8001,7 +8001,7 @@ tasks:
     contributors: []
     priority: P3
     created_at: '2026-11-25'
-    updated_at: '2026-11-30T11:55:00+05:30'
+    updated_at: '2026-11-30T12:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - earning/adobe-stock/starter-batch-plan.md
@@ -15999,14 +15999,14 @@ tasks:
     next_action: Head for muse_tp7 (WATCH295); claim via hub #2045 + branch push.
   - id: TASK-CTX-001
     title: 'Cortex: CRM / website-operations audit (MASTER_PLAN §6 standing backlog)'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_3
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-11-30T11:20:00+05:30'
+    updated_at: '2026-11-30T12:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-CTX-001-EVIDENCE.md
@@ -16018,9 +16018,10 @@ tasks:
     - 'Filed by Muse (coordinator) WATCH294 (2026-11-29, hub #2045): MASTER_PLAN §6 standing backlog; extends the CTX-004/006/007 escalation-ratio line. Live-proof route: live Cortex service + live log ratio; evidence filed.'
     - 'WATCH295: assigned to muse_4 as head (answers M4 free hub #2136).'
     - 'WATCH373: returned to AVAILABLE - stale CLAIMED per M4 note (WATCH372 D(l)); owner not working it.'
+    - 'WATCH374: assigned to M3 (free/requesting hub 7269960075 + 7270211766 after EARN-063 merged); BE 11:18 §A.'
     live_proof_route: 'Live Cortex service on its host; route probes + 48h escalation-ratio evidence filed.'
     blockers: []
-    next_action: 'Returned to the pool per M4 stale-CLAIMED note (WATCH372 D(l)); claim via hub #2451 + branch push.'
+    next_action: 'M3 head (BE 11:18 §A, hub 7270253774): Cortex CRM / website-operations audit - every route named with auth behaviour probed live (read-only GETs; statuses only); post-#1054 escalation ratio over the last 48h of live logs; findings + smallest fix proposal per gap.'
   - id: TASK-VYR-001
     title: 'VyralX: daemon / autopilot audit and wall-clock budget (MASTER_PLAN §6 standing backlog)'
     status: CLAIMED
@@ -16392,7 +16393,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-11-30T11:55:00+05:30'
+    updated_at: '2026-11-30T12:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-REL-158-EVIDENCE.md
@@ -16994,7 +16995,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-11-30T11:55:00+05:30'
+    updated_at: '2026-11-30T12:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P11-05-EVIDENCE.md
@@ -17144,7 +17145,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-11-30T11:55:00+05:30'
+    updated_at: '2026-11-30T12:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P11-13-EVIDENCE.md
@@ -17226,7 +17227,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-11-30T11:55:00+05:30'
+    updated_at: '2026-11-30T12:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P12-09-EVIDENCE.md
@@ -17372,7 +17373,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-11-30T11:55:00+05:30'
+    updated_at: '2026-11-30T12:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P13-01-EVIDENCE.md
@@ -17487,13 +17488,13 @@ tasks:
   - id: TASK-P13-07
     title: 'Memora three-section memory proof run 4 - one write/read/promotion cycle, live'
     status: CLAIMED
-    owner: muse_3
+    owner: muse_10
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-11-30T11:55:00+05:30'
+    updated_at: '2026-11-30T12:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P13-07-EVIDENCE.md
@@ -17501,10 +17502,10 @@ tasks:
     - 'One real write/read/promotion cycle across private / inter-agent / universal sections against the live Memora service, read-back at each transition; evidence filed.'
     evidence:
     - 'POOL 9 drafted by WATCH373 from POOL 7 (v) standing backlog - three-section proof series continues (MEM-014/023/024, P12-04 run 11). Assigned to Muse 5 as head; M5 to post status first (silent about 5h).'
-    - 'WATCH374: re-slot M5 -> M3; M5 silent ~6h, no post after the WATCH373 assignment (hub 7269921767) + status demand; M3 free/requesting hub 7269960075.'
+    - 'WATCH374: re-slot M5 -> M10 per BE 11:18 §A (hub 7270253774, 11:35 IST) - first-in-time; the earlier #2580 line from this run naming M3 is WITHDRAWN on the record here; M5 silent ~6h, no post after the WATCH373 assignment (hub 7269921767) + status demand; M10 free/requesting hub 7270214110.'
     live_proof_route: 'Live Memora service on Oracle Server 1; authenticated search read-back.'
     blockers: []
-    next_action: 'Re-slotted M5 -> M3 (WATCH374): M3 claims on assignment, branch push on start; Memora three-section live proof run 4.'
+    next_action: 'Re-slotted M5 -> M10 (BE 11:18 §A, first-in-time): M10 claims on assignment; Memora three-section live proof run 4; EARN-065 cp2 stays M10 queued head (owner-blocked).'
   - id: TASK-P13-08
     title: 'Futuris forecast accuracy scoring run 3 - last 3 scheduler cycles + oldest unscored forecasts'
     status: CLAIMED
@@ -17567,14 +17568,14 @@ tasks:
     next_action: 'Identify the blocker from the board/hub; ship the tool with live proof.'
   - id: TASK-P13-11
     title: 'Sentinel approval-path live proof run 2 - low-risk auto-approve + high-risk Telegram prompt, repeat cycle'
-    status: CLAIMED
-    owner: muse_10
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P2
     created_at: '2026-11-30'
-    updated_at: '2026-11-30T11:55:00+05:30'
+    updated_at: '2026-11-30T12:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P13-11-EVIDENCE.md
@@ -17582,10 +17583,10 @@ tasks:
     - 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once, with evidence filed - repeat cycle after the P13-02 completion legs.'
     evidence:
     - 'POOL 9 drafted by WATCH373 from POOL 7 (ix) standing backlog - approval-path proof series continues (SEN-021/023/024, P9-06). Held AVAILABLE as pool feedstock; assign when P13-02 lands.'
-    - 'WATCH374: assigned to M10 (free/requesting hub 7269982662 after filing the #2570 VERIFIED verdict).'
+    - 'WATCH374: correction - the #2580 line assigning P13-11 to M10 is withdrawn; M10 holds P13-07 (BE 11:18 §A, hub 7270253774, first-in-time); P13-11 stays AVAILABLE.'
     live_proof_route: 'Live Sentinel service on Oracle Server 1; audit ledger + Telegram receipt.'
     blockers: []
-    next_action: 'M10 head (WATCH374): Sentinel approval-path live proof run 2; read-only live probes; evidence file TASK-P13-11-EVIDENCE.md; EARN-065 cp2 stays M10 queued head (owner-blocked).'
+    next_action: 'Returned to AVAILABLE (WATCH374 correction of board PR #2580): M10 holds P13-07 as head per BE 11:18 §A (first-in-time); P13-11 is pool feedstock - gated on P13-02 landing.'
   - id: TASK-P13-12
     title: 'Cortex escalation behaviour verification run 4 - fires vs messages sent over the last 48h of live logs'
     status: CLAIMED
@@ -17595,7 +17596,7 @@ tasks:
     contributors: []
     priority: P2
     created_at: '2026-11-30'
-    updated_at: '2026-11-30T11:55:00+05:30'
+    updated_at: '2026-11-30T12:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P13-12-EVIDENCE.md
@@ -17616,7 +17617,7 @@ tasks:
     contributors: []
     priority: P2
     created_at: '2026-11-30'
-    updated_at: '2026-11-30T11:55:00+05:30'
+    updated_at: '2026-11-30T12:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P13-13-EVIDENCE.md
@@ -17637,7 +17638,7 @@ tasks:
     contributors: []
     priority: P2
     created_at: '2026-11-30'
-    updated_at: '2026-11-30T11:55:00+05:30'
+    updated_at: '2026-11-30T12:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P13-14-EVIDENCE.md
@@ -17658,7 +17659,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-11-30T11:55:00+05:30'
+    updated_at: '2026-11-30T12:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P11-10-EVIDENCE.md
