@@ -1,24 +1,36 @@
-# EARN-OPS watch-snapshot schema (v1)
+# EARN-OPS watch-snapshot schema (v2 — TASK-P16-10)
 # One file per snapshot in watch-snapshots/. Fields:
 #   snapshot_id: YYYY-MM-DD-manual-NNN (manual read-back) or YYYY-MM-DD-HHMM (automated run)
 #   checked_at: IST timestamp of the check (approx is labelled approx)
 #   checked_by: worker chat
-#   method: manual | dashboard | api
+#   method: manual | dashboard | api | live-fetch
+#     manual = read-back combining scripted fetch + browser crawl (first live-store snapshot)
+#     live-fetch = watch.py run only (both stores verified by the script)
+#     dashboard = counts read from a seller dashboard (owner login)
+#     api = counts read from a storefront API
 #   storefronts: one entry per watched storefront
-#     name: whop | contra | shutterstock | ...
+#     name: whop | contra | shutterstock | payhip | gumroad | ...
 #     live: true only when an account + published listing/asset exists
 #     listings_live: count of published listings/assets (0 when not live)
+#     product_title: listing title as read first-hand (null when not verified)
+#     price_usd: listing price in USD (null when not verified)
+#     price_checked: true when the price was read from the live page this run
+#     checkout_marker: true when a checkout control was seen on the live page
+#     http_status: HTTP status of the scripted fetch (null when no fetch attempted)
+#     fetch_blocked: true when the store bot-guards scripted fetches (403 etc.)
 #     views / clicks / orders: counts for the snapshot window; null when the
-#       storefront has no dashboard/API to read (never invented)
+#       storefront has no dashboard/API to read (never invented; null, not 0,
+#       when the store is live but counts are dashboard-only)
 #     payout_flag: none | threshold_crossed | payout_due | unknown
 #     payout_note: threshold / schedule as verified at source
-#     source: the repo file, evidence doc, or dashboard/API the figure came from
+#     source: the repo file, evidence doc, dashboard/API, or listing URL the figure came from
 #     gate: owner-gate text when live is false (account creation, tax form, shoot...)
-#   totals: summed views/clicks/orders across live storefronts only
+#   totals: summed views/clicks/orders across live storefronts only (null when all null)
 #   notes: anything the next snapshot must re-check
-schema_version: 1
+schema_version: 2
 snapshot_id_format: "YYYY-MM-DD-manual-NNN | YYYY-MM-DD-HHMM"
 required_fields: [snapshot_id, checked_at, checked_by, method, storefronts]
 storefront_required: [name, live, listings_live, views, clicks, orders, payout_flag, source]
 payout_flag_values: [none, threshold_crossed, payout_due, unknown]
-method_values: [manual, dashboard, api]
+method_values: [manual, dashboard, api, live-fetch]
+live_storefronts_v2: [payhip, gumroad]
