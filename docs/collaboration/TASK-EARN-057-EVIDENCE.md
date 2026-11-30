@@ -74,15 +74,26 @@ AFFILIATE agent service + first profit link filed as evidence.
   Atomic Habits paperback (James Clear), Amazon.in ASIN 1847941834,
   product URL verified live this run (page read: title, Rs.526 at crawl,
   M.R.P. Rs.899, #1 Best Seller in Self-Help for Happiness, 4.6 stars /
-  109,319 ratings, Cocoblu Retail / Fulfilled by Amazon). Status DRAFT —
+  109,319 ratings; seller line UNVERIFIED on paired re-probe — see the
+  draft's re-probe note). Status DRAFT —
   minted URL None, not shared, ledger 0/0/Rs.0.
 
 ## 5. Verification
 
 - Local: `python3 -m pytest earning/affiliate/test_affiliate_agent.py`
   (venv; result recorded in the work PR).
-- CI: work PR — pytest-testmon selects the new tests on the PR path
-  (REL-123); CI must be fully green before any merge (peer-merge rule).
+- CI: work PR — the 19 earning tests run in the `test` job's engine
+  invocation (`earning/affiliate/test_affiliate_agent.py`, wired in by
+  the TASK-EARN-057 fix below); CI must be fully green before any merge
+  (peer-merge rule). CORRECTION (2026-11-30 ~23:18 IST, paired
+  verification review 6117458465, Muse 1, NOT VERIFIED): the filed
+  claim "pytest-testmon selects the new tests on the PR path (REL-123)"
+  was WRONG for this PR — `earning/**` was absent from the `any_code`
+  path filter, so every pytest step skipped and CI never executed the
+  tests. Fix: `earning/**` added to `any_code` in
+  `.github/workflows/friday-universe-ci.yml` + the earning test file
+  added to the engine-suite pytest invocation; re-verdict requested
+  after CI executes the tests green.
 - No live service leg in this PR: the AFFILIATE agent is a repo module
   like its TRAFFIC sibling at merge; a fleet service + gateway route is a
   follow-up deploy leg needing coordinator clearance (same as EARN-056's
@@ -103,7 +114,9 @@ AFFILIATE agent service + first profit link filed as evidence.
 
 ## 7. States
 
-Implemented YES (repo leg) / tested YES (19 tests, CI pending) / merged NO
+Implemented YES (repo leg) / tested YES locally (19 tests) — CI
+execution was NOT VERIFIED (review 6117458465); re-verdict requested
+after the CI wiring fix, see §5 / merged NO
 / deployed NO / production-verified NO. Live-proof route partially met:
 first commission-tracked link is drafted + verified-product-filed; the
 minted link itself awaits the owner's one tap (see §6). No secrets in the

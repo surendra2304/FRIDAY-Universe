@@ -29,8 +29,17 @@ Amazon.in product page for ASIN 1847941834, fetched and read this run:
   seller/day — the ledger records order value from the EarnKaro dashboard,
   never this crawl price.
 - #1 Best Seller in Self-Help for Happiness; 4.6 out of 5 stars
-  (109,319 global ratings); sold by Cocoblu Retail, ships from Amazon
-  Fulfillment.
+  (109,319 global ratings). Seller at crawl was recorded as Cocoblu
+  Retail, ships from Amazon Fulfillment — UNVERIFIED on re-probe
+  (paired verification 2026-11-30, review 6117458465): the live re-read
+  was blocked (403/503 + captcha gate) and cached snippets did not
+  corroborate the seller. Do not cite the seller until a live read
+  confirms it.
+- Re-probe 2026-11-30 22:53–23:14 IST (paired verification): live
+  re-read blocked (403 via text fetch, then 503 + captcha gate in the
+  live browser); title, author, paperback date, price, rating and
+  Best-Seller rank corroborated from cached search results for the same
+  ASIN; seller line NOT corroborated (see above).
 - Amazon is an EarnKaro partner store (EarnKaro guide: convert a product
   link from a partner store such as Flipkart, Myntra, Amazon into a
   Profit Link).
