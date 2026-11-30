@@ -183,6 +183,8 @@ def test_obs019_confined_to_server2_job() -> None:
 def test_baseline_before_restart_loop_filter_after_second_chance() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     s2 = text[text.index(S2_JOB):]
+    if "deploy-stratex:" in s2:
+        s2 = s2[:s2.index("deploy-stratex:")]
     restart_at = s2.index('for AGENT in "${SERVER2_AGENTS[@]}"; do')
     assert s2.index(BASELINE_BEGIN) < restart_at, (
         "baseline must run before any restart"
@@ -221,7 +223,7 @@ def test_s2_job_script_is_valid_bash() -> None:
             )
             continue
         i += 1
-    assert len(scripts) == 2, f"expected 2 deploy scripts, found {len(scripts)}"
+    assert len(scripts) == 3, f"expected 3 deploy scripts, found {len(scripts)}"
     s2_script = scripts[1]
     assert BASELINE_BEGIN in s2_script and FILTER_BEGIN in s2_script
     neutralised = re.sub(r"\$\{\{[^}]*\}\}", "0" * 40, s2_script)

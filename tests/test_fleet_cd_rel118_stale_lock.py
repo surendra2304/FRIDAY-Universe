@@ -151,10 +151,10 @@ def _fake_git_process(cwd: Path) -> subprocess.Popen:
 # -- structural pins -------------------------------------------------------
 
 
-def test_two_identical_stale_lock_recovery_blocks() -> None:
+def test_three_identical_stale_lock_recovery_blocks() -> None:
     blocks = _blocks()
-    assert len(blocks) == 2, "expected one recovery block per deploy job"
-    assert blocks[0] == blocks[1], "the two jobs' blocks must stay identical"
+    assert len(blocks) == 3, "expected one recovery block per deploy job"
+    assert blocks[0] == blocks[1] == blocks[2], "the three jobs' blocks must stay identical"
 
 
 def test_recovery_sits_between_branch_guard_and_dirty_guard() -> None:
@@ -162,8 +162,8 @@ def test_recovery_sits_between_branch_guard_and_dirty_guard() -> None:
     branch_at = [i for i in range(len(text)) if text.startswith(BRANCH_BEGIN, i)]
     lock_at = [i for i in range(len(text)) if text.startswith(BEGIN, i)]
     dirty_at = [i for i in range(len(text)) if text.startswith(DIRTY_BEGIN, i)]
-    assert len(branch_at) == 2 and len(lock_at) == 2 and len(dirty_at) == 2
-    assert branch_at[0] < lock_at[0] < dirty_at[0] < branch_at[1] < lock_at[1] < dirty_at[1], (
+    assert len(branch_at) == 3 and len(lock_at) == 3 and len(dirty_at) == 3
+    assert branch_at[0] < lock_at[0] < dirty_at[0] < branch_at[1] < lock_at[1] < dirty_at[1] < branch_at[2] < lock_at[2] < dirty_at[2], (
         "each job must run branch guard, then stale-lock recovery, then dirty-tree guard"
     )
 
