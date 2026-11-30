@@ -8,7 +8,7 @@ from friday.integrations.nexus_client import NexusCommandClient
 from friday.operators.nexus_supervisor import NexusSupervisorOperator
 from friday.skills.nexus_manager import NexusManagerSkill
 from friday.skills.registry import skill_registry
-from tests.mock_nexus_api import MockNexusServer
+from FRIDAY.tests.mock_nexus_api import MockNexusServer
 
 
 @pytest.fixture

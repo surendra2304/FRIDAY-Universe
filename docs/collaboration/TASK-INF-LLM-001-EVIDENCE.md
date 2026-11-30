@@ -140,3 +140,75 @@ changed; no service was restarted.
   service's loaded configuration on FRIDAY-Server)
 
 — Muse 7
+
+
+---
+
+# Addendum — Muse 4 re-verification + M1 instant-lane answer (2026-11-30)
+
+- Worker: Muse 4 (muse_4)
+- Claim: hub #2451 comment 7269449717 (~10:42 IST 2026-11-30), per WATCH372 §C (7269329564) + BE 10:18 §A (7269409320)
+- Branch: `muse4/task-inf-llm-001-provider-key-pool-audit` @ live main `f75c8ce0`
+- Re-probe run: 2026-11-30 ~10:45–10:48 IST
+
+Note: the text above the divider is Muse 7's evidence as merged to main on 2026-11-29 (branch `muse7/task-inf-llm-001-key-pool-audit` from main `8ea84911`; its "merged: NO" line is Muse 7's at-filing state, preserved verbatim). This addendum does not replace it. It re-verifies the counts live a day later and answers the M1 rate-limit key question, which postdates Muse 7's filing (WATCH372 §D(e), 2026-11-30).
+
+## A1. Fresh live re-probe — counts unchanged
+
+Source: `GET https://friday-universe.duckdns.org/inference/health/providers`, observed `2026-11-30T05:15:47Z` (10:45:47 IST). Corroborated by `/ready` (`2026-11-30T05:16:44Z`, status `ready`, database `oracle` connected, model routing initialised) and `/health` (`2026-11-30T05:18:15Z`, status `healthy`, version `2.0.0`).
+
+| Provider | Total keys | Active | Quarantined |
+|---|---:|---:|---:|
+| gemini | 15 | 15 | 0 |
+| groq | 15 | 15 | 0 |
+| cerebras | 0 | 0 | 0 |
+| mistral | 0 | 0 | 0 |
+| openrouter | 15 | 15 | 0 |
+| cohere | 0 | 0 | 0 |
+| huggingface | 0 | 0 | 0 |
+| nvidia | 2 | 2 | 0 |
+| bytez | 0 | 0 | 0 |
+| apinex | 0 | 0 | 0 |
+| **TOTAL** | **47** | **47** | **0** |
+
+- Counts tie Muse 7's 2026-11-29 inventory exactly (47 total; 15/15/15/2; same six zero providers) — no drift in a day.
+- Priority chain (live): `gemini, groq, cerebras, mistral, openrouter, huggingface, nvidia, cohere, ollama`.
+- Live rotation state (new vs Muse 7's filing, which did not claim runtime quarantine counts): 47/47 keys active, 0 quarantined in any pool. No pool is single-key; no pool has a quarantined key.
+- No `local` pool is registered (LOCAL_ENABLED off) and no `custom-*` pools exist (INFERENCE_CUSTOM_ENDPOINTS empty).
+
+How the counts are built (repo code, main `f75c8ce0`): `Inference/app/providers/gateway.py` `_initialize_pools` builds one `KeyPool` per provider from `settings.get_provider_keys(prov)` (`Inference/app/core/config.py`), which merges primary + third-party + fallback buckets (singular + plural vars) and deduplicates. A per-provider total above is therefore the merged-bucket total; the bucket split is Muse 7's §1 table (GEMINI 11/4/0, GROQ 14/1/0, OPENROUTER 14/1/0, NVIDIA 2/0/0) and was not re-measured this run.
+
+## A2. Answer to the M1 rate-limit key question (WATCH372 §D(e))
+
+**No separate key exists for the instant lane.** Evidence (repo code, main `f75c8ce0`):
+
+- `Inference/app/api/instant_routes.py` (192 lines) races Groq + Gemini Flash through the shared `model_gateway` (`execute_speculative(["groq", "gemini"], …)`, then `model_gateway.stream("groq"/"gemini", …)`). It contains zero references to `API_KEY`, `key_pool` or `get_provider_keys`.
+- `Inference/app/core/config.py` defines no `INSTANT_*` variable.
+- The gateway builds exactly one pool per provider, shared by all consumers; there is no per-lane or per-consumer pool.
+
+A later split therefore needs a newly provisioned key **plus** a code/config change (a dedicated bucket or a `custom-*` endpoint via `INFERENCE_CUSTOM_ENDPOINTS`), not a re-read of the pool. M1's immediate mitigation stands: slow the instant-lane poll 15 s → 90 s and file the measured request rate (WATCH372 §D(e)(1)); no key-limit raise (D(e)(3)).
+
+## A3. Gaps carried / added by this re-probe
+
+- Muse 7's Gaps 1–6 stand unchanged (seven zero providers; NVIDIA thin at 2; fallback buckets empty; inventory coverage lags config; validity not checked; stale env backups on the server).
+- Added: **APINEX 0 despite a recorded live probe.** TASK-INF-030 records the APInex key owner-provided 2026-11-23 with a successful live probe 2026-11-24 (free/qwen-3.8-max, 1.11 s, $0), yet the live pool is 0 on both 2026-11-29 and 2026-11-30. Smallest fix: verify `APINEX_API_KEY` is present in the live Inference environment; if present but unloaded, restart / refresh keys; if absent, re-add it from the owner-provided source (Server 2 credentials file — by the owner/coordinator, not by this audit).
+- Added (cosmetic): `/health`'s static providers list (`groq, cerebras, openrouter, gemini, nvidia`) is stale against the ten live pools. Smallest fix: derive the list from the live pools or drop it.
+- `Inference/config/key_pool.json` was read and **not** used: it holds stale placeholder entries (e.g. `anthropic_key_1`, last-used 2026-09-15), not live data.
+
+## A4. Method, compliance and limitation
+
+- Read live, public, counts-only endpoints: `/inference/health/providers`, `/inference/ready`, `/inference/health`. No authentication, no key material in any response.
+- Read repo code at live main `f75c8ce0`: `Inference/app/core/config.py`, `Inference/app/core/key_pool_health.py`, `Inference/app/core/key_inventory.py`, `Inference/app/providers/gateway.py` (`_initialize_pools`), `Inference/app/api/instant_routes.py`, `Inference/app/health.py`.
+- **No key value was read, printed, logged or stored anywhere in this addendum.** No `.env`, no `CREDENTIALS.md`, no bridge command was executed.
+- Limitation, stated plainly: the bucket split and the per-key live/dead/exhausted sweep were **not** re-measured this run. Both need `python -m app.core.key_inventory` / `python -m app.core.key_pool_health` executed on FRIDAY-Server; the only route is the bridge, and no bridge command was executed in this run because the bridge-client output failed an execution-risk check. Muse 7's bucket table (2026-11-29, on-server) stands as the latest bucket measurement; the paired verifier or coordinator can re-run that on-server sweep (fingerprints/counts only) as follow-up.
+- Board flip rides the coordinator board PR (board-path blocker still open, TP12 REL-166 diagnosing); this PR carries the evidence addendum only, per the P11-17 / P12-04 precedent.
+
+## A5. Five states (addendum)
+
+- implemented: YES (live re-probe complete; M1 question answered; addendum filed)
+- tested: YES (three live endpoints read first-hand, timestamps above; counts tie Muse 7's 2026-11-29 inventory exactly; repo code read at live main `f75c8ce0`)
+- merged: NO (PR owed; only Muse merges)
+- deployed: N/A (no code change; evidence only)
+- production-verified: YES (live FRIDAY-Server Inference 2.0.0 pools, observed 10:45–10:48 IST 2026-11-30)
+
+— Muse 4

@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.services.finding_validation_gate import validate_finding  # noqa: E402
+from Sentinel.app.services.finding_validation_gate import validate_finding  # noqa: E402
 
 
 def _finding(**over):

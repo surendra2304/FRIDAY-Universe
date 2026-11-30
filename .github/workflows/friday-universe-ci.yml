@@ -644,6 +644,10 @@ jobs:
           # TASK-VYR-059: tests/unit/test_ig2_cor_agent_budgets.py rides in
           # this invocation so the REL-068 guard sees it collected (CTX-008
           # shipped it uncollected; it blocked this PR's contracts check).
+          # TASK-P11-14: tests/unit/test_risk_assessment_report.py rides in
+          # this invocation — the new regression tests for the /risk/report 500
+          # fix; without this the tier-1 job never collects them (on PR #2547
+          # testmon deselected all 198 collected tests and 0 ran).
           # Proven locally in the same venv: 14 passed.
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
@@ -655,6 +659,7 @@ jobs:
             tests/unit/test_e2e_tier1.py tests/e2e/test_e2e_tier1.py \
             tests/unit/test_ig2_cor_agent_budgets.py \
             tests/unit/test_conversational_agents_earn027.py \
+            tests/unit/test_risk_assessment_report.py \
             --deselect tests/unit/test_e2e_tier1.py::test_f16_readme_contains_env_vars_table \
             --deselect tests/unit/test_e2e_tier1.py::test_f16_env_example_contains_all_core_settings \
             --deselect tests/e2e/test_e2e_tier1.py::test_f16_readme_contains_env_vars_table \
@@ -786,8 +791,20 @@ jobs:
       # is collected here for the same reason (PR test must run in PR CI).
       # TASK-P10-01: tests/test_p10_01_health_503_wiring.py is collected
       # here for the same reason (PR test must run in PR CI).
+      # TASK-REL-161: tests/test_real_deep_layer1.py and
+      # tests/test_real_deep_layer2.py are collected here for the same
+      # reason (this PR ships them; the REL-068 collection guard failed
+      # PR #2506 while they were uncollected). Their `Stratex.app.*`
+      # imports resolve via the PYTHONPATH below.
       - name: Run Stratex tier-1 tests
         working-directory: Stratex
+        env:
+          # TASK-REL-161: the re-qualified test files import
+          # `Stratex.app.*`, so the repo root must be on PYTHONPATH;
+          # without it collection fails with
+          # ModuleNotFoundError: No module named 'Stratex'
+          # (same shape as the test-forge PYTHONPATH precedent).
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           python3 -m venv .venv-stratex-ci
           .venv-stratex-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
@@ -802,6 +819,8 @@ jobs:
             -- .venv-stratex-ci/bin/python -m pytest -q $TESTMON \
             tests/test_tier1_resilience_and_contracts.py \
             tests/test_str078_lumibot_backtest.py \
+            tests/test_real_deep_layer1.py \
+            tests/test_real_deep_layer2.py \
             rigorous_backtest/ig/tests/test_mispricing_scan.py \
             rigorous_backtest/ig/tests/test_levels.py \
             rigorous_backtest/ig/tests/test_research_desk.py \
@@ -1028,6 +1047,13 @@ jobs:
       # passed, 0 failed, 0 deselects - see the evidence doc.
       - name: Run Inference tier-1 tests
         working-directory: Inference
+        env:
+          # TASK-REL-161: the re-qualified files import
+          # `Inference.app.*`, so the repo root must be on PYTHONPATH;
+          # without it collection fails with
+          # ModuleNotFoundError: No module named 'Inference'
+          # (same shape as the test-forge PYTHONPATH precedent).
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           python3 -m venv .venv-inference-ci
           .venv-inference-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
@@ -1043,6 +1069,15 @@ jobs:
           # collected here for the same reason (INF-048 G5: the file was
           # collected by no PR-triggered workflow, so the routing-deadline
           # defaults-pinning test added there would have run nowhere).
+          # TASK-REL-161: app/services/test_generation.py is collected
+          # here as the regression pin for the contracts fix: the file's
+          # import style broke the contracts step (qualified
+          # Inference.app.* imports broke the REL-026 stub identity, 14
+          # failures) and it now stays on bare app.* imports (evidence
+          # §13). It is a source module named test_generation.py, so
+          # pytest collects it as a test module (0 tests); its bare
+          # app.* imports resolve to Inference's own tree because the
+          # agent dir precedes the repo root on sys.path.
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-inference" \
@@ -1050,7 +1085,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-inference" \
             -- .venv-inference-ci/bin/python -m pytest -q $TESTMON \
-            tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py
+            tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py app/services/test_generation.py
 
       # TASK-REL-088: Sentinel tier-1 set (health-contract + durability +
       # foundation core files; no tier-1-named suite exists). Own venv
@@ -1148,6 +1183,11 @@ jobs:
       # Sentinel working directory would load the root conftest.
       - name: Run Sentinel tier-1 tests
         working-directory: Sentinel
+        env:
+          # TASK-REL-161 follow-up: the re-qualified test files import
+          # `Sentinel.app.services.*`, so the repo root must be on
+          # PYTHONPATH (same shape as the test-inference precedent).
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           python3 -m venv .venv-sentinel-ci
           .venv-sentinel-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
@@ -1280,8 +1320,19 @@ jobs:
       # TASK-INT-052: tests/test_int052_image_ela.py added — the
       # FotoForensics ELA image check (intelx/osint/image_ela.py).
       # CI is the test leg for this file (WATCH264 ruling).
+      # TASK-REL-161: tests/test_search_provenance.py is collected here
+      # for the same reason (this PR ships it; the REL-068 collection
+      # guard failed PR #2506 while it was uncollected). Its
+      # `IntelX.app.*` import resolves via the PYTHONPATH below.
       - name: Run IntelX tier-1 tests
         working-directory: IntelX
+        env:
+          # TASK-REL-161: the re-qualified test file imports
+          # `IntelX.app.*`, so the repo root must be on PYTHONPATH;
+          # without it collection fails with
+          # ModuleNotFoundError: No module named 'IntelX'
+          # (same shape as the test-forge PYTHONPATH precedent).
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           python3 -m venv .venv-intelx-ci
           .venv-intelx-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio aiosqlite pytest-testmon
@@ -1294,7 +1345,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-intelx" \
             -- .venv-intelx-ci/bin/python -m pytest -q $TESTMON \
-            tests/test_intelx_health_contract.py tests/test_health.py tests/test_healthz_liveness.py tests/test_ig_intelx_wiring_feeds.py tests/test_db002_watch_seen.py tests/test_db002_watch_envelopes.py tests/test_db002_migration.py tests/test_int051_intelx_repos_wave3.py tests/test_ig_intelx_telegram_topic_search.py tests/test_ig_intelx_tor_metrics.py tests/test_int056_synthesis_failure.py tests/test_standing_watches.py tests/test_int052_image_ela.py
+            tests/test_intelx_health_contract.py tests/test_health.py tests/test_healthz_liveness.py tests/test_ig_intelx_wiring_feeds.py tests/test_db002_watch_seen.py tests/test_db002_watch_envelopes.py tests/test_db002_migration.py tests/test_int051_intelx_repos_wave3.py tests/test_ig_intelx_telegram_topic_search.py tests/test_ig_intelx_tor_metrics.py tests/test_int056_synthesis_failure.py tests/test_standing_watches.py tests/test_int052_image_ela.py tests/test_search_provenance.py
 
       # TASK-REL-088: Futuris tier-1 set (health-contract core files; no
       # tier-1-named suite exists). Own venv from Futuris/requirements.txt
@@ -1522,7 +1573,8 @@ jobs:
             tests/test_vyr058_reddit_discovery.py tests/test_ig2_vyr10_creative_audit.py \
             tests/test_ig3_vyr01_named_lists.py \
             tests/test_vyr082_layered_marketing.py tests/test_vyr072_fix01_doubled_caption.py \
-            tests/test_vyr032_doubled_caption.py tests/test_viral_framing.py  # TASK-VYR-072-FIX-01: collected here for the same reason (REL-068 guard)
+            tests/test_vyr032_doubled_caption.py tests/test_viral_framing.py \
+            tests/test_qa_gate_runner.py  # TASK-P11-13: collected here for the same reason (REL-068 guard)
 
       - name: Report job duration
         if: always()

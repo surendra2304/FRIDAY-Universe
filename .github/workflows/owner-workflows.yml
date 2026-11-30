@@ -214,6 +214,7 @@ jobs:
             tests/test_live_research_task_contract.py \
             tests/test_safe_fleet_deploy.py \
             tests/test_fleet_cd_rel098_recovery_guard.py \
+            tests/test_fleet_cd_p11_04_stratex_target.py \
             tests/test_rel068_collection_canary.py \
             tests/test_rel068_canary_base_proof.py \
             tests/test_rel109_canary_run3.py \
@@ -306,7 +307,8 @@ jobs:
             Forge/tests/test_frg011_verdict_consistency.py \
             Forge/tests/test_frg009_provider_wiring.py \
             Forge/tests/test_frg035_test_dependency_provisioning.py \
-            Forge/tests/test_frg040_checker_deadlines.py
+            Forge/tests/test_frg040_checker_deadlines.py \
+            Forge/tests/unit/test_orchestrator_task_lesson.py
       - name: Direct memory evidence outranks graph-only context
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.memora == 'true'
         env:
@@ -405,6 +407,7 @@ jobs:
             Stratex/tests/test_str047_scope_admission.py \
             Stratex/tests/test_exp004_daemon_wiring.py \
             Stratex/tests/test_str_exp_006_starvation_breaker.py \
+            Stratex/tests/test_str_exp_007_probe_poll.py \
             Stratex/tests/test_pep001_pepperstone_ctrader_adapter.py \
             Stratex/tests/test_fwd026_adoption_opened_at.py \
             Stratex/tests/test_fwd020_supertrend_bare_lane.py \

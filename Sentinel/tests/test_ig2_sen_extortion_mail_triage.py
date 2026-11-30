@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.services.extortion_mail_triage import triage_email  # noqa: E402
+from Sentinel.app.services.extortion_mail_triage import triage_email  # noqa: E402
 
 
 def test_classic_sextortion_scam():
@@ -279,7 +279,7 @@ def test_codeword_is_never_stored():
     # attribute, no result key holds a codeword value.
     import inspect
 
-    from app.services import extortion_mail_triage as mod
+    from Sentinel.app.services import extortion_mail_triage as mod
 
     params = inspect.signature(mod.triage_email).parameters
     assert "codeword" not in params and "phrase" not in params

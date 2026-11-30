@@ -52,6 +52,182 @@ EXCLUDED = {
         "pipeline against the configured database engine and needs "
         "FUTURIS_API_KEY — cannot run in PR CI."
     ),
+    # TASK-REL-161 follow-up checkpoint 3 (Muse 15, 2026-11-30): the files
+    # below are collected ONLY by the whole-repo S2 collection run. No
+    # PR-triggered workflow names them — the per-agent tier-1 lists
+    # (TASK-REL-088/REL-125) are curated subsets with their own venv
+    # proofs, and adding these files to a tier-1 list needs that proof
+    # first. Their collection home is the whole-repo S2 run; the
+    # re-qualification in this PR (agent-qualified imports) is what lets
+    # them collect there. A file can move out of EXCLUDED when a
+    # tier-1 (or other PR-triggered) invocation proves it green.
+    # --- conftest-route packaging / qualification (checkpoint 3) ---
+    "Cortex/tests/unit/test_worker_dlq_and_pel.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "FRIDAY/scripts/test_memora_integration.py": (
+        "Needs the live Memora service (friday.memory.memora_client); "
+        "cannot run in PR CI. Collection home is the whole-repo S2 run."
+    ),
+    "FRIDAY/tests/test_ab_test_monitoring.py": (
+        "FRIDAY suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "FRIDAY/tests/test_advisory_commands.py": (
+        "FRIDAY suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "FRIDAY/tests/test_advisory_watchdog.py": (
+        "FRIDAY suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "FRIDAY/tests/test_forge_integration.py": (
+        "FRIDAY suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "FRIDAY/tests/test_forge_manager.py": (
+        "FRIDAY suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "FRIDAY/tests/test_full_integration.py": (
+        "FRIDAY integration suite: needs the live FRIDAY runtime; "
+        "cannot run in PR CI. Collection home is the whole-repo S2 run."
+    ),
+    "FRIDAY/tests/test_live_operations.py": (
+        "FRIDAY integration suite: needs live operations services; "
+        "cannot run in PR CI. Collection home is the whole-repo S2 run."
+    ),
+    "FRIDAY/tests/test_nexus_integration.py": (
+        "FRIDAY suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "FRIDAY/tests/test_nexus_manager_and_supervision.py": (
+        "FRIDAY suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "FRIDAY/tests/test_owner_identity_is_positive.py": (
+        "FRIDAY suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "FRIDAY/tests/test_precedence.py": (
+        "FRIDAY suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "FRIDAY/tests/test_production_integration.py": (
+        "FRIDAY integration suite: needs the live FRIDAY runtime; "
+        "cannot run in PR CI. Collection home is the whole-repo S2 run."
+    ),
+    "FRIDAY/tests/test_quota_isolation.py": (
+        "FRIDAY suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "FRIDAY/tests/test_real_usage_battery.py": (
+        "FRIDAY suite: needs live hardware/usage services; "
+        "cannot run in PR CI. Collection home is the whole-repo S2 run."
+    ),
+    "FRIDAY/tests/test_testnet_advisory.py": (
+        "FRIDAY suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Inference/tests/test_api_authentication.py": (
+        "Inference suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Inference/tests/test_degradation_and_resource_bounds.py": (
+        "Inference suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Memora/tests/test_vyralx_identity_bootstrap.py": (
+        "Memora suite: needs VyralX identity bootstrap (live service "
+        "wiring); cannot run in PR CI. Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Sentinel/tests/test_ig2_sen_compromised_host_triage.py": (
+        "Sentinel suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Sentinel/tests/test_ig2_sen_ela.py": (
+        "Sentinel suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Sentinel/tests/test_sen001_honesty.py": (
+        "Sentinel suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Sentinel/tests/test_sen020_finding_validation_gate.py": (
+        "Sentinel suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    # --- strategy route (checkpoint 3): post-cleanup narrows ---
+    "Stratex/tests/test_forensic_reaudit_remediation.py": (
+        "Stratex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Stratex/tests/test_multi_strategy_multi_timeframe.py": (
+        "Stratex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Stratex/tests/test_paper_unvalidated_experiment.py": (
+        "Stratex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Stratex/tests/test_strategies.py": (
+        "Stratex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Stratex/tests/test_strategy_and_ml_pipeline_audit.py": (
+        "Stratex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Stratex/tests/test_strategy_profitability_and_trailing.py": (
+        "Stratex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    # --- checkpoint 2 carries (uncovered since checkpoint 2) ---
+    "Stratex/tests/test_ab_infrastructure.py": (
+        "Stratex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Stratex/tests/test_reconciliation_worker.py": (
+        "Stratex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Stratex/tests/test_render_deployment_and_supervisor.py": (
+        "Stratex suite: needs the live Stratex runtime (dashboard / "
+        "execution); cannot run in PR CI. Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "VyralX/tests/test_oci_image_reproducibility.py": (
+        "Needs OCI image artifacts; cannot run in PR CI. Collection "
+        "home is the whole-repo S2 run."
+    ),
 }
 
 REF_RE = re.compile(r"[A-Za-z0-9_./\-\*?\[\]]*test_[A-Za-z0-9_./\-\*?\[\]]*\.py")

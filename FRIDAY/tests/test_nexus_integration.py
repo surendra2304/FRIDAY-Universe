@@ -8,7 +8,7 @@ from friday.operators.nexus_vigilance_operator import NexusVigilanceOperator
 from friday.skills.nexus_operator import NexusOperatorSkill
 from friday.skills.registry import skill_registry
 from friday.ui.ecosystem_panel import EcosystemDashboardPanel
-from tests.mock_nexus_api import MockNexusServer
+from FRIDAY.tests.mock_nexus_api import MockNexusServer
 
 
 @pytest.fixture

@@ -26,7 +26,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.services import mpt_lane as ml
-from scripts import run_viral_autopilot as autopilot
+from VyralX.scripts import run_viral_autopilot as autopilot
 
 
 def _settings(tmp_path: Path, **overrides) -> SimpleNamespace:

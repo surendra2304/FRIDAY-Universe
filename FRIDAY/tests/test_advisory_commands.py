@@ -4,7 +4,7 @@ import pytest
 
 from friday.skills.advisory_supervisor import AdvisorySupervisorSkill
 from friday.skills.trading_bot_operator import TradingBotOperator
-from tests.mock_trading_bot import MockTradingBotServer
+from FRIDAY.tests.mock_trading_bot import MockTradingBotServer
 
 
 @pytest.fixture(scope="module")

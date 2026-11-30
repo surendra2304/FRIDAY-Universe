@@ -14,7 +14,7 @@ from friday.skills.trading_precedence import (
     tag_trading_command,
     validate_precedence_invariants,
 )
-from tests.mock_trading_bot import MockTradingBotServer
+from FRIDAY.tests.mock_trading_bot import MockTradingBotServer
 
 
 @pytest.fixture(scope="module")

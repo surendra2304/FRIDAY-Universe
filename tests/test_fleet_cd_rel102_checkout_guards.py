@@ -33,7 +33,7 @@ server states, so what is tested is what deploys:
     fails with the collaborator message, branch guard passes;
 (c) a clean main checkout -> both guards pass (deploy proceeds).
 
-Plus structural pins: exactly two dirty-tree guard blocks (one per deploy
+Plus structural pins: exactly three dirty-tree guard blocks (one per deploy
 job), byte-identical, each positioned after its job's branch guard and
 before its ff-only merge.
 """
@@ -129,10 +129,10 @@ def _run(block: str, repo: Path) -> subprocess.CompletedProcess:
 # -- structural pins -------------------------------------------------------
 
 
-def test_two_identical_dirty_tree_guard_blocks() -> None:
+def test_three_identical_dirty_tree_guard_blocks() -> None:
     blocks = _dirty_blocks()
-    assert len(blocks) == 2, "expected one dirty-tree guard block per deploy job"
-    assert blocks[0] == blocks[1], "the two jobs' guard blocks must stay identical"
+    assert len(blocks) == 3, "expected one dirty-tree guard block per deploy job"
+    assert blocks[0] == blocks[1] == blocks[2], "the three jobs' guard blocks must stay identical"
 
 
 def test_dirty_guard_sits_between_branch_guard_and_ff_merge() -> None:
@@ -140,8 +140,8 @@ def test_dirty_guard_sits_between_branch_guard_and_ff_merge() -> None:
     branch_at = [i for i in range(len(text)) if text.startswith(BRANCH_BEGIN, i)]
     dirty_at = [i for i in range(len(text)) if text.startswith(DIRTY_BEGIN, i)]
     ff_at = [i for i in range(len(text)) if text.startswith("merge --ff-only", i)]
-    assert len(branch_at) == 2 and len(dirty_at) == 2 and len(ff_at) == 2
-    assert branch_at[0] < dirty_at[0] < ff_at[0] < branch_at[1] < dirty_at[1] < ff_at[1], (
+    assert len(branch_at) == 3 and len(dirty_at) == 3 and len(ff_at) == 3
+    assert branch_at[0] < dirty_at[0] < ff_at[0] < branch_at[1] < dirty_at[1] < ff_at[1] < branch_at[2] < dirty_at[2] < ff_at[2], (
         "each job must run branch guard, then dirty-tree guard, then ff-only merge"
     )
 

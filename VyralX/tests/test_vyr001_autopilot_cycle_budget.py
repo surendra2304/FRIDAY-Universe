@@ -30,7 +30,7 @@ from sqlalchemy.orm import sessionmaker
 from app.config import Settings
 from app.database import Base
 from app.services.viral_discovery import Candidate
-from scripts import run_viral_autopilot as autopilot
+from VyralX.scripts import run_viral_autopilot as autopilot
 
 
 @pytest.fixture()

@@ -224,3 +224,62 @@ the code that ran. Server 1 checkout HEAD `1b91aa29` (unchanged before/after).
 - **No other approval traffic:** the pending list contained only
   `appr_79561c380d9d` at leg-2 check time and was empty after expiry;
   earlier pending history was not audited.
+
+## ADDENDUM — LEG 2 re-fire (daytime, exactly once) — 2026-11-30
+
+Per WATCH351 §C (hub #2451 comment 7261837987): leg 2 re-fired ONCE in
+the 09:00–18:00 IST daytime window. Fired 2026-11-30 ~09:46 IST from
+Server 1 itself via bridge `run_shell` server 1, same method as the
+original leg 2 above (throwaway script; `SENTINEL_API_KEY` read from
+`/opt/friday_universe/Sentinel/.env` in-process only, never printed;
+script deleted after each phase).
+
+- **Pre-flight (2026-11-30T04:16:23Z):** Sentinel on Server 1
+  (10.0.0.121:8008) `active`, PID 3671913, NRestarts 0, started
+  2026-11-30 01:19:38 IST. `/health` 200 (`audit_chain_valid: true`,
+  195 entries); `/ready` 200 (`telegram_channel: true`, database
+  connected); `/api/v1/approvals/pending` without a key → 401.
+- **The one re-fire:** one `POST /api/v1/approvals/request` → HTTP 200.
+  Action `deploy sentinel configuration change to production`,
+  `agent_name MUSE_9`, `risk_level HIGH`, details
+  `{"purpose": "TASK-P9-06 leg 2 re-fire proof, prompt only",
+  "task": "TASK-P9-06"}`.
+- **Request id:** `appr_1ce43938c4dc`. **Timestamps (UTC):**
+  `created_at 2026-11-30T04:16:56.432134+00:00` (09:46:56 IST),
+  `expires_at 2026-11-30T04:21:56.432135+00:00` (09:51:56 IST).
+  `status PENDING`, `policy_tier OWNER_PROMPT`,
+  `policy_category caller_risk_not_low`, `decided_at null`,
+  `decision_reason null`.
+- **Pending list:** 0 entries before the POST; 1 after —
+  `appr_1ce43938c4dc` present.
+- **Telegram prompt dispatch:** same synchronous
+  `_dispatch_notifications` path as the original leg. Service journal
+  09:44–10:05 IST: **zero** `Telegram notification dispatch error`
+  lines and **zero** `[SENTINEL APPROVAL QUEUED]` lines (counted
+  first-hand twice). Telegram `message_id` / device receipt remains
+  not observable from the server side (same limitation as the
+  original leg — see "What was NOT verified" above).
+- **No decision, no execution:** Muse 9 issued no approve/deny
+  anywhere (no POST to approve/deny endpoints, no `decide()` call).
+  Pre-expiry status read (2026-11-30T04:19:53Z, token held on-host
+  only, never printed): record still `PENDING`, `decided_at null`;
+  the read-only approve confirmation page (GET, never changes state)
+  returned 200 — the owner had not tapped a decision by then.
+- **Post-expiry (2026-11-30T04:22:18Z, after `expires_at`):**
+  `GET /api/v1/approvals/pending` → 200, `[]` — the request is gone
+  from the actionable pending list. Audit ledger unchanged at 195
+  lines with zero entries for `appr_1ce43938c4dc`. `Sentinel.service`
+  still `active`, same PID 3671913 and start timestamp, NRestarts 0
+  — no restart, no deploy, nothing executed.
+- **Owned gap:** the token-based post-expiry checks from the original
+  leg (`GET /{token}/status` still-PENDING read and the approve-page
+  HTTP 409) were **not** re-run: the on-host token file was deleted
+  at the 04:19:53Z pre-expiry check, before expiry. The expiry itself
+  is proven by the empty pending list + unchanged ledger + unchanged
+  service; the 409 leg is unverified this run and is not claimed.
+- **Close-out per WATCH351 §C:** the re-fire expired unapproved
+  (owner non-response inside the 5-minute window, as far as
+  observable server-side). Leg 2 closes on this prompt evidence +
+  owner-non-response note. No third fire.
+
+— Muse 9

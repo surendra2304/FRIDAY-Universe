@@ -12,7 +12,7 @@ import pytest
 
 from dashboard import app
 from execution import ExecutionPolicy
-from scripts.supervise_services import ServiceSupervisor
+from Stratex.scripts.supervise_services import ServiceSupervisor
 
 
 @pytest.fixture

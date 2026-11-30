@@ -243,7 +243,7 @@ never slower or lost.
 **Fast lane landed (TASK-INT-016):** FRIDAY's PRO-002 drainer now
 tails `instant_outbox.jsonl` on a short cadence
 (`FRIDAY_PROACTIVE_INTELX_INSTANT_WATCH_INTERVAL_SECONDS`, default
-15s) through the SAME drainer state as the main lane — the persisted
+90s) through the SAME drainer state as the main lane — the persisted
 `dedupe_key` record is shared, so an instant envelope is delivered
 exactly once across both lanes, by whichever reaches it first. The
 fast lane has its own silent baseline, honours the envelope's

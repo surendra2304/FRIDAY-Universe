@@ -13,7 +13,7 @@ from friday.production_monitor import ProductionMonitor
 from friday.skills.production_supervisor import ProductionSupervisorSkill
 from friday.skills.registry import SkillRegistry
 from friday.skills.trading_bot_operator import TradingBotOperator
-from tests.mock_trading_bot import MockTradingBotServer
+from FRIDAY.tests.mock_trading_bot import MockTradingBotServer
 
 
 @pytest.fixture(scope="module")

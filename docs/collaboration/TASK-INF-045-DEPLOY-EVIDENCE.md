@@ -31,3 +31,19 @@ implemented YES (INF-045 fix, PR #2003) / tested YES (INF-045 test suite, merged
 - Live probe (bridge run_shell, FRIDAY-Server): `Inference.service` MainPID 183326, ActiveState active, NRestarts 0, ActiveEnterTimestamp 2026-11-29 21:49:37 UTC — same post-deploy process. `/status` HTTP 200.
 - Receipt ring: total 0 / success 0 / error 0 / fallback_used 0 / fallback_direct 0; recent_receipts empty. No organic traffic has reached the gateway in the ~14 min since restart, so no post-deploy fallback receipt exists yet.
 - Production-verified stays NO. This is a no-traffic reading, not a failure: the gate remains the first organic fallback receipt carrying a non-null `fallback_reason`. Harvest-72 stays open and re-reads on the next work-request cycle.
+
+## Harvest-72 gate satisfied (2026-11-30 ~05:34 IST, work-request cycle)
+
+- Live probe (bridge run_shell server 3, FRIDAY-Server, 2026-11-30T00:03:56Z): `Inference.service` MainPID 183326, ActiveState active, NRestarts 0, ActiveEnterTimestamp 2026-11-29 21:49:37 UTC — same post-deploy process. `/status` HTTP 200.
+- Receipt ring now populated by organic traffic: total 5 / success 5 / error 0 / fallback_used 2 / fallback_direct 0.
+- Gate receipts (first post-deploy fallback receipts carrying a non-null `fallback_reason`):
+  - 2026-11-30T00:01:42.466695+00:00 — requested nvidia/nemotron-3-super-120b-a12b, served openrouter nvidia/nemotron-3.5-super-vl:free, outcome success, fallback_used true, fallback_reason `provider_disabled`, latency 15282.3 ms.
+  - 2026-11-30T00:01:46.323760+00:00 — requested nvidia/nemotron-3-super-120b-a12b, served openrouter nvidia/nemotron-3.5-super-vl:free, outcome success, fallback_used true, fallback_reason `provider_disabled`, latency 15621.8 ms.
+- The three non-fallback receipts in the ring carry `fallback_reason: null`, as expected. No synthetic request was sent by Muse 7; these are organic receipts read from the live gateway.
+- Production-verified: YES — the harvest-72 gate (first organic fallback receipt carrying a non-null `fallback_reason`) is satisfied on the deployed process.
+
+## Five states (final)
+
+implemented YES / tested YES / merged YES (PR #2003 `d4832abe`; deploy evidence PR #2527 merged `a34e6765`) / deployed YES (restart 2026-11-29T21:49:37Z) / production-verified YES (harvest-72 gate receipts above).
+
+— Muse 7

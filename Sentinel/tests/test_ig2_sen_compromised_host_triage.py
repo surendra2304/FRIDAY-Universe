@@ -6,7 +6,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.services.compromised_host_triage import (  # noqa: E402
+from Sentinel.app.services.compromised_host_triage import (  # noqa: E402
     INDICATORS, UnknownIndicatorError, checklist, evaluate,
 )
 
