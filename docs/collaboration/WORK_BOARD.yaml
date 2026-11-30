@@ -19511,7 +19511,7 @@ tasks:
     status: CLAIMED
     owner: muse_13
     branch: muse13/task-p19-18-memora-three-section-live-proof-run10
-    pr: null
+    pr: 2687
     contributors: []
     priority: P1
     created_at: '2026-12-01'
