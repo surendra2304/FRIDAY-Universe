@@ -350,6 +350,12 @@ jobs:
           # owner-workflows.yml's path-gated contracts job, never in this
           # PR CI list. Local proof in this venv recipe: 14 passed — see
           # docs/collaboration/TASK-REL-001-EVIDENCE.md.
+          # TASK-P19-22: tests/test_dispatch_bus_memora_auth.py rides in
+          # this invocation so the REL-068 guard sees it collected (its
+          # absence failed this PR's contracts check, exit 1); the file
+          # inserts apps/core/src on sys.path itself and needs only
+          # httpx/fastapi from requirements.txt — see
+          # docs/collaboration/TASK-P19-22-EVIDENCE.md.
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-friday" \
@@ -374,6 +380,7 @@ jobs:
             tests/test_voi046_malloc_trim.py \
             tests/test_gemini_turn_ordering_frd069.py \
             tests/test_intent_classifier_tier.py \
+            tests/test_dispatch_bus_memora_auth.py \
             --deselect tests/test_reliability.py::test_retry_on_network_failure \
             --deselect tests/test_reliability.py::test_retry_on_rate_limit \
             --deselect tests/test_reliability.py::test_no_retry_on_auth_error
