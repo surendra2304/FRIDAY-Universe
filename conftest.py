@@ -51,6 +51,12 @@ config and no runtime behaviour is touched. Test files that import bare
 ``app.*`` for another agent's modules still fail loudly instead of binding
 to VyralX's modules: those need their own agent-qualified re-import (the
 Stratex/IntelX files in this leg already carry one).
+
+Follow-up: FRIDAY/src is also on sys.path (below), so the src-layout
+`friday` package resolves repo-wide in whole-repo collection
+(missing:friday x2). Single identity: the one `src.friday` importer
+was re-pointed to `friday.*`, so no module executes twice under two
+names.
 """
 
 import os
@@ -67,6 +73,14 @@ if ROOT not in sys.path:
 _VYRALX = os.path.join(ROOT, "VyralX")
 if os.path.isdir(os.path.join(_VYRALX, "app")) and _VYRALX not in sys.path:
     sys.path.insert(0, _VYRALX)
+
+# FRIDAY's own package lives at FRIDAY/src/friday (src layout). The
+# FRIDAY/tests conftest inserts FRIDAY/src for its own suite; the
+# whole-repo run needs it too, so `friday.*` imports resolve repo-wide
+# (TASK-REL-161 follow-up: missing:friday x2).
+_FRIDAY_SRC = os.path.join(ROOT, "FRIDAY", "src")
+if os.path.isdir(os.path.join(_FRIDAY_SRC, "friday")) and _FRIDAY_SRC not in sys.path:
+    sys.path.insert(0, _FRIDAY_SRC)
 
 # Freeze `app` NOW, before any test module can freeze it to another agent.
 import app  # noqa: F401  (intentional: pins the bare `app` package)

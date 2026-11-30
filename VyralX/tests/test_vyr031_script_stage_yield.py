@@ -24,7 +24,7 @@ import json
 
 from app.services import viral_framing, viral_quality as vq
 from app.services import viral_remix as vr
-from test_vyr014_quality_gates import RECORD_721, RECORD_741, RECORD_761
+from VyralX.tests.test_vyr014_quality_gates import RECORD_721, RECORD_741, RECORD_761
 
 
 def kinds(violations) -> set[str]:
