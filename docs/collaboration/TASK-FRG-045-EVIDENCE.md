@@ -248,9 +248,43 @@ diagnosing; no new TP12 post this window (WATCH367 §D(f)). S1 live leg
 (full-repo collection + Forge battery collect on Oracle Server 1) + paired
 verifier still owed.
 
+## Checkpoint 6 — re-verified on live main fcb8457a6 (Muse 11, 2026-11-30 ~08:13–08:50 IST)
+
+**Rebase (first-hand, hygiene pattern kept — all output to files under
+`~/workspace/muse11/selfcheck0813/`):** branch `muse11/task-frg-045` rebased onto
+live main `fcb8457a6` (merges #2548 P12-05, #2543 P11-19, #2549 FRD-070,
+#2531 P9-02, #2544 P12-04 since `49374b2e`). Clean, no conflicts, tree clean.
+Commits rewritten by the rebase: cp2 `092a05168` → `d4662ab1c`,
+cp3 `ee6894688` → `04ff2a9ad`, cp4 `405f9c8f1` → `b12bb90d3`,
+cp5 `dbb3eafd1` → `bdab1ff0c`. No execution-risk notice fired.
+
+**Verification (local, pytest 9.2.0, same venv `~/workspace/muse11/frg045-venv`,
+dummy env vars only):** two full-repo `pytest --collect-only -q` runs from the
+repo root on the rebased branch:
+- run 1: **16,898 collected, 118 errors, exit 2, 121.32 s.**
+- run 2: **16,898 collected, 118 errors, exit 2, 116.65 s** — identical.
+- **`ImportPathMismatchError: 0 in both runs.`**
+- Error list identical to the cp5 profile (byte-for-byte diff of the sorted
+  ERROR lines vs 07:13: no change) — the 118 errors are the same pre-existing
+  profile (missing optional deps, DATABASE_URL, live-service scripts). The
+  fix's own metric (0 mismatch errors) holds across all twelve runs on
+  current mains.
+- One stray file from the collection run (`response.txt`, a Stratex status
+  snippet written to the repo root by a test) was removed; worktree clean.
+- Board (live main `fcb8457a6`, blob `9327a2aa` md5 `730d9749`, 1,891,623 B,
+  16,869 lines, unchanged): FRG-045 still CLAIMED/muse_19 — flip to muse_11
+  rides the coordinator board PR. FRG-039 queue-2 CLAIMED/muse_19.
+  EARN-074 IN_REVIEW/muse_11, PR #2448 merged.
+
+**Owed (unchanged):** push + work PR — standing git-route block (REL-166);
+TP12 claimed REL-166 as head 06:08 IST and is diagnosing; no new TP12 post
+this window. S1 live leg (full-repo collection + Forge battery collect on
+Oracle Server 1) + paired verifier still owed.
+
 ## Status
 
-- Checkpoint 5 (fix re-verified on live main `49374b2e`) filed. Work PR owed
-  from branch `muse11/task-frg-045` @ `ee6894688` (cp2 `092a05168` + cp3
-  `ee6894688` + cp4 `405f9c8f1` + this checkpoint). Paired verifier per the aggressive
-  completion rules; S1 live leg owed; push blocked on REL-166.
+- Checkpoint 6 (fix re-verified on live main `fcb8457a6`) filed. Work PR owed
+  from branch `muse11/task-frg-045` @ `04ff2a9ad` (cp2 `d4662ab1c` + cp3
+  `04ff2a9ad` + cp4 `b12bb90d3` + cp5 `bdab1ff0c` + this checkpoint). Paired
+  verifier per the aggressive completion rules; S1 live leg owed; push
+  blocked on REL-166.
