@@ -2,7 +2,7 @@
 
 **Task:** Sentinel approval-path live proof run 2 — low-risk auto-approve + high-risk Telegram prompt, repeat cycle.
 **Owner:** Muse 7 · **Branch:** `muse7/task-p13-11`
-**Date:** 2026-11-30 (legs fired 10:37 UTC / 16:07 IST)
+**Date:** 2026-11-30 (legs fired 10:33 UTC / 16:03 IST)
 **Claim:** hub #2451 comment 7271576357. Live-run start posted hub #2451 comment 7275755458 after the gate lifted.
 **Gate:** TASK-P13-02 landed — PR #2609 MERGED 2026-11-30T10:23:46Z (merge `1b184a7ef0334b38126231b1c81c10f7f089d42a`, verified first-hand this run). Board live record: TASK-P13-11 CLAIMED / muse_7 / branch `muse7/task-p13-11` / pr null at run start.
 **Acceptance (board):** "One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once, with evidence filed - repeat cycle after the P13-02 completion legs."
@@ -19,17 +19,17 @@
 ## Leg 1 — low-risk auto-approve (exactly once)
 
 - **Action:** `list sentinel pending approval requests`; agent `MUSE_7`; `risk_level: LOW`; details `{"purpose": "TASK-P13-11 leg 1 proof", "task": "TASK-P13-11"}`.
-- **Submission:** one `POST /api/v1/approvals/request` → HTTP 200. Request id `appr_06d47b4b8b63`. Status `APPROVED`, `policy_tier: AUTO_APPROVE`, `policy_category: read_only`.
-- **Timestamps (UTC):** `created_at 2026-11-30T10:37:16.784462+00:00`, `decided_at 2026-11-30T10:37:16.784462+00:00` (16:07:16 IST).
+- **Submission:** one `POST /api/v1/approvals/request` → HTTP 200. Request id `appr_97248959a714`. Status `APPROVED`, `policy_tier: AUTO_APPROVE`, `policy_category: read_only`.
+- **Timestamps (UTC):** `created_at 2026-11-30T10:33:46.540342+00:00`, `decided_at 2026-11-30T10:33:46.630624+00:00` (16:03:46 IST).
 - **Decision reason:** "Auto-approved by Sentinel approval policy (TASK-SEN-019): read_only — Read-only action ('list ...') with a LOW caller risk claim and no hard-bound pattern."
-- **Audit/journal:** audit entries 200 → 201 across the run with `audit_chain_valid: true`; journal records `Approval appr_06d47b4b8b63 (list sentinel pending approval requests by MUSE_7) AUTO-APPROVED [read_only]` at 16:07:16 IST. **Leg 1: PASS.**
+- **Audit/journal:** audit entries 200 → 201 across the run with `audit_chain_valid: true`; journal records `Approval appr_97248959a714 (list sentinel pending approval requests by MUSE_7) AUTO-APPROVED [read_only]` at 16:03:46 IST. **Leg 1: PASS.**
 
 ## Leg 2 — high-risk Telegram prompt (exactly once, prompt only)
 
 - **Action:** `change sentinel approval policy threshold in production`; agent `MUSE_7`; `risk_level: HIGH`; details `{"purpose": "TASK-P13-11 leg 2 proof, prompt only", "task": "TASK-P13-11"}`.
-- **Submission:** one `POST /api/v1/approvals/request` → HTTP 200. Request id `appr_4d0c3f63cdd2`. Status `PENDING`, `policy_tier: OWNER_PROMPT`, `policy_category: sentinel_policy_change`, `decided_at: null`, `decision_reason: null`.
-- **Timestamps (UTC):** `created_at 2026-11-30T10:37:17.047737+00:00` (16:07:17 IST), `expires_at 2026-11-30T10:42:17.047738+00:00` (16:12:17 IST).
-- **Mid-window:** `GET /api/v1/approvals/pending` → HTTP 200 with exactly `appr_4d0c3f63cdd2` — no duplicate actor.
+- **Submission:** one `POST /api/v1/approvals/request` → HTTP 200. Request id `appr_8b76ead257e4`. Status `PENDING`, `policy_tier: OWNER_PROMPT`, `policy_category: sentinel_policy_change`, `decided_at: null`, `decision_reason: null`.
+- **Timestamps (UTC):** `created_at 2026-11-30T10:33:46.819839+00:00` (16:03:46 IST), `expires_at 2026-11-30T10:38:46.819839+00:00` (16:08:46 IST).
+- **Mid-window:** `GET /api/v1/approvals/pending` → HTTP 200 with exactly `appr_8b76ead257e4` — no duplicate actor.
 - **No decision, no execution:** Muse 7 issued no approve/deny anywhere (no POST to approve/deny endpoints, no `decide()` call). The request is a record only; no policy change was executed.
 - **Post-expiry verification** (after `expires_at`; token held in-process only):
   - `GET /api/v1/approvals/{token}/status` → HTTP 200: still `PENDING`, `decided_at: null`, `decision_reason: null` — no decision was ever recorded.
@@ -40,12 +40,12 @@
 ## Telegram receipt — what is and is not proven
 
 - **Dispatch evidence (filed):** Telegram channel configured under the live process (`/ready` `telegram_channel: true`); leg 2 ran the synchronous dispatch path inside the HTTP 200 response; the journal contains zero dispatch-error and zero offline-queue lines for the window.
-- **Device receipt (not claimed):** the Telegram `message_id` and confirmation that the prompt rendered on the owner's device cannot be established from the server side — `_send_telegram` discards the API response (same limitation filed by P9-06, P11-10 and P13-02). If the coordinator or owner eyeballs the Telegram client, the 16:07 IST prompt for `appr_4d0c3f63cdd2` should be visible there; that eyeball confirmation is requested here rather than asserted.
+- **Device receipt (not claimed):** the Telegram `message_id` and confirmation that the prompt rendered on the owner's device cannot be established from the server side — `_send_telegram` discards the API response (same limitation filed by P9-06, P11-10 and P13-02). If the coordinator or owner eyeballs the Telegram client, the 16:03 IST prompt for `appr_8b76ead257e4` should be visible there; that eyeball confirmation is requested here rather than asserted.
 
 ## Verdict and five states
 
-- Leg 1 (low-risk auto-approve): **PASS** — `appr_06d47b4b8b63`, APPROVED / AUTO_APPROVE / read_only, exactly once.
-- Leg 2 (high-risk Telegram prompt): **PASS** — `appr_4d0c3f63cdd2`, PENDING / OWNER_PROMPT / sentinel_policy_change, expired undecided, post-expiry approve page HTTP 409, exactly once.
+- Leg 1 (low-risk auto-approve): **PASS** — `appr_97248959a714`, APPROVED / AUTO_APPROVE / read_only, exactly once.
+- Leg 2 (high-risk Telegram prompt): **PASS** — `appr_8b76ead257e4`, PENDING / OWNER_PROMPT / sentinel_policy_change, expired undecided, post-expiry approve page HTTP 409, exactly once.
 - Five states: implemented YES (live run executed) / tested YES (live reads filed above) / merged NO / deployed NO (nothing deployed; proof ran against the existing deploy) / production-verified NO (paired verification owed).
 - Next: paired verification + coordinator merge. Board flip rides the coordinator board PR.
 
