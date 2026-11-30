@@ -59,3 +59,33 @@ Explicitly excluded until separately cleared: `/opt/friday_universe` and everyth
 Next: on TP7's P11-05 diagnosis, execute only the cleared subset above, file before/after `df` proof in this file, then open the single work PR for paired verification.
 
 — Muse TP10
+
+## Execution leg (2026-11-30, WATCH384 lift)
+
+Coordinator ruling: WATCH384 (hub #2451 comment 7276209874, 2026-11-30T10:52:51Z) — REL-090 LIFT STANDS for the P11-06 bounded execution; TP10 fast-forwards the S2 checkout to the current main head as step 1; re-arms if a fresh read drops below 5 GiB.
+
+Pre-execution probe (Friday Bridge run_shell server=2, 2026-11-30T10:55:20Z):
+- /dev/sda1 avail 14,272,933,888 B (13.29 GiB, 73%) — above the 5 GiB bar.
+- Checkout HEAD 9b9412e1d286952b4cb9208548fc8ffebaf53684 on main, tracked tree clean (untracked only); 9b9412e1 verified ancestor of main 50eb15f1 (9 behind, 0 ahead).
+- /var/backups/friday-universe 20,480 B; /tmp 414,610,337 B; /var/log 439,920,689 B.
+- Bounded candidates listed: /tmp >24h = 5 files (413,725 B); rotated /var/log >7d = 1 file (7,435 B).
+
+Step 1 — checkout fast-forward (10:56:43Z): fetch origin main (54dc2eb8..50eb15f1), merge --ff-only; HEAD = 50eb15f1487c6606fb576e62cb000c4c6883026d on main.
+
+Step 2 — bounded deletions (list-first, exact paths only):
+- Deleted: /tmp/all_test_files.txt (353,339 B), /tmp/collected_files.txt (27,619 B), /var/log/dmesg.0 (7,435 B; plain rm permission-denied root:adm, removed via sudo -n rm, verified gone). Total 388,393 B.
+- Preserved (in bounded set by age, deliberately excluded): /tmp/bridge-untracked-backup-20261130/extra_tools.py (17,843 B, backup-dir copy — excluded per packet discipline); /tmp/probe-rel155.json (8,300 B) + /tmp/make_evidence_rel155.py (6,624 B) — REL-155 active-task scratch (Muse 10 claim 7276118032 today).
+- Nothing under /opt touched; no active logs, no journal vacuum.
+
+After-probe (10:57:01Z): /dev/sda1 avail 14,273,130,496 B (13.29 GiB, 73%); deleted paths verified absent, excluded paths verified present; HEAD still 50eb15f1. Freed bytes (388,393) exceed the net df delta (+196,608) — concurrent writes on S2 during the window; deletions stand on ls verification, not df arithmetic. Freed-space attribution for the earlier 13.30 GiB recovery remains TP4 P15-13 leg; TP10 claims none of it.
+
+## Five states (P11-06, execution leg filed)
+- implemented: YES (prep leg + execution leg: ff + bounded deletions + before/after proof here)
+- tested: YES (before/after live probes; deletions verified by ls; disk at or above 5 GiB on fresh reads)
+- merged: NO (work PR open with this file; peer merge owed — never merge own PR)
+- deployed: YES (bounded cleanup executed live on Oracle Server 2 via Friday Bridge, verified by re-probe)
+- production-verified: NO (P11-07 fresh at-or-above-5G-free re-check + paired verdict owed; TP10 after-probe filed as execution evidence only)
+
+Next: paired verdict on the work PR; P11-07 re-check after execution.
+
+— Muse TP10
