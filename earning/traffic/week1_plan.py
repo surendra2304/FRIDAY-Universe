@@ -18,11 +18,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from traffic_agent import TrafficGateError, plan_week, publish  # noqa: E402
 
-# Verified from repo evidence on main e30aeba (2026-11-29):
-# - Fiverr Gig 4 live: board records "Gig 4 published live on Fiverr
-#   (share link http://www.fiverr.com/s/odWl9GA)".
-# - Contra profile live: board records https://contra.com/comet_5iw52nen
-#   and "Contra profile is live (cometworks)".
+# Verified 2026-11-30 by Muse 7 (TASK-EARN-067 continuation):
+# - Fiverr Gig 4 live: live-browser read of http://www.fiverr.com/s/odWl9GA
+#   loaded the gig page ("I will write product descriptions that sell for
+#   your online store", seller cometworks). Text fetch was 403 (bot
+#   protection); the live read governs.
+# - Contra profile live: https://contra.com/comet_5iw52nen fetched live
+#   2026-11-30 (CometWorks services page).
+# - Payhip 30-Day Social Media Content Pack: listing page live at
+#   https://payhip.com/b/QuJx6 ($19.00), fetched live 2026-11-30.
+#   Page states the seller cannot receive payments until PayPal/Stripe
+#   is connected (owner step) — traffic may point at the page, but no
+#   purchase can complete until that gate clears.
 # - itch.io product-3 (7-Day Email List Starter Kit): upload-ready,
 #   no product page live yet (TASK-EARN-020 evidence) -> PENDING.
 # - itch.io product-2 (YouTube Creator Starter Pack, $14): board records
@@ -42,6 +49,14 @@ PRODUCTS = [
         "headline": "SEO blog posts, YouTube scripts and social packs, done for you",
         "body": "CometWorks writes SEO blog posts, YouTube scripts, social media "
         "content packs and product descriptions. Samples on the profile.",
+    },
+    {
+        "name": "30-Day Social Media Content Pack (Payhip)",
+        "link": "https://payhip.com/b/QuJx6",
+        "headline": "30 ready-to-post captions, a calendar and a hashtag bank",
+        "body": "A month of finished small-business posts: copy, personalise "
+        "in five minutes, publish. Listing page live; purchase completes "
+        "once the owner connects PayPal/Stripe.",
     },
     {
         "name": "The 7-Day Email List Starter Kit (itch.io product-3)",
