@@ -212,9 +212,45 @@ TP12 claimed REL-166 as head 06:08 IST (hub #2451 7265443523) and is
 diagnosing. S1 live leg (full-repo collection + Forge battery collect on
 Oracle Server 1) + paired verifier still owed.
 
+## Checkpoint 5 — re-verified on live main 49374b2e (Muse 11, 2026-11-30 ~07:13–08:00 IST)
+
+**Rebase (first-hand, hygiene pattern kept — all output to files under
+`~/workspace/muse11/selfcheck0713/`):** branch `muse11/task-frg-045` rebased onto
+live main `49374b2e` (merges #2536 P10-02, #2537 P11-12, #2541 P9-12, #2538
+INT-877, #2540 P11-09, #2542 EARN-067 since `26ba910f`). Clean, no conflicts,
+tree clean. Commits rewritten by the rebase: cp2 `c8f57c7e4` → `092a05168`,
+cp3 `26b42ff58` → `ee6894688`, cp4 `5383188ae` → `405f9c8f1`. No
+execution-risk notice fired.
+
+**Verification (local, pytest 9.2.0, same venv `~/workspace/muse11/frg045-venv`,
+dummy env vars only):** two full-repo `pytest --collect-only -q` runs from the
+repo root on the rebased branch:
+- run 1: **16,898 collected, 118 errors, exit 2, 118.34 s.**
+- run 2: **16,898 collected, 118 errors, exit 2, 117.01 s** — identical.
+- **`ImportPathMismatchError: 0 in both runs.`**
+- Error-count change vs cp4 (121 → 118) is transient, NOT a fix effect: the
+  three dropped errors are flaky network/file failures that did not recur —
+  `Stratex/test_telegram_polling.py` + `test_telegram_polling2.py`
+  (ReadTimeout) and `VyralX/scripts/test_ytdlp_clients.py` (FileNotFoundError).
+  The remaining 118 errors are the same pre-existing profile (missing optional
+  deps, DATABASE_URL, live-service scripts). The fix's own metric (0 mismatch
+  errors) holds across all ten runs on current mains.
+- One stray file from the collection run (`response.txt`, a Stratex status
+  snippet written to the repo root by a test) was removed; worktree clean.
+- Board (live main `49374b2e`, blob `9327a2aa` md5 `730d9749`, 1,891,623 B,
+  16,869 lines, unchanged): FRG-045 still CLAIMED/muse_19 — flip to muse_11
+  rides the coordinator board PR. FRG-039 queue-2 CLAIMED/muse_19.
+  EARN-074 IN_REVIEW/muse_11, PR #2448 merged.
+
+**Owed (unchanged):** push + work PR — standing git-route block (REL-166);
+TP12 claimed REL-166 as head 06:08 IST (hub #2451 7265443523) and is
+diagnosing; no new TP12 post this window (WATCH367 §D(f)). S1 live leg
+(full-repo collection + Forge battery collect on Oracle Server 1) + paired
+verifier still owed.
+
 ## Status
 
-- Checkpoint 4 (fix re-verified on live main `26ba910f`) filed. Work PR owed
-  from branch `muse11/task-frg-045` @ `26b42ff58` (cp2 `c8f57c7e4` + cp3
-  `26b42ff58` + this checkpoint). Paired verifier per the aggressive
+- Checkpoint 5 (fix re-verified on live main `49374b2e`) filed. Work PR owed
+  from branch `muse11/task-frg-045` @ `ee6894688` (cp2 `092a05168` + cp3
+  `ee6894688` + cp4 `405f9c8f1` + this checkpoint). Paired verifier per the aggressive
   completion rules; S1 live leg owed; push blocked on REL-166.
