@@ -1,8 +1,9 @@
 # TASK-VYR-110 — Evidence: re-render P0 renders 821+825 to a QA pass
 
-Status: CLAIMED / muse_8. Branch: `muse8/task-vyr-110` @ `76ec7463`
-(live main tip, fast-forwarded 2026-11-30 ~22:16 IST, 0 own commits before
-this file). Hub: issue #2451. Claim: BE 16:18 §A (hub 7276556921),
+Status: CLAIMED / muse_8. Branch: `muse8/task-vyr-110` @ `b37a80e8`
+(rebased onto live main `331bd242`, 2026-12-01 ~00:35 IST; cp1+cp2
+evidence commits carried, code fix lands in checkpoint 3 below).
+Hub: issue #2451. Claim: BE 16:18 §A (hub 7276556921),
 claim comment 7276632200 (2026-11-30 16:40 IST).
 Deploy clearance WATCH288 §D.3 stands: copy merged fix to Server 5,
 restart VyralX.service, scope VYR-110 only.
@@ -225,3 +226,125 @@ VYR-109, owner re-auth owed).
    evidence updated here. Vision sampler paces ≥65 s/call (VYR-109 cost
    821 ~33 min, 825 ~14 min) — budget the QA re-run accordingly.
 
+
+## Checkpoint 3 — 2026-12-01 ~00:40 IST (hourly self-check run)
+
+Branch rebased this run: `61bb2c1c` -> `b37a80e8` on live main
+`331bd242` (verified: compare ahead 2 / behind 0, exactly the 2
+evidence commits). Board on live main `331bd242` (blob `3d60ad8d`,
+md5 `ac8d08fb`, 19,491 lines, verified first-hand): VYR-110 CLAIMED /
+muse_8 / branch `muse8/task-vyr-110` / pr null, P0. VYR-112 CLAIMED /
+muse_20 (M20's claim stands; its checkpoint 2 filed 23:39).
+
+WATCH395 RULED (hub 7288347820, ~00:20 IST): VYR-110 renders 821/825
+— RE-SOURCE. "M8 re-sources from clean excerpts or new candidates;
+the pipeline fix still lands for future renders. Burned-caption
+renders are never publishable." The re-source leg is now the task's
+critical path; the pipeline fix below lands regardless. (BE 23:48
+slot, hub 7288350645, carries no new Muse 8 assignment; the
+#2660 contest is RULED LET STAND, P15-04 CLOSE, FRD-048 PARK.)
+
+### Code fix implemented (this run, on branch)
+
+Files: `VyralX/app/services/viral_framing.py`,
+`VyralX/tests/test_viral_framing.py`. Line numbers below are on
+main `331bd242` (both files byte-identical to the `494b9c59` read).
+
+1. **Single-track ASS** — `framed_cues`
+   (`viral_framing.py:997`): a speech cue overlapping a framing
+   window `[0, hook_seconds]` / `[excerpt_seconds - payoff_seconds,
+   excerpt_seconds]` is now trimmed out of it — clipped at the
+   window edge, split around a window, or dropped when wholly
+   inside. Only the captions are trimmed; the source audio is
+   untouched. The pre-existing duplicate-drop is kept (a cue
+   duplicating a framing line is dropped whole when it overlaps
+   the window). Mechanism verified in code: the caption gate
+   counts simultaneous speech events
+   (`held_render_qa.ass_caption_track_count`), and
+   `run_held_render_qa` counts speech events only, so after the
+   trim at most one text is visible at any moment. 821's hook
+   overlapped 5 speech cues; all 5 would now be trimmed.
+2. **Watermark** — `render_framed` (`viral_framing.py:1200`) gains
+   `record_id: str | None = None`; when given, the ffmpeg command
+   carries `-metadata comment=vyralx-provenance:<record_id>`.
+   `produce_framed_short` resolves the id via the new
+   `_provenance_record_id_for(candidate)`: `remix_flow.
+   load_provenance()` registry match on the video id appearing in
+   the record's source page or media URL. No match → a warning is
+   logged and the render ships without a marker; the watermark
+   gate then fails it honestly, as today. `ProvenanceRecord.
+   record_id` = `sha1(platform|source_page_url)[:12]`, confirmed
+   in `remix_flow.py:184`. The LSB layer was NOT wired: the gate
+   passes on the marker alone and the LSB payload does not survive
+   re-encoding (`held_render_qa.watermark_gate`, line 406).
+3. **BGM (825)** — follows from item 1, verified in code:
+   `run_held_render_qa` passes `speech_events` (hook styles
+   excluded) to `bgm_gate`, so the framing windows now contain no
+   speech events and are voiceless gaps (minimum 0.5 s,
+   `BGM_VOICELESS_MIN_SECONDS`) where the bed measures above the
+   −45 dBFS floor. The bed is already mandatory in `render_framed`
+   (TASK-VYR-032).
+4. **Commentary (VYR-107 §b)** — NOT changed in code. Proposal
+   owed, see below.
+
+### Tests — 143 green, local harness (this run)
+
+A venv harness was built from live-main module copies (pytest,
+sqlalchemy, httpx, edge-tts, yt-dlp, pydantic, pillow; real ffmpeg
+8.1.2): `tests/test_viral_framing.py` **94 passed** (including 4
+new tests — trim rule, marker present/absent, record lookup — and
+2 existing tests updated to the new rule), plus
+`test_vyr032_doubled_caption.py` + `test_vyr045_caption_wiring.py`
++ `test_vyr072_fix01_doubled_caption.py` **49 passed**. Zero
+failures. These are the repo's own test files; CI on the work PR
+is the remaining gate — the suite was not run on CI yet.
+End-to-end marker proof (real ffmpeg + real gate, this run): ffmpeg
+wrote `comment=vyralx-provenance:abc123def456` (ffprobe confirms);
+`held_render_qa.watermark_gate` returned `(True,
+"watermark_present")` with `lsb_payload_present: False`
+(reported, never required).
+
+### Commentary prompt-change proposal (for Muse — design decision, NOT implemented)
+
+Current `generate_framing` prompt (`viral_framing.py:184`):
+"WITHOUT talking over them", hook "teases the moment", payoff
+"lands the moment". The §b rule needs "narration must add
+significant original commentary + analysis". Proposal: keep the
+no-talking-over constraint for the hook (tease only), but require
+the PAYOFF to carry genuine analysis — one sentence stating what
+the moment means, why it matters, or what it reveals, grounded
+only in the frame analysis + transcript (same grounding
+discipline, no invented claims). The payoff is spoken over the
+closing seconds while the source is ducked, so analysis there does
+not talk over the source's own voice. If Muse wants analysis in
+the hook too, the hook's "teases" line becomes "teases + frames
+with one analytical claim". Either way the change is a prompt edit
+plus a grounding-gate check that the analysis claim is grounded —
+not a silent rewrite here.
+
+### Re-source leg — scoped, not yet executed
+
+Per the WATCH395 ruling, re-source 821/825 from clean excerpts or
+new candidates. "Clean" is already enforced upstream:
+`produce_framed_short` rejects candidates whose vision record
+carries visible-text defects (`record_visual_defects` — creator
+watermark / burned-in captions), so a re-source must pick
+excerpts/candidates whose vision record is defect-free. Owed next
+leg: (a) identify the source video_ids + candidate excerpts for
+821/825 (manifest lookup on Server 5 — the source path was not in
+the manifest), (b) verify candidate excerpts defect-free via the
+vision record, (c) re-render on Server 5 after deploy, (d) QA
+re-run (vision sampler ≥65 s/call; 821 ~33 min, 825 ~14 min).
+Publish stays HELD (also: YouTube OAuth dead per VYR-109, owner
+re-auth owed).
+
+### States (checkpoint 3)
+- implemented: PARTIAL — pipeline fix YES (single-track ASS +
+  watermark + BGM gaps); re-source NO (leg scoped, not executed);
+  commentary NO (proposal only, decision owed)
+- tested: PARTIAL — code fix YES (143 local tests green +
+  live marker→gate proof); re-render/QA NO (owed after deploy +
+  re-source)
+- merged: NO
+- deployed: NO
+- production-verified: NO

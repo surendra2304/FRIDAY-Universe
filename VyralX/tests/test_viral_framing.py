@@ -47,13 +47,14 @@ def test_framed_cues_shift_clip_and_frame():
     texts = [cue["text"] for cue in cues]
     assert "before the window" not in texts
     assert "after the window" not in texts
+    # TASK-VYR-110: the cue starts inside the hook window [0, 2.5],
+    # so its head is trimmed — only the part after her line stays.
     moment = next(cue for cue in cues if cue["text"] == "the moment lands")
-    assert moment["start"] == 2.0 and moment["end"] == 6.5
+    assert moment["start"] == 2.5 and moment["end"] == 6.5
     assert moment["speech"] is True
-    # A cue that starts inside the excerpt but runs past its end is
-    # clipped to the excerpt, never stretched beyond it.
-    straddle = next(cue for cue in cues if cue["text"] == "straddling the edge")
-    assert straddle["start"] == 38.0 and straddle["end"] == 40.0
+    # A cue that falls wholly inside the payoff window [37, 40] is
+    # dropped outright — her payoff line carries that stretch.
+    assert "straddling the edge" not in texts
     hook_cue = cues[0]
     assert hook_cue["start"] == 0.0 and hook_cue["end"] == 2.5
     payoff_cue = next(cue for cue in cues if cue["text"] == "And that is the whole trick")
@@ -169,7 +170,7 @@ def _make_bed(tmp_path, name="bed.wav"):
     return bed
 
 
-def _capture_render(monkeypatch, tmp_path, *, with_bed=True, bed_file=None):
+def _capture_render(monkeypatch, tmp_path, *, with_bed=True, bed_file=None, record_id=None):
     captured = {}
 
     if with_bed:
@@ -203,6 +204,7 @@ def _capture_render(monkeypatch, tmp_path, *, with_bed=True, bed_file=None):
         cues=cues,
         category="VIRAL",
         music_bed_path=bed_path,
+        record_id=record_id,
     )
     return captured
 
@@ -259,6 +261,44 @@ def test_render_framed_with_empty_bed_refuses(monkeypatch, tmp_path):
     bed.write_bytes(b"")
     with pytest.raises(ValueError, match="BGM bed is mandatory"):
         _capture_render(monkeypatch, tmp_path, bed_file=bed)
+
+
+def test_render_framed_writes_provenance_marker(monkeypatch, tmp_path):
+    # TASK-VYR-110: the watermark gate reads the ffprobe comment
+    # marker — the render must carry vyralx-provenance:<record_id>.
+    cmd = _capture_render(monkeypatch, tmp_path, record_id="abc123def456")["cmd"]
+    assert "-metadata" in cmd
+    assert cmd[cmd.index("-metadata") + 1] == "comment=vyralx-provenance:abc123def456"
+
+
+def test_render_framed_without_record_id_writes_no_marker(monkeypatch, tmp_path):
+    # No record, no marker — the command is unchanged from before,
+    # and the watermark gate fails the render honestly.
+    cmd = _capture_render(monkeypatch, tmp_path)["cmd"]
+    assert "-metadata" not in cmd
+
+
+def test_provenance_record_id_for_candidate(monkeypatch):
+    # TASK-VYR-110: the framed produce path resolves the candidate's
+    # own provenance record from the registry, by video id; no match
+    # (or no id) means no marker, never a crash.
+    from types import SimpleNamespace
+
+    from app.services import remix_flow
+
+    record = remix_flow.ProvenanceRecord(
+        platform="youtube",
+        title="Test clip",
+        author="Test channel",
+        source_page_url="https://www.youtube.com/watch?v=REZwUljF8cc",
+        media_url="https://example.invalid/REZwUljF8cc.mp4",
+        license_name="CC BY",
+    )
+    monkeypatch.setattr(remix_flow, "load_provenance", lambda: [record])
+    candidate = SimpleNamespace(video_id="REZwUljF8cc")
+    assert viral_framing._provenance_record_id_for(candidate) == record.record_id
+    assert viral_framing._provenance_record_id_for(SimpleNamespace(video_id="other")) is None
+    assert viral_framing._provenance_record_id_for(SimpleNamespace(video_id="")) is None
 
 
 def test_base_video_filter_defaults_are_the_channel_format():
@@ -318,8 +358,9 @@ def test_framed_cues_drop_speech_cue_duplicating_the_payoff():
     # Job 801's shape: her payoff quotes the source's final line, and
     # the Whisper cue for that line lands inside the payoff window —
     # the words were captioned twice at once. The duplicate speech
-    # cue is dropped; a different speech cue in the same window and
-    # the duplicated words OUTSIDE the window both stay.
+    # cue is dropped; the duplicated words OUTSIDE the window stay.
+    # TASK-VYR-110: a different speech cue inside the same window is
+    # dropped too now — one visible text at a time, no exceptions.
     speech = [
         {"start": 1.0, "end": 3.0, "text": "some of them faint"},
         {"start": 16.0, "end": 17.5, "text": "some of them faint"},
@@ -332,8 +373,49 @@ def test_framed_cues_drop_speech_cue_duplicating_the_payoff():
         payoff="A tiny graphic flashes. Some of them faint.", payoff_seconds=4.0,
     )
     faint = [cue for cue in cues if cue["text"] == "some of them faint"]
-    assert len(faint) == 1 and faint[0]["start"] == 1.0  # only the early one
-    assert any(cue["text"] == "a different closing remark" for cue in cues)
+    # Only the early one — and it starts at 2.0, not 1.0: its head
+    # overlapped the hook window [0, 2.0] and was trimmed (TASK-VYR-110).
+    assert len(faint) == 1 and faint[0]["start"] == 2.0
+    assert not any(cue["text"] == "a different closing remark" for cue in cues)
+
+
+def test_framed_cues_trim_speech_cues_out_of_framing_windows():
+    # TASK-VYR-110: exactly one visible text at any moment. A speech
+    # cue overlapping a framing window is clipped at the window edge
+    # or dropped when it falls wholly inside; a cue clear of both
+    # windows is untouched. (821's hook overlapped five speech cues.)
+    speech = [
+        {"start": 1.0, "end": 4.0, "text": "starts under the hook"},
+        {"start": 5.0, "end": 7.0, "text": "clean middle line"},
+        {"start": 16.0, "end": 18.5, "text": "runs into the payoff"},
+        {"start": 18.0, "end": 19.0, "text": "wholly inside the payoff"},
+        {"start": 0.5, "end": 1.5, "text": "wholly inside the hook"},
+    ]
+    cues = viral_framing.framed_cues(
+        speech,
+        excerpt_start=0.0, excerpt_seconds=20.0,
+        hook="Watch the keeper dive", hook_seconds=2.0,
+        payoff="And that is the whole save", payoff_seconds=2.5,
+    )
+    by_text = {cue["text"]: cue for cue in cues}
+    assert by_text["starts under the hook"]["start"] == 2.0
+    assert by_text["starts under the hook"]["end"] == 4.0
+    assert by_text["clean middle line"]["start"] == 5.0
+    assert by_text["clean middle line"]["end"] == 7.0
+    assert by_text["runs into the payoff"]["start"] == 16.0
+    assert by_text["runs into the payoff"]["end"] == 17.5
+    assert "wholly inside the payoff" not in by_text
+    assert "wholly inside the hook" not in by_text
+    # The invariant itself: no speech cue overlaps a framing cue.
+    framing = [cue for cue in cues if cue.get("framing")]
+    speech_cues = [cue for cue in cues if cue.get("speech")]
+    assert len(framing) == 2
+    for speech_cue in speech_cues:
+        for frame in framing:
+            assert not (
+                speech_cue["start"] < frame["end"]
+                and speech_cue["end"] > frame["start"]
+            )
 
 
 def test_write_ass_puts_framing_cues_in_their_own_top_band(tmp_path):
