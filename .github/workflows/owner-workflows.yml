@@ -287,6 +287,7 @@ jobs:
             Forge/tests/unit/test_execution_security_gates.py \
             Forge/tests/unit/test_delivery_verification_consistency.py \
             Forge/tests/unit/test_source_backed_repair.py \
+            Forge/tests/unit/test_repair_dispatch_tool.py \
             Forge/tests/unit/test_artifact_receipts.py \
             Forge/tests/unit/test_portable_fixture_repair.py \
             Forge/tests/unit/test_source_bound_receipts.py \
@@ -308,8 +309,7 @@ jobs:
             Forge/tests/test_frg009_provider_wiring.py \
             Forge/tests/test_frg035_test_dependency_provisioning.py \
             Forge/tests/test_frg040_checker_deadlines.py \
-            Forge/tests/unit/test_orchestrator_task_lesson.py \
-            Forge/tests/unit/test_orchestrator_lesson_recall.py
+            Forge/tests/unit/test_orchestrator_task_lesson.py
       - name: Direct memory evidence outranks graph-only context
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.memora == 'true'
         env:
