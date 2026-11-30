@@ -67,6 +67,136 @@ EXCLUDED = {
         "(tier-1 list is a curated subset). Collection home is the "
         "whole-repo S2 run."
     ),
+    # TASK-FRG-045 checkpoint 9 (Muse 11, 2026-11-30): the files below
+    # are the FRG-045 import-rename set — same standing as the
+    # checkpoint-3 entries above. No PR-triggered workflow names them
+    # (only the 2 test_e2e_tier1.py files are named in the test-cortex
+    # invocation); the per-agent tier-1 lists are curated subsets and
+    # adding these files to a tier-1 list needs that proof first.
+    # Their collection home is the whole-repo run, which is also this
+    # PR's verification route (full-repo collection, 0
+    # ImportPathMismatchError). A file can move out of EXCLUDED when a
+    # tier-1 (or other PR-triggered) invocation proves it green.
+    "Cortex/tests/integration/test_multi_tenant_isolation.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/integration/test_multi_tenant_security_isolation.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_approval_decisions.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_auth_and_rbac.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_cognitive_reasoning.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_connectors_ecosystem.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_cor002_decision_provenance.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_deployment_security_gates.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_fresh_boot.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_futuris_predictive_operations.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_identity_cross_session_journey.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_identity_service.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_ingestion_security.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_intelx_competitive_intelligence.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_multitenant_saas.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_no_fabricated_data.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_public_gateway.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_resilience_and_cache.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_security_hardening_2026_10_07.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_sentinel_security_integration.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_telemetry_persistence_and_sessions.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_tenant_isolation_mutations.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_tenant_isolation_reads.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
+    "Cortex/tests/unit/test_webhook_gateway_security.py": (
+        "Cortex suite: no PR-triggered workflow names this file "
+        "(tier-1 list is a curated subset). Collection home is the "
+        "whole-repo S2 run."
+    ),
     "FRIDAY/scripts/test_memora_integration.py": (
         "Needs the live Memora service (friday.memory.memora_client); "
         "cannot run in PR CI. Collection home is the whole-repo S2 run."
