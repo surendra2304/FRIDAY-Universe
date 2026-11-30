@@ -45,3 +45,12 @@
 - Per-set sizes under `/var/backups/friday-universe/` (root read owed).
 - Recovery mechanism 02:53 → 03:58 IST (leading hypothesis: deleted-but-open file closed; unproven).
 - Coordinator ruling: retention cap + mirror free-space gate + whether the REL-090 hold lifts (recommend: stands until retention is capped).
+
+## Checkpoint 2 — 2026-11-30 08:02 IST (completion)
+
+- Fresh first-hand read (bridge run_shell, Server 2, 02:32:58Z = 08:02:58 IST): `/dev/sda1 49G 44G 5.3G 90% /` — identical to the 03:58, 04:06, 07:13 (WATCH367 §D(b)) and 07:27 (TP10) reads. Disk stable ~4h at 5.3G free / 90%.
+- Diagnosis stands: grower is the REL-096 fleet-backup mirror into root-owned /var/backups/friday-universe/ (see checkpoint 1). No new growth since 04:06 IST.
+- Coordinator ruling landed: WATCH367 §D(b) (hub #2451 comment 7266578195) — REL-090 hold LIFTED conditional (read-only / low-write legs); high-write legs still need a coordinator note.
+- BE 07:18 §A (hub #2451 comment 7266683577) named the hub diagnosis post owed — filed as the completion post, hub #2451, 2026-11-30 ~08:05 IST.
+- Fix proposal (NOT executed — clearance owed): root per-set du; cap REL-096 retention; 2 GB pre-flight gate on the mirror step; move /var/backups off the root disk. Coordinator ruling on the proposal owed in the next WATCH/BE run.
+- Status: TASK-P11-05 COMPLETE — diagnosis task, no work PR (evidence-only, branch musetp7/task-p11-05-s2-disk-diagnosis). TP7 free, requesting next head.
