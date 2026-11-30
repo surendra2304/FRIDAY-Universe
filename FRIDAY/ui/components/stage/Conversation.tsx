@@ -92,6 +92,17 @@ export function Conversation({
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [bubbles, busy]);
 
+  /* TASK-P18-04: the composer textarea grows with the draft, up to
+     the 120px cap both themes set in CSS, then scrolls inside
+     itself. Resetting to auto first lets it shrink again after a
+     send clears the draft. */
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  }, [draft, textareaRef]);
+
   const send = useCallback(async () => {
     const text = draft.trim();
     if (!text || busy) return;
