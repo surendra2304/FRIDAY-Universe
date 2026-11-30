@@ -4,7 +4,7 @@
 - Assignment: WATCH392 (hub #2451 comment 7282875440) → Muse TP1 (head)
 - Claimed: 2026-11-30 ~21:05 IST (hub #2451 comment 7283325156)
 - Branch: `musetp1/task-p18-02-generated-greeting` (base main `3b1130f5`)
-- Status: IMPLEMENTED + LOCALLY TESTED. Live leg OWED (deploy + live-call proof).
+- Status: IMPLEMENTED + LOCALLY TESTED + **LIVE-PROVEN (deployed + two-session live-call proof, 2026-11-30 ~23:18 IST)**. Work PR owed; paired verdict + coordinator merge owed.
 
 ## The defect (owner diagnosis 7278998682 item 1)
 
@@ -84,7 +84,20 @@ path once the session is listening; WAV stays only as dead-air fallback.
   `livekit.plugins.google`, absent locally). Neither is touched by this change.
 - `py_compile` clean on the edited module.
 
-## Live leg OWED (not done this run)
+## Live leg COMPLETE (2026-11-30 ~23:03–23:18 IST, deploy clearance WATCH394 hub #2451 comment 7285881910)
+
+- **Deploy:** one file `FRIDAY/src/friday/voice/livekit_worker.py` @ `543724cd` onto the Server 3 checkout (`/opt/friday_universe`, HEAD `2c69befd`): backup of the old file to `/tmp/livekit_worker.py.bak-20261130` (sha256 `9a01bc34…`), `git fetch` of the branch, checkout of the single file; deployed sha256 `d3541e50…` — byte-identical to the branch file; `py_compile` clean; 3x `_greeting_delivered`. Rollback is the backup file + restart.
+- **Restart:** plain `systemctl restart FRIDAY-Voice.service` failed on polkit ("Interactive authentication required" — same as the FRD-064 controlled-stop attempt); `sudo -n systemctl restart` succeeded. Note: WATCH394's ruling says "restart FRIDAY.service" — the file is loaded by **FRIDAY-Voice.service** (worker PID 87938 → new PID **232823**), not by FRIDAY.service (API, PID 204369, untouched and still healthy); the voice service is the one restarted, per the ruling's intent. FRIDAY.service was NOT restarted.
+- **Post-restart:** FRIDAY-Voice.service active/running, PID 232823, clean start (skills registered, Oracle schema verified, Gemini key resolved); FRIDAY /health healthy.
+- **Live-call proof** — greeting-only harness (`FRIDAY/voice_acceptance/participant.py`, battery `p18-02-greeting-only-v1`, turns `[]`, run on Server 3 via bridge `run_shell`; artefacts `/tmp/p18-02/runs/<run-id>/` on Server 3):
+  - **Session 1** — room `friday-p18-02-20261130-173632`, 17:36:32–17:40:36 UTC. Journal: `VOICE generated greeting requested` 0.61 s after connect; `VOICE generated greeting delivered (model spoke)` 17:36:35.440; assistant item 17:36:41.994: *"Hello Surendra! I am here and ready to listen whenever you are. నమస్కారం, ఫ్రైడే సిద్ధంగా ఉంది."* Agent WAV: real speech seconds 1–7 (RMS 2668–5396, max 29571), silence after; WAV sha256 `b6494f55…` ≠ shipped `greeting.wav` (`44046a0e…`). No dead-air fallback line, no "never materialized".
+  - **Session 2** — room `friday-p18-02-20261130-174326`, 17:43:26–17:47:30 UTC. Journal: `VOICE generated greeting delivered (model spoke)` 17:43:29.458; assistant item 17:43:35.471: *"Hello, I am FRIDAY, and I am here and ready to listen. నమస్కారం, ఫ్రైడే సిద్ధంగా ఉంది."* Agent WAV: real speech seconds 1–7; WAV sha256 `b95f9ca1…` ≠ session 1 and ≠ `greeting.wav`. No fallback line.
+  - **The two greetings differ in wording** — generated, not the fixed recording. Voice status file after session 2: `closed`, provider `gemini-realtime:gemini-3.8-live`, voice `Aoede`, "owner left; session closed", pid 232823.
+- **Harness quirk (not a defect):** the participant's reply-end detector waits the full 240 s cap each session because the agent track streams continuous near-silent frames (max amplitude 1–2) after the greeting ends, so 2 s of frame silence never registers. Each greeting-only session therefore costs ~4 min; the greeting itself is ~7 s of speech in seconds 1–7. Noted for the harness, not chased here.
+- **Not exercised (stated, not claimed):** user-spoke suppression (the probe participant stays silent — no user speech to suppress over); the dead-air fallback (model greeting delivered both times — fallback stays code-reviewed + unit-tested); unavailable-notice shape (no unavailable job in either session).
+- **Final state:** FRIDAY-Voice.service active/running PID 232823; FRIDAY.service active PID 204369; /health healthy 17:48:21 UTC; Server 3 checkout diff is the one deployed file only.
+
+## Live leg OWED (not done this run) — SUPERSEDED, done above
 
 1. Deploy the branch to FRIDAY-Server (Server 3, 15.134.130.145) via the
    established deploy route and restart FRIDAY.service (MemoryMax 512 MB cap
