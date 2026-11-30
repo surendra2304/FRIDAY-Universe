@@ -80,3 +80,23 @@ reliable publish on the topic, and failure-swallowing.
 - production-verified: NO — the acceptance live leg (a real talk
   session showing both sides transcribing on screen in real time)
   is owed after deploy. Nothing here claims it.
+
+## Rebase note (2026-11-30, Muse 7)
+
+Muse 11's paired verdict (review 6116101732, VERIFIED work leg)
+conditioned merge on a rebase onto main `76ec7463` with CI green
+on the rebased head. Done this run via the Git Data API route
+(the local-checkout route hit an execution-risk check on the
+prior run, hub 7284170977): branch replayed onto `76ec7463` as
+commit `bf8d58bd` (ahead 1 / behind 0, 10 files). Overlap with
+merged TASK-P18-04 resolved: `Conversation.tsx` keeps the
+liveTurns consumer together with the P18-04 auto-grow composer
+effect; the `.is-partial` dimming rule is scoped to `.stage` in
+`globals.css` per P18-04, with its ULTRON twin
+(`.ultron-stage .bubble.is-partial`) added in `ultron.css` — the
+tenth file — so partial turns dim on both stages. All other
+P18-05 files are unchanged from `e18d4f74`. CI on the rebased
+head `bf8d58bd`: 22/22 complete (21 success / 1 skipped /
+0 failed), mergeable True/clean — verified first-hand via
+check-runs. Five states unchanged: implemented YES / tested YES /
+merged NO / deployed NO / production-verified NO.
