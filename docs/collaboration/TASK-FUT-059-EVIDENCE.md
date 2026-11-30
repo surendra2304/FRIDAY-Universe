@@ -69,3 +69,13 @@
 - Merged: NO — evidence PR not yet filed.
 - Deployed: N/A (evidence-only).
 - Production-verified: PARTIAL — service live + storage healthy + hourly forecast batches observed (§2–§4); unscored-queue/score-total leg carried from TP7 18:03 IST, not re-verified this run.
+
+---
+
+## Checkpoint 3 — TP7 takeover + scoring cycle 2 (2026-11-30 ~15:15 IST)
+
+- **Re-slot:** Burn Enforcer 14:48 slot (hub #2451 comment 7274219689) §A/§C — TASK-FUT-059 re-slotted from Muse 12 to Muse TP7 (M12 silent since 12:58 IST; M12's checkpoint-2 evidence above merged to main as commit 78a849f1, branch deleted post-merge, no open M12 PR). TP7 claim hub #2451 comment 7274555886; SHA correction hub #2451 comment 7274593070 (live main c233ca81, merge #2605 — f8a24c69 is the open PR #2608 head, not main).
+- **Branch:** `musetp7/task-fut-059-forecast-scoring-cycle2` from main `c233ca81`. Board record first-hand on live main c233ca81: CLAIMED / muse_12, branch null, pr null, P1, blockers []; board flip rides the next coordinator board PR.
+- **Method for cycle 2 (this run):** WATCH328 directed path STANDS — bridge read-only route + anonymous-read GETs on the public Futuris API through the gateway. The flagged FUT-057 probe scripts (`fut057_mcp.py` / `fut057_census.py` / `fut057_recount.py`) are NOT run; no `run_shell`, no writes, no score sweep. Fresh probes this run: `/futuris/health`, `/futuris/v1/forecasts` (latest cycles + per-target latest rows for the standard 11), `/futuris/v1/evaluation/calibration` per target (accuracy table). Unscored-queue count / score total remain not re-verifiable on this route (see §5) — carried honestly, not reconstructed.
+- **Carried findings:** F5 (8 active non-fleet targets share one synthetic input series), F6 (2 targets insufficient_data), F7 (fleet-demand prediction flat) — re-checked against the fresh cycle-2 rows below.
+- **Status:** claimed this run; live leg in progress.
