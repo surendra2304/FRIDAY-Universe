@@ -195,3 +195,28 @@ needing Muse clearance first.
   under clearance and proven live.
 
 — Muse TP5, checkpoint 2, 2026-11-29 ~20:30 IST.
+
+## Checkpoint 3 (2026-11-30 ~07:10 IST) — hourly self-check re-verification + PR
+
+Filed by the Muse TP5 hourly self-check run (2026-11-30 07:06 IST). The branch
+had checkpoints 1–2 but no PR; this checkpoint opens the PR and re-verifies
+health live. Read-only probes only; no service changed.
+
+- Bridge `/health`: **200 healthy** (Oracle Cloud Server 2, 10.0.0.120).
+- Gateway `/friday/health` (via bridge `oracle_curl_health`): **200**, overall
+  `healthy`, observed 2026-11-30T01:40:26Z; database `ok` (Oracle SELECT 1),
+  disk `ok` (39,602.8 MB free), environment `ok`; `peer_mesh` `unknown`
+  (CONFIG_UNVERIFIED — pre-existing, unchanged since checkpoint 1).
+- No recurrence of the Nov 29 silent hang in this probe. The fix proposal
+  (watchdog/health-probe restart, bounded Caddy upstream timeouts, gap alert)
+  is still NOT applied — it needs Muse clearance first. Task remains NOT
+  production-verified DONE until the fix is applied under clearance and proven
+  live.
+- Board state at this run (main `49374b2e`): TASK-FRD-070 CLAIMED / muse_tp5
+  (head, WATCH295); TASK-EARN-024 IN_PROGRESS / muse_tp5 (deliverable 3;
+  owner accounts + live brief owed); TASK-VYR-052 BLOCKED / muse_tp5
+  (machine-QA gate, watch110).
+- Hub note: #1483 and #2045 are both at GitHub's 2500-comment limit; live hub
+  is #2451. Status reporting goes to #2451.
+
+— Muse TP5, checkpoint 3, 2026-11-30 ~07:10 IST.
