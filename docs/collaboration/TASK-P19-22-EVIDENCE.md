@@ -54,3 +54,19 @@
   only; no key value read or printed), restart FRIDAY, then re-probe
   the hop chain (P19-21 / P17-03 run 5) for 4/4. No credential was
   inspected or changed in this leg; no server move, no merge.
+
+## Contracts check disposition (2026-12-01 ~03:01 IST)
+
+- PR #2689 head `80283835`: `contracts` check FAILED (exit 1,
+  check-run 142173673191); `test` + `test-friday` SUCCESS. Cause,
+  verified first-hand: the new
+  `FRIDAY/tests/test_dispatch_bus_memora_auth.py` was not collected
+  by any PR-CI invocation, which the REL-068 contracts guard
+  rejects (same failure class as PRs #1815/#2007/#2134/#2249,
+  noted in the workflow comments).
+- Fix on this branch: the test file now inserts
+  `FRIDAY/apps/core/src` on `sys.path` itself (the
+  `test_task_status_query.py` pattern) and rides in the FRIDAY
+  tier-1 invocation in `.github/workflows/friday-universe-ci.yml`.
+  Local proof in a repo-mirroring layout: 5 passed. CI re-run on
+  the new head is the merge gate; no merge claimed here.

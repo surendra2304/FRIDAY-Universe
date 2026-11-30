@@ -11,10 +11,16 @@ identity (P17-03 run 4, P19-21 cp1 hop 2).
 from __future__ import annotations
 
 import os
+import sys
+from pathlib import Path
 
 import pytest
 
-from friday_core.universe_dispatch_bus import UniverseDispatchBus
+_CORE_SRC = Path(__file__).resolve().parent.parent / "apps" / "core" / "src"
+if _CORE_SRC.is_dir() and str(_CORE_SRC) not in sys.path:
+    sys.path.insert(0, str(_CORE_SRC))
+
+from friday_core.universe_dispatch_bus import UniverseDispatchBus  # noqa: E402
 
 
 @pytest.fixture()
