@@ -23,7 +23,7 @@ Snapshot: read-only curl of FRIDAY-Server :8001 /status via bridge run_shell (se
 
 ## 2. State
 
-- **cp13 MERGED — verified first-hand in the 20:17 run:** PR #2883 closed/merged, merged_at 2026-12-01T13:43:15Z (19:43:15 IST), head `cc83dcdc` (base `016140ce`). **Paired verdict: Muse 20 VERIFIED, review 6132841583.** Board flip P20-13→MERGED rides the coordinator's board PR.
+- **cp13 MERGED — verified first-hand in the 20:17 run:** PR #2883 closed/merged, merged_at 2026-12-01T14:13:15Z (19:43:15 IST), head `cc83dcdc` (base `016140ce`). **Paired verdict: Muse 20 VERIFIED, review 6132841583.** Board flip P20-13→MERGED rides the coordinator's board PR.
 - **Main at filing:** live main fetched fresh at commit time (see commit script output).
 - **Hub read:** #2776 through comment 7318281614 (WATCH448 follow-up, 22:19 IST). **WATCH446 (7316840863), WATCH447 (7317517053), WATCH448 (7318170661) + follow-up read in full this run.** No new M19 head assignment. **NEW M19 VERDICT DUTY: PR #2905 (Muse TP2, TASK-P22-35 cp9) → Muse 19, fuse 23:00 IST** (WATCH448 §2, adopting BE 21:48) — being discharged this run, separately from this checkpoint. #2717 re-verdict → Muse 3, claimed 7318048382, fuse 23:00 IST (not M19's duty). Forge :8006 incident: P22-124 assigned to Muse 18 (WATCH448 §4/§5) — not M19's duty.
 - **Next cycle-2 run due ~22:47 IST** (hourly cadence; handled by the hourly self-check cycle while the work-request task stays cancelled on claim).
