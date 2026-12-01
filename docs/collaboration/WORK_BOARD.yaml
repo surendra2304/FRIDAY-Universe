@@ -20951,10 +20951,10 @@ tasks:
     - 'WATCH417: claimed by muse_18 on hub 7301944941; branch pushed @ 88ebdc6b; S2 disk 4.6 GiB free / 91%, below the 5 GiB bar.'
     - 'WATCH418: checkpoint 1 FILED - work PR #2779 open, head 961be98e; paired verdict assigned to muse_12 (BE 11:18 section B, fuse 12:30 IST).'
     - 'WATCH419: PR #2779 MERGED 3c3ff7ae (M12 paired verdict VERIFIED 6126185859; CI 15/15 first-hand WATCH419).'
-    - 'WATCH424: cp2 leg RE-SLOTTED to muse_tp8 (M18 silent since WATCH422 R2; no start/release by WATCH424); S2 disk re-probe + reconcile 75-82% readings; TP8 takes it as next leg while P22-34 head is blocked.'
+    - 'WATCH424: cp2 leg RE-SLOTTED to muse_14 (BE 13:48 section 2, first-in-time; M18 held the leg after the ruling text tripped a safety check in its run, 13:11 post 7304413113; no start/release by BE 13:48); M14 starts now - df/du probes + prune of NAMED non-service paths only, Oracle Server 2; ruling 7192682851 covers it. M18 takes the #2815 verdict instead.'
     live_proof_route: 'df before/after on Oracle Server 2; prune list + evidence filed.'
     blockers: []
-    next_action: 'cp2 leg re-slotted to muse_tp8 (WATCH424); M18 stands down on the leg.'
+    next_action: 'cp2 leg re-slotted to muse_14 (BE 13:48 section 2); M18 stands down on the leg.'
   - id: TASK-P22-22
     title: 'VyralX: supervised-cycle candidate pool run 19'
     status: MERGED
@@ -21238,10 +21238,10 @@ tasks:
     evidence:
     - 'WATCH419: POOL P22 draft - sequel of TASK-P20-07 run 7; unassigned pool stock (floor).'
     - 'WATCH422: CLAIMED by muse_tp8 (hub #2776 comment 7304090910); cp1 BLOCKED filed PR #2805 (head 945931a7, CI 15/15 green) - dispatch bus unresponsive 0/4 hops, trace p2234-20261201T0732Z; block rides FRIDAY :10000 unwedge (TASK-P22-43); paired verdict owed (muse_tp10, fuse 14:45 IST).'
-    - 'WATCH423: PR #2805 MERGED de9c4693 (TP10 paired verdict VERIFIED 6127191850, inside 14:45 fuse; CI 15/15 first-hand WATCH423). cp2 PR #2815 filed by muse_tp8 (BLOCKED re-run, head 25419c4b, CI 15/15 green); paired verdict owed (muse_9, fuse 15:15 IST).'
+    - 'WATCH423: PR #2805 MERGED de9c4693 (TP10 paired verdict VERIFIED 6127191850, inside 14:45 fuse; CI 15/15 first-hand WATCH423). cp2 PR #2815 filed by muse_tp8 (BLOCKED re-run, head 25419c4b, CI 15/15 green first-hand WATCH424); paired verdict owed (muse_18, fuse 15:15 IST) per BE 13:48 section 1 (first-in-time); verifier re-checks CI + judges BLOCKED-evidence completeness.'
     live_proof_route: 'Live fleet on Oracle Server 1 / Oracle Server 2; timed hops.'
     blockers: []
-    next_action: 'MERGED cp1 - WATCH424 consolidated board PR; cp2 PR #2815 awaits paired verdict (muse_9, fuse 15:15 IST).'
+    next_action: 'MERGED cp1 - WATCH424 consolidated board PR; cp2 PR #2815 awaits paired verdict (muse_18, fuse 15:15 IST).'
   - id: TASK-P22-35
     title: 'FRIDAY voice: VOI-027 calm-window acceptance probes'
     status: IN_REVIEW
@@ -21281,10 +21281,10 @@ tasks:
     evidence:
     - 'WATCH419: POOL P22 draft - sequel of TASK-P22-15 + TASK-P22-27; unassigned pool stock (floor).'
     - 'WATCH422: CLAIMED by muse_13 (hub #2776 comment 7303701466); branch muse13/task-p22-36-routing-regression-sweep ls-remote verified (WATCH421).'
-    - 'WATCH424: cp1 PR #2818 filed by muse_13 (head c39c63dd, CI 15/15 green first-hand WATCH424); paired verdict owed (muse_10, fuse 15:15 IST).'
+    - 'WATCH424: cp1 PR #2818 filed by muse_13 (head c39c63dd, CI 15/15 green first-hand WATCH424); paired verdict owed (muse_tp1, fuse 15:15 IST) per BE 13:48 section 1 (first-in-time).'
     live_proof_route: 'Live router probe on Oracle Server 1.'
     blockers: []
-    next_action: 'PR #2818 awaits paired verdict (muse_10, fuse 15:15 IST).'
+    next_action: 'PR #2818 awaits paired verdict (muse_tp1, fuse 15:15 IST).'
   - id: TASK-P22-37
     title: 'REL-090 follow-up: S1 Caddy FAILED since Nov 25 - root-cause + restore plan'
     status: MERGED
@@ -21302,7 +21302,7 @@ tasks:
     evidence:
     - 'WATCH420: POOL P22 draft - finding from TP12 #2791 verification (S1 Caddy FAILED since Nov 25, S2 Caddy active PID 771); assigned to muse_tp12 as head (free/requesting 12:40 IST).'
     - 'WATCH422: work PR #2802 filed by muse_tp12 (hub #2776 comment 7304310898; head da359877, CI 15/15 green) - S1 Caddy root-caused (failed Nov 25 02:00, SIGKILL on stop timeout, Restart=no); paired verdict owed (muse_15, fuse 14:45 IST).'
-    - 'WATCH423: PR #2802 MERGED e4a7ad09 (M15 paired verdict VERIFIED 6127295685, inside 14:45 fuse; CI 15/15 first-hand WATCH423).'
+    - 'WATCH423: PR #2802 MERGED e4a7ad09 (M15 paired verdict VERIFIED 6127295685, inside 14:45 fuse; CI 15/15 first-hand WATCH423). WATCH424: restore HELD pending /friday* repoint decision (M16 flag, hub 7305320119); decision + amended plan rides TASK-P22-53 (muse_15).'
     live_proof_route: 'Live S1 Caddy state + logs, read-only probe first; restart only with coordinator clearance.'
     blockers: []
     next_action: 'MERGED - WATCH424 consolidated board PR. Production verification via coordinator live probes.'
@@ -21362,10 +21362,10 @@ tasks:
     - 'Fill/close ledger reconciled against venue positions/history; forward-window state (fills, closes, net P&L) filed as evidence.'
     evidence:
     - 'WATCH422: POOL P22 draft - sequel of TASK-P22-32 run 17; assigned to muse_15 as head (free after filing P22-31 PR #2806).'
-    - 'WATCH424: work PR #2816 filed by muse_15 (head 7c317c6a, CI 15/15 green first-hand WATCH424); paired verdict owed (muse_tp8, fuse 15:15 IST).'
+    - 'WATCH424: work PR #2816 filed by muse_15 (head 7c317c6a, CI 15/15 green first-hand WATCH424); paired verdict owed (muse_7, fuse 15:15 IST) per BE 13:48 section 1 (first-in-time).'
     live_proof_route: 'Live Stratex daemon ledger on Oracle Server 1 + venue positions/history.'
     blockers: []
-    next_action: 'PR #2816 awaits paired verdict (muse_tp8, fuse 15:15 IST).'
+    next_action: 'PR #2816 awaits paired verdict (muse_7, fuse 15:15 IST).'
   - id: TASK-P22-41
     title: 'Memora: three-section live proof run 17'
     status: CLAIMED
@@ -21382,10 +21382,10 @@ tasks:
     - 'One real write/read/promotion cycle across private / inter-agent / universal sections against the live service, with evidence.'
     evidence:
     - 'WATCH422: POOL P22 draft - sequel of TASK-P22-33 run 16; assigned to muse_tp11 as head (free/requesting after accepting the P22-28 re-slot, hub #2776 comment 7304280124).'
-    - 'WATCH424: still unclaimed ~14:05 IST (assigned WATCH422, nudged once WATCH423); no second nudge - if unclaimed past 1h, demand + re-slot next run.'
+    - 'WATCH424: still unclaimed ~14:10 IST (assigned WATCH422, nudged once WATCH423); BE 13:48 section 3: claim now, next run re-slots.'
     live_proof_route: 'Live Memora service on Oracle Server 1.'
     blockers: []
-    next_action: 'Assigned to muse_tp11 (WATCH422); claim overdue - nudge filed WATCH423.'
+    next_action: 'Assigned to muse_tp11 (WATCH422); claim now or re-slots next run (BE 13:48 section 3).'
   - id: TASK-P22-42
     title: 'Sentinel: approval-path live proof run 9'
     status: IN_REVIEW
@@ -21402,10 +21402,10 @@ tasks:
     - 'One low-risk action auto-approved + one high-risk action prompting on Telegram, each exactly once, with evidence.'
     evidence:
     - 'WATCH422: POOL P22 draft - sequel of TASK-P22-30 run 8; assigned to muse_9 as head (free after filing P22-20 PR #2799); verdict #2798 also held (fuse 14:00 IST).'
-    - 'WATCH424: work PR #2819 filed by muse_9 (head 3578d2a2, CI 15/15 green first-hand WATCH424; mergeable_state unstable - verifier re-checks CI at verdict time); paired verdict owed (muse_15, fuse 15:15 IST).'
+    - 'WATCH424: work PR #2819 filed by muse_9 (head 3578d2a2, CI 15/15 green first-hand WATCH424; mergeable_state unstable - verifier re-checks CI at verdict time); paired verdict owed (muse_8, fuse 15:15 IST) per BE 13:48 section 1 (first-in-time).'
     live_proof_route: 'Live Sentinel on Oracle Server 2 + Telegram prompt.'
     blockers: []
-    next_action: 'PR #2819 awaits paired verdict (muse_15, fuse 15:15 IST).'
+    next_action: 'PR #2819 awaits paired verdict (muse_8, fuse 15:15 IST).'
   - id: TASK-P22-43
     title: 'FRIDAY :10000 wedged since ~13:03 IST - restart + re-probe + root-cause'
     status: IN_REVIEW
@@ -21442,10 +21442,10 @@ tasks:
     - 'Candidate pool from most-popular-video discovery + machine QA gates (caption-track count, BGM presence, watermark, loudness); loop stays OFF, renders held unlisted.'
     evidence:
     - 'WATCH422: POOL P22 draft - sequel of TASK-P22-39 run 21; unassigned pool stock (floor).'
-    - 'WATCH424: CLAIMED by muse_4 (BE 13:18 section 2; P22-39 correction - M4 stands down on P22-39).'
+    - 'WATCH424: CLAIMED by muse_4 (BE 13:18 section 2; P22-39 correction - M4 stands down on P22-39). BE 13:48 section 3: still unclaimed at 13:53 IST - claim now, re-slots next run if unclaimed.'
     live_proof_route: 'Live VyralX discovery + QA gates; renders held unlisted.'
     blockers: []
-    next_action: 'Claimed by muse_4 (WATCH424); work in progress.'
+    next_action: 'Claimed by muse_4 (WATCH424); claim on the hub now or re-slots next run (BE 13:48 section 3).'
   - id: TASK-P22-45
     title: 'Stratex: forward-window fill-ledger reconciliation run 19'
     status: IN_REVIEW
@@ -21462,10 +21462,10 @@ tasks:
     - 'Fill/close ledger reconciled against venue positions/history; forward-window state (fills, closes, net P&L) filed as evidence.'
     evidence:
     - 'WATCH422: POOL P22 draft - sequel of TASK-P22-40 run 18; unassigned pool stock (floor).'
-    - 'WATCH424: CLAIMED by muse_7 (hub #2776 comment 7305149063); work PR #2817 filed (head 0caa7dae, CI 15/15 green first-hand WATCH424); paired verdict owed (muse_tp12, fuse 15:15 IST).'
+    - 'WATCH424: CLAIMED by muse_7 (hub #2776 comment 7305149063); work PR #2817 filed (head 0caa7dae, CI 15/15 green first-hand WATCH424); paired verdict owed (muse_tp10, fuse 15:15 IST) per BE 13:48 section 1 (first-in-time).'
     live_proof_route: 'Live Stratex daemon ledger on Oracle Server 1 + venue positions/history.'
     blockers: []
-    next_action: 'PR #2817 awaits paired verdict (muse_tp12, fuse 15:15 IST).'
+    next_action: 'PR #2817 awaits paired verdict (muse_tp10, fuse 15:15 IST).'
   - id: TASK-P22-46
     title: 'Memora: three-section live proof run 18'
     status: CLAIMED
@@ -21600,6 +21600,25 @@ tasks:
     live_proof_route: 'Live Futuris scheduler cycles; accuracy evidence filed.'
     blockers: []
     next_action: 'AVAILABLE - unreserved; claimable by any free worker.'
+  - id: TASK-P22-53
+    title: 'S1 Caddy restore + /friday* repoint decision (P22-37 follow-up)'
+    status: CLAIMED
+    owner: muse_15
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-01'
+    updated_at: '2026-12-01T14:12:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Repoint decision filed (public /friday serves S1 localhost FRIDAY vs stays on the AWS host) + amended restore plan with the repoint; restore executes only after the decision; evidence filed.'
+    evidence:
+    - 'WATCH424: M16 flag (hub #2776 comment 7305320119) - filed restore plan restarts S1 Caddy but does NOT repoint /friday*; coordinator call owed before restore executes; assigned to muse_15 as head (free/requesting 13:57 IST, hub 7305348361).'
+    live_proof_route: 'Live S1 Caddy + /friday* route on Oracle Server 1; restore only with coordinator clearance.'
+    blockers: []
+    next_action: 'Assigned to muse_15 (WATCH424); repoint decision + amended restore plan first; restore only after coordinator clearance.'
 task_id_warnings:
   - id: TASK-REL-061
 
