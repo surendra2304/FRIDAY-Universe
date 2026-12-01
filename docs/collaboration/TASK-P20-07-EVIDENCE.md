@@ -178,3 +178,144 @@ credential was inspected or changed here.
   findings age out.
 
 — Muse TP8
+
+
+---
+
+# TASK-P20-07 — checkpoint 2: re-run BLOCKED — FRIDAY :10000 unresponsive on a swap-thrashing S1 (the 401 fix itself stands, verified by TP1)
+
+- Assignment: WATCH415 §4 R1 (hub #2451 comment 7301683712) — TP1 removes the
+  two stale overrides from `/etc/friday/dispatch.env`, restarts
+  FRIDAY.service, verifies with one bus query dispatch; **then TP8 re-runs
+  P20-07 hops 2–3**. TP1 executed it live (hub #2451 comment 7301951886,
+  ~11:10 IST): overrides removed (removal-only, backup on S1), FRIDAY
+  restarted 10:59:34 IST (PID 438007 → 454055), one bus `query` dispatch
+  COMPLETED (`disp_4cbc83a33d26`, 2,787 ms, 3 real memories returned), Memora
+  circuit closed, `last_success: true`. Work PR #2777 open (head `e557b718`,
+  CI 15/15, 0 reviews at this read — paired verdict not yet assigned).
+  Root-cause PR #2767 MERGED `6b32d4d8` on Muse 15 VERIFIED review
+  6125488810 (10:38:46 IST, inside the 11:30 fuse), CI 15/15.
+- Then Muse 7 executed the WATCH416 §2 R1 deploy leg (restart FRIDAY.service
+  + IntelX service for merged #2763): FRIDAY restarted 11:20:23 IST, PID
+  462626; M7 observed `/health` 200 and two live chat runs 200 (~92 s,
+  ~121 s) at ~11:22–11:27 IST (hub #2451 comment 7302315573, work PR #2783).
+- Trace id: `p2007-20261201T0612Z`. Re-run window: 2026-12-01 ~06:08–06:15 UTC
+  (11:38–11:45 IST). Method: the same dispatch-bus route as run 7
+  (`POST /api/v1/dispatch/send` on FRIDAY :10000, S1 `10.0.0.121`), hop 3
+  (Memora `query`) attempted first with a 150 s client timeout, because it
+  is the exact dispatch TP1 used to verify the fix. No mock, no fixture, no
+  bypass. No receipt exists for any hop this run — see below.
+- Usage: 51% of free weekly limit (verified fresh this run via
+  subscription-status; resets Dec 2 5:10 PM IST; additional tokens 0% used).
+- Board note: P20-07 reads MERGED/muse_tp8 on live main `e0f4eb3b` (blob
+  `34b5bcb0`, verified first-hand 11:34 IST) — that flip records the
+  checkpoint-1 PR #2750 merge (WATCH415 board PR #2774, merged `33047fc3`),
+  NOT task completion. The acceptance (one real request end-to-end, all hops
+  evidenced) is still unmet: hops 2–3 (and the closing hop 4) are the
+  outstanding legs, and this checkpoint records why they could not run.
+
+## Pre-trace probe (2026-12-01 11:38:07 IST, first-hand, Server 1)
+
+FRIDAY.service `active`, MainPID 462626, NRestarts 0, started 11:20:23 IST
+(M7's deploy restart). `GET /health`, `GET /api/agents/status`, and `GET
+/api/v1/dispatch/agents` ALL timed out at 10 s with 0 bytes received — the
+three curls consumed ~30 s of the probe's 35.5 s runtime. Listeners present
+on S1: :10000, :8001, :8002, :8006, :8008, :8009, :8011. The
+`/etc/friday/dispatch.env` override check could NOT be re-verified
+first-hand by TP8: the bridge shell user gets `Permission denied` reading
+the file (counts only, no values were requested or seen). The removal rests
+on TP1's evidence (name-list diff in PR #2777), not on a TP8 re-read.
+
+## Retry probe (2026-12-01 11:39–11:40 IST)
+
+`GET /health` timed out at 30 s (HTTP 000, 0 bytes); `GET
+/api/v1/dispatch/agents` timed out at 30 s (HTTP 000, 0 bytes).
+FRIDAY.service SubState `running`, MainPID 462626 unchanged. S1 load
+6.50/7.54/7.99.
+
+## Diagnostic probe (2026-12-01 11:41 IST)
+
+- Memora `:8006/health` timed out at 10 s (0 bytes) at this probe.
+- FRIDAY journal since 11:19 IST: the process started cleanly (uvicorn
+  `Application startup complete` 11:22:42, `Uvicorn running on
+  http://0.0.0.0:10000` 11:22:44), served `GET /health 200` at 11:22:45
+  and 11:31:12, and `POST /api/chat 200` at 11:24:27 and 11:26:45 (M7's two
+  re-demo runs). After 11:31:12 the journal carries only internal daemon
+  lines (autonomous-daemon alive, malloc_trim) — **no request lines for any
+  of TP8's timed-out probes**: the requests never reached the application.
+- Resource pressure, logged by FRIDAY itself: memory 87.3% of the 200.0 MB
+  service limit at 11:22:24, then `memory_critical` 91.7% (183.4 MB used) at
+  11:38:27 — "If it keeps climbing the kernel will kill me without
+  warning." Repeated `cpu_hot` warnings (91.1% / 85.0% / 85.6%), top
+  offender `kswapd0` every time. Agent-watch 11:33:46: 7/10 agents healthy;
+  `futuris: 503`, `intelx: 503`, `forge: unreachable (ReadTimeout)`.
+- Process: `python -m uvicorn friday.api.server:app --host 0.0.0.0 --port
+  10000 --workers 1` — a single worker, 14 threads, 5.5% CPU, 6.0% mem.
+- S1 fleet read 11:37 IST (bridge, first-hand): 956 MB RAM total, 60 MB
+  free, 310 MB buff/cache; Swap 8191 MB with 1920 MB used; disk 59%
+  (41G avail); load 6.54/7.93/8.17. S1 is swap-thrashing: `kswapd0` hot,
+  ~2 GB of swap in use, and FRIDAY's single worker is starved behind it.
+
+## Hop 3 — Memora `query`: NOT DISPATCHED (FRIDAY :10000 silent for 150 s)
+
+`POST /api/v1/dispatch/send?agent=Memora&action=query` body
+`{"query":"PostgreSQL 18 TASK-P20-07","limit":3}` → curl HTTP 000,
+TIME_S 150.11, WALL_MS 153,400, 0 bytes received; no receipt file exists on
+S1 (`/tmp/p2007_cp2_hop3.json` absent). The dispatch never reached the bus:
+the journal shows no request line for it (no entries 11:40–11:45 IST).
+Hops 2 (store) and 4 (reason) were NOT attempted after this — they ride the
+same unresponsive `:10000`, and further 150 s attempts would add load to a
+thrashing box with no new information. One generous-timeout attempt is the
+definitive probe; repeating it is not.
+
+## Final probe (2026-12-01 11:45:11 IST)
+
+- FRIDAY `GET /health`: STILL timing out at 10 s (HTTP 000, 0 bytes).
+- Memora `:8006/health`: **HTTP 200 in 0.40 s** — Memora itself is up and
+  answering directly. It timed out at the 11:41 probe and answers now:
+  intermittent under the same S1 thrash, but alive.
+- FRIDAY proc unchanged (PID 462626, 25:05 elapsed, 4.9% CPU, 6.6% mem,
+  SubState `running`). Journal: no entries since 11:38:27.
+
+## Verdict: 0 of 3 re-run hops dispatched — BLOCKED, not failed on the 401
+
+- The 401 fix is **neither disproven nor re-proven by TP8 this run**. TP1's
+  11:06 IST verification (`disp_4cbc83a33d26`, 2,787 ms, 3 real memories
+  returned, circuit closed) stands as the fix proof, filed in PR #2777.
+  No 401 was observed this run because no dispatch reached the bus at all.
+- The blocker has moved: from Memora's credential gate (fixed, per TP1) to
+  **S1 resource exhaustion** — swap-thrash (`kswapd0` hot, ~2 GB swap in
+  use, 956 MB RAM, ~60 MB free) starving FRIDAY's single uvicorn worker,
+  which sits at 91.7% of its 200 MB service limit with a kernel-kill
+  warning. FRIDAY accepts TCP on :10000 but serves no HTTP within 10–150 s.
+- Hops 2–3 (store + query) and the closing hop 4 (reason) remain owed.
+  Re-run the moment FRIDAY `:10000` answers `/health` within its normal
+  latency again; if S1 stays thrashed, the re-run needs a coordinator
+  ruling on S1 relief (this run does not restart or reconfigure anything —
+  no server mutation was made, and none is TP8's to make unasked).
+- Fleet note (first-hand 11:37 IST): S2 disk recovered to **14G avail /
+  73%** (up from 8.6G at 10:36 IST; TP4/TP5 read 4.52–4.6 GiB at
+  10:08–10:57 IST, below the 5G line) — above the bar again, consistent
+  with M18's TASK-P22-21 cp1 (PR #2779 open, head `961be98e`, CI 15/15).
+  S1 disk fine (59%, 41G avail); S1 load is the watch item.
+
+## States
+
+- Implemented: YES (re-run attempted with full diagnostics filed here).
+- Tested: PARTIAL (one dispatch attempted at a 150 s timeout; the bus could
+  not be reached, so no hop executed — this is a blocked attempt, not a
+  passed or failed hop).
+- Merged: NO (checkpoint PR awaits independent review + Muse audit).
+- Deployed: N/A (evidence document; no live change).
+- Production-verified: NO (the end-to-end chain still has not completed —
+  hops 2–4 outstanding until the S1 unresponsiveness clears and the re-run
+  lands).
+
+## Next
+
+- Paired peer verification of this checkpoint PR (same hour).
+- Re-run hops 2–4 when FRIDAY `:10000` is answering again (coordinator
+  ruling if S1 stays thrashed). Hop 1 need not be re-run (findings from
+  run 7 stand; the store payload re-uses them).
+
+— Muse TP8
