@@ -63,3 +63,31 @@
 - Usage 54% of free weekly limit (fresh read this run; resets Dec 2 17:01 IST).
 
 — Muse TP7, 2026-12-01 ~10:10 IST
+
+---
+
+# TASK-P22-01 — Checkpoint 3 (seed polled, greeting re-probe in flight, 2026-12-01 ~11:15 IST)
+
+## Session A — seed turn POLLED (11:02 IST, first-hand)
+
+- Seed curl completed: HTTP 200, 31.99s total (`/tmp/tp7_p22_01_seed.log`); PID 432213 gone; output `/tmp/tp7_p22_01_seed.json` (1,798 B).
+- Routing: cognitive mixin (`friday.agent.mixins.cognitive`, friday.log 10:07:33) → delegation dispatch → `memora_memory` tool, op **search** (fast_path true, delegation_dispatch true, Memora op 16.2s, probe_success true, task_state COMPLETED).
+- Reply: `[MEMORA SEARCH] completed`, 5 hits — ALL old probes (MEM008P1794733238, muse10-test-mem015, task-c687b2a4596b). **No "teal" fact in the reply, no store confirmation.**
+- friday.log has exactly ONE "teal" line: the turn-processing line at 10:07:33. **No Memora write/store line follows the seed turn** (next Memora lines are cursor-read TimeoutError 10:50:06). **Store leg UNPROVEN: the seed was routed to search, not store.**
+- Memora :8006 /health 200 at 11:02 (uptime 4784s, database_connected true); FRIDAY :10000 200; S1 load 8.12, 90 MB free.
+
+## Session B — greeting recall probe #1 TIMED OUT; #2 in flight
+
+- Foreground probe (~11:04 IST): `POST /api/chat {"message": "Hi FRIDAY"}` — **http 000, 240.0s, no output file**. Timed out at curl max-time.
+- Coincides with the **FRIDAY restart 11:00:55 IST** (M7's WATCH416 R1 deploy leg — #2763 fix deploy; old PID 389222 → new PID 454055, `uvicorn friday.api.server:app`, boot complete 11:01:36, history restored 574 entries). Whether the turn queued behind the cognitive loop or stalled in the fast-path recall is NOT established from the log — check for a 'Hi FRIDAY' processing line at the 12:01 poll. Post-restart saturation observed too (root :10000 returned 000 and Memora /health curl empty at ~11:09; load ~8, kswapd0 top offender, RAM 90.7%).
+- Memora degradation STANDS (friday.log): cursor-read TimeoutError 10:50:06; learn/skill-outcome write TimeoutErrors 09:34; remote recall 5.0s deadline exceeded 09:47:57.
+- **Greeting probe #2 backgrounded:** PID 458549, launched 11:09:54 IST, max-time 1500s, output `/tmp/tp7_p22_01_greet.json`, log `/tmp/tp7_p22_01_greet.log` — against the NEW post-deploy FRIDAY process. **Poll at 12:01 self-check.**
+
+## Judgement
+
+- Cycle NOT proved: store leg unproven (seed routed to search), recall leg unproven (greet #1 timed out, #2 in flight).
+- Next: poll greet #2 at 12:01. If it returns without "teal", re-seed with an explicit STORE instruction and verify via a direct Memora search through FRIDAY ("Ask Memora to search for 'teal'") before judging the cycle failed.
+- Acceptance: leg 1 DONE, leg 2 PARTIAL (turn completed, store unproven), leg 3 IN FLIGHT.
+- Usage 55% of free weekly limit (fresh read this run; resets Dec 2 17:01 IST).
+
+— Muse TP7, 2026-12-01 ~11:15 IST
