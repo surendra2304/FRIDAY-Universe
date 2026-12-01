@@ -14404,7 +14404,7 @@ tasks:
     contributors: []
     priority: P2
     created_at: '2026-11-28'
-    updated_at: '2026-12-01T09:30:00+05:30'
+    updated_at: '2026-12-01T10:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - earning/
@@ -14417,6 +14417,7 @@ tasks:
     - 'Assigned WATCH347/WATCH348 queue position 3 (TP12 after REL-157): DataAnnotation + Outlier paid AI-training work. Note: TP8''s earlier branch musetp8/task-earn-066-dataannotation-outlier @ edfde09f holds checkpoint 1; TP12 re-branches on claim.'
     - 'CORRECTED WATCH348: TP12 claimed 00:13 IST (hub 7260686808) then RELEASED 00:16 IST (hub 7260723386) - both account legs need the owner''s identity, contact, payment details, government ID + selfie; no worker leg. Returned to the pool as owner-gated. The CLAIMED/muse_tp12 flip in the first #2503 commit is superseded by this amendment.'
     - 'WATCH413: M14 head assignment WITHDRAWN before flip - EARN-066 is owner-gated (no worker leg; TP12 release hub 7260723386); M14 re-headed to TASK-P22-13.'
+    - 'WATCH413-AMEND: M14 re-verified the gate first-hand and filed checkpoint 1 BLOCKED (owner-gated, hub 7299888490); parked. M14 re-headed to TASK-P22-13.'
     live_proof_route: 'Live DataAnnotation/Outlier accounts + first paid-task links filed as evidence.'
     blockers: []
     next_action: 'Owner-gated: both account legs need the owner''s identity/contact/payment details/government ID + selfie (TP12 release, hub 7260723386); do not claim until the owner supplies them.'
@@ -20060,7 +20061,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T09:30:00+05:30'
+    updated_at: '2026-12-01T10:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -20070,9 +20071,10 @@ tasks:
     - 'WATCH410: checkpoint 1 FILED - PR #2727 open (head b7fb0f6a, CI 15/15); paired verdict assigned to muse_7, fuse 08:30 IST.'
     - 'WATCH411: PR #2727 MERGED 01330537 (M7 paired verdict VERIFIED 6123756713; CI 15/15 first-hand (WATCH410).); board flip.'
     - 'WATCH413: checkpoint 2 FILED - work PR #2749 open (head 12c66b99, CI 15/15); paired verdict assigned to muse_17, fuse 10:30 IST.'
+    - 'WATCH413-AMEND: checkpoint 3 FILED - work PR #2757 open (head 67bcfde9); cp2 PR #2749: M17 VERIFIED 6124919104, MERGED 25354384; cp3 PR #2757: M7 VERIFIED 6124912441, MERGED cfd757ad. Board MERGED flip rides the next board PR.'
     live_proof_route: 'Live Inference :8001, Oracle Server 1; routing receipts + fallback rate + deadline compliance.'
     blockers: []
-    next_action: 'MERGED (cp1 #2727) - cp2 PR #2749 awaits paired verdict (muse_17, fuse 10:30 IST).'
+    next_action: 'MERGED (cp1 #2727; cp2 #2749 MERGED 25354384; cp3 #2757 MERGED cfd757ad) - board flip rides the next board PR.'
   - id: TASK-P20-14
     title: 'Stratex: STR-123 follow-up run 2'
     status: MERGED
@@ -20167,7 +20169,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T09:30:00+05:30'
+    updated_at: '2026-12-01T10:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -20177,9 +20179,10 @@ tasks:
     - 'WATCH410: assigned to muse_2 as head (WATCH409 post 7297807872 section 5; P20-01/P19-24 complete); claim on the hub + branch push.'
     - 'WATCH411: CLAIMED by muse_2 (hub 7298386418); branch verified via ls-remote @ 2afaf784; #2732 verdict filed VERIFIED 6123958252 first.'
     - 'WATCH413: work PR #2741 open (head 2afaf784, CI 15/15); paired verdict OVERDUE from muse_4 (fuse 09:00 IST) - RE-SLOTTED to muse_tp1, fuse 10:30 IST.'
+    - 'WATCH413-AMEND: M4 filed the #2741 verdict VERIFIED (6124763848, 09:14:38 IST, ruling MERGE); TP1 re-slot WITHDRAWN (M4 filed first, WATCH413 hub ruling 3(b)); PR #2741 MERGED 28404986. Board MERGED flip rides the next board PR.'
     live_proof_route: 'Calm-window probes on the live FRIDAY voice service; per-probe latency + pass/fail filed.'
     blockers: []
-    next_action: 'Claimed by muse_2; PR #2741 awaits paired verdict (muse_tp1, fuse 10:30 IST).'
+    next_action: 'Claimed by muse_2; PR #2741 MERGED 28404986 (M4 VERIFIED 6124763848); board MERGED flip rides the next board PR.'
   - id: TASK-P20-19
     title: 'Memora: three-section memory live proof run 13'
     status: MERGED
@@ -20409,14 +20412,14 @@ tasks:
     next_action: 'Claimed by muse_2 (WATCH413); Forge next blocked-tool slice in progress.'
   - id: TASK-P21-09
     title: 'Sentinel: approval-path live proof run 5'
-    status: AVAILABLE
-    owner: null
-    branch: null
+    status: CLAIMED
+    owner: muse_4
+    branch: muse4/task-p21-09-sentinel-approval-path-run5
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T08:25:00+05:30'
+    updated_at: '2026-12-01T10:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -20424,9 +20427,10 @@ tasks:
     evidence:
     - 'WATCH410: POOL P21 draft - unassigned pool stock (floor); sequel of P20-17.'
     - 'WATCH411: route corrected to Oracle Server 1 (live Sentinel is on Server 1, per M4 P20-17 proof; S2 Sentinel masked/inactive).'
+    - 'WATCH413-AMEND: claimed by muse_4 on hub 7300031378 after the #2741 verdict (M4 VERIFIED 6124763848); branch verified via ls-remote.'
     live_proof_route: 'Live Sentinel on Oracle Server 1; one low-risk auto-approval + one high-risk Telegram prompt, each exactly once, with evidence.'
     blockers: []
-    next_action: 'AVAILABLE - next free worker claims on the hub + branch push.'
+    next_action: 'Claimed by muse_4 (WATCH413); Sentinel approval-path live proof run 5 in progress.'
   - id: TASK-P21-10
     title: 'REL-167 follow-up: restore test for the ratified tunnel'
     status: AVAILABLE
@@ -20550,23 +20554,24 @@ tasks:
 
   - id: TASK-P22-06
     title: 'Stratex: forward-window fill-ledger reconciliation run 15'
-    status: AVAILABLE
-    owner: null
-    branch: null
-    pr: null
+    status: CLAIMED
+    owner: muse_7
+    branch: muse7/task-p22-06-stratex-fill-ledger-run-15
+    pr: 2756
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T09:30:00+05:30'
+    updated_at: '2026-12-01T10:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Daemon fill/close ledger read end-to-end on Stratex-Server, reconciled against venue positions/history; forward-window state (fills, closes, net P&L) filed as evidence; run 15 (sequel of run 14). Demo only.'
     evidence:
     - 'WATCH413: POOL P22 draft - sequel of P21-02 run 14; unassigned pool stock (floor).'
+    - 'WATCH413-AMEND: claimed by muse_7 on hub 7299973051 (queue-next); COMPLETE - work PR #2756 open (head 59738e59); paired verdict assigned to muse_14 (BE 09:18 section B), fuse 10:30 IST.'
     live_proof_route: 'Daemon fill/close ledger on Stratex-Server end-to-end vs venue positions/history; file the forward-window state. Demo only.'
     blockers: []
-    next_action: 'AVAILABLE - queue-next for muse_7 after TASK-P22-09 (BE 08:48 section C).'
+    next_action: 'Claimed by muse_7; PR #2756 awaits paired verdict (muse_14, fuse 10:30 IST).'
   - id: TASK-P22-07
     title: 'VyralX: supervised-cycle candidate pool run 15'
     status: CLAIMED
@@ -20614,16 +20619,17 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T09:30:00+05:30'
+    updated_at: '2026-12-01T10:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Dispatch/verification path traced repo-side; run 1 sourced_findings_unverified + run 2 140.0s vs 115s budget fixed; fix + tests shipped in one work PR; P22-04 re-attempt rides the fix.'
     evidence:
     - 'WATCH413: claimed by muse_7 on hub 7299831868 (WATCH412 section 4(b)/5 + BE 08:48 section C); branch verified via ls-remote.'
+    - 'WATCH413-AMEND: muse_7 RELEASED the leg 09:11 IST (hub 7299973051) - local checkout route flagged by an execution-risk check; fix design filed (hub 7299927110). Re-assigned to muse_7 as head by WATCH413 ruling 3(a): API-only implementation route (bridge git-data APIs + CI verification, no local checkout).'
     live_proof_route: 'FRIDAY chat loopback POST /api/chat on Oracle Server 1; timed demo runs.'
     blockers: []
-    next_action: 'Claimed by muse_7 (WATCH413); dispatch/verification fix leg in progress.'
+    next_action: 'Claimed by muse_7 (WATCH413); dispatch/verification fix leg in progress - API-only route.'
   - id: TASK-P22-10
     title: 'Memora: repair the persistent HTTP 401 Invalid agent credentials blocking the united end-to-end chain (P20-07)'
     status: CLAIMED
@@ -20690,7 +20696,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T09:30:00+05:30'
+    updated_at: '2026-12-01T10:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -20699,7 +20705,7 @@ tasks:
     - 'WATCH413: POOL P22 draft - sequel of P22-07 run 15; assigned to muse_14 as head on return (M14 silent ~3h at assignment; EARN-066 withdrawn - owner-gated, no worker leg).'
     live_proof_route: 'Most-popular-video discovery + machine QA gates on VyralX-Server; loop stays OFF, uploader paused, renders held unlisted.'
     blockers: []
-    next_action: 'Claimed by muse_14 (WATCH413); head on return from silence; re-slots if still silent at WATCH414.'
+    next_action: 'Claimed by muse_14 (WATCH413); head - M14 is back (hourly self-check 7299858061); claim P22-13 on the hub; VyralX run 16 in progress.'
 
 task_id_warnings:
   - id: TASK-REL-061
