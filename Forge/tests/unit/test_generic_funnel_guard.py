@@ -36,7 +36,7 @@ import app.api.marketplace as marketplace_mod
 import app.execution.filesystem as filesystem_mod
 import app.improvement.idle_loop as idle_loop_mod
 import app.templates.agent_creation as agent_creation_mod
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.workspace import WorkspaceManager
 from app.improvement.idle_loop import GoldenBattery
 from app.main import app
@@ -236,9 +236,19 @@ def test_idle_write_files_guard_refusal_skips_file(tmp_path: Path, monkeypatch):
     assert (root / "notes.txt").read_text(encoding="utf-8") == "hello\n"
 
 
-async def test_build_from_template_guard_refusal_is_400(
-    isolated_db_manager, monkeypatch
-):
+def test_build_from_template_guard_refusal_is_400(temp_dir: Path, monkeypatch):
+    # No DB fixture: this endpoint touches no database — it only renders
+    # template files through guarded_write. Redirect the shared Settings
+    # singleton's base_dir into the temp dir (the settings half of the
+    # isolated_db_manager fixture) so the workspace lands isolated, not in
+    # the real checkout. The fixture itself is unusable here: conftest
+    # calls DatabaseManager(db_path=...), but the current __init__ takes
+    # database_url only — and the manager is Oracle-only, so no temp
+    # SQLite database can be built from it (see the evidence doc).
+    settings = get_settings()
+    monkeypatch.setattr(settings, "base_dir", temp_dir)
+    settings.ensure_directories()
+
     real_guarded_write = marketplace_mod.guarded_write
 
     def py_refusing(path, content):

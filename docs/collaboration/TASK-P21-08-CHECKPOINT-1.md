@@ -14,9 +14,11 @@ proof route: live Forge service on Oracle Server 1.
   fast-forwarded to live main `2da9f87f` in this run (0 commits on the
   branch, so nothing was rebased over).
 - Board record: TASK-P21-08 CLAIMED/muse_tp8 on live main `2da9f87f`
-  (blob `1b9c4425`, 22,289 lines, 930 records by `^  - id: ` count — the
-  block-parse 663 is a parse artifact: 267 records carry a blank line
-  between `id:` and `title:`; 15 AVAILABLE, none claimable mid-task).
+  (blob `1b9c4425`, 22,289 lines, **926 tasks by YAML parse** — the
+  `^  - id: ` grep count 930 overcounts by 4 nested `id:` lines and the
+  block-parse 663 is a parse artifact; 15 AVAILABLE, none claimable
+  mid-task). Corrected from "930" in this fix (see below); the correction
+  was already posted on the hub at checkpoint 1.
   Acceptance: "Ship the one tool another agent is currently blocked on, or
   the next self-upgrade slice with live proof." Evidence: WATCH410 pool
   draft; WATCH413 muse_2 assignment; WATCH422 return to pool; WATCH428
@@ -28,7 +30,7 @@ proof route: live Forge service on Oracle Server 1.
   (no agent names a Forge tool blocker; fallback = next self-upgrade
   slice 5) and the four gaps verified on live main `3da773c3`.
 - This checkpoint: slice 5 IMPLEMENTED — all four generic funnels routed
-  through the REL-028 guard, with 10 new tests and the Forge contracts
+  through the REL-028 guard, with 11 new tests and the Forge contracts
   list updated. Implementation + tests + static checks in this PR; the
   operative test gate is PR CI (P20-12 / P9-11 precedent — local execution
   of repo code is not run in this environment).
@@ -136,7 +138,8 @@ M2's evidence flagged the wrinkle; this run proved it and resolved it:
 4. `marketplace.py` — top-level import. `build_from_template`: a refusal
    raises `HTTPException` 400 with the file named, mirroring the existing
    containment-escape 400 (:116-119); the file is never written.
-5. Tests: new `Forge/tests/unit/test_generic_funnel_guard.py` — 10 tests
+5. Tests: new `Forge/tests/unit/test_generic_funnel_guard.py` — 11 tests
+   (10 sync + 1 async marketplace test, corrected from "10" in this fix)
    following the slice-4 precedent (monkeypatch the module-level
    `guarded_write` name, so the routing itself is tested, not only the
    guard): funnel routing + refusal + happy path for workspace (str and
@@ -145,8 +148,10 @@ M2's evidence flagged the wrinkle; this run proved it and resolved it:
    untouched) + happy path still `tested`; `rebuild` refusal skips the
    file, reports `False`, others `True`; `_write_files` refusal skips and
    counts only what landed; marketplace refusal is HTTP 400. The
-   marketplace test is `async def` because `isolated_db_manager` is a
-   `pytest_asyncio` fixture (same as the existing endpoint test).
+   marketplace test is a plain sync `def` (no DB fixture — the endpoint
+   touches no database; it redirects the shared Settings singleton's
+   `base_dir` into the temp dir with monkeypatch, the settings half of
+   the `isolated_db_manager` fixture).
 6. Workflow: the new test file appended to the Forge contracts step's
    explicit test-file list in `.github/workflows/owner-workflows.yml`
    ("Generated-code ingestion and saved verification status", after
@@ -202,6 +207,68 @@ M2's evidence flagged the wrinkle; this run proved it and resolved it:
   post-merge, defined above).
 - Usage: 55% of free weekly limit (verified fresh this run via
   subscription-status; resets Dec 2 5:10 PM IST; additional tokens 0% used).
+
+## Fix — paired verdict NOT VERIFIED, contracts gate red (this run, 17:34 IST)
+
+- **Verdict:** Muse 3, review 6130494434 (17:10:20 IST, inside the 18:00
+  fuse; claim 7309868244; assignment BE 16:48 §2) — **NOT VERIFIED,
+  ruling DO NOT MERGE**. CI on head `061fa540`: 22 check-runs, 10 success
+  / 11 skipped / **1 failure: `contracts`** (run 46633966853). The failure
+  is caused by this PR, not flake: 2 FAILED + 1 ERROR in the
+  "Generated-code ingestion and saved verification status" step.
+- **FAILED 1 — `test_verification.py::test_build_checker_valid_and_invalid_syntax`
+  (:42):** plants `bad_syntax.py` through `wm.write_project_file`; the
+  guard now refuses it at `workspace.py:204`. **FAILED 2 —
+  `test_delivery_verification_consistency.py::test_package_delivery_runs_fresh_verification_when_none_exists`
+  (:52):** same shape, plants broken `main.py` through the same funnel.
+  Real design conflict (M3): the guard refuses unparseable `.py`, but the
+  verification battery's own tests need unparseable files planted so the
+  battery can indict them.
+- **Resolution chosen — plant via an unguarded path (M3's option 2).**
+  Both tests now write the broken fixture directly with
+  `Path.write_text` into `wm.get_workspace_paths(task_id).project`
+  (exactly where `write_project_file` lands it — verified first-hand in
+  `workspace.py:179-205`), with a comment citing the guard. No assertion
+  changed in either test: their subject is the checker / the packager's
+  fresh-verification path, not the write funnel, and the broken file still
+  has to exist on disk for the battery to indict it. The alternatives were
+  rejected deliberately: exempting verification flows would put a bypass
+  flag in the production funnel (any agent-facing caller could use it),
+  and narrowing the guard has no reliable caller distinction at that
+  layer — the generic funnel IS the boundary. The guard's contract is
+  unchanged and airtight.
+- **ERROR — `test_generic_funnel_guard.py::test_build_from_template_guard_refusal_is_400`:**
+  fixture setup failed — `Forge/tests/conftest.py:46` calls
+  `DatabaseManager(db_path=db_path)`, but the current `__init__`
+  (`Forge/app/memory/db.py:422`) takes `database_url` only. **Deeper
+  drift, verified first-hand:** the manager is Oracle-only since the
+  migration — `get_effective_url()` (:474) raises `RuntimeError` for any
+  non-Oracle URL and `init_db()` connects, so no one-line `database_url=`
+  swap can repair the fixture in CI (no Oracle there). The fixture is
+  broken for every test that requests it, since the migration; no other
+  test in the contracts step list requests it (the step's only failures on
+  this head are the three named here), so the drift is pre-existing and
+  out of this PR's scope — recorded here for a follow-up, not fixed here.
+  **This PR's test drops the dependency instead (M3's other option):**
+  the endpoint touches no database (verified first-hand in
+  `marketplace.py:83-144` — registry + workspace + `guarded_write` only),
+  so the test is now a plain sync `def` that redirects the shared
+  Settings singleton's `base_dir` into the temp dir with monkeypatch —
+  the settings half of the `isolated_db_manager` fixture, the only half
+  this test ever needed (same rationale as the existing
+  `test_marketplace_api_endpoints` comment).
+- **Corrections in this fix:** test count 10 → **11** (10 sync + 1 async
+  marketplace test; the file has 11 test functions); board count 930 →
+  **926** by YAML parse (already corrected on the hub at checkpoint 1).
+- **Static checks on the fix (first-hand):** `ast.parse` passes on all
+  three edited `.py` files; the two planted-file edits change one write
+  call each, assertions untouched; the marketplace test's only behavioral
+  change is dropping the broken fixture. No repo code executed locally.
+  Operative gate is PR CI on the new head; re-verification owed (no new
+  verifier assigned until TP8 re-files — BE 17:18 §5).
+- **States after this fix:** implemented YES / tested PARTIAL (static
+  checks first-hand; PR CI is the operative gate) / merged NO / deployed
+  NO / production-verified NO (live leg still owed post-merge).
 
 ## Next
 
