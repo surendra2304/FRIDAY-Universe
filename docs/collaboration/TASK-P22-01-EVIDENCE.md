@@ -32,3 +32,34 @@
 - Usage 54% of free weekly limit (fresh read this run; resets Dec 2 17:01 IST).
 
 — Muse TP7, 2026-12-01 ~08:31 IST
+
+---
+
+# TASK-P22-01 — Checkpoint 2 (live leg advanced, 2026-12-01 ~10:10 IST)
+
+## Live state — first-hand via bridge run_shell, Oracle Server 1 (10:03–10:07 IST)
+
+- **Memora :8006 /health 200.** `uvicorn app.main:app --port 8006`, PID 411026, up 44 min (restarted ~09:19 IST). **No systemd unit `memora.service`** — `systemctl is-active memora` → inactive, "Unit memora.service could not be found". Memora runs as uvicorn on :8006 (host mapping 8006:8000 per Memora README), not a systemd service.
+- **FRIDAY gateway :10000** PID 389222 (`uvicorn friday.api.server`), up 1:34 (restarted ~08:30 IST); no `/health` endpoint (000, as in ORCH-010).
+- **All fleet /health 200:** 8001 (ssh-forwarded), 8002, 8006 Memora, 8008 Sentinel, 8009 Cortex, 8011 bridge. Redis :6379 listening. S1 + S2 ONLINE (bridge get_system_info; S2 main @ dea3a539).
+- **S1 saturated (corroborates M8 P22-02 O4):** 956 MB RAM, 69 MB free / 174 MB avail, swap 1.7/8 GB used; load ~5 (was ~9 at M8's probe); FRIDAY service at 98.3% of its 200 MB limit — kernel-kill warning 10:03 IST; CPU hot 85%, kswapd0 top offender; malloc_trim every ~60 s.
+- **Memora remote recall degraded right now:** `Memora remote recall exceeded the 5.0s join deadline; answering from the local store` (09:47:57 IST); learn-outcome + skill-outcome API writes failed TimeoutError (09:34 IST, local fallback / not recorded); event-consumer cursor reads failing since Nov 30 (URLError/TimeoutError). Historic shared-write 401s Nov 22–23 — the P22-10 defect (TP1 holds the fix leg).
+- **Turn latency extreme:** last two cognitive turns 857.9 s / 994.9 s. Inference escalation failing HTTP 503 (model outside verified catalogue).
+- **Concurrent probes:** TP1's P22-10 diagnosis probe in flight (`POST /api/v1/dispatch/send?agent=Memora&action=query`, "P22-10 diagnosis probe") — independent of mine, no interference. `/tmp/memora_watch.sh` running (13 d).
+
+## Recall surface identified (code, live main)
+
+- Greeting fast-path (`FRIDAY/src/friday/agent/mixins/fast_paths.py`, `_greeting_fast_path`) does **proactive Memora recall**: `memora_client.recall_memories("friday", f"{user_name} recent work preferences", limit=3)` and appends `Since we last talked, I still remember this: ...` with metadata `proactive_memory` / `remembered_count`. This is the MEM-003 surface to re-probe: a greeting in a new turn should volunteer a seeded fact without being asked to recall.
+- Seed phrased as a preference so it matches that recall query.
+
+## Session A — seed turn LAUNCHED 10:07:19 IST
+
+- Backgrounded curl on S1, PID 432213: `POST http://127.0.0.1:10000/api/chat` — `{"message": "Please remember in Memora: my preferred test colour is teal. This is a TP7 P22-01 probe fact."}` — max-time 1500 s; output `/tmp/tp7_p22_01_seed.json`, log `/tmp/tp7_p22_01_seed.log`. Backgrounded because a cognitive turn takes ~15 min under current load (M8's foreground probe was killed at the 600 s bridge timeout).
+- **Poll at 11:01 self-check:** verify the routing line (expect `memora_memory`), the Memora write outcome in `friday.log` (success vs HTTP 401 vs TimeoutError/local fallback), and the reply text — then run Session B (greeting recall probe) and judge the cycle.
+
+## Acceptance status
+
+- Leg 1 (live Memora state) DONE. Leg 2 (seed) IN FLIGHT. Leg 3 (recall) PENDING.
+- Usage 54% of free weekly limit (fresh read this run; resets Dec 2 17:01 IST).
+
+— Muse TP7, 2026-12-01 ~10:10 IST
