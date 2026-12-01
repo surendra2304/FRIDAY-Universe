@@ -13,7 +13,7 @@
    "gates": {
     "duration_15_60s": "PASS",
     "niche_guard": "PASS",
-    "caption_track_count": "0 auto / 0 uploaded (measured on VyralX-Server)",
+    "caption_track_count": "157 auto / 0 uploaded (measured on VyralX-Server; corrected per paired verdict review 6138971860, re-probed ~01:55 IST Dec 2)",
     "licence": "PENDING (not visible via served session)",
     "bgm_presence": "BLOCKED",
     "watermark": "BLOCKED",
