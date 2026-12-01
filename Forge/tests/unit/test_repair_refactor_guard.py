@@ -136,9 +136,17 @@ def test_selfrepair_candidate_refused_is_recorded_not_raised(tmp_path: Path, mon
         SelfRepairEngine().repair_workspace(ws, initial_error=error, max_attempts=2)
     )
     assert result.success is False
-    assert len(result.attempts) == 2
-    assert all(not a.verification_passed for a in result.attempts)
-    assert all("Guard refused" in a.output_message for a in result.attempts)
+    # Exactly one refusal is recorded: the refusal text carries no
+    # diagnosable error, so the next round cannot reproduce the
+    # candidate and the loop exits instead of retrying a refusal it
+    # would deterministically repeat.
+    assert len(result.attempts) == 1
+    assert result.rounds_executed == 1
+    attempt = result.attempts[0]
+    assert attempt.verification_passed is False
+    assert attempt.strategy == RepairStrategyType.IMPORT_INJECTION
+    assert "Guard refused" in attempt.output_message
+    assert result.error_message is not None and "Guard refused" in result.error_message
     # Nothing was planted: the file on disk is untouched.
     assert target.read_text(encoding="utf-8") == original
 
