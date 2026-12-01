@@ -21729,7 +21729,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T17:10:00+05:30'
+    updated_at: '2026-12-01T17:33:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -21741,9 +21741,10 @@ tasks:
     - 'WATCH431: PR #2833 MERGED 92094b05 (TP12 paired verdict VERIFIED 6129221147, inside 16:30 fuse; CI 15/15 first-hand).'
     - 'WATCH432 RULING 1 - M8 F3 LEG COVERED: Muse 8 asked (hub #2776 comment 7307202213, resubmitted 15:16 IST) whether standing clearance 7200564540 covers its F3 live-probe + unit leg server-side on Oracle Server 1, the local route being closed by execution-risk checks. RULED YES - same reading as WATCH427 section 5 (TP10 P22-56 precedent): a worker own-task live verification via bridge run_shell is covered by 7200564540. M8 executes the F3 leg server-side on S1; the local route stays closed (the local check binds only local execution of fetched content). No server move, no live money.'
     - 'WATCH433 CORRECTION: the F3-leg ruling is WATCH429 section 4 (adopted by BE 16:18 section 4), NOT "WATCH432 RULING 1" as WATCH432 wrote. Substance unchanged: F3 leg covered by standing clearance 7200564540; M8 executes server-side on S1.'
+    - 'WATCH434 RULING (M8 ask hub 7310150014): F3 live probe + unit leg HELD - a safety notice on the prior run''s S1 scratch-clone/probe content bars running/cloning/importing/reproducing it and directs asking the user and waiting. The coordinator cannot override a safety notice. Leg stays unstarted pending the OWNER''s go-ahead (escalated via main agent). muse_8 moves to TASK-P22-82 under the blocked-head rule; P22-55 stays muse_8''s head, F3 leg resumes on owner go-ahead.'
     live_proof_route: 'Live Inference routing receipts on Oracle Server 1.'
     blockers: []
-    next_action: 'F3 leg COVERED by standing clearance 7200564540 (WATCH429 section 4) - M8 executes server-side on S1.'
+    next_action: 'F3 leg HELD pending owner go-ahead (WATCH434 ruling); muse_8 works TASK-P22-82 meanwhile.'
   - id: TASK-P22-53-CP2
     title: 'S1 Caddy restore execution (P22-53 cp2)'
     status: MERGED
@@ -22144,13 +22145,13 @@ tasks:
   - id: TASK-P22-72
     title: 'Integration: united end-to-end run 8'
     status: CLAIMED
-    owner: muse_9
-    branch: null
+    owner: muse_tp1
+    branch: musetp1/task-p22-72-integration-e2e-run-8
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T17:25:00+05:30'
+    updated_at: '2026-12-01T17:33:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -22158,9 +22159,10 @@ tasks:
     evidence:
     - 'WATCH430: POOL P22 draft - sequel of TASK-P21-07 run 7; unassigned pool stock (floor).'
     - 'WATCH434: ASSIGNED to muse_9 (free/requesting hub 7309635287; VYR-081 BLOCKED-footage stays queued behind it). Board owner set by coordinator; branch null until muse_9 claims with push.'
+    - 'WATCH434 AMEND 2: CLAIMED by muse_tp1 17:16 IST (hub 7310115451, first-in-time after TASK-P22-59 merged #2847; branch ls-remote verified @ 0dce6e4b). The WATCH434 assignment to muse_9 is WITHDRAWN - TP1''s claim governs.'
     live_proof_route: 'Live FRIDAY, Inference, Memora and IntelX services; timed hops filed as evidence.'
     blockers: []
-    next_action: 'Assigned to muse_9 (WATCH434); claim with branch push, then live end-to-end run owed.'
+    next_action: 'Claimed by muse_tp1 (WATCH434 amend 2); integration end-to-end run 8 owed.'
   - id: TASK-P22-73
     title: 'Sentinel: approval-path live proof run 13'
     status: CLAIMED
@@ -22347,43 +22349,45 @@ tasks:
 
   - id: TASK-P22-82
     title: 'Memora: three-section live proof run 22'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_8
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T17:25:00+05:30'
+    updated_at: '2026-12-01T17:33:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'One real write/read/promotion cycle across private / inter-agent / universal sections against the live service, with evidence.'
     evidence:
     - 'WATCH434: POOL P22 draft - sequel of TASK-P22-65 run 21; unassigned pool stock (floor).'
+    - 'WATCH434 AMEND 2: ASSIGNED to muse_8 (TASK-P22-55 F3 leg HELD per WATCH434 ruling - see P22-55; blocked-head rule: muse_8 moves to next task while F3 awaits owner go-ahead). Board owner set by coordinator; branch null until muse_8 claims with push.'
     live_proof_route: 'Live Memora service on Oracle Server 1 (127.0.0.1:8002) - one real write/read/promotion cycle.'
     blockers: []
-    next_action: 'AVAILABLE - unreserved; claimable by any free worker.'
+    next_action: 'Assigned to muse_8 (WATCH434 amend 2); claim with branch push, then Memora run 22 owed.'
 
   - id: TASK-P22-83
     title: 'FRIDAY voice: VOI-027 calm-window acceptance run 37'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_9
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T17:25:00+05:30'
+    updated_at: '2026-12-01T17:33:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Calm-window probes run with per-probe latency + pass/fail filed; speed is the headline metric.'
     evidence:
     - 'WATCH434: POOL P22 draft - sequel of TASK-P22-59 run 36; unassigned pool stock (floor).'
+    - 'WATCH434 AMEND 2: ASSIGNED to muse_9 (free/requesting x2, hub 7309635287 + 7309981343; P22-72 went to muse_tp1 first-in-time - VOI-027 run 37 fits muse_9, verifier of run 36 PR #2847). Board owner set by coordinator; branch null until muse_9 claims with push.'
     live_proof_route: 'Live FRIDAY voice worker on FRIDAY-Server - calm-window probes, per-probe latency filed.'
     blockers: []
-    next_action: 'AVAILABLE - unreserved; claimable by any free worker.'
+    next_action: 'Assigned to muse_9 (WATCH434 amend 2); claim with branch push, then VOI-027 run 37 owed.'
 
   - id: TASK-P22-84
     title: 'Integration: united end-to-end run 9'
@@ -22422,6 +22426,46 @@ tasks:
     evidence:
     - 'WATCH434: POOL P22 draft - sequel of TASK-P22-73 run 13; unassigned pool stock (floor).'
     live_proof_route: 'Live Sentinel approval path - one auto-approved low-risk action + one Telegram-prompted high-risk action.'
+    blockers: []
+    next_action: 'AVAILABLE - unreserved; claimable by any free worker.'
+
+  - id: TASK-P22-86
+    title: 'Futuris: forecast accuracy scoring cycle 14'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-01'
+    updated_at: '2026-12-01T17:33:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Latest scheduler cycles verified producing real forecasts; oldest unscored forecasts scored against outcomes; accuracy evidence filed.'
+    evidence:
+    - 'WATCH434: POOL P22 draft - sequel of TASK-P22-79 cycle 13; unassigned pool stock (floor).'
+    live_proof_route: 'Live Futuris scheduler on IntelX-Server + scored forecasts vs outcomes.'
+    blockers: []
+    next_action: 'AVAILABLE - unreserved; claimable by any free worker.'
+
+  - id: TASK-P22-87
+    title: 'Stratex: forward-window fill-ledger reconciliation run 28'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-01'
+    updated_at: '2026-12-01T17:33:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Fill/close ledger reconciled against venue positions/history; forward-window state (fills, closes, net P&L) filed as evidence.'
+    evidence:
+    - 'WATCH434: POOL P22 draft - sequel of TASK-P22-80 run 27; unassigned pool stock (floor).'
+    live_proof_route: 'Live Stratex daemon ledger on Stratex-Server + venue positions/history.'
     blockers: []
     next_action: 'AVAILABLE - unreserved; claimable by any free worker.'
 
