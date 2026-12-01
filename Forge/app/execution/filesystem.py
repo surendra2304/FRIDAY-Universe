@@ -409,3 +409,53 @@ class FilesystemTool:
             if p.is_file() and fnmatch.fnmatch(p.name, pattern):
                 matches.append(p.relative_to(root).as_posix())
         return matches
+
+# ---------------------------------------------------------------------------
+# Module-level write-boundary guard (TASK-P9-11, Forge self-upgrade slice 3).
+#
+# TASK-REL-028 recorded that Forge/app/agents/language_builders.py and
+# Forge/app/agents/autonomous_synthesizer.py write files with bare
+# Path.write_text, outside the FilesystemTool write boundary -- so the
+# escape-normalize / top-level-raise / sys.modules-impersonation rules
+# never applied to them. These two helpers close that residual: any
+# writer can route its .py content through the same guard
+# FilesystemTool.create_file enforces, without needing a task workspace
+# or a permission manager. The flat-layout sibling-path repair is
+# task-scoped, so it does not run here (task_id=None behaves the same
+# as the method with no task: the repair returns None immediately).
+# ---------------------------------------------------------------------------
+
+_WRITE_GUARD_TOOL: "FilesystemTool | None" = None
+
+
+def _write_guard_tool() -> "FilesystemTool":
+    """Lazily share one FilesystemTool for the module-level guard."""
+    global _WRITE_GUARD_TOOL
+    if _WRITE_GUARD_TOOL is None:
+        _WRITE_GUARD_TOOL = FilesystemTool()
+    return _WRITE_GUARD_TOOL
+
+
+def guard_python_content(relative_path: str, content: str) -> str:
+    """Apply the REL-028 write-boundary guard to Python source text.
+
+    Byte-identical for valid code; escape-corrupted source is normalized
+    when the decoded form parses; anything else raises ValueError and is
+    never persisted.
+    """
+    return _write_guard_tool()._guard_python_content(
+        relative_path, content, task_id=None
+    )
+
+
+def guarded_write(path: "Path | str", content: str) -> None:
+    """Write a file, guarding Python source at the REL-028 boundary.
+
+    Non-Python files pass through unchanged. The parent directory is
+    created, matching the builders' previous write_text call sites.
+    """
+    target = Path(path)
+    if target.suffix == ".py" and isinstance(content, str):
+        content = guard_python_content(target.name, content)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
