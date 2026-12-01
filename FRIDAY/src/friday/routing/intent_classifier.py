@@ -22,10 +22,17 @@ generic loop. Contract (pinned by tests):
   stays a pure function; fast paths keep their ``fast_path: True`` exclusivity;
   compound requests are never claimed here.
 - **Bounded**: the provider call runs under a wall-clock timeout
-  (``Settings.intent_classify_timeout``, default 2.5s) in a single-worker
-  pool, results are LRU-cached per normalized message, and ``temperature=0``
-  with ``max_tokens=200`` keeps the call cheap.
-"""
+  (``Settings.intent_classify_timeout``, default 10s — TASK-P22-15: covers
+  the measured cold-exhaustion failover path, 7.8 s live on S1) in a
+  single-worker pool, and results are LRU-cached per normalized message.
+  A classification already in flight makes a concurrent call return
+  ``None`` immediately instead of queueing behind it (the timed-out call
+  keeps running in the worker, so a queued call would time out too).
+  NOTE: the call uses the provider's own generation settings — no
+  temperature/max_tokens override is threaded through ``generate``.
+- **Observable**: timeouts log at INFO (pre-existing); successes log at
+  INFO with latency (TASK-P22-15 — otherwise the next audit again finds
+  "0 successes evidenced" when the tier is actually working)."""
 
 from __future__ import annotations
 
@@ -35,6 +42,7 @@ import logging
 import os
 import re
 import threading
+import time
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
@@ -142,7 +150,11 @@ class LLMIntentClassifier:
         self._executor_lock = threading.Lock()
         self._cache: dict[str, IntentClassification | None] = {}
         self._cache_lock = threading.Lock()
-        self.timeout = 2.5
+        # TASK-P22-15: one classification in flight at most (see
+        # _call_provider); cleared by done-callback, never by the waiter.
+        self._inflight: concurrent.futures.Future | None = None
+        self._inflight_lock = threading.Lock()
+        self.timeout = 10.0
         if settings is not None:
             self.timeout = float(getattr(settings, "intent_classify_timeout", self.timeout) or self.timeout)
         elif os.getenv("FRIDAY_INTENT_CLASSIFY_TIMEOUT"):
@@ -183,7 +195,19 @@ class LLMIntentClassifier:
         provider = self._get_provider()
         if provider is None:
             return None
-        future = self._get_executor().submit(provider.generate, messages)
+        # TASK-P22-15: never queue behind an in-flight classification. The
+        # timeout below only abandons the WAIT — the submitted generate keeps
+        # running in the single worker (a dead-pool rotation can occupy it
+        # for minutes), so a queued call would time out too while adding
+        # nothing. Fail open immediately; the in-flight call populates the
+        # cache when it lands.
+        with self._inflight_lock:
+            if self._inflight is not None and not self._inflight.done():
+                logger.debug("Intent classification already in flight; skipping (fail-open)")
+                return None
+            future = self._get_executor().submit(provider.generate, messages)
+            self._inflight = future
+            future.add_done_callback(self._clear_inflight)
         try:
             response = future.result(timeout=self.timeout)
         except concurrent.futures.TimeoutError:
@@ -193,6 +217,11 @@ class LLMIntentClassifier:
             logger.debug(f"Intent classification call failed: {type(e).__name__}: {e}")
             return None
         return getattr(response, "content", None)
+
+    def _clear_inflight(self, future: concurrent.futures.Future) -> None:
+        with self._inflight_lock:
+            if self._inflight is future:
+                self._inflight = None
 
     # -- parsing ------------------------------------------------------------
     @staticmethod
@@ -246,11 +275,22 @@ class LLMIntentClassifier:
         with self._cache_lock:
             if key in self._cache:
                 return self._cache[key]
+        _t0 = time.perf_counter()
         classification = self.parse_response(
             self._call_provider(build_classify_messages(message, recent_messages))
         )
         if classification is not None:
             classification.source = "llm_intent_tier"
+            # TASK-P22-15: health signal. Timeouts already log at INFO; a
+            # success must be equally visible, or the next audit again finds
+            # "0 successes evidenced" when the tier is actually working.
+            logger.info(
+                "Intent classification succeeded in %.2fs: %s (%s, confidence %.2f)",
+                time.perf_counter() - _t0,
+                classification.intent,
+                classification.capability,
+                classification.confidence,
+            )
         with self._cache_lock:
             if len(self._cache) >= _CACHE_MAX:
                 # Bounded cache: drop the oldest third (dict preserves order).

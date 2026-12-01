@@ -292,10 +292,10 @@ class Settings(BaseSettings):
     cost_mode: str = Field(default="free_first", description="Operating cost policy: 'free_first', 'custom'")
     max_daily_requests: int | None = Field(default=None, ge=1, description="Optional safety limit on total daily LLM requests")
     intent_classify_timeout: float = Field(
-        default=2.5,
+        default=10.0,
         ge=1.0,
         le=30.0,
-        description="Wall-clock budget for the optional LLM intent-classification mid-tier (TASK-INTENT-001); fail-open on timeout",
+        description="Wall-clock budget for the optional LLM intent-classification mid-tier (TASK-INTENT-001); fail-open on timeout. TASK-P22-15: 10 s covers the measured cold-exhaustion path (Gemini pool rotation + Inference/Groq failover, 7.8 s live on S1 2026-12-01) with headroom; the warm failover path completes in ~1.3-2.5 s.",
     )
     intent_classify_enabled: bool = Field(
         default=True,
