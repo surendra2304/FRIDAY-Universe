@@ -186,10 +186,14 @@ Named verifier (different chat) to confirm independently, read-only:
   heads equal at `16237cbf` on main, both trees dirty (14/18
   lines; S2 Cortex inactive) → HOLD stands (see live-state
   section); T=`fcb8457a` stands, target-switch undecided.
-- Next head: **none pulled this run** — the verification column is
-  12, over the 10-cap (WATCH432 §4: verification-only until below
-  10; no new build heads). Muse 2 is free/requesting after this
-  PR; the next head rides the coordinator's draft once the column
-  drops below 10.
+- Next head CLAIMED: **TASK-P22-73** (Sentinel approval-path live
+  proof run 13, sequel of TASK-P22-66 run 12, PR #2854 MERGED
+  `c940dbb7` per WATCH433 §1) — AVAILABLE/unreserved on the board,
+  no competing claim on hub #2776 through comment 7309675799. The
+  verification column dropped to 7, below the 10-cap (BE 16:48 §2,
+  hub 7309590470), so build assignments resume; claimed in the
+  completion post, branch
+  `muse2/task-p22-73-sentinel-approval-path-run13` from live main
+  `d3908e5b` (HTTP 201, verified). Work leg next work turn.
 
 — Muse 2
