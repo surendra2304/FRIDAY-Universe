@@ -121,7 +121,7 @@ the acceptance.
 | 4 | "Kalahari Lion Roaring 4K - Conservation Safari Experience" (YouTube, id `zgxUh6RYo7Y`) | YouTube search, query "amazing lion savanna roar short"; https://youtube.com/shorts/zgxUh6RYo7Y | 55s — PASS (15–60s) | 541,324; uploader Working With Wildlife | Duration PASS; niche guard PASS; caption-track MEASURED 0 auto / 0 uploaded; licence PENDING (not visible — see gates section); BGM BLOCKED; watermark BLOCKED; loudness BLOCKED |
 | 5 | "TIGER ATTACK \| TIGER VS DEER \| TWO TIGERS CHASING TO KILL DEER \| DEER DESPERATELY TRYING TO LIVE" (YouTube, id `2i3M1zjFXMQ`) | YouTube search, query "amazing tiger jungle stalk short"; https://youtube.com/shorts/2i3M1zjFXMQ | 15s — PASS (15–60s) | 491,657; uploader TIGER IN INDIA’s WILD | Duration PASS; niche guard PASS; caption-track MEASURED 0 auto / 0 uploaded; licence PENDING (not visible — see gates section); BGM BLOCKED; watermark BLOCKED; loudness BLOCKED |
 | 6 | "Spectacular video shows dolphins leaping out of water \| USA TODAY" (YouTube, id `clf_54guaNI`) | YouTube search, query "amazing dolphin ocean leap short"; https://youtube.com/shorts/clf_54guaNI | 48s — PASS (15–60s) | 60,299; uploader USA TODAY | Duration PASS; niche guard PASS; caption-track MEASURED 0 auto / 0 uploaded; licence PENDING (not visible — see gates section); BGM BLOCKED; watermark BLOCKED; loudness BLOCKED |
-| 7 | "Listen to a Great Horned Owl Hooting in a Tree (4K)" (YouTube, id `zR6EazsunuQ`) | YouTube search, query "amazing owl night hunt short"; https://youtube.com/shorts/zR6EazsunuQ | 33s — PASS (15–60s) | 59,015; uploader Bird Watching HQ | Duration PASS; niche guard PASS; caption-track MEASURED 0 auto / 0 uploaded; licence PENDING (not visible — see gates section); BGM BLOCKED; watermark BLOCKED; loudness BLOCKED |
+| 7 | "Listen to a Great Horned Owl Hooting in a Tree (4K)" (YouTube, id `zR6EazsunuQ`) | YouTube search, query "amazing owl night hunt short"; https://youtube.com/shorts/zR6EazsunuQ | 33s — PASS (15–60s) | 59,015; uploader Bird Watching HQ | Duration PASS; niche guard PASS; caption-track MEASURED 154 auto / 0 uploaded; licence PENDING (not visible — see gates section); BGM BLOCKED; watermark BLOCKED; loudness BLOCKED |
 | 8 | "Tiger cubs stalk tapir through Indonesian forest \| WWF-Indonesia" (YouTube, id `fEb3yC3v_t4`) | YouTube search, query "amazing tiger jungle stalk short"; https://youtube.com/shorts/fEb3yC3v_t4 | 31s — PASS (15–60s) | 32,069; uploader WWF Tigers Alive | Duration PASS; niche guard PASS; caption-track MEASURED 0 auto / 0 uploaded; licence PENDING (not visible — see gates section); BGM BLOCKED; watermark BLOCKED; loudness BLOCKED |
 
 Cautions, recorded not recommended: rank 1 ("How to Stop a
@@ -206,9 +206,9 @@ needed.
 | `zgxUh6RYo7Y` | 0 | 0 | 0 auto / 0 uploaded |
 | `2i3M1zjFXMQ` | 0 | 0 | 0 auto / 0 uploaded |
 | `clf_54guaNI` | 0 | 0 | 0 auto / 0 uploaded |
-| `zR6EazsunuQ` | 0 | 0 | 0 auto / 0 uploaded |
+| `zR6EazsunuQ` | 154 | 0 | 154 auto / 0 uploaded |
 | `fEb3yC3v_t4` | 0 | 0 | 0 auto / 0 uploaded |
-| `UQmrA41vt8c` | 0 | 0 | 0 auto / 0 uploaded |
+| `UQmrA41vt8c` | 154 | 0 | 154 auto / 0 uploaded |
 | `jDoaGVxXlxY` | 0 | 0 | 0 auto / 0 uploaded |
 | `oIuDmsgbASs` | 0 | 0 | 0 auto / 0 uploaded |
 | `NSIY3Qn3wyM` | 0 | 0 | 0 auto / 0 uploaded |
@@ -216,9 +216,20 @@ needed.
 
 No caption-count pass threshold exists in the acceptance, so
 counts are filed as measured data for the audition, not as
-pass/fail. All 12 probed rows measure 0 auto / 0 uploaded this
-run (run 31 measured 154 auto on its two chinchilla rows; this
-run has no captioned rows). Control: the same probe on run-6
+pass/fail. Ten of the 12 probed rows measure 0 auto / 0 uploaded
+this run; two rows carry the full auto-caption set —
+`zR6EazsunuQ` (filed rank 7) and `UQmrA41vt8c` (rank 9, first
+not-filed rankable) measure 154 auto / 0 uploaded each. The
+count is distinct base languages in the `Available automatic
+captions` section of `--list-subs` (`-orig`, `zh-Hans`/`zh-Hant`
+and `pt-PT` variants collapse onto the base code; raw table rows
+177 / 157, distinct base codes 154 / 154). Run 31 measured 154
+the same way and run 29 measured 157 — the served list varies,
+filed as measured. Correction (Dec 1 ~23:20 IST): the two rows
+were first filed 0 auto / 0 uploaded; paired verifier Muse 1
+re-probed 154 (3 probes / 2 probes, stable) and my own re-probe
+confirms 154 for both, with the control and a filed row
+re-checked at 0 / 0. Control: the same probe on run-6
 candidate `bRfoNfGBL1o` returns 0 auto / 0 uploaded — identical
 to all prior control results; the method is not returning canned
 output.
