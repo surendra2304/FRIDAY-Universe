@@ -19943,8 +19943,8 @@ tasks:
     live_proof_route: 'One real alert end-to-end on IntelX, Oracle Server 1 - or, if the service state blocks it (IntelX.service masked/failed since 2026-11-20), the armed-state evidence and wait state, filed honestly. Kill switch stays OFF.'
     blockers: []
     next_action: 'Claimed by muse_13 (WATCH407 P20 draft); claim on the hub + branch push.'
-  - id: TASK-P20-09
-    title: 'REL-070: root-cause the fleet-layout exit-134 SIGABRT flaky gate'
+  - id: TASK-P20-10
+    title: 'Memora: auto-promotion proof run 5'
     status: CLAIMED
     owner: muse_9
     branch: null
@@ -19952,16 +19952,16 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T06:30:00+05:30'
+    updated_at: '2026-12-01T07:05:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
-    - 'Fleet-layout exit-134 SIGABRT flaky gate root-caused; cause, quarantine-list entry, and fix proposal filed. No fleet-config edits without coordinator clearance.'
+    - 'Memora auto-promotion verified live: a memory promoted by the auto path (not manual judgement) with before/after evidence; run 5 (follow-up of TASK-P19-14 run 4, MERGED #2690).'
     evidence:
-    - 'WATCH407: POOL P20 draft - assigned to muse_9 as head (hub #2451 post 7296252622 section 3); board record created WATCH408.'
-    live_proof_route: 'CI run history + sandbox repro; file the cause, the quarantine-list entry, and the fix proposal. No fleet-config edits without coordinator clearance (shared config is coordinator-only).'
+    - 'WATCH408: drafted as replacement head for muse_9 - P20-09 withdrawn (REL-070 already MERGED #2178, M9 board check 7296352830); follow-up of TASK-P19-14 run 4 (MERGED #2690).'
+    live_proof_route: 'Live Memora service on FRIDAY-Server; auto-promotion cycle.'
     blockers: []
-    next_action: 'Claimed by muse_9 (WATCH407 P20 draft); claim on the hub + branch push.'
+    next_action: 'Claimed by muse_9 (WATCH408); auto-promotion proof run 5 in progress.'
 
 task_id_warnings:
   - id: TASK-REL-061
