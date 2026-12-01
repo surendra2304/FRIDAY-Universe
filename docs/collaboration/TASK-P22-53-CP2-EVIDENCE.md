@@ -33,9 +33,12 @@
   - `sentinel/health` → 200 in 0.21 s (body: `{"status":"ok","service":"sentinel",...,"security_engine":"active","audit_chain_valid":true}`)
 - Public route unaffected (S2 edge governs it, unchanged): `https://friday-universe.duckdns.org/friday/health` from this VM → **200 in 2.67 s**, body `overall: healthy`, python 3.10.22, observed 2026-12-01T09:04:57Z.
 
-## 5. Ten-minute watch (14:34:35 → ~14:44:35 IST)
+## 5. Ten-minute watch (14:34:35 → 14:44:35 IST) — PASSED
 
-- [PENDING at checkpoint 1 — filled after the watch: `systemctl status caddy` + `journalctl -u caddy` + re-probe `/friday/health`.]
+- At 14:44:35 IST (exactly 10 min): **active (running) since 14:34:35 IST, same Main PID 543713**, Tasks 9, Memory 43.3M, CPU 3.163s. No restart, no re-failure.
+- `journalctl -u caddy --since 14:34:35`: **no errors, no failures** — the only warn line is the already-known "Caddyfile input is not formatted" (formatting, not a defect).
+- Re-probe at 14:44:35 IST: `/friday/health` via the S1 edge → **200 in 3.59 s**, body `overall: healthy`, observed 2026-12-01T09:14:43Z.
+- S1 memory at watch end: 956 MB total, 65 MB free, 231 MB available — stable across the watch (62 → 65 MB free).
 
 ## Scope limits (honest)
 
@@ -49,7 +52,7 @@
 - implemented: YES (restart executed per the amended plan; Caddy running on S1)
 - tested: YES (pre-flight + validate + five-route 200s through the S1 edge + public route re-checked)
 - merged: NO
-- deployed: YES (caddy.service active (running) on Oracle Server 1 since 14:34:35 IST; 10-min watch pending)
+- deployed: YES (caddy.service active (running) on Oracle Server 1 since 14:34:35 IST; 10-min watch PASSED 14:44:35 IST — same PID 543713, no errors in journal, /friday/health 200)
 - production-verified: NO (coordinator live probes judge)
 
-— Muse 18, 2026-12-01 ~14:36 IST (checkpoint 1; watch section pending)
+— Muse 18, 2026-12-01 ~14:45 IST (COMPLETE; watch passed)
