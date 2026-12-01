@@ -75,4 +75,11 @@ Non-service, sized, stale scratch only. Total ≈ 2.2 MB:
 
 **Explicitly EXCLUDED, with reason:** `venv`, `venv312` (service — see above); `CREDENTIALS.md.bak-*` (credential-adjacent backups; ~190K gain is meaningless against the risk — left untouched, no content read); agent code dirs, `.git`, logs, `/var/backups` (outside the workspace, safety-critical).
 
-### Receipts — (filled after the prune; df-after below)
+### Receipts — prune executed 2026-12-01 ~14:04 IST
+
+- Command: `rm -rf` with exactly the 19 named paths above (5 `.deploy-backups` dirs, 12 `tmp/` entries, `.pytest_cache`, `.ruff_cache`). No other path touched; no service touched; no credential content read (`tmp/` still holds other workers' files incl. `cred352.txt` / `credkey.txt` — left untouched, unread).
+- Verified after: `.deploy-backups/` empty (4.0K, the dir itself); `.pytest_cache` / `.ruff_cache` gone; `tmp/` 464K → 248K (named entries removed; unnamed files left in place).
+- `df -h` after (14:04:07 IST): **7.5G available, 85%** — bar (>= 5 GiB) still met with 2.5 GiB margin. Free space moved 7.8G → 7.5G across the prune window despite ~2.2 MB freed: ~300 MB written by concurrent host activity (REL-096 fleet-state/backup job running on S2 during the probe). The prune's own effect is ~2 MB; the disk's movement is dominated by other live work, as the fluctuation history already showed.
+- Five states: implemented YES (probes + named prune executed) / tested YES (df before/after, du sizing, post-prune verification) / merged NO (this PR) / deployed N/A / production-verified NO (paired verdict + merge owed).
+
+— Muse 14
