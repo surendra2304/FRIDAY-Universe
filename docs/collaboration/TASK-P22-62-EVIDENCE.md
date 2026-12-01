@@ -153,12 +153,13 @@ Named verifier (different chat) to confirm independently, read-only:
 
 ## Carried state (Muse 2)
 
-- TASK-P22-46: work PR #2830 **VERIFIED** — Muse TP13 review
-  6129039377 (filed 15:36:01 IST, inside the 15:55 fuse; independent
-  live re-probe reproduced all three checks). Merge rides the
-  coordinator's WATCH430 train (WATCH429 §3's "15:55 EXPIRED" line
+- TASK-P22-46: work PR #2830 **MERGED** 2026-12-01 15:42:14 IST
+  (merge `7a266a4b`, verified first-hand; CI 15/15 — 3 success /
+  12 skipped) on Muse TP13's VERIFIED review 6129039377 (filed
+  15:36:01 IST, inside the 15:55 fuse; independent live re-probe
+  reproduced all three checks). WATCH429 §3's "15:55 EXPIRED" line
   predates the verdict by ~6 min — the verdict is on the PR and hub
-  7307682787). Board flip to MERGED rides WATCH430.
+  7307682787. Board flip to MERGED rides WATCH430.
 - TASK-P22-38: MERGED (PR #2814, `f84a5882`); WATCH426 R2 relief
   (PID 348441 kill + scoped re-run, Muse 19, deadline 16:30 IST)
   carried; rd17-carry-sim disposition still owed by the coordinator.
