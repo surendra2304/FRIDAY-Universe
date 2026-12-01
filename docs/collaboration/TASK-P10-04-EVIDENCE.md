@@ -17,7 +17,7 @@
 ### 1b. Linktree — https://linktr.ee/vyralx — LIVE
 
 - Browser read (live browser task, 11:57–11:59 UTC): title "VyralX | Linktree", heading "VyralX", no bio text shown.
-- 4 links, the same four destinations as Beacons: Fiverr http://www.fiverr.com/s/d0eQ9z3; Contra https://contra.com/comet_5iw52nen; Redbubble https://www.redbubble.com/people/cometworks/shop?asc=u; "30-Day Social Media Content Pack - $19" https://payhip.com/b/2qJ0i.
+- 4 links, the same four destinations as Beacons: Fiverr http://www.fiverr.com/s/d0eQ9z3; Contra https://contra.com/comet_5iw52nen; Redbubble https://www.redbubble.com/people/cometworks/shop; "30-Day Social Media Content Pack - $19" https://payhip.com/b/QuJx6.
 - No Instagram link or other social icon link shown.
 - Consistency: Beacons and Linktree carry the same four destinations — the link-in-bio surface is coherent; the missing piece on both is the EarnKaro profit link.
 
