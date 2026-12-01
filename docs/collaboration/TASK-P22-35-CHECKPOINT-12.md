@@ -118,8 +118,8 @@ overlapping-answer shape as runs 18–24, cp1–cp11.
   connect-to-key 0.00 s, key-to-participant 0.00 s, participant-to-gate
   0.30 s, gate LISTENING after 0.00 s, connect-to-first-audio 0.61 s**
   (server-side; cp1–cp5/cp7–cp11 were 0.61 / 0.61 / 0.61 / 0.60 / 0.61 /
-  0.61 / 0.61 / 0.61 / 0.61 / 0.61 / 0.61 s — essentially unchanged).
-  Participant-side 0.68 s is the fastest of the cp series (cp10: 0.86 s).
+  0.61 / 0.61 / 0.61 / 0.61 / 0.61 s — essentially unchanged).
+  Participant-side 0.68 s is fourth-fastest of the series (cp1 0.52 s, cp2/cp3 0.53 s).
 - **Delegation PASS** (balance 10,423.63, 29 open, 87 closed;
   followup count matches 87). Ledger moved since cp11 (10,420.58 / 29 open /
   87 closed → 10,423.63 / 29 open / 87 closed) — live data, real ledger.
@@ -154,7 +154,7 @@ did not repeat; cp1–cp10 all 0).
 
 **PASS (first-hand + scorer).** This run confirms the VOI-027 speed headline
 holds a twelfth time: greeting onset **0.61 s connect-to-first-audio
-server-side against the 8 s bar** (participant-side 0.68 s, fastest of the
+server-side against the 8 s bar** (participant-side 0.68 s, fourth-fastest of the
 series), all 7 probes inside latency limits, content PASS, scorer overall
 PASS with all 7 answers in journal order — no artefact overturn needed
 this run.
