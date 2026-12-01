@@ -30,6 +30,7 @@ the dock. Schema (additive-only — consumers must ignore unknown keys):
 | `model` | string | yes | Gemini Live model name (may be empty pre-build) |
 | `voice` | string | yes | configured Gemini voice name (e.g. `Aoede`) |
 | `language` | string | yes | effective session language code (TASK-IG-VOI-03 + TASK-VOI-042); `en-IN` by default, the configured profile when FRIDAY_VOICE_LANGUAGE is set — never empty on a live session |
+| `transcription_codes` | list[string] | yes | STT anchor list for the session (TASK-P18-01); `[en-IN]` by default, `[en-IN, te-IN]` in bilingual mode — never empty on a live session |
 | `detail` | string | yes | human-readable last transition note |
 | `pid` | int | yes | worker process id |
 | `updated_at` | string | yes | local timestamp of the last write |

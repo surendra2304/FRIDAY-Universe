@@ -29,7 +29,7 @@ CONTRACT = FRIDAY_ROOT / "docs" / "VOICE_SURFACE_CONTRACT.md"
 
 ALWAYS_KEYS = {
     "state", "provider", "model", "voice", "language",
-    "detail", "pid", "updated_at",
+    "transcription_codes", "detail", "pid", "updated_at",
 }
 WORKER_STATES = {
     "registered", "job-received", "ready", "recovering",
@@ -87,6 +87,23 @@ def test_status_write_carries_the_language_profile(worker_with_tmp_status, monke
     worker._write_status("registered", "pending")
     payload = json.loads(status.read_text(encoding="utf-8"))
     assert payload["language"] == "te-IN"
+
+
+def test_status_write_carries_transcription_codes(worker_with_tmp_status, monkeypatch):
+    # TASK-P18-01: the status file reports the STT anchor list
+    # alongside the primary language, so the live config is
+    # inspectable — [en-IN] by default, [en-IN, te-IN] bilingual.
+    worker, status = worker_with_tmp_status
+    monkeypatch.delenv("FRIDAY_VOICE_LANGUAGE", raising=False)
+    worker._write_status("ready", "gemini-realtime")
+    payload = json.loads(status.read_text(encoding="utf-8"))
+    assert payload["language"] == "en-IN"
+    assert payload["transcription_codes"] == ["en-IN"]
+    monkeypatch.setenv("FRIDAY_VOICE_LANGUAGE", "bilingual")
+    worker._write_status("ready", "gemini-realtime")
+    payload = json.loads(status.read_text(encoding="utf-8"))
+    assert payload["language"] == "en-IN"
+    assert payload["transcription_codes"] == ["en-IN", "te-IN"]
 
 
 def test_status_write_never_raises_into_the_worker(worker_with_tmp_status, monkeypatch):
