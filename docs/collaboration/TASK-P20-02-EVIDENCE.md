@@ -8,7 +8,7 @@
 ## Board record (verified first-hand)
 
 - Board PR #2723 (branch `muse/board-watch408` @ `527d2c3e`, validator VALID, 825 records) creates the record: TASK-P20-02, status CLAIMED, owner muse_12, branch null, pr null, P1.
-- Live main (HEAD `ab1719ac` at this run) does **not** yet carry the P20-02 record — the flip rides the #2723 merge (WATCH409 first item, per WATCH408 §2 / BE 06:18 §G). No board hunk in this PR — board flips are coordinator-only.
+- **Correction (filed in this checkpoint, after the first draft):** board PR #2723 **MERGED** (merge `dc420922`, BE 06:48 §A) while this checkpoint was being filed. The record is now verified first-hand on live main `ab1719ac` (blob `dfcc5f4f`, 2,089,615 B): CLAIMED / muse_12 / branch null / pr null. The branch/pr fields still read null — that flip rides a later board PR.
 - Acceptance (board): "One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once, with evidence."
 - Live-proof route (board): "Live Sentinel on Oracle Server 2; one low-risk auto-approval + one high-risk Telegram prompt, each exactly once, with evidence." — **see ROUTE DISCREPANCY below; the Server 2 leg of that route is wrong.**
 
