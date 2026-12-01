@@ -12,6 +12,10 @@ Contract locked in:
    the EXECUTION goal only (memory keeps the clean input).
 5. Parsing: JSON extraction, tool-name sanitization, confidence bounds.
 6. Cache: identical messages hit the cache (provider called once).
+7. Budget + serialization (TASK-P22-15): the production default timeout is
+   10 s (covers the measured 7.8 s cold-exhaustion failover path live on
+   S1); a second classify while one is in flight returns None immediately
+   instead of queueing behind the stuck call.
 """
 
 import concurrent.futures
@@ -317,3 +321,66 @@ def test_reset_intent_classifier_clears_singleton(monkeypatch):
     injected = _classifier(_VALID_REPLY)
     monkeypatch.setattr(ic_module, "_singleton", injected)
     assert ic_module.get_intent_classifier() is injected
+
+
+# ---------------------------------------------------------------------------
+# 7. Budget + serialization (TASK-P22-15)
+# ---------------------------------------------------------------------------
+
+
+def test_production_default_timeout_is_10s(monkeypatch):
+    # Config default (the value the live service actually runs on) ...
+    from friday.core.config import Settings
+
+    assert Settings.model_fields["intent_classify_timeout"].default == 10.0
+    # ... and the classifier's no-settings fallback stays in sync.
+    monkeypatch.delenv("FRIDAY_INTENT_CLASSIFY_TIMEOUT", raising=False)
+    assert LLMIntentClassifier().timeout == 10.0
+
+
+def test_concurrent_classify_skips_when_busy(monkeypatch):
+    """A second classify while one is in flight returns None at once.
+
+    Regression for the F3 serialization pile-up: the old code queued the
+    second call behind the stuck generate, so it timed out too. The
+    provider must be called exactly once (for the first message).
+    """
+    import threading
+    import time
+
+    started = threading.Event()
+    release = threading.Event()
+
+    class BlockingProvider:
+        def __init__(self):
+            self.calls: list[list[Message]] = []
+
+        def generate(self, messages: list[Message], tools=None) -> Message:
+            self.calls.append(messages)
+            started.set()
+            assert release.wait(timeout=30), "test hung waiting for release"
+            return Message(role=Role.ASSISTANT, content=_VALID_REPLY)
+
+    provider = BlockingProvider()
+    settings = SimpleNamespace(intent_classify_timeout=5.0, intent_classify_enabled=True)
+    classifier = LLMIntentClassifier(settings=settings, provider=provider)
+
+    results: dict = {}
+
+    def _first():
+        results["first"] = classifier.classify("write a script to bulk-rename my photos")
+
+    worker = threading.Thread(target=_first, daemon=True)
+    worker.start()
+    assert started.wait(timeout=10), "provider was never called"
+    t0 = time.perf_counter()
+    second = classifier.classify("explain the theory of general relativity to me")
+    elapsed = time.perf_counter() - t0
+    assert second is None
+    assert elapsed < 1.0, f"busy classify waited {elapsed:.2f}s instead of skipping"
+    assert len(provider.calls) == 1
+    release.set()
+    worker.join(timeout=10)
+    assert not worker.is_alive()
+    assert results["first"] is not None
+    assert results["first"].intent == "research"
