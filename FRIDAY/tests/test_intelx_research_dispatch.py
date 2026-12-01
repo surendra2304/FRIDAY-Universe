@@ -138,6 +138,50 @@ class TestIntelXResearchToolReportsTruth:
         assert "HTTP 503" in result.content
         assert "no highlights were fabricated" in result.content
 
+    def test_degraded_cited_raw_findings_render_labelled_brief(self) -> None:
+        # TASK-P22-09: synthesis failed but every finding cites a retrieved
+        # public source — the owner gets the labelled unsynthesised brief,
+        # not a discarded payload.
+        payload = {
+            "query": "latest AI model releases",
+            "answer_kind": "unsynthesised_raw_findings",
+            "synthesis_error": {"reason": "synthesis_ReadTimeout"},
+            "citations_count": 1,
+            "sources": [{"title": "Fixture", "url": "https://example.org/doc"}],
+            "findings": [{
+                "statement": "A fixture model release was reported.",
+                "citations": [{"source_url": "https://example.org/doc"}],
+            }],
+            "spoken_summary": "Unsynthesised raw findings — synthesis failed (synthesis_ReadTimeout).",
+            "text_response": "Unsynthesised — raw findings: synthesis failed (synthesis_ReadTimeout).",
+        }
+        result = IntelXResearchTool(fleet_client=_FakeFleetClient(
+            _FakeResult("DEGRADED", payload, error="synthesis_failed_cited_findings"))).execute(query="latest AI model releases")
+        assert not result.is_error
+        assert "unsynthesised raw findings" in result.content
+        assert "synthesis_ReadTimeout" in result.content
+        assert result.metadata.get("degraded") is True
+        assert result.metadata.get("answer_kind") == "unsynthesised_raw_findings"
+
+    def test_degraded_uncited_findings_still_hard_fail(self) -> None:
+        # TASK-P22-09: the citation gate is re-checked in the tool — a
+        # DEGRADED payload whose findings do not cite retrieved public
+        # sources keeps the honest hard-fail, excerpts or not.
+        payload = {
+            "query": "x",
+            "answer_kind": "unsynthesised_raw_findings",
+            "sources": [{"title": "Fixture", "url": "https://example.org/doc"}],
+            "findings": [{
+                "statement": "An uncited claim.",
+                "citations": [{"source_url": "https://example.org/not-fetched"}],
+            }],
+            "text_response": "Unsynthesised — raw findings.",
+        }
+        result = IntelXResearchTool(fleet_client=_FakeFleetClient(
+            _FakeResult("DEGRADED", payload, error="sourced_findings_unverified"))).execute(query="x")
+        assert result.is_error
+        assert "no highlights were fabricated" in result.content
+
     def test_dispatch_crash_is_honest_error(self) -> None:
         result = IntelXResearchTool(fleet_client=_BrokenFleetClient()).execute(query="x")
         assert result.is_error

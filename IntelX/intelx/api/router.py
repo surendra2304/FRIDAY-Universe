@@ -146,6 +146,8 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
     # Keep legacy "research"/query consumers compatible; new chat asks explicitly
     # for research_live and uses the existing real scout/retrieve/synthesis path.
     if action == "research_live":
+        import asyncio
+
         from intelx.api.live_research_task import collect_live_brief, run_live_research
         from intelx.api.grounded_live_research import synthesize_grounded
         from intelx.connectors.search import WebSearchConnector
@@ -161,7 +163,11 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
         captured_documents: list[dict] = []
 
         async def run_pipeline():
-            brief = await collect_live_brief(query, WebSearchConnector(settings=cfg), HttpFetchConnector(settings=cfg), synthesize=synthesize_grounded)
+            # TASK-P22-09: bound synthesis inside run_live_research's 100s
+            # pipeline budget so a slow synthesis draw degrades to labelled
+            # raw findings instead of discarding the whole run.
+            deadline = asyncio.get_running_loop().time() + 95.0
+            brief = await collect_live_brief(query, WebSearchConnector(settings=cfg), HttpFetchConnector(settings=cfg), synthesize=synthesize_grounded, synthesis_deadline=deadline)
             # TASK-INT-011: the brief's source documents are the canonical
             # projection's raw material. Capture them here and keep them
             # OUT of the envelope and the verbatim archive (up to ~90 KB
