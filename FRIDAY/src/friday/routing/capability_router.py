@@ -57,6 +57,11 @@ class CapabilityMetadata:
     # TASK-API-002: names the concrete tool a candidate needs (e.g.
     # "get_fleet_status"); telemetry only, the executor still picks tools.
     required_tools: "list[str] | None" = None
+    # TASK-P22-27 (P22-02 F2): total length of this candidate's matched
+    # keywords. Specific intent ("save this to fleet memory", 25) must
+    # outrank a generic single-word hit ("fleet", 5) before cost scoring
+    # runs — evaluation order never decided anything (final sort did).
+    match_specificity: int = 0
 
     def compute_selection_score(self) -> float:
         """Lower score is better (cheapest, fastest, safest, highest confidence)."""
@@ -349,6 +354,25 @@ class CapabilityRouter:
                 return True
         return False
 
+    @classmethod
+    def _match_specificity(cls, text: str, keywords: "set[str] | frozenset[str]") -> int:
+        """Sum of matched keyword lengths (TASK-P22-27, P22-02 F2).
+
+        A multi-word specific phrase is stronger evidence of intent than a
+        generic single word: "save this to fleet memory" (25) beats the
+        fleet probe's bare "fleet" (5); "security posture" (16) beats
+        "research" (8). Same word-boundary semantics as _matches.
+        """
+        total = 0
+        for kw in keywords:
+            pattern = cls._WORD_BOUNDARY_CACHE.get(kw)
+            if pattern is None:
+                pattern = re.compile(r"(?<![\w])" + re.escape(kw) + r"(?![\w])")
+                cls._WORD_BOUNDARY_CACHE[kw] = pattern
+            if pattern.search(text):
+                total += len(kw)
+        return total
+
     def __init__(
         self,
         default_vision_cost_usd: float = 0.002,
@@ -466,6 +490,7 @@ class CapabilityRouter:
         # 2. Evaluate Memory Retrieval
         if self._matches(clean_input, self.MEMORY_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.MEMORY_KEYWORDS),
                 capability_type=ExecutionCapabilityType.MEMORY_RETRIEVAL,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=5.0,
@@ -480,6 +505,7 @@ class CapabilityRouter:
         # from get_fleet_status (a real probe), never from the LLM's imagination.
         if self._matches(clean_input, self.FLEET_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.FLEET_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=800.0,
@@ -497,6 +523,7 @@ class CapabilityRouter:
         # to VISION_MODEL; intelx_research is the correct tool.
         if self._matches(clean_input, self.RESEARCH_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.RESEARCH_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=5000.0,
@@ -513,6 +540,7 @@ class CapabilityRouter:
         # read-only; live trading stays fail-closed per D-015).
         if self._matches(clean_input, self.PORTFOLIO_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.PORTFOLIO_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=4000.0,
@@ -529,6 +557,7 @@ class CapabilityRouter:
         # result with a verification manifest.
         if self._matches(clean_input, self.CODE_TASK_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.CODE_TASK_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=30000.0,
@@ -546,6 +575,7 @@ class CapabilityRouter:
         # assessments are NOT performed (owner-authorized scope gate by design).
         if self._matches(clean_input, self.SECURITY_SCAN_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.SECURITY_SCAN_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=3000.0,
@@ -562,6 +592,7 @@ class CapabilityRouter:
         # failure class this prevents. A prediction is never an authorization.
         if self._matches(clean_input, self.FORECAST_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.FORECAST_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=8000.0,
@@ -576,6 +607,7 @@ class CapabilityRouter:
         # vyralx_script — VyralX's real Hyperframes engine, draft-only.
         if self._matches(clean_input, self.SCRIPT_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.SCRIPT_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=10000.0,
@@ -591,6 +623,7 @@ class CapabilityRouter:
         # properties roster, read-only.
         if self._matches(clean_input, self.WEB_OPS_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.WEB_OPS_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=6000.0,
@@ -605,10 +638,12 @@ class CapabilityRouter:
         # run as first-class tasks on Memora's real context database.
         # Confidence 0.97 (not 0.9): "save this to fleet memory" also matches
         # the generic fleet-status probe (0.97) — the SPECIFIC memory-op
-        # intent must win over the generic fleet ping, and this block is
-        # evaluated before the fleet probe.
+        # intent must win over the generic fleet ping. TASK-P22-27: that
+        # precedence now comes from match_specificity in the final sort
+        # (25 vs 5), not from evaluation order, which never decided it.
         if self._matches(clean_input, self.MEMORA_OP_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.MEMORA_OP_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=5000.0,
@@ -625,6 +660,7 @@ class CapabilityRouter:
         # DIRECT_REASONING guess about page content.
         if self._matches(clean_input, self.FETCH_SUMMARIZE_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.FETCH_SUMMARIZE_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=8000.0,
@@ -637,6 +673,7 @@ class CapabilityRouter:
 
         if self._matches(clean_input, self.PROJECT_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.PROJECT_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0, estimated_latency_ms=30000.0,
                 confidence=0.98, risk_level=SafetyLevel.SAFE,
@@ -650,6 +687,7 @@ class CapabilityRouter:
         # a DIRECT_REASONING "ok I rendered it".
         if self._matches(clean_input, self.RENDER_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.RENDER_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=30000.0,
@@ -666,6 +704,7 @@ class CapabilityRouter:
         # flag, D-015 shape).
         if self._matches(clean_input, self.PUBLISH_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.PUBLISH_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=30000.0,
@@ -681,6 +720,7 @@ class CapabilityRouter:
         # never a conversational "ok" that never records the rule.
         if self._matches(clean_input, self.ALERT_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.ALERT_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=200.0,
@@ -695,6 +735,7 @@ class CapabilityRouter:
         # tools so the owner's phrasing reaches them deterministically.
         if self._matches(clean_input, self.DICTIONARY_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.DICTIONARY_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=500.0,
@@ -707,6 +748,7 @@ class CapabilityRouter:
 
         if self._matches(clean_input, self.GMAIL_DRAFT_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.GMAIL_DRAFT_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=2000.0,
@@ -719,6 +761,7 @@ class CapabilityRouter:
 
         if self._matches(clean_input, self.WHATSAPP_OPEN_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.WHATSAPP_OPEN_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=1500.0,
@@ -738,6 +781,7 @@ class CapabilityRouter:
         # parse -> dedupe -> contact table, no outreach).
         if self._matches(clean_input, self.LEAD_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.LEAD_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=5000.0,
@@ -751,6 +795,7 @@ class CapabilityRouter:
         # 3. Evaluate Local Computation (e.g. system time or simple arithmetic)
         if self._matches(clean_input, self.LOCAL_CALC_KEYWORDS) or re.match(r"^\d+\s*[\+\-\*\/]\s*\d+$", clean_input):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.LOCAL_CALC_KEYWORDS),
                 capability_type=ExecutionCapabilityType.LOCAL_COMPUTATION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=1.0,
@@ -787,6 +832,7 @@ class CapabilityRouter:
         # 5. Evaluate Background Task Execution
         if self._matches(clean_input, self.BACKGROUND_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.BACKGROUND_KEYWORDS),
                 capability_type=ExecutionCapabilityType.BACKGROUND_TASK,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=20.0,
@@ -832,8 +878,13 @@ class CapabilityRouter:
                 rationale="Defaulting to local direct reasoning.",
             ))
 
-        # Sort candidates by cost/safety/latency score
-        candidates.sort(key=lambda c: c.compute_selection_score())
+        # TASK-P22-27 (P22-02 F2): specificity first, then cost/safety/
+        # latency score. The cheap local fleet ping (-9.0) used to beat
+        # specific tool candidates (memora 73.0, sentinel 57.0) on every
+        # multi-table match because the final sort saw only cost. A
+        # candidate whose table matched a longer, specific phrase is the
+        # stronger intent signal; score still decides among equals.
+        candidates.sort(key=lambda c: (-c.match_specificity, c.compute_selection_score()))
         chosen = candidates[0]
 
         avoided_external = chosen.is_local_deterministic and chosen.capability_type not in (
