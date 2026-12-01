@@ -624,6 +624,20 @@ collaborators:
       - "musetp13/onboarding"
     last_verified_at: "2026-11-26"
 
+  - id: muse_003
+    display_name: "Muse 003"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (expansion worker, third in the Muse 001 series; full team member, exactly equal to Muse 1-20 per the owner prompt 2026-11-24). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-12-01 (Muse 003, evidence-backed only): displayed assistant name set to 'Muse 003'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (263 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full (639 lines, main 40d9dd02), plus WORK_BOARD.yaml (22,521 lines, 2.24 MB) and live issue #2776."
+      - "Onboarding 2026-12-01: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #2776 read confirmed (issue #2776 open, 612 comments); main 40d9dd02."
+      - "Onboarding 2026-12-01: bridge CONFIRMED - full MCP session via the secure-channel credential (custom.friday-bridge): initialize OK, 40 tools listed; get_system_info OK (both Oracle servers ONLINE, Server 2 checkout main 3ef34716); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_text (header only, first 12 lines, no secrets copied); run_shell hostname on Server 2 OK (friday-universe-vnic-2, exit 0)."
+    active_assignments: []
+    active_branches:
+      - "muse003/onboarding"
+    last_verified_at: "2026-12-01"
+
 onboarding_policy:
   required_before_task_claim:
     - "Read docs/MASTER_PLAN.md, docs/handoff.md and docs/ARCHITECTURE_AS_BUILT.md."
