@@ -205,3 +205,48 @@ def test_lead_keywords_do_not_fire_on_verb_or_own_contacts():
         assert decision.selected_capability == ExecutionCapabilityType.DIRECT_REASONING
         tools = [t for c in decision.candidate_evaluations for t in (c.required_tools or [])]
         assert "lead_generate" not in tools
+
+
+# ============================================================================
+# TASK-P22-27 (P22-02 F2): specific intent beats the generic fleet ping
+# ============================================================================
+
+def _winning_tools(decision):
+    chosen = decision.candidate_evaluations[0]
+    return chosen.required_tools or []
+
+
+def test_f2_memora_save_beats_fleet_ping():
+    """P22-02 case 13: 'save this to fleet memory' matched MEMORA_OP (25)
+    and FLEET ('fleet', 5); the cheap fleet ping (-9.0) used to win on
+    cost. Specificity must put memora_memory first."""
+    router = CapabilityRouter()
+    decision = router.route_request(
+        "save this to fleet memory: my favourite colour is blue")
+    assert decision.selected_capability == ExecutionCapabilityType.TOOL_EXECUTION
+    assert _winning_tools(decision) == ["memora_memory"]
+
+
+def test_f2_security_posture_beats_fleet_and_research():
+    """P22-02 case 34: 'research the fleet's security posture' matched
+    SECURITY ('security posture', 16), RESEARCH (8) and FLEET (5);
+    sentinel_security is the specific intent."""
+    router = CapabilityRouter()
+    decision = router.route_request("research the fleet's security posture")
+    assert decision.selected_capability == ExecutionCapabilityType.TOOL_EXECUTION
+    assert _winning_tools(decision) == ["sentinel_security"]
+
+
+def test_f2_plain_fleet_question_still_probes_fleet():
+    """P22-02 case 5 regression guard: a bare fleet question has only the
+    fleet candidate and must keep routing to get_fleet_status."""
+    router = CapabilityRouter()
+    decision = router.route_request("how's the fleet?")
+    assert _winning_tools(decision) == ["get_fleet_status"]
+
+
+def test_f2_memora_search_unchanged():
+    """P22-02 case 14 regression guard: single-table memora search."""
+    router = CapabilityRouter()
+    decision = router.route_request("search memora for my favourite colour")
+    assert _winning_tools(decision) == ["memora_memory"]
