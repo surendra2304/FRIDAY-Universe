@@ -46,13 +46,37 @@ from app.providers.direct import DirectProvider
 logger = get_logger("providers.inference")
 
 
+# TASK-P22-03-FIX (F2): retryable gateway failures. Only HTTP 429/503
+# and transport errors (no HTTP response) are retried; every other failure
+# raises on first attempt, exactly as before.
+_RETRYABLE_HTTP_STATUSES = frozenset({429, 503})
+_MAX_ATTEMPTS = 3
+_RETRY_BACKOFF_BASE_S = 1.0
+
+
 class InferenceUnavailableError(RuntimeError):
     """The Inference gateway could not serve a completion.
 
     Raised instead of silently substituting deterministic mock output, so a
     caller (role, task) fails honestly rather than reporting mock content as
     a model-generated success.
+
+    ``status_code`` is the gateway HTTP status when one was received;
+    ``retryable`` marks failures worth one bounded retry (HTTP 429/503 and
+    transport errors) as opposed to failures that would recur identically
+    (other HTTP statuses, empty/malformed bodies).
     """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status_code: int | None = None,
+        retryable: bool = False,
+    ) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.retryable = retryable
 
 
 class InferenceProvider(BaseModelProvider):
@@ -136,7 +160,8 @@ class InferenceProvider(BaseModelProvider):
                 response = await client.post(url, json=payload, headers=self._headers())
         except httpx.RequestError as exc:
             raise InferenceUnavailableError(
-                f"Inference gateway unreachable at {self.base_url}: {exc}"
+                f"Inference gateway unreachable at {self.base_url}: {exc}",
+                retryable=True,
             ) from exc
         if response.status_code != 200:
             detail = ""
@@ -151,7 +176,9 @@ class InferenceProvider(BaseModelProvider):
                 detail = ""
             raise InferenceUnavailableError(
                 f"Inference gateway returned HTTP {response.status_code}"
-                + (f": {detail}" if detail else "")
+                + (f": {detail}" if detail else ""),
+                status_code=response.status_code,
+                retryable=response.status_code in _RETRYABLE_HTTP_STATUSES,
             )
         try:
             body = response.json()
@@ -162,6 +189,45 @@ class InferenceProvider(BaseModelProvider):
         if not isinstance(body, dict):
             raise InferenceUnavailableError("Inference gateway returned a malformed body")
         return body
+
+    async def _chat_completion_with_retry(
+        self,
+        messages: list[dict[str, str]],
+        temperature: float,
+        max_tokens: int | None,
+    ) -> dict[str, Any]:
+        """POST a completion with bounded retry on retryable gateway failures.
+
+        TASK-P22-03-FIX (F2): the leg-2 build failed on a transient
+        multi-provider degradation (gateway HTTP 503) that cleared ~2 min
+        later. A single attempt turned that into a failed task. Only HTTP
+        429/503 and transport errors are retried, at most _MAX_ATTEMPTS
+        attempts total with exponential backoff; every other failure raises
+        immediately, and the fail-closed contract is unchanged once the
+        budget is exhausted (the last error propagates to generate()'s
+        existing fallback handling).
+        """
+        last_exc: InferenceUnavailableError | None = None
+        for attempt in range(1, _MAX_ATTEMPTS + 1):
+            try:
+                return await self._chat_completion(messages, temperature, max_tokens)
+            except InferenceUnavailableError as exc:
+                last_exc = exc
+                if not exc.retryable or attempt >= _MAX_ATTEMPTS:
+                    raise
+                backoff_s = _RETRY_BACKOFF_BASE_S * (2 ** (attempt - 1))
+                logger.warning(
+                    "Inference gateway request failed with retryable error (%s); "
+                    "retrying in %.1fs (attempt %d/%d).",
+                    exc,
+                    backoff_s,
+                    attempt + 1,
+                    _MAX_ATTEMPTS,
+                )
+                await asyncio.sleep(backoff_s)
+        # Unreachable: the loop either returns or raises on the last attempt.
+        assert last_exc is not None
+        raise last_exc
 
     async def _fetch_health(self) -> dict[str, Any]:
         """GET the gateway's unauthenticated /health document."""
@@ -254,6 +320,10 @@ class InferenceProvider(BaseModelProvider):
         construction degrades to DirectProvider, and that response is marked
         ``degraded_fallback="direct"`` in its raw_response so downstream task
         output can label the build as mock-generated.
+
+        Retry (TASK-P22-03-FIX F2): transient gateway failures (HTTP 429/503
+        and transport errors) are retried with backoff, at most 3 attempts
+        total; all other failures raise on first attempt.
         """
         messages: list[dict[str, str]] = []
         if system_prompt:
@@ -261,7 +331,9 @@ class InferenceProvider(BaseModelProvider):
         messages.append({"role": "user", "content": prompt})
 
         try:
-            body = await self._chat_completion(messages, temperature, max_tokens)
+            body = await self._chat_completion_with_retry(
+                messages, temperature, max_tokens
+            )
             choices = body.get("choices") or []
             content = ""
             finish_reason = "stop"

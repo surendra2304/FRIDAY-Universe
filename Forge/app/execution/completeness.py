@@ -34,6 +34,19 @@ still cannot be produced ends the build in a FAILED state whose error
 names the missing modules -- never a silent proceed to a battery that
 would judge an incomplete file set.
 
+TASK-P22-03-FIX (F1): the gate also verifies intra-project import
+consistency. The leg-2 build shipped a generated main.py importing
+``ForgeSettings`` / ``load_settings`` from a generated config.py that
+defines only ``Settings`` / ``get_settings`` -- the file-existence gate
+passed (both files exist) and the smoke check passed vacuously (no
+recognised entry point), so the broken build reached the battery
+unjudged. The import check below parses every generated .py file and
+proves each import of a sibling project module resolves to a name that
+module defines; an unresolvable import fails the build by name, the
+same way a missing module does. Only module-level imports are checked
+and only names the target module provably lacks are reported, so a
+guarded, lazy or re-exported import never fails a sound build.
+
 Only importable source modules are gated. Test files belong to the
 Tester role, README/docs to the Release role and the architect; demanding
 them before the tester gate would manufacture failures, not catch them.
@@ -55,6 +68,7 @@ tests/test_frg010_completeness_gate.py.
 
 from __future__ import annotations
 
+import ast
 import json
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable
@@ -211,26 +225,174 @@ def project_files(fs, task_id: str) -> set[str] | None:
         return None
 
 
+def _defined_names(tree: ast.Module) -> set[str]:
+    """Top-level names a module defines (classes, functions, assignments, imports).
+
+    Names bound by a top-level import count as defined: a module that does
+    ``from other import X`` re-exports X, so importing X from it resolves.
+    """
+    names: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            names.add(node.name)
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                for sub in ast.walk(target):
+                    if isinstance(sub, ast.Name) and isinstance(sub.ctx, ast.Store):
+                        names.add(sub.id)
+        elif isinstance(node, ast.AnnAssign):
+            if isinstance(node.target, ast.Name):
+                names.add(node.target.id)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                names.add((alias.asname or alias.name).split(".")[0])
+        elif isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name != "*":
+                    names.add(alias.asname or alias.name)
+    return names
+
+
+def _resolve_project_module(
+    files: set[str], importer: str, level: int, module: str | None
+) -> str | None:
+    """Resolve an import to a project file path, or None when not intra-project.
+
+    ``importer`` is the importing file's project-relative path, ``level`` the
+    leading-dot count (0 = absolute import), ``module`` the dotted module
+    part after the dots (None for ``from . import x``). Returns the
+    project-relative .py path, or None when the import names a stdlib /
+    third-party module or a project path that does not exist (the latter is
+    the existence gate's problem, not this check's).
+    """
+    parts = importer.replace("\\", "/").split("/")[:-1]  # importer's package dir
+    if level > 0:
+        if level - 1 > len(parts):
+            return None
+        base = parts[: len(parts) - (level - 1)] if level > 1 else parts
+        mod_parts = base + (module.split(".") if module else [])
+    else:
+        if not module:
+            return None
+        mod_parts = module.split(".")
+    for cand in ("/".join(mod_parts) + ".py", "/".join(mod_parts) + "/__init__.py"):
+        if cand in files:
+            return cand
+    return None
+
+
+def _is_submodule(files: set[str], target: str, name: str) -> bool:
+    """True when ``name`` is a submodule of the target package's directory.
+
+    Only packages (``__init__.py``) have submodules: ``from models import
+    store`` does not resolve when models.py is a plain file, even when a
+    sibling store.py exists.
+    """
+    if not target.endswith("/__init__.py"):
+        return False
+    base = target[: -len("/__init__.py")]
+    prefix = f"{base}/{name}" if base else name
+    return f"{prefix}.py" in files or f"{prefix}/__init__.py" in files
+
+
+def find_broken_imports(files: dict[str, str]) -> list[str]:
+    """Intra-project import errors, as ``path:line: ...`` strings.
+
+    Pure function over ``{project-relative path: file content}`` so it is
+    testable without the workspace FS. Only module-level ``from X import
+    name`` / ``import X`` statements are checked, and only imports that
+    resolve to a file inside the project; stdlib / third-party imports are
+    skipped, star imports are skipped, and files that fail to parse are
+    skipped (the syntax-repair path owns those). A name is reported only
+    when the target file provably lacks it (not defined, not re-exported,
+    not a submodule of the target package).
+    """
+    errors: list[str] = []
+    py_files = {p for p in files if p.endswith(".py")}
+    parsed: dict[str, ast.Module | None] = {}
+
+    def _parse(path: str) -> ast.Module | None:
+        if path not in parsed:
+            try:
+                parsed[path] = ast.parse(files[path])
+            except SyntaxError:
+                parsed[path] = None
+        return parsed[path]
+
+    for path in sorted(py_files):
+        tree = _parse(path)
+        if tree is None:
+            continue
+        for node in tree.body:
+            if isinstance(node, ast.ImportFrom):
+                if any(a.name == "*" for a in node.names):
+                    continue
+                target = _resolve_project_module(py_files, path, node.level, node.module)
+                if target is None:
+                    continue
+                target_tree = _parse(target)
+                if target_tree is None:
+                    continue
+                defined = _defined_names(target_tree)
+                for alias in node.names:
+                    if alias.name in defined:
+                        continue
+                    if _is_submodule(py_files, target, alias.name):
+                        continue
+                    errors.append(
+                        f"{path}:{node.lineno}: cannot import name "
+                        f"'{alias.name}' from "
+                        f"'{node.module or ''}' "
+                        f"({target} defines no such name)"
+                    )
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    top = alias.name.split(".")[0]
+                    if not any(
+                        f == f"{top}.py" or f.startswith(f"{top}/") for f in py_files
+                    ):
+                        continue  # stdlib / third-party
+                    if _resolve_project_module(py_files, path, 0, alias.name) is None:
+                        errors.append(
+                            f"{path}:{node.lineno}: cannot import module "
+                            f"'{alias.name}' (no such file in the project)"
+                        )
+    return errors
+
+
 @dataclass
 class CompletenessReport:
     expected: list[str] = field(default_factory=list)
     healed: list[str] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
+    import_errors: list[str] = field(default_factory=list)
     indeterminate: bool = False
 
     @property
     def complete(self) -> bool:
-        return not self.missing
+        return not self.missing and not self.import_errors
 
     def failure_message(self) -> str:
-        names = ", ".join(self.missing)
-        return (
-            "Module completeness gate (TASK-FRG-010): "
-            f"{len(self.missing)} module(s) named by the goal/manifest are "
-            f"missing and could not be created: {names}. The build fails "
-            "here instead of proceeding to the tester gate, which would "
-            "otherwise judge an incomplete file set."
-        )
+        parts: list[str] = []
+        if self.missing:
+            names = ", ".join(self.missing)
+            parts.append(
+                "Module completeness gate (TASK-FRG-010): "
+                f"{len(self.missing)} module(s) named by the goal/manifest are "
+                f"missing and could not be created: {names}. The build fails "
+                "here instead of proceeding to the tester gate, which would "
+                "otherwise judge an incomplete file set."
+            )
+        if self.import_errors:
+            joined = "; ".join(self.import_errors)
+            parts.append(
+                "Module completeness gate (TASK-P22-03-FIX F1): "
+                f"{len(self.import_errors)} generated import(s) do not resolve "
+                f"against the interface existing code imports: {joined}. The "
+                "build fails here instead of proceeding to the tester gate, "
+                "which would otherwise judge broken code."
+            )
+        return " ".join(parts)
 
 
 class ModuleCompletenessGate:
@@ -245,6 +407,23 @@ class ModuleCompletenessGate:
         self.engine = engine
         self.store = store
         self._create_module = create_module
+
+    def _check_imports(self, fs, task_id: str, present: set[str]) -> list[str]:
+        """Intra-project import consistency (TASK-P22-03-FIX F1).
+
+        Reads every project .py file and proves its imports of sibling
+        project modules resolve. A file that cannot be read is skipped,
+        never reported: the gate fails a build only on a proven broken
+        import.
+        """
+        py_files = {p for p in present if p.endswith(".py")}
+        contents: dict[str, str] = {}
+        for path in sorted(py_files):
+            try:
+                contents[path] = fs.read_file(task_id, path, role=_GATE_ROLE)
+            except Exception:
+                continue
+        return find_broken_imports(contents)
 
     async def _create_via_recovery(self, task_id: str, target_file: str) -> tuple[bool, str]:
         from app.recovery.engine import RecoveryEngine
@@ -266,10 +445,16 @@ class ModuleCompletenessGate:
             read_manifest_files(fs, task_id),
             include_test_files=include_test_files,
         )
-        if not expected:
-            return CompletenessReport()
-
         present = project_files(fs, task_id)
+        # TASK-P22-03-FIX (F1): verify intra-project imports resolve even
+        # when no module is expected -- the leg-2 goal named no .py paths,
+        # so the existence gate stayed silent while the generated files
+        # disagreed with each other. A listing failure leaves the check
+        # unrun (indeterminate), never a false failure.
+        import_errors = self._check_imports(fs, task_id, present) if present is not None else []
+        if not expected:
+            return CompletenessReport(import_errors=import_errors)
+
         if present is None:
             logger.error(
                 f"[Task {task_id}] Module completeness gate could not list the "
@@ -280,7 +465,9 @@ class ModuleCompletenessGate:
 
         missing = [m for m in expected if m not in present]
         healed: list[str] = []
+        heal_attempted = False
         if missing:
+            heal_attempted = True
             create = self._create_module or self._create_via_recovery
             for target in missing:
                 try:
@@ -307,7 +494,25 @@ class ModuleCompletenessGate:
             else:
                 missing = [m for m in missing if m not in healed]
 
-        report = CompletenessReport(expected=expected, healed=healed, missing=missing)
+        # Re-check imports against the post-heal disk when healing ran:
+        # a creation that left a real file may resolve an import the
+        # pre-heal check flagged, and only the final disk is the truth.
+        # present_after is defined exactly when healing ran; a failed
+        # re-list leaves the check indeterminate ([]) rather than failing
+        # the build on stale pre-heal data -- the gate's own rule for an
+        # unlistable workspace.
+        if heal_attempted:
+            import_errors = (
+                self._check_imports(fs, task_id, present_after)
+                if present_after is not None
+                else []
+            )
+        report = CompletenessReport(
+            expected=expected,
+            healed=healed,
+            missing=missing,
+            import_errors=import_errors,
+        )
         await self._record(task_id, report)
         return report
 
@@ -326,6 +531,15 @@ class ModuleCompletenessGate:
                     task_id=task_id,
                     event_type="module_completeness.failed",
                     payload={"missing": report.missing, "expected": report.expected},
+                )
+            if report.import_errors:
+                await self.store.record_event(
+                    task_id=task_id,
+                    event_type="module_completeness.import_errors",
+                    payload={
+                        "import_errors": report.import_errors,
+                        "expected": report.expected,
+                    },
                 )
         except Exception:
             pass
