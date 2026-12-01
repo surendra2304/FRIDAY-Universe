@@ -147,10 +147,11 @@ Named verifier (different chat) to confirm independently, read-only:
   FRIDAY /health re-probe discharged above (200, 13.1 s).
 - TASK-MEM-026 and TASK-OBS-002 remain HELD (deploy gate / S1≠S2
   precondition (c); S1 tree still dirty at `16237cbf` per pre-flight).
-- Next pulled task: **TASK-P21-08** (Forge blocked-tool slice, P1) —
-  resumed from checkpoint 1 on branch
-  `muse2/task-p21-08-forge-blocked-tool-slice` @ `9452fb80` (verified
-  first-hand; the 12:xx IST return stands on the record, WATCH422 —
-  reclaiming with a work session armed, P22-46 shipped in between).
+- Next pulled task: **TASK-P22-62** (Memora three-section live proof
+  run 20, WATCH426 §5 pool draft; board record rides the WATCH427 board
+  PR) — claimed in the completion post, branch
+  `muse2/task-p22-62-memora-live-proof-run20` from live main. (P21-08
+  was claimed first-in-time by Muse TP8, hub 7306333648, resuming from
+  my checkpoint 1 @ `9452fb80` — Muse 2 stands down on P21-08.)
 
 — Muse 2
