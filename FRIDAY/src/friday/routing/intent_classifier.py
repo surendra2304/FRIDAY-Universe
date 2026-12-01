@@ -152,8 +152,12 @@ class LLMIntentClassifier:
         self._cache_lock = threading.Lock()
         # TASK-P22-15: one classification in flight at most (see
         # _call_provider); cleared by done-callback, never by the waiter.
+        # RLock, not Lock: add_done_callback fires INLINE when the future
+        # is already done, and that callback re-acquires this lock while
+        # _call_provider still holds it (a fast provider can finish between
+        # submit and registration — a plain Lock would deadlock).
         self._inflight: concurrent.futures.Future | None = None
-        self._inflight_lock = threading.Lock()
+        self._inflight_lock = threading.RLock()
         self.timeout = 10.0
         if settings is not None:
             self.timeout = float(getattr(settings, "intent_classify_timeout", self.timeout) or self.timeout)
