@@ -255,6 +255,7 @@ jobs:
             FRIDAY/tests/test_frd064_tracemalloc_watch.py \
             FRIDAY/tests/test_codex_invariants_and_mesh.py \
             FRIDAY/tests/test_friday_health_contract.py \
+            FRIDAY/tests/test_agent_health_proxy.py \
             FRIDAY/tests/test_fleet_probe_labelling.py \
             FRIDAY/tests/test_fleet_status_truth.py \
             FRIDAY/tests/test_obs003_health_honesty.py \

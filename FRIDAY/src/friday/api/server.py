@@ -37,6 +37,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+import httpx
 
 from friday.core.startup_validator import validate_runtime_environment
 from friday.core.cache import TTLCache, ttl_cached
@@ -2055,6 +2056,87 @@ async def get_agents_status() -> dict[str, Any]:
         "agents": [s.__dict__ for s in statuses],
         "note": "Capability reports from /health do not verify agent task execution, data persistence, or event delivery.",
     }
+
+
+# TASK-P22-152: per-agent health proxy (gateway route fix). FRIDAY's own
+# /health and /api/health never had a per-agent sibling: /forge/health on
+# :10000 answered 404 (cp1 diagnosis) while direct :8006/health answered
+# 200. These routes proxy GET {agent}/health to the agent's own /health
+# using the same canonical mesh map the supervision loop and
+# /api/agents/status use — known agents only, so the proxy can never be
+# steered at an arbitrary URL. Upstream status + body pass through
+# verbatim; a peer that does not answer gets an honest 502/504, never a
+# synthesized healthy.
+_AGENT_HEALTH_PROXY_TIMEOUT_SECONDS = 10.0
+
+
+@app.api_route("/{agent}/health", methods=["GET", "HEAD"])
+async def get_agent_health(request: Request, agent: str) -> Response:
+    """Proxy one agent's /health through the :10000 gateway (TASK-P22-152).
+
+    Known agents only (CANONICAL_INTERNAL_MESH_URLS) — unknown names 404.
+    The upstream status code and body are returned verbatim: a 200 means
+    the agent itself said healthy, a 503 means the agent itself said
+    degraded. Timeouts surface as 504, unreachable peers as 502.
+    HEAD mirrors GET without a body (same as /health + /api/health).
+    No auth headers are forwarded: the agents' /health endpoints answer
+    200 unauthenticated (cp1 live probes), and a peer that does demand
+    auth answers 401 — which passes through verbatim, honestly.
+    """
+    agent_id = agent.strip().lower()
+    base_url = CANONICAL_INTERNAL_MESH_URLS.get(agent_id)
+    if base_url is None:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"unknown agent '{agent_id}'; known agents: "
+                + ", ".join(sorted(CANONICAL_INTERNAL_MESH_URLS))
+            ),
+        )
+    started = time.monotonic()
+    try:
+        client = fleet_client.get_shared_client()
+        url = f"{base_url}/health"
+        if request.method == "HEAD":
+            upstream = await client.head(
+                url, timeout=_AGENT_HEALTH_PROXY_TIMEOUT_SECONDS
+            )
+        else:
+            upstream = await client.get(
+                url, timeout=_AGENT_HEALTH_PROXY_TIMEOUT_SECONDS
+            )
+    except httpx.TimeoutException:
+        raise HTTPException(
+            status_code=504,
+            detail=(
+                f"agent '{agent_id}' health probe timed out after "
+                f"{_AGENT_HEALTH_PROXY_TIMEOUT_SECONDS:g}s"
+            ),
+        ) from None
+    except httpx.TransportError:
+        raise HTTPException(
+            status_code=502,
+            detail=f"agent '{agent_id}' unreachable: connection failed",
+        ) from None
+    latency_ms = int((time.monotonic() - started) * 1000)
+    logger.debug(
+        "agent health proxy: %s %s -> HTTP %s in %sms",
+        request.method,
+        agent_id,
+        upstream.status_code,
+        latency_ms,
+    )
+    if request.method == "HEAD":
+        return Response(status_code=upstream.status_code)
+    content_type = (
+        upstream.headers.get("content-type", "application/json").split(";")[0].strip()
+        or "application/json"
+    )
+    return Response(
+        content=upstream.content,
+        status_code=upstream.status_code,
+        media_type=content_type,
+    )
 
 
 @app.get("/api/agents/supervision")
