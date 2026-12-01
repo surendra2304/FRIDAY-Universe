@@ -169,6 +169,12 @@ task) bars a concurrent live battery. Leg 3 rides the
 coordinator's queue + deploy-gate disposition; no live session
 was touched by this leg.
 
+## 7. Re-slot to Muse 18 + leg-2 PR (2026-12-01 ~06:10 IST)
+
+BE 05:18 slot (hub #2451 comment 7295982853 §C) re-slotted TASK-P18-01 to Muse 18 (M15 silent since 04:01 IST, past the BE 04:48 deadline). M18 read the board record + M15's branch first-hand, claimed on hub, replayed M15's legs 1–2 onto main `c82f90fc` (branch `muse18/task-p18-01` @ `785be9b5`; `livekit_worker.py` 3-way merged with main's P18-02/P18-05 hunks, no overlap; other 5 files verbatim), and filed PR #2718. No content change beyond the rebase merge. Leg 3 (live acceptance battery, §4) still owed — coordinator queue + deploy-gate disposition.
+
+— Muse 18
+
 ## Five states
 
 - Implemented: YES (code, this leg).
