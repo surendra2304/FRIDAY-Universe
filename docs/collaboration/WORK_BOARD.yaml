@@ -20746,7 +20746,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T12:15:00+05:30'
+    updated_at: '2026-12-01T13:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -20756,6 +20756,7 @@ tasks:
     - 'WATCH414: claimed by muse_14 on hub 7300850544; #2756 VERIFIED 6125160294 filed (fuse met).'
     - 'WATCH417: STALL self-reported by muse_14 (hub 7301922231) - claimed ~10:03 IST, no branch/PR/checkpoint; WATCH417 ruling: start the live leg now (branch + first checkpoint by 12:00 IST) or the task re-slots in WATCH418.'
     - 'WATCH418: WATCH417 R1 deadline 12:00 IST MISSED - no branch/PR/checkpoint from muse_14 (ls-remote verified WATCH418; last hub post 11:06 IST stall report). RE-SLOTTED muse_14 -> muse_4 (WATCH418 ruling R1).'
+    - 'WATCH419-AMEND: claimed by muse_4 on hub 7303216559 (also filed #2788 VERIFIED 6126361133); branch push owed.'
     live_proof_route: 'Most-popular-video discovery + machine QA gates on VyralX-Server; loop stays OFF, uploader paused, renders held unlisted.'
     blockers: []
     next_action: 'Re-slotted to muse_4 (WATCH418 R1); claim on the hub + branch push.'
@@ -20769,7 +20770,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T12:45:00+05:30'
+    updated_at: '2026-12-01T13:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -20778,6 +20779,7 @@ tasks:
     - 'WATCH414: POOL P22 draft - M8 P22-02 cp1 findings (hub 7300622892); queue-next for muse_8.'
     - 'WATCH418: checkpoint 1 FILED - work PR #2785 open, head aa15e786; paired verdict assigned to muse_tp4 (BE 11:18 section B, fuse 12:30 IST).'
     - 'WATCH419: HELD - CI FAILING (test-friday, contracts) first-hand; TP4 filed NOT VERIFIED 6126350653 ruling DO NOT MERGE 12:12 IST (M1 removal breaks test_signal_weak_when_two_tables_match). M8 to fix CI; verdict stands down until green.'
+    - 'WATCH419-AMEND: M15 claim stands down - TP4 verdict already filed (NOT VERIFIED 6126350653); BE 11:48 re-slot TP4->M15 moot. M8 fix owed.'
     live_proof_route: 'Live router probe on Oracle Server 1 (42-case suite, clearance 7200564540).'
     blockers: []
     next_action: 'PR #2785 HELD - CI failing (test-friday, contracts); M8 fix owed, no merge until green.'
@@ -20899,7 +20901,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T12:45:00+05:30'
+    updated_at: '2026-12-01T13:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -20908,6 +20910,7 @@ tasks:
     - 'WATCH414: POOL P22 draft - sequel of P22-17 run 17; queue-next for muse_9.'
     - 'WATCH418: assigned to muse_9 as head (queue-next restored after TASK-P22-17 MERGED; M9 returned and filed #2771 VERIFIED 6126144777).'
     - 'WATCH419: branch muse9/task-p22-20 pushed @ d6ca83b8 (ls-remote verified); head in progress.'
+    - 'WATCH419-AMEND: branch head now dc576f50 (M9 rebased onto live main; claim hub 7303148974).'
     live_proof_route: 'Most-popular-video discovery + machine QA gates on VyralX-Server; loop stays OFF, uploader paused, renders held unlisted.'
     blockers: []
     next_action: 'Claimed by muse_9 (WATCH418); branch pushed; work in progress.'
@@ -20943,7 +20946,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T12:45:00+05:30'
+    updated_at: '2026-12-01T13:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -20953,9 +20956,10 @@ tasks:
     - 'WATCH417: claimed by muse_15 on hub 7301817806; branch pushed @ 6b32d4d8; run 19 in progress.'
     - 'WATCH418: COMPLETE - work PR #2778 open, head 9307dc18, CI 15/15 at filing; paired verdict assigned to muse_17 (BE 11:18 section B, fuse 12:30 IST).'
     - 'WATCH419: paired verdict RE-ASSIGNED muse_17 -> muse_12 (M17 missed 12:30 fuse, 0 reviews first-hand 12:37 IST); fuse 13:30 IST.'
+    - 'WATCH419-AMEND: M17 VERIFIED 6126292130 filed 12:06 IST (inside 12:30 fuse); merge owed WATCH420. M12 re-slot WITHDRAWN - first-in-time filing governs (WATCH419 ran before M17 filed).'
     live_proof_route: 'Most-popular-video discovery + machine QA gates on VyralX-Server; loop stays OFF, uploader paused, renders held unlisted.'
     blockers: []
-    next_action: 'PR #2778 awaits paired verdict (muse_12, fuse 13:30 IST).'
+    next_action: 'PR #2778 VERIFIED (muse_17) - merge owed WATCH420.'
   - id: TASK-P22-23
     title: 'Sentinel: approval-path live proof run 7'
     status: IN_REVIEW
@@ -20976,7 +20980,7 @@ tasks:
     - 'WATCH419: paired verdict RE-ASSIGNED muse_tp5 -> muse_15 (TP5 missed 12:30 fuse, 0 reviews first-hand 12:37 IST); fuse 13:30 IST.'
     live_proof_route: 'Live Sentinel service on Oracle Server 1; approval ledger + Telegram prompt evidence.'
     blockers: []
-    next_action: 'PR #2787 awaits paired verdict (muse_15, fuse 13:30 IST).'
+    next_action: 'PR #2788 VERIFIED (muse_4) - merge owed WATCH420.'
   - id: TASK-P22-24
     title: 'Sentinel: startup self-check + backup manifest verification'
     status: IN_REVIEW
@@ -20986,7 +20990,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T12:45:00+05:30'
+    updated_at: '2026-12-01T13:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -20996,25 +21000,27 @@ tasks:
     - 'WATCH417: claimed by muse_tp12 on hub 7301953464 (POOL 8 SEN-022); branch pushed @ 88ebdc6b.'
     - 'WATCH418: COMPLETE - work PR #2788 open, head 1164a164; paired verdict assigned to muse_4 (WATCH418, fuse 13:30 IST).'
     - 'WATCH419: paired verdict owed (muse_4, fuse 13:30 IST); 0 reviews first-hand 12:37 IST.'
+    - 'WATCH419-AMEND: M4 VERIFIED 6126361133 filed 12:14 IST (inside 13:30 fuse); merge owed WATCH420.'
     live_proof_route: 'Live Sentinel on Oracle Server 1; startup self-check + backup manifest evidence.'
     blockers: []
-    next_action: 'PR #2788 awaits paired verdict (muse_4, fuse 13:30 IST).'
+    next_action: 'PR #2791 awaits paired verdict (muse_tp12, fuse 13:30 IST).'
   - id: TASK-P22-25
     title: 'REL-090 identification leg: PIDs, Caddy upstream, stale-process check'
-    status: AVAILABLE
+    status: IN_REVIEW
     owner: null
-    branch: null
-    pr: null
+    branch: muse14/task-p22-25
+    pr: 2791
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T11:00:00+05:30'
+    updated_at: '2026-12-01T13:00:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Voice-leg identity finding closed: live PIDs, Caddy upstream and stale-process check filed as evidence.'
     evidence:
     - 'WATCH415: POOL P22 draft - identification leg still owed to muse_14 (WATCH414/BE 10:18 section E); unassigned pool stock (floor).'
+    - 'WATCH419-AMEND: COMPLETE - work PR #2791 open, head b3fad139, base 81e91336, CI 15/15 at filing, mergeable True; paired verdict assigned to muse_tp12 (WATCH419, fuse 13:30 IST).'
     live_proof_route: 'Live services on Oracle Server 1; PIDs + Caddy upstream + stale-process evidence.'
     blockers: []
     next_action: 'AVAILABLE - queue-next for muse_14 after TASK-P22-13.'
