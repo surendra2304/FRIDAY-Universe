@@ -1016,6 +1016,14 @@ def framed_cues(
     her framing line inside that line's window is dropped — the words
     stay on screen exactly once. Subtitles are on the whole video,
     always.
+
+    TASK-VYR-110: exactly one text is visible at any moment. A speech
+    cue that overlaps a framing window is trimmed out of it — clipped
+    at the window edge, or dropped when it falls wholly inside — so
+    her line never captions over the source's speech (the caption
+    gate counts distinct simultaneous texts; 821's hook overlapped
+    five speech cues). Only the captions are trimmed; the source
+    audio is untouched.
     """
     framing_windows: list[tuple[float, float, str]] = []
     if hook and hook_seconds > 0:
@@ -1044,12 +1052,37 @@ def framed_cues(
                 "Dropping source speech cue duplicating a framing line: %r", text[:80]
             )
             continue
-        cues.append({
-            "start": round(start, 2),
-            "end": round(end, 2),
-            "text": text,
-            "speech": True,
-        })
+        # TASK-VYR-110: subtract every framing window from the cue.
+        # A cue that only touches a window is clipped at its edge; a
+        # cue that spans a window is split around it; a cue wholly
+        # inside a window disappears (her line carries those words).
+        # The windows sit at the two ends, so a split needs a window
+        # strictly inside the cue — unreachable today, but the
+        # subtraction is written generally so a future mid-excerpt
+        # window gets the same guarantee.
+        segments = [(start, end)]
+        for window_start, window_end, _window_text in framing_windows:
+            kept: list[tuple[float, float]] = []
+            for seg_start, seg_end in segments:
+                if seg_end <= window_start or seg_start >= window_end:
+                    kept.append((seg_start, seg_end))
+                else:
+                    if seg_start < window_start:
+                        kept.append((seg_start, window_start))
+                    if seg_end > window_end:
+                        kept.append((window_end, seg_end))
+            segments = kept
+        for seg_start, seg_end in segments:
+            seg_start = round(seg_start, 2)
+            seg_end = round(seg_end, 2)
+            if seg_end <= seg_start:
+                continue
+            cues.append({
+                "start": seg_start,
+                "end": seg_end,
+                "text": text,
+                "speech": True,
+            })
     if hook and hook_seconds > 0:
         cues.append({
             "start": 0.0,
@@ -1210,6 +1243,7 @@ def render_framed(
     cues: list[dict[str, Any]],
     category: str,
     music_bed_path: Path | None = None,
+    record_id: str | None = None,
 ) -> Path:
     """Assemble the framed edit.
 
@@ -1224,6 +1258,12 @@ def render_framed(
     The mix is loudnormed to the production target. The BGM bed is
     mandatory (TASK-VYR-032): a render with no bed, or a bed file that
     is empty or undecodable, raises instead of shipping silent.
+
+    ``record_id`` stamps the finished render with the visible
+    provenance marker the watermark gate reads
+    (``comment=vyralx-provenance:<record_id>``, TASK-VYR-110). When
+    it is None the render ships without a marker, exactly as before,
+    and the watermark gate fails it honestly.
     """
     settings = get_settings()
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1279,6 +1319,14 @@ def render_framed(
         "-threads", _X264_THREADS,
         "-c:a", "aac", "-b:a", "192k",
         "-movflags", "+faststart",
+    ]
+    if record_id:
+        # TASK-VYR-110: visible provenance marker the watermark gate
+        # reads (ffprobe comment tag). The LSB payload is reported,
+        # never required, and does not survive re-encoding — the
+        # marker is the durable layer.
+        cmd += ["-metadata", f"comment=vyralx-provenance:{record_id}"]
+    cmd += [
         "-t", f"{excerpt_seconds:.2f}",
         str(output_path),
     ]
@@ -1342,6 +1390,48 @@ def render_binding_violations(
             f"the excerpt it was cut from ({float(excerpt_seconds):.2f}s)"
         )
     return problems
+
+
+def _provenance_record_id_for(candidate: Any) -> str | None:
+    """The provenance record id for a framed candidate, from the registry.
+
+    TASK-VYR-110: the finished render must carry the
+    ``vyralx-provenance:<record_id>`` marker the watermark gate
+    reads, and the record is the candidate's own provenance record
+    (``remix_flow.ProvenanceRecord``, id =
+    ``sha1(platform|source_page_url)[:12]``). The registry is keyed
+    by platform + source page URL, so the candidate is matched on
+    its video id appearing in the record's source page or media URL.
+
+    Returns None, with a warning, when no record matches — the render
+    then ships without a marker and the watermark gate fails it
+    honestly, as today. A missing match is a registry gap to fix,
+    not a reason to fail the render closed here: the candidate
+    already passed the provenance gate at discovery, and the gate
+    suite is the place that rejects an unmarked render.
+    """
+    video_id = str(getattr(candidate, "video_id", "") or "")
+    if not video_id:
+        return None
+    try:
+        from app.services import remix_flow
+
+        records = remix_flow.load_provenance()
+    except Exception as exc:  # registry unreadable — never fail the render
+        log.warning(
+            "Provenance registry unreadable for %s (%s: %s)",
+            video_id, type(exc).__name__, str(exc)[:120],
+        )
+        return None
+    for record in records:
+        if video_id in str(record.source_page_url or "") or video_id in str(record.media_url or ""):
+            return record.record_id
+    log.warning(
+        "No provenance record for candidate %s — render ships without "
+        "a watermark marker",
+        video_id,
+    )
+    return None
 
 
 def produce_framed_short(
@@ -1660,6 +1750,7 @@ def produce_framed_short(
         cues=cues,
         category=category,
         music_bed_path=bed_path,
+        record_id=_provenance_record_id_for(candidate),
     )
 
     # Render binding (TASK-VYR-024): probe the finished file and prove
