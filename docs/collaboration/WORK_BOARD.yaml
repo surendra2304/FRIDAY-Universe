@@ -21612,14 +21612,14 @@ tasks:
     next_action: 'MERGED - WATCH429 consolidated board PR. Production verification via coordinator live probes.'
   - id: TASK-P22-50
     title: 'FRIDAY voice: VOI-027 calm-window acceptance run 35'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_4
     branch: muse4/task-p22-50-friday-voice-voi-027-run35
     pr: 2840
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T17:25:00+05:30'
+    updated_at: '2026-12-01T17:40:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -21630,9 +21630,10 @@ tasks:
     - 'WATCH429: CLAIMED by muse_4 (hub #2776 comment 7307037334; branch ls-remote verified @ 7736924c).'
     - 'WATCH430: work PR #2840 filed by muse_4 (head 7736924c, hub 7307524086); paired verdict assigned to muse_tp3 (WATCH430 hub post, fuse 17:00 IST).'
     - 'WATCH434: paired verdict on PR #2840 OVERDUE - muse_tp3 fuse 17:00 IST passed with no filing through the 17:2x IST pre-post re-read; demand posted on hub #2776 (WATCH434 hub post); re-slot next run if still missing.'
+    - 'WATCH435: PR #2840 MERGED e35fc29f (muse_tp3 paired verdict VERIFIED 6130499567, filed 17:10:39 IST, late vs 17:00 fuse, stated plainly; CI 15/15 first-hand on head 7736924c; single evidence file docs/collaboration/TASK-P22-50-EVIDENCE.md +142/-0, calm-window run 20261201-094120 7/7 probes inside latency limits).'
     live_proof_route: 'Live FRIDAY voice on FRIDAY-Server; calm-window probes.'
     blockers: []
-    next_action: 'PR #2840 awaits paired verdict (muse_tp3 OVERDUE, fuse passed 17:00 IST); re-slot if not filed by next run.'
+    next_action: 'MERGED - WATCH435 amend to consolidated board PR #2866. Production verification via coordinator live probes.'
   - id: TASK-P22-51
     title: 'Sentinel: approval-path live proof run 10'
     status: MERGED
