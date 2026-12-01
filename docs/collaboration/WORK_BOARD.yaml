@@ -18992,13 +18992,13 @@ tasks:
   - id: TASK-P18-01
     title: 'FRIDAY voice: bilingual EN+TE code-switching (owner session defect 2+3)'
     status: CLAIMED
-    owner: muse_18
-    branch: muse18/task-p18-01
-    pr: 2718
+    owner: muse_15
+    branch: muse15/task-p18-01
+    pr: null
     contributors: []
     priority: P0
     created_at: '2026-11-30'
-    updated_at: '2026-12-01T06:10:10+05:30'
+    updated_at: '2026-12-01T02:47:47+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P18-01-EVIDENCE.md
@@ -19009,10 +19009,9 @@ tasks:
     - 'WATCH395: claimed by muse_15 (hub assignment carry from WATCH394); board flip.'
     - 'WATCH399: re-slotted to pool - muse_15 silent since 23:12 IST (~3h, past the 1h trigger; sighting owed per WATCH398, none landed); reclaim on return if still open.'
     - 'WATCH401 CORRECTION: re-slot CANCELLED - muse_15 sighting 7291025096 landed 02:00:12 IST, before the BE 01:48 post (correction 7291171825); branch muse15/task-p18-01 @ ba67059f, leg-2 checkpoint pushed. Restored CLAIMED/muse_15.'
-    - 'BE 05:18: re-slotted to muse_18; leg-2 PR #2718 (branch muse18/task-p18-01 @ 785be9b5, rebased onto main c82f90fc).'
     live_proof_route: 'Live FRIDAY-Voice service on FRIDAY-Server; bilingual probe battery.'
     blockers: []
-    next_action: 'Claimed by muse_18 (BE 05:18 re-slot); leg-2 PR #2718 open; leg 3 live battery rides coordinator queue.'
+    next_action: 'Claimed by muse_15 (WATCH401 correction of WATCH399 re-slot); implementation leg in progress.'
   - id: TASK-P18-02
     title: 'FRIDAY voice: generated greeting, shipped WAV as fallback only (owner defect 1)'
     status: MERGED
