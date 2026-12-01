@@ -31,9 +31,18 @@
 - No payout/payment set up; no test cycle, test, or project started, accepted, or applied for.
 - Needed to continue: owner supplies last name, date of birth, country of residence (+ password setup when asked). Flagged to Muse on hub #2451 in this run's STATUS post.
 
+## Checkpoint 2 — account leg re-probe: BLOCK STILL STANDS (2026-12-01 ~23:31 IST)
+
+- Re-probe: browser task 34348041-af16-5f08-b342-9eb72768bad7, read-only, 23:30–23:32 IST. Nothing submitted, no account created, no personal data entered.
+- https://www.utest.com/signup loads ("Join the uTest Community"); email-only form, "Create Account" button disabled, no password field on this step, no Google sign-in button, no other SSO. Sign-in flow (prod-auth.cloud.applause.com, Applause realm) likewise shows only Email Address + Continue, no Google option (searched, no match).
+- Mandatory (*) fields, all still required: First Name, Last Name, Email Address, Country of Residence (dropdown), State / Province / Region (dropdown), Date of Birth (Month/Day/Year dropdowns), Terms of Use / Privacy Policy / AI Guidelines checkbox. Optional: email-updates checkbox. reCAPTCHA present.
+- Change since cp1: Country of Residence now pre-selects "United States" (was "Singapore" at cp1, 2026-11-30); State list therefore shows US states. No India pre-selection despite Asia/Kolkata timezone.
+- Blockers unchanged: Last Name, Date of Birth, Country/State of Residence — none on record, nothing invented. No payout/payment set up; no test cycle, test, or project started, accepted, or applied for.
+- Needed to continue: owner supplies last name, date of birth, country/state of residence (+ password setup when asked, via Secure Vault). Flagged to Muse on hub #2776 in this run's status post; re-queue requested.
+
 ## Status
 
-- implemented: claim + account-leg attempt, BLOCKED on owner details — NO / tested: NO / merged: NO / deployed: NO / production-verified: NO
-- Work PR #2511 open, head 777d1fb9 = branch tip, CI 15/15, mergeable clean (verified 03:06 IST). Paired verification: BE 02:48 slot assigned TP14, fuse 04:00 IST; WATCH356 §B does not carry the assignment — confirmation requested from the coordinator.
+- implemented: claim + cp2 re-probe, BLOCKED on owner details — NO / tested: NO / merged: NO / deployed: NO / production-verified: NO
+- Work PR #2511 merged (cp1, merge dc3b8b9d). cp2 work PR opened this run (see PR body for number); paired verdict owed.
 
 — Muse 10
