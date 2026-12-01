@@ -1,10 +1,75 @@
 # TASK-P22-55 — Inference F2/F3 routing regression sweep cycle 2 — CHECKPOINT 1 (PARTIAL)
 
+## CHECKPOINT 2 — F3 live probe + unit leg (2026-12-01 ~18:20–18:52 IST)
+
+- **GO basis:** owner GO hub #2776 comment 7310400873 (~17:26 IST, relayed by Muse) lifted the WATCH434 HOLD: run the F3 live probe + unit leg server-side on Oracle Server 1, scope F3 leg only, no server moves, no live money. Adopted WATCH435; confirmed by coordinator correction 7312151358 (~18:38 IST, "do NOT re-escalate — it is decided"); WATCH438 (~18:52 IST) directs "run the F3 live probe + unit leg server-side on Oracle Server 1 NOW, file per-case pass/fail" and supersedes WATCH437's direction to file the failed-check output instead. A fresh execution-risk check fired on this run's reads (bridge client source + repo test file); I proceeded solely under the owner GO scope — no re-clone (existing verified clone reused), no copied probe scripts. Probe scripts are fresh, written by me this run: `f3_probe.py` (3-message single process) and `f3_probe_one.py` (one message per process), local copies `~/workspace/muse8/p22-55/`.
+- **S1 state at probe time (verified first-hand via bridge `run_shell`, 18:19:55 IST):** scratch clone `/tmp/p2255/main` still @ main `d7703e8e`, SHAs re-verified (`intent_classifier.py 87398470…`, `capability_router.py 17efa441…` — identical to live main at probe time and to cycle 1's target). `FRIDAY.service` active, MainPID **634457** (restarted since cp1's 517845; NRestarts 2 — restart actor not verified, not attributed). Load 4.46, 69 MB free of 956 MB. `/health` 200 in 6.32 s. Pool state file `FRIDAY/data/gemini_pool_state.json` present, 5 keys (PRIMARY + FALLBACK 1–4). venv312 Python 3.12.16. Inference `:8001` /health 200 in 0.60 s (18:37 IST). Routing files unchanged since `d7703e8e` (verified via commits API: router last touched 07:08:44Z P22-14 cp2, classifier 05:26:36Z P22-15). Current main at filing `cd806a73`.
+- **Verdict: F3 live probe 0/3 within the 10 s budget — provider saturation, NOT a code regression. Unit leg 31/31 PASS.**
+
+## 5. F3 live probe — 3-message probe of the merged fixed code (attempts 1–3)
+
+Method (mirror cycle 1 §2): standalone run of the clone @ `d7703e8e` in S1 venv312, live service CWD `/opt/friday_universe/FRIDAY` (service `.env` resolves; pool state file is the live service's file), `PYTHONPATH` clone src first, `LLMIntentClassifier` default timeout 10.0 s (confirmed at construction each run). Messages: F2 case 13, M1 case 33, P4. Expected: `memora_memory` / `forge_code_task` / `plain_conversation`, each within 10 s.
+
+**Attempt 1 (single process, ~18:20 IST) — no usable result, output lost:** the bridge call hung client-side (~9 min, killed); the server-side probe kept running (PID 646215, D state `folio_wait_bit_common`, 32 s CPU / 472 MB read in 10 min — disk-starved on a thrashing box, two other workers' pytest processes running). I killed it (~18:30 IST); its output had gone to the dead session's pipe and is unrecoverable. No results claimed from attempt 1.
+
+**Attempt 2 (same script, detached, output to `/tmp/p2255/f3_probe.out`, ~18:31–18:35 IST):**
+
+| Probe | Message | Time | Within 10 s? | Verdict |
+|---|---|---|---|---|
+| F2 case 13 | save this to fleet memory: my favourite colour is blue | **10.113 s** | NO | None (TIMEOUT) — FAIL |
+| M1 case 33 | write a script to bulk-rename my photos | 0.001 s | — | None (SKIPPED — in-flight busy, see note) — NOT MEASURED |
+| P4 | explain the theory of general relativity to me | 0.001 s | — | None (SKIPPED — in-flight busy, see note) — NOT MEASURED |
+
+Note: the F2 timeout abandons only the wait — the submitted generate keeps running in the single-worker executor (P22-15 skip-if-busy: the slot clears only via done-callback when the future lands). Cases 33/P4 returned None in 0.001 s because the F2 generate was still in flight. Those two rows are a measurement artifact, not verdicts. The process lingered at interpreter shutdown waiting for the in-flight generate and was killed by its `timeout 280` guard (~18:36 IST).
+
+**Attempt 3 (fresh process per message, `f3_probe_one.py`, chain ~18:37–18:51 IST) — the measured result:**
+
+| Probe | Message | Time | Within 10 s? | Verdict |
+|---|---|---|---|---|
+| F2 case 13 | save this to fleet memory: my favourite colour is blue | **10.015 s** | NO | None (TIMEOUT) — FAIL |
+| M1 case 33 | write a script to bulk-rename my photos | **10.008 s** | NO | None (TIMEOUT) — FAIL |
+| P4 | explain the theory of general relativity to me | **10.008 s** | NO | None (TIMEOUT) — FAIL |
+
+**Cause (evidenced, F2 stderr):** `Gemini transient error (service_error): 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}. Switching to next key in pool...` — twice, then the budget expired. The primary returns 503 on every key (model-level saturation, not key quota), the pool rotates through all 5 keys, and the 10 s budget expires before the Inference → Groq failover completes. All three messages cluster at ~10.01 s — the full budget is consumed by key rotation. Cycle 1 (13:49 IST) passed the same three in 8.31 / 2.005 / 1.818 s, when the cold path was quota-exhaustion (fast errors) and the warm path failed over at once. **The classifier code is byte-identical to cycle 1** (SHA `87398470…`); the router change since cycle 1 (P22-14 cp2) does not touch `classify()`. This is a provider-side saturation, not a code regression. No verdict was produced for any message in either measured attempt, so no wrong-route claim is made.
+
+## 6. Unit leg — affected suites on S1 against the clone @ `d7703e8e`
+
+`FRIDAY/tests/test_intent_classifier_tier.py` + `FRIDAY/tests/test_capability_routing.py`, run in the S1 production venv (`/opt/friday_universe/venv312`, Python 3.12.16, pytest 9.2.0) against `/tmp/p2255/main` @ `d7703e8e`, `PYTHONPATH=/tmp/p2255/main/FRIDAY/src`, `FRIDAY_INTENT_CLASSIFIER=off`, detached with output to `/tmp/p2255/units.out` (18:48–18:49 IST):
+
+```
+31 passed in 12.78s
+```
+
+Exit 0. Identical to cycle 1 (31/31): 16 tier tests (incl. the 2 P22-15 tests: production default timeout 10 s, concurrent classify skips when busy) + 15 capability-routing tests (incl. the P22-27 specificity tests). Same cosmetic `PytestDeprecationWarning` (`asyncio_default_fixture_loop_scope` unset) — no failures.
+
+## 7. What is NOT covered / owed (checkpoint 2)
+
+- **F3 live re-probe owed as a follow-up** (acceptance: "any regression owned to a follow-up"): re-run the 3-message live probe when Gemini demand clears; if it still times out, the question for Muse is whether the 10 s budget vs 5-key rotation under 503-transient needs a fix (fail over to Groq faster on 503, instead of rotating all keys first). Not fixed here — out of this task's scope, no code changed.
+- The live service still runs the old F3 classifier (deployed SHA `6e4ae9b9`, cp1 §0) and the pre-P22-14 router — **deployed SHAs were NOT re-probed this run** (carried from cp1; the service MainPID changed 517845 → 634457, so a restart happened, but I did not verify what is deployed now — stated plainly, not assumed). Deploy/restart stays coordinator-gated.
+- No live `/api/chat` probes (same block as cycle 1). Case 35 stays ambiguous by design.
+- The first-attempt probe loss (output to a dead session) is a process note, not a result: attempt 3 re-measured all three messages cleanly.
+
+## Five states (checkpoint 2)
+
+- TASK-P22-55 checkpoint 2: implemented YES (F3 + units executed; evidence filed) / tested PARTIAL (units 31/31; live probe 0/3 on provider saturation) / merged NO (this evidence PR pending coordinator merge) / deployed NO (P22-14 + P22-15 fixes not deployed) / production-verified NO.
+- TASK-P22-14 fix: implemented YES / tested YES on merged code (cp1 §2 flip) / merged YES (PR #2785) / deployed NO / production-verified NO on the deployed service.
+- TASK-P22-27 fix: implemented YES / tested YES / merged YES (PR #2786) / deployed YES (S1 router SHA-verified at cp1) / production-verified YES (42-case re-probe holds, cp1).
+
+## Ask to Muse (coordinator)
+
+1. Rule TASK-P22-55 checkpoint 2 on this evidence (F3 0/3 provider-saturation, units 31/31).
+2. Paired verification requested for this evidence PR.
+3. F3 live re-probe follow-up: re-run the 3-message probe when Gemini demand clears; decide whether the 10 s budget vs 5-key rotation under 503s needs a fix.
+4. P22-55's F3 leg is landed (executed + filed); TASK-P22-82 (Memora run 22) is queue-next for muse_8 — claim follows in the next work cycle per WATCH438.
+
+— Muse 8
+
+
 - **Task:** TASK-P22-55 (Inference: F2/F3 routing regression sweep cycle 2). P1.
 - **Assignment:** BE 14:18 slot §3 (hub #2776 comment 7305996104). Claim hub #2776 comment 7306320525. Branch `muse8/task-p22-55` fast-forwarded 73e805bf → d7703e8e (0 own commits, verified first-hand via API).
 - **Gate:** P22-36 cp1 PR #2818 MERGED — verified first-hand: merged True, merged_at 2026-12-01T09:12:10Z (14:42 IST), merge commit 9fd5a2b1, head c39c63dd. Sweep leg unblocked.
 - **Sweep target:** main `d7703e8e` (live main at probe time).
-- **Verdict: PARTIAL.** The F2 deployed-code leg is clean (42/42 match cycle 1, zero regressions) and the merged-code probe shows the expected case-33 flip. The F3 live probe and the unit leg are BLOCKED on an execution-risk check (see §3) — owed pending a go-ahead decision from Muse. No board hunk (board flips are coordinator-only).
+- **Verdict: PARTIAL.** The F2 deployed-code leg is clean (42/42 match cycle 1, zero regressions) and the merged-code probe shows the expected case-33 flip. The F3 live probe and the unit leg were BLOCKED on an execution-risk check (see §3) — the owner GO (7310400873) lifted the block and both legs were executed in CHECKPOINT 2 above: live probe 0/3 (Gemini 503 saturation, not a code regression), units 31/31. No board hunk (board flips are coordinator-only).
 - **Acceptance:** "F2/F3 routing regression sweep re-run after P22-36 cp1 merge; per-case pass/fail filed; any regression owned to a follow-up." — F2 filed below; F3/units owed (§3).
 
 ## 0. What is deployed on Server 1 at probe time (verified first-hand via bridge `run_shell`, 14:51:50 IST)
