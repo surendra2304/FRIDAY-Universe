@@ -629,14 +629,19 @@ class RuntimeChecker(BaseChecker):
                     )
 
         if not cmd:
+            # TASK-P22-03-FIX (F3): a build with no discoverable entry point
+            # must FAIL the smoke check. Passing here let the leg-2 build
+            # (entry point forge_health/cli/main.py, outside the recognised
+            # top-level names) be judged by a battery that never executed it.
             return VerificationEvidence(
                 check_name=self.name,
                 category=self.category,
                 command="smoke_check",
-                exit_code=0,
-                passed=True,
+                exit_code=1,
+                passed=False,
                 duration_ms=0.1,
-                stdout="No executable entry point discovered for runtime check.",
+                stdout="No executable entry point discovered for runtime check; "
+                "the build cannot be smoke-tested.",
             )
 
         cmd_res = await engine.terminal.run_command(task_id, cmd, timeout_seconds=10, role="tester")
