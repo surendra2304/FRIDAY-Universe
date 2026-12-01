@@ -104,3 +104,70 @@ map `/api/agents/status` uses) with a bounded upstream timeout:
   production-verified NO.
 - FRG-035 cp3: proceeds on the healthy path per WATCH455 §4 (direct
   :8006 + public ingress); no longer HELD on the gateway route.
+
+## Checkpoint 2 — fix leg: proxy routes + tests (self-check #66, 2026-12-02)
+
+Checkpoint 1 MERGED 02:23:05 IST Dec 2 (PR #2936, merge `71add806`, on
+TP3 VERIFIED review 6139901875, inside the 02:45 fuse; CI 15/15 green
+first-hand). Branch deleted post-merge. The cp1 merge unblocked this
+code leg; the noon verification-first order (coordinator, 02:13 IST)
+prioritises live-behaviour completions, and this fix leg ends in one
+(the three-leg live verification after deploy).
+
+### Code (built from current main `a8e895d2`, API-only, no local git)
+
+- `FRIDAY/src/friday/api/server.py` (+83 lines, 6,817 → 6,900):
+  `import httpx` + `GET/HEAD /{agent}/health` proxy route
+  (`get_agent_health`, registered after `/api/agents/status`, well
+  before the `/` StaticFiles mount, and after `/health` + `/api/health`
+  — so literal routes keep precedence in FastAPI matching).
+  Known-agents-only via the existing `CANONICAL_INTERNAL_MESH_URLS`
+  map (same map `/api/agents/status` uses); unknown agent → 404 JSON
+  naming the known agents. Upstream `GET {endpoint}/health` with a
+  10 s timeout (the fleet client's probe budget for Forge/Sentinel);
+  upstream status + body pass through verbatim. Timeout → honest 504,
+  unreachable peer → honest 502 (never a synthesized healthy). HEAD
+  mirrors GET without a body, as `/health` + `/api/health` do. No auth
+  headers are forwarded: cp1 live probes showed Forge :8006 and Memora
+  :8002 answer 200 unauthenticated; a peer that does demand auth
+  answers 401, which passes through verbatim.
+- `FRIDAY/tests/test_agent_health_proxy.py` (new, 8 tests, `pytest.mark.unit`):
+  forge 200 passthrough verbatim (URL + 10 s timeout asserted);
+  upstream 503 passthrough verbatim; unknown agent 404 naming known
+  agents (no upstream call); timeout → 504; connect error → 502;
+  HEAD mirrors GET without a body; agent names case-insensitive;
+  `/api/health` still answers FRIDAY's own capability report
+  (route-order guard). Outbound HTTP is stubbed by monkeypatching
+  `friday.api.server.fleet_client` with a fake client — no live calls
+  in the suite.
+- `.github/workflows/owner-workflows.yml` (+1 line): the new test file
+  added to the contracts step's pytest file list (standing order 5 —
+  new test files ride the contracts workflow in the same PR).
+
+### Verification limits (stated plainly)
+
+- **Tests NOT run locally.** This sandbox does not execute repo code
+  (execution-risk gate, Nov 26) and does not carry the FRIDAY
+  dependency set; `py_compile` clean on both changed Python files
+  (syntax only — it proves nothing about behaviour). **CI on the PR
+  is the test run**: the contracts step runs the new file, and the
+  voice/health suites must stay green. Paired verdict owed; merge on
+  VERIFIED + green CI.
+- **Deploy NOT done.** The deploy leg (FRIDAY.service restart on S1)
+  needs the code merged first and Muse's clearance on the hub
+  (standing rule: no live-fleet deployment without clearance). The
+  three-leg live verification (`:10000/forge/health` 200 + direct
+  :8006 200 + public ingress 200, before/after) rides checkpoint 3,
+  after the restart.
+- **Pre-existing CI flag (not this PR):** `test-stratex` failed on main
+  `a8e895d2` — the 7th consecutive failing head (Muse TP11, hub
+  7326567564). If it fails on this PR's head too, that is the
+  repo-level break, not a defect in this change; the paired verifier
+  should weigh it accordingly.
+
+### States
+
+- TASK-P22-152: implemented YES (proxy routes + tests) /
+  tested PARTIAL (unit tests written, CI run owed; live verification
+  owed after deploy) / merged NO (checkpoint 2 PR open) /
+  deployed NO / production-verified NO.
