@@ -878,6 +878,37 @@ class CapabilityRouter:
                 rationale="Defaulting to local direct reasoning.",
             ))
 
+        # TASK-P22-14 (M1, revised per WATCH419 R1): bare script phrasing
+        # ("write a script", "create a script") sits in BOTH SCRIPT_KEYWORDS
+        # and CODE_TASK_KEYWORDS, so the two candidates tie on
+        # match_specificity and the cheaper vyralx_script (130.0) beat
+        # forge_code_task (330.0) -- P22-02 case 33. A bare "write a script"
+        # with no video/topic qualifier is a code task: video-script intent
+        # is carried by topic-qualified keywords ("script about/on",
+        # "video script", "draft a script", "write a video"), which give
+        # vyralx strictly higher specificity when present. So on an exact
+        # specificity tie between vyralx_script and forge_code_task, drop
+        # the vyralx candidate and let Forge win. The keyword overlap stays
+        # (the weak-signal test still sees two tables); only the winner
+        # changes. Checkpoint 1 removed the keyword instead; that broke the
+        # pinned weak-signal test (TP4 NOT VERIFIED 6126350653), so the
+        # removal is revised into this tie-break.
+        script_candidates = [
+            c for c in candidates if c.required_tools == ["vyralx_script"]
+        ]
+        code_candidates = [
+            c for c in candidates if c.required_tools == ["forge_code_task"]
+        ]
+        if (
+            script_candidates
+            and code_candidates
+            and script_candidates[0].match_specificity
+            == code_candidates[0].match_specificity
+        ):
+            candidates = [
+                c for c in candidates if c.required_tools != ["vyralx_script"]
+            ]
+
         # TASK-P22-27 (P22-02 F2): specificity first, then cost/safety/
         # latency score. The cheap local fleet ping (-9.0) used to beat
         # specific tool candidates (memora 73.0, sentinel 57.0) on every
