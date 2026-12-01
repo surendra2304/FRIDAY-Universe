@@ -70,7 +70,7 @@
    "gates": {
     "duration_15_60s": "PASS",
     "niche_guard": "PASS",
-    "caption_track_count": "0 auto / 0 uploaded (measured on VyralX-Server)",
+    "caption_track_count": "157 auto raw / 154 distinct / 0 uploaded (corrected re-probe, VyralX-Server, Dec 2 ~03:05 IST)",
     "licence": "PENDING (not visible via served session)",
     "bgm_presence": "BLOCKED",
     "watermark": "BLOCKED",
