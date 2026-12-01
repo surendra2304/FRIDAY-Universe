@@ -303,7 +303,8 @@ def test_cache_hits_provider_once():
     assert len(provider.calls) == 2
 
 
-def test_reset_intent_classifier_clears_singleton(monkeypatch):    import friday.routing.intent_classifier as ic_module
+def test_reset_intent_classifier_clears_singleton(monkeypatch):
+    import friday.routing.intent_classifier as ic_module
 
     monkeypatch.setattr(ic_module, "_singleton", None)
     # conftest defaults FRIDAY_INTENT_CLASSIFIER=off (suite hermeticity);
