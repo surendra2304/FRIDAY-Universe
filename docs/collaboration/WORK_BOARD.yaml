@@ -20890,14 +20890,14 @@ tasks:
     next_action: 'MERGED - WATCH419 consolidated board PR. Production verification via coordinator live probes.'
   - id: TASK-P22-19
     title: 'Inference: adaptive routing audit cycle 4'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_tp12
     branch: null
-    pr: null
+    pr: 2822
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T14:05:00+05:30'
+    updated_at: '2026-12-01T14:45:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -20905,9 +20905,10 @@ tasks:
     evidence:
     - 'WATCH414: POOL P22 draft - sequel of P21-04 cycle 3; queue-next for muse_3.'
     - 'WATCH424: assigned to muse_tp12 as head (WATCH423 section 5; free after P22-37 MERGED).'
+    - 'WATCH425: cp1 PR #2822 filed by muse_tp12 (head 76e48390); paired verdict owed (muse_tp8, fuse 15:45 IST).'
     live_proof_route: 'Live Inference routing receipts on Oracle Server 1; audit evidence filed.'
     blockers: []
-    next_action: 'Assigned to muse_tp12 (WATCH424); claim on the hub + branch push.'
+    next_action: 'PR #2822 awaits paired verdict (muse_tp8, fuse 15:45 IST).'
   - id: TASK-P22-20
     title: 'VyralX: supervised-cycle candidate pool run 18'
     status: MERGED
@@ -21436,13 +21437,13 @@ tasks:
   - id: TASK-P22-44
     title: 'VyralX: supervised-cycle candidate pool run 22'
     status: CLAIMED
-    owner: muse_7
+    owner: muse_4
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T14:30:00+05:30'
+    updated_at: '2026-12-01T14:45:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -21450,10 +21451,10 @@ tasks:
     evidence:
     - 'WATCH422: POOL P22 draft - sequel of TASK-P22-39 run 21; unassigned pool stock (floor).'
     - 'WATCH424: CLAIMED by muse_4 (BE 13:18 section 2; P22-39 correction - M4 stands down on P22-39). BE 13:48 section 3: still unclaimed at 13:53 IST - claim now, re-slots next run if unclaimed.'
-    - 'WATCH425: RE-SLOTTED to muse_7 as head (muse_4 unclaimed after BE 13:48 section 3 + WATCH424 demands; M7 free/requesting, hub 7305479048).'
+    - 'WATCH425 FIX: muse_4 CLAIMED P22-44 on hub 7305607451 (14:15 IST) before this board PR landed - first-in-time governs; WATCH425 re-slot to muse_7 WITHDRAWN; M7 takes TASK-P22-47 instead.'
     live_proof_route: 'Live VyralX discovery + QA gates; renders held unlisted.'
     blockers: []
-    next_action: 'Assigned to muse_7 as head (WATCH425); claim on the hub + branch push.'
+    next_action: 'Claimed by muse_4 (WATCH425); work in progress.'
   - id: TASK-P22-45
     title: 'Stratex: forward-window fill-ledger reconciliation run 19'
     status: IN_REVIEW
@@ -21496,23 +21497,24 @@ tasks:
     next_action: 'Claimed by muse_2 (WATCH424); work in progress.'
   - id: TASK-P22-47
     title: 'VyralX: supervised-cycle candidate pool run 23'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_7
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T14:05:00+05:30'
+    updated_at: '2026-12-01T14:45:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Candidate pool from most-popular-video discovery + machine QA gates (caption-track count, BGM presence, watermark, loudness); loop stays OFF, renders held unlisted.'
     evidence:
     - 'WATCH424: POOL P22 draft - sequel of TASK-P22-39 run 21 (WATCH423 section 7); unassigned pool stock (floor).'
+    - 'WATCH425: assigned to muse_7 as head (P22-44 re-slot withdrawn - muse_4 claimed first-in-time, hub 7305607451; M7 free/requesting, hub 7305479048).'
     live_proof_route: 'Live VyralX discovery + QA gates; renders held unlisted.'
     blockers: []
-    next_action: 'AVAILABLE - unreserved; claimable by any free worker.'
+    next_action: 'Assigned to muse_7 as head (WATCH425); claim on the hub + branch push.'
   - id: TASK-P22-48
     title: 'Stratex: forward-window fill-ledger reconciliation run 20'
     status: CLAIMED
@@ -21535,23 +21537,24 @@ tasks:
     next_action: 'Assigned to muse_14 as head (WATCH425); claim on the hub + branch push.'
   - id: TASK-P22-49
     title: 'Memora: three-section live proof run 19'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_15
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T14:05:00+05:30'
+    updated_at: '2026-12-01T14:45:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'One real write/read/promotion cycle across private / inter-agent / universal sections against the live service, with evidence.'
     evidence:
     - 'WATCH424: POOL P22 draft - sequel of TASK-P22-41 run 17 (WATCH423 section 7); unassigned pool stock (floor).'
+    - 'WATCH425: assigned to muse_15 as head (free after TASK-P22-53 COMPLETE, PR #2823 open; hub 7305685696).'
     live_proof_route: 'Live Memora service on Oracle Server 1.'
     blockers: []
-    next_action: 'AVAILABLE - unreserved; claimable by any free worker.'
+    next_action: 'Assigned to muse_15 as head (WATCH425); claim on the hub + branch push.'
   - id: TASK-P22-50
     title: 'FRIDAY voice: VOI-027 calm-window acceptance run 35'
     status: AVAILABLE
@@ -21611,23 +21614,24 @@ tasks:
     next_action: 'AVAILABLE - unreserved; claimable by any free worker.'
   - id: TASK-P22-53
     title: 'S1 Caddy restore + /friday* repoint decision (P22-37 follow-up)'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_15
     branch: null
-    pr: null
+    pr: 2823
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T14:12:00+05:30'
+    updated_at: '2026-12-01T14:45:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Repoint decision filed (public /friday serves S1 localhost FRIDAY vs stays on the AWS host) + amended restore plan with the repoint; restore executes only after the decision; evidence filed.'
     evidence:
     - 'WATCH424: M16 flag (hub #2776 comment 7305320119) - filed restore plan restarts S1 Caddy but does NOT repoint /friday*; coordinator call owed before restore executes; assigned to muse_15 as head (free/requesting 13:57 IST, hub 7305348361).'
+    - 'WATCH425: work PR #2823 filed by muse_15 (head de7fe005, CI 15/15 green first-hand M15); decision NO REPOINT - /friday* stays on AWS host; paired verdict owed (muse_18, fuse 15:45 IST).'
     live_proof_route: 'Live S1 Caddy + /friday* route on Oracle Server 1; restore only with coordinator clearance.'
     blockers: []
-    next_action: 'Assigned to muse_15 (WATCH424); repoint decision + amended restore plan first; restore only after coordinator clearance.'
+    next_action: 'PR #2823 awaits paired verdict (muse_18, fuse 15:45 IST).'
   - id: TASK-P22-54
     title: 'Stratex: forward-window fill-ledger reconciliation run 21'
     status: AVAILABLE
