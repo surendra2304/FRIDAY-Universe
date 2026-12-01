@@ -20623,7 +20623,7 @@ tasks:
     next_action: 'MERGED - WATCH417 consolidated board PR. Production verification via coordinator live probes.'
   - id: TASK-P22-08
     title: 'Memora: three-section memory live proof run 15'
-    status: COMPLETE
+    status: IN_REVIEW
     owner: muse_tp10
     branch: musetp10/task-p22-08-memora-three-section-live-proof-run15
     pr: 2773
@@ -20828,7 +20828,7 @@ tasks:
     next_action: 'MERGED - WATCH417 consolidated board PR. Production verification via coordinator live probes.'
   - id: TASK-P22-18
     title: 'Sentinel: approval-path live proof run 6'
-    status: COMPLETE
+    status: IN_REVIEW
     owner: muse_tp12
     branch: musetp12/task-p22-18
     pr: 2771
