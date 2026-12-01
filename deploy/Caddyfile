@@ -1,7 +1,8 @@
-# TASK-VAL-006: mirrors the deployed /etc/caddy/Caddyfile on Server 1 (verified
-# live 2026-11-22 ~23:45 IST). Keep in sync with the deployed file: S1 =
-# FRIDAY/Inference/Memora/Forge/Sentinel (+ Stratex SSH tunnel), S2 =
-# Futuris/IntelX/Cortex/Bridge, AWS U1 = Stratex, AWS = VyralX.
+# TASK-VAL-006: mirrors the deployed /etc/caddy/Caddyfile on Server 1.
+# Synced by TASK-P22-78 (2026-12-01): live sha256
+# 49e00e8218a739d7eb9eb48c73267fa9a8a7656c8da80e0ac36ad46d4d3515e5.
+# Keep in sync with the deployed file: S1 = FRIDAY/Inference/Memora/Forge/
+# Sentinel, S2 = Futuris/IntelX/Cortex/Bridge, AWS = Stratex/VyralX.
 friday-universe.duckdns.org {
     log {
         output file /var/log/caddy/friday-access.log {
@@ -12,7 +13,7 @@ friday-universe.duckdns.org {
         format json
     }
     handle_path /friday/api/ws/activity {
-        reverse_proxy 127.0.0.1:10000 {
+        reverse_proxy 15.134.130.145:10000 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
@@ -22,7 +23,7 @@ friday-universe.duckdns.org {
         }
     }
     handle_path /friday* {
-        reverse_proxy 127.0.0.1:10000 {
+        reverse_proxy 15.134.130.145:10000 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
@@ -46,34 +47,7 @@ friday-universe.duckdns.org {
         }
     }
     handle_path /stratex* {
-        reverse_proxy 127.0.0.1:18003 {
-            transport http {
-                keepalive 180s
-                keepalive_idle_conns 50
-            }
-        }
-    }
-    # TASK-IG2-WEB-04-FIX-01: the Stratex dashboard (served under
-    # /stratex/) used to reference its assets and API root-relative, so
-    # they 404'd / served the FRIDAY SPA at the site root (WEB-006).
-    # The dashboard now references them mount-relative, but the root
-    # paths must answer 200 too: the FRIDAY app owns no /static/* path
-    # (its Next.js assets live under /friday/_next/static/), and
-    # /api/v1/market/sector-heatmap is Stratex-only, so these two
-    # handles cannot shadow FRIDAY. `handle` (not `handle_path`) so the
-    # full path reaches the Stratex app, whose Flask static route and
-    # sector-heatmap blueprint serve them. /api/* as a whole stays with
-    # FRIDAY — the dashboard's other API calls go via /stratex/api/*.
-    handle /static/* {
-        reverse_proxy 127.0.0.1:18003 {
-            transport http {
-                keepalive 180s
-                keepalive_idle_conns 50
-            }
-        }
-    }
-    handle /api/v1/market/sector-heatmap {
-        reverse_proxy 127.0.0.1:18003 {
+        reverse_proxy 13.211.78.20:8003 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
@@ -81,7 +55,7 @@ friday-universe.duckdns.org {
         }
     }
     handle_path /futuris* {
-        reverse_proxy 10.0.0.120:8004 {
+        reverse_proxy 32.236.185.237:8004 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
@@ -89,7 +63,7 @@ friday-universe.duckdns.org {
         }
     }
     handle_path /intelx* {
-        reverse_proxy 10.0.0.120:8005 {
+        reverse_proxy 32.236.185.237:8005 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
@@ -129,7 +103,7 @@ friday-universe.duckdns.org {
         }
     }
     handle_path /vyralx* {
-        reverse_proxy 16.176.9.247:8010 {
+        reverse_proxy 13.211.162.71:8010 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
@@ -145,7 +119,7 @@ friday-universe.duckdns.org {
         }
     }
     handle_path /cortex* {
-        reverse_proxy 10.0.0.120:8009 {
+        reverse_proxy 10.0.0.121:8009 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
@@ -162,25 +136,8 @@ friday-universe.duckdns.org {
         rewrite * /pepperstone-auth.html
         file_server
     }
-    # TASK-WEB-005-FIX-01: the Halo stage's own route. The app is a
-    # static export with basePath /friday, so the route's file is
-    # out/halo/index.html and the FRIDAY service answers it at
-    # /friday/halo/; this handle exposes it at the bare-domain /halo
-    # the acceptance names. The rewrite (not a redirect) keeps the
-    # /halo URL in the browser; the page's assets are /friday/_next/…
-    # and already pass through the /friday* handle above. Port to the
-    # Server 2 live file with its upstream (15.134.130.145:10000).
-    handle /halo* {
-        rewrite * /friday/halo/
-        reverse_proxy 127.0.0.1:10000 {
-            transport http {
-                keepalive 180s
-                keepalive_idle_conns 50
-            }
-        }
-    }
     handle {
-        reverse_proxy 127.0.0.1:10000 {
+        reverse_proxy 15.134.130.145:10000 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
@@ -192,5 +149,71 @@ friday-universe.duckdns.org {
         X-Content-Type-Options nosniff
         X-Frame-Options SAMEORIGIN
         Referrer-Policy strict-origin-when-cross-origin
+    }
+}
+
+# TASK-P22-78: direct HTTPS :10000 TLS restore (2026-12-01). Root cause of
+# the five-window 000 failure: :10000 was plain-HTTP uvicorn with no TLS
+# terminator (TLS ClientHello -> "Invalid HTTP request received" -> 000).
+# STEP A bound FRIDAY to 127.0.0.1:10000; Caddy now terminates TLS on
+# :10000 (non-loopback bind, so loopback HTTP :10000 still reaches FRIDAY
+# directly) and proxies to FRIDAY on loopback. The duckdns site reuses the
+# existing Let's Encrypt cert managed for :443; the catch-all serves
+# IP-literal / no-SNI direct probes with an internal cert.
+friday-universe.duckdns.org:10000 {
+    bind 10.0.0.121 172.17.0.1 172.18.0.1
+    log {
+        output file /var/log/caddy/friday-10000.log {
+            roll_size 10mb
+            roll_keep 5
+            roll_keep_for 168h
+        }
+        format json
+    }
+    reverse_proxy 127.0.0.1:10000 {
+        transport http {
+            keepalive 180s
+            keepalive_idle_conns 50
+        }
+    }
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options SAMEORIGIN
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+}
+
+:10000 {
+    bind 10.0.0.121 172.17.0.1 172.18.0.1
+    tls internal
+    reverse_proxy 127.0.0.1:10000 {
+        transport http {
+            keepalive 180s
+            keepalive_idle_conns 50
+        }
+    }
+}
+
+
+# TASK-P22-78 (STEP B2): explicit IP-literal sites so direct probes to
+# https://140.245.208.100:10000 / https://10.0.0.121:10000 also terminate
+# TLS (internal CA cert with IP SAN; clients use -k or the local root).
+140.245.208.100:10000, 10.0.0.121:10000 {
+    bind 10.0.0.121 172.17.0.1 172.18.0.1
+    tls internal
+    log {
+        output file /var/log/caddy/friday-10000.log {
+            roll_size 10mb
+            roll_keep 5
+            roll_keep_for 168h
+        }
+        format json
+    }
+    reverse_proxy 127.0.0.1:10000 {
+        transport http {
+            keepalive 180s
+            keepalive_idle_conns 50
+        }
     }
 }
