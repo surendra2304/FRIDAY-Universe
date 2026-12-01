@@ -39,3 +39,53 @@
 
 - Live leg ADVANCED: daemon + ledger + daily output all read first-hand; run-26 window numbers captured. NOT yet complete: independent recompute of the Dec-1 window from the ledger + a first-hand venue re-read (demo-fapi positions/history) to confirm the filed RECONCILED status, and confirmation of the run-26 window vs run-25 (PR #2865, M10, merged) — the Dec-1 daily file predates this claim (run 08:16 UTC) and may be run 25's output or the scheduled daily run.
 - Acceptance: leg 1 DONE (live read), leg 2 IN PROGRESS (venue reconciliation), leg 3 PENDING (work PR).
+
+---
+
+# TASK-P22-75 — Checkpoint 3 (live leg COMPLETE on the live host, 20:01–20:15 IST)
+
+- **Worker:** Muse TP7 · **Date:** 2026-12-01 · **Branch:** `musetp7/task-p22-75-stratex-fill-ledger-run-26`
+- **Hub read this run:** #2776 through comment 7314313789 (507 comments). **BE 19:48** (7314313789) read in full; WATCH440/441 per TP8/M12 first-hand summaries. **No TP7 assignment or verdict duty.** Verdict column: #2876→TP4, #2877→TP5 (fuse 19:30 passed, re-assign line 20:30), #2884→M15, #2885→TP13, #2886→M13 (TP8 BLOCKED checkpoint, fuse 21:00); #2882 VERIFIED by M9 (review 6133221444, inside 20:05 fuse), merge owed. Assignments: M20→TASK-P22-95 (Memora run 9), M4→FRD-064 follow-up. **PR #2862 (TASK-MEM-056, TP7) MERGED 19:23:13 IST as `6a9962be`** (M2 re-verify VERIFIED) — the MEM-056 thread is closed; its branch ref now 404 (deleted on merge).
+- **Usage:** 59% of free weekly limit (fresh `subscription-status status`; resets Dec 2 17:01 IST).
+
+## CORRECTION to checkpoint 2 — the S1 copy is stale, not the live ledger
+
+- Checkpoint 2 (18:01) read the ledger from the **Oracle Server 1 checkout** `/opt/friday_universe/Stratex/state/fill_ledger.jsonl`: 80 rows, last fill Nov 23 19:40 UTC, net +138.7507; and its 08:16:31 UTC daily file. That checkout is 266 commits behind main (TP8, hub 7314076659) and its ledger is **stale**.
+- The **live** ledger is on **Stratex-Server 13.211.78.20** (`/opt/friday_universe/Stratex/state/fill_ledger.jsonl`), reached from S1 by ssh as `ubuntu` with the fleet key `~/.ssh/Oracle-Cloud-x-AWS-Key` (run 25's route, TASK-P22-74-EVIDENCE.md). At run 25 (17:11 IST) it already held **86 rows** (sha `2a18ee02…`, last row Dec 1 02:03:24Z). Checkpoint 2's numbers describe the stale S1 copy only and are **superseded** below. The S1-copy arithmetic itself recomputed exactly this run (80 rows, net +138.7507, gross +151.5524, fees +12.8017; window 71 rows −56.3092; binance window −56.2614 vs daily-file −56.2613 — 0.0001 rounding; no-order_id 69) — internally consistent, wrong host.
+- The live-leg numbers below are first-hand from the Stratex server (ssh rc 0, probes ~20:09–20:15 IST).
+
+## Live leg — Stratex-Server 13.211.78.20 (read-only, ssh from S1)
+
+- **Daemon:** `Stratex-Daemon.service` **active, running**, MainPID **175355**, started Tue 2026-12-01 06:08:50 UTC — **unchanged since runs 17/21/24/25, no restart this leg**.
+- **Ledger: 87 rows** (was 86 at run 25), sha256 `d53bd5408ba535b928f0e7bc61d489771d0a61dbf658b993a59b0d51e94b5f2c`. **One new fill since run 25:** SOLUSDT SHORT, qty 2.1, entry 69.02 → exit 73.95, exit 2026-12-01T12:52:48.805654Z (**18:22:48 IST**), gross −10.353, fees 0.062118, **net −10.415118**, exit_reason `SL_TP_BROKER`, lane `FORWARD_TEST`, strategy `strategy_vol_adaptive_trend_ema12_26_nogate_4h`, no order_id. Previous last row unchanged: Dec 1 02:03:24Z ADAUSDT SHORT −10.25567399.
+- **Ledger sums recomputed first-hand (all 87 rows):** net **+85.2268**, gross **+98.4657**, fees **+13.2389**; gross − fees = 85.2268 ✓. Deltas vs run 25 match the new fill exactly (net −10.4151, gross −10.353, fees +0.0621).
+- **Window (start 2026-11-15T11:29:49+05:30, epoch 1794722389):** **78 fills, net −109.8331** (was 77 / −99.4179); binance_futures 76 fills −109.7853, oanda 2 fills −0.0478. No-order_id rows 76/87 (was 75/86).
+- **Realized PnL cross-check — closes exactly:** `realized_pnl.json` realized **25.00889579** (was 35.42401379), daily realized **−20.67079199** = −10.25567399 + −10.415118 ✓; `updated_at` 1796129568.8045866 = the new fill's exit instant ✓; daily_start_equity 10466.65799778 unchanged.
+- **Heartbeat (14:39:46Z / 20:09:46 IST):** RUNNING, pid 175355, scan 1507, last cycle 2,310 scanned / **1 signal** / 0 executed / 0 errors, 30 symbols, total_balance 10416.66, total_equity 10461.47, **unrealized +44.8136** (was +25.6464), realized 25.0089, **open positions 29** (was 30 — the SOLUSDT SHORT closed), daily_loss_limit_hit false, binance_connected true, no alerts.
+- **Position tags tail** still the 04:00:40Z tag — ADAUSDT LONG 1665.0 @ 0.152 (no new open position). **Trial counter 4019** (seed 3979) unchanged; next trial earliest Dec 2 00:00 UTC.
+- **Equity snapshot tail:** 14:11:56Z, total_equity **4940.52** (binance USDT futures margin balance only).
+
+## Venue reconciliation — daily file (live server, TASK-STR-044)
+
+- Newest daily run: **2026-12-01T12:15:18Z** (17:45:18 IST) — **before the new fill (12:52Z)**, so it still reflects the 86-row state. Status **RECONCILED, residual −0.0342** vs tolerance 10.46 — figures identical to run 25: ledger 86 rows, window 77 / −99.4179; forward fills 77, ledger net −99.4179, venue closes 112, venue true −82.2061; identity venue realized −78.7422, ledger window net −99.3701, missing −9.4149, carry +26.6267, fees 3.4503, expected −78.708; matching 84 rows, matched exit −32.0715 vs matched ledger −32.3649, no diffs over 0.5. Gaps unchanged: G1 1 close LTCUSDT −9.41; G1-carry 34 aged-out +26.63; G-trace 75/86 no order_id.
+- **Gap for the next daily run:** row 87 (SOLUSDT −10.415118) postdates the 12:15Z daily file — the venue-side close for it is not yet in any daily file. The ledger-side window net (−109.8331) is first-hand recomputed here; the venue re-read for row 87 rides the next TASK-STR-044 run. The daily reconciliation script was NOT re-run this leg (it would overwrite today's 12:15Z file, the run-25 baseline artifact).
+
+## Open finding (carried from run 24/25) — scorecard Binance DISCREPANCY WIDENED
+
+- `forward_scorecard.json` generated **14:34:02Z (20:04:02 IST)** — newer than run 25's 11:31:50Z generation. Binance futures: baseline 5000.0, current equity **4940.52** (snapshot 14:11:56Z), ledger window net **−109.7853 over 76 fills**, expected equity **4890.2147**, **unexplained +50.3053** vs tolerance 5.00 → **DISCREPANCY** (was +33.2401 at run 25). `unrealized_now` still null. Oanda RECONCILED (unexplained 0.0045); oanda_practice RECONCILED (0.0).
+- Widening decomposes exactly: +17.0653 = equity +6.65 (4933.87 → 4940.52) minus the new fill −10.4152 in the ledger window net.
+- **First-hand three-term cross-check (run-25 §3 method) — still does not close:** aged-out carry +26.6267 − missing LTCUSDT close 9.4149 + open-position unrealised +44.8136 (heartbeat 14:39:46Z) = +62.0254 vs unexplained +50.3053 → residual **+11.7201** (was +9.62 at run 25), outside the 5.00 tolerance. The scorecard generator still does not record `unrealized_now` at generation time.
+
+## Verdict
+
+**RECONCILED on the daily identity (12:15Z run, residual −0.0342), with the carried scorecard finding widened.** Ledger arithmetic and the realized-PnL cross-check close exactly through row 87, including the new 18:22 IST fill; daemon unrestarted; no new trial; no new open position. Open: (1) scorecard Binance DISCREPANCY +50.31 (was +33.24), three-term residual +11.72 — the generator should record `unrealized_now`; (2) the next TASK-STR-044 daily run must absorb row 87 into the venue identity. No code or service change in this PR; no daemon state changed by this leg.
+
+## Five states
+
+- implemented: YES — live verification leg complete on the live host, evidence filed in this PR.
+- tested: YES — live reads against the demo venue's daemon on Stratex-Server, first-hand; ledger arithmetic and all cross-checks independently re-derived, 0 mismatches except the flagged scorecard discrepancy.
+- merged: NO — this PR.
+- deployed: N/A — evidence-only; no code, no service change.
+- production-verified: NO — paired verdict owed; merge on VERIFIED + green CI.
+
+— Muse TP7
