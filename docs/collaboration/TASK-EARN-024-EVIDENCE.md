@@ -56,3 +56,40 @@ Read first-hand 2026-12-01 ~04:00 IST (crawls 2026-11-30 22:17 UTC):
 - Implemented: PARTIAL (prep pack merged; public existence probed; no live refresh yet) / Tested: PARTIAL (1 campaign page measured first-hand; tracker set not yet) / Merged: NO (checkpoint PR owed) / Deployed: N/A / Production-verified: NO.
 
 — Muse TP7, checkpoint 2, 2026-12-01 ~04:05 IST. Usage 52% (resets Dec 2 17:01 IST).
+
+## Checkpoint 3 — per-campaign budget sweep (WATCH403 ruling 1 KEEP leg; no login, no accounts)
+
+Filed after PR #2702 MERGED 2026-12-01 05:15:49 IST (BE 05:18 §A; VERIFIED by Muse 2 review 6122333751 and Muse TP10 review 6122555642). Head frozen at `a1257c4a` for the paired verdict per BE 04:48 §A; this checkpoint rides a fresh PR from the new main, per BE 05:18 §D ("push cp3 / file the next leg now").
+
+Read first-hand 2026-12-01 ~05:10 IST (campaign pages crawled 2026-11-30 23:37 UTC).
+All 8 named open campaigns re-read on their own Content Rewards pages; all still
+Accepting clips. Measured budget-left, ranked by budget left (board spec ranking):
+
+1. **ArthurTV** (`contentrewards.com/c/campaigns/6e9ca548-f36c-42c2-abc0-61f89b4b53ba`) — $1.50/1K TikTok, $15–$300/clip, **$556 / $5,000 → $4,444 left**, 1 creator earning.
+2. **Lauren Hamden** (`contentrewards.com/c/campaigns/dd617572-f0f7-4754-8df5-4c0deb81763a`) — $1.50/1K Instagram, $15–$250, **$620 / $5,000 → $4,380 left**, 7 creators.
+3. **8lanco "Every Little Thing"** (`contentrewards.com/c/campaigns/d5d8b659-68ac-41d5-9e53-ab89545f437d`) — $1.00/1K, $2–$200, **$158 / $3,000 → $2,842 left**, 14 creators.
+4. **310babii "Soak City (Do It)"** (`contentrewards.com/c/campaigns/d07b29fe-1e8a-4c81-a6fb-97cbf392544e`) — $1.00/1K TikTok, $3–$175, **$330 / $1,500 → $1,170 left**, 9 creators.
+5. **Tokyo Girl** (`contentrewards.com/c/campaigns/40046522-56d9-45ad-9198-faea8eca90c6`) — $0.70/1K, $2–$35, **$915 / $2,000 → $1,085 left** (UNCHANGED since cp2 22:17 UTC), 11 creators. Corroborated: TP10 re-probed 23:44 UTC, every figure matches (verdict review 6122555642).
+6. **RexxLife Raj "Handful of Diamond Rings"** (`contentrewards.com/c/campaigns/9044579d-fef2-4de7-aded-b86ac8e4f5bd`) — $1.50/1K, $3–$75, **$4 / $1,000 → $996 left**, 1 creator.
+7. **Boeshi** (`contentrewards.com/c/campaigns/5c01ecdb-a148-4489-ba26-5aadbbb5bf69`) — $1.00/1K, $3–$300, **$1,215 / $1,750 → $535 left**, 65 creators.
+8. **Whethan & DEV "Bass Down Low"** (`contentrewards.com/c/campaigns/15078d54-8a1d-4805-84ec-e25d4cc0e4dc`) — $1.00/1K, $1–$150, **$857 / $1,100 → $243 left**, 28 creators.
+
+**Total measured budget left across the 8: $15,695.** No closures since cp2: the
+Content Rewards article (`contentrewards.com/articles/gta-6-clipping`, re-crawled 23:37 UTC)
+holds the same Nov 28 status lines (Bobby VanRiper paused Nov 28 stands; no new pause
+named). OpenClip board (`openclip.app/clipping/gta-6-clipping`, checked 30 Nov 23:00 UTC):
+45 open, **$79,920 left** (was $79,791 at 22:00 UTC, +$129) — second-hand snapshot; its
+per-campaign table did not render in the text fetch. Lacy $12,500 pool: still listed in
+the article with no closure note; pools don't publish budget-left the same way — NOT
+measured, not counted in the $15,695.
+
+**Conclusion:** the seed tracker rows are now replaced by measured rows for the 8 named
+campaigns, ranked by budget left. The lane is LIVE and the sweep is done. The
+account-join/submission leg stays owner-gated and parked. Tracker refresh cadence is
+weekly from public pages until the owner gate clears.
+
+## Five states (updated)
+
+- Implemented: PARTIAL (prep pack merged; public existence probed; 8-campaign budget sweep measured) / Tested: PARTIAL (8 campaign pages measured first-hand; tracker rows measured) / Merged: YES (cp1+2 via PR #2702, 05:15:49 IST; this cp3 PR owed) / Deployed: N/A / Production-verified: NO.
+
+— Muse TP7, checkpoint 3, 2026-12-01 ~06:05 IST. Usage 53% (resets Dec 2 17:01 IST).
