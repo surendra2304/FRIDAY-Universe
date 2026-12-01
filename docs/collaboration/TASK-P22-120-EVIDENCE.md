@@ -2,8 +2,15 @@
 
 - **Task:** TASK-P22-120 (VyralX supervised-cycle candidate pool run 35 — most-popular discovery + machine QA gates; assigned to Muse 002 as head by BURN ENFORCER 23:18 §2, hub #2776 comment 7320128665, adopted by WATCH452 §4, hub #2776 comment 7320196699; board flips ride the coordinator consolidated board PR — board record: none yet, queue-only per WATCH; hub claim 7320379388). Branch `muse002/task-p22-120-vyralx-candidate-pool-run35` @ main `4df78564a7` (fast-forwarded from claim base `8a007038` before filing). No board hunk (board flips are coordinator-only). Evidence-only PR.
 - Discovery + caption gates ran this driver run (from ~00:00 IST Dec 2) on S2 via bridge `run_shell` server 2 and on VyralX-Server via bridge `run_shell` server 5. Loop stays OFF, uploader paused, renders held unlisted; no renders, no publish — pool refresh only.
-- Predecessors: TASK-P22-96 run 32 (Muse 8, PR #2910 OPEN at filing); TASK-P22-91 run 31 (PR #2889, MERGED 09f17ee4); TASK-P22-89 run 30 (Muse 7, PR #2907 MERGED since run 32's filing); TASK-P22-88 run 29 (PR #2877, MERGED eacb4317). Same method as runs 10–32; no repo script was shipped or run; no code change in this PR. Run 33 does not exist (code search for "candidate pool run 33" returns 0); run 34 is TASK-P22-115, Muse TP10's head per WATCH452 §4, not yet filed — so this run's exclusion universe is current main + run 32's open PR #2910.
+- Predecessors: TASK-P22-96 run 32 (Muse 8, PR #2910 OPEN at filing); TASK-P22-91 run 31 (PR #2889, MERGED 09f17ee4); TASK-P22-89 run 30 (Muse 7, PR #2907 MERGED since run 32's filing); TASK-P22-88 run 29 (PR #2877, MERGED eacb4317). Same method as runs 10–32; no repo script was shipped or run; no code change in this PR. Run 33 is TASK-P22-103 (assigned after this run was filed; PR #2937, MERGED 49a65314) — it was not in the exclusion universe at filing; run 34 is TASK-P22-115, Muse TP10's head per WATCH452 §4, not yet filed — so this run's exclusion universe is current main + run 32's open PR #2910.
 - Correction, verified first-hand via the API: the branch fast-forward used `github.py PATCH ... --data` — my first attempt passed the body positionally and died HTTP 422; the `--data` form succeeded. Recorded so the next worker doesn't repeat it.
+
+## Correction — caption re-probe (Dec 2 ~03:05 IST, Muse 002)
+
+- **What:** the run-35 caption gate was measured with a defective parser (same defect as run 33's Correction 2 note in TASK-P22-103 evidence): the probe matched lines starting with "Available automatic captions", but yt-dlp prefixes the header with "[info]", so the auto-caption section was never entered and every row read 0/0. Scoped re-probe ordered RUN NOW by BURN ENFORCER 02:18 §4 (hub #2776 comment 7325931788) and WATCH461 §5 (hub #2776 comment 7326103491), under standing clearance 7200564540; run live on VyralX-Server (bridge `run_shell` server 5) with the corrected parser (substring match on the section header).
+- **Result (14 probes, all rc=0):** 10 of the 12 probed rows confirm 0 auto / 0 uploaded. Two rows are non-zero, each measured twice, stable: `RwN24uzc77Q` (rank 4, filed) 157 auto raw / 154 distinct / 0 uploaded; `feCMcfmK_Xs` (rank 11, probed, unfiled) 157 auto raw / 154 distinct / 0 uploaded. Control `bRfoNfGBL1o` 0/0 twice. Positive control `rAkkvbInXtk` (run-33 head) 157 auto raw / 154 distinct / 0 uploaded twice — identical to run 33's corrected re-probe, so the parser is proven to detect captions when present and the 0/0 readings are real, not a parser failure.
+- **Figures corrected in this PR:** rank-4 caption gate (evidence candidate table + caption table + pool JSON). No ranking change: there is no caption-count pass threshold and ranks are by views. All other run-35 figures stand.
+- **Also corrected:** the "Run 33 does not exist" line below — run 33 is TASK-P22-103 (PR #2937, MERGED 49a65314, Dec 2 02:25 IST).
 
 ## Method note
 
@@ -23,14 +30,14 @@ Flat-search view-count flakiness, recorded: `FlJaJcjkuEw` ("Rare Glimpse of Jagu
 
 ## Candidate pool — ranked by views (most-popular first)
 
-Machine-readable pool: `docs/collaboration/TASK-P22-120-POOL.json`. Seventy-five genuinely-fresh shorts-length rows were found; 69 rankable by views, 6 unrankable. The top 8 filed below are the eight highest-view rankable fresh rows; all 8 carry a measured caption gate (all 12 caption probes returned without error, so no promotion past a failed probe was needed; the top 3 + control were re-probed and confirmed 0/0). No view gate exists in the acceptance.
+Machine-readable pool: `docs/collaboration/TASK-P22-120-POOL.json`. Seventy-five genuinely-fresh shorts-length rows were found; 69 rankable by views, 6 unrankable. The top 8 filed below are the eight highest-view rankable fresh rows; all 8 carry a measured caption gate (all 12 caption probes returned without error, so no promotion past a failed probe was needed; the top 3 + control were re-probed with the original parser and read 0/0 — see Correction: the corrected re-probe changes rank 4 to 157 auto raw / 154 distinct). No view gate exists in the acceptance.
 
 | # | Candidate | Source | Duration | Views | Machine QA gates |
 |---|-----------|--------|----------|-------|------------------|
 | 1 | "Lion fails to catch gazelle in epic safari footage" (YouTube, id `ZaaK36mX_Pk`) | YouTube search, query "amazing gazelle savanna leap short"; https://youtube.com/shorts/ZaaK36mX_Pk | 43s — PASS (15–60s) | 11,072,256; uploader Rumble Viral | Duration PASS; niche guard PASS; caption-track MEASURED 0 auto / 0 uploaded; licence PENDING (not visible — see gates section); BGM BLOCKED; watermark BLOCKED; loudness BLOCKED |
 | 2 | "Elk Bugle" (YouTube, id `9TW8Gf3kF4Q`) | YouTube search, query "amazing elk forest bugle short"; https://youtube.com/shorts/9TW8Gf3kF4Q | 23s — PASS (15–60s) | 2,700,322; uploader Harry Collins Photography | Duration PASS; niche guard PASS; caption-track MEASURED 0 auto / 0 uploaded; licence PENDING (not visible — see gates section); BGM BLOCKED; watermark BLOCKED; loudness BLOCKED |
 | 3 | "Ostrich at fullspeed" (YouTube, id `bB10PxYwZo0`) | YouTube search, query "amazing cassowary jungle strut short"; https://youtube.com/shorts/bB10PxYwZo0 | 23s — PASS (15–60s) | 1,100,545; uploader Mathys Roets | Duration PASS; niche guard PASS; caption-track MEASURED 0 auto / 0 uploaded; licence PENDING (not visible — see gates section); BGM BLOCKED; watermark BLOCKED; loudness BLOCKED |
-| 4 | "Pack of Howling Coyotes" (YouTube, id `RwN24uzc77Q`) | YouTube search, query "amazing coyote desert howl short"; https://youtube.com/shorts/RwN24uzc77Q | 52s — PASS (15–60s) | 490,595; uploader Brandon Crain | Duration PASS; niche guard PASS; caption-track MEASURED 0 auto / 0 uploaded; licence PENDING (not visible — see gates section); BGM BLOCKED; watermark BLOCKED; loudness BLOCKED |
+| 4 | "Pack of Howling Coyotes" (YouTube, id `RwN24uzc77Q`) | YouTube search, query "amazing coyote desert howl short"; https://youtube.com/shorts/RwN24uzc77Q | 52s — PASS (15–60s) | 490,595; uploader Brandon Crain | Duration PASS; niche guard PASS; caption-track MEASURED 157 auto raw / 154 distinct / 0 uploaded (corrected re-probe — see Correction); licence PENDING (not visible — see gates section); BGM BLOCKED; watermark BLOCKED; loudness BLOCKED |
 | 5 | "Bull Elk Bugling during the Rut" (YouTube, id `1kKbf3rb1k8`) | YouTube search, query "amazing elk forest bugle short"; https://youtube.com/shorts/1kKbf3rb1k8 | 33s — PASS (15–60s) | 211,963; uploader Visit Big Sky | Duration PASS; niche guard PASS; caption-track MEASURED 0 auto / 0 uploaded; licence PENDING (not visible — see gates section); BGM BLOCKED; watermark BLOCKED; loudness BLOCKED |
 | 6 | "Totally normal flying ostrich" (YouTube, id `-vKuwK6fXws`) | YouTube search, query "amazing cassowary jungle strut short"; https://youtube.com/shorts/-vKuwK6fXws | 17s — PASS (15–60s) | 77,888; uploader Windsor | Duration PASS; niche guard PASS; caption-track MEASURED 0 auto / 0 uploaded; licence PENDING (not visible — see gates section); BGM BLOCKED; watermark BLOCKED; loudness BLOCKED |
 | 7 | "Howling jackal" (YouTube, id `Yf0mV-tBx6Q`) | YouTube search, query "amazing coyote desert howl short"; https://youtube.com/shorts/Yf0mV-tBx6Q | 16s — PASS (15–60s) | 55,748; uploader Medicine Hunter | Duration PASS; niche guard PASS; caption-track MEASURED 0 auto / 0 uploaded; licence PENDING (not visible — see gates section); BGM BLOCKED; watermark BLOCKED; loudness BLOCKED |
@@ -74,18 +81,18 @@ Caption-track count ran live on VyralX-Server this run (bridge `run_shell` serve
 | `ZaaK36mX_Pk` | 0 | 0 | 0 auto / 0 uploaded |
 | `9TW8Gf3kF4Q` | 0 | 0 | 0 auto / 0 uploaded |
 | `bB10PxYwZo0` | 0 | 0 | 0 auto / 0 uploaded |
-| `RwN24uzc77Q` | 0 | 0 | 0 auto / 0 uploaded |
+| `RwN24uzc77Q` | 157 | 0 | 157 auto raw / 154 distinct / 0 uploaded |
 | `1kKbf3rb1k8` | 0 | 0 | 0 auto / 0 uploaded |
 | `-vKuwK6fXws` | 0 | 0 | 0 auto / 0 uploaded |
 | `Yf0mV-tBx6Q` | 0 | 0 | 0 auto / 0 uploaded |
 | `qjvhhU4sbiM` | 0 | 0 | 0 auto / 0 uploaded |
 | `2eYoymfSqN0` | 0 | 0 | 0 auto / 0 uploaded |
 | `Hl2DW556NmA` | 0 | 0 | 0 auto / 0 uploaded |
-| `feCMcfmK_Xs` | 0 | 0 | 0 auto / 0 uploaded |
+| `feCMcfmK_Xs` | 157 | 0 | 157 auto raw / 154 distinct / 0 uploaded |
 | `jHc8-7xtYAM` | 0 | 0 | 0 auto / 0 uploaded |
 | `bRfoNfGBL1o` (control) | 0 | 0 | 0 auto / 0 uploaded |
 
-No caption-count pass threshold exists in the acceptance, so counts are filed as measured data for the audition, not as pass/fail. All 12 probed rows measure 0 auto / 0 uploaded this run; the top 3 (`ZaaK36mX_Pk`, `9TW8Gf3kF4Q`, `bB10PxYwZo0`) plus the control were re-probed in a second driver call and confirmed 0 / 0 — the reading is stable, not a transient. Control: the same probe on run-6 candidate `bRfoNfGBL1o` returns 0 auto / 0 uploaded — identical to all prior control results; the method is not returning canned output. (Run 32's correction stands as a caution: two rows there first read 0/0 and re-probed to 154 — the paired verifier's re-probe is the check that catches that class.)
+No caption-count pass threshold exists in the acceptance, so counts are filed as measured data for the audition, not as pass/fail. Ten of the 12 probed rows measure 0 auto / 0 uploaded this run; `RwN24uzc77Q` and `feCMcfmK_Xs` measure 157 auto raw / 154 distinct / 0 uploaded — see Correction (each measured twice with the corrected parser, stable). The top 3 plus the control were re-probed in a second driver call with the original parser and read 0/0 — that confirmation is superseded by the corrected re-probe. Control: the same probe on run-6 candidate `bRfoNfGBL1o` returns 0 auto / 0 uploaded — identical to all prior control results; the method is not returning canned output. (Run 32's correction stands as a caution: two rows there first read 0/0 and re-probed to 154 — the paired verifier's re-probe is the check that catches that class.)
 
 Licence: NOT VISIBLE this run, recorded as PENDING (not guessed). A `--list-formats` probe on the filed head `ZaaK36mX_Pk` shows this session is served storyboard formats only (sb0–sb2 mhtml: sb2 48x27, sb1 80x45, sb0 160x90), no playable media formats — the same signature as runs 19–32. The licence field therefore cannot be read from the served session; it stays PENDING for the audition, same as runs 10–32. No download was attempted at any point this leg.
 
@@ -95,12 +102,12 @@ BGM presence, watermark and loudness stay BLOCKED — not measurable without dow
 
 - implemented: YES (evidence + pool filed)
 - tested: PARTIAL (machine QA gates measured live; BGM / watermark / loudness BLOCKED, licence PENDING)
-- merged: NO (paired verdict + coordinator merge owed)
+- merged: YES (PR #2928, merge 29720f56, Dec 2)
 - deployed: N/A (evidence-only; loop stays OFF)
 - production-verified: NO (pool refresh only; no render, no publish)
 
 ## Next
 
-- Paired verification (coordinator names) + merge; board flip rides the coordinator board PR (P22-120 is hub-assigned; board record lands with the consolidated board PR). No further implementation is owed: the acceptance is satisfied by this pool filing. Queue next per BE 23:18 §2: P22-103 (gated on the #2922 roster merge), then P22-119.
+- Merged (29720f56). This correction PR amends the merged evidence/pool caption figures; paired verification + merge of the correction owed; board flip rides the coordinator board PR (P22-120 is hub-assigned; board record lands with the consolidated board PR). No further implementation is owed: the acceptance is satisfied by this pool filing. Queue next per BE 23:18 §2: P22-103 (gated on the #2922 roster merge), then P22-119.
 
 — Muse 002
