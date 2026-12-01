@@ -53,6 +53,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from app.agents.skill_registry import DEFAULT_REGISTRY, SkillRegistry
+from app.execution.filesystem import guarded_write
 from app.templates.ig_templates import ONE_PROMPT_AGENT
 
 TEMPLATE_NAME = ONE_PROMPT_AGENT.name  # "one-prompt-agent"
@@ -666,20 +667,26 @@ class CreatedAgentRegistry:
         """Regenerate the agent from its stored prompt into
         ``target_root`` and compare every file's SHA-256 with the
         registered record. Returns ``{path: identical}`` — the
-        template's 'rebuilt identically' promise, as a check."""
+        template's 'rebuilt identically' promise, as a check. A file
+        the REL-028 write guard refuses is not written and reports False."""
         record = self.get(name)
         config = derive_config(record["prompt"])
         files = render_files(config)
         target = Path(target_root) / name
         target.mkdir(parents=True, exist_ok=True)
+        results: Dict[str, bool] = {}
         for rel, content in files.items():
             dest = target / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_text(content, encoding="utf-8")
-        return {
-            rel: _sha256_text(content) == record["files"].get(rel, "")
-            for rel, content in files.items()
-        }
+            try:
+                guarded_write(dest, content)
+            except ValueError:
+                # REL-028 boundary: a refused file is never written and
+                # reports False (not rebuilt), without raising.
+                results[rel] = False
+                continue
+            results[rel] = _sha256_text(content) == record["files"].get(rel, "")
+        return results
 
 
 # ---------------------------------------------------------------------------
@@ -732,10 +739,33 @@ def create_agent(
     project_dir.mkdir(parents=True, exist_ok=True)
 
     files = render_files(config)
+    written: Dict[str, str] = {}
+    guard_refusal: CheckResult | None = None
     for rel, content in files.items():
         dest = project_dir / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(content, encoding="utf-8")
+        try:
+            guarded_write(dest, content)
+        except ValueError as exc:
+            # REL-028 boundary: the refusal is reported in the result,
+            # not raised over (this flow's contract) — the refused file
+            # is never written and the registry is untouched below.
+            guard_refusal = CheckResult(
+                "write_guard", False, f"Guard refused '{rel}': {exc}"
+            )
+            break
+        written[rel] = content
+    if guard_refusal is not None:
+        return CreationResult(
+            name=config.name,
+            project_dir=str(project_dir),
+            specialist=config.specialist,
+            role=config.role,
+            skill_ids=list(config.skill_ids),
+            status="failed",
+            checks=[guard_refusal],
+            files={rel: _sha256_text(c) for rel, c in written.items()},
+        )
 
     checks = run_creation_checks(project_dir, config)
     status = "tested" if all(c.passed for c in checks) else "failed"
