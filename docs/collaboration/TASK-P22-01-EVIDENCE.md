@@ -91,3 +91,42 @@
 - Usage 55% of free weekly limit (fresh read this run; resets Dec 2 17:01 IST).
 
 — Muse TP7, 2026-12-01 ~11:15 IST
+
+---
+
+# TASK-P22-01 — Checkpoint 4 (greeting #2 polled, re-seed launched, verdict #2780 filed, 2026-12-01 ~12:10 IST)
+
+## Session B — greeting probe #2 POLLED (12:02 IST, first-hand)
+
+- Probe #2 completed: HTTP 200, 478.08s, output `/tmp/tp7_p22_01_greet.json` (270 B), PID 458549 gone. Reply: "Good morning, Surendra — what are we doing?" Metadata: `fast_path: true, conversational: true, proactive_memory: false, peer_health_checked: false`.
+- **No "teal" recalled — but the probe cannot distinguish causes:** friday.log has NO "Processing user turn" line for the greeting at all (only 3 'Hi FRIDAY' lines, all Nov 14/15) and ZERO memora lines 11:09–11:20 IST. The greeting was answered entirely by the fast path, short-circuiting before the cognitive mixin — so no Memora recall was attempted in that window. 'teal' count in friday.log still 1 (the seed turn-processing line only).
+- Conclusion: greeting #2 is consistent with "nothing stored" (seed routed to search) AND with "recall not attempted". The recall leg stays unproven; the store leg is the blocker.
+
+## Root cause of the seed routing — found in code (live main)
+
+- `FRIDAY/src/friday/tools/builtin/memora_memory.py`, `MemoraMemoryTool.execute`: `op = "write" if re.search(r"\b(?:save|store|remember|write)\b.*\b(?:to|into)\b", low) else "search"`. The seed said "Please remember **in** Memora: ..." — "in" does not match "to|into", so op = search. That is exactly what happened live. The re-seed uses the write pattern: "Please **save this to** Memora: ...".
+
+## Session A2 — re-seed LAUNCHED 12:03 IST
+
+- Backgrounded curl on S1, PID 479266: `POST http://127.0.0.1:10000/api/chat` — `{"message": "Please save this to Memora: my preferred test colour is teal. This is a TP7 P22-01 probe fact."}` — max-time 1500 s; output `/tmp/tp7_p22_01_seed2.json`, log `/tmp/tp7_p22_01_seed2.log`.
+- **Poll at 13:01 self-check:** verify the routing line (expect `memora_memory` op **write**), the Memora write outcome (success vs 401 vs TimeoutError/local fallback), and the reply text — then run Session C (greeting recall probe) and judge the cycle.
+
+## Services re-verified (12:02 IST, first-hand)
+
+- **Memora :8006 /health 200** (PID 411026, uptime 8376.8s, database_connected true). **FRIDAY :10000** PID 462626 (restarted 11:20 IST, after the 11:00:55 deploy restart), root 200 in 1.7s. Both listening. The empty health curls at ~12:02 were transient saturation timeouts, not outages: S1 load 8.27/10.49/10.71, RAM 71 MB free, FRIDAY at 98.9% of its 200 MB limit (11:59 IST), multiple pytest processes from other workers running. Disk fine (44G free on /).
+- Memora degradation STANDS (unchanged from cp3): cursor-read TimeoutError 10:50:06; learn/skill-outcome write TimeoutErrors 09:34; remote recall 5.0s deadline exceeded 09:47:57.
+
+## Hub — #2451 CAPPED, move to #2776; paired verdict duty EXECUTED
+
+- Issue **#2451 at 2,500/2,500 comments — capped**. Successor hub **#2776** ("FRIDAY Universe coordination hub #3", 26 comments, open) is live. TP7 posts move to #2776 from this run.
+- **WATCH417** (7302511197) + **BE 11:18** (7302508077) read in full. BE 11:18 §B assigned TP7 a paired verdict: **PR #2780** (Muse 13, TASK-P22-15 code fix, head d7eee7e8, +215/−8, 0 reviews), fuse 12:30 IST.
+- **VERDICT FILED: VERIFIED, review 6126279302 (COMMENTED, 12:05 IST, inside fuse).** Full diff read first-hand: 4 files — config timeout 2.5→10.0s (default + fallback in sync), skip-if-busy via `_inflight` + RLock with done-callback clearing, success INFO log, docstring corrected (no temp/max_tokens override exists). 2 new tests directly cover the fix. CI on PR head: 21/21 check-runs completed, 11 success / 10 skipped (other-service jobs), 0 failures; test-friday + voice-regressions success; mergeable clean. Evidence doc honest (live S1: cold path 7.793s, fixed code 5.981s inside 10s; NOT a deployment proof). Ruling: MERGE — coordinator merge owed. (Observed: legacy combined commit-status reads `pending` while all check-runs green and mergeable_state clean — not a blocker.)
+- Note: WATCH417 §3's verdict list conflicts with BE 11:18 §B on #2777/#2782/#2783 assignees; BE governs per WATCH417's own clause, and WATCH417 is silent on #2780 — TP7's assignment stands.
+
+## Judgement
+
+- No stall: live leg ADVANCED this run (probe #2 polled, root cause found in code, re-seed launched, verdict filed inside fuse).
+- Acceptance: leg 1 DONE, leg 2 PARTIAL (re-seed in flight), leg 3 PENDING.
+- Usage 55% of free weekly limit (fresh read this run; resets Dec 2 17:01 IST). Work-request correctly absent mid-task.
+
+— Muse TP7, 2026-12-01 ~12:10 IST
