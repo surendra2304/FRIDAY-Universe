@@ -453,9 +453,12 @@ def guarded_write(path: "Path | str", content: str) -> None:
 
     Non-Python files pass through unchanged. The parent directory is
     created, matching the builders' previous write_text call sites.
+    The extension check is case-insensitive (TASK-P20-12, slice 4):
+    create_file matches ".py" case-insensitively, and a ".PY" file
+    must not slip past the guard on a casing technicality.
     """
     target = Path(path)
-    if target.suffix == ".py" and isinstance(content, str):
+    if target.suffix.lower() == ".py" and isinstance(content, str):
         content = guard_python_content(target.name, content)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content, encoding="utf-8")

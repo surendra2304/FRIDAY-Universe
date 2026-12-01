@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from app.execution.filesystem import guarded_write
 from app.refactoring.analyzer import ASTCodeAnalyzer
 from app.refactoring.models import (
     ComplexityMetrics,
@@ -100,7 +101,14 @@ class RefactoringEngine:
 
         if not dry_run:
             try:
-                path.write_text(final_code, encoding="utf-8")
+                # Route the refactored source through the REL-028 write
+                # boundary (TASK-P20-12, slice 4): the AST transform
+                # preserves parseability by construction, but a transform
+                # must not be able to land a top-level raise or a
+                # sys.modules stand-in on disk. A guard refusal is
+                # reported through the existing error return, and the
+                # file on disk is left untouched.
+                guarded_write(path, final_code)
                 logger.info(
                     "Applied %d refactorings to %s",
                     len(changes),
