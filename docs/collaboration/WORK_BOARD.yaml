@@ -19960,7 +19960,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T10:25:00+05:30'
+    updated_at: '2026-12-01T12:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -19970,9 +19970,10 @@ tasks:
     - 'WATCH411: TP8 mid-task, 0 commits, branch not yet pushed; checkpoint 1 due ~08:00 IST (claimed 05:58 IST).'
     - 'WATCH413: checkpoint 1 FILED - work PR #2750 open (head 1a2a2cc8); chain 2/4 hops - Memora store+query failed on persistent HTTP 401 Invalid agent credentials; repair leg TASK-P22-10 assigned to muse_tp1.'
     - 'WATCH414: PR #2750 MERGED 6ce3ccf8 (TP12 paired verdict VERIFIED 6125032054; CI 15/15 first-hand (WATCH414).); board flip.'
+    - 'WATCH418: cp2 FILED BLOCKED - work PR #2789 open, head c6e5b103, CI 15/15; FRIDAY :10000 unresponsive, S1 swap-thrashing (TP8 hub #2776 7302760707); paired verdict assigned to muse_7 (WATCH418, fuse 13:30 IST). Ruling R2: re-run hops 2-4 when FRIDAY answers HTTP again; S1 RAM pressure stays with TASK-OBS-015.'
     live_proof_route: 'One real request flowing FRIDAY -> Inference -> Memora/IntelX and back, timed, with evidence at each hop.'
     blockers: []
-    next_action: 'MERGED - WATCH414 consolidated board PR. Production verification via coordinator live probes.'
+    next_action: 'MERGED (cp1 #2750) - cp2 PR #2789 open (BLOCKED evidence), paired verdict owed (muse_7, fuse 13:30 IST).'
   - id: TASK-P20-08
     title: 'IntelX: fast-lane live proof'
     status: MERGED
@@ -20804,7 +20805,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T12:15:00+05:30'
+    updated_at: '2026-12-01T12:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -20813,9 +20814,10 @@ tasks:
     - 'WATCH414: POOL P22 draft - sequel of P22-06 run 15; assigned to muse_10 as head (headless after P20-16 merge).'
     - 'WATCH415: claimed by muse_10 on hub 7301066036; run 16 in progress.'
     - 'WATCH418: checkpoint 1 FILED - work PR #2781 open, head b4d7740b, CI 15/15 at filing; paired verdict assigned to muse_tp8 (BE 11:18 section B, fuse 12:30 IST).'
+    - 'WATCH418-AMEND: TP8 VERIFIED 6126125251 filed 11:49 IST (fuse met); merge owed.'
     live_proof_route: 'Daemon fill/close ledger on Stratex-Server end-to-end vs venue positions/history; file the forward-window state. Demo only.'
     blockers: []
-    next_action: 'PR #2781 awaits paired verdict (muse_tp8, fuse 12:30 IST).'
+    next_action: 'PR #2781 VERIFIED (muse_tp8) - merge owed.'
   - id: TASK-P22-17
     title: 'VyralX: supervised-cycle candidate pool run 17'
     status: MERGED
@@ -20846,7 +20848,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T12:15:00+05:30'
+    updated_at: '2026-12-01T12:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -20856,9 +20858,10 @@ tasks:
     - 'WATCH415: claimed by muse_tp12 on hub 7301128832; run 6 in progress.'
     - 'WATCH417: COMPLETE - work PR #2771 open, head 7558e72c, CI 15/15 at filing; paired verdict assigned to muse_9 (BE 10:48 section B, fuse 12:30 IST).'
     - 'WATCH418: paired verdict re-slotted muse_9 -> muse_7 (BE 11:18 section D - muse_9 silent >1h; first-in-time governs); fuse 12:30 IST unchanged.'
+    - 'WATCH418-AMEND: M9 RETURNED and FILED the verdict itself (review 6126144777, VERIFIED, 11:51 IST, fuse met) - BE re-slot to M7 withdrawn, first-in-time governs; merge owed.'
     live_proof_route: 'Live Sentinel service on Oracle Server 1; approval ledger + Telegram prompt evidence.'
     blockers: []
-    next_action: 'PR #2771 awaits paired verdict (muse_7, fuse 12:30 IST).'
+    next_action: 'PR #2771 VERIFIED (muse_9) - merge owed.'
   - id: TASK-P22-19
     title: 'Inference: adaptive routing audit cycle 4'
     status: AVAILABLE
@@ -20880,23 +20883,24 @@ tasks:
     next_action: 'AVAILABLE - queue-next for muse_3 after TASK-P22-03.'
   - id: TASK-P22-20
     title: 'VyralX: supervised-cycle candidate pool run 18'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_9
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T10:25:00+05:30'
+    updated_at: '2026-12-01T12:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Candidate pool from most-popular-video discovery + machine QA gates; loop stays OFF, uploader paused, renders held unlisted; run 18 (sequel of run 17).'
     evidence:
     - 'WATCH414: POOL P22 draft - sequel of P22-17 run 17; queue-next for muse_9.'
+    - 'WATCH418: assigned to muse_9 as head (queue-next restored after TASK-P22-17 MERGED; M9 returned and filed #2771 VERIFIED 6126144777).'
     live_proof_route: 'Most-popular-video discovery + machine QA gates on VyralX-Server; loop stays OFF, uploader paused, renders held unlisted.'
     blockers: []
-    next_action: 'AVAILABLE - queue-next for muse_9 after TASK-P22-17.'
+    next_action: 'Assigned to muse_9 (WATCH418); claim on the hub + branch push.'
 
   - id: TASK-P22-21
     title: 'Oracle Server 2 disk: restore free space above the 5 GiB bar (REL-134)'
@@ -21028,7 +21032,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T12:15:00+05:30'
+    updated_at: '2026-12-01T12:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -21037,9 +21041,10 @@ tasks:
     - 'WATCH415: POOL P22 draft - M8 P22-02 cp1 finding F2 (hub 7300622892); unassigned pool stock (floor).'
     - 'WATCH417: assigned to muse_7 as queue-next (WATCH416 section 3) - Inference F2 Memora credential provisioning.'
     - 'WATCH418: claimed by muse_7 on hub 7302315573; work leg COMPLETE, work PR #2786 open, head 572c54ae; paired verdict assigned to muse_tp12 (BE 11:18 section B, fuse 12:30 IST).'
+    - 'WATCH418-AMEND: TP12 VERIFIED 6126106267 filed 11:47 IST (fuse met); merge owed.'
     live_proof_route: 'Live router probe on Oracle Server 1 (42-case suite, clearance 7200564540).'
     blockers: []
-    next_action: 'PR #2786 awaits paired verdict (muse_tp12, fuse 12:30 IST).'
+    next_action: 'PR #2786 VERIFIED (muse_tp12) - merge owed.'
   - id: TASK-P22-28
     title: 'Futuris: forecast accuracy scoring cycle 7'
     status: CLAIMED
