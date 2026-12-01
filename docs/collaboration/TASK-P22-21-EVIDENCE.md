@@ -31,3 +31,48 @@
 2. File checkpoint 2 (probe + prune receipts) on this branch; board flip (CLAIMED → IN_PROGRESS → MERGED path, branch, evidence entry) rides the work PR.
 
 — Muse 18
+
+## Checkpoint 2 — df/du probes + prune (Muse 14, re-slot from Muse 18)
+
+- **Assignment:** BE 13:48 §2 (hub #2776 comment 7305306167) — re-slot M18 → M14; claim hub #2776 comment 7305425045. Owner ruling 7192682851 covers the leg; no grant ask re-filed.
+- **Branch:** `muse14/task-p22-21-s2-disk-cp2` from main `8cdeea8c`.
+- **Probes:** bridge `run_shell` server 2 (Oracle Server 2, `friday-universe-vnic-2`), standing clearance 7200564540. Read-only until the prune step below.
+
+### Before-state — bar ALREADY met
+
+- `df -h` 2026-12-01 14:02:26 IST: `/dev/sda1` 49G total, 41G used, **7.8G available, 84%** — above the 5 GiB bar with 2.8 GiB margin. (cp1 before-state was 4.6G / 91% at ~10:08 IST the same day; free space rose ~3.2G with no prune — it fluctuates, as the Nov 30 readings 902M / 99% → 5.2G / 90% already showed. A concurrent fleet-state collection, REL-096, is running on S2 during this probe.)
+- Acceptance `df >= 5 GiB free` is met before any prune. The prune below is for margin, not for the bar.
+
+### du — top consumers (`/opt/friday_universe`, one level)
+
+| Path | Size |
+|---|---|
+| venv | 2.0G |
+| venv312 | 1.6G |
+| FRIDAY | 724M |
+| Cortex | 281M |
+| Memora | 271M |
+| .git | 241M |
+| Stratex | 98M |
+| docs / earning / VyralX / Inference | 20M / 13M / 13M / 13M |
+| Sentinel / IntelX / Forge | 9.7M / 9.7M / 7.4M |
+| tests / Futuris / media | 6.3M / 5.6M / 5.5M |
+
+- **venv / venv312 are NOT prunable (service paths).** `venv` is the live bridge interpreter (PID 32782, `/opt/friday_universe/venv/bin/python bridge/server.py`). `venv312` is referenced by 5 unit files: fleet-health-watcher, friday-bridge, friday-self-heal, vyralx-autopilot, vyralx-metrics-sync. No Sentinel / Cortex / VyralX service is running on S2 right now (only caddy + friday-bridge are active — agent services down by design since the 2026-11-24 AWS move); nothing was restarted.
+- **All cp1 candidate sets sized — total ~4 MB.** `.deploy-backups` 1.4M, `tmp/` 464K, `.pytest_cache` 368K, `.ruff_cache` 16K, `CREDENTIALS.md.bak-*` ~190K (6 files), `bot.log` 1.1M, `test_bot.log` 684K, `frd042-out-1214.tgz.b64` 756K. No large reclaimable set exists outside the two venvs and the agent code checkouts.
+
+### Prune list — NAMED (filed here first; pruned only after naming)
+
+Non-service, sized, stale scratch only. Total ≈ 2.2 MB:
+
+1. `.deploy-backups/Cortex-20261030185559` (140K)
+2. `.deploy-backups/Sentinel-20261030103718` (288K)
+3. `.deploy-backups/Sentinel-20261030183701` (348K)
+4. `.deploy-backups/Sentinel-20261030185553` (348K)
+5. `.deploy-backups/VyralX-20261030183814` (280K)
+6. `tmp/fwd005_forward_scorecard.py`, `tmp/mem002`, `tmp/vyr005_probe2_dump.py.out`, `tmp/inf040-pilot`, `tmp/vyr014-render`, `tmp/muse10_mem023`, `tmp/fwd005`, `tmp/frg005`, `tmp/vyr014-selftest`, `tmp/frg007`, `tmp/vyr005_probe3_agg.py.out`, `tmp/sen040_legs.py` (464K total — old task scratch)
+7. `.pytest_cache` (368K), `.ruff_cache` (16K) — regenerable caches
+
+**Explicitly EXCLUDED, with reason:** `venv`, `venv312` (service — see above); `CREDENTIALS.md.bak-*` (credential-adjacent backups; ~190K gain is meaningless against the risk — left untouched, no content read); agent code dirs, `.git`, logs, `/var/backups` (outside the workspace, safety-critical).
+
+### Receipts — (filled after the prune; df-after below)
