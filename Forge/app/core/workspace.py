@@ -193,8 +193,15 @@ class WorkspaceManager:
         except ValueError as exc:
             raise ValueError(f"Path traversal detected: {relative_path}") from exc
 
+        # Lazy import: app.execution.filesystem imports this module at
+        # its top level, so a top-level import here would cycle (slice 5).
+        from app.execution.filesystem import guarded_write
+
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
+        # REL-028 boundary: a .py the guard refuses raises ValueError
+        # here, consistent with the traversal refusal above — the file
+        # is never written.
+        guarded_write(target, content)
         return target
 
     def read_project_file(self, task_id: str, relative_path: str) -> str | None:
@@ -232,9 +239,17 @@ class WorkspaceManager:
         except ValueError as exc:
             raise ValueError(f"Invalid artifact path: {artifact_name}") from exc
 
+        # Lazy import: see write_project_file (import cycle otherwise).
+        from app.execution.filesystem import guarded_write
+
         target.parent.mkdir(parents=True, exist_ok=True)
         if isinstance(content, str):
-            target.write_text(content, encoding="utf-8")
+            guarded_write(target, content)
+        elif target.suffix.lower() == ".py":
+            # A .py artifact in bytes form is decoded and guarded; a
+            # non-UTF-8 payload fails closed (UnicodeDecodeError is a
+            # ValueError) instead of landing unguarded.
+            guarded_write(target, content.decode("utf-8"))
         else:
             target.write_bytes(content)
         return target

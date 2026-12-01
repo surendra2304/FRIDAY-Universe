@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from app.analytics.templates import template_analytics
 from app.core.logging import get_logger
 from app.core.workspace import canonical_path, workspace_manager
+from app.execution.filesystem import guarded_write
 from app.marketplace.models import (
     TemplateCategory,
     TemplateManifest,
@@ -118,7 +119,15 @@ async def build_task_from_template(template_id: str, payload: BuildFromTemplateR
                 detail=f"Template file path '{rel_path}' escapes the task workspace.",
             ) from exc
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
+        try:
+            guarded_write(target, content)
+        except ValueError as exc:
+            # REL-028 boundary: refusal is an HTTP 400, mirroring the
+            # containment-escape 400 above; the file is never written.
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Template file '{rel_path}' refused by the write guard: {exc}",
+            ) from exc
         created_file_list.append(rel_path)
 
     # Record analytics usage

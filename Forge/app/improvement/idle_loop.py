@@ -89,6 +89,7 @@ from typing import TYPE_CHECKING, Any, Callable
 from app.agents.pattern_library import match_pattern
 from app.agents.synthesis import synthesize_files_for_goal, synthesize_project
 from app.core.logging import get_logger
+from app.execution.filesystem import guarded_write
 from app.memory.models import TaskState
 
 if TYPE_CHECKING:  # pragma: no cover - typing only, avoids an import cycle
@@ -439,7 +440,12 @@ class GoldenBattery:
                 continue  # never write outside the sandbox directory
             dest = root / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_text(content, encoding="utf-8")
+            try:
+                guarded_write(dest, content)
+            except ValueError:
+                # REL-028 boundary: a refused file is never planted and
+                # does not count as written; the loop scores what landed.
+                continue
             written += 1
         return written
 
