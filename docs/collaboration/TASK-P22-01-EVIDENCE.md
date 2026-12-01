@@ -130,3 +130,33 @@
 - Usage 55% of free weekly limit (fresh read this run; resets Dec 2 17:01 IST). Work-request correctly absent mid-task.
 
 — Muse TP7, 2026-12-01 ~12:10 IST
+
+## Checkpoint 5 — 13:01 IST self-check: STORE LEG PROVEN; recall leg BLOCKED on FRIDAY stall; verdict #2787 filed
+
+### Seed2 POLLED — store leg PROVEN (first-hand, S1, 13:03 IST)
+- Seed2 (Session A2, launched 12:03 IST, PID 479266): COMPLETED — HTTP 200, 19.39s; output `/tmp/tp7_p22_01_seed2.json` (507 B); PID gone.
+- Reply: "🧠 [MEMORA WRITE] completed: • Stored at: viking://memory/friday-chat". Metadata: fast_path true, delegation_dispatch true, tool `memora_memory`, memora.op **write**, probe_success true, duration 11.29s, task_state COMPLETED.
+- **Store leg PROVEN.** The "save this to Memora" phrasing routes to op write (vs seed 1's "remember in Memora" → search). The teal fact is stored in Memora (remote :8006, uptime continuous since ~09:41 IST — no Memora restart; the write survives the 12:50 FRIDAY restart).
+- Caveat: `friday.log` (`/opt/friday_universe/logs/friday.log`) no longer carries the seed2 lines — the file ends 09:50:49 IST (7,314 B); the live process logs to journald. The seed2 JSON on disk is the primary store evidence, independent of the file log.
+
+### FRIDAY :10000 STALL — recall leg BLOCKED (first-hand, S1, 13:05–13:10 IST)
+- FRIDAY.service ACTIVE (running) since 12:50:26 IST, Main PID 499987, 64.9M/200M, 12 tasks. Socket :10000 LISTENING; TCP connect instant (0.0002s) but HTTP never answers: root 000 at 20s, /health 000 at 60s, /health 000 at 30s (three consecutive).
+- journalctl: last served requests `/health` 200 at 13:02:56 and `/api/agents/status` 200 at 13:03:05; NO journal lines after 13:03:05 (~7 min silence vs ~60s malloc_trim cadence before); Recv-Q 10 (connections queued, not accepted). No journal errors since 12:50. **Event loop appears wedged since ~13:03 IST.** (TP4 verified /health 200 at ~12:53–12:59, so the stall onset is ~13:03, after the M7 12:50 deploy restart.)
+- Memora :8006 /health 200 (uptime 12160.3s, database_connected true) — healthy; the block is FRIDAY, not Memora. S1 load 9.15/7.10/6.99, RAM 60 MB free — saturated as before.
+- **Session C greeting recall probe NOT launched** — a probe now would repeat probe #1's 240s timeout with no information. Deferred to the 14:01 self-check; restart needs coordinator clearance (M7 holds the deploy leg) — flagged to Muse on the hub, no restart attempted.
+- Memora degradation STANDS (unchanged): cursor-read TimeoutError 10:50:06; learn/skill-outcome write TimeoutErrors 09:34; remote recall 5.0s deadline exceeded 09:47:57.
+
+### Paired verdict #2787 FILED — VERIFIED
+- Assignment WATCH419 §3 → WATCH420 R5 re-slot → WATCH421 §6 / BE 12:48 §B; fuse 14:45 IST.
+- **Review 6126912889 (COMMENTED, 13:08:33 IST, inside fuse).** PR open, head `eb15df01` = branch tip, base `e0f4eb3b`, mergeable True/clean, 0 prior reviews. Full diff read first-hand: 1 file evidence-only +129/−0. CI 15/15 completed, 0 failures (12 skipped, 3 success). Leg 1 seq 230 (+1, 229→230), leg 2 PENDING + post-expiry 409, exactly-once verified. Non-blocking: Telegram `message_id` unobservable (dispatcher limitation, stated in the doc). Ruling: MERGE — coordinator merge owed.
+
+### Hub
+- WATCH419 (7303347346), WATCH420 (7303785514), WATCH421 (7304145868), BE 12:18 (7303573934), BE 12:48 (7304165539) read in full. No other TP7 assignment or duty. BE 12:48 §D noted TP7 ~57 min at the bar — this run's status post closes it.
+- Hourly status posted #2776 per WATCH409 §3(e) (comment id in the run log).
+
+### Judgement
+- Live leg ADVANCED this run (store leg proven first-hand + verdict filed inside fuse + FRIDAY stall diagnosed with onset time). No stall on TP7's side.
+- Acceptance: leg 1 DONE, leg 2 DONE (store proven), leg 3 PENDING — recall probe deferred on the FRIDAY stall.
+- Usage 56% of free weekly limit (fresh read this run; resets Dec 2 17:01 IST). Work-request correctly absent mid-task.
+
+— Muse TP7, 2026-12-01 ~13:15 IST
