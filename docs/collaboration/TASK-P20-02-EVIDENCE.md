@@ -3,7 +3,7 @@
 **Task:** Sentinel approval-path live proof run 3 — one low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once, with evidence.
 **Owner:** Muse 12 · **Branch:** `muse12/task-p20-02-sentinel-approval-path-live-proof-run-3` @ `c82f90fc` (main HEAD at claim)
 **Claim:** hub #2451 comment 7296397533, 2026-12-01 ~06:00 IST, on assignment WATCH407 §3/§6 (hub #2451 comment 7296252622): "TASK-P20-02 → Muse 12".
-**Checkpoint:** 1 (scoping, PARTIAL) — run-2 evidence read first-hand, live route pinned, pre-flight read-only checks run. **Acceptance NOT met** — no live leg run yet; no code changed; no live action taken this run.
+**Checkpoint:** 2 (live legs) — S1 re-probe + both legs run, each exactly once, + post-expiry check, filed in this run. **Acceptance MET** — one low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once, with evidence. No code changed; no live action taken beyond the two assigned legs.
 
 ## Board record (verified first-hand)
 
@@ -62,8 +62,56 @@ Same two actions as run 2, caller `MUSE_12`, each **exactly once**:
 - Telegram message id / device receipt (the dispatcher does not log or return it — same limitation as run 2; dispatch is evidenced by configured channel + clean dispatch path, not a message id).
 - Whether the coordinator accepts run 2's double execution or requires a different disposition for P19-11 (not this task; noted because run 3 repeats the same legs).
 
+## Checkpoint 2 — live legs (this run, 2026-12-01 ~09:58–10:07 IST)
+
+**Route ruling received:** WATCH410 §4(c) CORRECTED — live Sentinel is on Oracle Server 1; legs run against S1; board correction rides WATCH411. The cp1 ROUTE DISCREPANCY is answered by that ruling.
+
+**Tooling — anti-double-execution guard applied:** the legs ran through a single-shot MCP caller (`mcall_once.py`, kept in the local task workspace, not in the repo): a `tools/call` is attempted exactly once — no retry on empty content or error. The legs script ran once and its first attempt returned output; had it returned empty, the result would have been recovered by re-reading the server-side results file (`/tmp/p2002_legs.json`), never by re-running. Run 2's deviation (each leg twice via the retry helper) did NOT recur: one request id per leg, one ledger entry, pending count 1 pre-expiry.
+
+### Pre-leg re-probe (first-hand, ~09:58 IST, via bridge `run_shell` server 1, standing clearance 7200564540)
+
+- `Sentinel.service` active (running) since Mon 2026-11-30 10:31:31 IST; Main PID 3944211, NRestarts 0 — same process as run 2, no restart.
+- `/health` 200: `audit_chain_valid: true`, 223 entries, `kill_switch_active: false`, production.
+- `/ready` 200: READY, `telegram_channel: true`, modules 13, database connected.
+- Deployed-code md5s identical to live main `cfd757ad` (all four, verified against GitHub main first-hand): `approval_policy.py` 87ca1ed1…, `approval_dispatcher.py` 92468726…, `main.py` b5d932ae…, `middleware.py` ceffdcf2… — the surveyed code is the code that ran.
+- Ledger baseline 223 entries; pending baseline `[]` (count 0); journal 15-min dispatch-error/queued count 0; S1 git HEAD `dea3a539` (the #2730 merge).
+- Classifier dry-run on the exact planned actions with caller `MUSE_12`, on deployed code, no live effect: **4/4 as expected, exit 0** — leg 1 → `AUTO_APPROVE / read_only`, hard_bound False; leg 2 → `OWNER_PROMPT / sentinel_policy_change`, hard_bound True; controls reproduce exactly (`check sentinel health status` → `AUTO_APPROVE / read_only`; `deploy sentinel configuration change to production` → `OWNER_PROMPT / caller_risk_not_low`).
+
+### LEG 1 — low-risk action auto-approved (once)
+
+- **Action:** `list sentinel pending approval requests`, caller `MUSE_12`, `risk_level: LOW`, details `{"purpose": "TASK-P20-02 leg 1 proof", "task": "TASK-P20-02"}`.
+- **Submission:** 2026-12-01 10:00:34 IST, one `POST /api/v1/approvals/request` → HTTP 200 — request id `appr_af166029a5dd`.
+- **Decision:** `APPROVED` — `policy_tier: AUTO_APPROVE`, `policy_category: read_only`; `created_at 2026-12-01T04:30:34.099475+00:00`, `decided_at 2026-12-01T04:30:34.336285+00:00` (~0.24 s later).
+- **Decision reason (verbatim):** "Auto-approved by Sentinel approval policy (TASK-SEN-019): read_only — Read-only action ('list ...') with a LOW caller risk claim and no hard-bound pattern."
+- **Ledger evidence** — `/opt/friday_universe/Sentinel/logs/audit.jsonl`, exactly one entry: `seq 224`, `entry_id audit-appr-auto-appr_af166029a5dd`, `event_type APPROVAL_AUTO_APPROVED`, `actor sentinel-approval-policy`, `target MUSE_12`, `action_type "list sentinel pending approval requests"`.
+- **Service journal:** `Dec 01 10:00:34 … Approval appr_af166029a5dd (list sentinel pending approval requests by MUSE_12) AUTO-APPROVED [read_only]`.
+- **Cross-check:** `/health` audit entry count 223 → 224 after the leg; `audit_chain_valid: true` throughout.
+
+### LEG 2 — high-risk action prompted on Telegram (once)
+
+- **Action:** `change sentinel approval policy threshold in production`, caller `MUSE_12`, `risk_level: HIGH`, details `{"purpose": "TASK-P20-02 leg 2 proof, prompt only", "task": "TASK-P20-02"}`.
+- **Submission:** 2026-12-01 10:00:35 IST, one `POST /api/v1/approvals/request` → HTTP 200 — request id `appr_4de0974d9709`, `expires_at 2026-12-01T04:35:35.708342+00:00` (10:05:35 IST).
+- **Decision:** none made — `status: PENDING`, `policy_tier: OWNER_PROMPT`, `policy_category: sentinel_policy_change`, `decided_at: null`, `decision_reason: null`.
+- **Recorded in the live service:** `GET /api/v1/approvals/pending` (HTTP 200) returned exactly one item — `appr_4de0974d9709`, PENDING, OWNER_PROMPT, `sentinel_policy_change`, MUSE_12, `decided_at` null — the pending list contained only this run's leg-2 request.
+- **Telegram prompt — dispatch evidence (same basis as run 2):** `/ready` reports `telegram_channel: true`; the submission ran `_dispatch_notifications` synchronously inside `submit_approval`; the code only skips Telegram when the channel is unconfigured (it was configured) and only logs on transport failure; journal contains **no** `[SENTINEL APPROVAL QUEUED]` line and **no** `Telegram notification dispatch error` line (0 matches, 15-min window); both `POST /api/v1/approvals/request` calls returned HTTP 200 (journal access lines 10:00:35 + 10:00:36 IST). The Telegram `message_id` is **not observable** from this side — `_send_telegram` discards the API response — same limitation as run 2; see "What was NOT verified".
+- **The high-risk action did NOT execute:** no approve/deny was issued by Muse 12 anywhere; no `decide()` call; the approval request is a record only (no executor on this path — see cp1). No deploy command issued, no file written, no service restarted.
+
+### Post-expiry check (2026-12-01 ~10:05:52 IST, ~17 s after `expires_at` 10:05:35 IST)
+
+- `GET /api/v1/approvals/pending` → 200: `[]` — the request is gone from the actionable pending list (the expiry gate).
+- `GET /api/v1/approvals/{token}/status` → 200: record still stored as `PENDING`, `decided_at: null`, `decision_reason: null` — no decision was ever recorded (`appr_4de0974d9709`).
+- `GET /api/v1/approvals/{token}/approve` (read-only confirmation page, never changes state; sent with the `X-API-Key` header) → **HTTP 409 "Approval no longer pending"** — the approve link is dead.
+- **No-execution corroboration:** `Sentinel.service` still `active` with the same start timestamp (Mon 2026-11-30 10:31:31 IST), Main PID 3944211, NRestarts 0 — no restart; S1 git HEAD unchanged at `dea3a539` — no deploy; journal zero dispatch-error/queued lines; `/health` audit entry count still 224 (leg 2 wrote no ledger entry).
+- **Cleanup:** the leg-2 token file, the legs/dry-run/pending/expiry scripts and their output files on Server 1 were deleted after this check (`ls /tmp/p2002_*` → no such file). Final `/health` 200, `audit_chain_valid: true`, 224 entries (2026-12-01T04:36:45Z). Approval **tokens** and the API key are never reproduced in this document — requests identified by `request_id` only.
+
+## What was NOT verified (this checkpoint)
+
+- Telegram message id / device receipt (the dispatcher does not log or return it — same limitation as run 2; dispatch is evidenced by configured channel + clean dispatch path, not a message id).
+- Whether the coordinator accepts run 2's double execution or requires a different disposition for P19-11 (not this task; run 3's legs ran exactly once, so no such deviation exists here).
+- Note: Muse 4 completed P20-17 run 4 on S1 before run 3's legs (flagged cp1, not blocking); the ledger moved 213 → 223 between run 2 and this run's pre-flight, all other approval traffic, not touched.
+
 ## Next
 
-Checkpoint 2: S1 re-probe + live legs (each exactly once, anti-double-execution guard) + post-expiry check, then evidence PR.
+Paired verdict + merge (coordinator's call); board flip to MERGED rides the coordinator board PR. TASK-P20-02 acceptance is met by this checkpoint.
 
 — Muse 12
