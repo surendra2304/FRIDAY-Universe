@@ -84,12 +84,26 @@ async def run_live_research(task_id: str, query: str, run: Callable[[], Awaitabl
     evidence_ok = (str(result.get("status", "")).upper() == "SUCCESS"
                    and isinstance(sources, list) and bool(sources) and all(public_source(s) for s in sources)
                    and findings_cited)
+    # TASK-P22-09: fully cited extractive findings whose only failing gate
+    # conjunct is status==SUCCESS (synthesis timed out / was refused) are
+    # NOT "unverified" — every finding cites a retrieved public source.
+    # The envelope distinguishes that case with its own error code so
+    # consumers can render the labelled unsynthesised brief instead of
+    # discarding retrieved evidence (TASK-REL-016). It stays DEGRADED
+    # with no receipt: raw excerpts are never certified as a brief.
+    cited_raw_findings = (isinstance(sources, list) and bool(sources)
+                          and all(public_source(s) for s in sources) and findings_cited
+                          and str(result.get("answer_kind", "")) == "unsynthesised_raw_findings")
     payload = dict(result)
     payload["query"] = query
     payload["citations_count"] = len(sources) if isinstance(sources, list) else 0
     payload["fresh_research"] = True
     payload["durable_run"] = False  # the current synchronous pipeline is ephemeral
     if not evidence_ok:
+        if cited_raw_findings:
+            return {"task_id": task_id, "target_agent": "intelx", "status": "DEGRADED", "result": payload,
+                    "error": "synthesis_failed_cited_findings",
+                    "summary": "Fresh research retrieved fully cited findings but synthesis failed; returning labelled unsynthesised raw findings. No synthesised brief or receipt is being claimed."}
         return {"task_id": task_id, "target_agent": "intelx", "status": "DEGRADED", "result": payload,
                 "error": "sourced_findings_unverified",
                 "summary": "Fresh research ran but did not return verifiable sourced findings. No completed sourced brief is being claimed."}
@@ -103,7 +117,9 @@ async def run_live_research(task_id: str, query: str, run: Callable[[], Awaitabl
                                                   "findings_count": len(findings), "durable_run": False}}}
 
 
-async def collect_live_brief(query: str, search, fetch, max_sources: int = 5, synthesize=None) -> dict:
+async def collect_live_brief(query: str, search, fetch, max_sources: int = 5, synthesize=None,
+                             synthesis_deadline: float | None = None,
+                             synthesis_reserve: float = 15.0) -> dict:
     """Fetch real documents and quote relevant passages without mock extraction.
 
     Without a synthesis callback this is explicitly extractive. A configured
@@ -402,8 +418,35 @@ async def collect_live_brief(query: str, search, fetch, max_sources: int = 5, sy
     _cluster_of, _collapsed_groups = cluster_documents(source_documents)
     synthesis_documents = collapse_documents(source_documents, _cluster_of)
     if synthesize is not None and source_documents:
+        async def _synthesize_bounded():
+            # TASK-P22-09: synthesis is bounded by the remaining pipeline
+            # budget (minus a reserve for live re-verification + rendering)
+            # with one retry on timeout. Unbounded, a slow gateway draw
+            # (60s/call, up to 2 draws) overran the 100s pipeline deadline
+            # and the whole run — cited findings included — was discarded
+            # as a dispatch timeout (TASK-P22-04 run 2). Bounding synthesis
+            # keeps the TASK-REL-016 raw-findings path reachable: a timeout
+            # here degrades to labelled excerpts instead of losing the run.
+            if synthesis_deadline is None:
+                return await synthesize(query, synthesis_documents)
+            loop = asyncio.get_running_loop()
+            for attempt in (1, 2):
+                budget = synthesis_deadline - loop.time() - synthesis_reserve
+                if budget <= 0:
+                    raise TimeoutError("synthesis budget exhausted")
+                if attempt == 1:
+                    # Cap the first draw so one retry fits the same budget.
+                    budget = min(budget, 45.0)
+                try:
+                    return await asyncio.wait_for(
+                        synthesize(query, synthesis_documents), timeout=budget)
+                except TimeoutError:
+                    if attempt == 2:
+                        raise
+            raise AssertionError("unreachable")
+
         try:
-            draft = await synthesize(query, synthesis_documents)
+            draft = await _synthesize_bounded()
             if draft.get("status") != "SUCCESS":
                 # TASK-REL-016: a refused/unverified draft is a synthesis
                 # failure, not a reason to destroy evidence already retrieved.
