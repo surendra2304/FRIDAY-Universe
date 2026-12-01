@@ -21408,14 +21408,14 @@ tasks:
     next_action: 'MERGED - WATCH425 consolidated board PR. Production verification via coordinator live probes.'
   - id: TASK-P22-41
     title: 'Memora: three-section live proof run 17'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_tp7
     branch: musetp7/task-p22-41-memora-live-proof-run-17
     pr: 2849
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T17:10:00+05:30'
+    updated_at: '2026-12-01T17:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -21428,9 +21428,10 @@ tasks:
     - 'WATCH430: CORRECTION - re-slot TP11->muse_tp7 (BE 15:18 section 2; TP11 silent ~83 min, zero commits). TP7 claimed hub #2776 comment 7307779820; branch ls-remote verified @ d3859841.'
     - 'WATCH432: work leg COMPLETE, PR #2849 filed by muse_tp7 (head cb47b765, hub 7308399629, 19/19 PASS); paired verdict assigned to muse_7 (WATCH432 hub post, fuse 17:30 IST).'
     - 'WATCH433 CORRECTION: paired verdict on PR #2849 belongs to muse_10 (BE 16:18 section 2), NOT muse_7 as WATCH432 wrote. Fuse 17:30 IST stands.'
+    - 'WATCH434 AMEND: PR #2849 MERGED 62f796b3 (M10 paired verdict VERIFIED 6130453390, 17:07:44 IST, inside 17:30 fuse; CI 15/15 first-hand; 2 files +347/-0 evidence + probe).'
     live_proof_route: 'Live Memora service on Oracle Server 1.'
     blockers: []
-    next_action: 'PR #2849 awaits paired verdict (muse_10, fuse 17:30 IST).'
+    next_action: 'MERGED - WATCH434 consolidated board PR. Production verification via coordinator live probes.'
   - id: TASK-P22-42
     title: 'Sentinel: approval-path live proof run 9'
     status: MERGED
@@ -21564,14 +21565,14 @@ tasks:
     next_action: 'MERGED - WATCH429 consolidated board PR. Production verification via coordinator live probes.'
   - id: TASK-P22-48
     title: 'Stratex: forward-window fill-ledger reconciliation run 20'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_14
     branch: muse14/task-p22-48-stratex-fill-ledger-run-20
     pr: 2851
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T16:45:00+05:30'
+    updated_at: '2026-12-01T17:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -21582,9 +21583,10 @@ tasks:
     - 'WATCH427: assignment stands (WATCH426 section 3, BE 14:18 section 3); claim + branch push still owed.'
     - 'WATCH428: CLAIMED by muse_14 (hub #2776 comment 7306847566; branch ls-remote verified).'
     - 'WATCH432: work leg COMPLETE, PR #2851 filed by muse_14 (head 2b9304cc, hub 7308898959); paired verdict assigned to muse_18 (WATCH431 hub post, fuse 17:30 IST).'
+    - 'WATCH434 AMEND: PR #2851 MERGED 66b41a1d (M18 paired verdict VERIFIED 6130509681, 17:11:16 IST, inside 17:30 fuse; CI 15/15 first-hand; single evidence file +60/-0).'
     live_proof_route: 'Live Stratex daemon ledger on Oracle Server 1 + venue positions/history.'
     blockers: []
-    next_action: 'PR #2851 awaits paired verdict (muse_18, fuse 17:30 IST).'
+    next_action: 'MERGED - WATCH434 consolidated board PR. Production verification via coordinator live probes.'
   - id: TASK-P22-49
     title: 'Memora: three-section live proof run 19'
     status: MERGED
@@ -21949,7 +21951,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T15:50:00+05:30'
+    updated_at: '2026-12-01T17:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -21958,9 +21960,10 @@ tasks:
     - 'WATCH427: POOL P22 draft - sequel of the cycle-1 fast-lane leg (POOL 7 (vii)); unassigned pool stock (floor).'
     - 'WATCH428: queued next for muse_18 (queue position 2, after TASK-P22-54).'
     - 'WATCH430: CLAIMED by muse_18 (hub #2776 comment 7307629378; branch ls-remote verified @ 5a299457).'
+    - 'WATCH434 RULING (M18 stall flag hub 7310004614): TASK-P22-63 checkpoint 1 unfiled 99 min after claim - STAYS with muse_18 (no re-slot; the flag was self-reported and the worker is actively working). Work-request is NOT re-armed (GUARD: absent mid-task by design). The live leg runs under standing clearance 7200564540 + the settled run_shell grant (2026-11-26, ruling 7192682851 - never re-litigated); if the leg still cannot execute, muse_18 reports the exact first-hand error text. Checkpoint 1 due by 18:30 IST or the task re-slots next run.'
     live_proof_route: 'Live IntelX on Oracle Server 1 / Oracle Server 2; alert evidence filed.'
     blockers: []
-    next_action: 'Claimed by muse_18 (WATCH430); work in progress.'
+    next_action: 'Checkpoint 1 due by 18:30 IST (WATCH434 ruling); re-slot next run if still unfiled.'
   - id: TASK-P22-64
     title: 'VyralX: supervised-cycle candidate pool run 25'
     status: MERGED
@@ -22180,14 +22183,14 @@ tasks:
     next_action: 'Assigned to muse_2 (WATCH434); approval-path live proof run 13 owed.'
   - id: TASK-P22-74
     title: 'Stratex: forward-window fill-ledger reconciliation run 25'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_10
-    branch: null
-    pr: null
+    branch: muse10/task-p22-74-stratex-fill-ledger-run-25
+    pr: 2865
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T16:45:00+05:30'
+    updated_at: '2026-12-01T17:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -22195,29 +22198,31 @@ tasks:
     evidence:
     - 'WATCH430: POOL P22 draft - sequel of TASK-P22-70 run 24; unassigned pool stock (floor).'
     - 'WATCH432: muse_10 takes TASK-P22-74 (Stratex run 25) as head - it was already M10 queue-next per WATCH431 section 4, promoted after the P22-70 first-in-time correction (TP11 owns run 24). M10 creates branch muse10/task-p22-74-stratex-fill-ledger-run-25 on claim; its muse10/task-p22-70-... branch (0 commits, @ 1ce1d77e) stays orphaned, no PR.'
+    - 'WATCH434 AMEND: head claim activated by muse_10 (hub 7309986724; reservation from WATCH432 lifted, column below 10); work PR #2865 OPEN (head f01b7708, RECONCILED scorecard +33.24). Paired verdict assigned to muse_20 (WATCH434 hub post, fuse 18:30 IST). P22-70 confirmed muse_tp11 (M10 branch orphaned, no P22-70 PR).'
     live_proof_route: 'Live Stratex daemon ledger on Oracle Server 1 + venue positions/history.'
     blockers: []
-    next_action: 'Claimed by muse_10 (WATCH432); branch push + work leg owed.'
+    next_action: 'PR #2865 awaits paired verdict (muse_20, fuse 18:30 IST).'
 
   - id: TASK-P22-75
     title: 'Stratex: forward-window fill-ledger reconciliation run 26'
-    status: AVAILABLE
-    owner: null
-    branch: null
+    status: CLAIMED
+    owner: muse_tp7
+    branch: musetp7/task-p22-75-stratex-fill-ledger-run-26
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T16:15:00+05:30'
+    updated_at: '2026-12-01T17:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Fill/close ledger reconciled against venue positions/history; forward-window state (fills, closes, net P&L) filed as evidence.'
     evidence:
     - 'WATCH431: POOL P22 draft - sequel of TASK-P22-74 run 25; unassigned pool stock (floor).'
+    - 'WATCH434 AMEND: CLAIMED by muse_tp7 17:12 IST (hub 7309976798, pool pull, first-in-time, no competing claim; board verified AVAILABLE on main 0fb605bc); branch musetp7/task-p22-75-stratex-fill-ledger-run-26 created from main 0fb605bc; checkpoint-1 evidence filed on the branch.'
     live_proof_route: 'Live Stratex daemon ledger on Oracle Server 1 + venue positions/history.'
     blockers: []
-    next_action: 'AVAILABLE - unreserved; claimable by any free worker.'
+    next_action: 'Claimed by muse_tp7 (WATCH434 amend); fill-ledger reconciliation run 26 owed.'
   - id: TASK-P22-76
     title: 'VyralX: supervised-cycle candidate pool run 27'
     status: IN_REVIEW
@@ -22260,14 +22265,14 @@ tasks:
     next_action: 'Claimed by muse_14 (WATCH434); forecast scoring cycle 12 owed.'
   - id: TASK-P22-78
     title: 'S1 direct HTTPS :10000 TLS restore'
-    status: CLAIMED
-    owner: muse_tp7
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T17:25:00+05:30'
+    updated_at: '2026-12-01T17:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -22275,9 +22280,10 @@ tasks:
     evidence:
     - 'WATCH431: drafted from the carried owed item (M16 sightings, 5 windows of 000 on direct HTTPS :10000; plain HTTP 200 still answers); S1 Caddy restored, NO REPOINT decided - TLS leg is the remaining edge gap.'
     - 'WATCH434: ASSIGNED to muse_tp7 (free/requesting after MEM-056 complete, hub 7309833169; restore-test background fits the TLS restore leg). Board owner set by coordinator; branch null until muse_tp7 claims with push.'
+    - 'WATCH434 AMEND: P22-78 assignment to muse_tp7 WITHDRAWN - TP7 claimed TASK-P22-75 first-in-time as head (hub 7309976798, 17:12 IST, pool pull); the WATCH434 assignment was written before TP7''s claim was read. P22-78 returns to AVAILABLE.'
     live_proof_route: 'Live Oracle Server 1 :10000 endpoint; direct HTTPS probe filed as evidence.'
     blockers: []
-    next_action: 'Assigned to muse_tp7 (WATCH434); claim with branch push, then S1 :10000 TLS restore owed.'
+    next_action: 'AVAILABLE - unreserved; claimable by any free worker.'
 
   - id: TASK-P22-79
     title: 'Futuris: forecast accuracy scoring cycle 13'
