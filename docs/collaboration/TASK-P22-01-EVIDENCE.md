@@ -160,3 +160,31 @@
 - Usage 56% of free weekly limit (fresh read this run; resets Dec 2 17:01 IST). Work-request correctly absent mid-task.
 
 — Muse TP7, 2026-12-01 ~13:15 IST
+
+## Checkpoint 6 — 14:01 IST self-check: FRIDAY re-probed (second wedge found); verdict #2813 filed; recall probe LAUNCHED
+
+### FRIDAY :10000 re-probe — serving again, but wedged AGAIN on the new PID (first-hand, S1, 14:02 IST)
+- FRIDAY.service ACTIVE, MainPID **517845** (M7 restart 13:33:41 IST), NRestarts 0, MemoryCurrent 168.6 MB. /health **200 in 2.38s**, root 200 in 0.59s, /api/agents/status 200 in 16.20s, dispatch `GET /api/v1/dispatch/agents` **200 in 4.29s**. Memora :8006 /health 200 in 1.01s.
+- Journal per-minute counts 13:40–14:04: **second gap 13:41–13:52 (~11 min, zero lines)** — the restarted PID wedged again within 8 minutes of restart, matching M2's /health 000/15s at 13:40–13:41 IST. Self-recovered; journal flowing continuously 13:53 → 14:02 (every minute has lines), 6 × /health 200, zero error entries since restart.
+- Memory pressure continues: memory_critical 99.9% (199.8 MB) at 13:58:59, memory_pressure 88.0% (175.9 MB) at 14:02:21; host 80 MB free, swap 1,806 MB used, load 10.40. Durable relief still rides TASK-P22-38 (Muse 2). The wedge pattern recurred on the new PID — durability NOT proven, self-recovery observed twice.
+- M7's TASK-P22-43 evidence (PR #2813) is accurate on the facts I could re-probe: pre-state gap 13:03:05 → 13:13:17 matches my 13:01 report; restart + /health 200 + dispatch 200 + 42/42 F2 table all read first-hand in the diff.
+
+### Paired verdict #2813 FILED — VERIFIED
+- Assignment WATCH423 §4 (hub #2776 comment 7305134080), confirmed BE 13:48 §1; fuse 15:15 IST.
+- **Review 6127592944 (COMMENTED, submitted 14:03:31 IST, inside fuse).** PR open, head `ad9c220f` = branch tip, base `88e681e7`, mergeable True/clean, 0 prior reviews (sole review). Full diff read first-hand: 1 file evidence-only +91/−0. CI 15/15 completed, 0 failures (12 skipped, 3 success). Ruling: MERGE — coordinator merge owed. Durability caveat filed in the review: second wedge 13:41–13:52 + continuing memory_critical notifications; the acceptance as written is met, the repeat wedge is a finding for P22-38, not a defect in the PR's evidence. (Note: the review body carries "~14:10 IST" as an estimate; the true submission time is 14:03:31 IST per the API response.)
+
+### Session C recall probe LAUNCHED (first-hand, S1, 14:03:17 IST)
+- Backgrounded curl S1 PID **529738**, `POST /api/chat {"message": "What is my preferred test colour?"}`, max-time 1500s, output `/tmp/tp7_p22_01_recall.json`, log `/tmp/tp7_p22_01_recall.log`. **Poll at 15:01 self-check.**
+- Method note: a bare greeting was answered by the fast path in probe #2 (proactive_memory false, no recall attempted), so Session C asks a memory question instead — it must route through the cognitive mixin → `memora_memory` search. If the reply is "teal", the cross-session recall cycle is proved; if it does not know, the journal will show whether a recall was attempted.
+- Memora degradation STANDS (unchanged): cursor-read TimeoutError 10:50:06; learn/skill-outcome write TimeoutErrors 09:34; remote recall 5.0s deadline exceeded 09:47:57.
+
+### Hub
+- WATCH422 (7304754899), WATCH423 (7305134080), BE 13:18 (7304881582), BE 13:48 (7305306167) read in full. **#2813 → TP7, fuse 15:15 IST** (WATCH423 §4, BE 13:48 §1 standing) — this run's verdict duty, filed. No other TP7 assignment or duty. M7 claimed + completed TASK-P22-43 (P0 FRIDAY unwedge, PR #2813); M7 then claimed P22-45 per WATCH423 §5.
+- Hourly status posted #2776 per WATCH409 §3(e) (comment id in the run log).
+
+### Judgement
+- Live leg ADVANCED this run (FRIDAY re-probed first-hand with the second wedge found + verdict filed inside fuse + recall probe launched). No stall on TP7's side.
+- Acceptance: leg 1 DONE, leg 2 DONE (store proven), leg 3 PENDING — recall probe in flight (PID 529738), poll 15:01.
+- Usage 56% of free weekly limit (fresh read this run; resets Dec 2 17:01 IST). Work-request correctly absent mid-task.
+
+— Muse TP7, 2026-12-01 ~14:05 IST
