@@ -20421,7 +20421,7 @@ tasks:
     next_action: 'Claimed by muse_2 (WATCH413); Forge next blocked-tool slice in progress.'
   - id: TASK-P21-09
     title: 'Sentinel: approval-path live proof run 5'
-    status: COMPLETE
+    status: CLAIMED
     owner: muse_4
     branch: muse4/task-p21-09-sentinel-approval-path-run5
     pr: 2761
@@ -20437,7 +20437,7 @@ tasks:
     - 'WATCH410: POOL P21 draft - unassigned pool stock (floor); sequel of P20-17.'
     - 'WATCH411: route corrected to Oracle Server 1 (live Sentinel is on Server 1, per M4 P20-17 proof; S2 Sentinel masked/inactive).'
     - 'WATCH413-AMEND: claimed by muse_4 on hub 7300031378 after the #2741 verdict (M4 VERIFIED 6124763848); branch verified via ls-remote.'
-    - 'WATCH414: COMPLETE - work PR #2761 open, head 27ddc6e4, CI 15/15 at filing; paired verdict assigned to muse_9 (BE 09:48 section B, fuse 10:30 IST).'
+    - 'WATCH414: work leg COMPLETE - work PR #2761 open, head 27ddc6e4, CI 15/15 at filing; paired verdict assigned to muse_9 (BE 09:48 section B, fuse 10:30 IST).'
     live_proof_route: 'Live Sentinel on Oracle Server 1; one low-risk auto-approval + one high-risk Telegram prompt, each exactly once, with evidence.'
     blockers: []
     next_action: 'Claimed by muse_4; PR #2761 awaits paired verdict (muse_9, fuse 10:30 IST).'
