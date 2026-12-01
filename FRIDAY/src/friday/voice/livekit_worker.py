@@ -583,17 +583,23 @@ def _write_status(
         # language lookup is a local import so this heartbeat can
         # never fail on module state.
         try:
-            from friday.voice.language_profiles import effective_language
+            from friday.voice.language_profiles import (
+                effective_language,
+                effective_transcription_codes,
+            )
 
             _language = effective_language()
+            _transcription_codes = effective_transcription_codes()
         except Exception:
             _language = "en-IN"
+            _transcription_codes = ["en-IN"]
         payload = {
             "state": state,
             "provider": provider,
             "model": model,
             "voice": _voice_name(),
             "language": _language,
+            "transcription_codes": _transcription_codes,
             "detail": detail,
             "pid": os.getpid(),
             "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -714,6 +720,22 @@ def _voice_language() -> str:
         return effective_language()
     except Exception:
         return "en-IN"
+
+
+def _voice_transcription_codes() -> list[str]:
+    """TASK-P18-01: the STT anchor list for the session. Bilingual
+    mode (FRIDAY_VOICE_LANGUAGE=bilingual) anchors [en-IN, te-IN];
+    anything else anchors the single effective language. Never
+    empty — an empty language_codes is the VOI-042 auto-detect
+    failure (English re-scripted into Hindi/Telugu script), so a
+    failed import falls back to [en-IN], never to []."""
+    try:
+        from friday.voice.language_profiles import effective_transcription_codes
+
+        codes = effective_transcription_codes()
+        return list(codes) if codes else ["en-IN"]
+    except Exception:
+        return ["en-IN"]
 
 
 BASE_INSTRUCTIONS = (
@@ -1382,7 +1404,9 @@ async def _gemini_best_key() -> "str | None":
 #     and Telugu script ("ए, पड़को।", "Stratex స్పష్టంగా తెలుసు.")
 #     while language_codes stayed unset, so the transcription config
 #     now pins language_codes to the effective session language
-#     (en-IN by default, FRIDAY_VOICE_LANGUAGE when set). A genai
+#     (en-IN by default, FRIDAY_VOICE_LANGUAGE when set). TASK-P18-01
+#     widens the pin to a list: FRIDAY_VOICE_LANGUAGE=bilingual
+#     anchors [en-IN, te-IN]; the list is never empty. A genai
 #     SDK too old to know language_codes degrades one rung — vocab
 #     without the pin, then a bare config — never to silence.
 # (2) INSTRUCTION PRIMING — the fleet roster + attested mishearings in
@@ -1409,7 +1433,9 @@ _FLEET_VOCABULARY: tuple = (
 def _input_transcription_config():
     """AudioTranscriptionConfig carrying the fleet custom vocabulary
     AND the TASK-VOI-042 language pin (language_codes = the effective
-    session language, en-IN by default).
+    session language, en-IN by default; TASK-P18-01 widens the pin
+    to a list — [en-IN, te-IN] in bilingual mode — and the list is
+    never empty).
 
     Degradation ladder, newest rung first: vocab + language pin,
     then vocab without the pin (an SDK that predates language_codes),
@@ -1423,7 +1449,7 @@ def _input_transcription_config():
     try:
         return genai_types.AudioTranscriptionConfig(
             custom_vocabulary=list(_FLEET_VOCABULARY),
-            language_codes=[_voice_language()],
+            language_codes=_voice_transcription_codes(),
         )
     except Exception as exc:
         logger.warning(
