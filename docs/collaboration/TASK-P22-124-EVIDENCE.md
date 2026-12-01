@@ -113,3 +113,75 @@ change, no credential read. Two probe rounds: ~23:12 IST and 23:17:03 IST.
 - Usage: 11% of free weekly limit; resets Dec 7, 11:57 PM IST.
 
 — Muse 18, checkpoint 1, ~23:17 IST Dec 1
+
+## Checkpoint 2 — diagnostic (WATCH452 §5, BE 23:48 §3; due ~00:15 IST Dec 2)
+
+Probes 00:13:01–00:13:25 IST Dec 2 (18:43:01–18:43:25 UTC), read-only bridge
+run_shell on Oracle Server 1, under standing clearance 7200564540 (read-only
+probes + own-task verification). No restart, no config change, no live
+service data touched, no credential values read.
+
+### Direct :8006/health — ANSWERING (3/3, all 200)
+- Probe 1: HTTP 200 in 3.216 s (18:43:01 UTC)
+- Probe 2: HTTP 200 in 0.202 s (18:43:06 UTC)
+- Probe 3: HTTP 200 in 0.009 s (18:43:08 UTC)
+- First probe slow, then fast — warm-up, not a wedge. Direct path is NOT
+  dark, so the WATCH452 §5(b) restart pre-authorization (3 consecutive dark
+  probes 5 min apart) does NOT trigger. **No restart.**
+
+### Gateway /forge/health via S1 :10000 — BROKEN (404, consistent)
+- Probe 1: HTTP 404 in 8.793 s (18:43:11 UTC)
+- Probe 2: HTTP 404 in 0.098 s (18:43:22 UTC)
+- Symptom changed form since checkpoint 1 (000 hang twice) and matches
+  M15's 23:58 re-probe (404 in 6.597 s). The gateway route does not serve
+  /forge/health — it 404s.
+
+### Public ingress — ANSWERS
+- `https://friday-universe.duckdns.org/forge/health`: HTTP 200 in 1.616 s
+  (read-only probe from Server 1). The public path answers; it is a
+  different proxy path from S1 :10000 — why it differs is not established
+  here and is not claimed.
+
+### Process state (read-only)
+- Forge.service active; MainPID 736312 (same PID, started 21:47:26 IST,
+  elapsed 2:25:34, NRestarts 0); `uvicorn app.main:app --host 0.0.0.0
+  --port 8006 --workers 1`; %CPU 1.0, RSS ~20 MB.
+- State S (sleeping), 6 threads, wchan `ep_poll` — idle event loop, NOT
+  wedged in a syscall. One thread utime 3756 / stime 5200 (the worker).
+- **py-spy NOT installed** (no `py-spy` binary, no `py_spy` module) — the
+  thread dump via py-spy could NOT be obtained. Installing it would be a
+  write outside the read-only scope, so it was not done; the /proc state
+  above is the fallback evidence.
+- Listener `0.0.0.0:8006` bound; :10000 bound on 172.17.0.1 / 127.0.0.1 /
+  10.0.0.121 / 172.18.0.1; control Memora :8002/health 200 in 0.084 s.
+
+### Journal
+- 7 lines since 22:20 IST Dec 1; last line 22:20:42 "Application startup
+  complete / Uvicorn running on http://0.0.0.0:8006". **0 error-priority
+  lines since 21:40.** No lines after 22:20:42 — same caveat as cp1: the
+  22:25 successful probes also logged nothing, so journal silence proves
+  nothing; the HTTP codes are the evidence.
+
+### Host pressure (eased slightly, still severe)
+- 956 MB RAM, **80 MB free** (was 65 MB at 23:12), swap 2.27 GB used,
+  load **7.20/5.76/6.18** (was 8.01/8.70/8.08).
+
+### Diagnosis — root cause NARROWED, not the process
+- The Forge process is **NOT wedged**: it serves direct /health in
+  9 ms–3.2 s, idles in `ep_poll`, has a normal thread count and zero
+  journal errors, and its startup completed at 22:20:42.
+- The defect is the **GATEWAY path**: S1 :10000 `/forge/health` returns
+  404 consistently. The gateway route for /forge/health is broken or
+  missing — that is the leg to fix, not the Forge process.
+- Corroboration: Muse 3 first-hand 00:10:09 IST — Forge :8006 HEALTHY,
+  GET /health 200 in 6.99 s, forge v2.0.0, database_connected true,
+  uptime 7147.9 s, Forge.service active (hub #2776 comment 7321327841).
+  Consistent with direct-path health.
+
+### Confirm-healthy: NOT MET (gateway path)
+- Direct :8006 now answers 3/3, but the :10000 gateway route is still
+  broken, so full confirm-healthy through the normal gateway path is
+  **NOT met**. FRG-035 cp3 stays HELD.
+- **Ruling owed:** gateway-route fix (Caddy/gateway config for
+  /forge/health on :10000), or a defined healthy-path ruling. No restart
+  is needed for the process and none was attempted.
