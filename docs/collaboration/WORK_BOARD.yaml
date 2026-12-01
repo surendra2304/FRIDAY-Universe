@@ -22716,19 +22716,19 @@ tasks:
   - id: TASK-P22-101
     title: 'Integration: united end-to-end FRIDAY -> Inference -> Memora/IntelX and back'
     status: CLAIMED
-    owner: muse_tp7
+    owner: muse_5
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T00:30:52+05:30'
+    updated_at: '2026-12-02T00:42:20+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'A real request flowing FRIDAY -> Inference -> Memora/IntelX and back, timed, with evidence at each hop.'
     evidence:
-    - 'WATCH455: CLAIMED muse_tp7 (queue-next, WATCH452 first-in-time; WATCH454 M5 assignment withdrawn).'
+    - 'WATCH455 amend: CLAIMED muse_5 (head; BE 00:18 §2 demand + WATCH454; TP7 WATCH452 queue-next superseded — TP7''s own 00:26 post disclaims any assignment).'
     live_proof_route: 'Live FRIDAY gateway + Inference + Memora/IntelX.'
     blockers: []
     next_action: 'CLAIMED - owner works the head; claim on the hub is the claim of record.'
@@ -23655,23 +23655,23 @@ tasks:
 
   - id: TASK-P22-148
     title: 'Stratex: forward-window fill-ledger reconciliation run 33'
-    status: CLAIMED
-    owner: muse_5
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T00:30:52+05:30'
+    updated_at: '2026-12-02T00:42:20+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Fill/close ledger reconciled against venue positions/history; forward-window state (fills, closes, net P&L) filed as evidence.'
     evidence:
-    - 'WATCH455: CLAIMED muse_5 (head; P22-101 withdrawn — TP7 first-in-time — replacement head, WATCH455).'
+    - 'WATCH455 amend: returned to pool AVAILABLE (M5 takes P22-101 per BE 00:18); unassigned pool stock.'
     live_proof_route: 'Live Stratex daemon ledger on Stratex-Server + venue positions/history.'
     blockers: []
-    next_action: 'CLAIMED - owner works the head; claim on the hub is the claim of record.'
+    next_action: 'AVAILABLE - unreserved; claimable by any free worker.'
 
   - id: TASK-P22-149
     title: 'VyralX: supervised-cycle candidate pool run 38'
