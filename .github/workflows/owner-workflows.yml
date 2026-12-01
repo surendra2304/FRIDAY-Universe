@@ -311,7 +311,8 @@ jobs:
             Forge/tests/test_frg040_checker_deadlines.py \
             Forge/tests/unit/test_orchestrator_task_lesson.py \
             Forge/tests/unit/test_orchestrator_lesson_recall.py \
-            Forge/tests/unit/test_unguarded_writers_guard.py
+            Forge/tests/unit/test_unguarded_writers_guard.py \
+            Forge/tests/unit/test_repair_refactor_guard.py
       - name: Direct memory evidence outranks graph-only context
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.memora == 'true'
         env:

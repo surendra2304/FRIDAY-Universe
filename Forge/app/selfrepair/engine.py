@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 from app.compilers.polyglot import PolyglotCompilerMatrix
+from app.execution.filesystem import guarded_write
 from app.refactoring.models import RefactoringRuleType
 from app.refactoring.transformer import ASTCodeTransformer
 from app.selfrepair.models import (
@@ -138,8 +139,34 @@ class SelfRepairEngine:
             if target_path.is_file():
                 original_code = target_path.read_text(encoding="utf-8")
 
-            # Apply candidate fix
-            target_path.write_text(candidate_code, encoding="utf-8")
+            # Apply candidate fix through the REL-028 write boundary
+            # (TASK-P20-12, slice 4). A candidate the guard refuses is
+            # never planted: it is recorded as a failed attempt and the
+            # loop moves on to the next round. The refusal must not raise
+            # out of the loop -- the file on disk is untouched, so there
+            # is nothing to revert. This is the REL-028 run-5 shape: a
+            # repair that "fixes" a test by rewriting a module into a
+            # top-level raise, or by faking a module in sys.modules,
+            # must be refused here instead of verified into the tree.
+            try:
+                guarded_write(target_path, candidate_code)
+            except ValueError as exc:
+                duration_ms = (time.perf_counter() - start_time) * 1000.0
+                refusal = f"Guard refused candidate for {target_file}: {exc}"
+                logger.warning("Round %d: %s", round_idx, refusal)
+                attempts.append(
+                    RepairAttempt(
+                        attempt_number=round_idx,
+                        strategy=strategy,
+                        target_file=str(target_file),
+                        patch_applied="Candidate refused by the REL-028 write guard (not written)",
+                        verification_passed=False,
+                        output_message=refusal,
+                        duration_ms=duration_ms,
+                    )
+                )
+                current_error = refusal
+                continue
 
             # Verify fix
             verification_passed, verify_output = await self._verify(
@@ -174,8 +201,22 @@ class SelfRepairEngine:
                     attempts=attempts,
                 )
             else:
-                # Revert change if it made things worse or did not fix the problem
-                target_path.write_text(original_code, encoding="utf-8")
+                # Revert change if it made things worse or did not fix the problem.
+                # The revert restores the exact pre-attempt bytes, so it
+                # goes through the guard first -- and when the guard
+                # refuses those bytes (the original itself does not parse,
+                # or trips the top-level-raise / impersonation rules) the
+                # raw restore still runs: leaving the failed candidate in
+                # place would be strictly worse than the pre-attempt file.
+                try:
+                    guarded_write(target_path, original_code)
+                except ValueError:
+                    logger.warning(
+                        "Round %d: guard refused revert of %s; restoring exact pre-attempt bytes",
+                        round_idx,
+                        target_file,
+                    )
+                    target_path.write_text(original_code, encoding="utf-8")
                 current_error = verify_output
 
         return RepairResult(
