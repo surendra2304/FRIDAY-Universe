@@ -42,6 +42,21 @@ and a watch attestation that the final render was watched whole. A
 missing assessment or attestation never discards the render — the publish
 job waits in ``pending_approval`` for the owner, which the publish worker
 never uploads. A meaning REJECT skips the candidate outright.
+
+TASK-P22-334 Steps 1-2 (owner directive 2026-12-03 03:19 IST — subtitle
+shorts is THE lane): :func:`subtitle_style_gate` checks the planned
+subtitle style + cue list against the reference spec measured from the
+PEYT20 Solo Leveling clip (one line, ALL CAPS, bold heavy condensed
+slightly italic, ~52-57% frame height, cap height ~3-4%, white + thick
+black outline + soft glow, NO box, KARAOKE spoken word bright cyan,
+captions vanish in silent beats). The meaning check is VYR-115's
+:func:`meaning_gate` — it already runs in :func:`produce_viral_short`
+before anything is persisted, so Step 2 wires the subtitle-style verdict
+into the same guard sequence and records all three verdicts in the render
+audit trail instead of adding a second meaning gate. A subtitle-style
+REJECT blocks the publish (pending_approval, render kept); a meaning
+REJECT still skips the candidate outright. NO voiceover/commentary ever
+on the subtitle-shorts lane.
 """
 from __future__ import annotations
 
@@ -2181,6 +2196,285 @@ def watch_gate(
     }
 
 
+# --------------------------------------------------------------------------- #
+# TASK-P22-334 Steps 1-2: subtitle-style check + meaning check (subtitle-
+# shorts lane).
+#
+# Owner directive 2026-12-03 03:19 IST (WATCH522 §5): VyralX subtitle-
+# shorts is THE lane — already-edited clips with their own voice/audio
+# and NO burned-in subtitles; VyralX adds ONLY subtitles per the
+# reference spec measured 03:33 IST from the PEYT20 Solo Leveling clip
+# (2.24M views): one line, ALL CAPS, bold heavy condensed slightly
+# italic, ~52-57% frame height, cap height ~3-4%, white + thick black
+# outline + soft glow, NO box; KARAOKE (spoken word bright cyan);
+# captions vanish in silent/action beats. NO voiceover/commentary ever.
+#
+# The style check is a pure function over the planned subtitle style +
+# cue list (same pattern as meaning_gate / watch_gate): testable offline
+# with no network, TTS, or ffmpeg. The meaning check is VYR-115's
+# meaning_gate (merged PR #3239) — it already runs in
+# produce_viral_short before anything is persisted, so Step 2 wires the
+# subtitle-style verdict into the same guard sequence and records all
+# three verdicts in the render audit trail instead of adding a second
+# meaning gate. A subtitle-style REJECT blocks the publish (the render
+# is kept for the owner to fix the plan); a meaning REJECT still skips
+# the candidate outright.
+# --------------------------------------------------------------------------- #
+_SUBTITLE_STYLE_CAP_HEIGHT_RATIO = 0.7
+_SUBTITLE_STYLE_BAND_LOW = 0.52
+_SUBTITLE_STYLE_BAND_HIGH = 0.57
+_SUBTITLE_STYLE_CAP_LOW = 0.03
+_SUBTITLE_STYLE_CAP_HIGH = 0.04
+_SUBTITLE_STYLE_MIN_OUTLINE = 10.0
+_SUBTITLE_STYLE_MIN_SHADOW = 1.0
+_SUBTITLE_STYLE_SCALE_X_LOW = 70
+_SUBTITLE_STYLE_SCALE_X_HIGH = 100
+_SUBTITLE_STYLE_KARAOKE_CYAN = "#00FFFF"
+_SUBTITLE_STYLE_WHITE = "#FFFFFF"
+_SUBTITLE_STYLE_BLACK = "#000000"
+
+_SUBTITLE_SHORTS_STYLE: dict[str, Any] = {
+    # The reference style (WATCH522 §5). Fontsize 100 at PlayResY 1920:
+    # cap height 0.7 * 100 / 1920 = 3.6% of frame height. MarginV 824 at
+    # alignment 2 (bottom-centre): band centre
+    # (1920 - 824 - 100 / 2) / 1920 = 54.5% of frame height.
+    "font": "Anton",
+    "fontsize": 100,
+    "bold": True,
+    "italic": True,
+    "scale_x": 90,
+    "primary_colour": "#FFFFFF",
+    "outline_colour": "#000000",
+    "border_style": 1,
+    "outline": 12.0,
+    "shadow": 2.0,
+    "alignment": 2,
+    "margin_v": 824,
+    "karaoke_colour": "#00FFFF",
+}
+
+
+def subtitle_shorts_style() -> dict[str, Any]:
+    """A copy of the reference subtitle style for the subtitle-shorts lane."""
+    return dict(_SUBTITLE_SHORTS_STYLE)
+
+
+def _subtitle_style_colour(value: Any) -> str:
+    """Normalise a colour to #RRGGBB uppercase for comparison."""
+    text = str(value or "").strip().upper()
+    if text.startswith("#"):
+        text = text[1:]
+    if len(text) == 6 and all(ch in "0123456789ABCDEF" for ch in text):
+        return "#" + text
+    return ""
+
+
+def _strip_ass_tags(text: str) -> str:
+    """Remove ASS override blocks ({...}) from caption text."""
+    return re.sub(r"\{[^}]*\}", "", str(text or ""))
+
+
+def subtitle_style_gate(
+    style: dict[str, Any] | None,
+    cues: list[dict[str, Any]] | None,
+    *,
+    play_res_y: int = 1920,
+    silence_spans: list[tuple[float, float]] | None = None,
+) -> tuple[str, str, dict[str, Any]]:
+    """Judge a planned subtitle style + cue list against the reference spec.
+
+    The style is the planned ASS style, in the shape::
+
+        {
+            "font": "Anton",
+            "fontsize": 100, "bold": True, "italic": True, "scale_x": 90,
+            "primary_colour": "#FFFFFF", "outline_colour": "#000000",
+            "border_style": 1, "outline": 12.0, "shadow": 2.0,
+            "alignment": 2, "margin_v": 824,
+            "karaoke_colour": "#00FFFF",
+        }
+
+    The cues are the planned caption rows, each ``{"start", "end",
+    "text", "words": [{"text", "start", "end"}]}`` — the word timings
+    are the karaoke mechanism (the spoken word renders bright cyan).
+    ``silence_spans`` is an optional list of (start, end) silent beats;
+    when supplied, any cue overlapping one is rejected (captions vanish
+    in silent beats); when absent, that check is skipped and noted.
+
+    Verdicts follow meaning_gate / watch_gate: "PASS" (plan conforms),
+    "REJECT" (plan violates the spec — the publish is blocked, the
+    render is kept), "PENDING" (no style or no cues supplied yet).
+    """
+    if style is None:
+        return "PENDING", "subtitle_style_unassessed", {}
+    if not isinstance(style, dict):
+        return "REJECT", "subtitle_style_malformed", {}
+    if style.get("bold") is not True:
+        return "REJECT", "subtitle_style_not_bold", {}
+    if style.get("italic") is not True:
+        return "REJECT", "subtitle_style_not_italic", {}
+    scale_x = style.get("scale_x")
+    if (
+        isinstance(scale_x, bool)
+        or not isinstance(scale_x, (int, float))
+        or not (
+            _SUBTITLE_STYLE_SCALE_X_LOW
+            <= float(scale_x)
+            <= _SUBTITLE_STYLE_SCALE_X_HIGH
+        )
+    ):
+        return "REJECT", "subtitle_style_not_condensed", {"scale_x": scale_x}
+    fontsize = style.get("fontsize")
+    if (
+        isinstance(fontsize, bool)
+        or not isinstance(fontsize, (int, float))
+        or float(fontsize) <= 0
+        or float(play_res_y) <= 0
+    ):
+        return "REJECT", "subtitle_style_bad_size", {"fontsize": fontsize}
+    cap_fraction = (
+        _SUBTITLE_STYLE_CAP_HEIGHT_RATIO * float(fontsize) / float(play_res_y)
+    )
+    if not (_SUBTITLE_STYLE_CAP_LOW <= cap_fraction <= _SUBTITLE_STYLE_CAP_HIGH):
+        return "REJECT", "subtitle_style_cap_height", {
+            "cap_height_fraction": round(cap_fraction, 4),
+        }
+    if (
+        _subtitle_style_colour(style.get("primary_colour"))
+        != _SUBTITLE_STYLE_WHITE
+    ):
+        return "REJECT", "subtitle_style_not_white", {
+            "primary_colour": style.get("primary_colour"),
+        }
+    if (
+        _subtitle_style_colour(style.get("outline_colour"))
+        != _SUBTITLE_STYLE_BLACK
+    ):
+        return "REJECT", "subtitle_style_outline_not_black", {
+            "outline_colour": style.get("outline_colour"),
+        }
+    outline = style.get("outline")
+    if (
+        isinstance(outline, bool)
+        or not isinstance(outline, (int, float))
+        or float(outline) < _SUBTITLE_STYLE_MIN_OUTLINE
+    ):
+        return "REJECT", "subtitle_style_outline_thin", {"outline": outline}
+    shadow = style.get("shadow")
+    if (
+        isinstance(shadow, bool)
+        or not isinstance(shadow, (int, float))
+        or float(shadow) < _SUBTITLE_STYLE_MIN_SHADOW
+    ):
+        return "REJECT", "subtitle_style_no_glow", {"shadow": shadow}
+    if style.get("border_style") != 1:
+        return "REJECT", "subtitle_style_border_style", {
+            "border_style": style.get("border_style"),
+        }
+    alignment = style.get("alignment")
+    margin_v = style.get("margin_v")
+    if (
+        alignment not in (2, 8)
+        or isinstance(margin_v, bool)
+        or not isinstance(margin_v, (int, float))
+    ):
+        return "REJECT", "subtitle_style_band", {
+            "alignment": alignment,
+            "margin_v": margin_v,
+        }
+    if alignment == 2:
+        band_centre = float(play_res_y) - float(margin_v) - float(fontsize) / 2.0
+    else:
+        band_centre = float(margin_v) + float(fontsize) / 2.0
+    band_fraction = band_centre / float(play_res_y)
+    if not (_SUBTITLE_STYLE_BAND_LOW <= band_fraction <= _SUBTITLE_STYLE_BAND_HIGH):
+        return "REJECT", "subtitle_style_band", {
+            "band_fraction": round(band_fraction, 4),
+        }
+    if (
+        _subtitle_style_colour(style.get("karaoke_colour"))
+        != _SUBTITLE_STYLE_KARAOKE_CYAN
+    ):
+        return "REJECT", "subtitle_style_karaoke_colour", {
+            "karaoke_colour": style.get("karaoke_colour"),
+        }
+    if cues is None:
+        return "PENDING", "subtitle_style_cues_missing", {
+            "cap_height_fraction": round(cap_fraction, 4),
+            "band_fraction": round(band_fraction, 4),
+        }
+    if not isinstance(cues, list) or not cues:
+        return "REJECT", "subtitle_style_no_cues", {}
+    spans: list[tuple[float, float]] = []
+    silence_check = "skipped — no silence map"
+    if silence_spans is not None:
+        spans = [
+            (float(a), float(b))
+            for a, b in silence_spans
+            if float(b) > float(a)
+        ]
+        silence_check = f"checked {len(spans)} silent spans"
+    previous_end: float | None = None
+    for cue in cues:
+        if not isinstance(cue, dict):
+            return "REJECT", "subtitle_style_malformed_cue", {}
+        text = _strip_ass_tags(str(cue.get("text") or ""))
+        if not text.strip():
+            return "REJECT", "subtitle_style_empty_cue", {}
+        if "\\N" in text or "\n" in text or "\r" in text:
+            return "REJECT", "subtitle_style_multi_line", {"text": text[:80]}
+        plain = " ".join(text.split())
+        if plain != plain.upper():
+            return "REJECT", "subtitle_style_not_caps", {"text": plain[:80]}
+        words = cue.get("words")
+        if not isinstance(words, list) or not words:
+            return "REJECT", "subtitle_style_no_karaoke_words", {"text": plain[:80]}
+        start = cue.get("start")
+        end = cue.get("end")
+        if (
+            isinstance(start, bool)
+            or isinstance(end, bool)
+            or not isinstance(start, (int, float))
+            or not isinstance(end, (int, float))
+            or float(end) <= float(start)
+        ):
+            return "REJECT", "subtitle_style_bad_cue_timing", {"text": plain[:80]}
+        word_cursor = float(start)
+        for word in words:
+            if not isinstance(word, dict):
+                return "REJECT", "subtitle_style_malformed_cue", {}
+            w_start, w_end = word.get("start"), word.get("end")
+            if (
+                isinstance(w_start, bool)
+                or isinstance(w_end, bool)
+                or not isinstance(w_start, (int, float))
+                or not isinstance(w_end, (int, float))
+                or float(w_start) < float(start)
+                or float(w_end) > float(end)
+                or float(w_end) <= float(w_start)
+                or float(w_start) < word_cursor
+            ):
+                return "REJECT", "subtitle_style_bad_karaoke_timing", {
+                    "text": plain[:80],
+                }
+            word_cursor = float(w_end)
+        if previous_end is not None and float(start) < previous_end:
+            return "REJECT", "subtitle_style_phrase_overlap", {"text": plain[:80]}
+        previous_end = float(end)
+        for span_start, span_end in spans:
+            if float(start) < span_end and float(end) > span_start:
+                return "REJECT", "subtitle_style_cue_in_silence", {
+                    "text": plain[:80],
+                    "silent_span": [span_start, span_end],
+                }
+    return "PASS", "subtitle_style_pass", {
+        "cap_height_fraction": round(cap_fraction, 4),
+        "band_fraction": round(band_fraction, 4),
+        "cue_count": len(cues),
+        "silence_check": silence_check,
+    }
+
+
 def produce_viral_short(
     candidate: Any,
     db: Session,
@@ -2189,6 +2483,7 @@ def produce_viral_short(
     hold_for_review: bool = False,
     meaning_assessment: dict[str, Any] | None = None,
     watch_attestation: dict[str, Any] | None = None,
+    subtitle_style: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Audition -> download -> edit -> register -> queue publish for one candidate.
 
@@ -2205,6 +2500,14 @@ def produce_viral_short(
     ``pending_approval`` (never queued) until the owner reviews it. Both
     gates are no-ops when the quality gates are off, exactly like the
     other gates in this function.
+
+    ``subtitle_style`` (TASK-P22-334 Steps 1-2): the planned subtitle
+    style for a subtitle-shorts run (see :func:`subtitle_shorts_style`
+    for the reference style). When supplied, the subtitle-style gate
+    runs on the planned style + the render's cues right after the
+    caption gate: a REJECT blocks the publish (pending_approval, render
+    kept) while a meaning REJECT still skips outright. The commentary
+    lane passes nothing and the gate is a no-op.
     """
     settings = get_settings()
     category = str(candidate.category or "VIRAL").upper()
@@ -2518,18 +2821,25 @@ def produce_viral_short(
                 "render": str(render_path),
             }
 
-    # TASK-VYR-115: meaning gate + end-to-end watch gate (owner order
-    # 2026-12-03 — publishing stays PAUSED until the gates exist). Both
-    # run on the finished render, before anything is persisted: a meaning
-    # REJECT skips the candidate outright; a missing assessment or a
-    # missing/failed watch does not discard the render — it blocks the
-    # publish job (pending_approval) until the owner reviews it.
+    # TASK-P22-334 Steps 1-2: subtitle-style check + meaning check
+    # (owner directive 2026-12-03 — subtitle-shorts lane). The
+    # subtitle-style gate runs on the planned style + cues right after
+    # the caption gate, before the meaning/watch gates: a REJECT blocks
+    # the publish (the render is kept, the plan is fixed) while a
+    # meaning REJECT still skips the candidate outright below. The
+    # meaning check is VYR-115's meaning_gate — no second gate.
+    subtitle_verdict = "subtitle_style_not_run"
+    subtitle_reason = ""
     meaning_verdict = "meaning_gate_not_run"
     meaning_reason = ""
     watch_verdict = "watch_gate_not_run"
     watch_reason = ""
     publish_blocked_reason: str | None = None
     if gates_on:
+        if subtitle_style is not None:
+            subtitle_verdict, subtitle_reason, _subtitle_details = subtitle_style_gate(
+                subtitle_style, cues, play_res_y=int(probe.height or 1920)
+            )
         meaning_verdict, meaning_reason, _meaning_details = meaning_gate(
             meaning_assessment, record, duration=duration
         )
@@ -2544,6 +2854,8 @@ def produce_viral_short(
                 "video_id": candidate.video_id,
                 "meaning_gate": meaning_verdict,
                 "meaning_reason": meaning_reason,
+                "subtitle_style": subtitle_verdict,
+                "subtitle_style_reason": subtitle_reason,
                 "render": str(render_path),
             }
         watch_verdict, watch_reason, _watch_details = watch_gate(
@@ -2551,6 +2863,8 @@ def produce_viral_short(
         )
         if meaning_verdict == "PENDING":
             publish_blocked_reason = meaning_reason
+        elif subtitle_verdict == "REJECT":
+            publish_blocked_reason = subtitle_reason
         elif watch_verdict != "PASS":
             publish_blocked_reason = watch_reason
 
@@ -2687,6 +3001,9 @@ def produce_viral_short(
             # row, so a held job explains itself without a hub post.
             "meaning_gate": meaning_verdict,
             "watch_gate": watch_verdict,
+            # TASK-P22-334 Steps 1-2: the subtitle-style verdict rides
+            # alongside, so a held subtitle-shorts job explains itself.
+            "subtitle_style": subtitle_verdict,
             "publish_blocked_reason": publish_blocked_reason,
         }),
         completed_at=utcnow(),
@@ -2750,6 +3067,9 @@ def produce_viral_short(
         "meaning_reason": meaning_reason,
         "watch_gate": watch_verdict,
         "watch_reason": watch_reason,
+        # TASK-P22-334 Steps 1-2: the subtitle-style outcome.
+        "subtitle_style": subtitle_verdict,
+        "subtitle_style_reason": subtitle_reason,
         "publish_blocked_reason": publish_blocked_reason,
         "publish_job_status": publish_job_status,
     }
