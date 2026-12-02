@@ -14,6 +14,10 @@ The loop's contract, pinned here:
     margin AND no generated-test regression) — never by a prettier
     story, and never when it produced no scored project (a faster
     failure is still a failure — TASK-P22-250, slice 6);
+  * challenger selection never re-tests a shape already DISCARDed
+    against the current champion manifest under the current failure
+    cluster — a PROMOTE or a changed failure mix re-opens it
+    (TASK-P22-287, slice 9);
   * every ran cycle lands in the experiment ledger with its scores,
     and its lesson is delivered as a procedural-type memory: PROMOTE
     lessons to Forge's private section only, DISCARD (failed
@@ -43,6 +47,7 @@ from app.improvement.idle_loop import (
     challenger_mutations,
     champion_manifest,
     cluster_of,
+    discarded_mutations,
     form_hypothesis,
 )
 from app.memory.models import TaskEntity, TaskState
@@ -682,3 +687,169 @@ def test_real_battery_scores_the_cli_golden_shape():
     assert score.compile_fraction == 1.0
     assert score.test_fraction > 0.9
     assert score.composite > 80.0
+
+# ---------------------------------------------------------------------------
+# Slice 9 — never re-test a DISCARDed shape (TASK-P22-287)
+# ---------------------------------------------------------------------------
+
+
+def _discard_row(mutation: str, champ_manifest: list[str], cluster: str | None,
+                 spec_id: str = "cli_todo", verdict: str = "DISCARD") -> dict:
+    return {
+        "ts": "2026-11-28T00:00:00+00:00",
+        "status": "ran",
+        "experiment_id": f"exp_20261128000000_{spec_id}",
+        "spec_id": spec_id,
+        "hypothesis": {"cluster": cluster, "statement": "prior cycle"},
+        "champion": {"manifest": list(champ_manifest), "mutation": "forge_default"},
+        "challenger": {"manifest": [], "mutation": mutation},
+        "verdict": verdict,
+    }
+
+
+def _verification_tasks() -> list[TaskEntity]:
+    """Single-cluster verification mix: cli_todo, no rotation away."""
+    return [
+        make_task(TaskState.FAILED, "Verification failed: assert x"),
+        make_task(TaskState.FAILED, "verification battery: check failed"),
+        make_task(TaskState.COMPLETED),
+    ]
+
+
+def _seed_ledger(tmp_path: Path, rows: list[dict]) -> Path:
+    idle_dir = tmp_path / "idle"
+    idle_dir.mkdir(parents=True, exist_ok=True)
+    (idle_dir / "experiments.jsonl").write_text(
+        "".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8"
+    )
+    return idle_dir
+
+
+def test_discarded_mutations_matches_champion_and_cluster():
+    """TASK-P22-287: only DISCARDs against the same spec, champion
+    manifest and cluster count; PROMOTEs, other specs, other
+    champions and other clusters re-open the shape."""
+    champ = ["main.py", "README.md"]
+    ledger = [
+        _discard_row("drop_readme", champ, "verification_failures"),
+        _discard_row("py_only", champ, "runtime_failures"),
+        _discard_row("library_shape", ["other.py"], "verification_failures"),
+        _discard_row("drop_readme", champ, "verification_failures",
+                     spec_id="api_items"),
+        _discard_row("py_only", champ, "verification_failures",
+                     verdict="PROMOTE"),
+        {"status": "skipped", "spec_id": "cli_todo"},
+    ]
+    assert discarded_mutations(
+        ledger, "cli_todo", champ, "verification_failures"
+    ) == {"drop_readme"}
+    assert discarded_mutations(
+        ledger, "cli_todo", champ, "runtime_failures"
+    ) == {"py_only"}
+    assert discarded_mutations(
+        ledger, "cli_todo", ["new_champion.py"], "verification_failures"
+    ) == set()
+    assert discarded_mutations([], "cli_todo", champ, None) == set()
+
+
+async def test_cycle_never_re_picks_a_discarded_shape(tmp_path):
+    """TASK-P22-287: with one shape DISCARDed against the current
+    champion+cluster, the cycle runs a different shape — plain
+    rotation (prior_count=1) would re-pick the discarded one."""
+    spec = SPECS_BY_ID["cli_todo"]
+    champ = champion_manifest(spec)
+    names = [n for n, _ in challenger_mutations(spec, champ)]
+    assert len(names) >= 2
+    discarded_name = names[1 % len(names)]  # the pre-fix rotation pick
+    _seed_ledger(
+        tmp_path,
+        [_discard_row(discarded_name, champ, "verification_failures")],
+    )
+    battery = FakeBattery((0.5, 1.0, 1.0), (1.0, 1.0, 1.0))
+    loop = make_loop(tmp_path, _verification_tasks(), battery, FakeWriter())
+    report = await loop.run_one_cycle()
+    assert report.status == "ran"
+    assert report.spec_id == "cli_todo"
+    assert battery.calls[0] == "forge_default"
+    assert battery.calls[1] != discarded_name
+    remaining = [n for n in names if n != discarded_name]
+    assert battery.calls[1] == remaining[1 % len(remaining)]
+
+
+async def test_cycle_skips_when_all_shapes_discarded(tmp_path):
+    """TASK-P22-287: every catalogue shape DISCARDed against the
+    current champion+cluster — the cycle skips with
+    all_challenger_shapes_discarded and runs no arms, instead of
+    burning a daily-cap slot re-proving banked lessons."""
+    spec = SPECS_BY_ID["cli_todo"]
+    champ = champion_manifest(spec)
+    names = [n for n, _ in challenger_mutations(spec, champ)]
+    assert names
+    idle_dir = _seed_ledger(
+        tmp_path,
+        [_discard_row(n, champ, "verification_failures") for n in names],
+    )
+    battery = FakeBattery((0.5, 1.0, 1.0), (1.0, 1.0, 1.0))
+    loop = make_loop(tmp_path, _verification_tasks(), battery, FakeWriter())
+    report = await loop.run_one_cycle()
+    assert report.status == "skipped"
+    assert report.reason == "all_challenger_shapes_discarded"
+    assert battery.calls == []
+    ledger = read_jsonl(idle_dir / "experiments.jsonl")
+    assert ledger[-1]["status"] == "skipped"
+    assert ledger[-1]["reason"] == "all_challenger_shapes_discarded"
+    assert ledger[-1]["discarded_mutations"] == sorted(names)
+
+
+async def test_discarded_shape_reopens_when_cluster_changes(tmp_path):
+    """TASK-P22-287: DISCARDs recorded under runtime_failures do not
+    block shapes under verification_failures — the lesson's "until
+    the underlying failure mix changes" is honoured."""
+    spec = SPECS_BY_ID["cli_todo"]
+    champ = champion_manifest(spec)
+    names = [n for n, _ in challenger_mutations(spec, champ)]
+    assert names
+    _seed_ledger(
+        tmp_path,
+        [_discard_row(n, champ, "runtime_failures") for n in names],
+    )
+    battery = FakeBattery((0.5, 1.0, 1.0), (1.0, 1.0, 1.0))
+    loop = make_loop(tmp_path, _verification_tasks(), battery, FakeWriter())
+    report = await loop.run_one_cycle()
+    assert report.status == "ran"
+    assert battery.calls[1] in names
+
+
+async def test_discarded_shape_reopens_after_promotion(tmp_path):
+    """TASK-P22-287: DISCARDs against the old champion manifest do
+    not block shapes once a PROMOTE installs a new champion."""
+    spec = SPECS_BY_ID["cli_todo"]
+    champ = champion_manifest(spec)
+    names = [n for n, _ in challenger_mutations(spec, champ)]
+    assert names
+    idle_dir = _seed_ledger(
+        tmp_path,
+        [_discard_row(n, champ, "verification_failures") for n in names],
+    )
+    promoted = list(champ) + ["EXTRA.md"]
+    assert challenger_mutations(spec, promoted)
+    (idle_dir / "champions.json").write_text(
+        json.dumps(
+            {
+                "cli_todo": {
+                    "manifest": promoted,
+                    "mutation": names[0],
+                    "composite": 100.0,
+                    "experiment_id": "exp_20261129000000_cli_todo",
+                    "updated_at": "2026-11-29T00:00:00+00:00",
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    battery = FakeBattery((0.5, 1.0, 1.0), (1.0, 1.0, 1.0))
+    loop = make_loop(tmp_path, _verification_tasks(), battery, FakeWriter())
+    report = await loop.run_one_cycle()
+    assert report.status == "ran"
+    assert battery.calls[0] == names[0]
+
