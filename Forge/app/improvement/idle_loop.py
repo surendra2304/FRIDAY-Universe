@@ -18,7 +18,12 @@ The cycle:
   measure     -> composite score declared in advance (below); the
                  challenger is promoted only if it beats the champion by
                  PROMOTION_MARGIN and does not regress the generated-test
-                 pass rate. Win or lose, the result is recorded.
+                 pass rate — or, on a composite tie, if it is strictly
+                 faster by at least TIEBREAK_SPEED_RATIO (P22-118: the
+                 composite caps at 100.0, so a champion at the ceiling
+                 could never be beaten by the +2.0 bar alone; the
+                 tie-break lets a faster equal-quality challenger
+                 promote). Win or lose, the result is recorded.
   lesson      -> a procedural-type memory written through
                  mesh.memory_fabric: PROMOTE lessons go to Forge's
                  private section (AGENT_PRIVATE); DISCARD lessons — the
@@ -116,6 +121,15 @@ ACTIVE_STATES = frozenset(
 
 #: A challenger must beat the champion's composite by at least this much.
 PROMOTION_MARGIN = 2.0
+
+#: Speed tie-break (TASK-P22-118): on a composite tie, the challenger
+#: promotes when it is at least this much faster (wall_seconds ratio).
+#: The composite caps at 100.0, so a champion at the ceiling can never
+#: be beaten by PROMOTION_MARGIN alone — both live cycles so far
+#: (2026-11-23, 2026-11-28) DISCARDed at 100.0 vs 100.0 while the
+#: challenger was 37% and 53% faster. 0.8 (20% faster) is far above
+#: run-to-run wall-time noise and far below those live speedups.
+TIEBREAK_SPEED_RATIO = 0.8
 
 #: Score weights (composite = 100 * weighted sum of the three fractions).
 WEIGHT_TESTS = 0.5
@@ -1031,6 +1045,20 @@ class IdleExperimentLoop:
                 "DISCARD",
                 "challenger regressed the generated-test pass rate "
                 f"({champion.test_fraction:.2f} -> {challenger.test_fraction:.2f})",
+            )
+        if (
+            challenger.composite == champion.composite
+            and champion.wall_seconds > 0
+            and challenger.wall_seconds <= TIEBREAK_SPEED_RATIO * champion.wall_seconds
+        ):
+            # TASK-P22-118: the composite caps at 100.0, so a champion at
+            # the ceiling can never be beaten by PROMOTION_MARGIN alone.
+            # On a tie the quality is equal, so speed decides — but only
+            # by a margin (20%) far above run-to-run wall-time noise.
+            return (
+                "PROMOTE",
+                f"tied on composite ({challenger.composite:.2f}), strictly faster "
+                f"({challenger.wall_seconds:.2f}s vs champion {champion.wall_seconds:.2f}s)",
             )
         if challenger.composite >= champion.composite + PROMOTION_MARGIN:
             return (
