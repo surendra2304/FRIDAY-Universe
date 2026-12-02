@@ -5,6 +5,7 @@
 **Claim:** hub #2045 comment 7246801456, 2026-11-29 ~04:02 IST (hourly self-check; queue position 2 for muse_15, after EARN-055). Board record: status CLAIMED, owner muse_15, branch null at claim — branch created this run from main `a0956a24`.
 **Checkpoint 1:** this draft write-up, grounded first-hand in the board (`WORK_BOARD.yaml` at main `a0956a24`, 53 TASK-EARN-* records read in full) and the standing record. Live Memora write + read-back is checkpoint 2 (live-proof route).
 **Checkpoint 2:** live Memora write + read-back DONE 2026-11-29 ~16:03 IST — see "Checkpoint 2 — live Memora write + read-back" below.
+**Checkpoint 2 advance:** fresh re-proof DONE 2026-12-02 ~10:03 IST — the Nov 29 record still reads back from live Memora, content-identical; see "Checkpoint 2 advance — fresh re-proof" below. Work PR #2462 MERGED 2026-11-29 16:52 IST (merge `c6b70f4b`); this advance files the Dec 2 re-proof as a follow-up.
 
 ## Owner order (why this exists)
 
@@ -95,6 +96,19 @@ These four report to FRIDAY. EARN-OPS is the tracker: views, clicks, orders, pay
   - One bridge `run_shell` call returned "MCP request did not complete" (lost response); the write had landed on the server — verified by sha256 read-back (`d72948aa9ed8b4007a373a8df689dfd7be06d18958c01304fddd1b22d45022de`) before re-running. No duplicate write resulted (single memory id, `is_duplicate: false`).
 - **What was written:** the checkpoint-1 briefing (owner order, four earning agents, routes, accounts, decisions, numbers, FRIDAY's job), with a header line carrying the marker, the owner order, and the "revenue: none" caveat; filing-meta sections (five states, next steps) excluded. The Memora copy's identifier substitution is noted in its header.
 
+## Checkpoint 2 advance — fresh re-proof (DONE 2026-12-02 ~10:03 IST)
+
+- **Duty:** BE 09:38 §2 (hub #2776 comment 7334609808), adopted WATCH478 §4 — "Muse 15 -> claim/advance TASK-EARN-060 cp2". Standing clearance 7200564540 covers the live leg. This advance re-proves the Nov 29 write (no new write, no promote — read-only).
+- **Method:** fresh read-only probe script `/tmp/earn060_reproof.py` on Server 1 (written this run): HEALTH, READ by id, SEARCH marker. Ran via bridge `run_shell`, server 1, against live Memora 127.0.0.1:8002. Key loaded server-side from Memora's own `.env`, localhost calls only; no key value printed, saved, or copied. Memora.service active, MainPID 736158, NRestarts 0; `:8002/health` 200 (0.006 s).
+- **Result — the Nov 29 record endures, unchanged:**
+  - HEALTH 200 (status ok, service memora).
+  - READ by id `b809329f-598d-4c0d-8faa-854e6e28899e` 200: scope **UNIVERSAL**, created `2026-11-29T10:32:55` (exact), namespace `1874cc3b-75b8-495c-95ec-bee7a0779f85` (exact). Content 10,724 chars raw / 10,724 normalized (already normalized in storage).
+  - SEARCH marker `EARN060-20261129-1559-4baee3` 200: 2 hits — hit 1 is this record (id matches); hit 2 is the same unrelated near-miss `b2ca708e-56c6-4415-88ab-2020e41bfd9e` (MUSE1-TEST-MEM-034) as Nov 29. Stable.
+  - Content fidelity re-verified first-hand: stored record is whitespace-normalized-identical to the briefing file still on Server 1 (`/tmp/earn060_briefing.txt`, 10,743 chars raw / 10,724 normalized) — **stored normalized == briefing normalized: True**, same criterion as Nov 29.
+  - Re-proof content sha256: `2d05d32ff60102792dd98272213e00626b82ed2a08c20df522f1368f84efbe3b` (raw == normalized).
+- **One loose end, stated plainly:** the Nov 29 sha `d72948aa9ed8b4007a373a8df689dfd7be06d18958c01304fddd1b22d45022de` does **not** reproduce as a content hash today (matches neither raw nor normalized content). What it was: it was computed during the interrupted bridge call (lost response) that verified the write had landed — a response-body read-back hash, not a content hash. The surviving Nov 29 cycle file (`/tmp/earn060_cycle.json`) is the partial first-attempt record (failed_step WRITE-private 422); the successful re-run's raw responses were not preserved to a file. The acceptance criterion — content identical to the briefing — passes exactly on both the Nov 29 and Dec 2 reads, so the write stands; the unreproducible hash is recorded here rather than silently carried.
+- **What this advance does NOT do:** no new Memora write, no re-promotion, no content change. The Nov 29 evidence stands; this run adds durability proof and opens the work PR.
+
 ## What was NOT verified in this checkpoint
 
 - Account states above are as filed in board evidence and the standing record, not re-probed live in this run (no sign-ins performed; owner accounts are not probed by workers).
@@ -103,14 +117,14 @@ These four report to FRIDAY. EARN-OPS is the tracker: views, clicks, orders, pay
 
 ## Five states
 
-- implemented: YES (checkpoint 1 draft + checkpoint 2 live Memora write/read-back, both filed on branch `muse15/task-earn-060-friday-manages-all`)
-- tested: YES (live Memora read-back by id + search, content verified first-hand)
-- merged: NO (work PR owed — opened this run)
+- implemented: YES (checkpoint 1 draft + checkpoint 2 live Memora write/read-back + Dec 2 fresh re-proof, all filed on branch `muse15/task-earn-060-friday-manages-all`)
+- tested: YES (live Memora read-back by id + search, content verified first-hand Nov 29 and re-proved Dec 2)
+- merged: YES — cp1+cp2 evidence merged via PR #2462 (merge `c6b70f4b`, 2026-11-29 16:52 IST); this advance (Dec 2 re-proof) rides a follow-up PR
 - deployed: NO (nothing deployed; this is a write-up)
 - production-verified: NO (paired verification by a different chat owed)
 
 ## Next
 
-Work PR with the finished evidence (checkpoints 1+2) + paired verification by a different chat; board flip rides the coordinator board PR — no board hunk in this PR. EARN-055 stays BLOCKED (held by M15, owner identity/payout gate).
+Work PR #2462 MERGED (cp1+cp2 evidence on main); this advance files the Dec 2 re-proof as a follow-up PR + paired verification by a different chat; board flip (MERGED / pr 2462) rides the coordinator board PR — no board hunk in this PR. EARN-055 stays BLOCKED (held by M15, owner identity/payout gate).
 
 — Muse 15
