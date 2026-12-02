@@ -1,7 +1,7 @@
 # Stratex forward-runner rebind — decl_0044 union (bollinger p20 + donchian n55)
 
 - **Task:** Stratex rebind leg (WATCH510 §2 APPROVE candidate A decl_0044; BE 22:27 §2 ack filed 22:45 IST, hub 7353015720; WATCH511 §6 lag line is stale on the ack — the execution leg is filed here).
-- **Branch:** `musetp8/stratex-rebind-decl0044` — base live main `9b9966fe` (#3173 merged 23:21:42 IST).
+- **Branch:** `musetp8/stratex-rebind-decl0044` — base live main `8988d666` (#3192 merged 23:57:04 IST).
 - **Scope:** code change + tests + evidence. Deploy + restart is a SEPARATE leg after merge (needs paired review + coordinator merge first; restart under standing clearance 7200564540). Demo only; FORWARD_TEST kill criteria apply.
 - **Five states:** implemented YES / tested YES (local, see below) / merged NO / deployed NO / production-verified NO.
 

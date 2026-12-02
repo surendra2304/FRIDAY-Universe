@@ -814,6 +814,10 @@ jobs:
       # reason (this PR ships them; the REL-068 collection guard failed
       # PR #2506 while they were uncollected). Their `Stratex.app.*`
       # imports resolve via the PYTHONPATH below.
+      # TASK-STR-REBIND-DECL0044: tests/test_rebind_decl0044_union.py is
+      # collected here so the REL-068 collection guard passes — a PR test
+      # must run in PR CI (contracts guard failed PR #3194 while it was
+      # uncollected).
       - name: Run Stratex tier-1 tests
         working-directory: Stratex
         env:
@@ -852,6 +856,7 @@ jobs:
             tests/test_ig2_str09_tax_export.py \
             tests/test_ig2_str11_economic_calendar.py \
             tests/test_p10_01_health_503_wiring.py \
+            tests/test_rebind_decl0044_union.py \
             --deselect tests/test_tier1_resilience_and_contracts.py::TestStandardizedContracts::test_health_includes_service_metadata
 
       # TASK-REL-088: Forge tier-1 tests. Own venv from
