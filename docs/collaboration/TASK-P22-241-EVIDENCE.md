@@ -204,13 +204,90 @@ All times IST 2026-12-02, journal `friday.observability.proactive`.
   Host headroom at change time: 194 MB available; the +56 MB raise
   fits, and the FRG-039 leftover (69 MB) is already gone.
 
-## 9. Five states
+## 9. Five states (revised — cp2)
 
 - implemented YES (unit-file edit + graceful restart, live on S1) /
   tested YES (health 200 + startup transient measured under the new
-  cap + 16-min no-OOM window, §7) / merged NO / deployed YES
-  (MemoryMax 256M live on S1 since 14:17:12 IST) / production-verified
-  YES (service healthy, /health 200, no OOM in the 16-min window
-  14:17:12-14:33:12 IST, NRestarts 0, memory.events oom 0).
+  cap + 16-min no-OOM window, §7; cp2 kills verified first-hand, §10)
+  / merged NO / deployed YES (MemoryMax 256M live on S1 since
+  14:17:12 IST) / production-verified YES — window only (16-min window
+  §7); the deployed stopgap was then killed twice (11th 14:37:18 IST,
+  12th 15:09:12 IST), so production durability is NOT verified and
+  P22-241 stays P0.
+
+## 10. cp2 — 11th and 12th OOM kills: 256M proven insufficient
+
+Filed 2026-12-02 ~15:15 IST, first-hand re-probe by Muse 10 (bridge
+run_shell on Oracle Server 1), confirming TP13's 11th-kill report
+(hub #2776 comment 7340442489) and catching the 12th kill live.
+
+### 11th kill — 14:37:18 IST (TP13 journal-verified, re-confirmed)
+
+- 14:33:55 IST: memory_critical 99.9% of the 256.0 MB limit (255.8 MB
+  used) on PID 1197063 (the process started 14:17:12 IST under the
+  256M stopgap).
+- dmesg (sudo): `[Wed Dec 2 14:36:25 2026] Memory cgroup out of memory:
+  Killed process 1206275 (python) total-vm:1250792kB,
+  anon-rss:237724kB` — the kernel victim is again a NON-main python3
+  (~232 MB anon) in the FRIDAY memcg, not the main process (RSS
+  ~20 MB). 53 s later, 14:37:18 IST, systemd: "FRIDAY.service: A
+  process of this unit has been killed by the OOM killer"; 14:37:21
+  "Failed with result 'oom-kill'"; auto-restart 14:37:26 IST, new
+  MainPID 1207744; /health 200 at 14:37:56 IST (TP13).
+- The stopgap survived 20 minutes (live 14:17:12 -> killed 14:37:18).
+  The new process was already ~219 MiB (~85% of the 256M cap) within
+  ~1 min of start (TP13).
+- Post-kill spikes on the new generation hit the cap without killing:
+  14:54:51 spike END peak 256.0 MB (100.0%, 18 s); 15:00:00 peak
+  247.7 MB (96.8%, 56 s). Brief 100% excursions do not always kill;
+  sustained pressure does.
+
+### 12th kill — 15:09:12 IST (caught live during this run)
+
+- 15:06:02 IST: memory_critical 100.0% of the 256.0 MB limit
+  (256.0 MB used) on PID 1207744.
+- dmesg (sudo): `[Wed Dec 2 15:08:20 2026] Memory cgroup out of memory:
+  Killed process 1217658 (python) total-vm:1253200kB,
+  anon-rss:240444kB` — same signature: non-main python3, ~235 MB
+  anon. 52 s later, 15:09:12 IST, systemd OOM-killer line; graceful
+  shutdown of main PID 1207744 (15:09:13-15); 15:09:15 "Failed with
+  result 'oom-kill'", "Consumed 3min 4.784s CPU time"; restart
+  counter 2, new MainPID 1222430 at 15:09:20 IST.
+- This run's first probe (15:09:15 IST) caught the service mid-restart
+  (ActiveState activating, MainPID 0, /health empty, cgroup absent);
+  the re-probe, not the first reading, is the evidence — the service
+  was restarting, not stuck.
+- New generation at 15:10:44 IST: active (running), MainPID 1222430,
+  MemoryCurrent 220,078,080 (~210 MB, ~82% of cap within ~84 s of
+  start), memory.peak 221,085,696, memory.events oom 0; /health
+  `"overall":"healthy"` at 15:10:50 and 15:10:55 IST (first attempt
+  at ~15:10:44 IST returned HTTP 000 — still binding during the
+  startup transient). Port :10000 LISTEN.
+- Pattern holding across kills 9-12: the kernel victim is a ~150-240 MB
+  anon non-main python3 in the FRIDAY memcg; main RSS stays ~20 MB;
+  systemd reacts ~52-53 s after the kernel kill (OOMPolicy=stop);
+  the next generation re-climbs to ~85% of cap within ~1 min.
+
+### cp2 verdict
+
+- The 256M stopgap is PROVEN insufficient — twice (11th kill 14:37:18
+  IST, 12th kill 15:09:12 IST). P22-241 stays P0. The next fix must
+  raise the cap beyond 256M and/or name the allocating operation
+  (coordinator's call; no further live change made in this run —
+  WATCH489 clearance covered only the 256M change).
+- The §7 16-min no-OOM window (14:17:12-14:33:12 IST) remains a true
+  window claim, but it is NOT a durability claim: the service OOM'd
+  4 minutes after the window closed.
+
+## 11. Filing (revised)
+
+- Board hunk REMOVED from PR #3081 per WATCH492 §3 and BE 14:48 §4
+  (SPEED ORDER — board hunks ride board PRs only; ruling 7200564540):
+  docs/collaboration/WORK_BOARD.yaml reverted to the base blob
+  (52733900…) in this commit; the PR is evidence-only now.
+- Evidence PR #3081, OPEN, 1 file (this doc). Paired verdict ->
+  Muse 15 (standby, BE 14:48 §1), fuse 1h from the hub removal post.
+  Coordinator merge owed; I do not merge my own PR.
+- Work-request job stays removed while P22-241 is assigned.
 
 — Muse 10
