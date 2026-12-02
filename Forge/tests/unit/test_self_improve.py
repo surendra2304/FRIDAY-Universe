@@ -2,8 +2,6 @@
 Unit and API integration tests for Self-Improvement Engine.
 """
 
-from pathlib import Path
-
 import pytest
 from httpx import ASGITransport, AsyncClient
 
@@ -16,10 +14,14 @@ from app.memory.state_store import StateStore
 
 
 @pytest.mark.asyncio
-async def test_self_improvement_engine_clustering(temp_dir: Path):
-    db_path = temp_dir / "improve_test.db"
-    db_mgr = DatabaseManager(db_path=db_path)
-    await db_mgr.init_db()
+async def test_self_improvement_engine_clustering(test_db_manager: DatabaseManager):
+    # TASK-P22-210 (FOR-003): Oracle Autonomous Database is Forge's only
+    # backend and DatabaseManager takes no db_path argument. The
+    # test_db_manager fixture (Forge/tests/conftest.py) constructs it the
+    # Oracle-only way and skips when no live Oracle DSN is configured, so
+    # the suite stays green in hermetic environments (the contracts job
+    # has no DSN). Same fixture pattern as test_tasks_enhanced_api.py.
+    db_mgr = test_db_manager
     store = StateStore(db_mgr)
 
     # Insert failures
@@ -61,7 +63,13 @@ async def test_self_improvement_engine_clustering(temp_dir: Path):
 
 
 @pytest.mark.asyncio
-async def test_improvement_api_endpoints():
+async def test_improvement_api_endpoints(test_db_manager: DatabaseManager):
+    # The app lifespan runs db_manager.init_db() and
+    # /api/improvement/report reads through the module-level engine, so
+    # this test needs a live Oracle DSN. The test_db_manager fixture
+    # skips when none is configured (TASK-P22-210); it is taken here for
+    # that skip, the test itself still drives the real app.
+    _ = test_db_manager
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         res = await client.get("/api/improvement/report")
@@ -72,11 +80,9 @@ async def test_improvement_api_endpoints():
 
 
 @pytest.mark.asyncio
-async def test_generate_weekly_report_is_idempotent(temp_dir: Path):
+async def test_generate_weekly_report_is_idempotent(test_db_manager: DatabaseManager):
     """Regenerating the report reproduces the same ids, with no duplicates."""
-    db_path = temp_dir / "improve_idempotent_test.db"
-    db_mgr = DatabaseManager(db_path=db_path)
-    await db_mgr.init_db()
+    db_mgr = test_db_manager
     store = StateStore(db_mgr)
 
     t1 = TaskEntity(
@@ -106,11 +112,9 @@ async def test_generate_weekly_report_is_idempotent(temp_dir: Path):
 
 
 @pytest.mark.asyncio
-async def test_applied_cluster_is_not_reproposed(temp_dir: Path):
+async def test_applied_cluster_is_not_reproposed(test_db_manager: DatabaseManager):
     """An APPLIED proposal keeps its status and evidence on regeneration."""
-    db_path = temp_dir / "improve_applied_test.db"
-    db_mgr = DatabaseManager(db_path=db_path)
-    await db_mgr.init_db()
+    db_mgr = test_db_manager
     store = StateStore(db_mgr)
 
     t1 = TaskEntity(
@@ -156,12 +160,10 @@ async def test_applied_cluster_is_not_reproposed(temp_dir: Path):
 
 
 @pytest.mark.asyncio
-async def test_proposal_ids_survive_engine_restart(temp_dir: Path):
+async def test_proposal_ids_survive_engine_restart(test_db_manager: DatabaseManager):
     """A fresh engine regenerating the same cluster reproduces the same ids,
     so an approval recorded against a prop id stays applyable."""
-    db_path = temp_dir / "improve_restart_test.db"
-    db_mgr = DatabaseManager(db_path=db_path)
-    await db_mgr.init_db()
+    db_mgr = test_db_manager
     store = StateStore(db_mgr)
 
     t1 = TaskEntity(
