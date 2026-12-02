@@ -1328,6 +1328,44 @@ DONCHIAN_TURTLE_STRATEGY = {
     "OOS_EXPECTANCY_PCT": 5.614,
 }
 
+# Stratex forward-runner rebind (decl_0044, trial 4023; WATCH510 §2 APPROVE).
+# Equal-standing union of the two judged FORWARD_TEST members above.
+# FORWARD-RUNNER ONLY: this config is read by
+# strategy_bollinger_donchian_union.py (paper_forward_runner). It is NOT
+# an entry in PRODUCTION_STRATEGY_REGISTRY — the daemon never evaluates
+# the union; the members keep their own daemon lanes unchanged.
+BOLLINGER_DONCHIAN_UNION_STRATEGY = {
+    "NAME": "Bollinger p20 + Donchian n55 union @ CRYPTO30 1d (decl_0044)",
+    "VERSION": "v1.0.0 (Stratex rebind 2026-12-02)",
+    "TIMEFRAME": "1d",
+    "DECLARATION": "decl_0044_823c2f7c91",
+    "TRIAL": 4023,
+    "MEMBERS": [
+        "bollinger_trend/p20_sd2.0@crypto30/1d",
+        "donchian_turtle/n55_b26@crypto30/1d",
+    ],
+    "PANEL": "crypto30",
+    "UNION_RULE": ("LONG if either longs and neither shorts; "
+                   "SHORT if either shorts and neither longs; "
+                   "conflict -> no signal; "
+                   "both-agree -> donchian bracket (judged PF 1.6502 vs 1.1474)"),
+    # Each member keeps its own judged exit bracket (no single combo bracket
+    # exists in the judged record): bollinger BR24 SL 2.0 / TP 4.0 x ATR(14),
+    # donchian BR26 SL 2.0 / TP 6.0 x ATR(14).
+    "WARMUP_BARS": 260,     # judged warmup_for("1d"), both members
+    # decl_0044 pooled OOS evidence (RD-002 folds W1-W5, 2024-07-01..2026-07-01;
+    # 930 = 632 bollinger + 298 donchian; verdict FORWARD_TEST — second tier
+    # cleared, full bar not met on folds>=4/5 and Bonferroni):
+    "OOS_TRADES": 930,
+    "OOS_WIN_RATE": 0.351613,
+    "OOS_PROFIT_FACTOR": 1.3092,
+    "OOS_EXPECTANCY_PCT": 2.6586,
+    "OOS_FOLDS_POSITIVE": "3/5",
+    "HOLDOUT_TRADES": 317,
+    "HOLDOUT_EXPECTANCY_PCT": 2.7252,
+    "P_ONE_SIDED": 0.000393,
+}
+
 RSI_MOMENTUM_FOREX_STRATEGY = {
     "NAME": "RSI Momentum (RSI(14) crosses 55 up / 45 down) — FOREX28 / OANDA",
     "VERSION": "v1.0.0 (TASK-STR-FWD-019)",
