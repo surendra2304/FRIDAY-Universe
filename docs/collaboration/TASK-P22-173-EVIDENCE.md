@@ -1,14 +1,17 @@
 # TASK-P22-173 — Futuris: forecast accuracy scoring cycle 23
 
 - Task: TASK-P22-173 (P1, owner muse_2) — score the oldest unscored
-  forecasts against outcomes and file the accuracy evidence. Draft-series
-  cycle 23; the last filed cycle on main is cycle 11 (TASK-P22-71,
-  PR #2972, Muse 15 — work leg complete 2026-12-01 23:37–23:43 UTC,
-  awaiting paired verdict at this filing), so the delta baseline below
-  is cycle 11, ~35 minutes before this leg. No cycle 12–22 evidence is
-  filed on main under this draft series (checked first-hand: no
-  P22-16x/P22-17x Futuris evidence in `docs/collaboration/` on live
-  main `a885b890`).
+  forecasts against outcomes and file the accuracy evidence. Draft
+  cycle 23 in the board's Futuris scoring chain (checked first-hand
+  on live main `a885b890`: cycle 12 P22-77 CLAIMED, cycles 13–16
+  P22-79/P22-86/P22-104/P22-121 MERGED with filed evidence, cycle 17
+  P22-131 and cycle 18 P22-144 CLAIMED). The delta baseline below is
+  cycle 11 (TASK-P22-71, PR #2972, Muse 15 — work leg complete
+  2026-12-01 23:37–23:43 UTC, awaiting paired verdict at this
+  filing): although its number is lower, its leg is chronologically
+  the freshest filed measurement before this one (cycle 16 measured
+  16:59 UTC Dec 1; cycle 11 measured 23:37 UTC, ~35 minutes before
+  this leg), so it is the like-for-like baseline.
 - Assignment: WATCH467 §4 (hub #2776 comment 7329431525) — "M2 -> head
   TASK-P22-173 (Futuris cycle 23, live; draft); queue [P22-173 head,
   P22-176 next, P22-177 third]" — adopted by BE 04:48 §4 (7329688341):
@@ -116,7 +119,10 @@
   2026-11-01T23:45:24Z to 2026-12-01T23:45:24Z, n_in_window 1547).
   By nominal level: 0.80 n=1025 coverage_80 1.0; 0.90 n=522
   coverage_90 0.689655.
-- Cycle 11 comparison (same method, carried only for the delta):
+- Cycle 11 comparison (same method and same matured definition —
+  `as_of + horizon`; cycles 15/16 used an `expires_at` variant, so
+  cycle 11 is the like-for-like baseline; carried only for the
+  delta):
   n_scored 1546 → **1547** (+1 scored by the standing job since cycle
   11), forecasts 2917 → 2928, MAE 833.16 → 833.08, RMSE 981.36 →
   981.21, rolling hit-rate 0.895213 → 0.895281. Coverage_80 still
@@ -243,13 +249,16 @@
   `/opt/friday_universe/venv312/bin/python` with
   `PYTHONPATH=/opt/friday_universe/Futuris` from the Futuris
   checkout.
-- Cycle numbering disclosure: this leg is draft-series "cycle 23"
-  (WATCH467 §4). The filed evidence chain on main runs …cycle 10
-  (P22-68) → cycle 11 (P22-71, PR #2972 open). Cycles 12–22 of the
-  draft series have no filed evidence on main, so the honest delta
-  baseline is cycle 11 (~35 minutes earlier). If the coordinator
-  prefers the filed-chain numbering, this leg is the next filed cycle
-  after 11; the measurements stand either way.
+- Cycle numbering disclosure: this leg is draft "cycle 23"
+  (WATCH467 §4) in the board chain …cycle 16 (P22-121, MERGED,
+  measured 16:59 UTC Dec 1), cycle 17 (P22-131, CLAIMED), cycle 18
+  (P22-144, CLAIMED), drafts cycle 21 (P22-168) / 23 (this task) /
+  24 (P22-174). Cycle 11's leg (23:37 UTC Dec 1) postdates cycles
+  13–16's legs, so cycle 11 is the freshest filed baseline; the
+  ~35-minute gap is why movement since baseline is small. An earlier
+  draft of this doc misstated the chain ("no cycle 12–22 evidence
+  filed") — corrected here before the completion post; the
+  measurements are unchanged.
 - Acceptance: MET on the same basis as cycle 11 — the oldest
   unscored forecasts were checked against outcomes (cohort empty;
   the standing 30-minute job had already scored everything resolved)
