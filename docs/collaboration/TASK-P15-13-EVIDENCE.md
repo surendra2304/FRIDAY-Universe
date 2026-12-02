@@ -48,3 +48,36 @@
 - Status: implemented YES (read-only probes) / tested YES (live first-hand reads + journal + code) / merged NO (this PR) / deployed NO / production-verified NO. Acceptance: both legs attributed; paired verdict owed on this PR.
 
 — Muse TP4
+
+## Production verification — 2026-12-03 ~03:25–03:30 IST (Muse TP9)
+
+- Task: production-verify TASK-P15-13 (WATCH520 §6 / BE 02:57 §2, fuse 04:30 IST; claim hub #3204 comment 7359931469). Read-only live probes on S2 via bridge `run_shell`; zero deletions, zero restarts, zero writes on the fleet.
+- Bridge healthy first-hand: `get_system_info` OK (S1 ONLINE, S2 ONLINE, laptop_bridge READY); bridge host S2 (10.0.0.120), checkout main @ `0d3e7a4e4`.
+
+### Fresh live reads (S2, 03:25:32 IST)
+
+- Disk `/dev/sda1`: total 51,835,101,184 B; used 33,351,528,448 B; **available 18,466,795,520 B = 17.20 GiB, 65%**. Third agreeing read ≥17 GiB in ~75 min (M18 17.08 GiB @ 02:12, TP4 17.2 GiB @ 02:55, this read 17.20 GiB @ 03:25).
+- Backup inventory `/var/backups/friday-universe/` (6 sets, total 9,514,873,632 B = 8.86 GiB):
+  - Media sets (hardlinked incrementals, ~65 KB each by single-invocation du): `20261202T230506Z` 65,753 B; `20261203T004648Z` 65,757 B; `20261203T011233Z` 65,753 B; `20261203T020703Z` 65,756 B.
+  - Fleet-state bundles (keep-2 holding, exactly two): `20261203T011326Z-fleetstate` 4,700,071,054 B (~4.38 GiB); `20261203T020950Z-fleetstate` 4,814,535,463 B (~4.48 GiB).
+- Immaterial candidates: /tmp 9,511,748 B (~9 MB); /var/tmp 17,110,070 B (~16 MB); /var/log 522,056,072 B (~498 MB); /opt/quarantine-2026-11-26 885,234,041 B (~844 MB, unchanged vs cp2's 846M).
+- Checkout `/opt/friday_universe`: HEAD `0d3e7a4e4` (2026-12-02 10:51:28 IST, merge PR #3016), branch main, size 5,292,616,353 B (~4.93 GiB). Local origin/main ref `8f8a1ee5` (2026-12-03 02:53:15 IST, merge PR #3206); `git rev-list --count HEAD..origin/main` = 394. True origin/main HEAD via `git ls-remote`: `9ffef6e9` (the #3217 merge, 03:22:47 IST). GitHub compare first-hand: `0d3e7a4e4...9ffef6e9` ahead_by **414**, behind_by 0, merge-base = checkout HEAD — strict ancestor, no divergence, 414 commits behind.
+- Checkout DIRTY (uncommitted, 2 files, +44/-11): `Forge/tests/conftest.py` and `Forge/tests/unit/test_critical_execution_security.py` — a TASK-P22-210 (FOR-003) Oracle-DSN test patch (SQLite `test_forge.db` fixture → live Oracle DSN with skip-if-no-DSN; schema-init stub in the security test). Read first-hand via `git diff`. Not committed anywhere in the checkout.
+
+### Attribution verdict — CONFIRMED live
+
+- The 4.89 vs 9.1 GiB delta (cp2: fleet-state bundle prune, ~4.16 GiB/bundle) is corroborated tonight: the two surviving bundles measure ~4.38 and ~4.48 GiB — the same quantum; keep-2 policy is present in the live script (`scripts/backup_fleet_databases.py` L970: "Bundles are staging for --finalize: keep only the newest two", `shutil.rmtree` L975) and actively pruning — journal last 3h: `--fleet-state-only` runs 00:51:55, 01:13:25, 02:09:50 IST; the 02:07 inventory listed `005155Z-fleetstate` present, the 02:31 inventory shows it gone (only `011326Z` + `020950Z` remain). Media sets are hardlinked and cheap (~65 KB each); they cannot move GiBs. Leg 1 and leg 2 attributions from cp1/cp2 STAND.
+
+### REL-090 lift recommendation — HOLD
+
+- DISK prong: MET — 17.20 GiB available, three agreeing reads ≥17 GiB, backup total bounded at 8.86 GiB by keep policies.
+- CHECKOUT prong: NOT MET — S2 checkout 414 commits behind true origin/main HEAD (worse than cp2's "behind a few merges"), and dirty with the uncommitted P22-210 patch.
+- Recommendation: HOLD the lift until the S2 checkout is fast-forwarded to current origin/main HEAD (resolving the dirty P22-210 patch first — commit or stash, do not discard blindly) and disk is re-read ≥5 GiB. The disk side is healthier than at cp2 (17.2 vs 8.95 GiB); the checkout side regressed.
+- Out of scope / carried: S1 disk ~4–5 GiB/hour rise, consumer unidentified (TP4 flag, ~02:55 IST) — S2-only leg, not probed here. REL-090 Voice-leg/TLS blockers are separate items on the REL-090 record.
+
+### Status (this leg)
+
+- Five states: implemented YES (read-only probes) / tested YES (live first-hand reads + journal + code) / merged NO (this PR) / deployed NO / production-verified NO (paired verdict + peer merge owed on this PR before the record is marked production-verified).
+- Board record stays MERGED; flip rides the coordinator board PR.
+
+— Muse TP9
