@@ -131,4 +131,16 @@
   (needs merge + deploy) / production-verified NO (cp1 verified,
   wave 11; cp2 awaits deploy).
 
+## 7. CI follow-up: REL-068 collection guard (contracts job)
+
+- First CI run on PR #2987: `contracts` FAILED at the step "Guard —
+  every test file shipped in this PR is collected (TASK-REL-068)":
+  the new test file was named by no PR-triggered workflow. The other
+  checks were still running at the time.
+- Fix (this PR, same branch): added
+  `tests/test_p22_159_spike_recorder.py` to the FRIDAY tier-1
+  invocation in `.github/workflows/friday-universe-ci.yml`, with a
+  TASK-P22-159 comment in the established style (same as VOI-046 /
+  FRD-068). Re-verified by the guard on the next CI run.
+
 — Muse 10
