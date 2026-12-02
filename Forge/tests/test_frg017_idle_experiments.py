@@ -522,6 +522,88 @@ async def test_failed_challenger_arm_discards_and_keeps_champion(tmp_path):
     assert writer.calls[1]["universal"] is True
 
 
+# ---------------------------------------------------------------------------
+# Slice 8 (TASK-P22-269): a challenger whose generated tests all failed
+# must never promote — even over a broken champion. Slice 6 guarded "no
+# scored project"; this closes the hole it left: an errored champion
+# (composite 0.0) and a challenger that builds and compiles (composite
+# 50.0) but fails every generated test promotes through the margin rule
+# and installs a broken build as the spec's champion.
+# ---------------------------------------------------------------------------
+
+
+def _all_failed_challenger(mutation: str, wall_seconds: float) -> ArmScore:
+    return ArmScore(
+        manifest=["main.py"],
+        mutation=mutation,
+        files_written=3,
+        manifest_fraction=1.0,
+        compile_fraction=1.0,
+        test_fraction=0.0,
+        tests_passed=0,
+        tests_failed=3,
+        wall_seconds=wall_seconds,
+    )
+
+
+def test_judge_never_promotes_challenger_whose_tests_all_failed():
+    champion = _errored_arm("forge_default", wall_seconds=10.0)
+    challenger = _all_failed_challenger("drop_readme", wall_seconds=8.0)
+    assert champion.composite == 0.0
+    assert challenger.composite == 50.0
+    verdict, reason = IdleExperimentLoop._judge(champion, challenger)
+    assert verdict == "DISCARD"
+    assert "all failed" in reason
+
+
+def test_judge_still_promotes_challenger_with_no_tests_run():
+    # No test signal at all (0 passed / 0 failed) is not a failure: the
+    # guard fires only when tests ran and every one failed.
+    champion = _errored_arm("forge_default", wall_seconds=10.0)
+    challenger = ArmScore(
+        manifest=["main.py"],
+        mutation="drop_readme",
+        files_written=3,
+        manifest_fraction=1.0,
+        compile_fraction=1.0,
+        test_fraction=0.0,
+        tests_passed=0,
+        tests_failed=0,
+        wall_seconds=8.0,
+    )
+    assert challenger.composite == 50.0
+    verdict, _reason = IdleExperimentLoop._judge(champion, challenger)
+    assert verdict == "PROMOTE"
+
+
+class AllFailedChallengerBattery:
+    """Champion arm errors; the challenger builds and compiles but its
+    generated tests all fail — the exact shape that used to promote
+    through the margin rule over a broken champion."""
+
+    def run_arm(self, spec: GoldenSpec, manifest: list[str], mutation: str) -> ArmScore:
+        if mutation == "forge_default":
+            return _errored_arm(mutation, wall_seconds=10.0)
+        return _all_failed_challenger(mutation, wall_seconds=8.0)
+
+
+async def test_all_failed_challenger_arm_discards_and_keeps_champion(tmp_path):
+    tasks = [make_task(TaskState.COMPLETED)]
+    writer = FakeWriter()
+    loop = make_loop(tmp_path, tasks, AllFailedChallengerBattery(), writer)
+    report = await loop.run_one_cycle()
+    assert report.status == "ran"
+    assert report.verdict == "DISCARD"
+    assert "all failed" in report.reason
+    assert not (tmp_path / "idle" / "champions.json").exists()
+    ledger = read_jsonl(tmp_path / "idle" / "experiments.jsonl")
+    assert len(ledger) == 1
+    assert ledger[0]["verdict"] == "DISCARD"
+    # Failed experiment: private lesson AND a universal copy (rule R).
+    assert len(writer.calls) == 2
+    assert writer.calls[1]["universal"] is True
+
+
 async def test_failed_delivery_stays_pending_and_is_retried(tmp_path):
     tasks = [make_task(TaskState.COMPLETED)]
     writer = FakeWriter(ok=False)

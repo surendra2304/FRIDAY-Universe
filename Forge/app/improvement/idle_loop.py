@@ -28,6 +28,14 @@ The cycle:
                  (P22-250, slice 6): two failed arms tie at 0.0 and the
                  speed tie-break would otherwise promote the faster
                  failure and install an empty manifest as champion.
+                 A challenger whose generated tests all failed never
+                 promotes either (P22-269, slice 8): an errored champion
+                 (0.0) and a challenger that builds and compiles (50.0)
+                 but fails every test would otherwise promote through
+                 the margin rule and install a broken build as
+                 champion. A challenger with no tests run at all (0
+                 passed / 0 failed) is not blocked — no test signal
+                 exists to fail.
                  Win or lose, the result is recorded.
   lesson      -> a procedural-type memory written through
                  mesh.memory_fabric: PROMOTE lessons go to Forge's
@@ -1100,6 +1108,22 @@ class IdleExperimentLoop:
                 "challenger produced no scored project "
                 f"(error={challenger.error!r}, "
                 f"files_written={challenger.files_written})",
+            )
+        if challenger.tests_passed == 0 and challenger.tests_failed > 0:
+            # TASK-P22-269 (slice 8): a challenger whose generated tests
+            # all failed has demonstrated nothing works — it must never
+            # promote, even over a broken champion. Without this guard an
+            # errored champion (composite 0.0) and a challenger that
+            # builds and compiles but fails every test (composite 50.0)
+            # promotes through the margin rule below and installs a
+            # broken build as the spec's champion. A challenger with no
+            # tests run at all (0 passed / 0 failed) is not blocked: no
+            # test signal exists to fail, and manifest + compile still
+            # score.
+            return (
+                "DISCARD",
+                "challenger's generated tests all failed "
+                f"({challenger.tests_failed} failed, 0 passed)",
             )
         if challenger.test_fraction < champion.test_fraction:
             return (
