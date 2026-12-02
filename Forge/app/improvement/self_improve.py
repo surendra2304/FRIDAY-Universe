@@ -13,6 +13,7 @@ from app.improvement.models import (
     ImprovementProposal,
     ProposalStatus,
     SelfImprovementReport,
+    deterministic_proposal_id,
 )
 from app.memory.db import DatabaseManager, db_manager
 from app.memory.models import TaskEntity, TaskState
@@ -28,6 +29,44 @@ class SelfImprovementEngine:
         self.db = db or db_manager
         self.store = StateStore(self.db)
         self.proposals: dict[str, ImprovementProposal] = {}
+
+    def _upsert_proposal(
+        self,
+        *,
+        title: str,
+        description: str,
+        root_cause_cluster: str,
+        affected_component: str,
+        proposed_remediation: str,
+        evidence_task_ids: list[str],
+    ) -> ImprovementProposal | None:
+        """Create or refresh the proposal for one failure cluster.
+
+        The id is deterministic per (cluster, component), so regenerating
+        the report reproduces the same id across calls and restarts. An
+        existing PROPOSED/APPROVED proposal is refreshed in place (evidence
+        + description); a cluster whose proposal is APPLIED or REJECTED is
+        never re-proposed — it is left untouched and this returns None.
+        """
+        prop_id = deterministic_proposal_id(root_cause_cluster, affected_component)
+        existing = self.proposals.get(prop_id)
+        if existing is not None:
+            if existing.status in (ProposalStatus.APPLIED, ProposalStatus.REJECTED):
+                return None
+            existing.description = description
+            existing.evidence_task_ids = list(evidence_task_ids)
+            return existing
+        prop = ImprovementProposal(
+            id=prop_id,
+            title=title,
+            description=description,
+            root_cause_cluster=root_cause_cluster,
+            affected_component=affected_component,
+            proposed_remediation=proposed_remediation,
+            evidence_task_ids=list(evidence_task_ids),
+        )
+        self.proposals[prop.id] = prop
+        return prop
 
     async def generate_weekly_report(self, days: int = 7) -> SelfImprovementReport:
         """Analyze failed tasks from past N days, cluster root causes, and generate proposals."""
@@ -59,7 +98,7 @@ class SelfImprovementEngine:
         # Formulate proposal for missing dependencies if failures detected
         if len(clusters.get("missing_dependencies", [])) >= 1:
             t_ids = [t.id for t in clusters["missing_dependencies"]]
-            prop = ImprovementProposal(
+            prop = self._upsert_proposal(
                 title="Add Automated Pre-Synthesis Dependency Inspection",
                 description=f"{len(t_ids)} failures caused by missing dependency imports. Recommend adding AST dependency pre-checks during Planning stage.",
                 root_cause_cluster="missing_dependencies",
@@ -67,13 +106,13 @@ class SelfImprovementEngine:
                 proposed_remediation="Enable AST import scanner in PlannerRole before DeveloperRole wave execution.",
                 evidence_task_ids=t_ids,
             )
-            self.proposals[prop.id] = prop
-            new_proposals.append(prop)
+            if prop is not None:
+                new_proposals.append(prop)
 
         # Formulate proposal for syntax errors if failures detected
         if len(clusters.get("syntax_errors", [])) >= 1:
             t_ids = [t.id for t in clusters["syntax_errors"]]
-            prop = ImprovementProposal(
+            prop = self._upsert_proposal(
                 title="Enforce AST Parsing and Lint Gate Prior to Delivery Packaging",
                 description=f"{len(t_ids)} tasks failed during verification with AST syntax errors. Enforce immediate AST validation after Developer synthesis.",
                 root_cause_cluster="syntax_errors",
@@ -81,13 +120,13 @@ class SelfImprovementEngine:
                 proposed_remediation="Run ast.parse() immediately upon receiving code from LLM or AI Universe.",
                 evidence_task_ids=t_ids,
             )
-            self.proposals[prop.id] = prop
-            new_proposals.append(prop)
+            if prop is not None:
+                new_proposals.append(prop)
 
         # Formulate proposal for verification assertions
         if len(clusters.get("verification_failures", [])) >= 1:
             t_ids = [t.id for t in clusters["verification_failures"]]
-            prop = ImprovementProposal(
+            prop = self._upsert_proposal(
                 title="Enhance Self-Repair Diagnostic Context for Verification Checks",
                 description=f"{len(t_ids)} tasks failed verification assertions. Expand compiler error snippets provided to RepairEngine.",
                 root_cause_cluster="verification_failures",
@@ -95,13 +134,13 @@ class SelfImprovementEngine:
                 proposed_remediation="Include last 50 lines of Pytest failure logs into the self-repair prompt context.",
                 evidence_task_ids=t_ids,
             )
-            self.proposals[prop.id] = prop
-            new_proposals.append(prop)
+            if prop is not None:
+                new_proposals.append(prop)
 
         # Formulate proposal for security scanner violations if failures detected
         if len(clusters.get("security_violations", [])) >= 1:
             t_ids = [t.id for t in clusters["security_violations"]]
-            prop = ImprovementProposal(
+            prop = self._upsert_proposal(
                 title="Update API & Starter Templates with Input Validation & Parameterized Queries",
                 description=f"{len(t_ids)} tasks failed output security scans due to missing input validation or unparameterized queries. Update starter templates with validation boilerplate.",
                 root_cause_cluster="security_violations",
@@ -109,8 +148,8 @@ class SelfImprovementEngine:
                 proposed_remediation="Inject Pydantic schema validation and parameterized database bindings into all base project templates.",
                 evidence_task_ids=t_ids,
             )
-            self.proposals[prop.id] = prop
-            new_proposals.append(prop)
+            if prop is not None:
+                new_proposals.append(prop)
 
         return SelfImprovementReport(
             analysis_period_days=days,
