@@ -948,6 +948,13 @@ jobs:
       # unmodified main (Server 1 run, same file content since Nov 25):
       # the local-DB tests assign client.local_db_path, which has no
       # setter since the Oracle-only spool removal.
+      # TASK-P22-210: tests/unit/test_critical_execution_security.py rides in
+      # this invocation for the same REL-068 reason (this PR ships it;
+      # uncollected it failed the contracts job on PR #3055). Proven green
+      # first-hand on Server 2 with a `python` shim on PATH: 8 passed.
+      # pytest-timeout joins the venv install below: the battery test's
+      # inner pytest run passes --timeout flags, and pytest-timeout lives
+      # only in Forge's dev extras, not in requirements.txt.
       - name: Run Forge tier-1 tests
         working-directory: Forge
         env:
@@ -963,7 +970,7 @@ jobs:
           # without it collection fails (proven locally). Local proof
           # with this recipe + PYTHONPATH: 19 passed — see
           # docs/collaboration/TASK-REL-001-EVIDENCE.md.
-          .venv-forge-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx pytest-testmon aiosqlite
+          .venv-forge-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx pytest-testmon pytest-timeout aiosqlite
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -979,6 +986,7 @@ jobs:
             tests/test_frg021_interface_binding.py \
             tests/test_frg027_forge_repos_wave3.py \
             tests/unit/test_memora_integration.py \
+            tests/unit/test_critical_execution_security.py \
             tests/unit/test_task_forge_002_developer_retry.py \
             tests/unit/test_task_forge_002_recovery_escalation.py \
             tests/unit/test_task_forge_002_routing.py \

@@ -41,9 +41,21 @@ def temp_dir() -> Path:
 
 @pytest_asyncio.fixture
 async def test_db_manager(temp_dir: Path) -> DatabaseManager:
-    """Initialize a clean temporary SQLite database manager."""
-    db_path = temp_dir / "test_forge.db"
-    manager = DatabaseManager(db_path=db_path)
+    """Provide a DatabaseManager bound to the configured Oracle DSN.
+
+    TASK-P22-210 (FOR-003): Oracle Autonomous Database is Forge's only
+    backend -- there is no SQLite fallback and DatabaseManager takes no
+    db_path argument. Tests using this fixture need a live Oracle DSN
+    (FORGE_DATABASE_URL); without one they skip instead of erroring, so
+    the suite stays green in hermetic environments. NOTE: a configured DSN
+    points at a real database -- do not point it at the live Forge store,
+    or test runs will write real task rows into it.
+    """
+    manager = DatabaseManager()
+    try:
+        manager.get_effective_url()
+    except RuntimeError:
+        pytest.skip("needs a live Oracle DSN (FORGE_DATABASE_URL)")
     await manager.init_db()
     return manager
 
@@ -56,8 +68,8 @@ async def state_store(test_db_manager: DatabaseManager) -> StateStore:
 
 # Every module below does `from app.memory.db import db_manager` at import
 # time, creating its own independent binding to the real, process-wide
-# `app.memory.db.db_manager` singleton (which points at the real
-# data/forge.db on disk by default). Tests that exercise code paths going
+# `app.memory.db.db_manager` singleton (which points at the configured
+# Oracle DSN by default). Tests that exercise code paths going
 # through app.cli, the orchestrator, recovery engine, etc. -- rather than
 # going through the `async_client`/`routes_module` override above -- were
 # silently reading and writing the real development database instead of an
@@ -86,7 +98,7 @@ async def isolated_db_manager(
     monkeypatch: pytest.MonkeyPatch, test_db_manager: DatabaseManager, temp_dir: Path
 ) -> DatabaseManager:
     """Redirect every module-level `db_manager` binding (and the shared
-    `Settings` singleton's filesystem paths) to an isolated, temp-file-backed
+    `Settings` singleton's filesystem paths) to the fixture's Oracle
     database for the duration of a test.
 
     Use this instead of importing `app.memory.db.db_manager` directly in any
@@ -130,7 +142,7 @@ async def isolated_db_manager(
     )
 
     # `base_dir` is the root every other relative Settings path (data_dir,
-    # database_path, workspaces_dir, artifacts_dir) is joined against, and
+    # workspaces_dir, artifacts_dir) is joined against, and
     # `get_settings()`/`workspace_manager`/`orchestrator` all share one
     # lru_cache'd Settings singleton -- redirecting `base_dir` alone
     # redirects all of them into the isolated temp directory at once.
@@ -165,7 +177,6 @@ async def async_client(
         settings = Settings()
         settings.workspaces_dir = temp_dir / "workspaces"
         settings.data_dir = temp_dir / "data"
-        settings.database_path = temp_dir / "test_forge.db"
         settings.ensure_directories()
         return settings
 
