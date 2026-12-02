@@ -649,6 +649,18 @@ def form_hypothesis(
     failure mix must not re-test the same spec forever. Single-cluster
     mix, no previous cycle, or a previous cluster that is no longer
     dominant: behaviour unchanged.
+
+    TASK-P22-297 (slice 10): the rotation counts only when it changes
+    the SPEC. Several clusters map to the same golden spec
+    (verification_failures and runtime_failures both map to cli_todo;
+    missing_dependencies and security_violations both map to
+    api_items), so the second-ranked cluster may name a different
+    cluster but the same spec — rotating to it re-tests the same spec
+    while the ledger statement claims a rotation. The rotation now
+    walks the ranking past clusters whose spec matches the previous
+    cycle's spec and takes the first whose spec differs; when no such
+    cluster exists, the dominant cluster stands and no rotation is
+    claimed.
     """
     failures = [t for t in tasks if t.state == TaskState.FAILED]
     if failures:
@@ -666,8 +678,21 @@ def form_hypothesis(
             and cluster == prev_cluster
             and len(ranked) > 1
         ):
-            cluster = ranked[1]
-            rotated = True
+            # TASK-P22-297 (slice 10): a rotation must change the SPEC,
+            # not just the cluster. Several clusters share a golden spec
+            # (verification_failures/runtime_failures -> cli_todo,
+            # missing_dependencies/security_violations -> api_items), so
+            # the runner-up may name a different cluster but the same
+            # spec — rotating to it re-tests the same spec while the
+            # ledger statement claims a rotation. Walk the ranking past
+            # same-spec clusters; when none differs, keep the dominant
+            # cluster and claim no rotation.
+            prev_spec = CLUSTER_TO_SPEC[prev_cluster]
+            for candidate in ranked[1:]:
+                if CLUSTER_TO_SPEC[candidate] != prev_spec:
+                    cluster = candidate
+                    rotated = True
+                    break
         spec_id = CLUSTER_TO_SPEC[cluster]
         statement = (
             f"Forge's recent failures cluster on '{cluster}' "

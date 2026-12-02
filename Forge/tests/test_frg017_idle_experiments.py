@@ -8,8 +8,10 @@ The loop's contract, pinned here:
     taxonomy as app.improvement.self_improve; when the previous ran
     cycle already probed the dominant failure cluster and a second
     cluster is present in the current mix, the next cycle rotates to
-    the second cluster's spec instead of re-testing the same spec
-    forever (TASK-P22-220);
+    the next cluster whose spec differs from the previous cycle's spec
+    instead of re-testing the same spec forever (TASK-P22-220;
+    TASK-P22-297: a runner-up mapping to the same spec does not count
+    as a rotation);
   * a challenger is promoted only by the pre-declared bar (composite
     margin AND no generated-test regression) — never by a prettier
     story, and never when it produced no scored project (a faster
@@ -260,7 +262,10 @@ def test_hypothesis_keeps_dominant_with_single_cluster_mix():
 
 def test_hypothesis_rotation_picks_second_by_count():
     """The runner-up is second by count, not first alphabetically:
-    runtime_failures (2) outranks missing_dependencies (1)."""
+    runtime_failures (2) outranks missing_dependencies (1) — but
+    runtime_failures maps to the same spec as the dominant cluster
+    (cli_todo), so TASK-P22-297 rotates past it to the next cluster
+    whose spec differs (missing_dependencies -> api_items)."""
     tasks = [
         make_task(TaskState.FAILED, "Verification failed: assert x"),
         make_task(TaskState.FAILED, "verification battery: check failed"),
@@ -270,9 +275,47 @@ def test_hypothesis_rotation_picks_second_by_count():
         make_task(TaskState.FAILED, "ModuleNotFoundError: no module named x"),
     ]
     hyp = form_hypothesis(tasks, {}, prev_cluster="verification_failures")
-    assert hyp.cluster == "runtime_failures"
-    assert hyp.spec_id == "cli_todo"  # runtime_failures maps to cli_todo
+    assert hyp.cluster == "missing_dependencies"
+    assert hyp.spec_id == "api_items"
     assert "rotating" in hyp.statement
+
+
+def test_hypothesis_rotation_skips_runner_up_sharing_the_previous_spec():
+    """TASK-P22-297 (slice 10): a rotation must change the SPEC, not just
+    the cluster. verification_failures and runtime_failures both map to
+    cli_todo, so rotating to runtime_failures re-tests the same spec
+    while the ledger statement claims a rotation. The next-ranked
+    cluster whose spec differs (missing_dependencies -> api_items) is
+    probed instead."""
+    tasks = [
+        make_task(TaskState.FAILED, "Verification failed: assert x"),
+        make_task(TaskState.FAILED, "verification battery: check failed"),
+        make_task(TaskState.FAILED, "Verification failed: assert y"),
+        make_task(TaskState.FAILED, "something else entirely"),
+        make_task(TaskState.FAILED, "another odd failure"),
+        make_task(TaskState.FAILED, "ModuleNotFoundError: no module named x"),
+    ]
+    hyp = form_hypothesis(tasks, {}, prev_cluster="verification_failures")
+    assert hyp.cluster == "missing_dependencies"
+    assert hyp.spec_id == "api_items"
+    assert "rotating" in hyp.statement
+
+
+def test_hypothesis_no_rotation_when_every_other_cluster_shares_the_spec():
+    """TASK-P22-297 (slice 10): when every other cluster in the mix maps
+    to the same spec as the dominant cluster, there is no spec to rotate
+    to — the dominant cluster stands and no rotation is claimed."""
+    tasks = [
+        make_task(TaskState.FAILED, "Verification failed: assert x"),
+        make_task(TaskState.FAILED, "verification battery: check failed"),
+        make_task(TaskState.FAILED, "Verification failed: assert y"),
+        make_task(TaskState.FAILED, "something else entirely"),
+        make_task(TaskState.FAILED, "another odd failure"),
+    ]
+    hyp = form_hypothesis(tasks, {}, prev_cluster="verification_failures")
+    assert hyp.cluster == "verification_failures"
+    assert hyp.spec_id == "cli_todo"
+    assert "rotating" not in hyp.statement
 
 
 def test_hypothesis_no_rotation_without_previous_cluster():
@@ -315,6 +358,51 @@ async def test_run_one_cycle_rotates_from_ledger_prev_cluster(tmp_path):
     ledger = read_jsonl(idle_dir / "experiments.jsonl")
     assert len(ledger) == 2
     assert ledger[1]["hypothesis"]["cluster"] == "syntax_errors"
+    assert "rotating" in ledger[1]["hypothesis"]["statement"]
+
+
+async def test_run_one_cycle_rotation_skips_same_spec_runner_up(tmp_path):
+    """TASK-P22-297 (slice 10): run_one_cycle threads the ledger's previous
+    cluster into form_hypothesis; when the runner-up maps to the same spec
+    as the dominant cluster, the cycle rotates to the next cluster whose
+    spec differs instead of re-testing the same spec."""
+    tasks = [
+        make_task(TaskState.FAILED, "Verification failed: assert x"),
+        make_task(TaskState.FAILED, "verification battery: check failed"),
+        make_task(TaskState.FAILED, "Verification failed: assert y"),
+        make_task(TaskState.FAILED, "something else entirely"),
+        make_task(TaskState.FAILED, "another odd failure"),
+        make_task(TaskState.FAILED, "ModuleNotFoundError: no module named x"),
+        make_task(TaskState.COMPLETED),
+    ]
+    writer = FakeWriter()
+    loop = make_loop(
+        tmp_path, tasks, FakeBattery((0.5, 1.0, 1.0), (1.0, 1.0, 1.0)), writer
+    )
+    idle_dir = tmp_path / "idle"
+    (idle_dir / "experiments.jsonl").write_text(
+        json.dumps(
+            {
+                "ts": "2026-11-28T00:00:00+00:00",
+                "status": "ran",
+                "experiment_id": "exp_20261128000000_cli_todo",
+                "spec_id": "cli_todo",
+                "hypothesis": {
+                    "cluster": "verification_failures",
+                    "statement": "prior cycle",
+                },
+                "verdict": "DISCARD",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    report = await loop.run_one_cycle()
+    assert report.status == "ran"
+    assert report.spec_id == "api_items"
+    ledger = read_jsonl(idle_dir / "experiments.jsonl")
+    assert len(ledger) == 2
+    assert ledger[1]["hypothesis"]["cluster"] == "missing_dependencies"
     assert "rotating" in ledger[1]["hypothesis"]["statement"]
 
 
