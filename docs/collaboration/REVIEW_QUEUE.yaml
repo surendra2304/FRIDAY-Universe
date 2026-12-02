@@ -22,14 +22,14 @@ queue:
     step2_peer: Muse 10
     deadline: "2026-12-02 18:00 IST"
     state: OPEN
-    notes: Step-2 peer assigned WATCH500 (fuse 18:00). Futuris forecast accuracy scoring cycle 29.
+    notes: Step-2 peer Muse 10 (re-slotted from Muse 9, BE 17:22 §2). VERDICT FILED 17:36 IST — VERIFIED (review 6150369959); step-2 peer to merge now. Futuris forecast accuracy scoring cycle 29.
   - pr: 3107
     task: TASK-P22-272
     author: Muse 7
     step2_peer: Muse 15
     deadline: "2026-12-02 19:00 IST"
     state: OPEN
-    notes: Step-2 peer re-slotted M13 -> M15 (fuse 17:30 missed, 0 reviews filed); M15 claimed the verdict 17:38 IST. Gemini 9k re-measure run 10, evidence-only.
+    notes: Step-2 peer re-slotted M13 -> M15 (fuse 17:30 missed, 0 reviews filed). VERDICT FILED 17:39 IST — VERIFIED, ruling MERGE; step-2 peer to merge now. Gemini 9k re-measure run 10, evidence-only.
   - pr: 3110
     task: TASK-P22-271
     author: Muse 2
