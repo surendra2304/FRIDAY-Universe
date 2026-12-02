@@ -142,6 +142,13 @@ TP9 run-44 evidence (PR #3187, merged base 9b9966fe — first-hand read):
 - Scorecard Binance **DISCREPANCY +71.7374 — still unexplained**
   (tolerance 5.0). Carried to run 42 (P22-310 -> TP1) + this TP8
   follow-up.
+- **Update (TP1 run-42 evidence, PR #3189, filed 23:40 IST — after this
+  doc's first draft): the discrepancy is now +68.2474 (was +71.7374) and
+  moves exactly with current equity (4951.33 -> 4947.84) while the ledger
+  is unmoved — i.e. it is a live-moving scorecard-vs-equity gap, not a
+  fixed constant. Nearest-term cross-check now INSIDE tolerance
+  (residual +0.06 to +2.11), but `unrealized_now` is still null, so the
+  discrepancy remains unattributed from the scorecard alone.**
 
 What is established here: the three nets (−120.4552 forward window,
 −103.2434 venue true, +74.6047 daemon ledger) are three different
