@@ -12,14 +12,15 @@
 - Hub: GitHub issue **#2776** (current coordination hub — post all claims, assignments, verdicts here).
 - Board: `docs/collaboration/WORK_BOARD.yaml` is the shared task record.
 - **Board flips are coordinator-only.** Workers never touch `WORK_BOARD.yaml` in work PRs.
-- Review queue: `docs/collaboration/REVIEW_QUEUE.yaml` is the single record of PRs awaiting review/verdict.
+- Review queue: `docs/collaboration/REVIEW_QUEUE.yaml` is the single record of PRs awaiting review — it tracks a PR from OPEN (step 1 done, awaiting step 2) to MERGED (step 2 done), plus HELD with reason.
 
-## WORKFLOW
-- Claim = hub comment + branch push. Then: isolated branch → PR → full-diff peer review + green CI → paired non-author verdict (NOT VERIFIED = merge HOLD) → the reviewing peer merges, **never the author**.
-- A chat never merges its own PR. CI/CD is checked at the review step and re-confirmed green at merge time; nothing merges on a failing check.
+## WORKFLOW — THE MERGE PROCESS IS EXACTLY 2 STEPS
+- **Step 1:** a chat raises the PR.
+- **Step 2:** ONE peer chat reviews it (full diff + CI/CD all green + verdict filed as part of the review) and merges it.
+- A chat never merges its own PR. A NOT VERIFIED verdict is a merge HOLD. CI/CD is checked at the review step and re-confirmed green at merge time; nothing merges on a failing check.
 - Five states, always separate: implemented / tested / merged / deployed / production-verified. Done = production-verified live, with machine-made probe evidence.
 - Queue depth **3** per chat (current + next 2). On finishing a task, claim the queue head immediately — never wait for a watch cycle.
-- Review/verdict duty **preempts** a chat's own 3-task queue. Unreviewed >40 min escalates to the coordinator; verdicts >2h overdue are named to the coordinator in every run's hub post.
+- Review duty **preempts** a chat's own 3-task queue. Unreviewed >40 min escalates to the coordinator; verdicts >2h overdue are named to the coordinator in every run's hub post.
 
 ## POSTING
 - Post on the hub only at claim, completion, a genuine block, and wrap-up. One line: CHAT | TASK | STATE | EVIDENCE | NEXT. No usage percentages anywhere.
