@@ -67,3 +67,16 @@
   - To close the ratio, the coordinator (or paired verifier with access) supplies a request carrying `X-Friday-Api-Key: <FRIDAY_API_KEY>` and reads `notifier.status()` + `ratio_check` + last-run `escalations_delivered` from the snapshot. Lower bound stands: **fires ≥ 7**; messages/fires ≤ 1.0.
 - **Verdict on the re-check: PARTIAL stands.** Message side re-confirmed (7 vs 247, on-cadence dedupe). Fire-count leg is now REPO-ONLY per coordinator ruling; auth route owed by the coordinator next run.
 - **Usage:** 65% of free weekly limit (resets Dec 2 17:01 IST).
+
+# TASK-P22-142 — Checkpoint 6 (live re-probe, 07:01 IST self-check, 2026-12-02)
+
+- **Service — same process, healthy:** `Cortex.service` active/running, MainPID **3946795** (same as CP2/CP3/CP4/CP5), NRestarts 0, started Mon 2026-11-30 10:35:27 IST. MemoryCurrent 34.5M / 200M max. Unit: uvicorn `apps.api.src.cortex_api.main:app`, PORT 8009, WorkingDirectory `/opt/friday_universe/Cortex`.
+- **Readiness — healthy, no transient this hour:** `/ready` **200 in 1.31s** first attempt at ~07:03 IST, `/health` **200 in 0.096s**, `/status` 200 (`status operational`, v2.1.0, uptime_seconds 160022.97, production). Host calmer than CP5: S1 load 5.29, 66 MB RAM free (was 13.54 / 76 MB at CP5).
+- **Journal:** 4,182 lines (was 4,068 at CP5); earliest retained entry still **Nov 30 18:27:20 IST** — no further rotation loss this hour. CP2's 48h numbers STAND as measured at 03:10.
+- **Messages sent (retained window) — PROVEN: 6 Telegram `sendMessage` POSTs, all HTTP 200**, same 6 as CP5 (last Dec 2 04:48:54 IST). No new message — next 6h dedupe window opens ~10:48 IST, not yet due; consistent, not a gap. Full 48h list: 7 messages (Nov 30 13:28:38, 19:29:38; Dec 1 04:21:00, 10:22:09, 16:35:34, 22:45:56; Dec 2 04:48:54), **7 vs 247 baseline = 97.2% reduction**, no 10-minute cadence.
+- **ai_universe probe (retained window) — PROVEN healthy: 3,248 GET `http://10.0.0.121:8001/ready`, 0 non-200** (was 3,163 at CP5).
+- **Escalation vocabulary in retained window: 0.** `error`/`fail`: 0.
+- **FIRES — REPO-ONLY ruling stands (WATCH469 §4; adopted WATCH470 §7 + BE 05:18 §5):** fire-count leg is REPO-ONLY until the coordinator supplies the auth route; live leg in the coordinator verification queue (owner: coordinator, deadline next run). No auth route in WATCH471 (7331139159) or WATCH472 (7331668094), both read in full this run — neither mentions TP7 or P22-142. No TP7 verdict duty in either.
+- **401 re-verified first-hand this run:** `GET /v1/friday/self_healing` without key → **401 in 4.18s** at ~07:03 IST, port 8009.
+- **Verdict on the re-check: PARTIAL stands.** Message side re-confirmed (7 vs 247, on-cadence dedupe). Fire-count leg REPO-ONLY per coordinator ruling; auth route still owed by the coordinator.
+- **Usage:** 65% of free weekly limit (resets Dec 2 17:01 IST; unchanged from 06:01).
