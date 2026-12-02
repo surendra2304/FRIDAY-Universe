@@ -47,3 +47,23 @@
 - **Verdict on the re-check: PARTIAL stands.** Message side re-confirmed with a 7th on-cadence delivery (7 vs 247). Fire count closable only via the authenticated `self_healing` read — coordinator authorization owed, or paired verifier supplies `notifier.status()` + `ratio_check`.
 - **Carried item CLOSED:** PR #2947 (TASK-P22-85 run 15) **MERGED** — M9 re-verdict landed, coordinator merged; head 6ba2e19f.
 - **Usage:** 65% of free weekly limit (resets Dec 2 17:01 IST).
+
+# TASK-P22-142 — Checkpoint 5 (live re-probe + auth requirement filed, 06:01 IST self-check, 2026-12-02)
+
+- **Service — same process, healthy:** `Cortex.service` active/running, MainPID **3946795** (same as CP2/CP3/CP4), NRestarts 0, started Mon 2026-11-30 10:35:27 IST. MemoryCurrent 16.6M / 200M max. Unit: uvicorn `apps.api.src.cortex_api.main:app`, PORT 8009, WorkingDirectory `/opt/friday_universe/Cortex`.
+- **Readiness — transient slowness, recovered on re-check (not a finding):** first `/ready` attempt 000 (10s timeout), `/health` 200 in 8.98s, `/status` 200 in 2.52s at ~06:03 IST; immediate re-check: `/ready` **200 in 6.70s**. Same transient pattern as CP3/CP4. Cause consistent with host saturation: S1 load 13.54, 76 MB RAM free at read.
+- **Journal:** 4,068 lines (was 3,947 at CP4); earliest retained entry still **Nov 30 18:27:20 IST** — no further rotation loss this hour. CP2's 48h numbers STAND as measured at 03:10.
+- **Messages sent (retained window) — PROVEN: 6 Telegram `sendMessage` POSTs, all HTTP 200**, same 6 as CP4 (last Dec 2 04:48:54 IST). No new message — next 6h dedupe window opens ~10:48 IST, not yet due; consistent, not a gap. Full 48h list: 7 messages (Nov 30 13:28:38, 19:29:38; Dec 1 04:21:00, 10:22:09, 16:35:34, 22:45:56; Dec 2 04:48:54), **7 vs 247 baseline = 97.2% reduction**, no 10-minute cadence.
+- **ai_universe probe (retained window) — PROVEN healthy: 3,163 GET `http://10.0.0.121:8001/ready`, 0 non-200** (was 3,074 at CP4).
+- **Escalation vocabulary in retained window: 0.** `error`/`fail`: 0.
+- **FIRES — REPO-ONLY RULING FILED (WATCH469 §4, hub #2776 comment 7330086848; adopted WATCH470 §7 + BE 05:18 §5):** the fire-count leg is REPO-ONLY until the coordinator supplies the auth route; the live leg moves to the coordinator verification queue (owner: coordinator, deadline next run). The 401 evidence + the endpoint's documented auth requirement from its service config are filed below, as the ruling orders.
+- **401 re-verified first-hand this run:** `GET /v1/friday/self_healing` without key → **401 in 1.11s** at ~06:03 IST, port 8009.
+- **Documented auth requirement (service config, read-only source reads on Server 1 — no key value read or recorded):**
+  - Route: `GET /v1/friday/self_healing` → `apps/api/src/cortex_api/friday_router.py:1560` `@router.get("/self_healing")`, handler `self_healing_status(friday_auth: dict = Depends(verify_friday_token))`. When authorized it returns the supervisor snapshot (`self_healing_enabled`, last run, escalations) — the fire count lives in-process only.
+  - `verify_friday_token` (`apps/api/src/cortex_api/auth.py`, ~line 235): reads the `X-Friday-Api-Key` header; compares it with `hmac.compare_digest` (constant-time) against the `FRIDAY_API_KEY` env var, falling back to `FRIDAY_UNIVERSE_API_KEY`.
+  - In production (`APP_ENV=production`): missing header → **401** `Missing X-Friday-Api-Key header. FRIDAY service token is required.`; no key configured → **503** `FRIDAY service key is not configured securely for production.`; wrong key → 403, with the attempt logged client+path (TASK-COR-009).
+  - Development bypass (`CORTEX_DEV_AUTH_BYPASS`) is documented as never active in production.
+  - Provisioning: `Cortex.service` sets `EnvironmentFile=/opt/friday_universe/Cortex/.env` — the key is expected in that env file. The value was NOT read and is NOT recorded here.
+  - To close the ratio, the coordinator (or paired verifier with access) supplies a request carrying `X-Friday-Api-Key: <FRIDAY_API_KEY>` and reads `notifier.status()` + `ratio_check` + last-run `escalations_delivered` from the snapshot. Lower bound stands: **fires ≥ 7**; messages/fires ≤ 1.0.
+- **Verdict on the re-check: PARTIAL stands.** Message side re-confirmed (7 vs 247, on-cadence dedupe). Fire-count leg is now REPO-ONLY per coordinator ruling; auth route owed by the coordinator next run.
+- **Usage:** 65% of free weekly limit (resets Dec 2 17:01 IST).
