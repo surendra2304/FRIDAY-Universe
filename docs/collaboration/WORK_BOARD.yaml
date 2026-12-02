@@ -20769,14 +20769,14 @@ tasks:
     next_action: 'MERGED - WATCH424 consolidated board PR. Production verification via coordinator live probes.'
   - id: TASK-P22-12
     title: 'FRIDAY voice: VOI-027 calm-window acceptance run 34'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_10
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-02T15:15:00+05:30'
+    updated_at: '2026-12-02T16:58:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -20786,9 +20786,10 @@ tasks:
     - 'WATCH427: CLAIMED by muse_tp2 as pre-staged next (hub #2776 comment 7306227665; branch ls-remote verified); current head remains TASK-P22-35 (cp2 PR #2827 open).'
     - 'WATCH472: cp1 MERGED via PR #2979 (f9ddb675, TP14 VERIFIED 6142987779); task continues - cp2 owed.'
     - 'WATCH493 RE-SLOT TO POOL (BE 14:48 hub 7340854224): TP2 silent 2.5h (last post 12:20 IST), no output since; cp1 MERGED via PR #2979, no further checkpoint evidence in 2.5h; task returns to the pool for a fresh claim.'
+    - 'WATCH497: assigned head to Muse 10 per Burn Enforcer 16:25 IST (hub 7343066567) answering M10 free request 7342762491 (P22-241 MERGED #3081); FRIDAY VOI-027 calm-window acceptance run 34.'
     live_proof_route: 'FRIDAY voice service live (FRIDAY-Server); calm-window probes, per-probe latency.'
     blockers: []
-    next_action: 'AVAILABLE - unreserved; claimable by any free worker.'
+    next_action: 'Claim + branch push (M10 head).'
   - id: TASK-P22-13
     title: 'VyralX: supervised-cycle candidate pool run 16'
     status: MERGED
@@ -26515,14 +26516,14 @@ tasks:
     next_action: 'AVAILABLE - unreserved; claimable by any free worker.'
   - id: TASK-P22-274
     title: 'Stratex: diagnose the OPEN circuit reported by M12 on 2026-12-02'
-    status: CLAIMED
-    owner: muse_10
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T16:35:00+05:30'
+    updated_at: '2026-12-02T16:58:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -26530,9 +26531,10 @@ tasks:
     evidence:
     - 'WATCH496 draft (M12 /status observation via M16 self-check 7342510293: futuris_peer_calls failed/Stratex 6.0, degraded_subsystems 1.0; stated, not diagnosed).'
     - 'WATCH497: assigned head to Muse 10 answering M10 free request 7342762491 (P22-241 MERGED #3081); Stratex OPEN-circuit diagnosis.'
+    - 'WATCH497 CORRECTION: head assignment to Muse 10 WITHDRAWN - Burn Enforcer 16:25 IST (hub 7343066567) assigned Muse 10 to TASK-P22-12 first-in-time; P22-274 returns to the pool.'
     live_proof_route: 'Stratex engine on Stratex-Server + gateway /stratex/health + /metrics.'
     blockers: []
-    next_action: 'Claim + branch push (M10 head).'
+    next_action: 'AVAILABLE - unreserved; claimable by any free worker.'
 
   - id: TASK-P22-275
     title: 'Sentinel: approval-path live proof run 30'
