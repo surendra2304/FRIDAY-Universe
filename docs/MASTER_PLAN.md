@@ -33,7 +33,7 @@ Probed 2026-11-14 07:06–07:07 UTC (two concordant probe sets, ~30 s apart; sec
 | …but health is liveness only | Every agent's `/health` self-reports `evidence_class: process_liveness`. A 200 proves the process answers, not that the agent can do its job — see the Stratex row |
 | FRIDAY chat completes a real request end-to-end | POST `/friday/api/chat` (07:07:24Z) → HTTP 200 in 3.10 s; deterministic fleet-status fast path (`fast_path=true`, `probe_success=true`, `task_state=COMPLETED`) replied "9/9 specialist agents up" and scoped itself honestly ("peer endpoint reachability, not task-level verification"). This fast path returns no `routed_capability` field; a full LLM-routed task was not probed in this snapshot |
 | Stratex engine is OFFLINE | `/stratex/health`: `engine: "offline"`, `engine_healthy: false`, `STALE_STRATEGY_EVALUATION: last evaluation 1039907s ago` (≈12.0 days), `daemon_balance: null`, `open_positions: null` → TASK-REL-003 |
-| Forge still has no task-execute endpoint | Code check on main 573da9c: no `/v1/task/execute` route exists in Forge (Sentinel has one, `Sentinel/sentinel/apps/api/main.py`). Backlog TASK-API-001 remains open |
+| Forge still has no task-execute endpoint | SUPERSEDED — the route shipped 2026-11-22 in `b8dc480d` (TASK-FRG-002) and was proven live 2026-12-02 by TASK-P22-180 (POST `/v1/task/execute` → 200 SUCCESS, engine ONLINE, on S1 Forge :8006). The 2026-11-14 code check on main `573da9c` predates the commit. Backlog TASK-API-001 is now live-proven; the record below is updated. |
 | Repository: zero open PRs, batch fully merged | Bridge PR list, 2026-11-14: **0 open PRs**. The owner's merge-all batch merged 16 PRs, including the rebased replacements (#92/#93/#96/#97) and dependabot numpy 1.26→2.2.6 (PR #51, merged last). Main = 573da9c |
 | The batch is deployed, not just merged | Fleet CD run 43569163501 on 573da9c: **success** (2026-11-14T07:02:09Z). Secret Scanning and Monorepo CI runs on the same SHA also succeeded |
 | CI is red on main: voice-regressions job failing | FRIDAY Universe CI/CD run 43569163089 on 573da9c: **failure**; the failing component is the `voice-regressions` job (`.github/workflows/friday-universe-ci.yml` — ruff on voice surfaces + pytest over 14 named voice/LiveKit/Gemini/CLI test files), first seen failing on push 37db125. Known issue, root cause not yet established → TASK-REL-002 |
@@ -139,7 +139,7 @@ Adopted 2026-11-17 (decision D-029, `docs/collaboration/DECISIONS.md`; evidence:
 | Task | One line |
 |---|---|
 | TASK-CI-003 | `run_workspace_test` has no pytest in the Server 2 venv |
-| TASK-API-001 | `/v1/task/execute` on Forge (Sentinel merged in PR #29; Forge route still absent — code-checked 2026-11-14, §3) |
+| TASK-API-001 | `/v1/task/execute` on Forge — SHIPPED 2026-11-22 (`b8dc480d`, TASK-FRG-002) and LIVE-PROVEN 2026-12-02 by TASK-P22-180 (200 SUCCESS, engine ONLINE on S1 Forge :8006). The 2026-11-14 "still absent" check is superseded. |
 | TASK-API-003 | Authentication matrix test: each agent accepts only its configured keys |
 | TASK-INF-LLM-001 | Inference provider key-pool audit (names and counts only) |
 | TASK-INF-LLM-002 | Provider failover drill under simulated outage |
