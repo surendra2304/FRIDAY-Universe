@@ -1,0 +1,375 @@
+{
+ "task": "TASK-P22-113",
+ "worker": "Muse TP10",
+ "ran_at_utc": "2026-12-01T22:18:42Z",
+ "loop_state_before": {
+  "cycles_completed": 11,
+  "last_cycle_at": "2026-11-21T01:27:06.383430+00:00"
+ },
+ "qa": {
+  "821": {
+   "render": "/opt/friday_universe/VyralX/renders/framed-REZwUljF8cc-p22126.mp4",
+   "duration_seconds": 39.43,
+   "audio_stream_count": 1,
+   "ass_file": "/opt/friday_universe/VyralX/renders/framed-REZwUljF8cc-p22126.ass",
+   "ass_events": 30,
+   "ass_speech_events": 28,
+   "ass_hook_events": 2,
+   "ass_malformed_lines": 0,
+   "ass_caption_tracks": 1,
+   "gates": {
+    "caption_track": {
+     "passed": true,
+     "reason": "single_caption_track",
+     "detail": {
+      "detections": [
+       {
+        "y": 0.15,
+        "start": 0.0,
+        "end": 4.0,
+        "text": "HE'S ABOUT TO REVEAL WHY HE THINKS THERE'S A CAT IN THE STORE."
+       },
+       {
+        "y": 0.85,
+        "start": 7.0,
+        "end": 8.0,
+        "text": "NO, I'M SORRY."
+       },
+       {
+        "y": 0.85,
+        "start": 8.0,
+        "end": 9.0,
+        "text": "WHAT? WHAT THE?"
+       },
+       {
+        "y": 0.85,
+        "start": 9.0,
+        "end": 10.0,
+        "text": "WHAT'S WRONG?"
+       },
+       {
+        "y": 0.85,
+        "start": 11.0,
+        "end": 13.0,
+        "text": "I DON'T SEE ANYTHING."
+       },
+       {
+        "y": 0.85,
+        "start": 14.0,
+        "end": 15.0,
+        "text": "WAIT, WAIT, JARED!"
+       },
+       {
+        "y": 0.85,
+        "start": 15.0,
+        "end": 16.0,
+        "text": "I CAN GRAB THIS FOR"
+       },
+       {
+        "y": 0.85,
+        "start": 16.0,
+        "end": 17.0,
+        "text": "HEY, NO!"
+       },
+       {
+        "y": 0.85,
+        "start": 17.0,
+        "end": 19.0,
+        "text": "WAIT, WHAT?"
+       },
+       {
+        "y": 0.85,
+        "start": 19.0,
+        "end": 20.0,
+        "text": "SOMETHING WRONG?"
+       },
+       {
+        "y": 0.85,
+        "start": 20.0,
+        "end": 21.0,
+        "text": "HEY, JARED, CAN YOU..."
+       },
+       {
+        "y": 0.85,
+        "start": 21.0,
+        "end": 22.5,
+        "text": "I KNEW IT! I KNEW"
+       },
+       {
+        "y": 0.85,
+        "start": 22.5,
+        "end": 24.0,
+        "text": "YOU HAD THE CAT!"
+       },
+       {
+        "y": 0.85,
+        "start": 25.0,
+        "end": 26.0,
+        "text": "MY STUFFED ANIMAL FOR WHEN"
+       },
+       {
+        "y": 0.85,
+        "start": 26.0,
+        "end": 27.0,
+        "text": "I WAS A KID."
+       },
+       {
+        "y": 0.85,
+        "start": 27.0,
+        "end": 28.5,
+        "text": "CRAZY, I STILL HAVE IT,"
+       },
+       {
+        "y": 0.85,
+        "start": 29.0,
+        "end": 30.5,
+        "text": "HEY, JARED, I WAS THINKING"
+       },
+       {
+        "y": 0.85,
+        "start": 30.5,
+        "end": 32.0,
+        "text": "WE SHOULD GET A CAT."
+       },
+       {
+        "y": 0.85,
+        "start": 32.0,
+        "end": 33.0,
+        "text": "REALLY? ARE YOU SURE?"
+       },
+       {
+        "y": 0.85,
+        "start": 33.0,
+        "end": 34.5,
+        "text": "YEAH, I'LL GO AND RUN."
+       },
+       {
+        "y": 0.85,
+        "start": 34.5,
+        "end": 35.5,
+        "text": "AH HA! GOTCHA!"
+       },
+       {
+        "y": 0.15,
+        "start": 35.5,
+        "end": 37.5,
+        "text": "HE SMIRKS, CONFIRMING HE KNEW ABOUT THE CAT ALL ALONG."
+       },
+       {
+        "y": 0.15,
+        "start": 37.5,
+        "end": 39.0,
+        "text": "HE SMIRKS, CONFIRMING HE\nKNEW ABOUT THE CAT ALL ALONG."
+       }
+      ],
+      "tracks": 1
+     }
+    },
+    "bgm": {
+     "passed": true,
+     "reason": "bgm_present",
+     "detail": {
+      "voiced_mean_dbfs": -16.96666666666667,
+      "voiceless_mean_dbfs": -20.65,
+      "voiced_segments": 3,
+      "voiceless_segments": 4,
+      "silence_intervals": [],
+      "silent_voiceless_gaps": [],
+      "bgm_source": null,
+      "voiceless_gaps": [
+       {
+        "start_seconds": 0.0,
+        "end_seconds": 4.06,
+        "rms_dbfs": -17.5,
+        "silent": false
+       },
+       {
+        "start_seconds": 5.0,
+        "end_seconds": 7.0,
+        "rms_dbfs": -16.1,
+        "silent": false
+       },
+       {
+        "start_seconds": 24.0,
+        "end_seconds": 25.0,
+        "rms_dbfs": -19.1,
+        "silent": false
+       },
+       {
+        "start_seconds": 35.33,
+        "end_seconds": 39.43,
+        "rms_dbfs": -29.9,
+        "silent": false
+       }
+      ]
+     }
+    },
+    "watermark": {
+     "passed": false,
+     "reason": "watermark_absent",
+     "detail": {
+      "marker_present": false,
+      "marker": null,
+      "lsb_payload_present": false,
+      "lsb_frames_checked": 1
+     }
+    },
+    "loudness": {
+     "passed": true,
+     "reason": "loudness_ok",
+     "detail": {
+      "integrated_loudness_lufs": -13.4,
+      "true_peak_dbfs": -1.2,
+      "clipped_samples": null
+     }
+    }
+   },
+   "passed": false,
+   "failed_gates": [
+    "watermark"
+   ],
+   "elapsed_seconds": 2055.6
+  },
+  "825": {
+   "render": "/opt/friday_universe/VyralX/renders/framed-VLhyp-XEJxs-p22126.mp4",
+   "duration_seconds": 14.88,
+   "audio_stream_count": 1,
+   "ass_file": "/opt/friday_universe/VyralX/renders/framed-VLhyp-XEJxs-p22126.ass",
+   "ass_events": 11,
+   "ass_speech_events": 9,
+   "ass_hook_events": 2,
+   "ass_malformed_lines": 0,
+   "ass_caption_tracks": 1,
+   "gates": {
+    "caption_track": {
+     "passed": false,
+     "reason": "multiple_caption_tracks:2",
+     "detail": {
+      "detections": [
+       {
+        "y": 0.85,
+        "start": 0.5,
+        "end": 2.0,
+        "text": "that a student driver"
+       },
+       {
+        "y": 0.85,
+        "start": 2.0,
+        "end": 3.0,
+        "text": "was having a hard time"
+       },
+       {
+        "y": 0.85,
+        "start": 3.0,
+        "end": 4.0,
+        "text": "navigating through"
+       },
+       {
+        "y": 0.5,
+        "start": 4.5,
+        "end": 6.0,
+        "text": "a nearby truck driver"
+       },
+       {
+        "y": 0.85,
+        "start": 4.5,
+        "end": 6.0,
+        "text": "A NEARBY TRUCK DRIVER DECIDED"
+       },
+       {
+        "y": 0.15,
+        "start": 12.5,
+        "end": 15.0,
+        "text": "AND THAT IS HOW IT ENDS."
+       },
+       {
+        "y": 0.85,
+        "start": 13.5,
+        "end": 14.5,
+        "text": "he felt safe"
+       }
+      ],
+      "tracks": 2
+     }
+    },
+    "bgm": {
+     "passed": true,
+     "reason": "bgm_present",
+     "detail": {
+      "voiced_mean_dbfs": -15.8,
+      "voiceless_mean_dbfs": -20.25,
+      "voiced_segments": 1,
+      "voiceless_segments": 2,
+      "silence_intervals": [],
+      "silent_voiceless_gaps": [],
+      "bgm_source": null,
+      "voiceless_gaps": [
+       {
+        "start_seconds": 0.0,
+        "end_seconds": 3.48,
+        "rms_dbfs": -17.5,
+        "silent": false
+       },
+       {
+        "start_seconds": 12.58,
+        "end_seconds": 14.88,
+        "rms_dbfs": -23.0,
+        "silent": false
+       }
+      ]
+     }
+    },
+    "watermark": {
+     "passed": false,
+     "reason": "watermark_absent",
+     "detail": {
+      "marker_present": false,
+      "marker": null,
+      "lsb_payload_present": false,
+      "lsb_frames_checked": 1
+     }
+    },
+    "loudness": {
+     "passed": true,
+     "reason": "loudness_ok",
+     "detail": {
+      "integrated_loudness_lufs": -14.2,
+      "true_peak_dbfs": -1.2,
+      "clipped_samples": null
+     }
+    }
+   },
+   "passed": false,
+   "failed_gates": [
+    "caption_track",
+    "watermark"
+   ],
+   "elapsed_seconds": 626.2
+  }
+ },
+ "hashes": {
+  "821": {
+   "render_sha256_before": "1f1262bae19ef17dfd6b72ffbfae701d9d73ff459f46f0ce2bfc009d9120f025",
+   "held_sha256_before": "294176d8cf0c1e4aa388b9455722805b186aea4b448dc5139a56d4d52c45b516",
+   "size": 38848373,
+   "duration": 39.43,
+   "audio_streams": 1,
+   "render_sha256_after": "1f1262bae19ef17dfd6b72ffbfae701d9d73ff459f46f0ce2bfc009d9120f025",
+   "held_sha256_after": "294176d8cf0c1e4aa388b9455722805b186aea4b448dc5139a56d4d52c45b516"
+  },
+  "825": {
+   "render_sha256_before": "6cc517c2b92a678c8ade0fc619fced3d12cd485e8332f9ffa2c2782616d64860",
+   "held_sha256_before": "1d4a46fea53c0593f7e6272457ee0d7a1648c4fa1ea3a2e8152e90ebda0ea48e",
+   "size": 4337128,
+   "duration": 14.88,
+   "audio_streams": 1,
+   "render_sha256_after": "6cc517c2b92a678c8ade0fc619fced3d12cd485e8332f9ffa2c2782616d64860",
+   "held_sha256_after": "1d4a46fea53c0593f7e6272457ee0d7a1648c4fa1ea3a2e8152e90ebda0ea48e"
+  }
+ },
+ "loop_state_after": {
+  "cycles_completed": 11,
+  "last_cycle_at": "2026-11-21T01:27:06.383430+00:00"
+ },
+ "finished_at_utc": "2026-12-01T23:03:25Z"
+}
