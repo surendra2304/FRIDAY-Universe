@@ -67,6 +67,56 @@ def _env_int(name: str, default: int, *, minimum: int) -> int:
         return default
 
 
+# P22-277: the import-sweep child is the allocator WATCH498 section 2 named --
+# the reflex brain's `scan_imports` walk imports every friday +
+# friday_deep module in one child process. Live S1 measurement
+# (2026-12-02): the full walk peaks at 233 MB RSS, and the four
+# OOM-killed sweep victims on 2026-12-02 carried 217-240 MB anon-rss.
+# The default bound below clears that peak with room for the surface
+# to grow; the pre-flight check keeps current + bound inside the
+# service cgroup cap, and the watchdog kills a child that passes the
+# bound mid-walk.
+_IMPORT_SCAN_RSS_DEFAULT_MB = 288
+_IMPORT_SCAN_RSS_MIN_MB = 64
+_IMPORT_SCAN_TIMEOUT_S = 300
+_IMPORT_SCAN_POLL_S = 0.25
+
+
+def _live_cgroup_memory() -> tuple[int | None, int | None]:
+    """This process's cgroup (used, limit) in bytes; (None, None) if unknown.
+
+    Reuses the FRD-041 reader, which resolves the process's *own* cgroup
+    from /proc/self/cgroup (reading the hierarchy root would report
+    host-wide memory, not the service cap). Lazily imported so this
+    module stays importable where the observability package is not;
+    any failure degrades to "no cgroup data" and the scan runs
+    unguarded, exactly as before this change.
+    """
+    try:
+        from friday.observability.proactive_engine import read_cgroup_memory
+    except Exception:
+        return None, None
+    try:
+        memory = read_cgroup_memory()
+    except Exception:
+        return None, None
+    if memory is None:
+        return None, None
+    return memory.used_bytes, memory.limit_bytes
+
+
+def _read_child_rss_kb(pid: int) -> int | None:
+    """VmRSS of a child pid from /proc, or None once it is gone."""
+    try:
+        with open(f"/proc/{pid}/status", encoding="utf-8") as handle:
+            for line in handle:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1])
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
+
+
 class IncidentKind(str, Enum):
     """The fault classes this brain knows how to reason about."""
 
@@ -196,12 +246,80 @@ class IncidentDetector:
         *,
         python_executable: str | None = None,
         test_timeout: int = 900,
+        import_scan_rss_mb: int | None = None,
+        import_scan_enabled: bool | None = None,
+        cgroup_reader: Callable[[], tuple[int | None, int | None]] | None = None,
     ) -> None:
         self.repo_root = Path(repo_root).resolve()
         self.python = python_executable or sys.executable
         self.test_timeout = test_timeout
+        # P22-277: bound the import-sweep child (see module constants).
+        # Env knobs let the operator retune without a code change;
+        # constructor args let tests inject values without env juggling.
+        self.import_scan_rss_mb = max(
+            _IMPORT_SCAN_RSS_MIN_MB,
+            import_scan_rss_mb
+            if import_scan_rss_mb is not None
+            else _env_int(
+                "FRIDAY_REFLEX_SCAN_IMPORTS_RSS_MB",
+                _IMPORT_SCAN_RSS_DEFAULT_MB,
+                minimum=_IMPORT_SCAN_RSS_MIN_MB,
+            ),
+        )
+        self.import_scan_enabled = (
+            import_scan_enabled
+            if import_scan_enabled is not None
+            else _env_flag("FRIDAY_REFLEX_SCAN_IMPORTS_ENABLED", True)
+        )
+        self._cgroup_reader = cgroup_reader or _live_cgroup_memory
 
     # -- imports ----------------------------------------------------------
+
+    def _run_bounded_child(
+        self, argv: list[str], *, timeout_s: int
+    ) -> tuple[int, str, str, bool]:
+        """Run a child, killing it if its RSS passes the import-scan bound.
+
+        Returns ``(returncode, stdout, stderr, aborted)`` where ``aborted``
+        is True only when the watchdog killed the child for breaching the
+        RSS bound. Raises :class:`subprocess.TimeoutExpired` on the
+        deadline, in the same words the old ``subprocess.run`` path
+        reported. The child is expected to print little (the import walk
+        prints one JSON line at the end), so the pipes cannot fill while
+        the poll loop runs.
+        """
+        bound_kb = self.import_scan_rss_mb * 1024
+        deadline = time.monotonic() + timeout_s
+        proc = subprocess.Popen(
+            argv,
+            cwd=self.repo_root,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        aborted = False
+        timed_out = False
+        while proc.poll() is None:
+            rss_kb = _read_child_rss_kb(proc.pid)
+            if rss_kb is not None and rss_kb > bound_kb:
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass  # exited between poll and kill; communicate reaps it
+                aborted = True
+                break
+            if time.monotonic() >= deadline:
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass
+                timed_out = True
+                break
+            time.sleep(_IMPORT_SCAN_POLL_S)
+        out, err = proc.communicate()
+        if timed_out:
+            raise subprocess.TimeoutExpired(argv, timeout_s)
+        return proc.returncode, out, err, aborted
 
     def scan_imports(self) -> list[Incident]:
         """Import every module in the package and report what cannot load.
@@ -209,7 +327,32 @@ class IncidentDetector:
         An unimportable module is the cheapest CRITICAL fault to find: it takes
         seconds, needs no test suite, and is exactly the class of breakage that
         reaches production because nobody imports that path in a test.
+
+        P22-277: the walk runs in a child that the 2026-12-02 OOM kills
+        proved can reach ~240 MB anon-rss inside the FRIDAY cgroup, so
+        the child is bounded two ways. The sweep is *skipped* when the
+        cgroup has no more than the bound in headroom, and the child is
+        *killed* if its RSS passes the bound mid-walk. A skip logs and
+        returns no incidents (the repair loop retries next pass); an
+        aborted walk reports one MEDIUM incident so the abort is visible,
+        never silent. Set FRIDAY_REFLEX_SCAN_IMPORTS_ENABLED=0 to disable
+        the periodic sweep entirely.
         """
+        if not self.import_scan_enabled:
+            logger.info("import scan disabled by FRIDAY_REFLEX_SCAN_IMPORTS_ENABLED")
+            return []
+        bound_mb = self.import_scan_rss_mb
+        used, limit = self._cgroup_reader()
+        if used is not None and limit is not None and used + bound_mb * 1024 * 1024 >= limit:
+            logger.warning(
+                "import scan skipped: cgroup headroom %.1f MB < %d MB bound "
+                "(used %.1f MB of %.1f MB)",
+                (limit - used) / 1024 / 1024,
+                bound_mb,
+                used / 1024 / 1024,
+                limit / 1024 / 1024,
+            )
+            return []
         script = (
             "import importlib, pkgutil, sys, json\n"
             "sys.path.insert(0, 'src')\n"
@@ -228,12 +371,9 @@ class IncidentDetector:
             "print(json.dumps(bad))\n"
         )
         try:
-            proc = subprocess.run(
+            _returncode, stdout, _stderr, aborted = self._run_bounded_child(
                 [self.python, "-c", script],
-                cwd=self.repo_root,
-                capture_output=True,
-                text=True,
-                timeout=300,
+                timeout_s=_IMPORT_SCAN_TIMEOUT_S,
             )
         except (subprocess.TimeoutExpired, OSError) as exc:
             return [
@@ -245,10 +385,20 @@ class IncidentDetector:
                     evidence={"error": str(exc)},
                 )
             ]
+        if aborted:
+            return [
+                Incident(
+                    kind=IncidentKind.IMPORT_FAILURE,
+                    severity=IncidentSeverity.MEDIUM,
+                    source="import_scan",
+                    summary=f"import scan aborted: child RSS passed the {bound_mb} MB bound",
+                    evidence={"bound_mb": bound_mb},
+                )
+            ]
 
         import json
 
-        payload = proc.stdout.strip().splitlines()
+        payload = stdout.strip().splitlines()
         if not payload:
             return []
         try:
