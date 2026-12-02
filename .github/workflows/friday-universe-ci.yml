@@ -340,6 +340,11 @@ jobs:
           # must run in PR CI); it runs in this venv (fabricated trim +
           # mocked libc, no live server — see
           # docs/collaboration/TASK-VOI-046-EVIDENCE.md).
+          # TASK-P22-159 cp2: tests/test_p22_159_spike_recorder.py rides
+          # in this invocation so the REL-068 guard sees it collected (a
+          # PR test must run in PR CI); it runs in this venv (scripted
+          # cgroup series + real /proc smaps_rollup, no live server — see
+          # docs/collaboration/TASK-P22-159-EVIDENCE-CP2.md).
           # TASK-FRD-069: tests/test_gemini_turn_ordering_frd069.py rides in
           # this invocation so the REL-068 guard sees it collected (a PR
           # test must run in PR CI); it runs in this venv (mocked Gemini
@@ -378,6 +383,7 @@ jobs:
             tests/test_frd068_memory_reporting.py \
             tests/test_ig_frd_003_job_hunt.py \
             tests/test_voi046_malloc_trim.py \
+            tests/test_p22_159_spike_recorder.py \
             tests/test_gemini_turn_ordering_frd069.py \
             tests/test_intent_classifier_tier.py \
             tests/test_dispatch_bus_memora_auth.py \
