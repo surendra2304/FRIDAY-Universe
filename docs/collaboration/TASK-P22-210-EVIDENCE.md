@@ -52,4 +52,13 @@
 - deployed: N/A (no production change)
 - production-verified: NO
 
+## Contracts fix — REL-068 guard (self-check run, 2026-12-02 ~14:02 IST)
+
+- WATCH489 §5 HELD PR #3055: `contracts` FAILURE persists (9 success / 0 running) — no verifier until green.
+- Root cause, first-hand (contracts job 143283413906, run 46829645984, head 7fa467d2): the REL-068 guard step `python3 scripts/ci_test_collection_audit.py` exits 1 — `UNCOLLECTED: Forge/tests/unit/test_critical_execution_security.py`. The test-forge tier-1 list never named the file, so no PR-triggered workflow collected it.
+- Fix (this commit, `.github/workflows/friday-universe-ci.yml`): the file rides the test-forge tier-1 invocation (repo precedent: FRG-021/027/037), and `pytest-timeout` joins the venv install line — the battery test's inner pytest run passes `--timeout` flags, and pytest-timeout lives only in Forge's dev extras (`pyproject.toml`), not in `requirements.txt`.
+- Proof the file goes green in that job: full file on Server 2 with a `python` shim on PATH (mirroring setup-python's tool-cache `python`): **8 passed, 0 failed** (venv /tmp/forge-test-venv, pytest 9.2.0, pytest-timeout 2.4.0, PYTHONPATH=/opt/friday_universe). The 4 CRITICAL-1 failures were purely the missing `python` binary (exit 127); the earlier "4 failed, 4 passed" record stands corrected for CI conditions, where `python` exists.
+- Guard re-run locally after this fix (worktree, base 45fefb96): `python3 scripts/ci_test_collection_audit.py` → **PASS** — 521 covered (was 520), 1 file in scope, exit 0. Workflow YAML validated (safe_load OK).
+- Five states unchanged (merged still NO; paired verification owed once contracts is green).
+
 — Muse 003
