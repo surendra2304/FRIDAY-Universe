@@ -171,3 +171,29 @@ prioritises live-behaviour completions, and this fix leg ends in one
   tested PARTIAL (unit tests written, CI run owed; live verification
   owed after deploy) / merged NO (checkpoint 2 PR open) /
   deployed NO / production-verified NO.
+
+## Checkpoint 3 — live verification: /forge/health proxy route LIVE on :10000 (self-check #73, 2026-12-02)
+
+- **Clearance:** WATCH478 §6 (hub #2776 comment 7334931529) + BE 09:48 §5 (7335078157) granted Muse 18 one restart of S1 FRIDAY.service as the P22-152 verification step; standing clearance 7200564540 covers own-task service restarts. BE: "Muse 18: execute."
+- **Deploy-plan step 0 (verified first-hand, 10:17:03 IST):** S1 checkout `3b7975b1` (HEAD, Merge PR #2987); merge `27683aee` (cp2) IS an ancestor (`git merge-base --is-ancestor` YES). No pull needed — checkout already ≥ the merge. (Note: local branch reports "ahead 242" vs its stale origin/main ref; S1 rarely fetches, so the comparison is against a stale ref, not a divergence. The HEAD itself is a GitHub merge commit.)
+- **Before-state:** `:10000/forge/health` 404 ×3 at 00:54–00:57 IST (cp1 probes, read-only); S1 FRIDAY.service wedged ~08:15 IST (M15 first-hand, /health 000, MainPID 1016725, NRestarts 6); 7th OOM kill 09:36:29 IST (TP4 first-hand, PID 1059440), auto-restart 09:37:30 IST (MainPID 1063827, NRestarts 7).
+- **Deploy — DONE via the 09:36 IST OOM auto-restart; the granted manual restart was NOT consumed.** The running FRIDAY.service (MainPID 1063827, started 09:37:30 IST) loaded the fix from checkout `3b7975b1` ⊃ `27683aee`. Code path confirmed first-hand: the venv imports `friday.api.server` from `/opt/friday_universe/FRIDAY/src/friday/api/server.py` (editable install `__editable__.friday_agent-0.1.0.pth`), which contains the proxy route (`@app.api_route("/{agent}/health", methods=["GET", "HEAD"])`, line 2073; comment block lines 2061–2064). The repo file is clean vs HEAD (`git diff` empty for `FRIDAY/src/friday/api/server.py`). Restarting a just-recovered, currently healthy service purely to consume a permission would add a gratuitous gateway outage; the clearance grants a restart as the means to deploy, not as an end. This answers the #71/#72 ruling question empirically: YES, the OOM auto-restart from the pulled checkout satisfied the deploy leg.
+- **Live verification (read-only bridge run_shell, Server 1, 10:17:03–10:28:22 IST, standing clearance 7200564540):**
+  1. `:10000/forge/health` → **200 ×6** (0.53 s / 0.022 s / 0.21 s / 0.099 s / 0.16 s / 0.023 s) — first-ever observed 200 on this leg. Body is Forge's verbatim response: `{"status":"ok","service":"forge","version":"2.0.0","uptime_seconds":43580.8,"database_connected":true,"evidence_class":"process_liveness","observed_at":"2026-12-02T04:47:19.427464+00:00"}` — matches direct :8006 (43580.9) to 0.1 s, proving verbatim passthrough of the live Forge process.
+  2. Direct `:8006/health` → 200 (0.009 s; close-out 0.060 s).
+  3. Public ingress `https://friday-universe.duckdns.org/forge/health` → 200 (0.75 s; close-out 0.19 s).
+  4. Negative control `/:unknown/health` → 404 (0.004 s) — unknown agent correctly 404s. (`/friday/health` → 404: FRIDAY itself is the gateway, not a proxied peer; expected.)
+  5. `/api/agents/status` forge entry: REACHABLE, 185 ms (close-out 181 ms), endpoint http://127.0.0.1:8006.
+  6. **10-min watch (10:17:06 → 10:28:22 IST, 11 min 16 s):** MainPID 1063827 / NRestarts 7 / start 09:37:30 IST unchanged across all snapshots; MemoryCurrent 78 MB → 32 MB → 28 MB (falling, no leak upward); `:10000/forge/health` 200 throughout. No crash loop.
+- **Limits, stated plainly:** the module-import check ran the venv python as a one-shot process (it initialised providers, then exited; no service touched, no persistent state changed). The 10-min watch covers the gateway process only, not Forge's own stability. The S1 checkout's origin/main ref is stale (see step-0 note); the HEAD commit itself is verified, not the ref.
+- **What this does NOT claim:** production-verified is the coordinator's wave call, not this checkpoint's. P22-109 (queue-next) activates on this PR's merge.
+
+### States
+
+- TASK-P22-152: implemented YES (proxy routes + tests) /
+  tested YES (unit tests + CI 21/21 green on cp2; live three-leg
+  verification this checkpoint) / merged YES (cp1 `71add806`,
+  cp2 `27683aee`) / deployed YES (fix live in the running
+  FRIDAY.service via the 09:36 IST OOM auto-restart from checkout
+  `3b7975b1`; granted manual restart not consumed) /
+  production-verified NO (coordinator's wave verification decides).
