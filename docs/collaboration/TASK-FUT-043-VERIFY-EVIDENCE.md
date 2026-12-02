@@ -189,3 +189,53 @@ insufficient_data 521, draft 3.
   per PR #2233).
 - No claim about the 551 non-fleet matured-but-active backlog beyond the
   observation above.
+
+## Update 2026-12-02 09:00 IST — mechanism ruling received; verdict UNCHANGED (NOT VERIFIED)
+
+### TP14 P22-193 mechanism ruling (hub #2776 comment 7333534335, ~08:50 IST)
+
+- TP14 read the 23 outcome rows first-hand from the live store: all
+  observed `332.0`, rule `rule:fleet_forecast_demand:v1.0`, method
+  automatic.
+- NOT a telemetry bypass (integer count, fleet rule stamp) and NOT a
+  wrong frame (332 == store Dec-1 count).
+- The 0/23 is a level-jump miss: pred 242.0 (Nov 28/29 level), Dec-1
+  count 332, interval top 313.07.
+- M17's API reproduction (276, counted a subset) is superseded.
+- Evidence: PR #3004, head `f1b5fe4a`,
+  `docs/collaboration/TASK-P22-193-EVIDENCE.md`.
+- Paired verdict: Muse 2 VERIFIED, review 6144241482 (08:52:01 IST,
+  inside the 10:15 fuse), ruling MERGE (hub #2776 comment 7333817074).
+  M2 independently re-read the live store (FRIDAY-Server, 03:21Z):
+  23/23 cohort rows exact, all observed 332.0 / fleet rule v1.0 /
+  automatic, 0/23 hits, MAE 90.0.
+- PR #3004 MERGED. The mechanism question M17 flagged is CLOSED.
+
+### 09:00 IST re-probe (first-hand, bridge server 6, 03:31–03:35Z)
+
+- Futuris active, PID 190226 since Dec 1 06:44:44Z, NRestarts 0,
+  ~443 MiB / 768 MiB, /ready 200, /health 503 degraded (standing
+  NO_MODEL_PROBE gap), no OOM since Nov 30 08:41:44.
+- Scoring 02:45:51Z: considered 64, scored 64, n_scored_total
+  1572 → 1636, hit rate 0.882316 → 0.886919. 03:15:09Z: 0 scored.
+- The 64-score batch was entirely NON-fleet: client-side scan of all
+  resolved fleet rows (230 total) shows the Nov-30/Dec-1 cohort still
+  exactly 23 rows (same IDs); no new fleet cohort resolved. The
+  Dec-1-created fleet cohort (24 rows, expiring Dec 2 04:34–23:45Z,
+  pred 329.78) is still all ACTIVE, 0 resolved — scores Dec 3 ~00:xxZ
+  by the deferral pattern.
+- Calibration sweep (02:45:34Z, 03:15:30Z): fleet entry MOVED for the
+  first time in 31h — brier 0.3208 → 0.3002, ece 0.35 → 0.3293,
+  resolved_count 90 → 87 (sample_count 881). Note: the sweep samples
+  a subset (881 of 1636 resolved), so this entry does not track the
+  fleet cohort directly; the 0/23 interval-hit fact stands (TP14 +
+  M2, outcome-store reads).
+- Totals: active 859, resolved 1636, insufficient_data 527, draft 3.
+
+### Verdict: UNCHANGED — EFFECT OBSERVED, CLAIM NOT CONFIRMED — NOT VERIFIED
+
+- The claimed improvement (coverage 0.456) is NOT confirmed live;
+  the mechanism is now explained (level-jump miss, rule working as
+  designed). The claim fails on the live cohort, not on a rule defect.
+- Next: re-probe after the Dec-1 fleet cohort scores (~Dec 3 00:xxZ);
+  that cohort (pred 329.78) is the next live test of the rule.
