@@ -5,7 +5,11 @@ The loop's contract, pinned here:
   * it never runs while Forge has assigned work (idle gate) and never
     runs with the kill switch off;
   * hypotheses come from Forge's own failure clusters, in the same
-    taxonomy as app.improvement.self_improve;
+    taxonomy as app.improvement.self_improve; when the previous ran
+    cycle already probed the dominant failure cluster and a second
+    cluster is present in the current mix, the next cycle rotates to
+    the second cluster's spec instead of re-testing the same spec
+    forever (TASK-P22-220);
   * a challenger is promoted only by the pre-declared bar (composite
     margin AND no generated-test regression) — never by a prettier
     story;
@@ -201,6 +205,111 @@ def test_hypothesis_without_failures_probes_least_tested_spec():
     hyp = form_hypothesis(tasks, {"cli_todo": 3, "api_items": 1})
     assert hyp.cluster is None
     assert hyp.spec_id in {"library_roman", "script_textstats"}
+
+
+def _mixed_failure_tasks() -> list[TaskEntity]:
+    """Dominant verification_failures (3) + second syntax_errors (1)."""
+    return [
+        make_task(TaskState.FAILED, "Verification failed: assert x"),
+        make_task(TaskState.FAILED, "verification battery: check failed"),
+        make_task(TaskState.FAILED, "Verification failed: assert y"),
+        make_task(TaskState.FAILED, "SyntaxError somewhere"),
+        make_task(TaskState.COMPLETED),
+    ]
+
+
+def test_hypothesis_rotates_to_second_cluster_when_previous_cycle_probed_dominant():
+    """TASK-P22-220: the previous cycle probed the dominant cluster,
+    so the next cycle rotates to the second cluster's spec instead of
+    re-testing the same spec while the mix persists."""
+    hyp = form_hypothesis(
+        _mixed_failure_tasks(), {}, prev_cluster="verification_failures"
+    )
+    assert hyp.cluster == "syntax_errors"
+    assert hyp.spec_id == "library_roman"
+    assert "rotating" in hyp.statement
+    assert "verification_failures" in hyp.statement
+
+
+def test_hypothesis_keeps_dominant_when_previous_cluster_differs():
+    hyp = form_hypothesis(
+        _mixed_failure_tasks(), {}, prev_cluster="syntax_errors"
+    )
+    assert hyp.cluster == "verification_failures"
+    assert hyp.spec_id == "cli_todo"
+    assert "rotating" not in hyp.statement
+
+
+def test_hypothesis_keeps_dominant_with_single_cluster_mix():
+    """No second cluster exists, so there is nothing to rotate to."""
+    tasks = [
+        make_task(TaskState.FAILED, "Verification failed: assert x"),
+        make_task(TaskState.FAILED, "verification battery: check failed"),
+    ]
+    hyp = form_hypothesis(tasks, {}, prev_cluster="verification_failures")
+    assert hyp.cluster == "verification_failures"
+    assert hyp.spec_id == "cli_todo"
+    assert "rotating" not in hyp.statement
+
+
+def test_hypothesis_rotation_picks_second_by_count():
+    """The runner-up is second by count, not first alphabetically:
+    runtime_failures (2) outranks missing_dependencies (1)."""
+    tasks = [
+        make_task(TaskState.FAILED, "Verification failed: assert x"),
+        make_task(TaskState.FAILED, "verification battery: check failed"),
+        make_task(TaskState.FAILED, "Verification failed: assert y"),
+        make_task(TaskState.FAILED, "something else entirely"),
+        make_task(TaskState.FAILED, "another odd failure"),
+        make_task(TaskState.FAILED, "ModuleNotFoundError: no module named x"),
+    ]
+    hyp = form_hypothesis(tasks, {}, prev_cluster="verification_failures")
+    assert hyp.cluster == "runtime_failures"
+    assert hyp.spec_id == "cli_todo"  # runtime_failures maps to cli_todo
+    assert "rotating" in hyp.statement
+
+
+def test_hypothesis_no_rotation_without_previous_cluster():
+    hyp = form_hypothesis(_mixed_failure_tasks(), {})
+    assert hyp.cluster == "verification_failures"
+    assert hyp.spec_id == "cli_todo"
+
+
+async def test_run_one_cycle_rotates_from_ledger_prev_cluster(tmp_path):
+    """TASK-P22-220: run_one_cycle threads the previous ran cycle's
+    hypothesis cluster (from the ledger) into form_hypothesis, so a
+    live ledger whose last cycle probed verification_failures rotates
+    the next cycle to the second cluster's spec."""
+    tasks = _mixed_failure_tasks()
+    writer = FakeWriter()
+    loop = make_loop(
+        tmp_path, tasks, FakeBattery((0.5, 1.0, 1.0), (1.0, 1.0, 1.0)), writer
+    )
+    idle_dir = tmp_path / "idle"
+    (idle_dir / "experiments.jsonl").write_text(
+        json.dumps(
+            {
+                "ts": "2026-11-28T00:00:00+00:00",
+                "status": "ran",
+                "experiment_id": "exp_20261128000000_cli_todo",
+                "spec_id": "cli_todo",
+                "hypothesis": {
+                    "cluster": "verification_failures",
+                    "statement": "prior cycle",
+                },
+                "verdict": "DISCARD",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    report = await loop.run_one_cycle()
+    assert report.status == "ran"
+    assert report.spec_id == "library_roman"
+    ledger = read_jsonl(idle_dir / "experiments.jsonl")
+    assert len(ledger) == 2
+    assert ledger[1]["hypothesis"]["cluster"] == "syntax_errors"
+    assert "rotating" in ledger[1]["hypothesis"]["statement"]
 
 
 def test_no_challenger_when_manifest_has_no_mutable_difference():
