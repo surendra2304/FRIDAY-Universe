@@ -10,6 +10,7 @@ UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from pydantic import BaseModel, Field
 
 from app.core.logging import get_logger
+from app.improvement.models import deterministic_proposal_id
 from app.improvement.self_improve import ImprovementProposal, ProposalStatus, SelfImprovementEngine
 from app.improvement.template_evolution import TemplateEvolutionEngine
 from app.integrations.intelx_client import IntelXResearchResult
@@ -146,7 +147,26 @@ class WebSocketConnectionManager:
                 if pattern_name in self.research_patterns:
                     continue
 
+                # Deterministic id per (cluster, finding): the same finding
+                # regenerates the same id across calls and restarts, so an
+                # approval recorded against it stays applyable.
+                prop_id = deterministic_proposal_id(
+                    "research_backed_improvement", finding.id
+                )
+                existing = (
+                    self.improvement_engine.proposals.get(prop_id)
+                    if self.improvement_engine
+                    else None
+                )
+                if existing is not None and existing.status in (
+                    ProposalStatus.APPLIED,
+                    ProposalStatus.REJECTED,
+                ):
+                    # Never re-propose a decided finding.
+                    continue
+
                 proposal = ImprovementProposal(
+                    id=prop_id,
                     title=f"Adopt IntelX Researched Pattern for {research_result.technology.title()} [{finding.id}]",
                     description=(
                         f"IntelX Technical Research identified superior pattern for '{research_result.technology}': "
@@ -161,7 +181,12 @@ class WebSocketConnectionManager:
                     evidence_task_ids=[f"INTELX-{finding.id}"],
                 )
 
-                if self.improvement_engine:
+                if existing is not None:
+                    # Refresh the live proposal in place, keep its status.
+                    existing.description = proposal.description
+                    existing.evidence_task_ids = proposal.evidence_task_ids
+                    proposal = existing
+                elif self.improvement_engine:
                     self.improvement_engine.proposals[proposal.id] = proposal
 
                 generated_proposals.append(proposal)
