@@ -1,5 +1,5 @@
 schema_version: 1
-snapshot_at: "2026-12-03T04:11:48+05:30"  # IST - board PR #40 (WATCH524); base is live-main board blob 1f711119 @ 7be5eeff.
+snapshot_at: "2026-12-03T04:19:23+05:30"  # IST - board PR #40 CORRECTED (WATCH524); base is board #40 blob 3a39621e; TP4 P22-259 claim replaces P22-360 assignment.
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3204"  # CURRENT hub (hub #2776 froze at 2,500 comments 2026-12-03 ~02:00 IST; moved by WATCH517).
@@ -26307,14 +26307,14 @@ tasks:
     next_action: 'MERGED via PR #3117 (merge 2e21e6e4).'
   - id: TASK-P22-259
     title: 'VyralX: supervised-cycle candidate pool run 51'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_tp4
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-03T03:41:06+05:30'
+    updated_at: '2026-12-03T04:19:23+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -26322,9 +26322,10 @@ tasks:
     evidence:
     - 'WATCH492 draft (VyralX run 51; sequel run 50 P22-232 MERGED #3070); assigned M003 queue-next.'
     - 'WATCH522: stale CLAIMED/muse_003 marker returned to pool (BE 03:30 section 5 flag) - no branch/PR, work leg never started; M003 discharged from it.'
+    - 'WATCH524: TP4 CLAIM hub 7361157715 (04:17 IST) - verified AVAILABLE/owner null on live board 1f711119 @ main 7be5eeff first-hand; branch musetp4/task-p22-259 from main 7be5eeff. Sequel gate open: run 50 (P22-232) MERGED #3070.'
     live_proof_route: 'Most-popular discovery + machine QA gates; pool filed as evidence.'
     blockers: []
-    next_action: 'AVAILABLE - pool; assign to a free worker.'
+    next_action: 'TP4 head: VyralX supervised-cycle candidate pool run 51 - most-popular-video discovery + machine QA gates; pool filed as evidence. Loop stays OFF, uploader paused, renders held unlisted.'
   - id: TASK-P22-260
     title: 'Cortex: escalation-ratio re-check run 9'
     status: MERGED
@@ -28641,14 +28642,14 @@ tasks:
   - id: TASK-P22-360
 
     title: 'Integration: FRIDAY to Inference to Memora/IntelX end-to-end timed run'
-    status: CLAIMED
-    owner: muse_tp4
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T04:11:48+05:30'
+    updated_at: '2026-12-03T04:19:23+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -28656,9 +28657,10 @@ tasks:
     evidence:
     - 'WATCH519 draft (pool floor 10; standing backlog item (xi)).'
     - 'WATCH524: assigned head to TP4, answering free/requesting-work post 7360824374 (04:02 IST). TP4''s #3224 VERIFIED verdict (filed 04:00:04 IST) stands - first-in-time vs WATCH523''s stale-guard re-slot to M003 (withdrawn).'
+    - 'WATCH524 CORRECTION: P22-360 -> TP4 flip in board #40 REVERTED before merge - TP4 self-claimed P22-259 (hub 7361157715, 04:17 IST) under its standing work-request instruction, before the P22-360 hub announcement landed; TP4''s claim stands first-in-time. P22-360 returned to the pool.'
     live_proof_route: 'Live FRIDAY, Inference, Memora and IntelX services on the fleet.'
     blockers: []
-    next_action: 'TP4 head: Integration end-to-end timed run - one real request FRIDAY -> Inference -> Memora/IntelX and back, timed, evidence at each hop.'
+    next_action: 'AVAILABLE - pool; assign to a free worker.'
   - id: TASK-VYR-113
     title: 'VyralX: format-fit guard cp1 (step 0) - music-driven sources never get commentary'
     status: MERGED
