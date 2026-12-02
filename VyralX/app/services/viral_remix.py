@@ -7,11 +7,15 @@ format:
 * Fast impact-font subtitles in the lower third, the same style the existing
   uploads use
 * If the source has **no narration**: a neural commentary voice-over
-  (edge-tts, Guy/Christopher) ducked over the original audio. The commentary
-  is synthesised per scene beat, each visual segment is retimed to its
-  beat's measured voice-over length, and the subtitles are aligned to the
-  finished narration audio with Whisper word timestamps, so the words, the
-  voice and the picture stay in sync (TASK-VYR-003)
+  (edge-tts, Guy/Christopher) ducked over the original audio — unless
+  the format-fit guard (TASK-VYR-059) classifies the clip
+  music-driven, in which case the candidate is skipped and no
+  commentary is ever added: a dance/music performance keeps its
+  original audio. The commentary is synthesised per scene beat, each
+  visual segment is retimed to its beat's measured voice-over length,
+  and the subtitles are aligned to the finished narration audio with
+  Whisper word timestamps, so the words, the voice and the picture
+  stay in sync (TASK-VYR-003)
 * If the source **already has narration**: no voice-over at all, the original
   audio stays at full volume and the subtitles come from a real transcript, so
   two voices never overlap
@@ -1868,6 +1872,122 @@ def check_render_caption_tracks(
     return ok, reason, detections
 
 
+# --------------------------------------------------------------------------- #
+# TASK-VYR-059 step 0 — format-fit guard (owner ruling 2026-12-03)
+# --------------------------------------------------------------------------- #
+# A music-driven performance (dance, singing, music) keeps its ORIGINAL
+# audio — no commentary voice-over is ever added. The classifier uses
+# only the signals that exist (source title + channel + scene-record
+# beat summaries/actions/settings/objects); it leans music_driven on
+# any strong music signal, so a dance clip is rejected at the guard
+# instead of reaching the commentary lane (that is how uNYeSioHPBY
+# shipped). Sports/stunt/skate/parkour is NOT music-driven — its audio
+# is ambience and commentary stays allowed there — but a music signal
+# anywhere wins: mixed evidence resolves to music_driven. Anything
+# else is unknown, and the guard does not skip it (step 2's QA gate
+# fails closed on unknown provenance at publish time instead).
+_MUSIC_DRIVEN_PATTERNS = tuple(
+    re.compile(pattern)
+    for pattern in (
+        r"\bdanc(?:e|es|ed|ing|er|ers)?\b",
+        r"\bchoreograph\w*\b",
+        r"\bballet\b",
+        r"\bbreakdanc\w*\b",
+        r"\bkrump\b",
+        r"\btwerk\w*\b",
+        r"\bsalsa\b",
+        r"\btango\b",
+        r"\bwaltz\b",
+        r"\bsing\w*\b",
+        r"\bvocal\w*\b",
+        r"\bsong\b",
+        r"\bmusic\w*\b",
+        r"\bconcert\b",
+        r"\bkaraoke\b",
+        r"\blip[\s-]?sync\b",
+        r"\bdj\b",
+        r"\bbeatbox\w*\b",
+        r"\borchestra\b",
+        r"\bsymphony\b",
+        r"\bbusking\b",
+        r"\bmusic video\b",
+        r"\bmusic performance\b",
+        r"\blive music\b",
+        r"\bpiano cover\b",
+        r"\bguitar cover\b",
+        r"\bdrum cover\b",
+        r"\bacoustic cover\b",
+        r"\bcover song\b",
+    )
+)
+_COMMENTARY_OK_PATTERNS = tuple(
+    re.compile(pattern)
+    for pattern in (
+        r"\bstunt\w*\b",
+        r"\bskate\w*\b",
+        r"\bparkour\b",
+        r"\bfreerun\w*\b",
+        r"\bbmx\b",
+        r"\bmotocross\b",
+        r"\bgymnast\w*\b",
+        r"\btrick[\s-]?shot\b",
+        r"\btrickshot\b",
+        r"\bfail compilation\b",
+        r"\bfails\b",
+        r"\bslam dunk\b",
+        r"\bdunk\b",
+        r"\bsoccer\b",
+        r"\bfootball\b",
+        r"\bbasketball\b",
+        r"\bboxing\b",
+        r"\bmma\b",
+        r"\bwrestling\b",
+        r"\bsurfing\b",
+        r"\bsnowboard\w*\b",
+        r"\bskiing\b",
+        r"\bwingsuit\b",
+        r"\bcliff div\w*\b",
+        r"\bbase jump\w*\b",
+    )
+)
+
+
+def classify_content_type(
+    title: str = "",
+    channel: str = "",
+    record: dict[str, Any] | None = None,
+) -> str:
+    """Classify a source as music-driven, commentary-ok, or unknown.
+
+    TASK-VYR-059 step 0. Signals are the ones that exist: the source
+    title + channel and the scene record's beat summaries, actions,
+    settings, objects and event arc. A single strong music signal
+    anywhere classifies ``music_driven``; the sports/stunt carve-out
+    only applies when no music signal fired, so mixed evidence
+    resolves to ``music_driven`` (fail-closed direction). Anything
+    else is ``unknown`` — the guard does not skip it.
+    """
+    parts = [str(title or ""), str(channel or "")]
+    if isinstance(record, dict):
+        for beat in record.get("beats") or []:
+            if not isinstance(beat, dict):
+                continue
+            parts.append(str(beat.get("summary") or ""))
+            parts.append(str(beat.get("setting") or ""))
+            for subject in beat.get("subjects") or []:
+                if isinstance(subject, dict):
+                    parts.append(str(subject.get("action") or ""))
+                    parts.append(str(subject.get("posture") or ""))
+            parts.extend(str(item) for item in (beat.get("objects") or []))
+        parts.append(str(record.get("event_arc") or ""))
+    text = " ".join(parts).lower()
+    if any(pattern.search(text) for pattern in _MUSIC_DRIVEN_PATTERNS):
+        return "music_driven"
+    if any(pattern.search(text) for pattern in _COMMENTARY_OK_PATTERNS):
+        return "commentary_ok"
+    return "unknown"
+
+
 def produce_viral_short(
     candidate: Any,
     db: Session,
@@ -1977,6 +2097,29 @@ def produce_viral_short(
                 "video_id": candidate.video_id,
                 "visual_defects": defects,
                 "watermark_text": str(record.get("watermark_text") or ""),
+            }
+        # TASK-VYR-059 step 0 (fail-closed format-fit guard, owner
+        # ruling 2026-12-03): a music-driven performance keeps its
+        # original audio — no commentary voice-over is ever added. The
+        # classifier leans music_driven, so a dance clip is rejected
+        # here instead of reaching the commentary lane (that is how
+        # uNYeSioHPBY shipped). The reject ledger keeps it out of
+        # future pools, same pattern as the other gates.
+        content_type = classify_content_type(
+            str(getattr(candidate, "title", "")),
+            str(getattr(candidate, "channel", "")),
+            record,
+        )
+        if content_type == "music_driven":
+            log.info(
+                "Skipping %s: music-driven performance (format-fit guard)",
+                candidate.video_id,
+            )
+            return {
+                "status": "SKIPPED",
+                "reason": "format_fit_music_driven",
+                "video_id": candidate.video_id,
+                "content_type": content_type,
             }
         scene = scene_text(record)
     else:
