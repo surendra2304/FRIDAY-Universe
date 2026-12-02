@@ -1059,6 +1059,14 @@ def run():
                 time.sleep(POLL_INTERVAL_SECS)
                 continue
 
+            # ── Strategy recovered ───────────────────────────────────
+            # A completed evaluation clears the sticky DEGRADED flag
+            # (P22-112: feature/signal failures set strategy DEGRADED,
+            # but no code path ever set it back to OK, so a single
+            # transient error latched the component DEGRADED forever).
+            if health.strategy != "OK":
+                health.set("strategy", "OK")
+
             daily_signals += 1
 
             # Qanat Linear Decay Smoothing filter. Missing OOS confidence stays
