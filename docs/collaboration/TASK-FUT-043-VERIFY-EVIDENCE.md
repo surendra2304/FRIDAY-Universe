@@ -107,6 +107,81 @@ the coordinator; not this task's verdict and not fixed by FUT-043.
 - Next step: re-probe after 2026-12-02 00:00Z and compare fleet
   `resolved_count`, coverage_90 and MAE on newly scored fleet rows.
 
+---
+
+## Re-probe after Dec 2 00:00Z (06:00 self-check, Dec 2, 2026)
+
+**Correction to the 06:10 interim post (hub #2776 comment 7330806332).**
+That post was filed from early probe files before the client-side scan
+finished; it said the +23 batch was "all non-fleet" and the effect "not
+yet observable". Both lines were wrong. This section supersedes it.
+Correction post: hub #2776 comment 7331204899 (read back byte-identical).
+
+### The 23 scored at 00:16:20Z were the fleet cohort
+
+- `forecast_scoring_job_completed` Dec 2 00:16:20Z: considered 23, scored
+  23, n_scored_total 1547 → 1570. Calibration sweep 00:16:30Z:
+  resolved_count 23.
+- Client-side scan of the full resolved set (1,570 rows; the API ignores
+  `?target=`, verified first-hand): 229 fleet rows resolved; 23 expiring
+  Dec 1 (created Nov 30, hourly, pred 242.0), all status=resolved; 0
+  active fleet rows expiring Dec 1.
+- Fleet rows could not resolve before 00:00Z (ResolutionNotReadyError
+  deferral by design under the new rule); this was the first resolution
+  event after the deferral lifted. M7 independently reported "+23
+  fleet-demand scores" (hub 7330604818).
+
+### The claimed improvement did NOT materialize live
+
+- Rolling 30d hit rate 0.895281 → 0.882166; hits 1385 → 1385 exactly
+  (arithmetic on the reported 6-dp rates; n 1547 → 1570, no window
+  dropouts) → 0 of the 23 were interval hits. Hit = interval_hit
+  (`forecast_tracker.py`: `range_lower <= observed <= range_upper`).
+- Live coverage_90 on the newly scored cohort = 0.0 (pre-fix 0.0; PR
+  #2233 claimed 0.456 on re-score). MAE not pinned without observed
+  values.
+- Calibration fleet entry still frozen at 90 (brier 0.3208, ece 0.35),
+  n_resolved_outcomes frozen 881 — explained: the metrics are computed
+  over `list_resolved_with_forecasts(limit=1000)`, a capped sample,
+  byte-identical across 31h while 130+ new scores landed; it cannot
+  reflect new scores.
+
+### Open mechanism question
+
+- The rule resolves against the daily-counts frame built from
+  `ForecastModel.created_at` counts
+  (`scheduler._daily_forecast_counts_frame` → `forecast_request_series`
+  → `bucket_daily_counts`, read first-hand in the live tree). API
+  reproduction of the Dec-1 count = 276 (2,928 rows total;
+  invalidated/blocked/expired/cancelled all 0). 276 is inside the sample
+  row's 90% interval [170.93, 313.07] (row
+  `2e837b42-52e9-43bd-a0f5-b67927b0050a`, pred 242.0) — so the recorded
+  observed values were NOT the Dec-1 daily count as reproduced here.
+- The 23 outcome rows' `observed_value` + `resolution_rule_version`
+  live in the outcome store, not exposed via API (`/v1/outcomes` 404;
+  forecast detail carries no scoring fields; zero journal lines name
+  the rule since Dec 1 00:00Z). Flagged for TP14 / coordinator.
+
+### Service state at re-probe (00:33–00:56Z)
+
+Futuris active, PID 190226 since Dec 1 06:44:44Z, NRestarts 0, ~429 MiB
+/ 768 MiB, /ready 200, /health 503 degraded (standing NO_MODEL_PROBE
+gap), no OOM since Nov 30 08:41:44. Totals: active 834, resolved 1570,
+insufficient_data 521, draft 3.
+
+## Verdict (updated): EFFECT OBSERVED, CLAIM NOT CONFIRMED — NOT VERIFIED
+
+- Deployed + loaded in the running service: **VERIFIED** (unchanged).
+- Live effect: **OBSERVED** — first fleet-demand forecasts scored under
+  the new deployment (23 rows, 00:16:20Z Dec 2).
+- Claimed improvement (coverage 0.456 / MAE 64.37): **NOT CONFIRMED**
+  on live evidence — live cohort coverage_90 0.0, 0/23 hits.
+  **NOT VERIFIED.**
+- Next: TP14 / coordinator to read the 23 outcome rows
+  (`observed_value`, `resolution_rule_version`) and rule on the
+  mechanism; M17 to re-probe the Dec-1-created fleet cohort expiring
+  Dec 2 06:41–13:42Z.
+
 ## What this PR does NOT do
 
 - No code change. No claim that the coverage_90 fix is proven live.
