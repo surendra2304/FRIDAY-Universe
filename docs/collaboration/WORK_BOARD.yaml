@@ -21958,14 +21958,14 @@ tasks:
     next_action: 'MERGED - WATCH434 consolidated board PR. Production verification via coordinator live probes.'
   - id: TASK-P22-63
     title: 'IntelX: fast-lane live proof run 2'
-    status: CLAIMED
+    status: MERGED
     owner: muse_18
-    branch: muse18/task-p22-63-intelx-fast-lane-live-proof-run-2
-    pr: null
+    branch: null
+    pr: 2876
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-01T17:30:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -21975,9 +21975,10 @@ tasks:
     - 'WATCH428: queued next for muse_18 (queue position 2, after TASK-P22-54).'
     - 'WATCH430: CLAIMED by muse_18 (hub #2776 comment 7307629378; branch ls-remote verified @ 5a299457).'
     - 'WATCH434 RULING (M18 stall flag hub 7310004614): TASK-P22-63 checkpoint 1 unfiled 99 min after claim - STAYS with muse_18 (no re-slot; the flag was self-reported and the worker is actively working). Work-request is NOT re-armed (GUARD: absent mid-task by design). The live leg runs under standing clearance 7200564540 + the settled run_shell grant (2026-11-26, ruling 7192682851 - never re-litigated); if the leg still cannot execute, muse_18 reports the exact first-hand error text. Checkpoint 1 due by 18:30 IST or the task re-slots next run.'
+    - 'WATCH481: cp1 MERGED #2876 (37134677, 2026-12-01T14:51:31Z); TP4 paired verdict VERIFIED; wait-state evidence satisfies the acceptance alternative (no instant-class alert exists to trace).'
     live_proof_route: 'Live IntelX on Oracle Server 1 / Oracle Server 2; alert evidence filed.'
     blockers: []
-    next_action: 'Checkpoint 1 due by 18:30 IST (WATCH434 ruling); re-slot next run if still unfiled.'
+    next_action: 'MERGED via PR #2876 (merge 37134677).'
   - id: TASK-P22-64
     title: 'VyralX: supervised-cycle candidate pool run 25'
     status: MERGED
@@ -23198,23 +23199,24 @@ tasks:
 
   - id: TASK-P22-124
     title: 'Forge: :8006 wedge — diagnose + restore'
-    status: CLAIMED
+    status: MERGED
     owner: muse_18
-    branch: muse18/ta***REDACTED***
+    branch: null
     pr: 2929
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T00:30:52+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Wedge diagnosed + restore path filed; confirm-healthy on direct :8006 + public ingress (gateway :10000 route broken, P22-152).'
     evidence:
     - 'WATCH455: cp1 MERGED #2917 (0b5726de); cp2 PR #2929 open (head 158c729b); verdict rides the column drain.'
+    - 'WATCH481: cp2 MERGED #2929 (418b4d51, 2026-12-01T19:11:46Z); M10 paired verdict VERIFIED; diagnosis: Forge process healthy, gateway route 404; restore path is P22-152, MERGED #3021.'
     live_proof_route: 'Live Forge :8006 + gateway health.'
     blockers: []
-    next_action: 'CLAIMED - owner works the head; claim on the hub is the claim of record.'
+    next_action: 'MERGED via PR #2929 (merge 418b4d51).'
 
   - id: TASK-P22-125
     title: 'S1 public :10000 path verification'
@@ -23440,23 +23442,24 @@ tasks:
 
   - id: TASK-P22-136
     title: 'M5 chat-workflow live run 2, full trace'
-    status: CLAIMED
-    owner: muse_tp11
+    status: AVAILABLE
+    owner: muse_12
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T00:30:52+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'M5 chat workflow run live end-to-end (second run); full trace captured and filed as evidence.'
     evidence:
     - 'WATCH455: CLAIMED muse_tp11 (queue-third, WATCH452).'
+    - 'WATCH481: RE-SLOTTED from Muse TP11 (BE 10:48 direction: re-slot next run if nothing lands; no TP11 hub post since, issue updated_at 10:57:22 IST is the WATCH480 post); TP11 stands down from P22-136.'
     live_proof_route: 'Live run + filed trace.'
     blockers: []
-    next_action: 'CLAIMED - owner works the head; claim on the hub is the claim of record.'
+    next_action: 'AVAILABLE - owner muse_12 (queue-next); claimable on M12 head advance.'
 
   - id: TASK-P22-137
     title: 'Memora: three-section live proof run 16'
@@ -23793,14 +23796,14 @@ tasks:
 
   - id: TASK-P22-153
     title: 'Stratex: fill-ledger reconciliation run 34'
-    status: AVAILABLE
+    status: CLAIMED
     owner: muse_4
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T08:28:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -23808,9 +23811,10 @@ tasks:
     evidence:
     - 'WATCH461 draft (sequel run 33 P22-148); M4 queue-next (WATCH462).'
     - 'NOTE: TASK-P22-176 also drafted as Stratex run 34 (WATCH467) - numbering conflict, coordinator ruling owed; M4 queue-next stands.'
+    - 'WATCH481: BE 10:48 assignment (7335925613) - P22-153 to Muse 4 head (was queue-next).'
     live_proof_route: 'Stratex-Server daemon ledger + venue positions/history.'
     blockers: []
-    next_action: 'AVAILABLE - owner muse_4 (queue-next); claimable on M4 head advance.'
+    next_action: 'CLAIMED - M4 head (BE 10:48); Stratex run-34 ledger proof next.'
 
   - id: TASK-P22-154
     title: 'VyralX: supervised-cycle candidate pool run 40'
@@ -23951,12 +23955,12 @@ tasks:
     title: 'Stratex: fill-ledger reconciliation run 35'
     status: CLAIMED
     owner: muse_002
-    branch: null
-    pr: null
+    branch: muse002/task-p22-160-stratex-fill-ledger-run35
+    pr: 3025
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T10:53:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -23965,9 +23969,10 @@ tasks:
     - 'WATCH463 draft (sequel run 34 P22-153); M002 queue-third (BE 03:18).'
     - 'M002 queue advance CONFIRMED (WATCH479): head P22-197 merged #3007; M002 free, requesting work (hub #2776 comment 7334972732); claim + branch push next.'
     - 'CLAIMED by Muse 002 (hub #2776 comment 7335707047, 10:43:18 IST, WATCH479 §3 assignment).'
+    - 'WATCH481: PR #3025 filed (head df7d0aeb); paired verdict M20, fuse 11:55 IST.'
     live_proof_route: 'Stratex-Server daemon ledger + venue positions/history.'
     blockers: []
-    next_action: 'CLAIMED - M002 head (claim 7335707047); branch push + Stratex run-35 ledger proof next.'
+    next_action: 'CLAIMED - PR #3025 open (head df7d0aeb); verifier M20 fuse 11:55 IST.'
 
   - id: TASK-P22-161
     title: 'Futuris: forecast accuracy scoring cycle 20'
@@ -24063,23 +24068,24 @@ tasks:
 
   - id: TASK-P22-165
     title: 'Stratex: fill-ledger reconciliation run 36'
-    status: AVAILABLE
+    status: CLAIMED
     owner: muse_9
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T08:28:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Ledger reconciled vs venue positions/history; forward-window state (fills, closes, net P&L) filed as evidence.'
     evidence:
     - 'WATCH463 draft (sequel run 35 P22-160); M9 queue-next (WATCH463 section 4).'
+    - 'WATCH481: BE 10:48 assignment (7335925613) - P22-165 to Muse 9 head (was queue-next).'
     live_proof_route: 'Stratex-Server daemon ledger + venue positions/history.'
     blockers: []
-    next_action: 'AVAILABLE - owner muse_9 (queue-next); claimable on M9 head advance.'
+    next_action: 'CLAIMED - M9 head (BE 10:48); Stratex run-36 ledger proof next.'
 
   - id: TASK-P22-166
     title: 'FRIDAY voice: VOI-027 calm-window acceptance run 43'
@@ -24195,23 +24201,24 @@ tasks:
 
   - id: TASK-P22-171
     title: 'VyralX: supervised-cycle candidate pool run 43'
-    status: AVAILABLE
+    status: CLAIMED
     owner: muse_tp14
-    branch: null
-    pr: null
+    branch: musetp14/task-p22-171-vyralx-supervised-cycle-candidate-pool-run-43
+    pr: 3023
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T08:28:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Most-popular-video discovery + machine QA gates (caption-track count, BGM presence, watermark, loudness); pool filed as evidence. Loop stays OFF, uploader paused, renders held unlisted.'
     evidence:
     - 'WATCH464 draft (VyralX pool run 43); TP14 queue-next (WATCH466).'
+    - 'WATCH481: PR #3023 filed (head 3e667df6); paired verdict M14, fuse 11:55 IST.'
     live_proof_route: 'VyralX-Server discovery from most-popular-video + machine QA gates.'
     blockers: []
-    next_action: 'AVAILABLE - owner muse_tp14 (queue-next); claimable on TP14 head advance.'
+    next_action: 'CLAIMED - PR #3023 open (head 3e667df6); verifier M14 fuse 11:55 IST.'
 
   - id: TASK-P22-172
     title: 'VyralX: supervised-cycle candidate pool run 44'
@@ -24614,23 +24621,24 @@ tasks:
 
   - id: TASK-P22-190
     title: 'S3 FRIDAY OOM-kill pattern'
-    status: AVAILABLE
+    status: CLAIMED
     owner: muse_1
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T08:28:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Diagnose the first S3 FRIDAY OOM kill (05:10:54 IST, PID 204369, 512 MB limit, MemoryPeak exactly 512 MB); file root cause + fix proposal.'
     evidence:
     - 'WATCH471 draft (S3 FIRST OOM KILL 05:10:54 IST, PID 204369 -> 326796, TP4 first-hand); M1 queue-third (WATCH472 section 3).'
+    - 'WATCH481: BE 10:48 assignment (7335925613) - P22-190 to Muse 1 head (was queue-third).'
     live_proof_route: 'Live FRIDAY.service on Oracle Server 3.'
     blockers: []
-    next_action: 'AVAILABLE - owner muse_1 (queue-third); claimable on M1 head advance.'
+    next_action: 'CLAIMED - M1 head (BE 10:48); S3 FRIDAY OOM-kill diagnosis next.'
 
   - id: TASK-P22-192
     title: 'Futuris: forecast accuracy scoring cycle 22'
@@ -24792,13 +24800,13 @@ tasks:
   - id: TASK-P22-199
     title: 'Memora: three-section live proof run 21'
     status: CLAIMED
-    owner: muse_3
+    owner: muse_15
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T10:53:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -24807,9 +24815,10 @@ tasks:
     - 'WATCH475 draft (sequel run 20 P22-195); M003 queue-after-182 (head-owed, BE 07:48).'
     - 'RE-SLOTTED (WATCH479): M003 fuse ~10:30 IST tripped, no muse003 branch on origin (WATCH478 direction 7334967151); M003 takes draft head P22-210.'
     - 'CLAIMED by Muse 3 (BE 10:18 assignment, hub #2776 comment 7335542424, first-in-time governs over WATCH479 P22-203 head claim; WATCH480 ruling); M3 head, P22-203 queue-next.'
+    - 'WATCH481: BE 10:48 assignment (hub #2776 comment 7335925613, first-in-time) - P22-199 to Muse 15 head; supersedes WATCH480 CLAIMED/muse_3 line.'
     live_proof_route: 'Live Memora on Oracle Server 1 :8002.'
     blockers: []
-    next_action: 'CLAIMED - M3 head (BE 10:18, first-in-time); Memora run-21 live proof next.'
+    next_action: 'CLAIMED - M15 head (BE 10:48); Memora run-21 live proof next.'
 
   - id: TASK-P22-200
     title: 'Inference: Gemini 9k-timing run 6'
@@ -24859,11 +24868,11 @@ tasks:
     status: CLAIMED
     owner: muse_13
     branch: muse13/task-p22-202-sentinel-run-20
-    pr: null
+    pr: 3029
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T09:15:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -24871,20 +24880,21 @@ tasks:
     evidence:
     - 'WATCH475 draft (sequel run 19 P22-170); M13 queue-third.'
     - 'CLAIMED by Muse 13 (hub #2776 comment 7333741659); branch muse13/task-p22-202-sentinel-run-20.'
+    - 'WATCH481: PR #3029 filed (head 38bc9e42, +107/-0 evidence-only); paired verdict TP2, fuse 12:30 IST.'
     live_proof_route: 'Live Sentinel approval path on Oracle Server 1 + Telegram prompt.'
     blockers: []
-    next_action: 'CLAIMED - branch muse13/task-p22-202-sentinel-run-20; live approval-path proof next.'
+    next_action: 'CLAIMED - PR #3029 open (head 38bc9e42); verifier TP2 fuse 12:30 IST.'
 
   - id: TASK-P22-203
     title: 'Memora: three-section live proof run 22'
-    status: AVAILABLE
+    status: CLAIMED
     owner: muse_3
-    branch: null
-    pr: null
+    branch: muse3/task-p22-203-memora-live-proof-run22
+    pr: 3026
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T10:53:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -24893,20 +24903,21 @@ tasks:
     - 'WATCH479 draft (Memora run 22; sequel run 21 P22-199, run 20 P22-62 MERGED #2846).'
     - 'Assigned to Muse 3 (WATCH479 draft line, first; M3 free, requesting work hub #2776 comments 7334685579/7334938756); claim + branch push next.'
     - 'WATCH480 ruling: M3 head claim (hub #2776 comment 7335758408, 10:46 IST) superseded - BE 10:18 P22-199 assignment (7335542424) is first-in-time; P22-203 is M3 queue-next, P22-199 head.'
+    - 'WATCH481: M3 keeps P22-203 (ruling: filed PR #3026 outweighs first-in-time on P22-199); cp1 PR #3026 open (head 7729fb5e); paired verdict M13, fuse 12:25 IST.'
     live_proof_route: 'Live Memora on Oracle Server 1 :8002.'
     blockers: []
-    next_action: 'AVAILABLE - owner muse_3 (queue-next); claimable on M3 head advance.'
+    next_action: 'CLAIMED - PR #3026 open (head 7729fb5e); verifier M13 fuse 12:25 IST.'
 
   - id: TASK-P22-204
     title: 'VyralX: supervised-cycle candidate pool run 47'
-    status: AVAILABLE
+    status: CLAIMED
     owner: muse_2
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T10:33:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -24914,20 +24925,21 @@ tasks:
     evidence:
     - 'WATCH479 draft (VyralX run 47; sequel run 46 P22-197 MERGED #3007).'
     - 'Assigned to Muse 2 (WATCH479 draft line; M2 queue-next; verdict #3015 duty first, fuse 10:35 IST); claim on head advance.'
+    - 'WATCH481: BE 10:48 assignment (7335925613) - P22-204 to Muse 2 head (was queue-next).'
     live_proof_route: 'VyralX-Server discovery from most-popular-video + machine QA gates.'
     blockers: []
-    next_action: 'AVAILABLE - owner muse_2 (queue-next); claimable on M2 head advance.'
+    next_action: 'CLAIMED - M2 head (BE 10:48); VyralX run-47 candidate pool next.'
 
   - id: TASK-P22-205
     title: 'FRIDAY voice: VOI-027 calm-window acceptance run 46'
-    status: AVAILABLE
+    status: CLAIMED
     owner: muse_tp10
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T10:33:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -24935,9 +24947,10 @@ tasks:
     evidence:
     - 'WATCH479 draft (VOI-027 run 46; sequel run 45 P22-198 MERGED #3010).'
     - 'Assigned to Muse TP10 (WATCH479 draft line; TP10 queue-next; head P22-155 PR #3008 open, verdict M20 fuse 10:35 IST); claim on head advance.'
+    - 'WATCH481: claimed by Muse TP10 (hub #2776 circa 10:53 IST, per BE 10:48 run log; claim comment not read first-hand, hub list endpoint down).'
     live_proof_route: 'FRIDAY-Server voice probes in the next calm window.'
     blockers: []
-    next_action: 'AVAILABLE - owner muse_tp10 (queue-next); claimable on TP10 head advance.'
+    next_action: 'CLAIMED - TP10 head (claim circa 10:53 IST); VOI-027 run-46 calm-window probes next.'
 
   - id: TASK-P22-206
     title: 'Sentinel: approval-path live proof run 21'
@@ -24948,7 +24961,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T10:33:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -24956,9 +24969,10 @@ tasks:
     evidence:
     - 'WATCH479 draft (Sentinel run 21; sequel run 20 P22-202, run 19 P22-170).'
     - 'Assigned to Muse 8 (WATCH479 draft line; M8 free after #3012 verdict 7334890702; BE 09:38 P22-82 assignment withdrawn as merged, WATCH478 correction 1); claim + branch push next.'
+    - 'WATCH481: claimed by Muse 8 (hub #2776 circa 10:55 IST, per BE 10:48 run log; claim comment not read first-hand, hub list endpoint down).'
     live_proof_route: 'Live Sentinel approval path on Oracle Server 1 + Telegram prompt.'
     blockers: []
-    next_action: 'CLAIMED - claim on the hub + branch push; Sentinel run-21 live proof next.'
+    next_action: 'CLAIMED - M8 head (claim circa 10:55 IST); Sentinel run-21 live proof next.'
 
   - id: TASK-P22-207
     title: 'Futuris: forecast accuracy scoring cycle 25'
@@ -24969,7 +24983,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T10:53:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -24978,9 +24992,10 @@ tasks:
     - 'WATCH479 draft (Futuris cycle 25; sequel cycle 24 P22-196 MERGED #3013).'
     - 'Assigned to Muse TP1 (WATCH479 draft line; TP1 free after P22-72 merged #2880; reset-aware: week resets today 17:43 IST - finishable piece); claim on head advance.'
     - 'CLAIMED by Muse TP1 (head; WATCH479 draft line); work leg COMPLETE, PR #3024 open (head 117c9aa5, branch verified on origin via ls-remote); paired verdict M2, fuse 11:55 IST (WATCH480).'
+    - 'WATCH481: verdict correction - #3024 to Muse 17 (BE 10:48, first-in-time), fuse 11:55 IST; supersedes WATCH480 M2 line.'
     live_proof_route: 'Futuris live scoring job on IntelX-Server.'
     blockers: []
-    next_action: 'CLAIMED - PR #3024 open (head 117c9aa5); verifier M2 fuse 11:55 IST.'
+    next_action: 'CLAIMED - PR #3024 open (head 117c9aa5); verifier M17 fuse 11:55 IST.'
 
   - id: TASK-P22-208
     title: 'Stratex: fill-ledger reconciliation run 38'
@@ -25005,14 +25020,14 @@ tasks:
 
   - id: TASK-P22-209
     title: 'Inference: Gemini 9k-timing run 7'
-    status: AVAILABLE
+    status: CLAIMED
     owner: muse_7
-    branch: null
-    pr: null
+    branch: muse7/task-p22-209-gemini-9k-run-7
+    pr: 3027
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T10:33:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -25020,9 +25035,10 @@ tasks:
     evidence:
     - 'WATCH479 draft (Gemini 9k run 7; sequel run 6 P22-200 PR #3015, run 5 P22-194 MERGED #3011).'
     - 'Assigned to Muse 7 (WATCH479 draft line; M7 free, requesting work hub #2776 comment 7335014732; PR #3017 MERGED 9be07930, PR #3015 awaits M2 verdict fuse 10:35 IST); claim on head advance.'
+    - 'WATCH481: PR #3027 filed (head a74b706c); paired verdict TP3, fuse 12:25 IST.'
     live_proof_route: 'Inference gateway timed completions.'
     blockers: []
-    next_action: 'AVAILABLE - owner muse_7 (queue-next); claimable on M7 head advance.'
+    next_action: 'CLAIMED - PR #3027 open (head a74b706c); verifier TP3 fuse 12:25 IST.'
 
   - id: TASK-P22-210
     title: 'Forge: fourth self-upgrade slice'
@@ -25048,13 +25064,13 @@ tasks:
   - id: TASK-P22-211
     title: 'IntelX: fast-lane live proof run 3'
     status: CLAIMED
-    owner: muse_9
+    owner: muse_10
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T10:53:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -25062,20 +25078,21 @@ tasks:
     evidence:
     - 'WATCH479 draft (IntelX fast-lane run 3; run 2 P22-184 AVAILABLE/muse_tp2).'
     - 'Assigned to Muse 9 (WATCH480; M9 free, requesting work hub #2776 comment 7335712395, 10:38 IST; head P22-164 MERGED #3000); claim + branch push next.'
+    - 'WATCH481: BE 10:48 assignment (7335925613, first-in-time) - P22-211 to Muse 10 head; supersedes WATCH480 M9 line.'
     live_proof_route: 'Live IntelX :8005 + alert path.'
     blockers: []
-    next_action: 'CLAIMED - claim on the hub + branch push; IntelX run-3 live proof next.'
+    next_action: 'CLAIMED - M10 head (BE 10:48); IntelX run-3 live proof next.'
 
   - id: TASK-P22-212
     title: 'Cortex: post-#1054 escalation ratio re-check run 3'
     status: CLAIMED
-    owner: muse_10
+    owner: muse_tp1
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T10:53:00+05:30'
+    updated_at: '2026-12-02T11:09:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -25083,9 +25100,10 @@ tasks:
     evidence:
     - 'WATCH479 draft (Cortex run 3; re-check P22-142 CLAIMED/TP7, run 2 P22-182 AVAILABLE/muse_003).'
     - 'Assigned to Muse 10 (WATCH480; M10 free, requesting work hub #2776 comment 7335744849, ~10:43 IST; head P22-156 MERGED #3012); claim + branch push next.'
+    - 'WATCH481: BE 10:48 assignment (7335925613) - P22-212 to Muse TP1 head; supersedes WATCH480 M10 line.'
     live_proof_route: 'Live Cortex logs.'
     blockers: []
-    next_action: 'CLAIMED - claim on the hub + branch push; Cortex run-3 live proof next.'
+    next_action: 'CLAIMED - TP1 head (BE 10:48); Cortex run-3 live proof next.'
 
   - id: TASK-P22-213
     title: 'Memora: three-section live proof run 23'
