@@ -1,16 +1,32 @@
 {
   "filed": [
     "openrouter-inclusionai-ling-3-2-flash-free",
-    "huggingface-microsoft-aion-1-0-instruct-2-3b"
+    "huggingface-microsoft-aion-1-0-instruct-2-3b",
+    "openrouter-scaledown-toolcall-free",
+    "huggingface-microsoft-vermeer-l-esm6b-multiscale",
+    "huggingface-microsoft-vermeer-l-ca",
+    "huggingface-microsoft-cogact2-robodojo",
+    "huggingface-microsoft-cogact2-robotwin-cleanrandom",
+    "huggingface-microsoft-cogact2-robotwin-clean",
+    "huggingface-microsoft-cogact2-libero",
+    "huggingface-nvidia-codonfm-encodon-5b-v1",
+    "huggingface-nvidia-codonfm-encodon-5b-cdwt-v1"
   ],
-  "last_run": "2026-11-25",
+  "last_run": "2026-12-02",
   "schema": "inference.discovery-state/v1",
   "seen": {
     "huggingface:NousResearch/Arete-27B": "2026-11-06",
     "huggingface:microsoft/Aion-1.0-Instruct-2.3B": "2026-11-18",
+    "huggingface:microsoft/CogACT2-LIBERO": "2026-11-26",
+    "huggingface:microsoft/CogACT2-RoboDojo": "2026-11-26",
+    "huggingface:microsoft/CogACT2-RoboTwin-Clean": "2026-11-26",
+    "huggingface:microsoft/CogACT2-RoboTwin-CleanRandom": "2026-11-26",
+    "huggingface:microsoft/vermeer-L-CA": "2026-11-30",
+    "huggingface:microsoft/vermeer-L-esm6B-multiscale": "2026-11-30",
     "huggingface:nvidia/BioReason-Pro-2-9B-RL": "2026-11-09",
     "huggingface:nvidia/BioReason-Pro-2-9B-SFT": "2026-11-09",
-    "huggingface:nvidia/C-RADIOv4-H-AV": "2026-10-28",
+    "huggingface:nvidia/CodonFM-Encodon-5B-CDWT-v1": "2026-11-25",
+    "huggingface:nvidia/CodonFM-Encodon-5B-v1": "2026-11-24",
     "huggingface:nvidia/MetricTrail": "2026-11-05",
     "huggingface:nvidia/Nemotron-Labs-Sigma-distill-3B-nfe16": "2026-11-09",
     "huggingface:nvidia/Nemotron-Labs-Sigma-distill-3B-nfe2": "2026-11-09",
@@ -22,11 +38,11 @@
     "huggingface:nvidia/Nemotron-Labs-Sigma-distill-8B-nfe8": "2026-11-09",
     "huggingface:nvidia/Nemotron-Labs-Sigma-distill-spec-3B": "2026-11-09",
     "huggingface:nvidia/Nemotron-Labs-Sigma-distill-spec-8B": "2026-11-09",
-    "huggingface:nvidia/Qwen3.8-27B-NVFP4-QAD": "2026-10-26",
+    "huggingface:nvidia/aerial-isac-neural-mti": "2026-11-11",
     "openrouter:baidu/ernie-5.5-flash-preview:free": "2026-11-10",
     "openrouter:inclusionai/ling-3.2-flash:free": "2026-11-13",
     "openrouter:liquid/lfm-3-1.7b:free": "2026-11-06",
-    "openrouter:particle-ai/particle-1:free": "2026-10-28"
+    "openrouter:scaledown/toolcall:free": "2026-12-01"
   },
   "version": 1,
   "window_days": 14
