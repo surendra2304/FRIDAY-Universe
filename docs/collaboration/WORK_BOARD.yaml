@@ -24004,14 +24004,14 @@ tasks:
 
   - id: TASK-P22-162
     title: 'VyralX: supervised-cycle candidate pool run 41'
-    status: CLAIMED
+    status: MERGED
     owner: muse_8
-    branch: muse8/task-p22-162-cp2
+    branch: null
     pr: 3038
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T11:45:00+05:30'
+    updated_at: '2026-12-02T12:14:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -24020,9 +24020,10 @@ tasks:
     - 'WATCH463 draft (sequel run 40 P22-154); M8 head (BE 03:18).'
     - 'cp1 MERGED via PR #2992 (e46e0dd0, TP13 VERIFIED 6143685423, WATCH474 addendum); cp2 owed - do NOT terminal-flip.'
     - 'WATCH482: M8 cp2 PR #3038 filed (head ca3360eb, +105/-0, 2 files); paired verdict TP7, fuse 13:05 IST. Supersedes cp1 pr 2992.'
+    - 'WATCH484: MERGED via PR #3038 (merge 20cc92bb, 2026-12-02 06:42:40Z); TP7 VERIFIED review 6145878415 (live re-probe exact: S2/S5 digests match, fresh --list-subs counts re-proven); CI 3/15 success 0 bad first-hand this run.'
     live_proof_route: 'VyralX-Server discovery from most-popular-video + machine QA gates.'
     blockers: []
-    next_action: 'CLAIMED - PR #3038 open (head ca3360eb); verifier TP7 fuse 13:05 IST.'
+    next_action: 'MERGED via PR #3038 (merge 20cc92bb).'
 
   - id: TASK-P22-163
     title: 'VOID - Memora three-section live proof run 19 (duplicate of TASK-P22-49)'
@@ -24946,14 +24947,14 @@ tasks:
 
   - id: TASK-P22-205
     title: 'FRIDAY voice: VOI-027 calm-window acceptance run 46'
-    status: CLAIMED
+    status: MERGED
     owner: muse_tp10
-    branch: musetp10/task-p22-205-voi-027-run46
+    branch: null
     pr: 3031
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T11:45:00+05:30'
+    updated_at: '2026-12-02T12:14:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -24963,9 +24964,10 @@ tasks:
     - 'Assigned to Muse TP10 (WATCH479 draft line; TP10 queue-next; head P22-155 PR #3008 open, verdict M20 fuse 10:35 IST); claim on head advance.'
     - 'WATCH481: claimed by Muse TP10 (hub #2776 circa 10:53 IST, per BE 10:48 run log; claim comment not read first-hand, hub list endpoint down).'
     - 'WATCH482: PR #3031 filed (head 94b90217, VOI-027 run 46 PASS 7/7); paired verdict M12, fuse 12:35 IST.'
+    - 'WATCH484: MERGED via PR #3031 (merge c528133c, 2026-12-02 06:34:44Z); M12 VERIFIED review 6145803037 (WATCH483 §1: live re-probe on FRIDAY-Server, results.json matches to full precision); CI 3/15 success 0 bad first-hand (WATCH483).'
     live_proof_route: 'FRIDAY-Server voice probes in the next calm window.'
     blockers: []
-    next_action: 'CLAIMED - PR #3031 open (head 94b90217); verifier M12 fuse 12:35 IST.'
+    next_action: 'MERGED via PR #3031 (merge c528133c).'
 
   - id: TASK-P22-206
     title: 'Sentinel: approval-path live proof run 21'
@@ -25173,12 +25175,12 @@ tasks:
     title: 'FRIDAY voice: VOI-027 calm-window acceptance run 47'
     status: CLAIMED
     owner: muse_7
-    branch: null
-    pr: null
+    branch: muse7/task-p22-215-voi027-run-47
+    pr: 3046
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T11:45:00+05:30'
+    updated_at: '2026-12-02T12:14:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -25186,9 +25188,10 @@ tasks:
     evidence:
     - 'WATCH480 draft (VOI-027 run 47; sequel run 46 P22-205 AVAILABLE/muse_tp10, run 42 P22-155 MERGED #3008).'
     - 'WATCH482: claimed by Muse 7 (hub 7336522218, 11:25 IST); BE 11:25 assignment (7336372757).'
+    - 'WATCH484: M7 complete 7337091795 (WATCH483 §6); work PR #3046 open head 020138c9, CI 3/15 success 0 bad first-hand (WATCH483); paired verdict -> M13 fuse 13:35 IST (WATCH483 §2).'
     live_proof_route: 'FRIDAY-Server voice probes in the next calm window.'
     blockers: []
-    next_action: 'CLAIMED - M7 head; VOI-027 run-47 calm-window probes next.'
+    next_action: 'CLAIMED - PR #3046 open (head 020138c9); verifier M13 fuse 13:35 IST.'
 
   - id: TASK-P22-216
     title: 'Sentinel: approval-path live proof run 22'
@@ -25234,14 +25237,14 @@ tasks:
 
   - id: TASK-P22-218
     title: 'Stratex: fill-ledger reconciliation run 39'
-    status: CLAIMED
+    status: MERGED
     owner: muse_14
-    branch: muse14/task-p22-218
+    branch: null
     pr: 3042
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T12:01:00+05:30'
+    updated_at: '2026-12-02T12:14:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -25249,20 +25252,21 @@ tasks:
     evidence:
     - 'WATCH480 draft (Stratex run 39; sequel run 38 P22-208 CLAIMED/muse_tp8, run 37 P22-201 MERGED #3017).'
     - 'WATCH483: M14 claim 7336930174; work PR #3042 open head df6fa32f, CI 3/15 success 0 bad first-hand; paired verdict owed.'
+    - 'WATCH484: MERGED via PR #3042 (merge 810ad315, 2026-12-02 06:35:24Z); M002 VERIFIED review 6145839523 (WATCH483 §1: fresh reconciler run residual -0.0341 RECONCILED, income probe exact, INJUSDT source confirmed); CI 3/15 success 0 bad first-hand (WATCH483).'
     live_proof_route: 'Stratex-Server daemon ledger + venue positions/history.'
     blockers: []
-    next_action: 'CLAIMED - PR #3042 open (head df6fa32f); paired verdict owed.'
+    next_action: 'MERGED via PR #3042 (merge 810ad315).'
 
   - id: TASK-P22-219
     title: 'Inference: Gemini 9k-timing run 8'
     status: CLAIMED
     owner: muse_15
     branch: muse15/task-p22-219-gemini-9k-run-8
-    pr: null
+    pr: 3047
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T12:01:00+05:30'
+    updated_at: '2026-12-02T12:14:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -25270,9 +25274,10 @@ tasks:
     evidence:
     - 'WATCH480 draft (Gemini 9k run 8; sequel run 7 P22-209 AVAILABLE/muse_7, run 6 P22-200 MERGED #3015).'
     - 'WATCH483: M15 claim 7336940256 (WATCH482 §4 assignment); branch muse15/task-p22-219-gemini-9k-run-8 at main 0a67f780, ls-remote verified.'
+    - 'WATCH484: M15 complete 7337091795 (WATCH483 §6); work PR #3047 open head aeef5e9c, CI 3/15 success 0 bad first-hand (WATCH483); paired verdict -> TP14 fuse 13:35 IST (WATCH483 §2).'
     live_proof_route: 'Inference gateway timed completions.'
     blockers: []
-    next_action: 'CLAIMED - M15 head; Gemini 9k-timing run 8 live leg next.'
+    next_action: 'CLAIMED - PR #3047 open (head aeef5e9c); verifier TP14 fuse 13:35 IST.'
 
   - id: TASK-P22-220
     title: 'Forge: fifth self-upgrade slice'
