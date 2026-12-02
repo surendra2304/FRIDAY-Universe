@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""TASK-P22-177 live-proof cycle (Memora three-section run 18, board slot), ON Oracle Server 1.
+
+One real write/read/promotion cycle across PRIVATE / SHARED (inter-agent) /
+UNIVERSAL against the live Memora service on 127.0.0.1:8002, with access
+controls at every rung and fail-closed write controls. Per-agent keys are
+loaded server-side from Memora's own EnvironmentFile
+(/opt/friday_universe/Memora/.env) in-process; key VALUES are never printed,
+logged, or copied off the server (names/presence only). Full per-step
+responses go to /tmp/p22177_cycle.json; stdout carries only PASS/FAIL lines,
+status codes, ids, scopes, and latencies.
+
+Method lineage: MEM-024 run 3 (M1 ladder + controls), MEM-026 probe package
+(payloads/thresholds), P14-05 run 5 (live-proven payload shape, 2026-11-30),
+TASK-P22-62 run 20 (this script, renumbered; continuity priors + dedup
+check added per TASK-P22-137 run-16 lesson). Board titles this slot
+"run 18" (TASK-P22-46 filed a distinct cycle under the same label on
+2026-12-01); this slot executes fresh with its own marker and record.
+No promotion sweep is run (owner-judgement ladder only; zero blast radius
+beyond this run's own synthetic records).
+"""
+import json
+import os
+import random
+import string
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+
+BASE = "http://127.0.0.1:8002"
+ENV_PATH = "/opt/friday_universe/Memora/.env"
+OUT_PATH = "/tmp/p22177_cycle.json"
+TASK = "TASK-P22-177"
+
+AGENT_KEY_VARS = {
+    "sentinel": "SENTINEL_API_KEY",
+    "friday": "FRIDAY_API_KEY",
+    "intelx": "INTELX_API_KEY",
+    "futuris": "FUTURIS_API_KEY",
+    "memora": "MEMORA_API_KEY",
+}
+
+_results = []
+_steps = {}
+_ok = [True]
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def expect(cond, label):
+    cond = bool(cond)
+    log(("PASS " if cond else "FAIL ") + label)
+    if not cond:
+        _ok[0] = False
+    _results.append({"label": label, "pass": cond})
+    return cond
+
+
+def load_keys(path):
+    found = {}
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            if k in AGENT_KEY_VARS.values():
+                found[k] = v.strip().strip('"').strip("'")
+    return found
+
+
+def call(name, agent, method, path, keys, body=None, auth=True):
+    headers = {"Content-Type": "application/json",
+               "X-Access-Purpose": f"{TASK} live proof run 18 (board slot)"}
+    if auth:
+        headers["X-Agent-Name"] = agent
+        headers["X-API-Key"] = keys[AGENT_KEY_VARS[agent]]
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
+    t0 = time.time()
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            raw = r.read().decode("utf-8", "replace")
+            status = r.status
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", "replace")
+        status = e.code
+    elapsed = round((time.time() - t0) * 1000.0, 1)
+    try:
+        parsed = json.loads(raw) if raw else {}
+    except json.JSONDecodeError:
+        parsed = {"_raw": raw[:500]}
+    _steps[name] = {"agent": agent, "method": method, "path": path,
+                    "status": status, "elapsed_ms": elapsed, "response": parsed}
+    log(f"[{name}] {agent} {method} {path} -> {status} ({elapsed} ms)")
+    return status, parsed, elapsed
+
+
+def find_in_search(parsed, memory_id):
+    items = parsed if isinstance(parsed, list) else (
+        parsed.get("results") or parsed.get("memories") or parsed.get("items") or []
+        if isinstance(parsed, dict) else [])
+    for i, item in enumerate(items):
+        if isinstance(item, dict) and item.get("id") == memory_id:
+            return i, item
+    return None
+
+
+def main():
+    keys = load_keys(ENV_PATH)
+    log(f"key names present: {sorted(keys.keys())}")
+    missing = [v for v in AGENT_KEY_VARS.values() if v not in keys]
+    if missing:
+        log(f"FAIL preflight: missing key vars {missing}")
+        return 1
+
+    now = datetime.now(timezone.utc)
+    stamp = now.strftime("%Y%m%d-%H%M")
+    rand = "".join(random.choices(string.ascii_lowercase + string.digits, k=6))
+    marker = f"P22177-{stamp}-{rand}"
+    phrase = "cobalt juniper ninefold ember"
+    content = (
+        f"{TASK} live-proof marker {marker}: synthetic test record for the "
+        "Memora three-section write/read/promotion cycle (board run 18). "
+        f"Distinctive phrase: {phrase}. No user data."
+    )
+    idem = f"p22-177-proof-{marker}"
+    log(f"MARKER={marker}")
+
+    # 0. Health (no auth)
+    s, health, _ = call("health", "memora", "GET", "/health", keys, auth=False)
+    expect(s == 200, f"health 200 (got {s})")
+    log(f"health body: {json.dumps(health)[:300]}")
+    # 0b. Continuity priors: latest completed cycles still recall UNIVERSAL
+    for label, pid in (
+        ("MEM-053", "ca019bd3-7f47-4b37-81db-fc80f72ebc90"),
+        ("P22-133", "feea5d5e-70c7-45c6-abe0-2a8ce425438c"),
+        ("P22-137", "f9b330b7-521f-4739-a9ad-f77f72f938fc"),
+    ):
+        s, r, _ = call(f"prior_{label}", "memora", "GET", f"/v1/memories/{pid}", keys)
+        expect(s == 200 and isinstance(r, dict) and r.get("scope") == "UNIVERSAL",
+               f"prior {label} recall 200 UNIVERSAL (got {s})")
+
+
+    # 1a. Fail-closed: no credentials (expect 401)
+    s, p, _ = call("write_no_auth", "sentinel", "POST", "/v1/memories", keys, {
+        "content_text": content, "scope": "PRIVATE",
+        "idempotency_key": idem + "-noauth", "source": TASK, "task_id": TASK,
+    }, auth=False)
+    expect(s == 401, f"no-auth write 401 fail-closed (got {s})")
+
+    # 1b. Fail-closed: sentinel key claiming another agent_id (expect 403)
+    s, p, _ = call("write_cross_agent", "sentinel", "POST", "/v1/memories", keys, {
+        "agent_id": "friday", "content_text": content, "scope": "PRIVATE",
+        "idempotency_key": idem + "-cross", "source": TASK, "task_id": TASK,
+    })
+    expect(s == 403, f"cross-agent write 403 fail-closed (got {s})")
+
+    # 1c. Fail-closed: direct UNIVERSAL write (expect 403)
+    s, p, _ = call("write_direct_universal", "sentinel", "POST", "/v1/memories", keys, {
+        "agent_id": "sentinel", "content_text": content, "scope": "UNIVERSAL",
+        "idempotency_key": idem + "-univ", "source": TASK, "task_id": TASK,
+    })
+    expect(s == 403, f"direct UNIVERSAL write 403 (got {s})")
+
+    # 2. Write PRIVATE as sentinel (owner)
+    s, w, _ = call("write_private", "sentinel", "POST", "/v1/memories", keys, {
+        "agent_id": "sentinel", "content_text": content, "scope": "PRIVATE",
+        "memory_type": "episodic",
+        "idempotency_key": idem, "source": TASK, "task_id": TASK,
+        "provenance": {"test_data": True, "task": TASK, "run": 18, "board_slot": "TASK-P22-177"},
+    })
+    expect(s == 201, f"write PRIVATE 201 (got {s})")
+    expect(not (w.get("is_duplicate") if isinstance(w, dict) else None),
+           "write created NEW record (is_duplicate falsy)")
+    mem_id = w.get("id") if isinstance(w, dict) else None
+    if not mem_id:
+        log(f"FAIL no memory id: {json.dumps(w)[:500]}")
+        with open(OUT_PATH, "w") as f:
+            json.dump({"marker": marker, "steps": _steps, "checks": _results}, f, indent=2, default=str)
+        return 1
+    log(f"MEMORY_ID={mem_id}")
+    log(f"write created={w.get('created_at')} namespace={w.get('namespace_id')} "
+        f"owner={w.get('owner_id')} lifecycle={w.get('lifecycle')} duplicate={w.get('is_duplicate')}")
+
+    # 3. PRIVATE rung: owner 200, non-owner 404
+    s, r, _ = call("read_private_owner", "sentinel", "GET", f"/v1/memories/{mem_id}", keys)
+    expect(s == 200 and r.get("scope") == "PRIVATE",
+           f"owner read 200 PRIVATE (got {s} {r.get('scope') if isinstance(r, dict) else ''})")
+    s, r, _ = call("read_private_nonowner", "friday", "GET", f"/v1/memories/{mem_id}", keys)
+    expect(s == 404, f"non-owner read 404 at PRIVATE (got {s})")
+
+    # 4. Promote PRIVATE -> SHARED (inter-agent: friday, intelx)
+    s, p, t1 = call("promote_shared", "sentinel", "POST", "/v1/promotion/promote", keys, {
+        "memory_id": mem_id, "target_scope": "SHARED",
+        "shared_with": ["friday", "intelx"],
+        "reason": f"{TASK} run 18 (board slot): promote to inter-agent section",
+    })
+    expect(s == 200 and isinstance(p, dict) and p.get("status") == "promoted"
+           and p.get("scope") == "SHARED" and p.get("from_scope") == "PRIVATE",
+           f"promote -> SHARED 200 promoted (got {s} {json.dumps(p)[:300]})")
+    log(f"promote SHARED path={p.get('path') if isinstance(p, dict) else '?'} latency={t1} ms")
+
+    # 5. SHARED rung: recipients 200, outsider 404, recipient search finds it
+    for agent in ("friday", "intelx"):
+        s, r, _ = call(f"read_shared_{agent}", agent, "GET", f"/v1/memories/{mem_id}", keys)
+        expect(s == 200 and r.get("scope") == "SHARED",
+               f"recipient {agent} read 200 SHARED (got {s})")
+    s, r, _ = call("read_shared_outsider", "futuris", "GET", f"/v1/memories/{mem_id}", keys)
+    expect(s == 404, f"outsider futuris read 404 at SHARED (got {s})")
+    q = urllib.parse.quote(phrase)
+    s, sr, _ = call("search_shared_friday", "friday", "GET",
+                    f"/v1/memories/search?q={q}&limit=50", keys)
+    hit = find_in_search(sr, mem_id) if s == 200 else None
+    expect(s == 200 and hit is not None, f"search finds target for friday at SHARED (got {s})")
+    if hit:
+        log(f"search friday SHARED: rank {hit[0] + 1}, keyword_score {hit[1].get('keyword_score')}")
+
+    # 6. Promote SHARED -> UNIVERSAL
+    s, p, t2 = call("promote_universal", "sentinel", "POST", "/v1/promotion/promote", keys, {
+        "memory_id": mem_id, "target_scope": "UNIVERSAL",
+        "reason": f"{TASK} run 18 (board slot): promote to universal section",
+    })
+    expect(s == 200 and isinstance(p, dict) and p.get("status") == "promoted"
+           and p.get("scope") == "UNIVERSAL" and p.get("from_scope") == "SHARED",
+           f"promote -> UNIVERSAL 200 promoted (got {s} {json.dumps(p)[:300]})")
+    log(f"promote UNIVERSAL path={p.get('path') if isinstance(p, dict) else '?'} latency={t2} ms")
+
+    # 7. UNIVERSAL rung: former outsider 200, search finds it
+    for agent in ("futuris", "friday", "sentinel"):
+        s, r, _ = call(f"read_universal_{agent}", agent, "GET", f"/v1/memories/{mem_id}", keys)
+        expect(s == 200 and r.get("scope") == "UNIVERSAL",
+               f"{agent} read 200 UNIVERSAL (got {s})")
+    s, sr, _ = call("search_universal_futuris", "futuris", "GET",
+                    f"/v1/memories/search?q={q}&limit=50", keys)
+    hit = find_in_search(sr, mem_id) if s == 200 else None
+    expect(s == 200 and hit is not None, f"search finds target for futuris at UNIVERSAL (got {s})")
+    if hit:
+        log(f"search futuris UNIVERSAL: rank {hit[0] + 1}, keyword_score {hit[1].get('keyword_score')}")
+    s, sr, _ = call("search_marker", "sentinel", "GET",
+                    f"/v1/memories/search?q={marker}&limit=10", keys)
+    hit = find_in_search(sr, mem_id) if s == 200 else None
+    expect(s == 200 and hit is not None, f"marker search finds target, id matches (got {s})")
+
+    # 8. Audit: both promotion rows present
+    s, a, _ = call("audit_promotions", "memora", "GET",
+                   "/audit?action=MEMORY_SCOPE_PROMOTED&limit=50", keys)
+    rows = a if isinstance(a, list) else (a.get("results", []) if isinstance(a, dict) else [])
+    mine = [x for x in rows if isinstance(x, dict) and x.get("memory_id") == mem_id]
+    expect(s == 200 and len(mine) >= 2, f"audit has both promotion rows (got {s}, {len(mine)} rows)")
+    for x in mine:
+        d = x.get("details", {}) if isinstance(x.get("details"), dict) else {}
+        log(f"audit row: {d.get('from_scope')}->{d.get('to_scope')} path={d.get('path')}")
+
+    with open(OUT_PATH, "w") as f:
+        json.dump({"marker": marker, "memory_id": mem_id, "idempotency_key": idem,
+                   "phrase": phrase, "steps": _steps, "checks": _results}, f, indent=2, default=str)
+    npass = sum(1 for r in _results if r["pass"])
+    log(f"SUMMARY marker={marker} memory_id={mem_id} checks {npass}/{len(_results)} "
+        f"{'ALL PASS' if _ok[0] else 'FAILURES PRESENT'}")
+    return 0 if _ok[0] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
