@@ -2083,13 +2083,16 @@ def meaning_gate(
     point = str(assessment.get("point") or "").strip()
     if not point:
         return "REJECT", "meaning_gate_no_point", {}
+    # Boilerplate first: a two-word hook like "watch this" is a
+    # boilerplate point, not merely a short one — the specific reason
+    # wins over the length check.
+    if _normalise_point(point) in _MEANING_BOILERPLATE:
+        return "REJECT", "meaning_gate_boilerplate_point", {"point": point}
     words = point.split()
     if len(words) < _MEANING_POINT_MIN_WORDS:
         return "REJECT", "meaning_gate_point_too_short", {"point_words": len(words)}
     if len(words) > _MEANING_POINT_MAX_WORDS:
         return "REJECT", "meaning_gate_point_too_long", {"point_words": len(words)}
-    if _normalise_point(point) in _MEANING_BOILERPLATE:
-        return "REJECT", "meaning_gate_boilerplate_point", {"point": point}
     payoff = str(assessment.get("payoff") or "").strip()
     if not payoff:
         return "REJECT", "meaning_gate_no_payoff", {}
