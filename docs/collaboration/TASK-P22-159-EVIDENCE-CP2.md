@@ -99,8 +99,11 @@
   The assertion was corrected to 3 to match that observed behavior.
   The corrected re-run's output was lost (truncated by a `git status`
   flood from a broken local clone in the same command), so the
-  corrected suite is **re-verified by CI on this PR, not by a local
-  re-run** — see the PR checks before treating `tested` as YES.
+  corrected suite was re-verified by CI on this PR: **21 checks on
+  head d541907e — 19 success, 2 skipped, 0 failed** (contracts guard
+  now passes after the tier-1 fix in §7; test-friday green, running
+  the new file via the tier-1 list). That CI-green run is the
+  verification for the corrected suite.
 - Both changed files imported and ran under pytest in that run (a
   syntax error would have failed collection), and the recorder code
   paths were exercised by the 13 passing new tests (env gates,
@@ -125,9 +128,9 @@
 
 ## 6. Five states (checkpoint 2)
 
-- implemented YES (code + tests, this PR) / tested NO — 40 passed
-  locally, 1 assertion corrected per observed output, corrected suite
-  re-verified by CI on this PR (see §4) / merged NO / deployed NO
+- implemented YES (code + tests, this PR) / tested YES (40 passed
+  locally + corrected assertion, CI 21 checks green on head d541907e:
+  19 success, 2 skipped, 0 failed — see §4) / merged NO / deployed NO
   (needs merge + deploy) / production-verified NO (cp1 verified,
   wave 11; cp2 awaits deploy).
 
