@@ -253,20 +253,30 @@ def test_app_js_endpoints_exist_in_dashboard_py():
             assert route_marker in dashboard, f"no {route_marker} route in dashboard.py"
 
 
-# --- 5. The Caddyfile maps the root paths without stripping -------------------
+# --- 5. The Caddyfile routes Stratex under /stratex* without stripping ------
+#
+# TASK-REL-171 (2026-12-02): the two root handles this test used to assert
+# (`handle /static/*` and `handle /api/v1/market/sector-heatmap` ->
+# 127.0.0.1:18003) were mirror-only. TASK-P22-78 (2026-12-01) synced the
+# mirror to the deployed /etc/caddy/Caddyfile on Server 1 (live sha256
+# 49e00e82..., re-verified first-hand 2026-12-02), which never had them —
+# the live gate for that sync never opened — and routes Stratex at
+# 13.211.78.20:8003 under `handle_path /stratex*`. The S1 18003 tunnel is
+# gone (no listener). The dashboard needs no root paths: its refs are
+# mount-relative (layer 1 of TASK-IG2-WEB-04-FIX-01, pinned by the tests
+# above). This test now pins the deployed routing contract instead:
+# /stratex* reaches Stratex, and the catch-all still serves FRIDAY.
 
-def test_caddyfile_maps_root_static_and_heatmap_without_stripping():
+def test_caddyfile_routes_stratex_under_prefix_without_stripping():
     caddy = (REPO_ROOT / "deploy" / "Caddyfile").read_text(encoding="utf-8")
-    assert "handle /static/*" in caddy, "root /static/* handle missing"
-    assert "handle /api/v1/market/sector-heatmap" in caddy, "heatmap handle missing"
+    assert "handle_path /stratex*" in caddy, "/stratex* handle missing"
+    stratex_block = caddy[caddy.index("handle_path /stratex*"):]
+    assert "13.211.78.20:8003" in stratex_block.split("}")[0], (
+        "stratex handle must proxy to Stratex"
+    )
     assert "handle_path /static" not in caddy, (
         "handle_path would strip /static and break Flask's static route"
     )
-    static_block = caddy[caddy.index("handle /static/*"):]
-    assert "127.0.0.1:18003" in static_block.split("}")[0], "static handle must proxy to Stratex"
-    heatmap_block = caddy[caddy.index("handle /api/v1/market/sector-heatmap"):]
-    assert "127.0.0.1:18003" in heatmap_block.split("}")[0], "heatmap handle must proxy to Stratex"
-    # Both handles must sit before the final catch-all `handle` to FRIDAY.
-    catch_all = caddy.rindex("    handle {\n        reverse_proxy 127.0.0.1:10000")
-    assert caddy.index("handle /static/*") < catch_all
-    assert caddy.index("handle /api/v1/market/sector-heatmap") < catch_all
+    # The /stratex* handle must sit before the final catch-all `handle` to FRIDAY.
+    catch_all = caddy.rindex("    handle {\n        reverse_proxy 15.134.130.145:10000")
+    assert caddy.index("handle_path /stratex*") < catch_all
