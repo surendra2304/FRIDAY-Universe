@@ -35,7 +35,13 @@ The cycle:
                  the margin rule and install a broken build as
                  champion. A challenger with no tests run at all (0
                  passed / 0 failed) is not blocked — no test signal
-                 exists to fail.
+                 exists to fail. Challenger selection never re-tests
+                 a shape already DISCARDed against the current
+                 champion manifest under the current failure cluster
+                 (P22-287, slice 9): plain rotation re-picked known
+                 DISCARDs, contradicting the loop's own lessons; a
+                 PROMOTE (a new champion manifest) or a changed
+                 failure mix re-opens every shape.
                  Win or lose, the result is recorded.
   lesson      -> a procedural-type memory written through
                  mesh.memory_fabric: PROMOTE lessons go to Forge's
@@ -727,6 +733,44 @@ def challenger_mutations(spec: GoldenSpec, base: list[str]) -> list[tuple[str, l
     return out
 
 
+def discarded_mutations(
+    ledger: list[dict[str, Any]],
+    spec_id: str,
+    champ_manifest: list[str],
+    cluster: str | None,
+) -> set[str]:
+    """Challenger shapes already DISCARDed against this champion+cluster.
+
+    TASK-P22-287 (slice 9): a DISCARD lesson already tells Forge not
+    to retry the shape "until the underlying failure mix changes",
+    but challenger selection ignored the ledger and rotation blindly
+    re-picked DISCARDed shapes against the same champion — both live
+    cli_todo shapes (drop_readme, py_only) DISCARDed in Nov 2026 and
+    the next cycle would re-test one of them, burning a daily-cap
+    cycle to re-prove a banked lesson. A shape counts as discarded
+    only while BOTH the champion manifest and the hypothesis cluster
+    are unchanged since its DISCARD: a PROMOTE installs a new
+    champion (new manifest — every shape is eligible again) and a
+    changed failure mix (new cluster) re-opens the shape, exactly as
+    the lesson promises.
+    """
+    out: set[str] = set()
+    for row in ledger:
+        if row.get("status") != "ran" or row.get("spec_id") != spec_id:
+            continue
+        if row.get("verdict") != "DISCARD":
+            continue
+        if (row.get("hypothesis") or {}).get("cluster") != cluster:
+            continue
+        champ = row.get("champion") or {}
+        if list(champ.get("manifest") or []) != list(champ_manifest):
+            continue
+        name = (row.get("challenger") or {}).get("mutation")
+        if name:
+            out.add(str(name))
+    return out
+
+
 def _is_stale(last: datetime, now: datetime) -> bool:
     """True when `last` is older than STALE_ACTIVE_AFTER_HOURS.
 
@@ -999,6 +1043,37 @@ class IdleExperimentLoop:
             )
             return CycleReport(
                 status="skipped", reason="no_challenger_differs", spec_id=spec.id
+            )
+        # TASK-P22-287 (slice 9): never re-test a shape already
+        # DISCARDed against the current champion manifest under the
+        # current failure cluster. When every catalogue shape is
+        # discarded, the cycle skips instead of burning a daily-cap
+        # slot re-proving banked lessons; a PROMOTE or a changed
+        # failure mix re-opens the shapes (see discarded_mutations).
+        discarded = discarded_mutations(
+            ledger, spec.id, champ_manifest, hypothesis.cluster
+        )
+        if discarded:
+            mutations = [
+                (name, manifest)
+                for name, manifest in mutations
+                if name not in discarded
+            ]
+        if not mutations:
+            self._append_jsonl(
+                self._ledger_path,
+                {
+                    "ts": datetime.now(UTC).isoformat(),
+                    "status": "skipped",
+                    "reason": "all_challenger_shapes_discarded",
+                    "spec_id": spec.id,
+                    "discarded_mutations": sorted(discarded),
+                },
+            )
+            return CycleReport(
+                status="skipped",
+                reason="all_challenger_shapes_discarded",
+                spec_id=spec.id,
             )
         rotation = prior_counts.get(spec.id, 0) % len(mutations)
         mutation_name, chall_manifest = mutations[rotation]
