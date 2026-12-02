@@ -1,4 +1,4 @@
-# TASK-P22-222 — Cortex post-#1054 escalation ratio re-check run 4, 48h log ratio evidence — 2026-12-02 ~12:45 IST
+# TASK-P22-222 — Cortex post-#1054 escalation ratio re-check run 4, 48h log ratio evidence — 2026-12-02 ~12:38 IST
 
 ## Assignment
 
@@ -26,7 +26,7 @@
   Cortex journal — see Gap below. The window is now closed; this evidence
   files the ratio for it as defined.
 
-## Service state — verified first-hand this run (S1, 12:34–12:45 IST)
+## Service state — verified first-hand this run (S1, 12:34–12:38 IST)
 
 - Cortex runs on **Server 1 (10.0.0.121) only**, PID **3946795** — the same PID
   as run 3, started Mon Nov 30 10:35:27 IST, uptime 2 days 02:01:30 at check
