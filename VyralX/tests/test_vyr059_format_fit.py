@@ -29,9 +29,22 @@ Offline: the audition, vision record, and quality gates are stubbed;
 no network, no TTS, no ffmpeg. Every test fails on pristine base
 code (no classifier, no guard — the dance candidate sails through to
 editorial).
+
+TASK-VYR-115 (owner order 2026-12-03 — video 2 verdict: worst video ever,
+"no meaning at all"): the meaning gate + end-to-end watch gate. A clip
+reaches the publish queue only with a meaning assessment that passes and
+a watch attestation that the final render was watched whole; a missing
+assessment/attestation holds the publish job in pending_approval (never
+queued), and a meaning REJECT skips the candidate outright. The gates are
+pure functions (meaning_gate / watch_gate) tested directly, plus
+produce_viral_short wiring tests: PASS+watched queues, REJECT skips,
+unassessed/unwatched/failed-watch holds. Every VYR-115 test fails on
+pristine base code (no gates, no gate wiring — an unassessed render
+queues for publish).
 """
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -297,3 +310,538 @@ def test_guard_passes_unknown(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="guard-passed"):
         vr.produce_viral_short(candidate, None)
     assert len(calls) == 1
+
+
+# --------------------------------------------------------------------------- #
+# TASK-VYR-115: meaning gate + end-to-end watch gate (publish gates).
+#
+# Owner order 2026-12-03 ~03:15 IST (video 2 verdict: worst video ever,
+# "no meaning at all"): PUBLISHING IS PAUSED until these gates exist.
+# The fixture is a 21-second dog-steals-the-blanket clip whose vision
+# record holds the whole point: the dog steals the blanket from the
+# sleeping cat, drags it across the room, and the cat gives up. The PASS
+# assessment states that point with a payoff the record grounds; the
+# REJECT assessments are the exact packages video 2 was — a payoff the
+# footage does not hold, and a point carried only by commentary.
+# --------------------------------------------------------------------------- #
+
+
+def _dog_record() -> dict:
+    return {
+        "beats": [
+            {
+                "summary": "A dog steals the blanket from the sleeping cat",
+                "setting": "living room",
+                "subjects": [
+                    {"action": "stealing the blanket", "posture": "moving"}
+                ],
+                "objects": ["blanket"],
+            },
+            {
+                "summary": "The dog drags the blanket across the room while the cat watches",
+                "setting": "living room",
+                "subjects": [
+                    {"action": "dragging the blanket", "posture": "moving"}
+                ],
+                "objects": ["blanket"],
+            },
+            {
+                "summary": "The cat gives up and curls on the floor",
+                "setting": "living room",
+                "subjects": [
+                    {"action": "curling on the floor", "posture": "still"}
+                ],
+                "objects": [],
+            },
+        ],
+        "event_arc": "blanket stolen and dragged",
+        "static": False,
+    }
+
+
+_DOG_DURATION = 21.0
+
+
+def _pass_assessment(**overrides) -> dict:
+    base = {
+        "point": "The dog steals the blanket and the cat lets him keep it",
+        "payoff": "The dog drags the blanket across the room",
+        "payoff_at_seconds": 14.5,
+        "point_source": "footage",
+    }
+    base.update(overrides)
+    return base
+
+
+def _pass_attestation(render_path, **overrides) -> dict:
+    base = {
+        "render_path": str(render_path),
+        "watched_whole": True,
+        "watched_seconds": _DOG_DURATION,
+        "narration_matches_visuals": True,
+        "makes_sense_whole": True,
+    }
+    base.update(overrides)
+    return base
+
+
+def test_dog_fixture_passes_format_fit_guard():
+    # The VYR-115 fixture must reach the publish gates, not the VYR-059
+    # guard: "Dog steals the blanket" / "Pet Clips" matches no music
+    # pattern and no commentary-ok pattern, so it is "unknown".
+    assert (
+        vr.classify_content_type(
+            "Dog steals the blanket", "Pet Clips", _dog_record()
+        )
+        == "unknown"
+    )
+
+
+def test_meaning_gate_passes_grounded_footage_point():
+    verdict, reason, details = vr.meaning_gate(
+        _pass_assessment(), _dog_record(), duration=_DOG_DURATION
+    )
+    assert verdict == "PASS"
+    assert reason == "meaning_gate_pass"
+    assert details["payoff_at_seconds"] == 14.5
+
+
+def test_meaning_gate_pending_without_assessment():
+    assert vr.meaning_gate(None, _dog_record(), duration=_DOG_DURATION) == (
+        "PENDING",
+        "meaning_gate_unassessed",
+        {},
+    )
+
+
+def test_meaning_gate_rejects_missing_point():
+    assert vr.meaning_gate(
+        _pass_assessment(point=""), _dog_record(), duration=_DOG_DURATION
+    )[1] == "meaning_gate_no_point"
+
+
+def test_meaning_gate_rejects_point_too_short():
+    # Two words is not a point a stranger gets in 3 seconds.
+    assert vr.meaning_gate(
+        _pass_assessment(point="Funny dog"), _dog_record(), duration=_DOG_DURATION
+    )[1] == "meaning_gate_point_too_short"
+
+
+def test_meaning_gate_rejects_point_too_long():
+    assert vr.meaning_gate(
+        _pass_assessment(point=" ".join(["word"] * 31)),
+        _dog_record(),
+        duration=_DOG_DURATION,
+    )[1] == "meaning_gate_point_too_long"
+
+
+@pytest.mark.parametrize("point", ["Wait for it", "Watch this", "Funny video"])
+def test_meaning_gate_rejects_boilerplate_point(point):
+    assert vr.meaning_gate(
+        _pass_assessment(point=point), _dog_record(), duration=_DOG_DURATION
+    )[1] == "meaning_gate_boilerplate_point"
+
+
+def test_meaning_gate_rejects_missing_payoff():
+    assert vr.meaning_gate(
+        _pass_assessment(payoff=""), _dog_record(), duration=_DOG_DURATION
+    )[1] == "meaning_gate_no_payoff"
+
+
+@pytest.mark.parametrize("payoff_at_seconds", [0, 99.0, "soon"])
+def test_meaning_gate_rejects_payoff_outside_clip(payoff_at_seconds):
+    assert vr.meaning_gate(
+        _pass_assessment(payoff_at_seconds=payoff_at_seconds),
+        _dog_record(),
+        duration=_DOG_DURATION,
+    )[1] == "meaning_gate_payoff_outside_clip"
+
+
+def test_meaning_gate_rejects_commentary_bolt_on():
+    # The video-2 package: a random clip with the point carried only by
+    # bolted-on commentary is rejected, however good the commentary is.
+    assert vr.meaning_gate(
+        _pass_assessment(point_source="commentary"),
+        _dog_record(),
+        duration=_DOG_DURATION,
+    )[1] == "meaning_gate_commentary_bolt_on"
+
+
+@pytest.mark.parametrize("point_source", ["title", "caption", ""])
+def test_meaning_gate_rejects_point_not_in_footage(point_source):
+    assert vr.meaning_gate(
+        _pass_assessment(point_source=point_source),
+        _dog_record(),
+        duration=_DOG_DURATION,
+    )[1] == "meaning_gate_point_not_in_footage"
+
+
+def test_meaning_gate_rejects_ungrounded_payoff():
+    # The payoff names things the footage does not hold.
+    assert vr.meaning_gate(
+        _pass_assessment(payoff="An elephant trumpets at sunrise"),
+        _dog_record(),
+        duration=_DOG_DURATION,
+    )[1] == "meaning_gate_payoff_ungrounded"
+
+
+def test_meaning_gate_rejects_unverifiable_without_record():
+    assert vr.meaning_gate(
+        _pass_assessment(), None, duration=_DOG_DURATION
+    )[1] == "meaning_gate_unverifiable"
+
+
+def test_meaning_gate_rejects_malformed_assessment():
+    assert vr.meaning_gate("not a dict", _dog_record(), duration=_DOG_DURATION) == (
+        "REJECT",
+        "meaning_gate_malformed",
+        {},
+    )
+
+
+def test_watch_gate_passes_full_attestation(tmp_path):
+    render = tmp_path / "viral-dogblanket01-a1b2c3.mp4"
+    verdict, reason, details = vr.watch_gate(
+        _pass_attestation(render), render_path=render, duration=_DOG_DURATION
+    )
+    assert verdict == "PASS"
+    assert reason == "watch_gate_pass"
+    assert details["duration"] == _DOG_DURATION
+
+
+def test_watch_gate_pending_without_attestation(tmp_path):
+    render = tmp_path / "viral-dogblanket01-a1b2c3.mp4"
+    assert vr.watch_gate(None, render_path=render, duration=_DOG_DURATION) == (
+        "PENDING",
+        "watch_gate_unwatched",
+        {},
+    )
+
+
+def test_watch_gate_rejects_render_mismatch(tmp_path):
+    render = tmp_path / "viral-dogblanket01-a1b2c3.mp4"
+    assert vr.watch_gate(
+        _pass_attestation(tmp_path / "other.mp4"),
+        render_path=render,
+        duration=_DOG_DURATION,
+    )[1] == "watch_gate_render_mismatch"
+
+
+def test_watch_gate_rejects_not_watched_whole(tmp_path):
+    render = tmp_path / "viral-dogblanket01-a1b2c3.mp4"
+    assert vr.watch_gate(
+        _pass_attestation(render, watched_whole=False),
+        render_path=render,
+        duration=_DOG_DURATION,
+    )[1] == "watch_gate_not_watched_whole"
+
+
+def test_watch_gate_rejects_unmeasured_watch(tmp_path):
+    render = tmp_path / "viral-dogblanket01-a1b2c3.mp4"
+    attestation = _pass_attestation(render)
+    del attestation["watched_seconds"]
+    assert vr.watch_gate(attestation, render_path=render, duration=_DOG_DURATION)[1] == (
+        "watch_gate_unmeasured"
+    )
+
+
+def test_watch_gate_rejects_partial_watch(tmp_path):
+    render = tmp_path / "viral-dogblanket01-a1b2c3.mp4"
+    assert vr.watch_gate(
+        _pass_attestation(render, watched_seconds=10.0),
+        render_path=render,
+        duration=_DOG_DURATION,
+    )[1] == "watch_gate_partial_watch"
+
+
+def test_watch_gate_rejects_narration_mismatch(tmp_path):
+    render = tmp_path / "viral-dogblanket01-a1b2c3.mp4"
+    assert vr.watch_gate(
+        _pass_attestation(render, narration_matches_visuals=False),
+        render_path=render,
+        duration=_DOG_DURATION,
+    )[1] == "watch_gate_narration_mismatch"
+
+
+def test_watch_gate_rejects_no_sense(tmp_path):
+    render = tmp_path / "viral-dogblanket01-a1b2c3.mp4"
+    assert vr.watch_gate(
+        _pass_attestation(render, makes_sense_whole=False),
+        render_path=render,
+        duration=_DOG_DURATION,
+    )[1] == "watch_gate_no_sense"
+
+
+def test_watch_gate_rejects_malformed_attestation(tmp_path):
+    render = tmp_path / "viral-dogblanket01-a1b2c3.mp4"
+    assert vr.watch_gate("not a dict", render_path=render, duration=_DOG_DURATION) == (
+        "REJECT",
+        "watch_gate_malformed",
+        {},
+    )
+
+
+# --------------------------------------------------------------------------- #
+# produce_viral_short wiring: the gates hold or release the publish job.
+# --------------------------------------------------------------------------- #
+
+
+class _FakeSession115:
+    """Records added rows; commit() flushes so ids are assigned (VYR-045)."""
+
+    def __init__(self):
+        self.added = []
+        self._next = 1
+
+    def add(self, obj):
+        self.added.append(obj)
+
+    def flush(self):
+        for obj in self.added:
+            if getattr(obj, "id", None) is None:
+                obj.id = self._next
+                self._next += 1
+
+    def commit(self):
+        self.flush()
+
+    def query(self, *args, **kwargs):
+        raise AssertionError("no queries in the stubbed path")
+
+
+def _vyr115_candidate(**overrides):
+    base = dict(
+        video_id="dogblanket01",
+        title="Dog steals the blanket",
+        channel="Pet Clips",
+        category="VIRAL",
+        hook="WAIT FOR IT",
+        duration=_DOG_DURATION,
+        view_count=1000,
+        license="",
+    )
+    base.update(overrides)
+    return SimpleNamespace(**base)
+
+
+def _wire_vyr115(monkeypatch, tmp_path, record):
+    """Stub everything produce_viral_short calls up to the gates, plus
+    render/caption/persist — so these tests isolate the VYR-115 gates.
+    Editorial/narration gates are covered by test_vyr014 / test_vyr045.
+    Returns the exact render path the run will produce (the project key
+    carries a random suffix, so uuid is pinned to a fixed hex)."""
+    render_dir = tmp_path / "renders"
+    media_dir = tmp_path / "media"
+    settings = SimpleNamespace(
+        render_dir=render_dir,
+        media_dir=media_dir,
+        ffmpeg_bin="ffmpeg",
+        viral_quality_gates_enabled=True,
+        viral_music_bed_enabled=True,
+        autonomous_publish_privacy="unlisted",
+        crosspost_export_enabled=False,
+    )
+    settings.prepare_directories = lambda: (
+        render_dir.mkdir(parents=True, exist_ok=True),
+        media_dir.mkdir(parents=True, exist_ok=True),
+    )
+    monkeypatch.setattr(vr, "get_settings", lambda: settings)
+    monkeypatch.setattr(vr, "download_audio_only", lambda *a: tmp_path / "probe.mp3")
+    monkeypatch.setattr(
+        vr,
+        "detect_speech",
+        lambda path: SimpleNamespace(has_speech=False, speech_seconds=0.0, text=""),
+    )
+    monkeypatch.setattr(vr, "download_source_video", lambda *a: tmp_path / "source.mp4")
+    monkeypatch.setattr(
+        vr,
+        "probe_media",
+        lambda path: SimpleNamespace(duration=21.0, has_audio=True, width=1080, height=1920),
+    )
+    monkeypatch.setattr(vr, "existing_upload_titles", lambda db: set())
+    monkeypatch.setattr(
+        vr.viral_quality,
+        "measure_event_arc",
+        lambda *a, **k: SimpleNamespace(
+            mean_change=0.5, max_change=0.9, static_ratio=0.1, peak_position=0.5
+        ),
+    )
+    monkeypatch.setattr(vr.viral_quality, "arc_gate", lambda arc: (True, "ok"))
+    monkeypatch.setattr(vr, "analyze_scene", lambda *a: record)
+    monkeypatch.setattr(vr, "record_visual_defects", lambda record: [])
+    monkeypatch.setattr(
+        vr,
+        "generate_editorial",
+        lambda *a, **k: {
+            "commentary": "The dog steals the blanket while the cat watches.",
+            "title": "Dog Steals The Blanket",
+            "description": "A dog steals the blanket and the cat lets him keep it.",
+            "hashtags": "",
+        },
+    )
+    monkeypatch.setattr(vr.viral_quality, "check_consistency", lambda **k: [])
+    monkeypatch.setattr(vr.viral_quality, "check_structure", lambda **k: [])
+    monkeypatch.setattr(vr.viral_quality, "check_script_length", lambda **k: [])
+    monkeypatch.setattr(vr.viral_quality, "evaluate_narration_fit", lambda **k: [])
+    monkeypatch.setattr(
+        vr,
+        "build_scene_tracks",
+        lambda *a, **k: {
+            "total_seconds": 21.0,
+            "narration_path": tmp_path / "narration.wav",
+            "beats": [],
+        },
+    )
+    monkeypatch.setattr(vr, "_last_sentence_coverage", lambda *a, **k: 1.0)
+    monkeypatch.setattr(
+        vr,
+        "build_commentary_cues",
+        lambda tracks, script: [
+            {"start": 0.0, "end": 2.0, "text": "The dog steals the blanket"}
+        ],
+    )
+    monkeypatch.setattr(
+        "app.services.viral_bgm.prepare_music_bed",
+        lambda *a, **k: (tmp_path / "bed.wav", "synth-bed"),
+    )
+
+    def _fake_render(*args, **kwargs):
+        out = Path(args[1])
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.touch()
+        return out
+
+    monkeypatch.setattr(vr, "render_scene_timed", _fake_render)
+    monkeypatch.setattr(
+        vr,
+        "check_render_caption_tracks",
+        lambda *a, **k: (
+            True,
+            "single_caption_track",
+            [{"y": 0.85, "start": 0.0, "end": 1.0, "text": "hello"}],
+        ),
+    )
+    monkeypatch.setattr(
+        vr,
+        "build_metadata",
+        lambda *a, **k: {"title": "T", "description": "D", "tags": [], "category_id": ""},
+    )
+    monkeypatch.setattr(
+        vr.uuid, "uuid4", lambda: SimpleNamespace(hex="a1b2c3d4e5f6")
+    )
+    return render_dir / "viral-dogblanket01-a1b2c3.mp4"
+
+
+def _publish_jobs(session):
+    return [o for o in session.added if type(o).__name__ == "PublishJob"]
+
+
+def test_produce_queues_when_meaning_passes_and_render_watched(monkeypatch, tmp_path):
+    render_path = _wire_vyr115(monkeypatch, tmp_path, _dog_record())
+    session = _FakeSession115()
+    result = vr.produce_viral_short(
+        _vyr115_candidate(),
+        session,
+        publish=True,
+        meaning_assessment=_pass_assessment(),
+        watch_attestation=_pass_attestation(render_path),
+    )
+    assert result["status"] == "QUEUED_FOR_PUBLISH"
+    assert result["meaning_gate"] == "PASS"
+    assert result["watch_gate"] == "PASS"
+    assert result["publish_blocked_reason"] is None
+    assert result["publish_job_status"] == "queued"
+    jobs = _publish_jobs(session)
+    assert len(jobs) == 1
+    assert jobs[0].status == "queued"
+    assert jobs[0].approved_at is not None
+
+
+def test_produce_skips_meaning_rejected_candidate(monkeypatch, tmp_path):
+    _wire_vyr115(monkeypatch, tmp_path, _dog_record())
+    session = _FakeSession115()
+    result = vr.produce_viral_short(
+        _vyr115_candidate(),
+        session,
+        publish=True,
+        meaning_assessment=_pass_assessment(
+            payoff="An elephant trumpets at sunrise"
+        ),
+    )
+    assert result["status"] == "SKIPPED"
+    assert result["reason"] == "meaning_gate_payoff_ungrounded"
+    assert result["meaning_gate"] == "REJECT"
+    assert session.added == []  # nothing persisted, no publish job
+
+
+def test_produce_skips_commentary_bolt_on(monkeypatch, tmp_path):
+    _wire_vyr115(monkeypatch, tmp_path, _dog_record())
+    session = _FakeSession115()
+    result = vr.produce_viral_short(
+        _vyr115_candidate(),
+        session,
+        publish=True,
+        meaning_assessment=_pass_assessment(point_source="commentary"),
+    )
+    assert result["status"] == "SKIPPED"
+    assert result["reason"] == "meaning_gate_commentary_bolt_on"
+    assert session.added == []
+
+
+def test_produce_holds_unassessed_render_pending_approval(monkeypatch, tmp_path):
+    _wire_vyr115(monkeypatch, tmp_path, _dog_record())
+    session = _FakeSession115()
+    result = vr.produce_viral_short(_vyr115_candidate(), session, publish=True)
+    # A publish job exists, but it is HELD: status QUEUED_FOR_PUBLISH
+    # means a job was created; publish_job_status is authoritative.
+    assert result["status"] == "QUEUED_FOR_PUBLISH"
+    assert result["meaning_gate"] == "PENDING"
+    assert result["publish_blocked_reason"] == "meaning_gate_unassessed"
+    assert result["publish_job_status"] == "pending_approval"
+    jobs = _publish_jobs(session)
+    assert len(jobs) == 1
+    assert jobs[0].status == "pending_approval"
+    assert jobs[0].approved_at is None
+
+
+def test_produce_holds_unwatched_render_pending_approval(monkeypatch, tmp_path):
+    _wire_vyr115(monkeypatch, tmp_path, _dog_record())
+    session = _FakeSession115()
+    result = vr.produce_viral_short(
+        _vyr115_candidate(),
+        session,
+        publish=True,
+        meaning_assessment=_pass_assessment(),
+    )
+    assert result["meaning_gate"] == "PASS"
+    assert result["watch_gate"] == "PENDING"
+    assert result["publish_blocked_reason"] == "watch_gate_unwatched"
+    assert result["publish_job_status"] == "pending_approval"
+    jobs = _publish_jobs(session)
+    assert len(jobs) == 1
+    assert jobs[0].status == "pending_approval"
+
+
+def test_produce_holds_failed_watch_pending_approval(monkeypatch, tmp_path):
+    render_path = _wire_vyr115(monkeypatch, tmp_path, _dog_record())
+    session = _FakeSession115()
+    result = vr.produce_viral_short(
+        _vyr115_candidate(),
+        session,
+        publish=True,
+        meaning_assessment=_pass_assessment(),
+        watch_attestation=_pass_attestation(
+            render_path, narration_matches_visuals=False
+        ),
+    )
+    assert result["meaning_gate"] == "PASS"
+    assert result["watch_gate"] == "REJECT"
+    assert result["publish_blocked_reason"] == "watch_gate_narration_mismatch"
+    assert result["publish_job_status"] == "pending_approval"
+    jobs = _publish_jobs(session)
+    assert len(jobs) == 1
+    assert jobs[0].status == "pending_approval"
+    # The render is kept for review — only the publish is blocked.
+    renders = [o for o in session.added if type(o).__name__ == "RenderJob"]
+    assert len(renders) == 1
+    assert renders[0].status == "completed"

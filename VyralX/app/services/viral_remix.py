@@ -32,6 +32,16 @@ script has no hook/payoff structure, or whose measured narration does not
 fit the clip. The narration is synthesised per beat with varied prosody,
 and a synthesized music bed plays under every render, so the captions'
 music is real.
+
+TASK-VYR-115 (owner order 2026-12-03 — video 2 verdict: worst video ever,
+"no meaning at all"): PUBLISHING IS PAUSED until the publish gates exist.
+:func:`meaning_gate` and :func:`watch_gate` are the gates: a clip reaches
+the publish queue only with a meaning assessment that passes (a real
+point/story/payoff a stranger gets in 3 seconds, grounded in the footage)
+and a watch attestation that the final render was watched whole. A
+missing assessment or attestation never discards the render — the publish
+job waits in ``pending_approval`` for the owner, which the publish worker
+never uploads. A meaning REJECT skips the candidate outright.
 """
 from __future__ import annotations
 
@@ -1988,12 +1998,197 @@ def classify_content_type(
     return "unknown"
 
 
+# --------------------------------------------------------------------------- #
+# TASK-VYR-115: meaning gate + end-to-end watch gate (publish gates).
+#
+# Owner order 2026-12-03 ~03:15 IST (video 2 verdict: worst video ever,
+# "no meaning at all"): PUBLISHING IS PAUSED until these gates exist.
+# Technical QA alone never publishes again — a clip reaches the publish
+# queue only with a meaning assessment that passes AND a watch attestation
+# that the final render was watched whole. Both gates are pure functions
+# over plain data (assessment / attestation + the vision record / render),
+# so they are testable offline with no network, TTS, or ffmpeg.
+#
+# Verdicts: "PASS" (assessed and holds), "REJECT" (assessed and fails —
+# the candidate is skipped / the publish is refused), "PENDING" (no
+# assessment / attestation supplied yet — the render is kept, the publish
+# job waits in pending_approval for the owner). PENDING is fail-closed:
+# nothing publishes on an unassessed clip, but a good render is never
+# discarded for paperwork that has not arrived yet.
+# --------------------------------------------------------------------------- #
+_MEANING_POINT_MIN_WORDS = 3
+_MEANING_POINT_MAX_WORDS = 30
+
+
+def _normalise_point(point: str) -> str:
+    """Lowercase, de-punctuate, single-space — for boilerplate matching."""
+    return " ".join(re.sub(r"[^a-z0-9 ]", " ", str(point or "").lower()).split())
+
+
+_MEANING_BOILERPLATE = frozenset({
+    # Generic hooks with no point of their own — the point must say what
+    # the clip IS, not that it should be watched.
+    "wait for it",
+    "watch this",
+    "watch till the end",
+    "watch until the end",
+    "you wont believe what happens next",
+    "you wont believe this",
+    "funny video",
+    "funny clip",
+    "viral video",
+    "viral clip",
+    "amazing video",
+    "insane video",
+    "crazy video",
+    "best video ever",
+    "must watch",
+    "like and subscribe",
+    "follow for more",
+})
+
+
+def meaning_gate(
+    assessment: dict[str, Any] | None,
+    record: dict[str, Any] | None,
+    *,
+    duration: float,
+) -> tuple[str, str, dict[str, Any]]:
+    """Judge a meaning assessment: does this clip have a point?
+
+    The assessment is the operator's (or model's) record of the clip's
+    point, in the shape::
+
+        {
+            "point": "The dog steals the blanket and the cat lets him keep it",
+            "payoff": "The dog drags the blanket across the room",
+            "payoff_at_seconds": 14.5,
+            "point_source": "footage",  # "footage" only — see below
+        }
+
+    A clip passes only when the point is a real one-sentence point a
+    stranger gets in 3 seconds (3-30 words, not boilerplate), the payoff
+    is a moment inside the clip grounded in the vision record (the payoff
+    names real things from the footage — the same content-word test the
+    consistency gate uses), and the point lives in the FOOTAGE. A point
+    carried only by bolted-on commentary (``point_source == "commentary"``)
+    or by the title is rejected: random viral clip + commentary is the
+    exact package video 2 was. A missing assessment is PENDING, not a
+    rejection — the publish waits instead of the render being discarded.
+    """
+    if assessment is None:
+        return "PENDING", "meaning_gate_unassessed", {}
+    if not isinstance(assessment, dict):
+        return "REJECT", "meaning_gate_malformed", {}
+    point = str(assessment.get("point") or "").strip()
+    if not point:
+        return "REJECT", "meaning_gate_no_point", {}
+    # Boilerplate first: a two-word hook like "watch this" is a
+    # boilerplate point, not merely a short one — the specific reason
+    # wins over the length check.
+    if _normalise_point(point) in _MEANING_BOILERPLATE:
+        return "REJECT", "meaning_gate_boilerplate_point", {"point": point}
+    words = point.split()
+    if len(words) < _MEANING_POINT_MIN_WORDS:
+        return "REJECT", "meaning_gate_point_too_short", {"point_words": len(words)}
+    if len(words) > _MEANING_POINT_MAX_WORDS:
+        return "REJECT", "meaning_gate_point_too_long", {"point_words": len(words)}
+    payoff = str(assessment.get("payoff") or "").strip()
+    if not payoff:
+        return "REJECT", "meaning_gate_no_payoff", {}
+    payoff_at = assessment.get("payoff_at_seconds")
+    if (
+        isinstance(payoff_at, bool)
+        or not isinstance(payoff_at, (int, float))
+        or float(payoff_at) <= 0
+        or float(payoff_at) > float(duration)
+    ):
+        return "REJECT", "meaning_gate_payoff_outside_clip", {
+            "payoff_at_seconds": payoff_at, "duration": duration,
+        }
+    point_source = str(assessment.get("point_source") or "").strip().lower()
+    if point_source == "commentary":
+        return "REJECT", "meaning_gate_commentary_bolt_on", {
+            "point_source": point_source,
+        }
+    if point_source != "footage":
+        return "REJECT", "meaning_gate_point_not_in_footage", {
+            "point_source": point_source,
+        }
+    if not isinstance(record, dict):
+        return "REJECT", "meaning_gate_unverifiable", {}
+    if not _mentions_scene(payoff, scene_text(record)):
+        return "REJECT", "meaning_gate_payoff_ungrounded", {
+            "payoff": payoff[:120],
+        }
+    return "PASS", "meaning_gate_pass", {
+        "point": point,
+        "payoff_at_seconds": float(payoff_at),
+    }
+
+
+def watch_gate(
+    attestation: dict[str, Any] | None,
+    *,
+    render_path: Any,
+    duration: float,
+) -> tuple[str, str, dict[str, Any]]:
+    """Judge an end-to-end watch attestation for one finished render.
+
+    The attestation is the watcher's record of having watched the final
+    render whole, in the shape::
+
+        {
+            "render_path": "/.../viral-<id>-<rand>.mp4",  # THIS render
+            "watched_whole": True,
+            "watched_seconds": 19.5,       # >= the render duration
+            "narration_matches_visuals": True,
+            "makes_sense_whole": True,
+        }
+
+    A missing attestation is PENDING (publish waits). Any failed check is
+    REJECT — the publish stays blocked (pending_approval) so the owner can
+    re-watch or reject the render; the render itself is never discarded
+    by this gate. The attestation must name this exact render path: an
+    attestation for a different render proves nothing about this one.
+    """
+    if attestation is None:
+        return "PENDING", "watch_gate_unwatched", {}
+    if not isinstance(attestation, dict):
+        return "REJECT", "watch_gate_malformed", {}
+    attested_render = str(attestation.get("render_path") or "")
+    if not attested_render or attested_render != str(render_path):
+        return "REJECT", "watch_gate_render_mismatch", {
+            "attested_render": attested_render,
+            "render": str(render_path),
+        }
+    if attestation.get("watched_whole") is not True:
+        return "REJECT", "watch_gate_not_watched_whole", {}
+    watched = attestation.get("watched_seconds")
+    if isinstance(watched, bool) or not isinstance(watched, (int, float)):
+        return "REJECT", "watch_gate_unmeasured", {}
+    if float(watched) < float(duration):
+        return "REJECT", "watch_gate_partial_watch", {
+            "watched_seconds": watched, "duration": duration,
+        }
+    if attestation.get("narration_matches_visuals") is not True:
+        return "REJECT", "watch_gate_narration_mismatch", {}
+    if attestation.get("makes_sense_whole") is not True:
+        return "REJECT", "watch_gate_no_sense", {}
+    return "PASS", "watch_gate_pass", {
+        "watched_seconds": float(watched),
+        "duration": float(duration),
+    }
+
+
 def produce_viral_short(
     candidate: Any,
     db: Session,
     *,
     publish: bool = True,
     hold_for_review: bool = False,
+    meaning_assessment: dict[str, Any] | None = None,
+    watch_attestation: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Audition -> download -> edit -> register -> queue publish for one candidate.
 
@@ -2002,6 +2197,14 @@ def produce_viral_short(
     approval timestamp, so no worker can upload it until the owner
     reviews it. The default keeps the legacy autopilot behaviour
     (``queued`` + pre-approved) byte-identical.
+
+    ``meaning_assessment`` / ``watch_attestation`` (TASK-VYR-115): the
+    publish gates. A meaning REJECT skips the candidate before anything
+    is persisted; a missing assessment or a missing/failed watch does not
+    discard the render — the publish job is created in
+    ``pending_approval`` (never queued) until the owner reviews it. Both
+    gates are no-ops when the quality gates are off, exactly like the
+    other gates in this function.
     """
     settings = get_settings()
     category = str(candidate.category or "VIRAL").upper()
@@ -2315,6 +2518,42 @@ def produce_viral_short(
                 "render": str(render_path),
             }
 
+    # TASK-VYR-115: meaning gate + end-to-end watch gate (owner order
+    # 2026-12-03 — publishing stays PAUSED until the gates exist). Both
+    # run on the finished render, before anything is persisted: a meaning
+    # REJECT skips the candidate outright; a missing assessment or a
+    # missing/failed watch does not discard the render — it blocks the
+    # publish job (pending_approval) until the owner reviews it.
+    meaning_verdict = "meaning_gate_not_run"
+    meaning_reason = ""
+    watch_verdict = "watch_gate_not_run"
+    watch_reason = ""
+    publish_blocked_reason: str | None = None
+    if gates_on:
+        meaning_verdict, meaning_reason, _meaning_details = meaning_gate(
+            meaning_assessment, record, duration=duration
+        )
+        if meaning_verdict == "REJECT":
+            log.info(
+                "Rejecting %s: meaning gate %s",
+                candidate.video_id, meaning_reason,
+            )
+            return {
+                "status": "SKIPPED",
+                "reason": meaning_reason,
+                "video_id": candidate.video_id,
+                "meaning_gate": meaning_verdict,
+                "meaning_reason": meaning_reason,
+                "render": str(render_path),
+            }
+        watch_verdict, watch_reason, _watch_details = watch_gate(
+            watch_attestation, render_path=render_path, duration=duration
+        )
+        if meaning_verdict == "PENDING":
+            publish_blocked_reason = meaning_reason
+        elif watch_verdict != "PASS":
+            publish_blocked_reason = watch_reason
+
     mode = "commentary"
 
     thumbnail_path = settings.render_dir / f"{project_key}-thumb.jpg"
@@ -2444,6 +2683,11 @@ def produce_viral_short(
             # is a real library track, so a supervised cycle can gate on
             # it without string-matching the label.
             "bgm_real_track": is_real_track_label(bgm_source),
+            # TASK-VYR-115: the publish-gate audit trail rides the render
+            # row, so a held job explains itself without a hub post.
+            "meaning_gate": meaning_verdict,
+            "watch_gate": watch_verdict,
+            "publish_blocked_reason": publish_blocked_reason,
         }),
         completed_at=utcnow(),
     )
@@ -2452,7 +2696,17 @@ def produce_viral_short(
     project.render_job_id = render_job.id
 
     publish_job = None
+    publish_job_status: str | None = None
     if publish:
+        # TASK-VYR-115: a publish blocked by the meaning/watch gates is
+        # never queued — it waits in pending_approval for the owner,
+        # exactly like hold_for_review. The publish worker only uploads
+        # queued/resumable jobs, so pending_approval is a hard block.
+        publish_job_status = (
+            "pending_approval"
+            if hold_for_review or publish_blocked_reason is not None
+            else "queued"
+        )
         publish_job = PublishJob(
             asset_id=asset.id,
             render_job_id=render_job.id,
@@ -2460,8 +2714,8 @@ def produce_viral_short(
             description=meta["description"],
             tags_json=json.dumps(meta["tags"]),
             privacy_status=str(getattr(settings, "autonomous_publish_privacy", "unlisted")),
-            status="pending_approval" if hold_for_review else "queued",
-            approved_at=None if hold_for_review else utcnow(),
+            status=publish_job_status,
+            approved_at=None if publish_job_status != "queued" else utcnow(),
             thumbnail_path=str(thumbnail_path) if thumbnail_path else "",
             category_id=str(meta.get("category_id") or ""),
         )
@@ -2489,6 +2743,15 @@ def produce_viral_short(
         "hold_for_review": hold_for_review,
         "bgm_source": bgm_source,
         "bgm_real_track": is_real_track_label(bgm_source),
+        # TASK-VYR-115: the publish-gate outcomes. "QUEUED_FOR_PUBLISH"
+        # means a publish job was created; publish_job_status says
+        # whether it is actually queued or held pending_approval.
+        "meaning_gate": meaning_verdict,
+        "meaning_reason": meaning_reason,
+        "watch_gate": watch_verdict,
+        "watch_reason": watch_reason,
+        "publish_blocked_reason": publish_blocked_reason,
+        "publish_job_status": publish_job_status,
     }
     # TASK-VYR-014: cross-post release bundle (render copy + per-platform
     # captions for Instagram Reels / TikTok / Facebook Reels, built from the
