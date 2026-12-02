@@ -12,7 +12,8 @@ The loop's contract, pinned here:
     forever (TASK-P22-220);
   * a challenger is promoted only by the pre-declared bar (composite
     margin AND no generated-test regression) — never by a prettier
-    story;
+    story, and never when it produced no scored project (a faster
+    failure is still a failure — TASK-P22-250, slice 6);
   * every ran cycle lands in the experiment ledger with its scores,
     and its lesson is delivered as a procedural-type memory: PROMOTE
     lessons to Forge's private section only, DISCARD (failed
@@ -389,6 +390,136 @@ async def test_test_regression_blocks_promotion_despite_higher_composite(tmp_pat
     assert report.verdict == "DISCARD"
     assert "regressed" in report.reason
     assert not (tmp_path / "idle" / "champions.json").exists()
+
+
+# ---------------------------------------------------------------------------
+# Slice 6 (TASK-P22-250): a challenger that produced no scored project
+# must never promote. Two failed arms tie at composite 0.0, and the
+# speed tie-break would otherwise promote the faster failure and
+# install an empty manifest as the spec's champion.
+# ---------------------------------------------------------------------------
+
+
+def _errored_arm(mutation: str, wall_seconds: float) -> ArmScore:
+    return ArmScore(
+        manifest=[],
+        mutation=mutation,
+        files_written=0,
+        error="synthesis_failed: boom",
+        wall_seconds=wall_seconds,
+    )
+
+
+def test_judge_never_promotes_a_faster_failed_challenger():
+    champion = _errored_arm("forge_default", wall_seconds=10.0)
+    challenger = _errored_arm("drop_readme", wall_seconds=5.0)
+    assert champion.composite == challenger.composite == 0.0
+    verdict, reason = IdleExperimentLoop._judge(champion, challenger)
+    assert verdict == "DISCARD"
+    assert "no scored project" in reason
+
+
+def test_judge_discards_challenger_with_no_files_and_no_error():
+    champion = ArmScore(
+        manifest=["main.py"],
+        mutation="forge_default",
+        files_written=3,
+        manifest_fraction=0.0,
+        compile_fraction=0.0,
+        test_fraction=0.0,
+        wall_seconds=10.0,
+    )
+    challenger = ArmScore(
+        manifest=[], mutation="drop_readme", files_written=0, wall_seconds=2.0
+    )
+    assert champion.composite == challenger.composite == 0.0
+    verdict, reason = IdleExperimentLoop._judge(champion, challenger)
+    assert verdict == "DISCARD"
+    assert "no scored project" in reason
+
+
+def test_judge_still_promotes_healthy_faster_challenger_on_tie():
+    champion = ArmScore(
+        manifest=["main.py"],
+        mutation="forge_default",
+        files_written=3,
+        manifest_fraction=1.0,
+        compile_fraction=1.0,
+        test_fraction=1.0,
+        wall_seconds=10.0,
+    )
+    challenger = ArmScore(
+        manifest=["main.py"],
+        mutation="drop_readme",
+        files_written=3,
+        manifest_fraction=1.0,
+        compile_fraction=1.0,
+        test_fraction=1.0,
+        wall_seconds=5.0,
+    )
+    assert champion.composite == challenger.composite == 100.0
+    verdict, reason = IdleExperimentLoop._judge(champion, challenger)
+    assert verdict == "PROMOTE"
+    assert "faster" in reason
+
+
+def test_judge_promotes_healthy_challenger_over_broken_champion():
+    champion = _errored_arm("forge_default", wall_seconds=10.0)
+    challenger = ArmScore(
+        manifest=["main.py"],
+        mutation="drop_readme",
+        files_written=3,
+        manifest_fraction=1.0,
+        compile_fraction=1.0,
+        test_fraction=0.5,
+        wall_seconds=8.0,
+    )
+    verdict, _reason = IdleExperimentLoop._judge(champion, challenger)
+    assert verdict == "PROMOTE"
+
+
+class FailingChallengerBattery:
+    """Champion scores healthy; the challenger arm errors (synthesis
+    failure) faster than the champion — the exact shape that used to
+    promote through the speed tie-break."""
+
+    def run_arm(self, spec: GoldenSpec, manifest: list[str], mutation: str) -> ArmScore:
+        if mutation == "forge_default":
+            return ArmScore(
+                manifest=list(manifest),
+                mutation=mutation,
+                files_written=3,
+                manifest_fraction=1.0,
+                compile_fraction=1.0,
+                test_fraction=1.0,
+                tests_passed=10,
+                tests_failed=0,
+                wall_seconds=10.0,
+            )
+        return ArmScore(
+            manifest=list(manifest),
+            mutation=mutation,
+            files_written=0,
+            error="synthesis_failed: boom",
+            wall_seconds=2.0,
+        )
+
+
+async def test_failed_challenger_arm_discards_and_keeps_champion(tmp_path):
+    tasks = [make_task(TaskState.COMPLETED)]
+    writer = FakeWriter()
+    loop = make_loop(tmp_path, tasks, FailingChallengerBattery(), writer)
+    report = await loop.run_one_cycle()
+    assert report.status == "ran"
+    assert report.verdict == "DISCARD"
+    assert "no scored project" in report.reason
+    assert not (tmp_path / "idle" / "champions.json").exists()
+    ledger = read_jsonl(tmp_path / "idle" / "experiments.jsonl")
+    assert len(ledger) == 1
+    assert ledger[0]["verdict"] == "DISCARD"
+    # Failed experiment: private lesson AND a universal copy (rule R).
+    assert len(writer.calls) == 2
+    assert writer.calls[1]["universal"] is True
 
 
 async def test_failed_delivery_stays_pending_and_is_retried(tmp_path):

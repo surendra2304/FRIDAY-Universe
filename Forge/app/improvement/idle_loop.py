@@ -23,7 +23,12 @@ The cycle:
                  composite caps at 100.0, so a champion at the ceiling
                  could never be beaten by the +2.0 bar alone; the
                  tie-break lets a faster equal-quality challenger
-                 promote). Win or lose, the result is recorded.
+                 promote). A challenger that produced no scored project
+                 (synthesis error, zero files written) never promotes
+                 (P22-250, slice 6): two failed arms tie at 0.0 and the
+                 speed tie-break would otherwise promote the faster
+                 failure and install an empty manifest as champion.
+                 Win or lose, the result is recorded.
   lesson      -> a procedural-type memory written through
                  mesh.memory_fabric: PROMOTE lessons go to Forge's
                  private section (AGENT_PRIVATE); DISCARD lessons — the
@@ -1082,6 +1087,20 @@ class IdleExperimentLoop:
 
     @staticmethod
     def _judge(champion: ArmScore, challenger: ArmScore) -> tuple[str, str]:
+        if challenger.error or challenger.files_written == 0:
+            # TASK-P22-250 (slice 6): a challenger that produced no
+            # scored project must never promote. Without this guard two
+            # failed arms tie at composite 0.0 and the speed tie-break
+            # below promotes the faster failure, installing an empty
+            # manifest as the spec's champion. A challenger that
+            # produced nothing has nothing to promote, whatever the
+            # champion scored.
+            return (
+                "DISCARD",
+                "challenger produced no scored project "
+                f"(error={challenger.error!r}, "
+                f"files_written={challenger.files_written})",
+            )
         if challenger.test_fraction < champion.test_fraction:
             return (
                 "DISCARD",
