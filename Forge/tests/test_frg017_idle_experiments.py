@@ -20,6 +20,11 @@ The loop's contract, pinned here:
     against the current champion manifest under the current failure
     cluster — a PROMOTE or a changed failure mix re-opens it
     (TASK-P22-287, slice 9);
+  * only ran ledger rows are measurements: a skipped row never
+    advances the challenger-mutation rotation and never counts toward
+    the no-failure probe's least-tested tally (TASK-P22-312, slice
+    11); the daily cap and the DISCARD filter already count ran rows
+    only — the prior-counts tally was the inconsistent one;
   * every ran cycle lands in the experiment ledger with its scores,
     and its lesson is delivered as a procedural-type memory: PROMOTE
     lessons to Forge's private section only, DISCARD (failed
@@ -940,4 +945,77 @@ async def test_discarded_shape_reopens_after_promotion(tmp_path):
     report = await loop.run_one_cycle()
     assert report.status == "ran"
     assert battery.calls[0] == names[0]
+
+
+# ---------------------------------------------------------------------------
+# Slice 11 — skipped ledger rows are not measurements (TASK-P22-312)
+# ---------------------------------------------------------------------------
+
+
+async def test_cycle_rotation_ignores_skipped_ledger_rows(tmp_path):
+    """TASK-P22-312 (slice 11): a skipped ledger row is not a test —
+    it must not advance the challenger-mutation rotation. One ran
+    cycle + one skipped cycle for cli_todo: the rotation counts the
+    ran row only (prior_count=1 -> py_only), not both rows (2 ->
+    drop_readme). The daily cap and the DISCARD filter already count
+    ran rows only; prior_counts was the inconsistent one."""
+    spec = SPECS_BY_ID["cli_todo"]
+    champ = champion_manifest(spec)
+    names = [n for n, _ in challenger_mutations(spec, champ)]
+    assert names == ["drop_readme", "py_only"]
+    _seed_ledger(
+        tmp_path,
+        [
+            _discard_row("drop_readme", champ, "verification_failures",
+                         verdict="PROMOTE"),
+            {
+                "ts": "2026-11-28T01:00:00+00:00",
+                "status": "skipped",
+                "reason": "all_challenger_shapes_discarded",
+                "spec_id": "cli_todo",
+            },
+        ],
+    )
+    battery = FakeBattery((0.5, 1.0, 1.0), (1.0, 1.0, 1.0))
+    loop = make_loop(tmp_path, _verification_tasks(), battery, FakeWriter())
+    report = await loop.run_one_cycle()
+    assert report.status == "ran"
+    assert report.spec_id == "cli_todo"
+    assert battery.calls[1] == "py_only"
+
+
+async def test_cycle_least_tested_probe_ignores_skipped_ledger_rows(tmp_path):
+    """TASK-P22-312 (slice 11): a skipped ledger row is not a test —
+    it must not count toward the no-failure probe's least-tested
+    tally. Two skipped rows for api_items + one ran row for cli_todo:
+    the probe counts ran rows only, so api_items (0 ran) is the
+    least-tested spec — not library_roman, which the inflated tally
+    (api_items=2, cli_todo=1) would pick instead."""
+    _seed_ledger(
+        tmp_path,
+        [
+            {
+                "ts": "2026-11-28T00:00:00+00:00",
+                "status": "skipped",
+                "reason": "all_challenger_shapes_discarded",
+                "spec_id": "api_items",
+            },
+            {
+                "ts": "2026-11-28T01:00:00+00:00",
+                "status": "skipped",
+                "reason": "all_challenger_shapes_discarded",
+                "spec_id": "api_items",
+            },
+            _discard_row("drop_readme",
+                         champion_manifest(SPECS_BY_ID["cli_todo"]),
+                         "verification_failures", verdict="PROMOTE"),
+        ],
+    )
+    battery = FakeBattery((0.5, 1.0, 1.0), (1.0, 1.0, 1.0))
+    loop = make_loop(
+        tmp_path, [make_task(TaskState.COMPLETED)], battery, FakeWriter()
+    )
+    report = await loop.run_one_cycle()
+    assert report.status == "ran"
+    assert report.spec_id == "api_items"
 
