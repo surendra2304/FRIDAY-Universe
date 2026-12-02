@@ -1028,8 +1028,17 @@ class IdleExperimentLoop:
         self.flush_pending_lessons()
 
         tasks = await self.store.list_tasks(limit=200)
+        # TASK-P22-312 (slice 11): only ran rows are measurements. A
+        # skipped row (no_challenger_differs /
+        # all_challenger_shapes_discarded) tested nothing, so counting
+        # it advances the challenger-mutation rotation past a shape
+        # that was never measured and inflates the no-failure probe's
+        # least-tested tally. The daily cap (_cycles_today) and
+        # discarded_mutations already count ran rows only.
         prior_counts: dict[str, int] = {}
         for row in ledger:
+            if row.get("status") != "ran":
+                continue
             sid = row.get("spec_id")
             if sid:
                 prior_counts[sid] = prior_counts.get(sid, 0) + 1
