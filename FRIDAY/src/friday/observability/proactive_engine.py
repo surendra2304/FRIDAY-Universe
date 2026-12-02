@@ -19,6 +19,14 @@ Monitors:
     tick — TP10's VOI-045 probe showed the growth is native glibc arena
     retention (traced Python ~5% of RSS), so the watch returns free
     arena pages to the OS every 60 s and logs RSS before/after.
+  - Memory-spike recorder (TASK-P22-159 cp2): the 30 s guard poll and the
+    60 s trim both miss the ~170 MB anon bursts that kill FRIDAY — the
+    bursts last well under 60 s (trim samples 05:21:50/05:22:51 IST read
+    26–33 MB around a 05:22:20 critical at 199.8 MB), so a 5 s sampler
+    records cgroup memory.current + VmRSS, and on crossing 75% it logs
+    the burst shape with a smaps_rollup snapshot to identify the call
+    site. The trim log also quotes cgroup memory.current next to VmRSS,
+    so the two series can never silently disagree again.
 """
 
 from __future__ import annotations
@@ -28,6 +36,7 @@ import os
 import random
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
@@ -150,6 +159,303 @@ def trim_allocator() -> dict[str, Any]:
         "rss_after_mb": round(after, 1),
         "reclaimed_mb": round(max(0.0, before - after), 1),
     }
+
+
+# ---------------------------------------------------------------------------
+# TASK-P22-159 cp2 — memory-spike recorder.
+#
+# cp1 proved the kills are ~170 MB anon bursts: the 30 s guard poll and the
+# 60 s trim both sample too slowly to see them (trim samples 05:21:50 /
+# 05:22:51 IST read 26–33 MB around a 05:22:20 critical at 199.8 MB), so
+# the allocating call site is still unidentified. This recorder samples
+# cgroup memory.current + VmRSS every 5 s in a daemon thread; when use
+# crosses 75% of the cap it logs the burst shape with a smaps_rollup
+# snapshot at the crossing, so the next kill's cause can be read from the
+# journal instead of inferred. Fail-soft throughout: any read failure
+# degrades to "no data", never an exception in the watch loop.
+# ---------------------------------------------------------------------------
+
+#: Env var to disable the spike recorder (default on). Set to 0/false/no/off.
+MEMORY_SPIKE_RECORDER_ENV_VAR = "FRIDAY_MEMORY_SPIKE_RECORDER_ENABLED"
+#: Env var overriding the sample cadence in seconds (default 5).
+MEMORY_SPIKE_SAMPLE_ENV_VAR = "FRIDAY_MEMORY_SPIKE_SAMPLE_S"
+#: Env var overriding the spike threshold as a share of the cgroup cap (default 75).
+MEMORY_SPIKE_THRESHOLD_ENV_VAR = "FRIDAY_MEMORY_SPIKE_THRESHOLD_PCT"
+#: Env var overriding how long samples are kept, in seconds (default 600).
+MEMORY_SPIKE_KEEP_ENV_VAR = "FRIDAY_MEMORY_SPIKE_KEEP_S"
+MEMORY_SPIKE_DEFAULT_SAMPLE_S = 5.0
+MEMORY_SPIKE_DEFAULT_THRESHOLD_PCT = 75.0
+MEMORY_SPIKE_DEFAULT_KEEP_S = 600.0
+#: Most completed spikes retained in memory.
+MEMORY_SPIKE_MAX_SPIKES = 10
+
+
+def _spike_recorder_enabled() -> bool:
+    """True unless FRIDAY_MEMORY_SPIKE_RECORDER_ENABLED is an explicit off value."""
+    return os.getenv(MEMORY_SPIKE_RECORDER_ENV_VAR, "1").strip().lower() not in (
+        "0", "false", "no", "off",
+    )
+
+
+def _spike_sample_interval_s() -> float:
+    """Sample cadence in seconds; FRIDAY_MEMORY_SPIKE_SAMPLE_S, default 5."""
+    try:
+        value = float(
+            os.getenv(MEMORY_SPIKE_SAMPLE_ENV_VAR, "")
+            or MEMORY_SPIKE_DEFAULT_SAMPLE_S
+        )
+    except ValueError:
+        logger.warning(
+            "P22-159 spike recorder: bad %s, using %.0fs",
+            MEMORY_SPIKE_SAMPLE_ENV_VAR, MEMORY_SPIKE_DEFAULT_SAMPLE_S,
+        )
+        return MEMORY_SPIKE_DEFAULT_SAMPLE_S
+    return max(0.5, value)
+
+
+def _spike_threshold_pct() -> float:
+    """Spike threshold as a share of the cgroup cap; default 75, clamped 1–99."""
+    try:
+        value = float(
+            os.getenv(MEMORY_SPIKE_THRESHOLD_ENV_VAR, "")
+            or MEMORY_SPIKE_DEFAULT_THRESHOLD_PCT
+        )
+    except ValueError:
+        logger.warning(
+            "P22-159 spike recorder: bad %s, using %.0f%%",
+            MEMORY_SPIKE_THRESHOLD_ENV_VAR, MEMORY_SPIKE_DEFAULT_THRESHOLD_PCT,
+        )
+        return MEMORY_SPIKE_DEFAULT_THRESHOLD_PCT
+    return min(99.0, max(1.0, value))
+
+
+def _spike_keep_s() -> float:
+    """Sample retention in seconds; FRIDAY_MEMORY_SPIKE_KEEP_S, default 600."""
+    try:
+        value = float(
+            os.getenv(MEMORY_SPIKE_KEEP_ENV_VAR, "")
+            or MEMORY_SPIKE_DEFAULT_KEEP_S
+        )
+    except ValueError:
+        logger.warning(
+            "P22-159 spike recorder: bad %s, using %.0fs",
+            MEMORY_SPIKE_KEEP_ENV_VAR, MEMORY_SPIKE_DEFAULT_KEEP_S,
+        )
+        return MEMORY_SPIKE_DEFAULT_KEEP_S
+    return max(60.0, value)
+
+
+def _read_smaps_rollup(path: str = "/proc/self/smaps_rollup") -> dict[str, float] | None:
+    """Memory totals from smaps_rollup in MB; None when unreadable.
+
+    Returns Rss, Anonymous and File (Rss minus Anonymous, the file-backed
+    remainder) plus the shared/private split, so a spike's shape can be
+    told apart: a native anon burst raises Anonymous, a page-cache burst
+    raises File. Values are MB, rounded to 0.1.
+    """
+    wanted = ("Rss", "Anonymous", "Shared_Clean", "Shared_Dirty",
+              "Private_Clean", "Private_Dirty")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            lines = handle.read().splitlines()
+    except OSError:
+        return None
+    out: dict[str, float] = {}
+    for line in lines:
+        parts = line.split()
+        if len(parts) >= 2 and parts[0].rstrip(":") in wanted:
+            try:
+                out[parts[0].rstrip(":")] = round(float(parts[1]) / 1024.0, 1)
+            except ValueError:
+                continue
+    if "Rss" not in out or "Anonymous" not in out:
+        return None
+    out["File"] = round(max(0.0, out["Rss"] - out["Anonymous"]), 1)
+    return out
+
+
+@dataclass
+class SpikeSample:
+    """One recorder sample: cgroup use + process RSS at the same instant."""
+
+    at_monotonic: float
+    at_wall: str  # UTC ISO timestamp
+    cgroup_used_mb: float
+    cgroup_pct: float | None
+    rss_mb: float
+
+
+@dataclass
+class MemorySpike:
+    """One completed burst above the recorder threshold."""
+
+    started_at: str
+    ended_at: str
+    duration_s: float
+    peak_pct: float | None
+    peak_used_mb: float
+    threshold_pct: float
+    samples: list[SpikeSample]
+    smaps_rollup: dict[str, float] | None
+
+
+class MemorySpikeRecorder:
+    """5 s sampler of cgroup memory.current + VmRSS; records bursts.
+
+    Runs a daemon thread. A spike opens when cgroup use crosses the
+    threshold (default 75% of the cap) and closes when it falls back
+    below it. The opening is logged immediately with a smaps_rollup
+    snapshot — if the kernel kills the process mid-spike, the close line
+    never logs, so the open line is the evidence. The close line adds
+    peak, duration and sample count. Never raises: every read is guarded
+    and a missing cgroup (dev machines, containers without a cap) simply
+    records nothing.
+    """
+
+    def __init__(
+        self,
+        sample_interval_s: float | None = None,
+        threshold_pct: float | None = None,
+        keep_s: float | None = None,
+    ) -> None:
+        self._interval = (
+            sample_interval_s if sample_interval_s is not None
+            else _spike_sample_interval_s()
+        )
+        self._threshold = (
+            threshold_pct if threshold_pct is not None
+            else _spike_threshold_pct()
+        )
+        self._keep_s = keep_s if keep_s is not None else _spike_keep_s()
+        self._samples: deque[SpikeSample] = deque()
+        self.spikes: list[MemorySpike] = []
+        self._lock = threading.Lock()
+        self._thread: threading.Thread | None = None
+        self._stop_event = threading.Event()
+        self._running = False
+        self._in_spike = False
+        self._spike_start: SpikeSample | None = None
+        self._spike_peak: SpikeSample | None = None
+        self._spike_samples: list[SpikeSample] = []
+        self._spike_rollup: dict[str, float] | None = None
+
+    @property
+    def sample_interval_s(self) -> float:
+        return self._interval
+
+    @property
+    def threshold_pct(self) -> float:
+        return self._threshold
+
+    def start(self) -> None:
+        """Start the background sampling thread."""
+        if self._running:
+            return
+        self._running = True
+        self._stop_event.clear()
+        self._thread = threading.Thread(
+            target=self._run, name="friday-spike-recorder", daemon=True
+        )
+        self._thread.start()
+        logger.info(
+            "P22-159 spike recorder started (sample %.1fs, threshold %.0f%%)",
+            self._interval, self._threshold,
+        )
+
+    def stop(self) -> None:
+        """Stop the background sampling thread."""
+        self._running = False
+        self._stop_event.set()
+        if self._thread:
+            self._thread.join(timeout=5)
+        logger.info("P22-159 spike recorder stopped")
+
+    def recent_samples(self) -> list[SpikeSample]:
+        """Samples inside the retention window, oldest first."""
+        with self._lock:
+            return list(self._samples)
+
+    def _run(self) -> None:
+        while self._running and not self._stop_event.is_set():
+            try:
+                self._sample_once()
+            except Exception as exc:  # never kill the watch loop
+                logger.debug(f"P22-159 spike recorder sample failed: {exc}")
+            self._stop_event.wait(self._interval)
+
+    def _sample_once(self) -> SpikeSample | None:
+        """Take one sample and track threshold crossings; None with no cgroup data."""
+        cg = read_cgroup_memory()
+        if cg is None or cg.percent is None:
+            return None
+        sample = SpikeSample(
+            at_monotonic=time.monotonic(),
+            at_wall=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            cgroup_used_mb=round(cg.used_bytes / (1024 ** 2), 1),
+            cgroup_pct=cg.percent,
+            rss_mb=round(_read_rss_mb(), 1),
+        )
+        with self._lock:
+            self._samples.append(sample)
+            cutoff = sample.at_monotonic - self._keep_s
+            while self._samples and self._samples[0].at_monotonic < cutoff:
+                self._samples.popleft()
+            self._track_crossing(sample)
+        return sample
+
+    def _track_crossing(self, sample: SpikeSample) -> None:
+        """Open/extend/close a spike around this sample. Lock held."""
+        pct = sample.cgroup_pct
+        if pct is None:
+            return
+        if not self._in_spike:
+            if pct >= self._threshold:
+                self._in_spike = True
+                self._spike_start = sample
+                self._spike_peak = sample
+                self._spike_samples = [sample]
+                self._spike_rollup = _read_smaps_rollup()
+                logger.info(
+                    "P22-159 memory_spike START: cgroup=%.1fMB (%.1f%% of cap) "
+                    "rss=%.1fMB smaps=%s",
+                    sample.cgroup_used_mb, pct, sample.rss_mb,
+                    self._spike_rollup,
+                )
+            return
+        self._spike_samples.append(sample)
+        if (
+            self._spike_peak is None
+            or sample.cgroup_used_mb > self._spike_peak.cgroup_used_mb
+        ):
+            self._spike_peak = sample
+        if pct < self._threshold and self._spike_start is not None:
+            peak = self._spike_peak or sample
+            spike = MemorySpike(
+                started_at=self._spike_start.at_wall,
+                ended_at=sample.at_wall,
+                duration_s=round(
+                    sample.at_monotonic - self._spike_start.at_monotonic, 1
+                ),
+                peak_pct=peak.cgroup_pct,
+                peak_used_mb=peak.cgroup_used_mb,
+                threshold_pct=self._threshold,
+                samples=list(self._spike_samples),
+                smaps_rollup=self._spike_rollup,
+            )
+            self.spikes.append(spike)
+            del self.spikes[: -MEMORY_SPIKE_MAX_SPIKES]
+            self._in_spike = False
+            self._spike_start = None
+            self._spike_peak = None
+            self._spike_samples = []
+            self._spike_rollup = None
+            logger.info(
+                "P22-159 memory_spike END: peak=%.1fMB (%.1f%%) duration=%.0fs "
+                "samples=%d smaps=%s",
+                spike.peak_used_mb,
+                spike.peak_pct if spike.peak_pct is not None else 0.0,
+                spike.duration_s, len(spike.samples), spike.smaps_rollup,
+            )
 
 
 def _own_cgroup_relpath(path: str = "/proc/self/cgroup") -> str | None:
@@ -455,6 +761,14 @@ class ProactiveEngine:
         # Allocator trim (TASK-VOI-046): monotonic seconds of the last
         # malloc_trim(0); None until the first trim runs.
         self._last_trim_at: float | None = None
+        # Memory-spike recorder (TASK-P22-159 cp2): created on start(),
+        # so env gates are read at start time, not import time.
+        self._spike_recorder: MemorySpikeRecorder | None = None
+
+    @property
+    def spike_recorder(self) -> MemorySpikeRecorder | None:
+        """The memory-spike recorder, once start() has created it."""
+        return self._spike_recorder
 
     def start(self) -> None:
         """Start the background monitoring loop."""
@@ -464,6 +778,9 @@ class ProactiveEngine:
         self._stop_event.clear()
         self._thread = threading.Thread(target=self._run, name="friday-proactive", daemon=True)
         self._thread.start()
+        if _spike_recorder_enabled():
+            self._spike_recorder = MemorySpikeRecorder()
+            self._spike_recorder.start()
         logger.info("ProactiveEngine started")
 
     def stop(self) -> None:
@@ -472,6 +789,9 @@ class ProactiveEngine:
         self._stop_event.set()
         if self._thread:
             self._thread.join(timeout=5)
+        if self._spike_recorder is not None:
+            self._spike_recorder.stop()
+            self._spike_recorder = None
         logger.info("ProactiveEngine stopped")
 
     def register_check(
@@ -525,13 +845,24 @@ class ProactiveEngine:
         if not result["supported"]:
             logger.debug("VOI-046 malloc_trim unsupported on this platform")
             return
+        # TASK-P22-159 cp2 (P3): the trim log quotes cgroup memory.current
+        # next to /proc/self VmRSS, so the two series can never silently
+        # disagree again — on Server 1 the cgroup reads ~200 MB while
+        # VmRSS reads ~30 MB during a burst.
+        cg = read_cgroup_memory()
+        cgroup_note = (
+            f" cgroup={cg.used_bytes / (1024 ** 2):.1f}MB"
+            if cg is not None
+            else " cgroup=n/a"
+        )
         logger.info(
             "VOI-046 malloc_trim: rss_before=%.1fMB rss_after=%.1fMB "
-            "reclaimed=%.1fMB trimmed=%s",
+            "reclaimed=%.1fMB trimmed=%s%s",
             result["rss_before_mb"],
             result["rss_after_mb"],
             result["reclaimed_mb"],
             result["trimmed"],
+            cgroup_note,
         )
 
     def _evaluate(self, current: SystemSnapshot, previous: SystemSnapshot | None) -> None:
