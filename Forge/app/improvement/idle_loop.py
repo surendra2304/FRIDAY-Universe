@@ -610,20 +610,45 @@ class Hypothesis:
     statement: str
 
 
-def form_hypothesis(tasks: list[Any], prior_spec_counts: dict[str, int]) -> Hypothesis:
+def form_hypothesis(
+    tasks: list[Any],
+    prior_spec_counts: dict[str, int],
+    prev_cluster: str | None = None,
+) -> Hypothesis:
     """Pick the next experiment from Forge's recent task outcomes.
 
     The dominant failure cluster in the recent record chooses the
     golden spec (CLUSTER_TO_SPEC). With no failures on record, the
     least-recently-tested spec is probed instead — the loop measures
     its champions even when nothing is visibly wrong.
+
+    TASK-P22-220: the failure path rotates. When the dominant cluster
+    is the same one the previous ran cycle already probed
+    (`prev_cluster`, the last ran ledger row's hypothesis cluster)
+    and a second cluster exists in the current failure mix, the
+    second-ranked cluster's spec is probed instead — a persistent
+    failure mix must not re-test the same spec forever. Single-cluster
+    mix, no previous cycle, or a previous cluster that is no longer
+    dominant: behaviour unchanged.
     """
     failures = [t for t in tasks if t.state == TaskState.FAILED]
     if failures:
         counts: dict[str, int] = {}
         for t in failures:
             counts[cluster_of(t.error_message)] = counts.get(cluster_of(t.error_message), 0) + 1
-        cluster = max(sorted(counts), key=lambda c: counts[c])
+        # Ranked by count desc, cluster name asc — the same dominant
+        # choice as before (highest count, alphabetical tie-break),
+        # with the runner-up available for rotation.
+        ranked = sorted(counts, key=lambda c: (-counts[c], c))
+        cluster = ranked[0]
+        rotated = False
+        if (
+            prev_cluster is not None
+            and cluster == prev_cluster
+            and len(ranked) > 1
+        ):
+            cluster = ranked[1]
+            rotated = True
         spec_id = CLUSTER_TO_SPEC[cluster]
         statement = (
             f"Forge's recent failures cluster on '{cluster}' "
@@ -631,6 +656,13 @@ def form_hypothesis(tasks: list[Any], prior_spec_counts: dict[str, int]) -> Hypo
             f"starting-manifest shape for {spec_id}-shaped builds will score "
             f"higher on the golden battery than the current champion."
         )
+        if rotated:
+            statement += (
+                f" The previous cycle already probed '{prev_cluster}' "
+                f"({counts[prev_cluster]} of {len(failures)} failed tasks); "
+                f"rotating to the next cluster in the current mix so the "
+                f"loop does not re-test the same spec while the mix persists."
+            )
         return Hypothesis(spec_id=spec_id, cluster=cluster, statement=statement)
     spec_id = min(
         (s.id for s in GOLDEN_SPECS),
@@ -919,7 +951,17 @@ class IdleExperimentLoop:
             sid = row.get("spec_id")
             if sid:
                 prior_counts[sid] = prior_counts.get(sid, 0) + 1
-        hypothesis = form_hypothesis(tasks, prior_counts)
+        # TASK-P22-220: the failure path rotates off the cluster the
+        # previous ran cycle already probed. The last ran row records
+        # its hypothesis cluster; skipped rows carry none. A previous
+        # no-failure cycle records cluster None, which means "no
+        # rotation" — form_hypothesis treats None as no previous probe.
+        prev_cluster: str | None = None
+        for row in reversed(ledger):
+            if row.get("status") == "ran":
+                prev_cluster = (row.get("hypothesis") or {}).get("cluster")
+                break
+        hypothesis = form_hypothesis(tasks, prior_counts, prev_cluster=prev_cluster)
         spec = SPECS_BY_ID[hypothesis.spec_id]
 
         champions = self._load_champions()
