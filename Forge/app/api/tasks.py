@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 
 from app.agents.project_types import detect_project_type
+from app.api.provider_stamp import get_provider_stamp
 from app.api.schemas import (
     ArtifactResponse,
     FileInspection,
@@ -205,12 +206,20 @@ async def _run_task_body(
                     logger.warning(f"Memora writeback non-fatal warning: {mem_err}")
         if tracker:
             await tracker.complete_task(success=final.state == TaskState.COMPLETED)
+        # TASK-P22-379: FRG-009 provider stamp for the completion webhook —
+        # the event is recorded during run_task, before the COMPLETED
+        # transition, so it exists by the time the webhook fires.
+        provider_stamp = await get_provider_stamp(store, task_id)
         if webhook_url:
             await webhook_dispatcher.dispatch_event(
                 webhook_url=webhook_url,
                 task_id=task_id,
                 event="task_completed" if final.state == TaskState.COMPLETED else "task_failed",
-                data={"state": final.state.value, "error": final.error_message},
+                data={
+                    "state": final.state.value,
+                    "error": final.error_message,
+                    "provider_stamp": provider_stamp,
+                },
             )
     except asyncio.CancelledError:
         raise
@@ -561,6 +570,11 @@ async def get_task(
     # recent checkpoint. Indexing [0] here reported step 1 forever.
     latest_cp = checkpoints[-1].id if checkpoints else None
 
+    # TASK-P22-379: FRG-009 provider stamp — which provider generated the
+    # build (mock/degraded disclosure) — surfaced on the detail read; None
+    # for a clean build.
+    provider_stamp = await get_provider_stamp(store, task.id)
+
     return TaskDetailResponse(
         id=task.id,
         goal=task.goal,
@@ -578,6 +592,7 @@ async def get_task(
         estimated_remaining_seconds=est_remaining,
         estimated_completion_at=est_completion,
         provenance_summary=provenance_summary,
+        provider_stamp=provider_stamp,
         latest_checkpoint_id=latest_cp,
         checkpoints_count=len(checkpoints),
         created_at=task.created_at,
