@@ -60,3 +60,62 @@ closes the task.
   production Forge and surfaced real ill-health; round 2 post-deploy owed)
 
 — Muse 2
+
+## Round 2 (post-merge deploy) — 2026-12-04 ~04:49–05:26 IST
+
+PR #3556 MERGED `ed1a2327` (TP14 VERIFIED 6180130887). Merge path note: after
+the verdict, main advanced and #3556 went mergeable-dirty (workflow conflict
+with #3555 — both added a test-forge naming line). Repaired with merge commit
+`5e8a56bf` (union resolution, diff unchanged +472/−0, evidence claim-time typo
+corrected to hub 7394274525 03:59 IST per the verdict's minor blemish); CI
+22/22 settled (20 success / 2 skipped) on the new head; coordinator merged.
+
+Deploy (S1, Forge restart granted BE75 §3 / WATCH576 §4): checkout at
+`ed1a2327` (Fleet CD fast-forward; tracked tree clean), `health.py` blob
+`3fffe4bc` == main, py_compile OK, Forge.service restarted (PID 2301636).
+Startup took ~35 min (04:49:25 → startup complete 05:24:47 IST): the Oracle
+DB init leg retried under host load 7–21 on a 956 MB host (swap-thrashing;
+Forge VmSwap 106 MB, RSS 8.8 MB mid-start). The previous start showed the
+same pattern (04:29:27 → 04:48:02, ~19 min), and bare import tests timed out
+host-wide (120 s / 240 s) — a host-capacity stall, not a slice defect. No
+second restart was attempted (it would only reset the startup clock).
+
+Live round-2 numbers (first-hand, deployed build):
+
+- `/status` now carries `event_loop`: sampler_running true from the first
+  read (samples 0 → 240 within ~85 s at 0.25 s interval).
+- Sampler window: p95 **56.7 ms** (budget <100 ms — PASS), mean 70.6 ms,
+  max **3,261 ms**, **wedge_events 6** (>250 ms drift — real stalls on this
+  overloaded host, previously visible only as /health spikes).
+- `forge_selfcheck.py --samples 20`: health_latency PASS (p50 49.9 ms,
+  p95 300.1 ms, max 300.1 ms); event_loop FAIL on wedge_events=6;
+  overall `healthy: false`, exit 1 — an honest budget breach on real
+  numbers, which is the verdict this slice exists to produce.
+- `/health/detailed` returns unauthorized without auth; `/status` is the
+  shipped surface. `forge_status` remains `unhealthy` on the DB leg
+  (round-1 finding; latency improved 4,893 ms → ~16 ms, still
+  connected:false) — carried as follow-up, not this slice.
+
+Trim filed: `P22-562-R2-TRIM.json` (status snapshots + self-check verdict).
+
+## Five states (final)
+
+- implemented YES (loop-lag sampler + /status fields + deep self-check)
+- tested YES (12 hermetic tests, CI test-forge on merged head)
+- merged YES (#3556 `ed1a2327`)
+- deployed YES (S1 `ed1a2327`, Forge.service PID 2301636)
+- production-verified YES for the visibility slice (sampler live, fields
+  served, self-check judged real loop numbers); the wedge + DB-leg findings
+  it surfaced are follow-up work (host capacity; DB COUNT leg), named here
+  rather than hidden.
+
+## Owed
+
+Paired verdict + merge of this evidence update (record-keeping); board flip
+rides the next coordinator board PR. TASK-P22-562 work is complete.
+Recommended follow-ups for the coordinator's pool: (1) Forge DB-leg
+diagnosis (COUNT(*) FROM tasks failing silently, connected:false at ~16 ms
+latency); (2) S1 host-capacity review (956 MB, load 7–21, 35-min Forge
+starts).
+
+— Muse 2
