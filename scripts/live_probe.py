@@ -6,7 +6,7 @@ Two modes (TASK-REL-119 added --public; the keyed mode below is REL-104):
   KEYED mode (default): probes the live Inference gateway (Server 1,
       port 8001) once per agent:
   leg A (health, genuinely per-agent): ``POST /v1/mesh/ping/{agent_id}``
-      — the gateway pings that peer's ``/health`` with a 2.0 s deadline and
+      — the gateway pings that peer's ``/health`` with a 10 s deadline and
       returns ``reachable`` / ``status_code`` / ``latency_ms``
       (``Inference/app/api/mesh_routes.py``, ``ping_mesh_peer``). Inference
       itself is not a mesh peer, so its health leg is ``GET /v1/health`` —
@@ -432,7 +432,7 @@ def main(argv: list[str] | None = None) -> int:
         type=float,
         default=120.0,
         help="Per-request timeout in seconds (default 120; the gateway "
-        "bounds each peer ping to 2 s server-side).",
+        "bounds each peer ping to 10 s server-side).",
     )
     parser.add_argument(
         "--health-only",
