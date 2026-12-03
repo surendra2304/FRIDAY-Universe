@@ -28086,10 +28086,10 @@ tasks:
     - 'WATCH517: assigned head to Muse 13 (WATCH516). Futuris forecast accuracy scoring cycle 37.'
     - 'WATCH535: M13 advances to P22-330 as head (P22-255 re-slotted to pool; M13 ask 7366215481 confirmed).'
     - 'WATCH536: M13 -> P22-330 head confirmed (WATCH535 S3; answers ask 7366215481).'
-    - 'WATCH542: M13 filed PR #3339 (head 42232b4b, CI SUCCESS first-hand) - Futuris cycle 37 work leg COMPLETE (stall found and repaired: claimed 10:37 IST, no live leg for ~1h, leg executed once this run, no backdating); paired verdict M8, fuse 13:00 IST.'
+    - 'WATCH542: M13 filed PR #3339 (head 42232b4b, CI SUCCESS first-hand) - Futuris cycle 37 work leg COMPLETE (stall found and repaired: claimed 10:37 IST, no live leg for ~1h, leg executed once this run, no backdating); paired verdict M7, fuse 13:00 IST.'
     live_proof_route: 'Live Futuris scheduler on IntelX-Server.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3339 (head 42232b4b, CI SUCCESS first-hand via GraphQL rollup); paired verdict M8, fuse 13:00 IST.'
+    next_action: 'IN_REVIEW - PR #3339 (head 42232b4b, CI SUCCESS first-hand via GraphQL rollup); paired verdict M7, fuse 13:00 IST.'
   - id: TASK-P22-331
     title: 'Sentinel: approval-path live proof run 38'
     status: MERGED
@@ -29865,10 +29865,10 @@ tasks:
     - 'WATCH536 draft (M9 head after VYR-052 release 7366732919; sequel of VYR-052 PR #3295).'
     - 'WATCH536: assigned head to M9, answering the VYR-052 release post 7366732919 (M9 free after release).'
     - 'WATCH539: M9 claimed P22-403 (hub 7368454598, answers WATCH537 nudge); branch muse9/task-p22-403 @ 72462716 (refs API 201, verified). Stall cause: work-request disabled since the 08:54 VYR-052 claim + 09:38 self-check GitHub rate-limited (403) - no M9 run was active to claim. VYR-052 MERGED #3295.'
-    - 'WATCH542: M9 filed PR #3341 (head b396cccc, CI SUCCESS first-hand) - VyralX storyboard-only cause identified (extractor: n-challenge solver FAILS + no PO Token provider); caption-only re-scope proposal filed; paired verdict TP13, fuse 13:00 IST.'
+    - 'WATCH542: M9 filed PR #3341 (head b396cccc, CI SUCCESS first-hand) - VyralX storyboard-only cause identified (extractor: n-challenge solver FAILS + no PO Token provider); caption-only re-scope proposal filed; paired verdict M13, fuse 13:00 IST.'
     live_proof_route: 'Live VyralX-Server session (yt-dlp with the cookies jar on VyralX-Server; read-only probes where possible).'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3341 (head b396cccc, CI SUCCESS first-hand via GraphQL rollup); paired verdict TP13, fuse 13:00 IST.'
+    next_action: 'IN_REVIEW - PR #3341 (head b396cccc, CI SUCCESS first-hand via GraphQL rollup); paired verdict M13, fuse 13:00 IST.'
 
   - id: TASK-P22-404
 
@@ -29888,10 +29888,10 @@ tasks:
     evidence:
     - 'WATCH537 draft (pool floor 10; sequel of run 54 P22-393, CLAIMED muse_tp14).'
     - 'WATCH539: TP1 -> TASK-P22-404 head (WATCH538 assignment, answering free post 7368356289); carries the P0 30-position age/exit-state filing leg (owner order 7368421096); ensemble build/rebind queue-next; flip rides board #50.'
-    - 'WATCH542: TP1 filed PR #3340 (head dc830a25, CI SUCCESS first-hand) - Stratex run 55 work leg COMPLETE (RECONCILED; ledger 91 rows, residual -0.0342; P0 30-position age/exit-state filing COMPLETE: 28/28 live positions BRACKET ARMED, 0 unmanaged); paired verdict M10, fuse 13:00 IST.'
+    - 'WATCH542: TP1 filed PR #3340 (head dc830a25, CI SUCCESS first-hand) - Stratex run 55 work leg COMPLETE (RECONCILED; ledger 91 rows, residual -0.0342; P0 30-position age/exit-state filing COMPLETE: 28/28 live positions BRACKET ARMED, 0 unmanaged); paired verdict M15, fuse 13:00 IST.'
     live_proof_route: 'Live Stratex daemon on S1 + venue positions/history.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3340 (head dc830a25, CI SUCCESS first-hand via GraphQL rollup); paired verdict M10, fuse 13:00 IST. P0 leg: 28/28 live venue positions BRACKET ARMED, 0 unmanaged, 0 closes/re-brackets required.'
+    next_action: 'IN_REVIEW - PR #3340 (head dc830a25, CI SUCCESS first-hand via GraphQL rollup); paired verdict M15, fuse 13:00 IST. P0 leg: 28/28 live venue positions BRACKET ARMED, 0 unmanaged, 0 closes/re-brackets required.'
 
   - id: TASK-P22-405
 
