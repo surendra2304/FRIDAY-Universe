@@ -272,7 +272,11 @@ def test_book_from_loop_admission_matches_canonical():
 
 
 def test_admission_key_differs_from_daemon_key():
-    pytest.importorskip("self_experiments.admissions")
+    # Direct import, NOT pytest.importorskip (PR #3344 review fix):
+    # this test guards the admission-key / daemon-key coexistence —
+    # a silent skip would leave the merged_registry collision
+    # protection unverified. self_experiments is an in-repo package,
+    # not an optional dependency.
     from self_experiments.admissions import key_for
 
     admission_key = key_for(tuple(sorted(MEMBER_STREAMS)))
@@ -504,9 +508,19 @@ def test_lane_risk_terms_are_the_frozen_ceiling():
     # the lane minimum edge), applied to the book as ONE strategy
     # (the registry key is the book; there is no per-member risk
     # field anywhere in the entry).
-    pytest.importorskip("self_experiments.bounds")
+    # Direct import, NOT pytest.importorskip (PR #3344 review fix):
+    # this test is the guard on the frozen risk ceiling — if
+    # self_experiments is not importable in CI, the guard must fail
+    # loud, never silently skip and look green. self_experiments is
+    # an in-repo package (Stratex/ is on sys.path above), not an
+    # optional dependency.
     from self_experiments import bounds
     from config_strategy import PRODUCTION_STRATEGY_REGISTRY
+
+    # The frozen constants themselves, asserted directly.
+    assert bounds.LANE_RISK_PER_TRADE_PCT == 0.001
+    assert bounds.LANE_MAX_HEAT_PCT == 0.02
+    assert bounds.LANE_MINIMUM_REQUIRED_EDGE == 0.0005
 
     entry = PRODUCTION_STRATEGY_REGISTRY[KEY]
     assert entry["risk_per_trade_pct"] == bounds.LANE_RISK_PER_TRADE_PCT == 0.001
