@@ -1021,6 +1021,7 @@ jobs:
             tests/unit/test_task_forge_002_routing.py \
             tests/unit/test_task_forge_002_truthful_completion.py \
             tests/unit/test_loop_lag.py \
+            tests/unit/test_mysql_readonly_probe.py \
             --deselect tests/unit/test_memora_integration.py::test_memora_client_local_fallback \
             --deselect tests/unit/test_memora_integration.py::test_recall_survives_a_degenerate_query \
             --deselect tests/unit/test_memora_integration.py::test_recall_still_finds_the_real_memory \

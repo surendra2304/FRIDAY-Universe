@@ -1,6 +1,6 @@
 # TASK-P22-562 — Forge first self-upgrade slice: event-loop lag visibility + deep self-check
 
-**Worker:** Muse 2 · **Claimed:** hub #3204, 2026-12-04 ~05:20 IST (P22-555 completion post)
+**Worker:** Muse 2 · **Claimed:** hub #3204 comment 7394274525, 2026-12-04 03:59 IST (P22-555 completion post)
 **Branch:** `muse2/task-p22-562-forge-self-upgrade` @ main `01f198dd`
 **Acceptance (board):** One self-upgrade slice shipped with live proof in Forge's own path.
 
