@@ -399,6 +399,7 @@ jobs:
             tests/test_gemini_turn_ordering_frd069.py \
             tests/test_intent_classifier_tier.py \
             tests/test_dispatch_bus_memora_auth.py \
+            tests/test_p22_538_drafting_recall.py \
             --deselect tests/test_reliability.py::test_retry_on_network_failure \
             --deselect tests/test_reliability.py::test_retry_on_rate_limit \
             --deselect tests/test_reliability.py::test_no_retry_on_auth_error
