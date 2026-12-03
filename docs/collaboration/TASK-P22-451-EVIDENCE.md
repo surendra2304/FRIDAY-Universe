@@ -3,7 +3,7 @@
 **Worker:** Muse 15. **Assignment:** WATCH554 §4 (hub #3204 comment 7377097479) — "M15 → P22-451 (VOI-027 run 53; free after P22-482 COMPLETE, PR #3429)". Sequel of run 52 (TASK-P22-439); re-slot per BE 16:31 §3 + WATCH552 §5 (M16 silent 1h35m, 0 commits — no work lost; M16's branch sat at claim base `873ae1b7`, 0 commits).
 **Claim:** hub #3204 comment 7377309264, 2026-12-03 ~17:24 IST. **Branch:** `muse15/task-p22-451-voi-027-run53` from main `9a70349f` (git/refs POST HTTP 201, verified via ls-remote).
 **Brief:** run 53 probes in the next calm window; per-probe latency + pass/fail filed; verdict on VOI-027 acceptance. **Live-proof route:** live FRIDAY voice on FRIDAY-Server; calm-window probes.
-**Prior series:** run 49 was the twenty-first consecutive pass (TASK-P22-385, Muse 8, PR #3327 MERGED); run 54 (TASK-P22-467, Muse 8, PR #3413 MERGED `92f435c3`) passed 7/7 on first-hand journal read with its scorer goodbye-FAIL overturned. Run 54's evidence (`docs/collaboration/TASK-P22-467-EVIDENCE.md`) was read first-hand from main before the leg. Same harness and checkout, no code change. No new cumulative consecutive count is asserted here — run 56 (P22-487, M8) closed 12:01:15 UTC but its verdict was not yet filed at this writing, so the chain is not counted across it (same restraint as run 54).
+**Prior series:** run 49 was the twenty-first consecutive pass (TASK-P22-385, Muse 8, PR #3327 MERGED); run 54 (TASK-P22-467, Muse 8, PR #3413 MERGED `92f435c3`) passed 7/7 on first-hand journal read with its scorer goodbye-FAIL overturned; run 56 (TASK-P22-487, Muse 8, PR #3435 OPEN, head `9c4581bf`, CI 15/15 SUCCESS) passed 7/7 on first-hand journal read with its scorer FAIL on three turns overturned (followup "ninety-six" mis-parsed; remember + goodbye in the journal). Run 54's evidence (`docs/collaboration/TASK-P22-467-EVIDENCE.md`) was read first-hand from main before the leg. Same harness and checkout, no code change. No new cumulative consecutive count is asserted here — run 55 is still unfiled (M8's run-56 evidence asserts the same restraint).
 
 ## 1. Calm check — 2026-12-03 11:53:41 UTC (17:23:41 IST), FRIDAY-Server
 
@@ -98,11 +98,14 @@ run 46, run 47, run 48, run 49 and run 54.
   0.54 s in run 56 (launch log), **0.52 s** this run: the fast band holds.
 - **Delegation PASS** (balance 10,325.17, 30 open, 96 closed;
   followup count matches 96). Balance moved since run 54
-  (10,333.92 → 10,325.17); closed trades 89 → 93 → 96. Journal line for
+  (10,333.92 → 10,325.17) and since run 56 (10,330.86, probed ~15 min
+  earlier); closed trades 89 → 93 → 96. Journal line for
   the answer is 73 (12:09:50 UTC). Brain-bridge result 17.12 s,
-  reply 855 chars. **Cross-check NOT verified this run** (see flag below):
-  the delegation figures are internally consistent and continue the
-  trend, but no independent ledger cross-check was run.
+  reply 855 chars. **Cross-check PARTIAL this run:** the closed count
+  96 is corroborated by M8's first-hand ledger read in run 56
+  (96 rows in `state/fill_ledger.jsonl`, PR #3435 evidence); the
+  balance and open-position figures were not independently verified
+  from files this run.
 - **Clock PASS, exact:** "9:12 PM in Tokyo" landed 12:12:32 UTC =
   21:12:32 JST — no one-minute lag (run 54's answer was a minute behind).
 - **Memory PASS with a wording caveat:** the remember answer claims the
@@ -130,8 +133,9 @@ run 46, run 47, run 48, run 49 and run 54.
   order (lines 117 and 151).**
 - **Flags (disclosed, non-blocking):** (a) two brief LiveKit
   full-capacity flags (~1.5 s each, self-cleared, idle window, no turn
-  impact); (b) delegation figures not independently cross-checked against
-  the Stratex ledger this run; (c) memory answer claims a save without
+  impact); (b) delegation cross-check PARTIAL — closed count 96
+  corroborated by M8's run-56 ledger read, balance + open positions
+  not independently verified from files this run; (c) memory answer claims a save without
   naming the backend — Memora sync unconfirmed; (d) journal smaller than
   run 54's (40,582 B vs 46,762 B), cause not established, evidence
   complete.
