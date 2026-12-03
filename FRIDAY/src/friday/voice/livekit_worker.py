@@ -2600,6 +2600,34 @@ def _error_event_details(ev) -> "tuple[str, bool | None]":
     return " | ".join(parts), recoverable
 
 
+# TASK-P22-537: who counts as the caller in the room. The dashboard
+# mints owner-* identities; the voice acceptance harness
+# (FRIDAY/voice_acceptance/participant.py) joins as muse-frd005.
+# The watchdog's presence gate used to accept owner-* only, so in
+# TASK-P22-498 run 2 (2026-12-03 18:31 UTC) the Gemini session died
+# recoverable=False (1008 'BidiGenerateContent session is already
+# connected') with the harness caller in the room and the recovery
+# ladder NEVER fired — the gate silently continued every poll and
+# the answered delegation expired unverbalized. Agent participants
+# (agent-AJ_*) are never callers.
+_CALLER_IDENTITIES = frozenset({"muse-frd005"})
+
+
+def _is_caller_identity(identity) -> bool:
+    """True when a room identity is the human caller: an owner-*
+    dashboard identity or the acceptance harness identity."""
+    ident = str(identity or "")
+    return ident.startswith("owner") or ident in _CALLER_IDENTITIES
+
+
+def _caller_participants(participants) -> list:
+    """The caller participants among ``participants`` (pure)."""
+    return [
+        p for p in participants
+        if _is_caller_identity(getattr(p, "identity", ""))
+    ]
+
+
 def _ladder_plan(kind: "str | None") -> "list[str]":
     """Rung sequence for one recovery (TASK-VOI-009: Gemini-only).
 
@@ -3950,7 +3978,7 @@ async def entrypoint(ctx: JobContext):
         # Owner tracks only (the trigger's participant rule), audio
         # only, one monitor per track; every failure is non-fatal.
         try:
-            if not str(getattr(participant, "identity", "")).startswith("owner"):
+            if not _is_caller_identity(getattr(participant, "identity", "")):
                 return
             kind = getattr(track, "kind", None)
             audio_kind = getattr(_rtc.TrackKind, "KIND_AUDIO", 1) if _rtc else 1
@@ -5201,10 +5229,9 @@ async def entrypoint(ctx: JobContext):
                 # text; pending_since is left in place so the ladder
                 # below remains the backstop if the re-ask also fails.
                 if _turn_unanswered_in_listening(turn, time.time()):
-                    humans = [
-                        p for p in ctx.room.remote_participants.values()
-                        if str(p.identity).startswith("owner")
-                    ]
+                    humans = _caller_participants(
+                        ctx.room.remote_participants.values()
+                    )
                     sess = live.get("session")
                     pending_text = (turn.get("pending_text") or "").strip()
                     if humans and sess is not None and pending_text:
@@ -5246,10 +5273,9 @@ async def entrypoint(ctx: JobContext):
                 )
                 if inactivity_dead:
                     session_dead = True
-                humans = [
-                    p for p in ctx.room.remote_participants.values()
-                    if str(p.identity).startswith("owner")
-                ]
+                humans = _caller_participants(
+                    ctx.room.remote_participants.values()
+                )
                 # TASK-VOI-016: the dead-input trigger — audio
                 # energy arrived on the owner's track during this
                 # session's life, yet the session produced zero
@@ -5272,6 +5298,26 @@ async def entrypoint(ctx: JobContext):
                 if not wedged and not session_dead and not dead_input:
                     continue
                 if not humans:
+                    # TASK-P22-537: never silent — a recovery trigger
+                    # with no caller present is journalled once per
+                    # trigger (P22-498's ladder died on this gate
+                    # with no journal line at all).
+                    _trigger_key = (
+                        (err or {}).get("ts")
+                        or turn.get("pending_since")
+                        or input_watch.get("session_started_ts")
+                    )
+                    if live.get("no_caller_journalled_for") != _trigger_key:
+                        live["no_caller_journalled_for"] = _trigger_key
+                        logger.error(
+                            "VOICE watchdog: recovery trigger present "
+                            "(wedged=%s session_dead=%s dead_input=%s) "
+                            "but no caller participant in room "
+                            "(identities=%s); ladder not run",
+                            wedged, session_dead, dead_input,
+                            [str(getattr(p, "identity", ""))
+                             for p in ctx.room.remote_participants.values()],
+                        )
                     continue
                 pending_text = (turn.get("pending_text") or "").strip()
                 if dead_input and not wedged:
@@ -5437,10 +5483,9 @@ async def entrypoint(ctx: JobContext):
         try:
             # The only humans on this deployment are owner-* identities (the
             # dashboard mints them); anything else is an agent/worker.
-            humans = [
-                p for p in ctx.room.remote_participants.values()
-                if str(p.identity).startswith("owner")
-            ]
+            humans = _caller_participants(
+                ctx.room.remote_participants.values()
+            )
             if not humans:
                 _write_status(
                     "closed", provider_name, "owner left; session closed",
