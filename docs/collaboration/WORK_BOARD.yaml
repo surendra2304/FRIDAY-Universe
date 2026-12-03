@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-03T16:16:56+05:30"  # IST - board PR #61 (WATCH551); base is board #60 content blob 4a116c6a (PR #3402 MERGED 892ac386; board untouched by merges #3391/#3397/#3383).
+snapshot_at: "2026-12-03T16:54:31+05:30"  # IST - board PR #63 (WATCH553); base is board #61 content blob ce341ed4 (main 00a29404 after the 6 WATCH553 merges).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3204"  # CURRENT hub (hub #2776 froze at 2,500 comments 2026-12-03 ~02:00 IST; moved by WATCH517).
-main_head_at_snapshot: "f506f26f"  # Head of origin/main at WATCH551 snapshot (WATCH551 merged #3391/#3397/#3383; main eb16c86d -> f506f26f).
+main_head_at_snapshot: "00a29404"  # Head of origin/main at WATCH553 snapshot (6 merges this run: #3399/#3400/#3404/#3406/#3409/#3411).
 warning: "Snapshot only. Refresh GitHub branches, PRs, workflows and runtime state before acting. NOTE (2026-11-10): the repository history was rewritten to purge leaked credentials; all pre-rewrite commit SHAs recorded anywhere in this registry are historical references only. The pre-rewrite bundle is preserved offline by ZAI. All collaborator branches were deleted after merge (single-branch main)."
 
 status_definitions:
@@ -4167,14 +4167,14 @@ tasks:
   - id: TASK-STR-RD-013
 
     title: "Stratex cross-asset rotation (RD-013): pre-declared momentum rotation over crypto majors + gold + index exposure, judged on compounded equity + max drawdown and per-period profit factor"
-    status: VERIFIED
+    status: CLOSED
     owner: muse_ai
     branch: claude/task-str-rd-013
     prs: []
     contributors: []
     priority: P1
     created_at: "2026-11-15T12:33:00+05:30"
-    updated_at: "2026-11-15T12:57:00+05:30"
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
       - "Stratex/rigorous_backtest/RESULTS_RD13.md"
       - "Stratex/rigorous_backtest/results_rd13/declaration.json"
@@ -4195,8 +4195,15 @@ tasks:
       - "VERDICT: ZERO of 48 configurations pass the bar. Drawdown gate fails universally (0/48 within the 20% limit; best -21.0%, median about -35%, worst -60.3%). Significance fails universally (best one-sided p = 5.9e-2 vs Bonferroni threshold 2.5e-5 at N = 2,000). 40/48 compound positively OOS, but the tilt is one correlated crypto-trend observation: the champion (L=63, K=1, daily, long_flat, +148.0% compounded, PF 1.20, 4/5 folds) draws down -34.8%, takes 57% of its positive P&L from ETHUSDT alone, earns +89.5% of its fold-compounding in W3 alone (W2 is -10.8%), and pays 10.3% of equity in turnover costs over the OOS window."
       - "CONTEXT (not trials): GOLD buy-and-hold compounded +66.5% OOS with zero turnover — beating 46 of 48 rotation configurations; SPX +38.3%, BTC +23.1%. The same 48 configurations compound +90% to +624% in-sample (2023-01 to 2024-07), recorded in RESULTS_RD13.md as the regime artefact the bar exists to reject."
       - "PROVENANCE: every series SHA-256-verified against the RD-002 cache sidecars before use (loader refuses mismatches); SOLUSDT loses 5 incomplete days to the known archive gap block under the complete-buckets-only resample. Full hashes and all 48 rows in results_rd13/synthesis.json; code in rd13/rotation.py."
+      - "WATCH552: RESEARCH_CLOSED per Batch 1a (coordinator post hub #3204 comment 7375987550; recreation programme v3 spec, Gemini-confirmed): Offline cross-asset rotation research judged on compounded equity/drawdown - research record; its failure is the documented parent of the RD-014 research line, preserved as research."
+    evidence_keys:
+      diff: 'No code change - research reclassification per Batch 1a (coordinator post hub #3204 comment 7375987550); record is offline research, not live-service behaviour.'
+      ci_link: 'No code change - Batch 1a reclassification; CI n/a for a research record.'
+      deploy_proof: 'No deployment - research record preserved as research; nothing deployed.'
+      live_probe_output: 'Gemini audit batch 1a confirmed RESEARCH_CLOSED; no live probe applies to offline research.'
+      non_author_verdict: 'Batch 1a Gemini review + ChatGPT design audit (v3 spec batch1a_stratex_recreations_v3.yaml): RESEARCH_CLOSED, confirmed for archive.'
     blockers: []
-    next_action: "Done. VERIFIED 2026-11-15 (Muse, TASK-STR-RD-013 crew): cross-asset momentum rotation FAILS the standing bar on all 48 pre-declared configurations — no forward entrant, no sleeve change, no production change; the owner's removal rule does not apply (nothing governed was tested). Coordinator: verify and merge the results PR. If rotation is ever revisited it needs a risk mechanism (volatility targeting / drawdown brake) as a NEW pre-declared family, not a retune of this grid. Stratex forward evidence remains the RD-002 candidates + Stage-C sleeve under TASK-STR-FWD-002."
+    next_action: 'CLOSED - RESEARCH_CLOSED per Batch 1a (hub 7375987550; v3 spec); preserved as research; excluded from production counts.'
   - id: TASK-STR-RD-005
 
     title: "Stratex research wave 4 (RD-005): session / time-of-day effects — session-open impulse + hour-of-day windows on crypto30 and forex majors, judged at the running global trial count"
@@ -4237,14 +4244,14 @@ tasks:
   - id: TASK-STR-RD-007
 
     title: "Stratex research (Wave 4): GOLD & COMMODITIES INTRADAY — new pre-declared families for XAUUSD/XAGUSD/WTI at 15m/1h, judged per-instrument under the full bar"
-    status: VERIFIED
+    status: CLOSED
     owner: muse_ai
     branch: claude/task-str-rd-007-declaration (declaration PR #290); claude/task-str-rd-007-results (results + this entry)
     prs: [290]
     contributors: []
     priority: P1
     created_at: "2026-11-15T12:47:00+05:30"
-    updated_at: "2026-11-15T13:15:00+05:30"
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
       - "Stratex/rigorous_backtest/RESULTS_RD7.md"
       - "Stratex/rigorous_backtest/results_rd7/"
@@ -4263,19 +4270,26 @@ tasks:
       - "RESULT: 45 trials (30 fixed cells + 15 wf-select procedures) — ZERO promotable, ZERO watchlist: every row has NEGATIVE pooled OOS expectancy net of costs (best: prevday_breakout/pd_ema SILVER, 278 trades, expectancy -0.0137%/trade, PF 0.979; donchian_intra/dc_ema GOLD PF 0.938). No row reached the near-bar band, so no 2x-cost sensitivity was triggered. Full 45-row table + per-fold metrics in Stratex/rigorous_backtest/RESULTS_RD7.md and results_rd7/rows.json; synthesis in results_rd7/synthesis.json."
       - "SANITY: 5 sampled trades from the first cell re-derived by an independent brute-force bar scan — exit time, exit price and net return identical in all 5 (results_rd7/sanity_checks.json)."
       - "TRIAL ACCOUNTING: RD-007 adds 45 trials; global counter 1,557 -> 1,602 (declared lower bound; sibling Wave-4 crews raise the final N — with zero passers there is nothing to re-gate)."
+      - "WATCH552: RESEARCH_CLOSED per Batch 1a (coordinator post hub #3204 comment 7375987550; recreation programme v3 spec, Gemini-confirmed): Offline gold/commodities intraday family research (45 trials, global counter 1,557 -> 1,602, zero passers) - research record, not live behaviour; preserved as research."
+    evidence_keys:
+      diff: 'No code change - research reclassification per Batch 1a (coordinator post hub #3204 comment 7375987550); record is offline research, not live-service behaviour.'
+      ci_link: 'No code change - Batch 1a reclassification; CI n/a for a research record.'
+      deploy_proof: 'No deployment - research record preserved as research; nothing deployed.'
+      live_probe_output: 'Gemini audit batch 1a confirmed RESEARCH_CLOSED; no live probe applies to offline research.'
+      non_author_verdict: 'Batch 1a Gemini review + ChatGPT design audit (v3 spec batch1a_stratex_recreations_v3.yaml): RESEARCH_CLOSED, confirmed for archive.'
     blockers: []
-    next_action: "Done. VERIFIED 2026-11-15 (Muse, TASK-STR-RD-007 crew): gold & commodities intraday is a closed, negative result — nothing to wire into any forward lane, and the owner's removal rule is not triggered (these were research configurations, never production strategies). Coordinator: merge declaration PR #290 and the results PR, then re-gate any future revival of these mechanisms only as a NEW pre-declared round (e.g. if a provenanced long 15m series becomes obtainable); re-tuning on this data is prohibited by the trial-counter rule."
+    next_action: 'CLOSED - RESEARCH_CLOSED per Batch 1a (hub 7375987550; v3 spec); preserved as research; excluded from production counts.'
   - id: TASK-STR-RD-011
 
     title: "Stratex position sizing & portfolio optimisation (owner's 'other than strategies' avenue #3): fixed-1% vs vol-targeted vs fractional-Kelly sizing and equal vs risk-parity combination on the RD-002 winners/watchlist/sleeve OOS streams"
-    status: VERIFIED
+    status: CLOSED
     owner: muse_ai
     branch: claude/task-str-rd-011
     prs: [296]
     contributors: []
     priority: P1
     created_at: "2026-11-15T12:51:00+05:30"
-    updated_at: "2026-11-15T13:10:00+05:30"
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
       - "Stratex/rigorous_backtest/RESULTS_RD11.md"
       - "Stratex/rigorous_backtest/results_rd11/synthesis_rd11.json"
@@ -4296,8 +4310,15 @@ tasks:
       - "FINDING 4 (survivable size, dd-capped diagnostic — fitted on the judged window, an upper bound): largest constant exposure with full-window max DD <= 5% implies per-trade risk of 0.030% (dow) to 0.414% (tsmom2) solo — never near 1%. At survivable size: ichimoku +14.2%, dow +11.9%, bollinger +4.6%, shock +9.3%, adx_ema +10.5%, tsmom2 +10.9% over the 28-month OOS window."
       - "FINDING 5 (combination is the lever): WIN2 winners' book — unit max DD -15.5% vs -43.3%/-44.2% solo, Sharpe 1.40; at survivable size +51.8% (equal) / +52.9% (risk-parity) vs +14.2%/+11.9% solo. ALL6 at survivable size +28.6% — the watchlist members DILUTE the winners' book. SLEEVE4: risk-parity halves unit DD (-11.5% equal -> -6.0%) and lifts survivable return +7.9% -> +13.0% (inv-vol +9.4%); equal vs risk-parity is a wash for WIN2."
       - "DIRECT ANSWERS: (1) sizing/combination does NOT turn any watchlist config into a bar-passer — the promotion bar's core (expectancy, PF, significance, holdout) is sizing-invariant, and on kill-survival the watchlist breaches exactly like the winners; its route to promotion stays forward evidence (TASK-STR-FWD-003). (2) The winners' edge is deepened by COMBINATION (+51.8% at the 5% cap vs ~+13% solo average), not by any sizing scheme. (3) STRUCTURAL: the phase-3 rule pair (1% per-trade cap + 5% strategy-DD kill) is arithmetically inconsistent for pooled multi-symbol books — flagged to the coordinator in the PR; candidate fixes (portfolio-heat cap ~2% aggregate / concurrency cap / restated DD line) are a coordinator/owner decision, and what the live FWD-002 daemon actually implements is an open question for that crew. 96 sizing trials disclosed in RESULTS_RD11.md, deliberately NOT added to the 1,557 promotion counter (no promotion claimed)."
+      - "WATCH552: RESEARCH_CLOSED per Batch 1a (coordinator post hub #3204 comment 7375987550; recreation programme v3 spec, Gemini-confirmed): Offline sizing/portfolio-optimisation study on OOS streams - its own direct answer: sizing does not turn any watchlist config into a bar-passer; research record, preserved, not production work."
+    evidence_keys:
+      diff: 'No code change - research reclassification per Batch 1a (coordinator post hub #3204 comment 7375987550); record is offline research, not live-service behaviour.'
+      ci_link: 'No code change - Batch 1a reclassification; CI n/a for a research record.'
+      deploy_proof: 'No deployment - research record preserved as research; nothing deployed.'
+      live_probe_output: 'Gemini audit batch 1a confirmed RESEARCH_CLOSED; no live probe applies to offline research.'
+      non_author_verdict: 'Batch 1a Gemini review + ChatGPT design audit (v3 spec batch1a_stratex_recreations_v3.yaml): RESEARCH_CLOSED, confirmed for archive.'
     blockers: []
-    next_action: "Done. VERIFIED 2026-11-15 (Muse, TASK-STR-RD-011 crew): PR #296 carries RESULTS_RD11.md + synthesis + recovered streams + reproducible script. COORDINATOR/OWNER DECISION FLAGGED: the forward protocol's sizing basis (heat cap vs concurrency cap vs restated DD line) should be settled before TASK-STR-FWD-002's window produces its first kill decision, and FWD-002 should confirm what sizing the live daemon implements. No production, registry, daemon or governance state was changed by this task."
+    next_action: 'CLOSED - RESEARCH_CLOSED per Batch 1a (hub 7375987550; v3 spec); preserved as research; excluded from production counts.'
   - id: TASK-LAP-001
 
     title: "FRIDAY computer/laptop control groundwork + first working slice — audit the never-connected laptop bridge, close the gaps (open_app, type_text, click, screenshot image handoff), bind agent tools, owner pairing steps"
@@ -4543,14 +4564,14 @@ tasks:
   - id: TASK-STR-RD-012
 
     title: "Stratex research RD-012: order-flow proxy families from OHLCV only (windowed-CVD proxies, volume-confirmed momentum, exhaustion reversals), crypto30 at 15m/1h, judged at the running global trial count"
-    status: VERIFIED
+    status: CLOSED
     owner: muse_ai
     branch: claude/task-str-rd-012
     prs: []
     contributors: []
     priority: P1
     created_at: "2026-11-15T12:53:51+05:30"
-    updated_at: "2026-11-15T16:03:10+05:30"
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
       - "Stratex/rigorous_backtest/RESULTS_RD12.md"
       - "Stratex/rigorous_backtest/results_rd12/"
@@ -4570,19 +4591,26 @@ tasks:
       - "Data: Binance Vision via harness data_feed contract. 1h: RD-002 verified cache (11 symbols carry the known shared 120-bar hole). 15m: all 30 series 108,192 rows, 0 missing bars; the two independent 15m runs produced byte-identical CSV SHA-256 for all 30 series (cross-checked)."
       - "Disclosure: sandbox exec file-write fault (EPERM, 0-byte writes) destroyed 4 fresh 15m cache CSVs mid-round; AAVE/MANA/SAND/VET were loaded via in-memory fetch from the same source, pinned by per-zip + canonical CSV SHA-256 in coverage.json and the two-run hash cross-check. Shipped rows carry per_symbol_oos reduced to 4 fields (noted in each file)."
       - "2x-cost gate: NOT TRIGGERED for any trial - no cell reached pooled PF 1.0, and doubling strictly-adverse costs cannot flip a FAIL; no PASS exists to stress. Recorded explicitly in RESULTS_RD12.md."
+      - "WATCH552: RESEARCH_CLOSED per Batch 1a (coordinator post hub #3204 comment 7375987550; recreation programme v3 spec, Gemini-confirmed): Offline order-flow-proxy family research from OHLCV - no cell reached pooled PF 1.0, no PASS exists; research record, preserved."
+    evidence_keys:
+      diff: 'No code change - research reclassification per Batch 1a (coordinator post hub #3204 comment 7375987550); record is offline research, not live-service behaviour.'
+      ci_link: 'No code change - Batch 1a reclassification; CI n/a for a research record.'
+      deploy_proof: 'No deployment - research record preserved as research; nothing deployed.'
+      live_probe_output: 'Gemini audit batch 1a confirmed RESEARCH_CLOSED; no live probe applies to offline research.'
+      non_author_verdict: 'Batch 1a Gemini review + ChatGPT design audit (v3 spec batch1a_stratex_recreations_v3.yaml): RESEARCH_CLOSED, confirmed for archive.'
     blockers: []
-    next_action: "Done. VERIFIED 2026-11-15 (Muse, TASK-STR-RD-012 crew): zero passers; nothing forwarded to forward demo trading; the OHLCV order-flow-proxy track is closed at 15m/1h for the declared constructions. Global trial counter stands at 1,792 after this round (parallel Wave-4 rounds add theirs as they land; any future passer anywhere is re-checked at the final N by the coordinator)."
+    next_action: 'CLOSED - RESEARCH_CLOSED per Batch 1a (hub 7375987550; v3 spec); preserved as research; excluded from production counts.'
   - id: TASK-STR-RD-016
 
     title: "Stratex research round RD-016: RD-003's forex-native families (london_drive, monday_gap_fade, trend_pullback) on the TASK-STR-DATA-001 forex_cross41 panel — 12 pre-declared trials, judgement identical to RD-002/RD-003"
-    status: VERIFIED
+    status: CLOSED
     owner: muse_ai
     branch: claude/task-str-rd-016
     prs: []
     contributors: []
     priority: P1
     created_at: "2026-11-15T15:53:21+05:30"
-    updated_at: "2026-11-15T16:45:00+05:30"
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
       - "Stratex/rigorous_backtest/RESULTS_RD16.md"
       - "Stratex/rigorous_backtest/results_rd16/"
@@ -4601,8 +4629,15 @@ tasks:
       - "Sanity anchor PASSED bit-identically: RD-001 ts_momentum/roc42_4h reproduced exactly (303 trades, expectancy 0.0024275740638451445, PF 1.0969220482985518) via RD-001's own load_timeframe construction (results_rd16/anchor.json)."
       - "Data: 82/82 series FULL_MATCH against DATA-001's manifests.json (csv_sha256 + rows + first/last). Disclosed episode: Yahoo's chart API serves two near-identical 1h FX variants (the non-manifest one differs only in ~0.5% null-bar coverage and <=5-pip revisions on ~1% of bars); the crew re-fetched until the manifest variant was served per symbol and judged ONLY on hash-verified files. UNCOVERED: none — all 8 cells ran on the full 41-symbol panel. Declared load rule applied: in-progress 2026-11-15 daily bar dropped at load (28 stub bars)."
       - "Declaration frozen 2026-11-15T15:53:21+05:30, sha256 379b6b7135fef2715f5a10be62cf1a388c18c29a0b5e2d292fdd5de6e8654a64 (results_rd16/declaration.json). Signal code rd3/families_fx.py byte-identical to main (PR #294); nothing re-tuned after the freeze."
+      - "WATCH552: RESEARCH_CLOSED per Batch 1a (coordinator post hub #3204 comment 7375987550; recreation programme v3 spec, Gemini-confirmed): Offline forex-native family research (12 pre-declared trials on the forex_cross41 panel) - research record, preserved."
+    evidence_keys:
+      diff: 'No code change - research reclassification per Batch 1a (coordinator post hub #3204 comment 7375987550); record is offline research, not live-service behaviour.'
+      ci_link: 'No code change - Batch 1a reclassification; CI n/a for a research record.'
+      deploy_proof: 'No deployment - research record preserved as research; nothing deployed.'
+      live_probe_output: 'Gemini audit batch 1a confirmed RESEARCH_CLOSED; no live probe applies to offline research.'
+      non_author_verdict: 'Batch 1a Gemini review + ChatGPT design audit (v3 spec batch1a_stratex_recreations_v3.yaml): RESEARCH_CLOSED, confirmed for archive.'
     blockers: []
-    next_action: "Done — research only, nothing registered or traded, no candidate forwarded to the forward lane. Coordinator: verify RESULTS_RD16.md + results_rd16/synthesis.json and flip this entry to VERIFIED. The forex_cross41 panel (hash-verified, reusable) and the documented Yahoo-1h two-variant behaviour are the round's durable assets for future RD rounds."
+    next_action: 'CLOSED - RESEARCH_CLOSED per Batch 1a (hub 7375987550; v3 spec); preserved as research; excluded from production counts.'
   - id: TASK-FRD-005
 
     title: "Repeatable voice acceptance harness for FRIDAY voice — fixed battery, per-turn latency + transcript + provider, SPEED-first verdicts (Wave 5, FRIDAY agent)"
@@ -4745,14 +4780,14 @@ tasks:
 
     title: 'Stratex research: volatility-targeted trend with a drawdown brake — the risk mechanism TASK-STR-RD-013''s rotation failure pointed to, as a new pre-declared
       family on crypto30 @ 4h/1d'
-    status: VERIFIED
+    status: CLOSED
     owner: muse_ai
     branch: claude/task-str-rd-014
     prs: []
     contributors: []
     priority: P1
     created_at: '2026-11-15T13:43:00+05:30'
-    updated_at: '2026-11-15T15:05:00+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - Stratex/rigorous_backtest/RESULTS_RD14.md
     - Stratex/rigorous_backtest/results_rd14/
@@ -4787,12 +4822,15 @@ tasks:
     - 'Engine verified independently of the verdicts: sanity anchor bit-identical; an independent episode re-implementation reproduced counts exactly (max deviation
       < 5e-5/episode) and the brake-mechanics audit found 0 position mismatches panel-wide (results_rd14/verification.json). Data: RD-002 Stage-A hash-verified caches,
       coverage 30/30 symbols at 4h and 1d.'
+    - 'WATCH552: RESEARCH_CLOSED per Batch 1a (coordinator post hub #3204 comment 7375987550; recreation programme v3 spec, Gemini-confirmed): Offline volatility-targeted trend + drawdown-brake research - research record, preserved. NOTE: the RD-014 overlay''s live FORWARD_TEST operation is a separate live concern tracked by TASK-P22-436''s line, not by this research record.'
+    evidence_keys:
+      diff: 'No code change - research reclassification per Batch 1a (coordinator post hub #3204 comment 7375987550); record is offline research, not live-service behaviour.'
+      ci_link: 'No code change - Batch 1a reclassification; CI n/a for a research record.'
+      deploy_proof: 'No deployment - research record preserved as research; nothing deployed.'
+      live_probe_output: 'Gemini audit batch 1a confirmed RESEARCH_CLOSED; no live probe applies to offline research.'
+      non_author_verdict: 'Batch 1a Gemini review + ChatGPT design audit (v3 spec batch1a_stratex_recreations_v3.yaml): RESEARCH_CLOSED, confirmed for archive.'
     blockers: []
-    next_action: 'Done — research complete, zero passers: NOTHING from this track is wired into any forward lane and no production state changes. Coordinator: verify
-      RESULTS_RD14.md + results_rd14/synthesis.json and flip this entry to VERIFIED. Global trial counter floor after RD-014: 1,913 on the declared accounting (plus
-      concurrent Wave-4/5 crews'' additions). Mechanism note for a future NEW pre-declared family (not a retune): if a drawdown brake is revisited, the release rule
-      is the suspect part — release on the braked book''s own recovery or on fresh signal entry, not on shadow-equity recovery; the DD compression (24/24 groups) may
-      still serve as a pure risk overlay on an already-proven strategy.'
+    next_action: 'CLOSED - RESEARCH_CLOSED per Batch 1a (hub 7375987550; v3 spec); preserved as research; excluded from production counts.'
   - id: TASK-STR-RD-017
 
     title: "Funding-carry forward paper simulation (RD-009 s7 forward test)"
@@ -5067,10 +5105,11 @@ tasks:
       - Stratex/rigorous_backtest/ig/tests/test_confluence.py
     title: "IG corpus: RD candidate family: Fib/BOS confluence (pre-declared)"
     owner: muse_ai
-    status: VERIFIED
+    status: CLOSED
+    live_proof_route: 'REPO-ONLY: research record closed per Batch 1a v3 spec (Gemini-confirmed disposition); no live leg - evidence is the cited review/spec, not a live probe.'
     priority: P2
     created: 2026-11-15
-    updated_at: 2026-11-16
+    updated_at: '2026-12-03T16:54:31+05:30'
     branch: "claude/task-ig-str-06"
     pr: 466
     defect: "IG corpus item DYeU6nSBl9K (SK-System Fib/BOS confluence model) had no RD registration; unregistered ideas either get lost or, worse, get eyeballed instead of tested."
@@ -5078,8 +5117,15 @@ tasks:
       - "PR #466: test_confluence.py — 5 passed locally (full ig suite 64 passed); blob-SHA-verified delivery from fresh main 6a8a921f."
       - "COMPLETE 2026-11-16: the declared run was executed exactly as pre-declared (declaration.json sha256 43c025e1ce4dffd16d21d7cbd1218dc11006bdc85c77a933d66785cbdc280300 re-verified from main; confluence.py byte-identical, declaration tests 5/5). ZERO of 4 cells pass the bar: crypto30 1h — 18,466 OOS trades, expectancy -0.1641%, PF 0.818, folds 0/5, Bonferroni p ~= 1.0; crypto30 4h — 3,923 trades, expectancy +0.0694%, PF 1.041 (closest cell; folds 3/5, holdout2 untouched subset -0.117%, 2x-cost expectancy -0.0900%, p = 0.230); forex_cross41 1h — 14,047 trades, expectancy -0.1105%, PF 0.318, folds 0/4; forex_cross41 4h — 3,868 trades, expectancy -0.0994%, PF 0.572, folds 0/4. Full record: Stratex/rigorous_backtest/ig/CONFLUENCE_RESULTS.md + confluence_results.json; full results posted to issue #35 (comment 6924993040)."
       - "Disclosed run-level freeze (not a declaration fact): the declaration names two targets (1.272R / 1.618R) with no exit split; resolved BEFORE any execution as a 50/50 scale-out, stop = leg origin throughout, no stop movement — the only split introducing no tunable number. Trial floor: coordinator reconciliation ledger entering N = 3,885 (superseding the declaration-era 1,980 the run design started from); Bonferroni recomputed exactly from the saved OOS trade lists at N_final = 3,889, alpha 1.2857e-05; no verdict changes at either floor. Data: crypto30 Binance Vision hash-sidecar caches (30/30 symbols, 1,320 gap-audited missing bars reported, never filled); forex_cross41 Yahoo 1h admitted only on FULL_MATCH / TRUNCATED_MATCH verification (41/41, UNCOVERED none)."
+      - "WATCH552: RESEARCH_CLOSED per Batch 1a (coordinator post hub #3204 comment 7375987550; recreation programme v3 spec, Gemini-confirmed): Pre-declared RD candidate family (Fib/BOS confluence) from the IG corpus - offline backtest research, preserved as research."
+    evidence_keys:
+      diff: 'No code change - research reclassification per Batch 1a (coordinator post hub #3204 comment 7375987550); record is offline research, not live-service behaviour.'
+      ci_link: 'No code change - Batch 1a reclassification; CI n/a for a research record.'
+      deploy_proof: 'No deployment - research record preserved as research; nothing deployed.'
+      live_probe_output: 'Gemini audit batch 1a confirmed RESEARCH_CLOSED; no live probe applies to offline research.'
+      non_author_verdict: 'Batch 1a Gemini review + ChatGPT design audit (v3 spec batch1a_stratex_recreations_v3.yaml): RESEARCH_CLOSED, confirmed for archive.'
     blockers: []
-    next_action: "Done — research complete, zero passers: the fib_bos_confluence family is CLOSED per the declaration's own terms; NOTHING from this family is wired into any forward lane and no production state changes. Coordinator: verify Stratex/rigorous_backtest/ig/CONFLUENCE_RESULTS.md + confluence_results.json against issue #35 comment 6924993040 and flip this entry to VERIFIED. Global trial counter after this run: 3,889 (3,885 + 4 cells). A future Fib/BOS variant would require a NEW pre-declaration and would raise the trial count — no retune is authorised by this record."
+    next_action: 'CLOSED - RESEARCH_CLOSED per Batch 1a (hub 7375987550; v3 spec); preserved as research; excluded from production counts.'
   - id: TASK-IG-STR-07
 
     files:
@@ -5512,14 +5558,14 @@ tasks:
   - id: TASK-STR-RD-006
 
     title: "Stratex research: pairs / statistical arbitrage — cointegration-screened (Engle-Granger ADF + half-life) pairs over CRYPTO30, z-score entry 2.0/2.5, 1h/4h walk-forward, judged at the running global trial count"
-    status: VERIFIED
+    status: CLOSED
     owner: muse_ai
     branch: claude/task-str-rd-006
     prs: []
     contributors: []
     priority: P1
     created_at: "2026-11-15T12:52:00+05:30"
-    updated_at: "2026-11-15T14:40:00+05:30"
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
       - "Stratex/rigorous_backtest/RESULTS_RD6.md"
       - "Stratex/rigorous_backtest/results_rd6/"
@@ -5536,8 +5582,15 @@ tasks:
       - "COMPLETE 2026-11-15: full declared grid evaluated — 1,740 trials, 409 configs traded, 164,570 OOS trades; ZERO passers, ZERO watchlist. No config passes even the mechanical bar: best net PF among the 186 configs with >= 200 trades is 0.797 (XRPUSDT/AAVEUSDT 4h); smallest p anywhere 0.0073 vs Bonferroni 2.9e-5 at N = 1,740; max DSR 0.837 vs 0.95 required. Holdout correctly never evaluated (zero bar-passers)."
       - "Procedure level (all screen-selected trades pooled, net of 32 bps): 1h E2.0 PF 0.384 (65,774 trades), 1h E2.5 PF 0.381, 4h E2.0 PF 0.574, 4h E2.5 PF 0.566 — all 20 fold cells negative; pooled expectancy still negative GROSS of costs (-0.03%/trade 1h, -0.11%/trade 4h), so cheaper execution would not rescue it. Mechanism measured: 99.7% of exits are |z| >= 4 stops, only 159 of 164,570 trades exit by crossing zero, median hold 1 bar — formation cointegration does not persist out-of-sample. 99 pair-tf combos selected early break down later; BTC/ETH never passed the ADF screen in any fold. DATA-SKIPs 0. Full record: RESULTS_RD6.md + results_rd6/ (synthesis, 409 config verdicts, 4,350 screen rows, analysis digest, sanity anchor)."
       - "Execution integrity: synthetic fixtures pass identically on every run; roc42_4h sanity anchor bit-identical (303 trades, expectancy 0.0024275740638451445, PF 1.0969220482985518); fetched data hash-matched to RD-002 caches (0 mismatches). Finisher crew executed the frozen pre-declaration after the original crew died mid-run — declared design untouched; evaluation parallelised by pair-range slices over the stock engine with validated checkpoint merge, verdict/holdout/synthesis stage on the stock engine single-process, trade-for-trade independent recomputation (1,395 trades across slices and timeframes, nets identical). Verdicts identical at every global N (declared 1,740; running floor 2,072 pre-RD-006 / 3,812 incl.; conservative 3,297) — no boundary cases."
+      - "WATCH552: RESEARCH_CLOSED per Batch 1a (coordinator post hub #3204 comment 7375987550; recreation programme v3 spec, Gemini-confirmed): Offline pairs/stat-arb backtest research (Engle-Granger screened, walk-forward, judged at the global trial count) - a research verdict, not live-service behaviour; preserved as research, excluded from production counts."
+    evidence_keys:
+      diff: 'No code change - research reclassification per Batch 1a (coordinator post hub #3204 comment 7375987550); record is offline research, not live-service behaviour.'
+      ci_link: 'No code change - Batch 1a reclassification; CI n/a for a research record.'
+      deploy_proof: 'No deployment - research record preserved as research; nothing deployed.'
+      live_probe_output: 'Gemini audit batch 1a confirmed RESEARCH_CLOSED; no live probe applies to offline research.'
+      non_author_verdict: 'Batch 1a Gemini review + ChatGPT design audit (v3 spec batch1a_stratex_recreations_v3.yaml): RESEARCH_CLOSED, confirmed for archive.'
     blockers: []
-    next_action: "Done — research complete, zero passers: NOTHING from this track is wired into any forward lane. Coordinator: verify RESULTS_RD6.md + results_rd6/synthesis.json and flip this entry to VERIFIED. Global trial counter floor after RD-006: 3,812 (2,072 + 1,740). Any future pairs work requires a NEW pre-declared family (different mechanism), not a retune of this one."
+    next_action: 'CLOSED - RESEARCH_CLOSED per Batch 1a (hub 7375987550; v3 spec); preserved as research; excluded from production counts.'
   - id: TASK-SEN-011
 
     title: Secrets-hygiene remediation (SEN-005 F-1..F-5)
@@ -6157,21 +6210,41 @@ tasks:
   - id: TASK-IG2-STR-13
 
     title: "Box Theory RD candidate \u2014 declared backtest RUN: FAIL, family CLOSED (IG cluster #101)"
-    status: VERIFIED
+    status: CLOSED
+    live_proof_route: 'REPO-ONLY: research record closed per Batch 1a v3 spec (Gemini-confirmed disposition); no live leg - evidence is the cited review/spec, not a live probe.'
+    updated_at: '2026-12-03T16:54:31+05:30'
     owner: muse_ai
     pr: 729
     branch: claude/ig2-task-ig2-str-13
-    evidence: "IG Repo Wave 2 implementation (coordinator record: ig-repo-wave2/STATE.md). MERGED #729 -> fe4038670ee4dd8645b6df98278a723f0d2553d9. CI green except the validate pair (proven flake family). DECLARED RUN COMPLETE 2026-11-16 (issue #35 comment 6925202981): FAIL - crypto30 @ 15m pooled walk-forward OOS 16,842 trades, expectancy -0.218%/trade, PF 0.805, positive folds 1/5, Bonferroni p = 1.0 at entering floor N = 3,885; 2x-cost shadow PF 0.697; loses gross of costs (PF 0.941); T1-exit sensitivity (disclosure only, not judged) PF 0.806 - the family fails under both exit readings. Declaration + fidelity addendum hashes re-verified from main before the run; forex leg excluded per the declaration's own qualifier (no verified 15m forex data). Full record: Stratex/rigorous_backtest/ig/RESULTS_BOX_THEORY.md + box_theory_results.json + box_theory_provenance.json (this PR)."
-    next_action: "Done. VERIFIED 2026-11-16 (Muse, TASK-IG2-STR-13 landing): the declared backtest ran and FAILED the full bar - the Box Theory family is CLOSED per the declaration's own failing term; nothing promoted, nothing registered for forward testing, nothing trades. Global trial counter stands at 3,891 after this run (entering 3,885 + STR-06's 4 + this run's 2). A future Box variant requires a NEW pre-declaration at the then-current trial floor - no retune is authorised by this record."
+    evidence:
+    - "IG Repo Wave 2 implementation (coordinator record: ig-repo-wave2/STATE.md). MERGED #729 -> fe4038670ee4dd8645b6df98278a723f0d2553d9. CI green except the validate pair (proven flake family). DECLARED RUN COMPLETE 2026-11-16 (issue #35 comment 6925202981): FAIL - crypto30 @ 15m pooled walk-forward OOS 16,842 trades, expectancy -0.218%/trade, PF 0.805, positive folds 1/5, Bonferroni p = 1.0 at entering floor N = 3,885; 2x-cost shadow PF 0.697; loses gross of costs (PF 0.941); T1-exit sensitivity (disclosure only, not judged) PF 0.806 - the family fails under both exit readings. Declaration + fidelity addendum hashes re-verified from main before the run; forex leg excluded per the declaration's own qualifier (no verified 15m forex data). Full record: Stratex/rigorous_backtest/ig/RESULTS_BOX_THEORY.md + box_theory_results.json + box_theory_provenance.json (this PR)."
+    - "WATCH552: RESEARCH_CLOSED per Batch 1a (coordinator post hub #3204 comment 7375987550; recreation programme v3 spec, Gemini-confirmed): Declared backtest RUN: FAIL, family CLOSED (Box Theory, IG cluster #101) - closed research family, preserved as research."
+    evidence_keys:
+      diff: 'No code change - research reclassification per Batch 1a (coordinator post hub #3204 comment 7375987550); record is offline research, not live-service behaviour.'
+      ci_link: 'No code change - Batch 1a reclassification; CI n/a for a research record.'
+      deploy_proof: 'No deployment - research record preserved as research; nothing deployed.'
+      live_probe_output: 'Gemini audit batch 1a confirmed RESEARCH_CLOSED; no live probe applies to offline research.'
+      non_author_verdict: 'Batch 1a Gemini review + ChatGPT design audit (v3 spec batch1a_stratex_recreations_v3.yaml): RESEARCH_CLOSED, confirmed for archive.'
+    next_action: 'CLOSED - RESEARCH_CLOSED per Batch 1a (hub 7375987550; v3 spec); preserved as research; excluded from production counts.'
   - id: TASK-IG2-STR-14
 
     title: "SRS (School Run Strategy) RD candidate — declared backtest RUN: FAIL, family CLOSED (IG item DZ_aHrWuF49)"
-    status: VERIFIED
+    status: CLOSED
+    live_proof_route: 'REPO-ONLY: research record closed per Batch 1a v3 spec (Gemini-confirmed disposition); no live leg - evidence is the cited review/spec, not a live probe.'
+    updated_at: '2026-12-03T16:54:31+05:30'
     owner: muse_ai
     pr: 742
     branch: claude/ig2-task-ig2-str-14
-    evidence: "Declaration frozen in PR #742: Stratex/rigorous_backtest/ig/srs_declaration.json SHA-256 7a805046cab849bc15a8194c31ad9f6ff5cbc922c91e428110a7ff0c9791525b; TEMPORAL HOLDOUT v1 frozen SHA 69d9dcefd553bb11a18cd3d2aa7ecb5d187f901ec3c3cebbe84ebc373926f7e4. Data chain: owner-supplied Alpaca PAPER pair installed 2026-11-17; panel pulled once (Alpaca SIP 15m, adjustment=split, 2023-01-01 to 2026-10-31, 961 sessions / 24,842 bars, SHA-256 5addb8cdee3f2a06d509c498a986ab23de3e8c92c5d7ff92d7a947bc716b67b1, never committed). Addendum v3 gate STOPPED 2026-11-17 (issue #35 comment 6947987723): checks 1/2/3/5 PASS, check 4 FAIL close-only (closing-auction convention artifact). Addendum v4 (PR #906, SHA-256 c8a3c8be546519d7ed200234f80a6ce0097cce598fc56cffd8579c2765898a19) re-founded the close leg on the SIP tick official-close print (Rule R1b); v4 gate re-run 2026-11-17: ALL FIVE CHECKS PASS (check 4: 15/15 sampled, R1b exact 0.0000 on fresh tick pulls). DECLARED RUN EXECUTED ONCE 2026-11-17 (run-record PR, branch claude/srs-declared-run-results): FAIL - pooled OOS 512 trades, expectancy_net -0.000575 at 1x costs, PF_net 0.919, 2x shadow expectancy -0.002174 / PF 0.728, positive folds 1/5, TEMPORAL HOLDOUT FAIL (H1 pass |H|=71; H2/H3/H4 fail), Bonferroni p = 0.7765 at final N 3,892. Trade list SHA-256 5c752da64c8a500e318a96c2fb46f5af730378a596b6c1bfb98b7fcac39fccf5. Full record: Stratex/rigorous_backtest/ig/RESULTS_SRS.md + srs_results.json + srs_provenance.json + srs_verification_report.json (run-record PR)."
-    next_action: "Done. VERIFIED 2026-11-17 (Muse, TASK-IG2-STR-14 landing): the declared backtest ran under addendum v4 and FAILED the full bar - the SRS family is CLOSED per the declaration's own failing term; nothing promoted, nothing registered for forward testing, nothing trades. Global trial counter stands at 3,892 after this run (entering 3,891 + this run's 1). A future SRS variant requires a NEW pre-declaration at the then-current trial floor - no retune is authorised by this record."
+    evidence:
+    - "Declaration frozen in PR #742: Stratex/rigorous_backtest/ig/srs_declaration.json SHA-256 7a805046cab849bc15a8194c31ad9f6ff5cbc922c91e428110a7ff0c9791525b; TEMPORAL HOLDOUT v1 frozen SHA 69d9dcefd553bb11a18cd3d2aa7ecb5d187f901ec3c3cebbe84ebc373926f7e4. Data chain: owner-supplied Alpaca PAPER pair installed 2026-11-17; panel pulled once (Alpaca SIP 15m, adjustment=split, 2023-01-01 to 2026-10-31, 961 sessions / 24,842 bars, SHA-256 5addb8cdee3f2a06d509c498a986ab23de3e8c92c5d7ff92d7a947bc716b67b1, never committed). Addendum v3 gate STOPPED 2026-11-17 (issue #35 comment 6947987723): checks 1/2/3/5 PASS, check 4 FAIL close-only (closing-auction convention artifact). Addendum v4 (PR #906, SHA-256 c8a3c8be546519d7ed200234f80a6ce0097cce598fc56cffd8579c2765898a19) re-founded the close leg on the SIP tick official-close print (Rule R1b); v4 gate re-run 2026-11-17: ALL FIVE CHECKS PASS (check 4: 15/15 sampled, R1b exact 0.0000 on fresh tick pulls). DECLARED RUN EXECUTED ONCE 2026-11-17 (run-record PR, branch claude/srs-declared-run-results): FAIL - pooled OOS 512 trades, expectancy_net -0.000575 at 1x costs, PF_net 0.919, 2x shadow expectancy -0.002174 / PF 0.728, positive folds 1/5, TEMPORAL HOLDOUT FAIL (H1 pass |H|=71; H2/H3/H4 fail), Bonferroni p = 0.7765 at final N 3,892. Trade list SHA-256 5c752da64c8a500e318a96c2fb46f5af730378a596b6c1bfb98b7fcac39fccf5. Full record: Stratex/rigorous_backtest/ig/RESULTS_SRS.md + srs_results.json + srs_provenance.json + srs_verification_report.json (run-record PR)."
+    - "WATCH552: RESEARCH_CLOSED per Batch 1a (coordinator post hub #3204 comment 7375987550; recreation programme v3 spec, Gemini-confirmed): Declared backtest RUN: FAIL, family CLOSED (SRS / School Run Strategy) - closed research family, preserved as research."
+    evidence_keys:
+      diff: 'No code change - research reclassification per Batch 1a (coordinator post hub #3204 comment 7375987550); record is offline research, not live-service behaviour.'
+      ci_link: 'No code change - Batch 1a reclassification; CI n/a for a research record.'
+      deploy_proof: 'No deployment - research record preserved as research; nothing deployed.'
+      live_probe_output: 'Gemini audit batch 1a confirmed RESEARCH_CLOSED; no live probe applies to offline research.'
+      non_author_verdict: 'Batch 1a Gemini review + ChatGPT design audit (v3 spec batch1a_stratex_recreations_v3.yaml): RESEARCH_CLOSED, confirmed for archive.'
+    next_action: 'CLOSED - RESEARCH_CLOSED per Batch 1a (hub 7375987550; v3 spec); preserved as research; excluded from production counts.'
   - id: TASK-IG2-STR-18
 
     title: "S-20 indicator-ranking item (wave-2 cluster #91) CLOSED as SKIP - opinion ranking, no spec, not mechanically specifiable (IG item DYhkjyHii9g, package S-20)"
@@ -6994,13 +7067,22 @@ tasks:
   - id: TASK-STR-RD-018
 
     title: "RD-018 fxsession (FX Asia-Range Fade) RD candidate, PRE-DECLARED in the discovery wave -- declared run: FAIL, family CLOSED"
-    status: VERIFIED
+    status: CLOSED
+    live_proof_route: 'REPO-ONLY: research record closed per Batch 1a v3 spec (Gemini-confirmed disposition); no live leg - evidence is the cited review/spec, not a live probe.'
+    updated_at: '2026-12-03T16:54:31+05:30'
     owner: muse_ai
     pr: 896
     evidence:
       - "Declaration PR #896 MERGED in tranche 3 (merge commit 80981700). Declaration frozen: SHA-256 0b4c10b085a5eebfd57a346c91285f6214133044f4c725498ea12a2e2cb01aa5. Run-prep READY (~/workspace/runprep-rd018/): panel staged on S1 at /var/tmp/rd018/panel/ (EURUSD 95,418 / GBPUSD 95,417 / USDJPY 95,420 / AUDUSD 95,419 bars, span 2023-01-01T23:00Z to 2026-10-30T20:45Z, hashes == freeze set, census clean); the six package files are byte-identical to the freeze set on current main 2ba83d5c; venv312 (Python 3.12.16) load_panel() parsed all 381,674 bars. Gate re-check 2026-11-17 ~21:14 IST: READY, no drift."
       - "DECLARED RUN EXECUTED 2026-11-17 (~/workspace/rd018-run/ STATE.md + results/results.json, sha256 5f0e496afc4b667cb19e4705a0a7307af00c3a4e67be50fb72ca928685a9c340 == the S1 copy): all gates re-verified fresh immediately before firing; the ONE declared run fired on S1 with --programme-trials 3893 (N_run 3894). VERDICT: FAIL -- DELETE (OOS PF < 1.2). Pooled OOS: 2,051 trades, expectancy_net -0.000534 at the declared 6 bps RT costs, PF_net 0.3433, total_net -1.0954; 2x-cost shadow PF_net 0.1038; positive folds 0/5; temporal holdout FAIL (H1 pass only); Bonferroni p = 1.0 vs alpha 1.2840e-05; breadth FAIL (all four symbols negative expectancy). Consistency verified: fold/symbol/dev+holdout counts sum to the pooled 2,051 and fold total_net sums to pooled. Trial 3,894 CONSUMED; programme counter now 3,894."
-    next_action: "Done judging: the fxsession family is CLOSED under its declaration -- never trades, not eligible for forward demo. Remaining bookkeeping: a results-record PR (the SRS / S-RD1 precedent) by a separate crew. Next in the run queue: RD-019's declared run (after TASK-STR-RD-019-FIX merges; one declared run at a time; --programme-trials read fresh = 3,894)."
+      - "WATCH552: RESEARCH_CLOSED per Batch 1a (coordinator post hub #3204 comment 7375987550; recreation programme v3 spec, Gemini-confirmed): Declared RD run executed: FAIL, family CLOSED (FX Asia-Range Fade) - a closed research family, preserved as research; nothing live to re-prove."
+    evidence_keys:
+      diff: 'No code change - research reclassification per Batch 1a (coordinator post hub #3204 comment 7375987550); record is offline research, not live-service behaviour.'
+      ci_link: 'No code change - Batch 1a reclassification; CI n/a for a research record.'
+      deploy_proof: 'No deployment - research record preserved as research; nothing deployed.'
+      live_probe_output: 'Gemini audit batch 1a confirmed RESEARCH_CLOSED; no live probe applies to offline research.'
+      non_author_verdict: 'Batch 1a Gemini review + ChatGPT design audit (v3 spec batch1a_stratex_recreations_v3.yaml): RESEARCH_CLOSED, confirmed for archive.'
+    next_action: 'CLOSED - RESEARCH_CLOSED per Batch 1a (hub 7375987550; v3 spec); preserved as research; excluded from production counts.'
   - id: TASK-VOI-020
 
     title: "Voice key-probe quota fall-through: a stage-1 TEXT quota verdict must not condemn a key for voice (fall through to the Live stage), stage 1 pings the Flash-Lite catalogue model, verified-key TTL 240 s -> 1800 s"
@@ -30514,14 +30596,14 @@ tasks:
   - id: TASK-P22-426
 
     title: 'VyralX: supervised-cycle candidate pool run 49'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_11
-    branch: muse11/task-p22-426-vyralx-pool-run-48
-    pr: null
+    branch: muse11/ta***REDACTED***
+    pr: 3415
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T15:36:01+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -30529,9 +30611,10 @@ tasks:
     evidence:
     - 'WATCH542 draft (pool floor 10; sequel of run 47 P22-420, AVAILABLE (renumbered WATCH542)).'
     - 'WATCH548: M11 CLAIMED 14:16 (TP9 pool-pull note hub 7373635142); branch verified via ls-remote. Retitled run 48 -> run 49 (collision with P22-440 run 48, which keeps run 48). WATCH549: BE 15:18 - post progress by 16:30 IST or re-slots next run (branch @ base, 0 commits, silent 1h13m).'
+    - 'WATCH553: M11 COMPLETE (hub 7376345609); PR #3415 OPEN, head 3d5148b7, mergeable True, CI SUCCESS first-hand. Oversize +5271/-0: merge-or-split rule applies at verdict.'
     live_proof_route: 'VyralX discovery + machine QA gates; supervised cycle only.'
     blockers: []
-    next_action: 'CLAIMED - M11 head: VyralX supervised-cycle candidate pool run 49; progress post owed by 16:30 IST (BE 15:18).'
+    next_action: 'IN_REVIEW - PR #3415 OPEN; paired verdict TP8, fuse 18:00 IST (WATCH552 S4; oversize - merge-or-split).'
   - id: TASK-P22-427
 
     title: 'FRIDAY: VOI-027 calm-window acceptance run 50'
@@ -30719,14 +30802,14 @@ tasks:
   - id: TASK-P22-435
 
     title: 'Futuris: forecast-quality scoring (last 3 cycles + oldest unscored)'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_003
-    branch: muse003/task-p22-435-futuris-forecast-quality-scoring
+    branch: muse003/ta***REDACTED***
     pr: 3404
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -30735,9 +30818,10 @@ tasks:
     - 'WATCH545 draft (POOL 7 item vi; head assigned TP11); flip rides board #56.'
     - 'WATCH549: re-slotted TP11 -> M003 queue-next per BE 15:05 S2+S4 (TP11 silent since 13:12 IST). M003 claims when P22-453 merges.'
     - 'WATCH551: M003 COMPLETE (hub 7375450047); PR #3404 OPEN, head 956fb8f0, mergeable True, CI SUCCESS first-hand.'
+    - 'WATCH553: PR #3404 MERGED 6c8554b6 (verified first-hand via merge API response merged:true). M002 VERIFIED review 6168463238 (COMMENTED, head-match 956fb8f0, inside 17:30 fuse). CI SUCCESS + MERGEABLE at merge.'
     live_proof_route: 'Futuris service.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3404 OPEN (M003 COMPLETE); paired verdict owed.'
+    next_action: 'MERGED - PR #3404 MERGED 6c8554b6 (WATCH553; M002 VERIFIED 6168463238).'
 
   - id: TASK-P22-436
 
@@ -30970,14 +31054,14 @@ tasks:
   - id: TASK-P22-446
 
     title: 'Audit backfill W2: FRIDAY voice VOI-004/005/006/008/009 + FRD-014/015/017 live re-probes'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_13
-    branch: muse13/task-p22-446-audit-backfill-w2-friday-voice
-    pr: null
+    branch: muse13/ta***REDACTED***
+    pr: 3421
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T14:41:10+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -30985,9 +31069,10 @@ tasks:
     evidence:
     - 'WATCH546 draft (audit backfill wave W2, order 7371144815; pool floor 10).'
     - 'WATCH547: M13 branch muse13/task-p22-446-audit-backfill-w2-friday-voice created (ls-remote first-hand); hub claim owed.'
+    - 'WATCH553: M13 PARTIAL filed (hub 7376581026); PR #3421 OPEN, head c556fb52, mergeable True, CI PENDING first-hand (GQL ~16:57 IST) - verdict only after CI SUCCESS.'
     live_proof_route: 'Live FRIDAY voice service, calm-window probes.'
     blockers: []
-    next_action: 'CLAIMED - M13 head: audit backfill W2 voice re-probes; claim on the hub (WATCH547).'
+    next_action: 'IN_REVIEW - PR #3421 OPEN, CI PENDING; paired verdict M2 after CI SUCCESS (WATCH553).'
 
   - id: TASK-P22-447
 
@@ -31038,35 +31123,36 @@ tasks:
   - id: TASK-P22-449
 
     title: 'Inference: Gemini 9k-token timing window 4'
-    status: CLAIMED
+    status: MERGED
     owner: muse_19
-    branch: null
-    pr: null
+    branch: muse19/ta***REDACTED***
+    pr: 3395
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T14:41:10+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Direct Gemini n=5 + gateway n=2 timings on ~9k-token prompts; served distribution updated; deadline constants re-judged from evidence.'
     evidence:
     - 'WATCH547 draft (sequel of window 3 P22-434, IN_REVIEW #3381; head assigned M19); flip rides board #57.'
+    - 'WATCH552: PR #3395 MERGED 6e9bf379 (merged_at 2026-12-03T10:53:36Z; verified first-hand via PR GET: state closed, merged True). TP2 VERIFIED review 6168292643 (COMMENTED, 16:20:26 IST, inside 16:30 fuse; WATCH551 merge).'
     live_proof_route: 'Live Inference service + Gemini adapter probes.'
     blockers: []
-    next_action: 'M19 head: Inference Gemini 9k-token timing window 4 - claim on assignment (WATCH547).'
+    next_action: 'MERGED - PR #3395 MERGED 6e9bf379 (WATCH552; TP2 VERIFIED 6168292643).'
 
   - id: TASK-P22-450
 
     title: 'VyralX: supervised-cycle candidate pool run 50'
-    status: CLAIMED
+    status: MERGED
     owner: muse_tp9
-    branch: musetp9/task-p22-450-supervised-cycle-pool-run-49
-    pr: null
+    branch: musetp9/ta***REDACTED***
+    pr: 3400
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T15:36:01+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31074,21 +31160,23 @@ tasks:
     evidence:
     - 'WATCH547 draft (sequel of run 48 P22-440; head assigned TP9); flip rides board #57.'
     - 'WATCH549: TP9 holds P22-450 (claimed 7374381040 after releasing 462 per BE 15:05 S1; WATCH548 correction governs). Branch musetp9/task-p22-450-supervised-cycle-pool-run-49 verified via ls-remote @ 8a5d0c52. Retitled run 49 -> run 50 (P22-426 takes run 49).'
+    - 'WATCH552: PR #3400 OPEN, head 440a2e5b, mergeable True, CI SUCCESS first-hand (created 2026-12-03T10:24:21Z); paired verdict M7, fuse 17:30 IST (WATCH551 S4). NOTE: TP9 hourly 16:18 self-reports mid-task - verdict to confirm completion. Run-number note: board title says run 50, PR/worker say run 49 - reconcile on verdict.'
+    - 'WATCH553: PR #3400 MERGED 8d3fe91e (verified first-hand via merge API response merged:true). M7 VERIFIED review 6168553134 (COMMENTED, head-match 440a2e5b, inside 17:30 fuse). Run-number note (board run 50 vs PR run 49): PR/worker run 49 governs - the work leg was run 49. CI SUCCESS + MERGEABLE at merge.'
     live_proof_route: 'VyralX-Server discovery + machine QA gates.'
     blockers: []
-    next_action: 'CLAIMED - TP9 head: VyralX supervised-cycle candidate pool run 50.'
+    next_action: 'MERGED - PR #3400 MERGED 8d3fe91e (WATCH553; M7 VERIFIED 6168553134).'
 
   - id: TASK-P22-451
 
     title: 'FRIDAY voice: VOI-027 calm-window acceptance run 53'
-    status: CLAIMED
-    owner: muse_16
-    branch: muse16/task-p22-451-voi-027-calm-window-run-53
+    status: AVAILABLE
+    owner: null
+    branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T15:36:01+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31096,9 +31184,10 @@ tasks:
     evidence:
     - 'WATCH547 draft (sequel of run 52 P22-439; head assigned M16); flip rides board #57.'
     - 'WATCH548: M16 CLAIMED (hub 7373671517); branch verified via ls-remote.'
+    - 'WATCH553: re-slot per BE 16:31 S3 (M16 silent 1h35m, 0 commits) + WATCH552 S5; missed #62 build window, rides #63.'
     live_proof_route: 'Live FRIDAY voice service in a calm window (per-probe latency + pass/fail).'
     blockers: []
-    next_action: 'CLAIMED - M16 head: VOI-027 run 53; probes only in a calm window.'
+    next_action: 'AVAILABLE - pool; M16: post status or claim a new head.'
 
   - id: TASK-P22-452
 
@@ -31238,14 +31327,14 @@ tasks:
   - id: TASK-P22-458
 
     title: 'Stratex: self-experiment judgement support trial 2'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_4
-    branch: null
-    pr: null
+    branch: muse4/ta***REDACTED***
+    pr: 3407
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T15:36:01+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31253,9 +31342,10 @@ tasks:
     evidence:
     - 'WATCH547 draft (POOL 7 item xii; sequel of P22-441 trial 3980, IN_REVIEW #3377).'
     - 'WATCH549: M4 CLAIMED (hub 7374094907); branch not yet pushed - owed.'
+    - 'WATCH552: M4 COMPLETE (hub 7375811845); PR #3407 OPEN, head 8215776b, mergeable True, CI SUCCESS first-hand.'
     live_proof_route: 'Stratex-Server experiment ledger + load gate.'
     blockers: []
-    next_action: 'CLAIMED - M4 queue-next after P22-441: Stratex self-experiment judgement support trial 2; branch owed.'
+    next_action: 'IN_REVIEW - PR #3407 OPEN; paired verdict TP5, fuse 17:30 IST (WATCH551 S4).'
 
   - id: TASK-P22-459
 
@@ -31370,14 +31460,14 @@ tasks:
   - id: TASK-P22-464
 
     title: 'Cortex: post-#1054 escalation behaviour run 9'
-    status: CLAIMED
+    status: MERGED
     owner: muse_3
-    branch: null
-    pr: null
+    branch: muse3/ta***REDACTED***
+    pr: 3406
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31385,9 +31475,11 @@ tasks:
     evidence:
     - 'WATCH549 draft (pool floor restore; sequel of run 8 P22-448, IN_REVIEW #3390). Assigned M3 head this run (free after P22-448, PR #3390).'
     - 'WATCH551: M3 claimed (hub 7375492303, ~16:06 IST) after WATCH550 nudge; branch not yet pushed at #61 build.'
+    - 'WATCH552: M3 COMPLETE (hub 7375573569); PR #3406 OPEN, head b8731871, mergeable True, CI SUCCESS first-hand.'
+    - 'WATCH553: PR #3406 MERGED c07034b7 (verified first-hand via merge API response merged:true). M4 VERIFIED review 6168458671 (COMMENTED, head-match b8731871, inside 17:30 fuse). CI SUCCESS + MERGEABLE at merge.'
     live_proof_route: 'Live Cortex logs (48h).'
     blockers: []
-    next_action: 'CLAIMED - M3 head: Cortex post-#1054 escalation behaviour run 9; branch pending.'
+    next_action: 'MERGED - PR #3406 MERGED c07034b7 (WATCH553; M4 VERIFIED 6168458671).'
 
   - id: TASK-P22-465
 
@@ -31414,14 +31506,14 @@ tasks:
   - id: TASK-P22-466
 
     title: 'Memora: three-section live proof run 48'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_17
-    branch: muse17/task-p22-466-memora-three-section-live-proof-run-48
+    branch: muse17/ta***REDACTED***
     pr: 3399
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31430,9 +31522,10 @@ tasks:
     - 'WATCH549 draft (pool floor restore; sequel of run 47 P22-452, IN_REVIEW #3392).'
     - 'WATCH550: M17 claimed (hub 7375007971, 15:47 IST); branch muse17/task-p22-466-memora-three-section-live-proof-run-48 verified via ls-remote @ 67b471f9 (claim base).'
     - 'WATCH551: M17 COMPLETE (hub 7375167962); PR #3399 OPEN, head 76e77114, mergeable True, CI SUCCESS first-hand.'
+    - 'WATCH553: PR #3399 MERGED ed3a5491 (merged_at 2026-12-03T11:23Z approx; verified first-hand via merge API response merged:true). TP13 VERIFIED review 6168570677 (COMMENTED, head-match 76e77114, inside 17:30 fuse). CI SUCCESS + MERGEABLE at merge.'
     live_proof_route: 'Live Memora service, three-section write/read/promotion.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3399 OPEN; paired verdict TP13, fuse 17:30 IST (WATCH550 S3).'
+    next_action: 'MERGED - PR #3399 MERGED ed3a5491 (WATCH553; TP13 VERIFIED 6168570677).'
 
   - id: TASK-P22-467
 
@@ -31460,65 +31553,70 @@ tasks:
   - id: TASK-P22-468
 
     title: 'Memora: three-section live proof run 49'
-    status: CLAIMED
+    status: MERGED
     owner: muse_17
-    branch: null
-    pr: null
+    branch: muse17/ta***REDACTED***
+    pr: 3409
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'One real write/read/promotion cycle across private / inter-agent / universal sections against the live service, per-hop latency + recall evidence filed.'
     evidence:
     - 'WATCH550 S4 draft (pool genuinely empty of claimable heads); assigned M17 head this run (free after P22-466, PR #3399). Sequel of run 48 (P22-466).'
+    - 'WATCH552: M17 COMPLETE (hub 7375822074); PR #3409 OPEN, head c0e9deb8, mergeable True, CI SUCCESS first-hand.'
+    - 'WATCH553: PR #3409 MERGED b91ea003 (verified first-hand via merge API response merged:true). M10 VERIFIED review 6168502257 (COMMENTED, head-match c0e9deb8, inside 17:30 fuse). CI SUCCESS + MERGEABLE at merge.'
     live_proof_route: 'Live Memora service, three-section write/read/promotion.'
     blockers: []
-    next_action: 'CLAIMED - M17 head: Memora three-section live proof run 49.'
+    next_action: 'MERGED - PR #3409 MERGED b91ea003 (WATCH553; M10 VERIFIED 6168502257).'
 
   - id: TASK-P22-469
 
-    title: 'Sentinel: approval-path live proof run 27'
-    status: CLAIMED
+    title: 'Sentinel: approval-path live proof run 28'
+    status: BLOCKED
     owner: muse_002
     branch: null
-    pr: null
+    pr: 3412
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once, with evidence.'
     evidence:
     - 'WATCH550 S4 draft (pool genuinely empty of claimable heads); assigned M002 head this run (free; P22-247/P22-375 MERGED). Sequel of run 26 (P22-247).'
+    - 'WATCH552: title run 27 -> run 28 (correction ACCEPTED WATCH551 S5: run 27 was TASK-P22-256, PR #3105 MERGED 5b3d0b74).'
+    - 'WATCH553: BLOCKED - no re-probe report from M002 by this run (deadline WATCH552 S3). S1 Sentinel /health + /pending unanswered at last check; M002 retries the prepared legs when they answer; re-slots to a retry window if still down by WATCH554. PR #3412 HELD, no verdict; ruling owns it.'
     live_proof_route: 'Live Sentinel service + Telegram.'
     blockers: []
-    next_action: 'CLAIMED - M002 head: Sentinel approval-path live proof run 27.'
+    next_action: 'BLOCKED - Sentinel /health unanswered; M002 re-probes when /health + /pending answer; re-slot if still down by WATCH554.'
 
   - id: TASK-P22-470
 
     title: 'Stratex: decl_0044 fresh-fill watch run 4'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_7
-    branch: null
-    pr: null
+    branch: muse7/ta***REDACTED***
+    pr: 3419
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Fresh fills (or starvation evidence) read back from the ledger after the P22-463 watch; venue positions reconciled; next-fill state filed.'
     evidence:
     - 'WATCH551 draft (M7 FREE, requesting work, hub 7375452798, 91% weekly usage); assigned M7 head this run (free after P22-463, PR #3401). Sequel of run 3 (P22-463).'
+    - 'WATCH553: M7 COMPLETE (hub 7376410338); PR #3419 OPEN, head 38e3ac0b, mergeable True, CI SUCCESS first-hand.'
     live_proof_route: 'Stratex-Server ledger read-back + venue positions/history.'
     blockers: []
-    next_action: 'CLAIMED - M7 head: Stratex decl_0044 fresh-fill watch run 4.'
+    next_action: 'IN_REVIEW - PR #3419 OPEN; paired verdict M10, fuse 18:00 IST (WATCH552 S4).'
 
   - id: TASK-P22-471
 
@@ -31544,153 +31642,208 @@ tasks:
   - id: TASK-P22-472
 
     title: 'VyralX: subtitle-short candidate pool run 51'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_10
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Candidate pool run 51 filed from most-popular-video discovery + machine QA gates (caption-track count, BGM presence, watermark, loudness); pool JSON + evidence filed.'
     evidence:
     - 'WATCH551 draft (pool floor restore; sequel of run 50 P22-462, IN_REVIEW #3398).'
+    - 'WATCH552: assigned M10 head (WATCH551 S4).'
     live_proof_route: 'VyralX discovery on S2 + QA gates; renders held unlisted, uploader paused.'
     blockers: []
-    next_action: 'AVAILABLE - pool; assign to a free worker.'
+    next_action: 'CLAIMED - M10 head: VyralX subtitle-short candidate pool run 51.'
 
   - id: TASK-P22-473
 
     title: 'IntelX: fast-lane live proof run 3'
-    status: AVAILABLE
-    owner: null
-    branch: null
-    pr: null
+    status: IN_REVIEW
+    owner: muse_18
+    branch: muse18/ta***REDACTED***
+    pr: 3414
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'One real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF); evidence filed.'
     evidence:
     - 'WATCH551 draft (pool floor restore; sequel of run 2 P22-457, IN_REVIEW #3403).'
+    - 'WATCH552: assigned M18 head (WATCH551 S4).'
+    - 'WATCH553: M18 COMPLETE (hub 7375987550 area); PR #3414 OPEN, head b69b2db9, mergeable True, CI SUCCESS first-hand.'
     live_proof_route: 'Live IntelX fast lane + alert path.'
     blockers: []
-    next_action: 'AVAILABLE - pool; assign to a free worker.'
+    next_action: 'IN_REVIEW - PR #3414 OPEN; paired verdict M9, fuse 18:00 IST (WATCH552 S4).'
 
   - id: TASK-P22-474
 
     title: 'Inference: Gemini 9k-token timing window 6'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_tp5
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Direct Gemini n=5 + gateway n=2 timings on ~9k-token prompts; served distribution updated; deadline constants re-judged from evidence.'
     evidence:
     - 'WATCH551 draft (pool floor restore; sequel of window 5 P22-465, CLAIMED muse_20).'
+    - 'WATCH552: assigned TP5 head (WATCH551 S4).'
     live_proof_route: 'Live Inference service + Gemini adapter probes.'
     blockers: []
-    next_action: 'AVAILABLE - pool; assign to a free worker.'
+    next_action: 'CLAIMED - TP5 head: Inference Gemini 9k-token timing window 6.'
 
   - id: TASK-P22-475
 
     title: 'Cortex: post-#1054 escalation behaviour run 10'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_3
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Escalation fires vs messages actually sent over the last 48h of live logs; ratio evidence filed.'
     evidence:
     - 'WATCH551 draft (pool floor restore; sequel of run 9 P22-464, CLAIMED muse_3).'
+    - 'WATCH552: assigned M3 head (WATCH551 S4).'
     live_proof_route: 'Live Cortex logs (48h).'
     blockers: []
-    next_action: 'AVAILABLE - pool; assign to a free worker.'
+    next_action: 'CLAIMED - M3 head: Cortex post-#1054 escalation behaviour run 10.'
 
   - id: TASK-P22-476
 
     title: 'FRIDAY voice: VOI-027 calm-window acceptance run 55'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_2
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Probes run in the next calm window; per-probe latency + pass/fail filed (speed is the headline metric).'
     evidence:
     - 'WATCH551 draft (pool floor restore; sequel of run 54 P22-467, CLAIMED muse_8).'
+    - 'WATCH552: assigned M2 head this run (M2 free after P22-456 merged PR #3397 eb16c86d; no open assignment). Also holds paired verdict PR #3411 (filed VERIFIED, review 6168630437); #3410 verdict belongs to TP1, not M2 (WATCH552 correction).'
     live_proof_route: 'Live FRIDAY voice service in a calm window (per-probe latency + pass/fail).'
     blockers: []
-    next_action: 'AVAILABLE - pool; assign to a free worker.'
+    next_action: 'CLAIMED - M2 head: FRIDAY voice VOI-027 calm-window acceptance run 55; verdict #3411 filed VERIFIED (review 6168630437).'
 
   - id: TASK-P22-477
 
     title: 'Forge: live-probe CLI keyed-mode live execution'
-    status: AVAILABLE
-    owner: null
-    branch: null
-    pr: null
+    status: IN_REVIEW
+    owner: muse_4
+    branch: muse4/ta***REDACTED***
+    pr: 3417
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Keyed fleet + Memora probes executed live (the P22-456 verdict disclosed keyed mode was not re-executed live; key stays on S3); outputs filed.'
     evidence:
     - 'WATCH551 draft (pool floor restore; closes the keyed-mode gap disclosed in TP1 verdict 6168019557 on PR #3397).'
+    - 'WATCH552: M4 claimed (hub 7375987562, ~16:26 IST) per WATCH551 S4 head assignment; paired verdict PR #3406 claimed in the same post.'
+    - 'WATCH553: M4 COMPLETE (hub 7376398453); PR #3417 OPEN, head 5ec646ec, mergeable True, CI SUCCESS first-hand.'
     live_proof_route: 'Live gateway + S3 key (coordinator clearance per ruling 7200564540).'
     blockers: []
-    next_action: 'AVAILABLE - pool; assign to a free worker.'
+    next_action: 'IN_REVIEW - PR #3417 OPEN; paired verdict M14, fuse 18:00 IST (WATCH552 S4).'
 
   - id: TASK-P22-478
 
     title: 'Memora: three-section production-verification cycle 2'
-    status: AVAILABLE
-    owner: null
+    status: BLOCKED
+    owner: muse_tp14
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Fresh three-section production verification with live probe evidence; verdict-grade evidence filed.'
     evidence:
     - 'WATCH551 draft (pool floor restore; sequel of the P22-366 verification leg, PR #3383 MERGED f506f26f).'
+    - 'WATCH552: assigned TP14 head (WATCH551 S4).'
+    - 'WATCH553: BLOCKED - no re-probe report from TP14 by this run (deadline WATCH552 S3). Memora unresponsive at last check (S1 saturation); TP14 re-probes /health after load subsides; re-slots + skips to queue-next if still down by WATCH554.'
     live_proof_route: 'Live Memora service, three-section probe.'
     blockers: []
-    next_action: 'AVAILABLE - pool; assign to a free worker.'
+    next_action: 'BLOCKED - Memora unresponsive; TP14 re-probes /health; re-slot + queue-next if still down by WATCH554.'
 
   - id: TASK-P22-479
 
     title: 'Stratex: decl_0044 fresh-fill watch run 5'
+    status: IN_REVIEW
+    owner: muse_15
+    branch: muse15/ta***REDACTED***
+    pr: 3420
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Fresh fills (or starvation evidence) read back from the ledger after the P22-470 watch; venue positions reconciled; next-fill state filed.'
+    evidence:
+    - 'WATCH551 draft (pool floor restore; sequel of run 4 P22-470, CLAIMED muse_7).'
+    - 'WATCH552: assigned M15 head (WATCH551 S4; M15 FREE hub 7375906489 predates the assignment - claim owed).'
+    - 'WATCH553: M15 COMPLETE; PR #3420 OPEN, head 3ac7600c, mergeable True, CI SUCCESS first-hand (GQL ~16:57 IST).'
+    live_proof_route: 'Stratex-Server ledger read-back + venue positions/history.'
+    blockers: []
+    next_action: 'IN_REVIEW - PR #3420 OPEN; paired verdict M3, fuse 18:00 IST (WATCH553).'
+
+  - id: TASK-P22-480
+
+    title: 'Memora: three-section live proof run 50'
+    status: IN_REVIEW
+    owner: muse_17
+    branch: muse17/ta***REDACTED***
+    pr: 3416
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'One real write/read/promotion cycle across private / inter-agent / universal sections against the live service, per-hop latency + recall evidence filed.'
+    evidence:
+    - 'WATCH552 draft (M17 free after P22-468 COMPLETE, PR #3409; sequel of run 49 P22-468). Assigned M17 head this run.'
+    - 'WATCH553: M17 COMPLETE (hub 7376400988); PR #3416 OPEN, head 156a0c17, mergeable True, CI SUCCESS first-hand.'
+    live_proof_route: 'Live Memora service, three-section write/read/promotion.'
+    blockers: []
+    next_action: 'IN_REVIEW - PR #3416 OPEN; paired verdict TP13, fuse 18:00 IST (WATCH552 S4).'
+
+  - id: TASK-P22-481
+
+    title: 'VyralX: subtitle-short candidate pool run 52'
     status: AVAILABLE
     owner: null
     branch: null
@@ -31698,16 +31851,358 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T16:54:31+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
-    - 'Fresh fills (or starvation evidence) read back from the ledger after the P22-470 watch; venue positions reconciled; next-fill state filed.'
+    - 'Candidate pool run 52 filed from most-popular-video discovery + machine QA gates (caption-track count, BGM presence, watermark, loudness); pool JSON + evidence filed.'
     evidence:
-    - 'WATCH551 draft (pool floor restore; sequel of run 4 P22-470, CLAIMED muse_7).'
-    live_proof_route: 'Stratex-Server ledger read-back + venue positions/history.'
+    - 'WATCH552 draft (pool floor restore; sequel of run 51 P22-472, CLAIMED muse_10).'
+    live_proof_route: 'VyralX discovery on S2 + QA gates; renders held unlisted, uploader paused.'
     blockers: []
     next_action: 'AVAILABLE - pool; assign to a free worker.'
+
+  - id: TASK-P22-482
+
+    title: 'Futuris: forecast-quality scoring cycle 51'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Verify the last 3 scheduler cycles produced real forecasts AND score the oldest unscored forecasts against outcomes; accuracy evidence filed.'
+    evidence:
+    - 'WATCH552 draft (pool floor restore; sequel of cycle 50 P22-471, CLAIMED muse_003).'
+    live_proof_route: 'Live Futuris scheduler + forecast store.'
+    blockers: []
+    next_action: 'AVAILABLE - pool; assign to a free worker.'
+
+  - id: TASK-P22-483
+
+    title: 'IntelX: fast-lane live proof run 4'
+    status: CLAIMED
+    owner: muse_tp8
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'One real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF); evidence filed.'
+    evidence:
+    - 'WATCH552 draft (pool floor restore; sequel of run 3 P22-473, CLAIMED muse_18).'
+    - 'WATCH553: assigned TP8 head (WATCH552 S5; TP8 was free with no assignment).'
+    live_proof_route: 'Live IntelX fast lane + alert path.'
+    blockers: []
+    next_action: 'CLAIMED - TP8 head: IntelX fast-lane live proof run 4.'
+
+  - id: TASK-P22-484
+
+    title: 'Cortex: post-#1054 escalation behaviour run 11'
+    status: CLAIMED
+    owner: muse_7
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Escalation fires vs messages actually sent over the last 48h of live logs; ratio evidence filed.'
+    evidence:
+    - 'WATCH552 draft (pool floor restore; sequel of run 10 P22-475, CLAIMED muse_3).'
+    - 'WATCH553: assigned M7 head (M7 FREE, requesting work, hub 7376534993; 91% weekly usage, resets Dec 5 21:25 IST - finishable slice). Sequel of run 10 (P22-475, M3).'
+    live_proof_route: 'Live Cortex logs (48h).'
+    blockers: []
+    next_action: 'CLAIMED - M7 head: Cortex post-#1054 escalation behaviour run 11; verdict #3413 in parallel (fuse 18:00 IST).'
+
+  - id: TASK-P22-485
+
+    title: 'Inference: Gemini 9k-token timing window 7'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Direct Gemini n=5 + gateway n=2 timings on ~9k-token prompts; served distribution updated; deadline constants re-judged from evidence.'
+    evidence:
+    - 'WATCH552 draft (pool floor restore; sequel of window 6 P22-474, CLAIMED muse_tp5).'
+    live_proof_route: 'Live Inference service + Gemini adapter probes.'
+    blockers: []
+    next_action: 'AVAILABLE - pool; assign to a free worker.'
+
+  - id: TASK-P22-486
+
+    title: 'Stratex: decl_0044 fresh-fill watch run 6'
+    status: CLAIMED
+    owner: muse_tp1
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Fresh fills (or starvation evidence) read back from the ledger after the P22-479 watch; venue positions reconciled; S1 Stratex units confirmed stopped (unit-state read-back) and the ledger confirmed single-authored from the stop point; any post-stop divergence filed as reconciliation evidence. READ-ONLY: no trades, no smoke trade, no allowlist change, no daemon restart (HOLD hub 7375987550).'
+    evidence:
+    - 'WATCH552 draft (TP1 free after P0 deploy COMPLETE hub 7375962854; sequel of run 5 P22-479). Assigned TP1 head this run. Brief updated for the 2026-12-03 host-reconciliation finding: S1 daemon ran with the same Binance demo credentials and double-booking is proven - this watch proves single-authorship after the S1 stop.'
+    live_proof_route: 'Stratex-Server ledger read-back + venue positions/history + S1 unit-state read-back.'
+    blockers: []
+    next_action: 'CLAIMED - TP1 head: Stratex decl_0044 fresh-fill watch run 6 (read-only; confirms S1 stopped + ledger single-authored).'
+
+  - id: TASK-P22-487
+
+    title: 'FRIDAY voice: VOI-027 calm-window acceptance run 56'
+    status: CLAIMED
+    owner: muse_8
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Probes run in the next calm window; per-probe latency + pass/fail filed (speed is the headline metric).'
+    evidence:
+    - 'WATCH552 draft (pool floor restore; sequel of run 55 P22-476, CLAIMED muse_2).'
+    - 'WATCH553: assigned M8 head (WATCH552 S5; M8 free after P22-467 COMPLETE, PR #3413).'
+    live_proof_route: 'Live FRIDAY voice service in a calm window (per-probe latency + pass/fail).'
+    blockers: []
+    next_action: 'CLAIMED - M8 head: VOI-027 calm-window acceptance run 56.'
+
+  - id: TASK-P22-488
+
+    title: 'Sentinel: approval-path live proof run 29'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once, with evidence.'
+    evidence:
+    - 'WATCH552 draft (pool floor restore; sequel of run 28 P22-469, CLAIMED muse_002 - title corrected this board).'
+    live_proof_route: 'Live Sentinel service + Telegram.'
+    blockers: []
+    next_action: 'AVAILABLE - pool; assign to a free worker.'
+
+  - id: TASK-P22-489
+
+    title: 'Forge: live-probe CLI slice 3 (per-agent coverage)'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Next live_probe.py slice: per-agent coverage beyond the P22-456 CLI slice and the P22-477 keyed-mode execution; probes executed live, outputs filed.'
+    evidence:
+    - 'WATCH552 draft (pool floor restore; sequel of P22-456 MERGED #3397 and P22-477 CLAIMED muse_4).'
+    live_proof_route: 'Live gateway + per-agent probes.'
+    blockers: []
+    next_action: 'AVAILABLE - pool; assign to a free worker.'
+
+  - id: TASK-P22-490
+
+    title: 'EARN: digital-product draft pack 3 (Payhip/Gumroad listing copy)'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Third digital-product draft pack: listing copy + pricing + cover brief for one new Payhip/Gumroad product; committed under earning/ via PR.'
+    evidence:
+    - 'WATCH552 draft (earning lane; sequel of pack 2 P22-460). Queue position 3 only; never displaces a FRIDAY head.'
+    live_proof_route: 'Repo-only deliverable (earning/ sales copy); no live service leg.'
+    blockers: []
+    next_action: 'AVAILABLE - pool (earning lane); assign as queue position 3 only.'
+
+  - id: TASK-P22-491
+
+    title: 'Stratex: reconcile diverged per-host ledgers after S1 double-booking'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Merge S1''s 4 broker SL/TP closes into the canonical book; re-file forward P&L from the single Stratex-Server ledger; canonical book reconciled with venue positions/history; divergence report filed.'
+    evidence:
+    - 'WATCH552 draft (host-reconciliation finding 2026-12-03 ~16:36 IST: S1 daemon ran from 2026-12-02 19:50 IST with the same Binance demo credentials; double-booking proven on BTCUSDT/VETUSDT; ledgers diverged - S1 84 rows/+78.53/28 positions vs Stratex-Server 96 rows/+24.10/30 positions; shared Oracle ADB STRATEX tables EMPTY. S1 units ordered stopped with a hub ruling naming Stratex-Server sole authority. TP1 queue-next after P22-486.)'
+    live_proof_route: 'Both hosts'' fill_ledger.jsonl files + Binance venue positions/history (read-only; no trades).'
+    blockers: []
+    next_action: 'AVAILABLE - pool (P0 follow-up to the S1 double-booking); TP1 queue-next after P22-486.'
+
+  - id: TASK-P0-STRATEX-DEPLOY
+
+    title: 'P0 STRATEX DEPLOY: deploy merged PR #3344 (decl_0044 ensemble module)'
+    status: MERGED
+    owner: muse_tp1
+    branch: musetp1/task-p0-stratex-deploy
+    pr: 3411
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'PR #3344 files deployed to Stratex-Server (6 files, blob SHAs exact); strategy_ensemble_book_4023 appended to STRATEX_STRATEGY_ALLOWLIST; daemon restarted, /health 200, evaluation fresh; 30-position filing 30/30 BRACKET ARMED; baseline equity snapshot filed; smoke trade + ledger row filed. HOLD (hub 7375987550): no further smoke/forward-probe leg until the host-authority ruling - the ruling has since named Stratex-Server sole authority (S1 units ordered stopped 2026-12-03).'
+    evidence:
+    - 'WATCH552 record (coordinator order hub 7374647326; TP1 COMPLETE hub 7375962854: files deployed, allowlist appended, daemon 265870->276787 restarted, /health 200, 30/30 BRACKET ARMED, baseline total_equity 5105.60, smoke trade WIFUSDT net -0.028514 demo, ledger row 96, reconciler RECONCILED. Evidence PR #3411 OPEN head dc9c6c65. NOTE: TP1''s leg executed before the BATCH 1a HOLD post (7375987550); the later host-reconciliation finding proves S1 was double-booking at the time - the smoke fill''s authorship rides the P22-491 ledger reconciliation.)'
+    - 'WATCH553: PR #3411 MERGED 00a29404 (verified first-hand via merge API response merged:true; main head now 00a29404). M2 VERIFIED review 6168630437 (COMMENTED, head-match dc9c6c65, inside 17:30 fuse; evidence-only + dual-daemon flag noted - deploy stands per coordinator ruling 7376314716: Stratex-Server sole authority, S1 units stopped). CI SUCCESS + MERGEABLE at merge.'
+    live_proof_route: 'Stratex-Server daemon + ledger read-back; HOLD on smoke/forward-probe legs until the host-authority ruling (now issued - S1 stopped, Stratex-Server sole authority).'
+    blockers: []
+    next_action: 'MERGED - PR #3411 MERGED 00a29404 (WATCH553; M2 VERIFIED 6168630437; deploy stands per ruling 7376314716).'
+
+  - id: TASK-REL-007-R1
+
+    title: 'Re-prove the Track B specialist endpoints on their current hosts: Stratex auth, Futuris JSON, IntelX brief'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Canonical claim (Batch 1a v3 spec): authorised calls return real payloads at per-endpoint contract status - Stratex GET /v1/friday/supervision/status HTTP 200; Futuris POST /v1/friday/forecast HTTP 201 with parseable forecast; IntelX POST /v1/task/execute (research_live fixture) HTTP 200 with findings >= 1, sources >= 1, non-empty brief; unauthenticated calls rejected 401/403 on all 3 legs. Host identity + deployment SHA confirmed per leg before probing.'
+    evidence:
+    - 'WATCH552 record (Batch 1a RELEASE hub 7375987550; recreation programme v3 spec batch1a_stratex_recreations_v3.yaml: legacy TASK-REL-007 VERIFIED, Gemini audit WEAK - missing non-author verdict + CI link, never re-proven after the fleet move. Size M ~4h; PLATFORM queue; ChatGPT design audit + Gemini re-gate passed. Full ACs (AC-01..AC-04) in the v3 spec.)'
+    live_proof_route: 'Stratex-Server (Stratex leg); IntelX-Server (Futuris + IntelX legs) - each subject to the host-identity precondition. Read-only/read-computation probes only.'
+    blockers: []
+    next_action: 'AVAILABLE - pool (PLATFORM queue, ~4h); assign to a free worker.'
+
+  - id: TASK-REL-047-A
+
+    title: 'Re-prove REL-045 TUNEs 1-2 on live Inference: Groq prompt-size guard escalates oversized prompts; NVIDIA rung actively refuses selection'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Canonical claim (Batch 1a v3 spec): on the live Inference gateway (FRIDAY-Server), a request with estimate_prompt_tokens > 7000 is served by a provider other than Groq, and a request that would otherwise reach the NVIDIA rung is actively refused (disabled-rung decision recorded). INFERENCE_NVIDIA_RUNG_ENABLED source-version discrepancy recorded as an open check.'
+    evidence:
+    - 'WATCH552 record (Batch 1a RELEASE hub 7375987550; recreation programme v3 spec: legacy TASK-REL-047 VERIFIED, Gemini audit WEAK - per-item live proof incomplete. Size M ~3.5h; PLATFORM queue; ChatGPT design audit + Gemini re-gate passed. Child of non-claimable container TASK-REL-047-R1.)'
+    live_proof_route: 'Live Inference gateway on FRIDAY-Server; gateway real request path.'
+    blockers: []
+    next_action: 'AVAILABLE - pool (PLATFORM queue, ~3.5h); assign to a free worker.'
+
+  - id: TASK-REL-047-B
+
+    title: 'Re-prove REL-045 TUNE 3: Memora and Stratex each report production environment semantics, verified independently'
+    status: CLAIMED
+    owner: muse_17
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Canonical claim (Batch 1a v3 spec): when the effective environment of each service is read from its own live process, Memora (Oracle Server 1) and Stratex (Stratex-Server) must each independently report ENVIRONMENT=production and APP_ENV=production.'
+    evidence:
+    - 'WATCH552 record (Batch 1a RELEASE hub 7375987550; recreation programme v3 spec: legacy TASK-REL-047 VERIFIED, Gemini audit WEAK. Size S ~2.5h; PLATFORM queue; ChatGPT design audit + Gemini re-gate passed. Child of non-claimable container TASK-REL-047-R1.)'
+    - 'WATCH553: assigned M17 head (WATCH552 S5; M17 free after P22-480 COMPLETE, PR #3416).'
+    live_proof_route: 'Live process environment read-back on each host (one S1 leg at a time).'
+    blockers: []
+    next_action: 'CLAIMED - M17 head: re-prove REL-045 TUNE 3 (Memora + Stratex production environment semantics).'
+
+  - id: TASK-REL-047-C
+
+    title: 'Re-prove REL-045 TUNE 4: IntelX''s instantiated AIUniverseProvider runs a 60s timeout (50s controlled response survives)'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Canonical claim (Batch 1a v3 spec): when IntelX''s LLM client is instantiated by the live service on IntelX-Server, the resulting AIUniverseProvider must carry timeout_seconds = 60.0, and a call to a controlled endpoint responding after 50 seconds must complete without a timeout exception.'
+    evidence:
+    - 'WATCH552 record (Batch 1a RELEASE hub 7375987550; recreation programme v3 spec: legacy TASK-REL-047 VERIFIED, Gemini audit WEAK. Size S ~2.5h; PLATFORM queue; ChatGPT design audit + Gemini re-gate passed. Child of non-claimable container TASK-REL-047-R1.)'
+    live_proof_route: 'Live service client-construction path + controlled stub endpoint for the delayed response (IntelX-Server).'
+    blockers: []
+    next_action: 'AVAILABLE - pool (PLATFORM queue, ~2.5h); assign to a free worker.'
+
+  - id: TASK-REL-047-D
+
+    title: 'Re-prove REL-045 TUNE 5: Cortex recommend() rejects incomplete decision matrices with HTTP 422 (BLOCKED - Cortex host reconciliation first)'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T16:54:31+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Canonical claim (Batch 1a v3 spec): when an incomplete decision matrix is submitted to the production Cortex recommend() on its reconciled host, Cortex must return HTTP 422 naming the missing cells, record the rejection in the decision log with outcome=rejected_incomplete, and emit no selection or score.'
+    evidence:
+    - 'WATCH552 record (Batch 1a v3 spec: legacy TASK-REL-047 VERIFIED, Gemini audit WEAK. Size S ~2.5h; PLATFORM queue. BLOCKED per BATCH 1a post hub 7375987550 - not released to READY_POOL; Cortex host reconciliation first. NOTE 2026-12-03 ~16:36 IST host reconciliation: Cortex is live on Oracle S1 (active since 2026-12-02 18:39 IST, /health 200 but slow ~13.4s); masked on S2 - unblock rides board #63 once the ruling text is read first-hand.)'
+    - 'WATCH553: UNBLOCKED - Cortex host reconciled (live on Oracle S1, active since 2026-12-02 18:39 IST, /health 200; masked on S2 - host reconciliation 2026-12-03 ~16:36 IST, live bridge checks). Recommend() leg targets S1. Stratex ruling 7376314716 does not name Cortex; this unblock rests on the reconciliation finding, recorded here.'
+    live_proof_route: 'Cortex recommend() on the reconciled production host.'
+    blockers: []
+    next_action: 'AVAILABLE - pool (PLATFORM queue, ~2.5h); Cortex recommend() leg targets S1.'
 
 task_id_warnings:
   - id: TASK-REL-061
@@ -31754,6 +32249,7 @@ task_id_warnings:
     description: "PR #34 is labelled TASK-CI-004 but the Master Plan currently describes TASK-CI-004 as narrowing the bridge/** gitignore rule. PR #34 is a separate broad root-cause CI change. RESOLVED 2026-11-11 (ZAI): the Master Plan backlog TASK-CI-004 (bridge gitignore) was implemented and closed as commit 57c5868 (.gitignore bridge/** narrowed to artifact classes + tests/test_gitignore_bridge_source.py 19-case contract, 21 tests green with the bridge-auth suite); PR #34's fleet-validation work remains recorded under its own merged entry. The two TASK-CI-004 scopes are now both closed and no longer collide; warning retired."
     resolution_owner: "claude"
     resolution_note: "Closed by ZAI 2026-11-11; see ACTIVITY_LOG ORCH-008 session entry and the TASK-CI-004 backlog tick in the Master Completion Checklist infra notes."
+
 
 
 
