@@ -1,0 +1,495 @@
+{
+  "task": "TASK-P22-500",
+  "tool": "live_probe.py",
+  "schema_version": 2,
+  "script_sha256": "e36d64655720f5f1a514145be00f5582bd2c2f74cf56d6f6f01a5be51dcc6418",
+  "branch": "muse1/task-p22-500-forge-live-probe-cli-slice-4",
+  "head": "fe311eab02d7aeeecf67a43879f6abcee08214f3",
+  "keyed_per_agent": {
+    "tool": "live_probe.py",
+    "schema_version": 2,
+    "task": "TASK-REL-104",
+    "mode": "gateway",
+    "gateway": "http://127.0.0.1:8001",
+    "started_at": "2026-12-03T13:44:58.006423+00:00",
+    "finished_at": "2026-12-03T13:45:21.212724+00:00",
+    "gateway_health": {
+      "via": "GET /v1/health",
+      "status_code": 200,
+      "latency_ms": 540.59,
+      "reachable": true,
+      "detail": "inference"
+    },
+    "agents": [
+      {
+        "agent": "stratex",
+        "command": "python scripts/live_probe.py stratex",
+        "started_at": "2026-12-03T13:44:58.006423+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/stratex",
+          "status_code": 200,
+          "latency_ms": 2508.41,
+          "reachable": false,
+          "target_url": "https://friday-universe.duckdns.org/stratex/health",
+          "peer_status_code": null
+        },
+        "health_second_opinion": {
+          "via": "GET /stratex/health",
+          "status_code": 200,
+          "latency_ms": 5946.84,
+          "reachable": true,
+          "body_status": "ok",
+          "detail": null
+        },
+        "health_class": "slow",
+        "execute": {
+          "via": "POST /v1/task/execute",
+          "status_code": 200,
+          "latency_ms": 325,
+          "result_status": "SUCCESS",
+          "task_id": "liveprobe-stratex-9f26db23",
+          "receipt_target": "inference",
+          "receipt_source": "inference.v1.task.execute",
+          "model_used": "openai/gpt-oss-20b",
+          "provider_used": "groq",
+          "summary": "Execution completed via groq/openai/gpt-oss-20b",
+          "content_receipt": "OK",
+          "error": null
+        },
+        "pass": false,
+        "notes": [
+          "health class slow (mesh ping did not prove reachable; direct-health second opinion: GET /stratex/health status 200)"
+        ]
+      },
+      {
+        "agent": "futuris",
+        "command": "python scripts/live_probe.py futuris",
+        "started_at": "2026-12-03T13:44:58.006423+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/futuris",
+          "status_code": 200,
+          "latency_ms": 2518.96,
+          "reachable": false,
+          "target_url": "https://friday-universe.duckdns.org/futuris/health",
+          "peer_status_code": null
+        },
+        "health_second_opinion": {
+          "via": "GET /futuris/health",
+          "status_code": 503,
+          "latency_ms": 3151.02,
+          "reachable": false,
+          "body_status": "degraded",
+          "detail": "{\"agent\": \"futuris\", \"capabilities\": {\"forecasting\": {\"checked_at\": \"2026-12-03T13:45:12.024562+00:00\", \"detail\": \"NO_MO"
+        },
+        "health_class": "degraded",
+        "execute": {
+          "via": "POST /v1/task/execute",
+          "status_code": 200,
+          "latency_ms": 0,
+          "result_status": "SUCCESS",
+          "task_id": "liveprobe-futuris-d525f611",
+          "receipt_target": "inference",
+          "receipt_source": "inference.v1.task.execute",
+          "model_used": "openai/gpt-oss-20b",
+          "provider_used": "groq",
+          "summary": "Execution completed via groq/openai/gpt-oss-20b",
+          "content_receipt": "OK",
+          "error": null
+        },
+        "pass": false,
+        "notes": [
+          "health class degraded (mesh ping did not prove reachable; direct-health second opinion: GET /futuris/health status 503)"
+        ]
+      },
+      {
+        "agent": "intelx",
+        "command": "python scripts/live_probe.py intelx",
+        "started_at": "2026-12-03T13:44:58.006423+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/intelx",
+          "status_code": 200,
+          "latency_ms": 2506.1,
+          "reachable": false,
+          "target_url": "https://friday-universe.duckdns.org/intelx/health",
+          "peer_status_code": null
+        },
+        "health_second_opinion": {
+          "via": "GET /intelx/health",
+          "status_code": 503,
+          "latency_ms": 1980.74,
+          "reachable": false,
+          "body_status": "degraded",
+          "detail": "{\"capabilities\": {\"model_provider\": {\"detail\": \"CONFIG_ONLY\", \"evidence\": \"provider config present; no live probe\", \"sta"
+        },
+        "health_class": "degraded",
+        "execute": {
+          "via": "POST /v1/task/execute",
+          "status_code": 200,
+          "latency_ms": 0,
+          "result_status": "SUCCESS",
+          "task_id": "liveprobe-intelx-64d2c789",
+          "receipt_target": "inference",
+          "receipt_source": "inference.v1.task.execute",
+          "model_used": "openai/gpt-oss-20b",
+          "provider_used": "groq",
+          "summary": "Execution completed via groq/openai/gpt-oss-20b",
+          "content_receipt": "OK",
+          "error": null
+        },
+        "pass": false,
+        "notes": [
+          "health class degraded (mesh ping did not prove reachable; direct-health second opinion: GET /intelx/health status 503)"
+        ]
+      }
+    ],
+    "passed": 0,
+    "failed": 3,
+    "ok": false,
+    "caveat": "Leg B (/v1/task/execute) reasons in-gateway; its receipt always names target 'inference'. Leg A (mesh ping) is the per-agent reach proof. TASK-P22-500: when the mesh ping does not prove an agent reachable, a no-key direct-health second opinion is recorded (health_second_opinion) and the failure is classified (health_class: slow/degraded/unreachable); the verdict still follows the mesh ping \u2014 a second opinion never flips a FAIL to PASS. See the script docstring."
+  },
+  "keyed_fleet_health_only": {
+    "tool": "live_probe.py",
+    "schema_version": 2,
+    "task": "TASK-REL-104",
+    "mode": "gateway",
+    "gateway": "http://127.0.0.1:8001",
+    "started_at": "2026-12-03T13:45:21.516174+00:00",
+    "finished_at": "2026-12-03T13:45:50.029623+00:00",
+    "gateway_health": {
+      "via": "GET /v1/health",
+      "status_code": 200,
+      "latency_ms": 761.17,
+      "reachable": true,
+      "detail": "inference"
+    },
+    "agents": [
+      {
+        "agent": "friday",
+        "command": "python scripts/live_probe.py friday --health-only",
+        "started_at": "2026-12-03T13:45:21.516174+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/friday",
+          "status_code": 200,
+          "latency_ms": 1075.0,
+          "reachable": true,
+          "target_url": "http://127.0.0.1:10000/health",
+          "peer_status_code": 200
+        },
+        "health_second_opinion": null,
+        "health_class": "healthy",
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "inference",
+        "command": "python scripts/live_probe.py inference --health-only",
+        "started_at": "2026-12-03T13:45:21.516174+00:00",
+        "health": {
+          "via": "GET /v1/health",
+          "status_code": 200,
+          "latency_ms": 740.87,
+          "reachable": true,
+          "detail": "inference"
+        },
+        "health_second_opinion": null,
+        "health_class": "healthy",
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "memora",
+        "command": "python scripts/live_probe.py memora --health-only",
+        "started_at": "2026-12-03T13:45:21.516174+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/memora",
+          "status_code": 200,
+          "latency_ms": 960.15,
+          "reachable": true,
+          "target_url": "https://friday-universe.duckdns.org/memora/health",
+          "peer_status_code": 200
+        },
+        "health_second_opinion": null,
+        "health_class": "healthy",
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "stratex",
+        "command": "python scripts/live_probe.py stratex --health-only",
+        "started_at": "2026-12-03T13:45:21.516174+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/stratex",
+          "status_code": 200,
+          "latency_ms": 2002.21,
+          "reachable": false,
+          "target_url": "https://friday-universe.duckdns.org/stratex/health",
+          "peer_status_code": null
+        },
+        "health_second_opinion": {
+          "via": "GET /stratex/health",
+          "status_code": 200,
+          "latency_ms": 6065.18,
+          "reachable": true,
+          "body_status": "ok",
+          "detail": null
+        },
+        "health_class": "slow",
+        "execute": null,
+        "pass": false,
+        "notes": [
+          "health class slow (mesh ping did not prove reachable; direct-health second opinion: GET /stratex/health status 200)",
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "futuris",
+        "command": "python scripts/live_probe.py futuris --health-only",
+        "started_at": "2026-12-03T13:45:21.516174+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/futuris",
+          "status_code": 200,
+          "latency_ms": 2523.18,
+          "reachable": false,
+          "target_url": "https://friday-universe.duckdns.org/futuris/health",
+          "peer_status_code": null
+        },
+        "health_second_opinion": {
+          "via": "GET /futuris/health",
+          "status_code": 503,
+          "latency_ms": 1905.51,
+          "reachable": false,
+          "body_status": "degraded",
+          "detail": "{\"agent\": \"futuris\", \"capabilities\": {\"forecasting\": {\"checked_at\": \"2026-12-03T13:45:38.779319+00:00\", \"detail\": \"NO_MO"
+        },
+        "health_class": "degraded",
+        "execute": null,
+        "pass": false,
+        "notes": [
+          "health class degraded (mesh ping did not prove reachable; direct-health second opinion: GET /futuris/health status 503)",
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "intelx",
+        "command": "python scripts/live_probe.py intelx --health-only",
+        "started_at": "2026-12-03T13:45:21.516174+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/intelx",
+          "status_code": 200,
+          "latency_ms": 2498.62,
+          "reachable": false,
+          "target_url": "https://friday-universe.duckdns.org/intelx/health",
+          "peer_status_code": null
+        },
+        "health_second_opinion": {
+          "via": "GET /intelx/health",
+          "status_code": 503,
+          "latency_ms": 1682.1,
+          "reachable": false,
+          "body_status": "degraded",
+          "detail": "{\"capabilities\": {\"model_provider\": {\"detail\": \"CONFIG_ONLY\", \"evidence\": \"provider config present; no live probe\", \"sta"
+        },
+        "health_class": "degraded",
+        "execute": null,
+        "pass": false,
+        "notes": [
+          "health class degraded (mesh ping did not prove reachable; direct-health second opinion: GET /intelx/health status 503)",
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "forge",
+        "command": "python scripts/live_probe.py forge --health-only",
+        "started_at": "2026-12-03T13:45:21.516174+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/forge",
+          "status_code": 200,
+          "latency_ms": 776.21,
+          "reachable": true,
+          "target_url": "https://friday-universe.duckdns.org/forge/health",
+          "peer_status_code": 200
+        },
+        "health_second_opinion": null,
+        "health_class": "healthy",
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "sentinel",
+        "command": "python scripts/live_probe.py sentinel --health-only",
+        "started_at": "2026-12-03T13:45:21.516174+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/sentinel",
+          "status_code": 200,
+          "latency_ms": 286.38,
+          "reachable": true,
+          "target_url": "https://friday-universe.duckdns.org/sentinel/health",
+          "peer_status_code": 200
+        },
+        "health_second_opinion": null,
+        "health_class": "healthy",
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "cortex",
+        "command": "python scripts/live_probe.py cortex --health-only",
+        "started_at": "2026-12-03T13:45:21.516174+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/cortex",
+          "status_code": 200,
+          "latency_ms": 503.19,
+          "reachable": true,
+          "target_url": "https://friday-universe.duckdns.org/cortex/health",
+          "peer_status_code": 200
+        },
+        "health_second_opinion": null,
+        "health_class": "healthy",
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "vyralx",
+        "command": "python scripts/live_probe.py vyralx --health-only",
+        "started_at": "2026-12-03T13:45:21.516174+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/vyralx",
+          "status_code": 200,
+          "latency_ms": 739.11,
+          "reachable": true,
+          "target_url": "https://friday-universe.duckdns.org/vyralx/health",
+          "peer_status_code": 200
+        },
+        "health_second_opinion": null,
+        "health_class": "healthy",
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      }
+    ],
+    "passed": 7,
+    "failed": 3,
+    "ok": false,
+    "caveat": "Leg B (/v1/task/execute) reasons in-gateway; its receipt always names target 'inference'. Leg A (mesh ping) is the per-agent reach proof. TASK-P22-500: when the mesh ping does not prove an agent reachable, a no-key direct-health second opinion is recorded (health_second_opinion) and the failure is classified (health_class: slow/degraded/unreachable); the verdict still follows the mesh ping \u2014 a second opinion never flips a FAIL to PASS. See the script docstring."
+  },
+  "public_3agents": {
+    "tool": "live_probe.py",
+    "schema_version": 2,
+    "task": "TASK-REL-119",
+    "mode": "public",
+    "gateway": "https://friday-universe.duckdns.org",
+    "started_at": "2026-12-03T13:44:21.981204+00:00",
+    "finished_at": "2026-12-03T13:44:45.082799+00:00",
+    "gateway_health": {
+      "via": "GET /health",
+      "status_code": 200,
+      "latency_ms": 2667.83,
+      "reachable": true,
+      "detail": "healthy"
+    },
+    "agents": [
+      {
+        "agent": "stratex",
+        "command": "python scripts/live_probe.py stratex --public",
+        "started_at": "2026-12-03T13:44:21.981204+00:00",
+        "health": {
+          "via": "GET /stratex/health",
+          "status_code": 200,
+          "latency_ms": 6786.61,
+          "reachable": true,
+          "body_status": "ok",
+          "detail": null
+        },
+        "health_second_opinion": null,
+        "health_class": "healthy",
+        "execute": {
+          "via": "GET /stratex/api/status",
+          "status_code": 200,
+          "latency_ms": 1737.8,
+          "result_status": "SUCCESS",
+          "body_status": "ok",
+          "body_overall": null,
+          "content_receipt": "{\"alerts\": [], \"available_risk\": 10.0, \"bot_start_time\": \"2026-11-14T13:04:10.597277Z\", \"capability_reasons\": [], \"cash\""
+        },
+        "pass": true,
+        "notes": []
+      },
+      {
+        "agent": "futuris",
+        "command": "python scripts/live_probe.py futuris --public",
+        "started_at": "2026-12-03T13:44:21.981204+00:00",
+        "health": {
+          "via": "GET /futuris/health",
+          "status_code": 503,
+          "latency_ms": 2918.34,
+          "reachable": false,
+          "body_status": "degraded",
+          "detail": "{\"agent\": \"futuris\", \"capabilities\": {\"forecasting\": {\"checked_at\": \"2026-12-03T13:44:35.271651+00:00\", \"detail\": \"NO_MO"
+        },
+        "health_second_opinion": null,
+        "health_class": "degraded",
+        "execute": {
+          "via": "GET /futuris/status",
+          "status_code": 200,
+          "latency_ms": 2880.49,
+          "result_status": "SUCCESS",
+          "body_status": "healthy",
+          "body_overall": null,
+          "content_receipt": "{\"cache\": {\"evictions\": 0, \"expirations\": 0, \"hit_ratio\": 0.0, \"hits\": 0, \"max_size\": 2000, \"misses\": 0, \"size\": 0}, \"ci"
+        },
+        "pass": false,
+        "notes": []
+      },
+      {
+        "agent": "intelx",
+        "command": "python scripts/live_probe.py intelx --public",
+        "started_at": "2026-12-03T13:44:21.981204+00:00",
+        "health": {
+          "via": "GET /intelx/health",
+          "status_code": 503,
+          "latency_ms": 4806.35,
+          "reachable": false,
+          "body_status": "degraded",
+          "detail": "{\"capabilities\": {\"model_provider\": {\"detail\": \"CONFIG_ONLY\", \"evidence\": \"provider config present; no live probe\", \"sta"
+        },
+        "health_second_opinion": null,
+        "health_class": "degraded",
+        "execute": {
+          "via": "GET /intelx/healthz",
+          "status_code": 200,
+          "latency_ms": 1301.32,
+          "result_status": "SUCCESS",
+          "body_status": "ok",
+          "body_overall": null,
+          "content_receipt": "{\"database\": \"not_checked\", \"evidence_class\": \"process_liveness\", \"mock_mode\": false, \"observed_at\": \"2026-12-03T13:44:4"
+        },
+        "pass": false,
+        "notes": []
+      }
+    ],
+    "passed": 1,
+    "failed": 2,
+    "ok": false,
+    "caveat": "Public mode: both legs hit each agent's own app through the public ingress, no key, no LLM call, no mutation. A 503 /degraded health fails that agent; a 200 whose body self-reports unhealthy stays visible in body_status. health_class names the failure class (healthy/degraded/unreachable)."
+  }
+}
