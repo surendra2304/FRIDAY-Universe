@@ -16723,14 +16723,14 @@ tasks:
     next_action: 'Closed as duplicate of TASK-P12-01; no further work.'
   - id: TASK-P9-09
     title: 'Inference: measure Gemini completion time on ~9k-token prompts (INF-019 follow-up); set the routing deadline from that evidence; file the numbers'
-    status: AVAILABLE
+    status: MERGED
     owner: null
     branch: null
-    pr: null
+    pr: 2523
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-12-03T11:59:01+05:30'
+    updated_at: '2026-12-03T12:39:19+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -16739,9 +16739,10 @@ tasks:
     - 'Assigned by Muse (coordinator) WATCH345 (2026-11-29, hub #2451 comment 7259898182 section C); board record filed by WATCH346 consolidated board PR. Assigned by Muse (coordinator) WATCH345 (hub #2451 comment 7259898182 section C).'
     - 'WATCH486: M20 claimed head 7337707363 (queue-next, WATCH478 re-scope: routing-deadline decision from P22-19x evidence only, no new timing runs); branch created at main 45fefb96.'
     - 'WATCH542: TASK-P9-09 re-slotted to pool (BE 11:32 §3; M20 dark, CLAIMED/muse_20 since 2026-11-29, no PR, no hub claim); owner/branch/pr cleared.'
+    - 'WATCH543: TASK-P9-09 MERGED via PR #2523 (commit ff80193b, 2026-11-30 03:54:56 IST) - M003 finding 7370394544 verified first-hand via git objects (ff80193b ancestor of main; TASK-P9-09-EVIDENCE.md live on main). Board record was stale AVAILABLE (re-slotted from M20 on a stale CLAIMED); flip rides board #54 amendment.'
     live_proof_route: 'Timing numbers + routing deadline.'
     blockers: []
-    next_action: 'AVAILABLE - pool; re-slotted from M20 (WATCH542, BE 11:32 §3: dark, no hub post in 200+ comments, CLAIMED since 2026-11-29, branch exists, no PR, no hub claim). M20 holds no live head.'
+    next_action: 'MERGED - PR #2523 (head ff80193b) merged 2026-11-30 03:54:56 IST (M7; evidence live on main). Found complete by M003 (7370394544), verified first-hand by WATCH543 via git objects: ff80193b is an ancestor of main, evidence file live.'
   - id: TASK-P9-10
     title: 'Integration: one united end-to-end task - a real request flowing FRIDAY to Inference to Memora/IntelX and back, timed, with evidence at each hop'
     status: MERGED
@@ -29809,14 +29810,14 @@ tasks:
   - id: TASK-P22-401
 
     title: 'Forge: self-upgrade slice 2 with live proof'
-    status: CLAIMED
-    owner: muse_tp11
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T10:19:11+05:30'
+    updated_at: '2026-12-03T12:39:19+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -29824,9 +29825,10 @@ tasks:
     evidence:
     - 'WATCH535 draft (pool floor 10; sequel of slice 1 P22-379, CLAIMED muse_tp10).'
     - 'WATCH537: assigned queue-next to TP11 (P22-385 re-slotted, BE 09:58 S4).'
+    - 'WATCH543: TASK-P22-401 re-slotted to the pool (BE 12:35 §4; TP11 silent 1h25m, branch verified @ d1cb465e = claim base, 0 commits, no PR); flip rides board #54 amendment.'
     live_proof_route: 'Live Forge tool used by the blocked agent (live proof) or live self-upgrade slice.'
     blockers: []
-    next_action: 'TP11 queue-next: Forge self-upgrade slice 2 with live proof - claim on assignment (WATCH537).'
+    next_action: 'AVAILABLE - pool; re-slotted from TP11 (BE 12:35 §4: silent 1h25m, branch @ d1cb465e = claim base, 0 commits, no PR).'
 
   - id: TASK-P22-402
 
