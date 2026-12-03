@@ -65,6 +65,26 @@ Cases:
      raises neither, the gate-1 board raises only gate 1, the gate-2
      board raises only gate 2. Same gates as Q/R/S, without the rest
      of the registry in the way.
+  U. Bad flip (TASK-P22-535 canary 1/2): the fixture record CLAIMED
+     with pre-effective dates in the base board flips to VERIFIED in
+     the head board, dates untouched, no evidence_keys — the
+     date-scoped snapshot gates stay silent, only the diff-aware flip
+     gate fires, exit 1.
+  V. Good flip (TASK-P22-535 canary 2/2): the same flip with all five
+     evidence keys passes, exit 0 — the flip gate accepts a good flip.
+  W. New undated record without live_proof_route (TASK-P22-535): the
+     record is absent from the base board and carries both dates null
+     — the snapshot gates stay silent, the flip gate's new-record half
+     fires, exit 1.
+  X. New undated record with a live_proof_route (TASK-P22-535):
+     same as W with a route — passes, exit 0.
+  Y. Pristine board, base == head (TASK-P22-535): the live board
+     stays VALID under the flip gate — the 133 terminal records
+     without all five keys are untouched, so nothing is named.
+  Z. In-process flip-gate proof (TASK-P22-535): the flip-gate
+     function called directly on small boards — bad flip raises,
+     good flip passes, new record without a route raises, untouched
+     legacy terminal record passes.
 """
 
 from __future__ import annotations
@@ -733,6 +753,210 @@ def case_t_gates_called_directly_on_fixtures() -> None:
     print("T. gates called directly: pass raises neither, fail-gate1 raises gate 1 only, fail-gate2 raises gate 2 only")
 
 
+def snapshot_base_board(tree: Path) -> Path:
+    """Copy the tree's current board aside as the base board.
+
+    Cases U-Z diff the mutated head board against this snapshot, the
+    way CI diffs a PR board against the base branch (TASK-P22-535).
+    """
+    base = tree / "base_board.yaml"
+    shutil.copyfile(tree / "docs/collaboration/WORK_BOARD.yaml", base)
+    return base
+
+
+def case_u_bad_flip_without_evidence_keys() -> None:
+    """TASK-P22-535 canary 1/2: a bad flip is rejected in CI.
+
+    The fixture record is CLAIMED with pre-effective dates in the base
+    board and flips to VERIFIED in the head board with the dates
+    untouched and no evidence_keys. The date-scoped snapshot gates
+    stay silent (dates 2026-11-27, route present, merged PR cited);
+    only the diff-aware flip gate fires.
+    """
+    with tempfile.TemporaryDirectory(prefix="p22-535-bad-flip-") as tmp:
+        tree = build_tree(Path(tmp))
+        merged = live_merged_prs(tree)  # pristine board, before the mutation
+        good_pr = sorted(merged)[0]
+        board_path = tree / "docs/collaboration/WORK_BOARD.yaml"
+        set_rel107_fixture(
+            board_path,
+            created="2026-11-27T00:00:00+05:30",
+            updated="2026-11-27T00:00:00+05:30",
+            pr=str(good_pr),
+            live_proof_route="validator run against the P22-535 fixture",
+        )
+        snapshot_base_board(tree)
+        set_rel107_fixture(board_path, status="VERIFIED")
+        prs_file = tree / "merged_prs.txt"
+        prs_file.write_text("\n".join(str(n) for n in sorted(merged)) + "\n", encoding="utf-8")
+        result = run_validator(
+            tree, ("--merged-prs", "merged_prs.txt", "--base-board", "base_board.yaml")
+        )
+    assert result.returncode == 1, f"bad flip must FAIL:\n{result.stdout}"
+    assert "TASK-REL-107-FIXTURE" in result.stderr and "flipped" in result.stderr, result.stderr
+    assert "evidence_keys" in result.stderr, result.stderr
+    print("U. bad flip (CLAIMED -> VERIFIED, old dates, no keys) -> INVALID (exit 1):", result.stderr.strip().split(": ", 1)[-1][:120])
+
+
+def case_v_good_flip_with_all_keys() -> None:
+    """TASK-P22-535 canary 2/2: a good flip is accepted in CI.
+
+    Same bad-flip shape as case U, but the head record carries all
+    five evidence keys: the flip gate passes and nothing else fires.
+    """
+    with tempfile.TemporaryDirectory(prefix="p22-535-good-flip-") as tmp:
+        tree = build_tree(Path(tmp))
+        merged = live_merged_prs(tree)  # pristine board, before the mutation
+        good_pr = sorted(merged)[0]
+        board_path = tree / "docs/collaboration/WORK_BOARD.yaml"
+        set_rel107_fixture(
+            board_path,
+            created="2026-11-27T00:00:00+05:30",
+            updated="2026-11-27T00:00:00+05:30",
+            pr=str(good_pr),
+            live_proof_route="validator run against the P22-535 fixture",
+        )
+        snapshot_base_board(tree)
+        set_rel107_fixture(
+            board_path,
+            status="VERIFIED",
+            evidence_keys={
+                "diff": "https://github.com/surendra2304/FRIDAY-Universe/pull/2093/files",
+                "ci_link": "https://github.com/surendra2304/FRIDAY-Universe/actions/runs/1",
+                "deploy_proof": "deployed on main cb3a9c6d",
+                "live_probe_output": "validator run: bad flip rejected, good flip accepted",
+                "non_author_verdict": "Muse TP6 VERIFIED review 6086258484",
+            },
+        )
+        prs_file = tree / "merged_prs.txt"
+        prs_file.write_text("\n".join(str(n) for n in sorted(merged)) + "\n", encoding="utf-8")
+        result = run_validator(
+            tree, ("--merged-prs", "merged_prs.txt", "--base-board", "base_board.yaml")
+        )
+    assert result.returncode == 0, f"good flip must be VALID:\n{result.stderr}"
+    assert "COLLABORATION REGISTRY VALID" in result.stdout
+    assert "Flip gate (TASK-P22-535)" in result.stdout, result.stdout
+    print("V. good flip (CLAIMED -> VERIFIED, all five keys) -> VALID (exit 0)")
+
+
+def case_w_new_undated_record_without_route() -> None:
+    """TASK-P22-535: a new record with both dates missing and no
+    live_proof_route is rejected by the flip gate.
+
+    The record is absent from the base board, so the snapshot gates
+    (both dates unparseable) stay silent; only the new-record half of
+    the flip gate fires.
+    """
+    with tempfile.TemporaryDirectory(prefix="p22-535-new-no-route-") as tmp:
+        tree = build_tree(Path(tmp))
+        snapshot_base_board(tree)
+        board_path = tree / "docs/collaboration/WORK_BOARD.yaml"
+        set_rel107_fixture(
+            board_path,
+            created="null",
+            updated="null",
+        )
+        result = run_validator(tree, ("--base-board", "base_board.yaml"))
+    assert result.returncode == 1, f"new undated record without route must FAIL:\n{result.stdout}"
+    assert "TASK-REL-107-FIXTURE" in result.stderr and "live_proof_route" in result.stderr, result.stderr
+    print("W. new record (both dates null, no route) -> INVALID (exit 1):", result.stderr.strip().split(": ", 1)[-1][:120])
+
+
+def case_x_new_undated_record_with_route() -> None:
+    """TASK-P22-535: a new undated record with a live_proof_route passes."""
+    with tempfile.TemporaryDirectory(prefix="p22-535-new-with-route-") as tmp:
+        tree = build_tree(Path(tmp))
+        snapshot_base_board(tree)
+        board_path = tree / "docs/collaboration/WORK_BOARD.yaml"
+        set_rel107_fixture(
+            board_path,
+            created="null",
+            updated="null",
+            live_proof_route="validator run against the P22-535 fixture",
+        )
+        result = run_validator(tree, ("--base-board", "base_board.yaml"))
+    assert result.returncode == 0, f"new undated record with route must be VALID:\n{result.stderr}"
+    assert "COLLABORATION REGISTRY VALID" in result.stdout
+    print("X. new record (both dates null, route present) -> VALID (exit 0)")
+
+
+def case_y_untouched_legacy_board_with_base() -> None:
+    """TASK-P22-535: the live board stays VALID under the flip gate.
+
+    Base and head are the same pristine board: the 133 terminal
+    records without all five keys and the 451 records without a route
+    are untouched, so the diff gate names nothing.
+    """
+    with tempfile.TemporaryDirectory(prefix="p22-535-pristine-base-") as tmp:
+        tree = build_tree(Path(tmp))
+        snapshot_base_board(tree)
+        result = run_validator(tree, ("--base-board", "base_board.yaml"))
+    assert result.returncode == 0, f"pristine board with base must be VALID:\n{result.stderr}"
+    assert "COLLABORATION REGISTRY VALID" in result.stdout
+    assert "Flip gate (TASK-P22-535)" in result.stdout, result.stdout
+    print("Y. pristine board, base == head -> VALID (exit 0)")
+
+
+def case_z_flip_gate_called_directly() -> None:
+    """Per-gate proof (TASK-P22-535): the flip-gate function on small boards."""
+    with tempfile.TemporaryDirectory(prefix="p22-535-direct-flip-") as tmp:
+        tree = build_tree(Path(tmp))
+        module = load_validator_module(tree)
+        keys = {
+            "diff": "PR #0000 diff",
+            "ci_link": "https://ci/run/1",
+            "deploy_proof": "deploy log",
+            "live_probe_output": "probe 200",
+            "non_author_verdict": "Muse X VERIFIED review 1",
+        }
+
+        def rec(status, **kw):
+            d = {
+                "id": "TASK-P22-535-FIXTURE",
+                "title": "t",
+                "status": status,
+                "owner": None,
+                "created_at": "2026-11-20",
+                "updated_at": "2026-11-20",
+                "pr": 2124,
+                "evidence": [],
+                "blockers": [],
+                "next_action": "x",
+                "files": [],
+                "live_proof_route": "validator run",
+            }
+            d.update(kw)
+            return d
+
+        base = {"tasks": [rec("MERGED")]}
+        # Bad flip: MERGED -> VERIFIED, old dates, no keys.
+        try:
+            module.check_board_flips_against_base(base, {"tasks": [rec("VERIFIED")]})
+        except module.RegistryValidationError as exc:
+            assert "TASK-P22-535-FIXTURE" in str(exc) and "flipped" in str(exc), str(exc)
+        else:
+            raise AssertionError("flip gate missed the bad flip")
+        # Good flip: same, with all five keys.
+        module.check_board_flips_against_base(
+            base, {"tasks": [rec("VERIFIED", evidence_keys=dict(keys))]}
+        )
+        # New undated record without a route.
+        try:
+            module.check_board_flips_against_base(
+                {"tasks": []},
+                {"tasks": [rec("AVAILABLE", created_at=None, updated_at=None, live_proof_route=None)]},
+            )
+        except module.RegistryValidationError as exc:
+            assert "live_proof_route" in str(exc), str(exc)
+        else:
+            raise AssertionError("flip gate missed the new record without a route")
+        # Untouched legacy terminal record: VERIFIED in both, no keys.
+        module.check_board_flips_against_base(
+            {"tasks": [rec("VERIFIED")]}, {"tasks": [rec("VERIFIED")]}
+        )
+    print("Z. flip gate called directly: bad flip raises, good flip passes, new record without route raises, untouched legacy passes")
+
+
 def main() -> int:
     cases = (
         case_a_pristine,
@@ -755,6 +979,12 @@ def main() -> int:
         case_r_failing_fixture_board_gate1,
         case_s_failing_fixture_board_gate2,
         case_t_gates_called_directly_on_fixtures,
+        case_u_bad_flip_without_evidence_keys,
+        case_v_good_flip_with_all_keys,
+        case_w_new_undated_record_without_route,
+        case_x_new_undated_record_with_route,
+        case_y_untouched_legacy_board_with_base,
+        case_z_flip_gate_called_directly,
     )
     for case in cases:
         case()
