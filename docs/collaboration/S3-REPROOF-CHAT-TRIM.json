@@ -1,0 +1,501 @@
+{
+  "canon_marker": "MEMCAN04R-20261203-2215-yqjtho",
+  "canon_id": "88b4ae70-e9ca-417d-8b63-64007e08ebd6",
+  "p538_marker": "P22538R-20261203-2215-dfay8f",
+  "p538_id": "788aaa5f-566b-4609-add4-398627975773",
+  "absent": "MEMCAN04R-ABSENT-yqjthozz",
+  "t0": "2026-12-03T22:15:39.075112+00:00",
+  "legs": [
+    {
+      "name": "C1_attempt1",
+      "request": "What do you remember about the MEM-CANON-04 beacon harbor?",
+      "ts": "2026-12-03T22:15:39.075543+00:00",
+      "status": 200,
+      "elapsed_ms": 5118.5,
+      "reply": "Remember the MEM-CANON-04 beacon harbor: lunar tide three.\n\nOf course I remember, Boss. Here's what I'm holding onto:\n\n\u2022 MEM-CANON-04 verification beacon note [MEMCAN04R-20261203-2215-yqjtho]. Remember the MEM-CANON-04 beacon harbor: lunar tide thr\u2026",
+      "metadata": {
+        "fast_path": true,
+        "conversational": true,
+        "memory_recall": true,
+        "remembered_count": 1,
+        "memory_service_error": null,
+        "spoken_summary": "Remember the MEM-CANON-04 beacon harbor: lunar tide three.",
+        "fact": "Remember the MEM-CANON-04 beacon harbor: lunar tide three.",
+        "latency_ms": {
+          "persist_begin_ms": 1824.7,
+          "dispatch_ms": 1792.0,
+          "persist_finalize_ms": 1434.9,
+          "total_ms": 5051.6
+        }
+      }
+    },
+    {
+      "name": "C2_attempt1",
+      "request": "What do you remember about the MEM-CANON-04 beacon code word?",
+      "ts": "2026-12-03T22:15:44.194344+00:00",
+      "status": 200,
+      "elapsed_ms": 5464.7,
+      "reply": "Remember the MEM-CANON-04 beacon code word: copper lantern.\n\nOf course I remember, Boss. Here's what I'm holding onto:\n\n\u2022 MEM-CANON-04 verification beacon note [MEMCAN04R-20261203-2215-yqjtho]. Remember the MEM-CANON-04 beacon harbor: lunar tide thr\u2026",
+      "metadata": {
+        "fast_path": true,
+        "conversational": true,
+        "memory_recall": true,
+        "remembered_count": 1,
+        "memory_service_error": null,
+        "spoken_summary": "Remember the MEM-CANON-04 beacon code word: copper lantern.",
+        "fact": "Remember the MEM-CANON-04 beacon code word: copper lantern.",
+        "latency_ms": {
+          "persist_begin_ms": 1808.6,
+          "dispatch_ms": 2216.5,
+          "persist_finalize_ms": 1418.2,
+          "total_ms": 5443.2
+        }
+      }
+    },
+    {
+      "name": "C4_absent_99",
+      "request": "What do you remember about the MEM-CANON-99 beacon harbor?",
+      "ts": "2026-12-03T22:15:49.659255+00:00",
+      "status": 200,
+      "elapsed_ms": 15818.3,
+      "reply": "I don't have anything stored matching 'mem-canon-99' yet, Boss \u2014 nothing in my memory store mentions it.\n\nClosest lines I do hold:\n\n\u2022 MEM-CANON-04 verification beacon note [MEMCAN04R-20261203-2215-yqjtho]. Remember the MEM-CANON-04 beacon harbor: lunar tide thr\u2026\n\u2022 TASK-P22-323 live-proof marker P22323-20261202-2236-iqi99w: synthetic test record for the Memora three-section write/read/promo\u2026\n\u2022 TASK-P22-344 live-proof marker P22344-20261202-2038-5p54j9: synthetic test record for the Memora three-section write/read/promo\u2026\n\u2022 TASK-P22-236 live-proof marker P22236-20261202-1007-d49pow: synthetic test record for the Memora three-section write/read/promo\u2026",
+      "metadata": {
+        "fast_path": true,
+        "conversational": true,
+        "memory_recall": true,
+        "remembered_count": 4,
+        "memory_service_error": null,
+        "absent_subject": [
+          "mem-canon-99"
+        ],
+        "latency_ms": {
+          "persist_begin_ms": 1811.4,
+          "dispatch_ms": 12551.2,
+          "persist_finalize_ms": 1431.8,
+          "total_ms": 15794.5
+        }
+      }
+    },
+    {
+      "name": "C5_absent_code",
+      "request": "What do you remember about the MEMCAN04R-ABSENT-yqjthozz beacon?",
+      "ts": "2026-12-03T22:16:05.477845+00:00",
+      "status": 200,
+      "elapsed_ms": 22277.1,
+      "reply": "I don't have anything stored matching 'beacon, memcan04r-absent-yqjthozz' yet, Boss \u2014 nothing in my memory store mentions it. Tell me what matters and I'll keep it: just say 'remember that\u2026'.",
+      "metadata": {
+        "fast_path": true,
+        "conversational": true,
+        "memory_recall": true,
+        "remembered_count": 0,
+        "memory_service_error": null,
+        "absent_subject": [
+          "beacon",
+          "memcan04r-absent-yqjthozz"
+        ],
+        "latency_ms": {
+          "persist_begin_ms": 1797.4,
+          "dispatch_ms": 19036.9,
+          "persist_finalize_ms": 1418.1,
+          "total_ms": 22252.4
+        }
+      }
+    },
+    {
+      "name": "D1_drafting",
+      "request": "Draft a one-line status update for the team naming the P22-538 beacon harbor.",
+      "ts": "2026-12-03T22:16:27.755251+00:00",
+      "status": 200,
+      "elapsed_ms": 90251.6,
+      "reply": "The email draft is ready. To send it, I'll need your confirmation, Boss. Shall I send the status update to the team?\n\nFrom memory [788aaa5f-566b-4609-add4-398627975773]: Remember the P22-538 beacon harbor: violet fern nine.",
+      "metadata": {
+        "iterations": 2,
+        "request_count": 2,
+        "duration_seconds": 86.59095051302575,
+        "intent_classify_seconds": 10.013,
+        "local_recall_seconds": 4.015,
+        "latency": {
+          "memora_context_wall_seconds": 3.311,
+          "memora_context_leg_seconds": 3.31,
+          "memora_self_upgrade_leg_seconds": 1.328,
+          "memora_user_model_leg_seconds": 1.367
+        },
+        "success": true,
+        "authorization_denied": false,
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "cost_mode": "free_first",
+        "task_state": "COMPLETED",
+        "state_history": [
+          {
+            "from_state": "NOT_STARTED",
+            "to_state": "UNDERSTANDING",
+            "timestamp": "2026-12-03T22:16:39.374869+00:00",
+            "reason": "Interpreting user turn and retrieving memories"
+          },
+          {
+            "from_state": "UNDERSTANDING",
+            "to_state": "PLANNING",
+            "timestamp": "2026-12-03T22:16:49.527353+00:00",
+            "reason": "Planning the requested action"
+          },
+          {
+            "from_state": "PLANNING",
+            "to_state": "EXECUTING",
+            "timestamp": "2026-12-03T22:17:40.100187+00:00",
+            "reason": "Executing authorized tools"
+          },
+          {
+            "from_state": "EXECUTING",
+            "to_state": "VERIFYING",
+            "timestamp": "2026-12-03T22:17:40.100432+00:00",
+            "reason": "Verifying action or response"
+          },
+          {
+            "from_state": "VERIFYING",
+            "to_state": "COMPLETED",
+            "timestamp": "2026-12-03T22:17:40.100649+00:00",
+            "reason": "Orchestrator execution successful"
+          }
+        ],
+        "failure_reason": null,
+        "cognitive_phase": "PLAN",
+        "confidence": {
+          "understanding_confidence": 1.0,
+          "planning_confidence": 1.0,
+          "perception_confidence": 1.0,
+          "tool_selection_confidence": 1.0,
+          "verification_confidence": 1.0,
+          "min_confidence": 1.0,
+          "reasons": []
+        },
+        "routed_capability": "DIRECT_REASONING",
+        "goal_orchestration": false,
+        "graph_id": null,
+        "total_tasks": null,
+        "completed_tasks": null,
+        "recalled_memories": [
+          {
+            "conversation_id": "2a922a86-12a1-401a-80c2-be6e158ef27d",
+            "conversation_title": "Default Conversation",
+            "message_id": "ba4af9a6-37af-472a-b9bd-b77531bddbdc",
+            "role": "user",
+            "content": "Draft a one-line status update for the team naming the P22-999 beacon harbor.",
+            "timestamp": "2026-12-03T20:46:47.819311+00:00",
+            "score": 0.9091,
+            "trust_level": "trusted_user",
+            "metadata": {}
+          },
+          {
+            "conversation_id": "2a922a86-12a1-401a-80c2-be6e158ef27d",
+            "conversation_title": "Default Conversation",
+            "message_id": "9d94011e-1d10-468c-bd05-0f67bc99e530",
+            "role": "tool",
+            "content": "--- EMAIL DRAFT ---\nTo: team\nSubject: Status Update\n\nThe P22-538 beacon harbor is now online.\n-------------------\nDraft created. Ready to send upon user confirmation.",
+            "timestamp": "2026-12-03T20:45:31.348430+00:00",
+            "score": 0.8182,
+            "trust_level": "untrusted_external",
+            "metadata": {}
+          },
+          {
+            "conversation_id": "2a922a86-12a1-401a-80c2-be6e158ef27d",
+            "conversation_title": "Default Conversation",
+            "message_id": "48a3600d-3023-4e49-b9cc-c36257488e81",
+            "role": "tool",
+            "content": "--- EMAIL DRAFT ---\nTo: team\nSubject: Status Update\n\nThe P22-999 beacon harbor is now online.\n-------------------\nDraft created. Ready to send upon user confirmation.",
+            "timestamp": "2026-12-03T20:46:55.661425+00:00",
+            "score": 0.7273,
+            "trust_level": "untrusted_external",
+            "metadata": {}
+          }
+        ],
+        "proactive_notice": null,
+        "latency_ms": {
+          "persist_begin_ms": 1810.2,
+          "dispatch_ms": 86983.4,
+          "persist_finalize_ms": 1434.6,
+          "total_ms": 90228.2
+        }
+      }
+    },
+    {
+      "name": "D2_attempt1",
+      "request": "What do you remember about the P22-538 beacon harbor?",
+      "ts": "2026-12-03T22:17:58.007275+00:00",
+      "status": 200,
+      "elapsed_ms": 5494.4,
+      "reply": "Remember the P22-538 beacon harbor: violet fern nine.\n\nOf course I remember, Boss. Here's what I'm holding onto:\n\n\u2022 P22-538 verification beacon note [P22538R-20261203-2215-dfay8f]. Remember the P22-538 beacon harbor: violet fern nine. Remember\u2026",
+      "metadata": {
+        "fast_path": true,
+        "conversational": true,
+        "memory_recall": true,
+        "remembered_count": 1,
+        "memory_service_error": null,
+        "spoken_summary": "Remember the P22-538 beacon harbor: violet fern nine.",
+        "fact": "Remember the P22-538 beacon harbor: violet fern nine.",
+        "latency_ms": {
+          "persist_begin_ms": 1823.8,
+          "dispatch_ms": 2204.7,
+          "persist_finalize_ms": 1437.3,
+          "total_ms": 5465.8
+        }
+      }
+    },
+    {
+      "name": "D3_drafting_absent",
+      "request": "Draft a one-line status update for the team naming the P22-999 beacon harbor.",
+      "ts": "2026-12-03T22:18:03.501892+00:00",
+      "status": 200,
+      "elapsed_ms": 98905.8,
+      "reply": "The previous result from the 'stratex_portfolio' tool is: Portfolio snapshot (Stratex, FUTURES mode):\n- Balance: 10,362.08\n- Open positions: 28\nSHORT FILUSDT @ 0.5691 SHORT ARBUSDT @ 0.1273 SHORT XRPUSDT @ 0.925 SHORT VETUSDT @ 0.004366 SHORT BCHUSDT @ 206.88 SHORT MANAUSDT @ 0.06061 SHORT ETCUSDT @ 5.659 SHORT UNIUSDT @ 4.707444444444\n- Unrealized P&L: +38.47\n- Ledger P&L (recorded fills): 100 closed trade(s), net P&L +42.63, win rate 17%, profit factor 1.09\nLEGACY-UNATTRIBUTED: 3 trade(s), net +195.71 bb_reversion: 6 trade(s), net -0.65 smoke-test-p0-deploy: 1 trade(s), net -0.03 strategy_bar_patterns_inside_bar_4h: 3 trade(s), net +30.57 strategy_bollinger_trend_4h: 4 trade(s), net -42.16 strategy_donchian_turtle_n20_b26_4h: 17 trade(s), net -76.52\n\nLive trading remains blocked by your fail-closed guard (D-015) \u2014 this is the demo account only.",
+      "metadata": {
+        "iterations": 4,
+        "request_count": 4,
+        "duration_seconds": 95.6022317619063,
+        "intent_classify_seconds": 10.003,
+        "local_recall_seconds": 2.855,
+        "latency": {
+          "memora_context_wall_seconds": 6.507,
+          "memora_context_leg_seconds": 6.506,
+          "memora_self_upgrade_leg_seconds": 1.65,
+          "memora_user_model_leg_seconds": 1.617
+        },
+        "success": true,
+        "authorization_denied": false,
+        "provider": "gemini",
+        "model": "gemini-3.6-flash",
+        "cost_mode": "free_first",
+        "task_state": "COMPLETED",
+        "state_history": [
+          {
+            "from_state": "NOT_STARTED",
+            "to_state": "UNDERSTANDING",
+            "timestamp": "2026-12-03T22:18:12.845505+00:00",
+            "reason": "Interpreting user turn and retrieving memories"
+          },
+          {
+            "from_state": "UNDERSTANDING",
+            "to_state": "PLANNING",
+            "timestamp": "2026-12-03T22:18:22.861540+00:00",
+            "reason": "Planning the requested action"
+          },
+          {
+            "from_state": "PLANNING",
+            "to_state": "EXECUTING",
+            "timestamp": "2026-12-03T22:19:21.834606+00:00",
+            "reason": "Executing authorized tools"
+          },
+          {
+            "from_state": "EXECUTING",
+            "to_state": "VERIFYING",
+            "timestamp": "2026-12-03T22:19:21.834830+00:00",
+            "reason": "Verifying action or response"
+          },
+          {
+            "from_state": "VERIFYING",
+            "to_state": "COMPLETED",
+            "timestamp": "2026-12-03T22:19:21.835105+00:00",
+            "reason": "Orchestrator execution successful"
+          }
+        ],
+        "failure_reason": null,
+        "cognitive_phase": "PLAN",
+        "confidence": {
+          "understanding_confidence": 1.0,
+          "planning_confidence": 1.0,
+          "perception_confidence": 1.0,
+          "tool_selection_confidence": 1.0,
+          "verification_confidence": 1.0,
+          "min_confidence": 1.0,
+          "reasons": []
+        },
+        "routed_capability": "DIRECT_REASONING",
+        "goal_orchestration": false,
+        "graph_id": null,
+        "total_tasks": null,
+        "completed_tasks": null,
+        "recalled_memories": [
+          {
+            "conversation_id": "2a922a86-12a1-401a-80c2-be6e158ef27d",
+            "conversation_title": "Default Conversation",
+            "message_id": "395ea4e6-29f9-42ba-961e-adf293da3236",
+            "role": "user",
+            "content": "Draft a one-line status update for the team naming the P22-538 beacon harbor.",
+            "timestamp": "2026-12-03T22:17:40.100979+00:00",
+            "score": 0.9091,
+            "trust_level": "trusted_user",
+            "metadata": {}
+          },
+          {
+            "conversation_id": "2a922a86-12a1-401a-80c2-be6e158ef27d",
+            "conversation_title": "Default Conversation",
+            "message_id": "48a3600d-3023-4e49-b9cc-c36257488e81",
+            "role": "tool",
+            "content": "--- EMAIL DRAFT ---\nTo: team\nSubject: Status Update\n\nThe P22-999 beacon harbor is now online.\n-------------------\nDraft created. Ready to send upon user confirmation.",
+            "timestamp": "2026-12-03T20:46:55.661425+00:00",
+            "score": 0.8182,
+            "trust_level": "untrusted_external",
+            "metadata": {}
+          },
+          {
+            "conversation_id": "2a922a86-12a1-401a-80c2-be6e158ef27d",
+            "conversation_title": "Default Conversation",
+            "message_id": "01741861-1b44-4fc4-af9f-fcbb97b89a74",
+            "role": "tool",
+            "content": "--- EMAIL DRAFT ---\nTo: team\nSubject: Status Update\n\nThe P22-538 beacon harbor, code-named violet fern nine, is now online.\n-------------------\nDraft created. Ready to send upon user confirmation.",
+            "timestamp": "2026-12-03T22:17:48.678752+00:00",
+            "score": 0.7273,
+            "trust_level": "untrusted_external",
+            "metadata": {}
+          }
+        ],
+        "proactive_notice": null,
+        "latency_ms": {
+          "persist_begin_ms": 1805.6,
+          "dispatch_ms": 95626.8,
+          "persist_finalize_ms": 1434.9,
+          "total_ms": 98867.3
+        }
+      }
+    }
+  ],
+  "checks": [
+    {
+      "label": "C1 chat 200 (got 200)",
+      "pass": true
+    },
+    {
+      "label": "C1 memory fast-path fired",
+      "pass": true
+    },
+    {
+      "label": "C1 reply incorporates harbor fact",
+      "pass": true
+    },
+    {
+      "label": "C1 metadata.fact carries harbor",
+      "pass": true
+    },
+    {
+      "label": "C1 text reply leads with the direct answer (fix slice 1)",
+      "pass": true
+    },
+    {
+      "label": "C2 chat 200 (got 200)",
+      "pass": true
+    },
+    {
+      "label": "C2 TEXT reply carries code word (pre-fix gap closed)",
+      "pass": true
+    },
+    {
+      "label": "C2 text reply leads with code-word answer (no truncation burial)",
+      "pass": true
+    },
+    {
+      "label": "C4 chat 200 (got 200)",
+      "pass": true
+    },
+    {
+      "label": "C4 honest subject-named absence lead",
+      "pass": true
+    },
+    {
+      "label": "C4 metadata.absent_subject present",
+      "pass": true
+    },
+    {
+      "label": "C4 no confident neighbour-as-answer framing",
+      "pass": true
+    },
+    {
+      "label": "C4 neighbour fact absent (no label needed)",
+      "pass": true
+    },
+    {
+      "label": "C5 chat 200 (got 200)",
+      "pass": true
+    },
+    {
+      "label": "C5 honest subject-named absence lead",
+      "pass": true
+    },
+    {
+      "label": "C5 metadata.absent_subject present",
+      "pass": true
+    },
+    {
+      "label": "C5 no owner-fact dump",
+      "pass": true
+    },
+    {
+      "label": "C5 neighbour facts absent (no label needed)",
+      "pass": true
+    },
+    {
+      "label": "D1 chat 200 (got 200)",
+      "pass": true
+    },
+    {
+      "label": "D1 memora_drafting_recall trace present",
+      "pass": false
+    },
+    {
+      "label": "D1 grounded ids contain fresh record (got [])",
+      "pass": false
+    },
+    {
+      "label": "D1 draft/reply incorporates harbor fact",
+      "pass": true
+    },
+    {
+      "label": "D2 chat 200 (got 200)",
+      "pass": true
+    },
+    {
+      "label": "D2 recall surface adopts harbor fact (control)",
+      "pass": true
+    },
+    {
+      "label": "D3 chat 200 (got 200)",
+      "pass": true
+    },
+    {
+      "label": "D3 memora_drafting_recall trace present",
+      "pass": false
+    },
+    {
+      "label": "D3 absent_subject recorded",
+      "pass": false
+    },
+    {
+      "label": "D3 grounded empty (no neighbour dressed as answer)",
+      "pass": true
+    },
+    {
+      "label": "D3 no fabricated harbor fact",
+      "pass": true
+    }
+  ],
+  "journal": [
+    "Dec 03 22:15:42 friday-server python[475455]: [2026-12-03 22:15:42] [INFO] [friday.api.server]: memory recall: primary draw 'What do you remember about the MEM-CANON-04 beacon harbor?' returned 2 hits for 'What do you remember about the MEM-CANON-04 beacon harbor?'",
+    "Dec 03 22:15:48 friday-server python[475455]: [2026-12-03 22:15:48] [INFO] [friday.api.server]: memory recall: primary draw 'What do you remember about the MEM-CANON-04 beacon code word?' returned 11 hits for 'What do you remember about the MEM-CANON-04 beacon code word'",
+    "Dec 03 22:15:55 friday-server python[475455]: [2026-12-03 22:15:55] [INFO] [friday.api.server]: memory recall: primary draw 'What do you remember about the MEM-CANON-99 beacon harbor?' returned 10 hits for 'What do you remember about the MEM-CANON-99 beacon harbor?'",
+    "Dec 03 22:15:58 friday-server python[475455]: [2026-12-03 22:15:58] [INFO] [friday.api.server]: memory recall: full-match retry merged 9 hits for 'What do you remember about the MEM-CANON-99 beacon harbor?' (draw 'What do you remember about the MEM-CANON-99 beacon harbor?' returned 10 hits, added 0 new)",
+    "Dec 03 22:16:04 friday-server python[475455]: [2026-12-03 22:16:04] [INFO] [friday.api.server]: memory recall: full-match retry merged 10 hits for 'What do you remember about the MEM-CANON-99 beacon harbor?' (draw 'my mem-canon-99 beacon harbor' returned 10 hits, added 1 new)",
+    "Dec 03 22:16:13 friday-server python[475455]: [2026-12-03 22:16:13] [INFO] [friday.memory.memora_client]: Memora remote recall exceeded the 5.0s join deadline; answering from the local store",
+    "Dec 03 22:16:13 friday-server python[475455]: [2026-12-03 22:16:13] [INFO] [friday.api.server]: memory recall: primary draw 'What do you remember about the MEMCAN04R-ABSENT-yqjthozz beacon?' returned 0 hits for 'What do you remember about the MEMCAN04R-ABSENT-yqjthozz bea'",
+    "Dec 03 22:16:20 friday-server python[475455]: [2026-12-03 22:16:20] [INFO] [friday.memory.memora_client]: Memora remote recall exceeded the 5.0s join deadline; answering from the local store",
+    "Dec 03 22:16:20 friday-server python[475455]: [2026-12-03 22:16:20] [INFO] [friday.api.server]: memory recall: full-match retry merged 0 hits for 'What do you remember about the MEMCAN04R-ABSENT-yqjthozz bea' (draw 'What do you remember about the MEMCAN04R-ABSENT-yqjthozz bea' returned 0 hits, added 0 new)",
+    "Dec 03 22:16:26 friday-server python[475455]: [2026-12-03 22:16:26] [INFO] [friday.memory.memora_client]: Memora remote recall exceeded the 5.0s join deadline; answering from the local store",
+    "Dec 03 22:16:26 friday-server python[475455]: [2026-12-03 22:16:26] [INFO] [friday.api.server]: memory recall: full-match retry merged 0 hits for 'What do you remember about the MEMCAN04R-ABSENT-yqjthozz bea' (draw 'my memcan04r-absent-yqjthozz beacon' returned 0 hits, added 0 new)",
+    "Dec 03 22:16:31 friday-server python[475455]: [2026-12-03 22:16:31] [WARNING] [friday.memory.memora_client]: Memora cursor read failed (TimeoutError)",
+    "Dec 03 22:16:31 friday-server python[475455]: [2026-12-03 22:16:31] [WARNING] [friday.api.server]: Memora event consumption did not complete: {'status': 'error', 'stage': 'cursor', 'error': 'TimeoutError'}",
+    "Dec 03 22:18:02 friday-server python[475455]: [2026-12-03 22:18:02] [INFO] [friday.api.server]: memory recall: primary draw 'What do you remember about the P22-538 beacon harbor?' returned 8 hits for 'What do you remember about the P22-538 beacon harbor?'",
+    "Dec 03 22:18:32 friday-server python[475455]: [2026-12-03 22:18:32] [INFO] [friday.memory.memora_client]: Memora remote recall exceeded the 5.0s join deadline; answering from the local store",
+    "Dec 03 22:18:38 friday-server python[475455]: [2026-12-03 22:18:38] [INFO] [friday.memory.memora_client]: Memora remote recall exceeded the 5.0s join deadline; answering from the local store",
+    "Dec 03 22:18:42 friday-server python[475455]: [2026-12-03 22:18:42] [WARNING] [friday.memory.memora_client]: Memora cursor read failed (TimeoutError)",
+    "Dec 03 22:18:42 friday-server python[475455]: [2026-12-03 22:18:42] [WARNING] [friday.api.server]: Memora event consumption did not complete: {'status': 'error', 'stage': 'cursor', 'error': 'TimeoutError'}",
+    "Dec 03 22:18:44 friday-server python[475455]: [2026-12-03 22:18:44] [INFO] [friday.memory.memora_client]: Memora remote recall exceeded the 5.0s join deadline; answering from the local store"
+  ]
+}
