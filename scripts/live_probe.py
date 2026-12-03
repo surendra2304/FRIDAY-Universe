@@ -231,6 +231,23 @@ def _request(
         return None, f"{type(exc).__name__}: {exc}", latency_ms
 
 
+def _maybe_json(body: dict | str | None) -> dict | str | None:
+    """TASK-P22-500: parse a JSON-string body.
+
+    ``_request`` returns HTTPError bodies unparsed (raw text), so a 503
+    health body arrives as a string and ``body.get("status")`` would be
+    None. Parse it here so ``body_status`` carries the agent's own
+    degraded/healthy self-report on error responses too. Non-JSON text
+    passes through unchanged.
+    """
+    if isinstance(body, str):
+        try:
+            return json.loads(body)
+        except json.JSONDecodeError:
+            return body
+    return body
+
+
 def _classify_health(mesh_reachable: bool, second_opinion: dict | None) -> str:
     """TASK-P22-500: name the failure class of a keyed health leg.
 
@@ -264,6 +281,7 @@ def probe_direct_health(agent: str, base: str, timeout: float) -> dict:
     status, body, latency_ms = _request(
         "GET", f"{base.rstrip('/')}/{agent}/health", None, None, timeout
     )
+    body = _maybe_json(body)
     healthy = _public_health_ok(status, body)
     return {
         "via": f"GET /{agent}/health",
@@ -580,6 +598,7 @@ def probe_agent_public(
     status, body, latency_ms = _request(
         "GET", f"{gateway}/{agent}/health", None, None, timeout
     )
+    body = _maybe_json(body)
     healthy = _public_health_ok(status, body)
     record["health"] = {
         "via": f"GET /{agent}/health",
