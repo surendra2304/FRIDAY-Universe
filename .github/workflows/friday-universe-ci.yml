@@ -818,6 +818,10 @@ jobs:
       # collected here so the REL-068 collection guard passes — a PR test
       # must run in PR CI (contracts guard failed PR #3194 while it was
       # uncollected).
+      # TASK-STR-EXP-001 slice 2: tests/test_exp001_slice2_decl0044_book.py
+      # and tests/test_fwd003_forward_test_lane.py are collected here for
+      # the same reason (PR #3344 review fix — the REL-068 collection
+      # guard failed while they were uncollected).
       - name: Run Stratex tier-1 tests
         working-directory: Stratex
         env:
@@ -857,6 +861,8 @@ jobs:
             tests/test_ig2_str11_economic_calendar.py \
             tests/test_p10_01_health_503_wiring.py \
             tests/test_rebind_decl0044_union.py \
+            tests/test_exp001_slice2_decl0044_book.py \
+            tests/test_fwd003_forward_test_lane.py \
             --deselect tests/test_tier1_resilience_and_contracts.py::TestStandardizedContracts::test_health_includes_service_metadata
 
       # TASK-REL-088: Forge tier-1 tests. Own venv from
