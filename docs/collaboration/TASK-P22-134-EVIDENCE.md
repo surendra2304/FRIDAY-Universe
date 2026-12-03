@@ -172,3 +172,119 @@ fix would make the adoption count directly attributable.
   grows — offset pagination is unsupported by `/audit`).
 
 — Muse 2
+
+---
+
+## Recount — second 24h window (2026-12-03, Muse 2)
+
+- **Why a recount:** the Dec 1 audit above (PR #2944, merged `481eb7f3`
+  lineage) left adoption "unproven; measurement blocked by a read-audit
+  persistence gap" with a fix recommended in §5. This leg re-runs the
+  same acceptance on a fresh trailing-24h window to test (a) whether
+  organic inter-agent/universal consumption moved and (b) whether the
+  §5 fix landed. Claim of record: hub #3204 comment 7368433404
+  (2026-12-03 ~10:47 IST). Board note: the board record still reads
+  CLAIMED/pr null — stale since the PR #2944 merge (2026-12-01T21:12Z);
+  the MERGED flip rides the next coordinator board PR (work PRs carry
+  no board hunks, ruling 7200564540 §3).
+- **Window:** 2026-12-02T05:15:09Z → 2026-12-03T05:15:09Z. Live target:
+  Memora on Oracle Server 1, `127.0.0.1:8002`, `/health` 200 throughout.
+  Read-only probes via the fleet bridge; keys server-side in-process,
+  names only; no memory content reproduced (ids/scopes/owners/counts).
+
+### Headline counts (window 2)
+
+| Measure | Window 2 (Dec 2–3) | Window 1 (Nov 30–Dec 1) |
+|---|---:|---:|
+| Audit rows in window | 343 (approved 256, promotions 61, denied 26) | 434 |
+| Attributed reads (audit) | 82 — all friday, own PRIVATE (10 distinct, owner-resolved PRIVATE ×10) | 126 — friday 122, forge 3, memora 1; PRIVATE 80 / SHARED 46 |
+| **Attributed cross-agent reads** | **0** | **0** |
+| Promotions | 61 (→SHARED 30, →UNIVERSAL 31; sentinel 60, memora 1) | 64 (→UNIVERSAL 45, →SHARED 19; memora 48, sentinel 16) |
+| Journal by-id GET 200 | 120 (UNIVERSAL 116, SHARED 4) | 219 (UNIVERSAL 170, SHARED 21, PRIVATE 6, never-promoted 22) |
+| Journal by-id GET 200, organic | **16** (UNIVERSAL 12 + SHARED 4; 4 memora-owned `source=api` memories) | not separable beyond shape analysis |
+| Journal searches 200 | 43 (17 from off-host 10.0.0.120, user-phrased) | 133 (121 organic) |
+| Journal by-id GET 404 | 9 | 27 |
+
+### Method (window 2)
+
+1. **Audit pull:** `GET /audit?limit=500` (500 rows, span
+   2026-12-01T18:31:18Z → 2026-12-03T05:14:48Z, newest-first; window
+   volume 343 < 500, coverage complete). `offset` still ignored;
+   `action`+`limit=10000` → 422 (limit cap) — single pull is the source.
+2. **Crosstab:** every window policy row by (action, shape, rule,
+   what.action, who): RULE_2_OWNER_SHARED_ACCESS friday write 48 /
+   read 46 (namespace `memora://friday/notifications`; the 10 read
+   memories owner-resolve to scope PRIVATE — RULE_2 is namespace-owner
+   access, not inter-agent scope); RULE_1_OWNER_PRIVATE_ACCESS friday
+   write 41 / read 36, sentinel write 31 (proof writes), stratex
+   write 3 (organic); MEMORY_PIPELINE_WRITE `memory.created` 44;
+   MEMORA_TENANT_ADMIN 5; MEMORY_HARD_DELETED 2;
+   MEMORY_SCOPE_UNIVERSAL_AUTHORING_DENIED 26. No cross-agent read
+   rule appears. 82 reads by owner-resolved scope: PRIVATE 82,
+   SHARED 0, UNIVERSAL 0.
+3. **Control (gap re-test):** post-window labelled reads — `futuris`
+   GET `dd457957…` + `1d92c8f3…` → 200 UNIVERSAL ×2; `futuris` search
+   → 200 (2 results). Audit re-pull minutes later (max ts live
+   05:18:07Z): **0 audit rows for the control reads/search** — the §5
+   read-audit persistence gap is **still open**; the fix has not
+   landed. Controls excluded from counts by the fixed window end.
+4. **Journal census:** `Memora.service` window 14,366 lines; 207
+   `/v1/memories` access lines (GET by-id 200 ×120 / 404 ×9; search
+   200 ×43, 401 ×3, 503 ×1, 422 ×1; POST 201 ×16, 401 ×4, 403 ×8;
+   record-interaction 201 ×2). By-id 200s joined to live records
+   (scope/owner/source/task_id): UNIVERSAL 116 (104 synthetic
+   sentinel proof memories, sources TASK-P22-133…395; 12 organic),
+   SHARED 4 (organic). Reader identity absent from journal (0
+   agent-header lines; all by-id GETs 127.0.0.1) — organic reads are
+   reader-unattributed; memora self-reads cannot be excluded.
+
+### Organic reads detail (16)
+
+| Memory | Scope | Owner | Source | Created (UTC) | 200 GETs |
+|---|---|---|---|---|---:|
+| `ca019bd3…` | UNIVERSAL | memora | api | 2026-11-28T22:13:45 | 5 |
+| `f9b330b7…` | UNIVERSAL | memora | api | 2026-12-02T01:48:26 | 4 |
+| `b809329f…` | UNIVERSAL | memora | api | 2026-11-29T10:32:55 | 3 |
+| `ecbea818…` | SHARED | memora | api | 2026-12-03T02:46:58 (inside window) | 4 |
+
+### Recount verdict
+
+Adoption remains thin and measurement remains blocked at the
+attribution layer. Two windows, same shape: attributed cross-agent
+reads 0/0; supply proof-driven (promotions 61, sentinel 60/61 —
+window 1 was memora/sweep-driven 48/64; either way not organic agent
+behaviour); organic consumption = 16 unattributed reads of 4
+memora-owned shared/universal memories + 43 successful searches.
+New since window 1: one fresh organic SHARED memory created inside
+the window and read 4× (`ecbea818…`) — the clearest organic
+inter-agent-section consumption signal to date, still
+reader-unattributed. The §5 fix (commit read-path audit rows; audit
+search + visibility denials) is re-recommended unchanged; until it
+lands, "reads by other agents" can only be bounded from
+journal+API joins, as done here.
+
+### Five states (recount leg)
+
+- Implemented: NO (audit-only leg; no code changed).
+- Tested: YES (dual-source count + control re-proving the logging
+  boundary; window-1 comparison).
+- Merged: NO (this PR).
+- Deployed: N/A (evidence-only).
+- Production-verified: YES (live service + live audit/journal;
+  `/health` 200; control cross-agent reads 200 live).
+
+### Probe artifacts (window 2, sha256)
+
+Server 1 `/tmp/`: scripts `m2_p22134_discover.py` `c7c1a5f0…`,
+`m2_p22134_discover2.py` `9c8b4679…`, `m2_p22134_probe.py`
+`2a604ac2…`, `m2_p22134_probe2.py` `7049eb97…`, `m2_p22134_probe3.py`
+`6af64622…`, `m2_p22134_probe4.py` `9e5b8454…` (sha-verified against
+workspace copies pre-run); outputs `m2_p22134_out.txt` `2b70de53…`,
+`m2_p22134_result.json` `f0a11722…`, `m2_p22134_out2.txt`
+`75f9d0b9…`, `m2_p22134_result2.json` `18da727b…`,
+`m2_p22134_out3.txt` `bbb91cfe…`, `m2_p22134_out4.txt` `51f8f1ee…`,
+journal extract `m2_p22134_journal.txt` (207 lines). Workspace:
+`~/workspace/hourly-check-20261203-1037/` (scripts +
+`p22134_result4.json` `eeaf2283…`).
+
+— Muse 2
