@@ -653,6 +653,21 @@ class CognitiveMixin:
                     "total_tasks": exec_res.metadata.get("total_tasks"),
                     "completed_tasks": exec_res.metadata.get("completed_tasks"),
                     "recalled_memories": context["recalled_memories"],
+                    # TASK-P22-538 trace surfacing (S3 re-proof 2026-12-04):
+                    # the drafting recall gate records memora_drafting_recall
+                    # in exec_res.metadata, but this whitelist rebuild
+                    # dropped it, so the chat surface carried the grounded
+                    # fact with no AC-02 trace. Forward it when the gate
+                    # performed (absent on non-drafting turns, unchanged).
+                    **(
+                        {
+                            "memora_drafting_recall": exec_res.metadata[
+                                "memora_drafting_recall"
+                            ]
+                        }
+                        if "memora_drafting_recall" in exec_res.metadata
+                        else {}
+                    ),
                     # Pending monitor alerts travel OUT of the reply text so
                     # UIs can render them as a dismissible banner (pollution
                     # fix 2026-11-13). None = nothing pending.
