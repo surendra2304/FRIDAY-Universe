@@ -61,17 +61,33 @@ jobs:
           gh pr list --state merged --limit 5000 --json number --jq '.[].number' > /tmp/merged_prs.txt
           test -s /tmp/merged_prs.txt
 
+      - name: Fetch base board for flip-gate check (TASK-P22-535)
+        # The flip gate diffs the PR board against the base branch, so a
+        # terminal flip that keeps stale dates (or a new record with no
+        # dates) cannot evade the evidence gates. Push/workflow_dispatch
+        # runs have no base to diff against; the snapshot gates apply.
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --depth 1 origin "${{ github.base_ref }}"
+          git show "origin/${{ github.base_ref }}:docs/collaboration/WORK_BOARD.yaml" > /tmp/base_board.yaml
+          test -s /tmp/base_board.yaml
+
       - name: Validate collaboration registry
         # TASK-REL-085: on failure the wrapper prints the failing check +
         # offending lines into the check-run summary, so the precise
         # failing step is recoverable without sign-in-gated logs.
         run: |
+          if [ -f /tmp/base_board.yaml ]; then
+            BASE_BOARD_ARG="--base-board /tmp/base_board.yaml"
+          else
+            BASE_BOARD_ARG=""
+          fi
           python scripts/ci_failure_summary.py \
             --check "roster-validator" \
             --step "Validate collaboration registry" \
             --workflow ".github/workflows/collaboration-registry.yml" \
             --job "Validate roster, task IDs and file ownership" \
-            -- python scripts/validate_collaboration.py --merged-prs /tmp/merged_prs.txt
+            -- python scripts/validate_collaboration.py --merged-prs /tmp/merged_prs.txt $BASE_BOARD_ARG
 
       - name: Run validator regression tests (TASK-REL-069 fixtures)
         # TASK-REL-085: same failure-summary contract as above.
