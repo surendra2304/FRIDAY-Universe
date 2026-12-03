@@ -522,6 +522,20 @@ async def list_tasks(
             )
         )
 
+    # TASK-P22-401 (slice 2): FRG-009 provider stamp on the list view too.
+    # The stamp only exists once a task completes (the orchestrator records
+    # task.provider_degraded before the COMPLETED transition), so stamp
+    # reads run only for COMPLETED summaries, concurrently, over the final
+    # truncated list — never over the widened fetch superset. A stamp read
+    # never raises (degrades to None), so listing cannot break.
+    completed = [s for s in summaries if s.state == TaskState.COMPLETED]
+    if completed:
+        stamps = await asyncio.gather(
+            *(get_provider_stamp(store, s.id) for s in completed)
+        )
+        for summary, stamp in zip(completed, stamps):
+            summary.provider_stamp = stamp
+
     return summaries
 
 
