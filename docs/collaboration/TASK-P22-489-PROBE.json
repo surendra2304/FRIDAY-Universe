@@ -1,0 +1,867 @@
+{
+  "task": "TASK-P22-489",
+  "tool": "scripts/live_probe.py (live main, sha256 788bbab6a91e42d78e7aa77b99486c793b4caaa1a0e54f493f99e3afe1c013d4)",
+  "keyed_per_agent": {
+    "friday": {
+      "tool": "live_probe.py",
+      "schema_version": 1,
+      "task": "TASK-REL-104",
+      "mode": "gateway",
+      "gateway": "http://127.0.0.1:8001",
+      "started_at": "2026-12-03T11:42:33.010584+00:00",
+      "finished_at": "2026-12-03T11:42:34.477737+00:00",
+      "gateway_health": {
+        "via": "GET /v1/health",
+        "status_code": 200,
+        "latency_ms": 38.4,
+        "reachable": true,
+        "detail": "inference"
+      },
+      "agents": [
+        {
+          "agent": "friday",
+          "command": "python scripts/live_probe.py friday",
+          "started_at": "2026-12-03T11:42:33.010584+00:00",
+          "health": {
+            "via": "POST /v1/mesh/ping/friday",
+            "status_code": 200,
+            "latency_ms": 1084.99,
+            "reachable": true,
+            "target_url": "http://127.0.0.1:10000/health",
+            "peer_status_code": 200
+          },
+          "execute": {
+            "via": "POST /v1/task/execute",
+            "status_code": 200,
+            "latency_ms": 333,
+            "result_status": "SUCCESS",
+            "task_id": "liveprobe-friday-623ddfbb",
+            "receipt_target": "inference",
+            "receipt_source": "inference.v1.task.execute",
+            "model_used": "openai/gpt-oss-20b",
+            "provider_used": "groq",
+            "summary": "Execution completed via groq/openai/gpt-oss-20b",
+            "content_receipt": "OK",
+            "error": null
+          },
+          "pass": true,
+          "notes": []
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "ok": true,
+      "caveat": "Leg B (/v1/task/execute) reasons in-gateway; its receipt always names target 'inference'. Leg A (mesh ping) is the per-agent reach proof. See the script docstring."
+    },
+    "inference": {
+      "tool": "live_probe.py",
+      "schema_version": 1,
+      "task": "TASK-REL-104",
+      "mode": "gateway",
+      "gateway": "http://127.0.0.1:8001",
+      "started_at": "2026-12-03T11:42:34.569242+00:00",
+      "finished_at": "2026-12-03T11:42:34.613851+00:00",
+      "gateway_health": {
+        "via": "GET /v1/health",
+        "status_code": 200,
+        "latency_ms": 37.17,
+        "reachable": true,
+        "detail": "inference"
+      },
+      "agents": [
+        {
+          "agent": "inference",
+          "command": "python scripts/live_probe.py inference",
+          "started_at": "2026-12-03T11:42:34.569242+00:00",
+          "health": {
+            "via": "GET /v1/health",
+            "status_code": 200,
+            "latency_ms": 3.09,
+            "reachable": true,
+            "detail": "inference"
+          },
+          "execute": {
+            "via": "POST /v1/task/execute",
+            "status_code": 200,
+            "latency_ms": 0,
+            "result_status": "SUCCESS",
+            "task_id": "liveprobe-inference-0c7ebee6",
+            "receipt_target": "inference",
+            "receipt_source": "inference.v1.task.execute",
+            "model_used": "openai/gpt-oss-20b",
+            "provider_used": "groq",
+            "summary": "Execution completed via groq/openai/gpt-oss-20b",
+            "content_receipt": "OK",
+            "error": null
+          },
+          "pass": true,
+          "notes": []
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "ok": true,
+      "caveat": "Leg B (/v1/task/execute) reasons in-gateway; its receipt always names target 'inference'. Leg A (mesh ping) is the per-agent reach proof. See the script docstring."
+    },
+    "stratex": {
+      "tool": "live_probe.py",
+      "schema_version": 1,
+      "task": "TASK-REL-104",
+      "mode": "gateway",
+      "gateway": "http://127.0.0.1:8001",
+      "started_at": "2026-12-03T11:42:34.700725+00:00",
+      "finished_at": "2026-12-03T11:42:37.233809+00:00",
+      "gateway_health": {
+        "via": "GET /v1/health",
+        "status_code": 200,
+        "latency_ms": 31.36,
+        "reachable": true,
+        "detail": "inference"
+      },
+      "agents": [
+        {
+          "agent": "stratex",
+          "command": "python scripts/live_probe.py stratex",
+          "started_at": "2026-12-03T11:42:34.700725+00:00",
+          "health": {
+            "via": "POST /v1/mesh/ping/stratex",
+            "status_code": 200,
+            "latency_ms": 2494.09,
+            "reachable": false,
+            "target_url": "https://friday-universe.duckdns.org/stratex/health",
+            "peer_status_code": null
+          },
+          "execute": {
+            "via": "POST /v1/task/execute",
+            "status_code": 200,
+            "latency_ms": 0,
+            "result_status": "SUCCESS",
+            "task_id": "liveprobe-stratex-7c056c78",
+            "receipt_target": "inference",
+            "receipt_source": "inference.v1.task.execute",
+            "model_used": "openai/gpt-oss-20b",
+            "provider_used": "groq",
+            "summary": "Execution completed via groq/openai/gpt-oss-20b",
+            "content_receipt": "OK",
+            "error": null
+          },
+          "pass": false,
+          "notes": []
+        }
+      ],
+      "passed": 0,
+      "failed": 1,
+      "ok": false,
+      "caveat": "Leg B (/v1/task/execute) reasons in-gateway; its receipt always names target 'inference'. Leg A (mesh ping) is the per-agent reach proof. See the script docstring."
+    },
+    "futuris": {
+      "tool": "live_probe.py",
+      "schema_version": 1,
+      "task": "TASK-REL-104",
+      "mode": "gateway",
+      "gateway": "http://127.0.0.1:8001",
+      "started_at": "2026-12-03T11:42:37.321744+00:00",
+      "finished_at": "2026-12-03T11:42:39.858161+00:00",
+      "gateway_health": {
+        "via": "GET /v1/health",
+        "status_code": 200,
+        "latency_ms": 31.55,
+        "reachable": true,
+        "detail": "inference"
+      },
+      "agents": [
+        {
+          "agent": "futuris",
+          "command": "python scripts/live_probe.py futuris",
+          "started_at": "2026-12-03T11:42:37.321744+00:00",
+          "health": {
+            "via": "POST /v1/mesh/ping/futuris",
+            "status_code": 200,
+            "latency_ms": 2496.2,
+            "reachable": false,
+            "target_url": "https://friday-universe.duckdns.org/futuris/health",
+            "peer_status_code": null
+          },
+          "execute": {
+            "via": "POST /v1/task/execute",
+            "status_code": 200,
+            "latency_ms": 0,
+            "result_status": "SUCCESS",
+            "task_id": "liveprobe-futuris-48839a42",
+            "receipt_target": "inference",
+            "receipt_source": "inference.v1.task.execute",
+            "model_used": "openai/gpt-oss-20b",
+            "provider_used": "groq",
+            "summary": "Execution completed via groq/openai/gpt-oss-20b",
+            "content_receipt": "OK",
+            "error": null
+          },
+          "pass": false,
+          "notes": []
+        }
+      ],
+      "passed": 0,
+      "failed": 1,
+      "ok": false,
+      "caveat": "Leg B (/v1/task/execute) reasons in-gateway; its receipt always names target 'inference'. Leg A (mesh ping) is the per-agent reach proof. See the script docstring."
+    },
+    "intelx": {
+      "tool": "live_probe.py",
+      "schema_version": 1,
+      "task": "TASK-REL-104",
+      "mode": "gateway",
+      "gateway": "http://127.0.0.1:8001",
+      "started_at": "2026-12-03T11:42:58.447097+00:00",
+      "finished_at": "2026-12-03T11:43:01.034696+00:00",
+      "gateway_health": {
+        "via": "GET /v1/health",
+        "status_code": 200,
+        "latency_ms": 32.04,
+        "reachable": true,
+        "detail": "inference"
+      },
+      "agents": [
+        {
+          "agent": "intelx",
+          "command": "python scripts/live_probe.py intelx",
+          "started_at": "2026-12-03T11:42:58.447097+00:00",
+          "health": {
+            "via": "POST /v1/mesh/ping/intelx",
+            "status_code": 200,
+            "latency_ms": 2546.52,
+            "reachable": false,
+            "target_url": "https://friday-universe.duckdns.org/intelx/health",
+            "peer_status_code": null
+          },
+          "execute": {
+            "via": "POST /v1/task/execute",
+            "status_code": 200,
+            "latency_ms": 0,
+            "result_status": "SUCCESS",
+            "task_id": "liveprobe-intelx-fe522a15",
+            "receipt_target": "inference",
+            "receipt_source": "inference.v1.task.execute",
+            "model_used": "openai/gpt-oss-20b",
+            "provider_used": "groq",
+            "summary": "Execution completed via groq/openai/gpt-oss-20b",
+            "content_receipt": "OK",
+            "error": null
+          },
+          "pass": false,
+          "notes": []
+        }
+      ],
+      "passed": 0,
+      "failed": 1,
+      "ok": false,
+      "caveat": "Leg B (/v1/task/execute) reasons in-gateway; its receipt always names target 'inference'. Leg A (mesh ping) is the per-agent reach proof. See the script docstring."
+    },
+    "forge": {
+      "tool": "live_probe.py",
+      "schema_version": 1,
+      "task": "TASK-REL-104",
+      "mode": "gateway",
+      "gateway": "http://127.0.0.1:8001",
+      "started_at": "2026-12-03T11:43:01.171840+00:00",
+      "finished_at": "2026-12-03T11:43:02.097352+00:00",
+      "gateway_health": {
+        "via": "GET /v1/health",
+        "status_code": 200,
+        "latency_ms": 45.22,
+        "reachable": true,
+        "detail": "inference"
+      },
+      "agents": [
+        {
+          "agent": "forge",
+          "command": "python scripts/live_probe.py forge",
+          "started_at": "2026-12-03T11:43:01.171840+00:00",
+          "health": {
+            "via": "POST /v1/mesh/ping/forge",
+            "status_code": 200,
+            "latency_ms": 865.68,
+            "reachable": true,
+            "target_url": "https://friday-universe.duckdns.org/forge/health",
+            "peer_status_code": 200
+          },
+          "execute": {
+            "via": "POST /v1/task/execute",
+            "status_code": 200,
+            "latency_ms": 0,
+            "result_status": "SUCCESS",
+            "task_id": "liveprobe-forge-3d93bdeb",
+            "receipt_target": "inference",
+            "receipt_source": "inference.v1.task.execute",
+            "model_used": "openai/gpt-oss-20b",
+            "provider_used": "groq",
+            "summary": "Execution completed via groq/openai/gpt-oss-20b",
+            "content_receipt": "OK",
+            "error": null
+          },
+          "pass": true,
+          "notes": []
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "ok": true,
+      "caveat": "Leg B (/v1/task/execute) reasons in-gateway; its receipt always names target 'inference'. Leg A (mesh ping) is the per-agent reach proof. See the script docstring."
+    },
+    "sentinel": {
+      "tool": "live_probe.py",
+      "schema_version": 1,
+      "task": "TASK-REL-104",
+      "mode": "gateway",
+      "gateway": "http://127.0.0.1:8001",
+      "started_at": "2026-12-03T11:43:02.347583+00:00",
+      "finished_at": "2026-12-03T11:43:02.894202+00:00",
+      "gateway_health": {
+        "via": "GET /v1/health",
+        "status_code": 200,
+        "latency_ms": 81.93,
+        "reachable": true,
+        "detail": "inference"
+      },
+      "agents": [
+        {
+          "agent": "sentinel",
+          "command": "python scripts/live_probe.py sentinel",
+          "started_at": "2026-12-03T11:43:02.347583+00:00",
+          "health": {
+            "via": "POST /v1/mesh/ping/sentinel",
+            "status_code": 200,
+            "latency_ms": 451.26,
+            "reachable": true,
+            "target_url": "https://friday-universe.duckdns.org/sentinel/health",
+            "peer_status_code": 200
+          },
+          "execute": {
+            "via": "POST /v1/task/execute",
+            "status_code": 200,
+            "latency_ms": 0,
+            "result_status": "SUCCESS",
+            "task_id": "liveprobe-sentinel-fecc8a72",
+            "receipt_target": "inference",
+            "receipt_source": "inference.v1.task.execute",
+            "model_used": "openai/gpt-oss-20b",
+            "provider_used": "groq",
+            "summary": "Execution completed via groq/openai/gpt-oss-20b",
+            "content_receipt": "OK",
+            "error": null
+          },
+          "pass": true,
+          "notes": []
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "ok": true,
+      "caveat": "Leg B (/v1/task/execute) reasons in-gateway; its receipt always names target 'inference'. Leg A (mesh ping) is the per-agent reach proof. See the script docstring."
+    },
+    "cortex": {
+      "tool": "live_probe.py",
+      "schema_version": 1,
+      "task": "TASK-REL-104",
+      "mode": "gateway",
+      "gateway": "http://127.0.0.1:8001",
+      "started_at": "2026-12-03T11:43:03.062218+00:00",
+      "finished_at": "2026-12-03T11:43:03.485688+00:00",
+      "gateway_health": {
+        "via": "GET /v1/health",
+        "status_code": 200,
+        "latency_ms": 57.23,
+        "reachable": true,
+        "detail": "inference"
+      },
+      "agents": [
+        {
+          "agent": "cortex",
+          "command": "python scripts/live_probe.py cortex",
+          "started_at": "2026-12-03T11:43:03.062218+00:00",
+          "health": {
+            "via": "POST /v1/mesh/ping/cortex",
+            "status_code": 200,
+            "latency_ms": 355.87,
+            "reachable": true,
+            "target_url": "https://friday-universe.duckdns.org/cortex/health",
+            "peer_status_code": 200
+          },
+          "execute": {
+            "via": "POST /v1/task/execute",
+            "status_code": 200,
+            "latency_ms": 0,
+            "result_status": "SUCCESS",
+            "task_id": "liveprobe-cortex-c5d161c3",
+            "receipt_target": "inference",
+            "receipt_source": "inference.v1.task.execute",
+            "model_used": "openai/gpt-oss-20b",
+            "provider_used": "groq",
+            "summary": "Execution completed via groq/openai/gpt-oss-20b",
+            "content_receipt": "OK",
+            "error": null
+          },
+          "pass": true,
+          "notes": []
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "ok": true,
+      "caveat": "Leg B (/v1/task/execute) reasons in-gateway; its receipt always names target 'inference'. Leg A (mesh ping) is the per-agent reach proof. See the script docstring."
+    },
+    "vyralx": {
+      "tool": "live_probe.py",
+      "schema_version": 1,
+      "task": "TASK-REL-104",
+      "mode": "gateway",
+      "gateway": "http://127.0.0.1:8001",
+      "started_at": "2026-12-03T11:43:03.577353+00:00",
+      "finished_at": "2026-12-03T11:43:04.433160+00:00",
+      "gateway_health": {
+        "via": "GET /v1/health",
+        "status_code": 200,
+        "latency_ms": 32.87,
+        "reachable": true,
+        "detail": "inference"
+      },
+      "agents": [
+        {
+          "agent": "vyralx",
+          "command": "python scripts/live_probe.py vyralx",
+          "started_at": "2026-12-03T11:43:03.577353+00:00",
+          "health": {
+            "via": "POST /v1/mesh/ping/vyralx",
+            "status_code": 200,
+            "latency_ms": 814.89,
+            "reachable": true,
+            "target_url": "https://friday-universe.duckdns.org/vyralx/health",
+            "peer_status_code": 200
+          },
+          "execute": {
+            "via": "POST /v1/task/execute",
+            "status_code": 200,
+            "latency_ms": 0,
+            "result_status": "SUCCESS",
+            "task_id": "liveprobe-vyralx-892a4816",
+            "receipt_target": "inference",
+            "receipt_source": "inference.v1.task.execute",
+            "model_used": "openai/gpt-oss-20b",
+            "provider_used": "groq",
+            "summary": "Execution completed via groq/openai/gpt-oss-20b",
+            "content_receipt": "OK",
+            "error": null
+          },
+          "pass": true,
+          "notes": []
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "ok": true,
+      "caveat": "Leg B (/v1/task/execute) reasons in-gateway; its receipt always names target 'inference'. Leg A (mesh ping) is the per-agent reach proof. See the script docstring."
+    }
+  },
+  "keyed_fleet_health_only": {
+    "tool": "live_probe.py",
+    "schema_version": 1,
+    "task": "TASK-REL-104",
+    "mode": "gateway",
+    "gateway": "http://127.0.0.1:8001",
+    "started_at": "2026-12-03T11:43:15.009201+00:00",
+    "finished_at": "2026-12-03T11:43:25.836661+00:00",
+    "gateway_health": {
+      "via": "GET /v1/health",
+      "status_code": 200,
+      "latency_ms": 36.22,
+      "reachable": true,
+      "detail": "inference"
+    },
+    "agents": [
+      {
+        "agent": "friday",
+        "command": "python scripts/live_probe.py friday --health-only",
+        "started_at": "2026-12-03T11:43:15.009201+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/friday",
+          "status_code": 200,
+          "latency_ms": 1125.47,
+          "reachable": true,
+          "target_url": "http://127.0.0.1:10000/health",
+          "peer_status_code": 200
+        },
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "inference",
+        "command": "python scripts/live_probe.py inference --health-only",
+        "started_at": "2026-12-03T11:43:15.009201+00:00",
+        "health": {
+          "via": "GET /v1/health",
+          "status_code": 200,
+          "latency_ms": 2.48,
+          "reachable": true,
+          "detail": "inference"
+        },
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "memora",
+        "command": "python scripts/live_probe.py memora --health-only",
+        "started_at": "2026-12-03T11:43:15.009201+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/memora",
+          "status_code": 200,
+          "latency_ms": 250.13,
+          "reachable": true,
+          "target_url": "https://friday-universe.duckdns.org/memora/health",
+          "peer_status_code": 200
+        },
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "stratex",
+        "command": "python scripts/live_probe.py stratex --health-only",
+        "started_at": "2026-12-03T11:43:15.009201+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/stratex",
+          "status_code": 200,
+          "latency_ms": 2001.58,
+          "reachable": false,
+          "target_url": "https://friday-universe.duckdns.org/stratex/health",
+          "peer_status_code": null
+        },
+        "execute": null,
+        "pass": false,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "futuris",
+        "command": "python scripts/live_probe.py futuris --health-only",
+        "started_at": "2026-12-03T11:43:15.009201+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/futuris",
+          "status_code": 200,
+          "latency_ms": 2534.55,
+          "reachable": false,
+          "target_url": "https://friday-universe.duckdns.org/futuris/health",
+          "peer_status_code": null
+        },
+        "execute": null,
+        "pass": false,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "intelx",
+        "command": "python scripts/live_probe.py intelx --health-only",
+        "started_at": "2026-12-03T11:43:15.009201+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/intelx",
+          "status_code": 200,
+          "latency_ms": 2558.39,
+          "reachable": false,
+          "target_url": "https://friday-universe.duckdns.org/intelx/health",
+          "peer_status_code": null
+        },
+        "execute": null,
+        "pass": false,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "forge",
+        "command": "python scripts/live_probe.py forge --health-only",
+        "started_at": "2026-12-03T11:43:15.009201+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/forge",
+          "status_code": 200,
+          "latency_ms": 883.65,
+          "reachable": true,
+          "target_url": "https://friday-universe.duckdns.org/forge/health",
+          "peer_status_code": 200
+        },
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "sentinel",
+        "command": "python scripts/live_probe.py sentinel --health-only",
+        "started_at": "2026-12-03T11:43:15.009201+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/sentinel",
+          "status_code": 200,
+          "latency_ms": 325.09,
+          "reachable": true,
+          "target_url": "https://friday-universe.duckdns.org/sentinel/health",
+          "peer_status_code": 200
+        },
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "cortex",
+        "command": "python scripts/live_probe.py cortex --health-only",
+        "started_at": "2026-12-03T11:43:15.009201+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/cortex",
+          "status_code": 200,
+          "latency_ms": 274.8,
+          "reachable": true,
+          "target_url": "https://friday-universe.duckdns.org/cortex/health",
+          "peer_status_code": 200
+        },
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "vyralx",
+        "command": "python scripts/live_probe.py vyralx --health-only",
+        "started_at": "2026-12-03T11:43:15.009201+00:00",
+        "health": {
+          "via": "POST /v1/mesh/ping/vyralx",
+          "status_code": 200,
+          "latency_ms": 800.16,
+          "reachable": true,
+          "target_url": "https://friday-universe.duckdns.org/vyralx/health",
+          "peer_status_code": 200
+        },
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "execute leg skipped (--health-only)"
+        ]
+      }
+    ],
+    "passed": 7,
+    "failed": 3,
+    "ok": false,
+    "caveat": "Leg B (/v1/task/execute) reasons in-gateway; its receipt always names target 'inference'. Leg A (mesh ping) is the per-agent reach proof. See the script docstring."
+  },
+  "public_fleet_health_only": {
+    "tool": "live_probe.py",
+    "schema_version": 1,
+    "task": "TASK-REL-119",
+    "mode": "public",
+    "gateway": "https://friday-universe.duckdns.org",
+    "started_at": "2026-12-03T11:43:25.924597+00:00",
+    "finished_at": "2026-12-03T11:43:49.119786+00:00",
+    "gateway_health": {
+      "via": "GET /health",
+      "status_code": 200,
+      "latency_ms": 2397.9,
+      "reachable": true,
+      "detail": "healthy"
+    },
+    "agents": [
+      {
+        "agent": "friday",
+        "command": "python scripts/live_probe.py friday --public --health-only",
+        "started_at": "2026-12-03T11:43:25.924597+00:00",
+        "health": {
+          "via": "GET /friday/health",
+          "status_code": 200,
+          "latency_ms": 2596.78,
+          "reachable": true,
+          "body_status": "ok",
+          "detail": null
+        },
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "real-request leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "inference",
+        "command": "python scripts/live_probe.py inference --public --health-only",
+        "started_at": "2026-12-03T11:43:25.924597+00:00",
+        "health": {
+          "via": "GET /inference/health",
+          "status_code": 200,
+          "latency_ms": 1235.69,
+          "reachable": true,
+          "body_status": "healthy",
+          "detail": null
+        },
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "real-request leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "memora",
+        "command": "python scripts/live_probe.py memora --public --health-only",
+        "started_at": "2026-12-03T11:43:25.924597+00:00",
+        "health": {
+          "via": "GET /memora/health",
+          "status_code": 200,
+          "latency_ms": 770.28,
+          "reachable": true,
+          "body_status": "ok",
+          "detail": null
+        },
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "real-request leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "stratex",
+        "command": "python scripts/live_probe.py stratex --public --health-only",
+        "started_at": "2026-12-03T11:43:25.924597+00:00",
+        "health": {
+          "via": "GET /stratex/health",
+          "status_code": 200,
+          "latency_ms": 6905.25,
+          "reachable": true,
+          "body_status": "ok",
+          "detail": null
+        },
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "real-request leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "futuris",
+        "command": "python scripts/live_probe.py futuris --public --health-only",
+        "started_at": "2026-12-03T11:43:25.924597+00:00",
+        "health": {
+          "via": "GET /futuris/health",
+          "status_code": 503,
+          "latency_ms": 2692.83,
+          "reachable": false,
+          "body_status": null,
+          "detail": "{\"status\":\"degraded\",\"service\":\"futuris\",\"agent\":\"futuris\",\"evidence_class\":\"capability_report\",\"observed_at\":\"2026-12-0"
+        },
+        "execute": null,
+        "pass": false,
+        "notes": [
+          "real-request leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "intelx",
+        "command": "python scripts/live_probe.py intelx --public --health-only",
+        "started_at": "2026-12-03T11:43:25.924597+00:00",
+        "health": {
+          "via": "GET /intelx/health",
+          "status_code": 503,
+          "latency_ms": 2797.36,
+          "reachable": false,
+          "body_status": null,
+          "detail": "{\"status\":\"degraded\",\"evidence_class\":\"capability_report\",\"observed_at\":\"2026-12-03T11:43:45.035651+00:00\",\"service\":\"in"
+        },
+        "execute": null,
+        "pass": false,
+        "notes": [
+          "real-request leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "forge",
+        "command": "python scripts/live_probe.py forge --public --health-only",
+        "started_at": "2026-12-03T11:43:25.924597+00:00",
+        "health": {
+          "via": "GET /forge/health",
+          "status_code": 200,
+          "latency_ms": 812.36,
+          "reachable": true,
+          "body_status": "ok",
+          "detail": null
+        },
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "real-request leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "sentinel",
+        "command": "python scripts/live_probe.py sentinel --public --health-only",
+        "started_at": "2026-12-03T11:43:25.924597+00:00",
+        "health": {
+          "via": "GET /sentinel/health",
+          "status_code": 200,
+          "latency_ms": 896.85,
+          "reachable": true,
+          "body_status": "ok",
+          "detail": null
+        },
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "real-request leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "cortex",
+        "command": "python scripts/live_probe.py cortex --public --health-only",
+        "started_at": "2026-12-03T11:43:25.924597+00:00",
+        "health": {
+          "via": "GET /cortex/health",
+          "status_code": 200,
+          "latency_ms": 805.44,
+          "reachable": true,
+          "body_status": "healthy",
+          "detail": null
+        },
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "real-request leg skipped (--health-only)"
+        ]
+      },
+      {
+        "agent": "vyralx",
+        "command": "python scripts/live_probe.py vyralx --public --health-only",
+        "started_at": "2026-12-03T11:43:25.924597+00:00",
+        "health": {
+          "via": "GET /vyralx/health",
+          "status_code": 200,
+          "latency_ms": 1282.49,
+          "reachable": true,
+          "body_status": "ok",
+          "detail": null
+        },
+        "execute": null,
+        "pass": true,
+        "notes": [
+          "real-request leg skipped (--health-only)"
+        ]
+      }
+    ],
+    "passed": 8,
+    "failed": 2,
+    "ok": false,
+    "caveat": "Public mode: both legs hit each agent's own app through the public ingress, no key, no LLM call, no mutation. A 503 /degraded health fails that agent; a 200 whose body self-reports unhealthy stays visible in body_status."
+  }
+}
