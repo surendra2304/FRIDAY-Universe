@@ -1,0 +1,640 @@
+{
+  "marker": "P22540-20261203-2136-jnjdas",
+  "absent_marker": "P22540-ABSENT-jnjdaszz",
+  "memory_id": "2e6de4aa-f928-451d-89fa-56af754e7565",
+  "idempotency_key": "p22-540-P22540-20261203-2136-jnjdas",
+  "adoption_table": [
+    {
+      "agent": "cortex",
+      "context_status": 200,
+      "context_ms": 665.7,
+      "bundle_id": "ec0f401d-6a7e-48c6-8e3c-dedb522e507b",
+      "memories_count": 1,
+      "found_in_context": true,
+      "rank": 1,
+      "get_status": 200,
+      "get_scope": "UNIVERSAL",
+      "get_ms": 66.6
+    },
+    {
+      "agent": "forge",
+      "context_status": 200,
+      "context_ms": 232.1,
+      "bundle_id": "c6c4a50f-3e2c-40bf-ad49-0978d22c240e",
+      "memories_count": 1,
+      "found_in_context": true,
+      "rank": 1,
+      "get_status": 200,
+      "get_scope": "UNIVERSAL",
+      "get_ms": 71.4
+    },
+    {
+      "agent": "friday",
+      "context_status": 200,
+      "context_ms": 642.5,
+      "bundle_id": "0524ce88-596e-47f6-becb-1aac32593266",
+      "memories_count": 17,
+      "found_in_context": true,
+      "rank": 16,
+      "get_status": 200,
+      "get_scope": "UNIVERSAL",
+      "get_ms": 55.9
+    },
+    {
+      "agent": "futuris",
+      "context_status": 200,
+      "context_ms": 236.1,
+      "bundle_id": "340e49ef-e8a6-4e95-99df-156866fd6871",
+      "memories_count": 1,
+      "found_in_context": true,
+      "rank": 1,
+      "get_status": 200,
+      "get_scope": "UNIVERSAL",
+      "get_ms": 71.0
+    },
+    {
+      "agent": "inference",
+      "context_status": 200,
+      "context_ms": 399.9,
+      "bundle_id": "070aeaca-d292-46e5-8db7-0159b434d100",
+      "memories_count": 2,
+      "found_in_context": true,
+      "rank": 2,
+      "get_status": 200,
+      "get_scope": "UNIVERSAL",
+      "get_ms": 76.6
+    },
+    {
+      "agent": "intelx",
+      "context_status": 200,
+      "context_ms": 319.4,
+      "bundle_id": "95c43123-bc32-4371-afc5-46d0725b4486",
+      "memories_count": 1,
+      "found_in_context": true,
+      "rank": 1,
+      "get_status": 200,
+      "get_scope": "UNIVERSAL",
+      "get_ms": 72.7
+    },
+    {
+      "agent": "memora",
+      "context_status": 200,
+      "context_ms": 100.3,
+      "bundle_id": "8e22c9d0-be07-49ec-bf71-f7b44ceb41e7",
+      "memories_count": 1,
+      "found_in_context": true,
+      "rank": 1,
+      "get_status": 200,
+      "get_scope": "UNIVERSAL",
+      "get_ms": 13.4
+    },
+    {
+      "agent": "sentinel",
+      "context_status": 200,
+      "context_ms": 178.2,
+      "bundle_id": "056dd551-5955-41b2-b1c4-19537bcf5d90",
+      "memories_count": 1,
+      "found_in_context": true,
+      "rank": 1,
+      "get_status": 200,
+      "get_scope": "UNIVERSAL",
+      "get_ms": 32.8
+    },
+    {
+      "agent": "stratex",
+      "context_status": 200,
+      "context_ms": 532.8,
+      "bundle_id": "592d8bbe-8418-4f05-b14b-cf05f14f17c5",
+      "memories_count": 1,
+      "found_in_context": true,
+      "rank": 1,
+      "get_status": 200,
+      "get_scope": "UNIVERSAL",
+      "get_ms": 315.2
+    },
+    {
+      "agent": "vyralx",
+      "context_status": 200,
+      "context_ms": 306.1,
+      "bundle_id": "4574c154-1217-4870-af36-1d289a0e3727",
+      "memories_count": 1,
+      "found_in_context": true,
+      "rank": 1,
+      "get_status": 200,
+      "get_scope": "UNIVERSAL",
+      "get_ms": 66.5
+    }
+  ],
+  "checks": [
+    {
+      "label": "health 200 (got 200)",
+      "pass": true
+    },
+    {
+      "label": "write PRIVATE 2xx (got 201)",
+      "pass": true
+    },
+    {
+      "label": "promote -> SHARED (got 200 {\"status\": \"promoted\", \"memory_id\": \"2e6de4aa-f928-451d-89fa-56af754e7565\", \"owner_agent\": \"sentinel\", \"scope\": \"SHARED\", \"to_scope\": \"SHARED\", \"path\": \"owner_judgement\", \"from_scope\": \"PRIVATE\"})",
+      "pass": true
+    },
+    {
+      "label": "promote -> UNIVERSAL (got 200 {\"status\": \"promoted\", \"memory_id\": \"2e6de4aa-f928-451d-89fa-56af754e7565\", \"owner_agent\": \"sentinel\", \"scope\": \"UNIVERSAL\", \"to_scope\": \"UNIVERSAL\", \"path\": \"owner_judgement\", \"from_scope\": \"SHARED\"})",
+      "pass": true
+    },
+    {
+      "label": "sanity futuris GET 200 UNIVERSAL (got 200)",
+      "pass": true
+    },
+    {
+      "label": "recall cortex: /v1/context returns beacon (status 200, found=True)",
+      "pass": true
+    },
+    {
+      "label": "recall cortex: direct GET 200 UNIVERSAL (got 200)",
+      "pass": true
+    },
+    {
+      "label": "recall forge: /v1/context returns beacon (status 200, found=True)",
+      "pass": true
+    },
+    {
+      "label": "recall forge: direct GET 200 UNIVERSAL (got 200)",
+      "pass": true
+    },
+    {
+      "label": "recall friday: /v1/context returns beacon (status 200, found=True)",
+      "pass": true
+    },
+    {
+      "label": "recall friday: direct GET 200 UNIVERSAL (got 200)",
+      "pass": true
+    },
+    {
+      "label": "recall futuris: /v1/context returns beacon (status 200, found=True)",
+      "pass": true
+    },
+    {
+      "label": "recall futuris: direct GET 200 UNIVERSAL (got 200)",
+      "pass": true
+    },
+    {
+      "label": "recall inference: /v1/context returns beacon (status 200, found=True)",
+      "pass": true
+    },
+    {
+      "label": "recall inference: direct GET 200 UNIVERSAL (got 200)",
+      "pass": true
+    },
+    {
+      "label": "recall intelx: /v1/context returns beacon (status 200, found=True)",
+      "pass": true
+    },
+    {
+      "label": "recall intelx: direct GET 200 UNIVERSAL (got 200)",
+      "pass": true
+    },
+    {
+      "label": "recall memora: /v1/context returns beacon (status 200, found=True)",
+      "pass": true
+    },
+    {
+      "label": "recall memora: direct GET 200 UNIVERSAL (got 200)",
+      "pass": true
+    },
+    {
+      "label": "recall sentinel: /v1/context returns beacon (status 200, found=True)",
+      "pass": true
+    },
+    {
+      "label": "recall sentinel: direct GET 200 UNIVERSAL (got 200)",
+      "pass": true
+    },
+    {
+      "label": "recall stratex: /v1/context returns beacon (status 200, found=True)",
+      "pass": true
+    },
+    {
+      "label": "recall stratex: direct GET 200 UNIVERSAL (got 200)",
+      "pass": true
+    },
+    {
+      "label": "recall vyralx: /v1/context returns beacon (status 200, found=True)",
+      "pass": true
+    },
+    {
+      "label": "recall vyralx: direct GET 200 UNIVERSAL (got 200)",
+      "pass": true
+    },
+    {
+      "label": "control absent query does not return beacon (status 200, bad=True)",
+      "pass": false
+    },
+    {
+      "label": "owner hard-delete of UNIVERSAL refused 403 by design (got 403)",
+      "pass": true
+    },
+    {
+      "label": "service-identity hard delete 200 hard_deleted (got 200 {\"status\": \"hard_deleted\", \"memory_id\": \"2e6de4aa-f928-451d-89fa-56af754e7565\", \"deletion_converged\": true, \"tombstone_status\": \"CONVERGED\"})",
+      "pass": true
+    },
+    {
+      "label": "GET-after-delete owner 404 (got 404)",
+      "pass": true
+    },
+    {
+      "label": "GET-after-delete friday 404 (got 404)",
+      "pass": true
+    },
+    {
+      "label": "MEMORY_HARD_DELETED audit row present (got 200, 0)",
+      "pass": false
+    }
+  ],
+  "steps": {
+    "health": {
+      "agent": "memora",
+      "method": "GET",
+      "path": "/health",
+      "status": 200,
+      "elapsed_ms": 90.2,
+      "ts": "2026-12-03T21:36:21.807900+00:00",
+      "response_summary": {
+        "status": "ok"
+      }
+    },
+    "write_private": {
+      "agent": "sentinel",
+      "method": "POST",
+      "path": "/v1/memories",
+      "status": 201,
+      "elapsed_ms": 1500.8,
+      "ts": "2026-12-03T21:36:23.308999+00:00",
+      "response_summary": {
+        "id": "2e6de4aa-f928-451d-89fa-56af754e7565"
+      }
+    },
+    "read_before_promote": {
+      "agent": "sentinel",
+      "method": "GET",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565",
+      "status": 200,
+      "elapsed_ms": 52.5,
+      "ts": "2026-12-03T21:36:23.361700+00:00",
+      "response_summary": {
+        "id": "2e6de4aa-f928-451d-89fa-56af754e7565",
+        "scope": "PRIVATE"
+      }
+    },
+    "promote_shared": {
+      "agent": "sentinel",
+      "method": "POST",
+      "path": "/v1/promotion/promote",
+      "status": 200,
+      "elapsed_ms": 51.2,
+      "ts": "2026-12-03T21:36:23.413146+00:00",
+      "response_summary": {
+        "status": "promoted",
+        "scope": "SHARED"
+      }
+    },
+    "promote_universal": {
+      "agent": "sentinel",
+      "method": "POST",
+      "path": "/v1/promotion/promote",
+      "status": 200,
+      "elapsed_ms": 17.1,
+      "ts": "2026-12-03T21:36:23.430450+00:00",
+      "response_summary": {
+        "status": "promoted",
+        "scope": "UNIVERSAL"
+      }
+    },
+    "sanity_get_futuris": {
+      "agent": "futuris",
+      "method": "GET",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565",
+      "status": 200,
+      "elapsed_ms": 96.4,
+      "ts": "2026-12-03T21:36:23.527070+00:00",
+      "response_summary": {
+        "id": "2e6de4aa-f928-451d-89fa-56af754e7565",
+        "scope": "UNIVERSAL"
+      }
+    },
+    "ctx_cortex": {
+      "agent": "cortex",
+      "method": "POST",
+      "path": "/v1/context",
+      "status": 200,
+      "elapsed_ms": 665.7,
+      "ts": "2026-12-03T21:36:24.193363+00:00",
+      "response_summary": {
+        "bundle_id": "ec0f401d-6a7e-48c6-8e3c-dedb522e507b",
+        "total_tokens_estimated": 55,
+        "memories_count": 1
+      }
+    },
+    "get_cortex": {
+      "agent": "cortex",
+      "method": "GET",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565",
+      "status": 200,
+      "elapsed_ms": 66.6,
+      "ts": "2026-12-03T21:36:24.260213+00:00",
+      "response_summary": {
+        "id": "2e6de4aa-f928-451d-89fa-56af754e7565",
+        "scope": "UNIVERSAL"
+      }
+    },
+    "ctx_forge": {
+      "agent": "forge",
+      "method": "POST",
+      "path": "/v1/context",
+      "status": 200,
+      "elapsed_ms": 232.1,
+      "ts": "2026-12-03T21:36:24.492554+00:00",
+      "response_summary": {
+        "bundle_id": "c6c4a50f-3e2c-40bf-ad49-0978d22c240e",
+        "total_tokens_estimated": 55,
+        "memories_count": 1
+      }
+    },
+    "get_forge": {
+      "agent": "forge",
+      "method": "GET",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565",
+      "status": 200,
+      "elapsed_ms": 71.4,
+      "ts": "2026-12-03T21:36:24.564240+00:00",
+      "response_summary": {
+        "id": "2e6de4aa-f928-451d-89fa-56af754e7565",
+        "scope": "UNIVERSAL"
+      }
+    },
+    "ctx_friday": {
+      "agent": "friday",
+      "method": "POST",
+      "path": "/v1/context",
+      "status": 200,
+      "elapsed_ms": 642.5,
+      "ts": "2026-12-03T21:36:25.207348+00:00",
+      "response_summary": {
+        "bundle_id": "0524ce88-596e-47f6-becb-1aac32593266",
+        "total_tokens_estimated": 1246,
+        "memories_count": 17
+      }
+    },
+    "get_friday": {
+      "agent": "friday",
+      "method": "GET",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565",
+      "status": 200,
+      "elapsed_ms": 55.9,
+      "ts": "2026-12-03T21:36:25.263500+00:00",
+      "response_summary": {
+        "id": "2e6de4aa-f928-451d-89fa-56af754e7565",
+        "scope": "UNIVERSAL"
+      }
+    },
+    "ctx_futuris": {
+      "agent": "futuris",
+      "method": "POST",
+      "path": "/v1/context",
+      "status": 200,
+      "elapsed_ms": 236.1,
+      "ts": "2026-12-03T21:36:25.499872+00:00",
+      "response_summary": {
+        "bundle_id": "340e49ef-e8a6-4e95-99df-156866fd6871",
+        "total_tokens_estimated": 55,
+        "memories_count": 1
+      }
+    },
+    "get_futuris": {
+      "agent": "futuris",
+      "method": "GET",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565",
+      "status": 200,
+      "elapsed_ms": 71.0,
+      "ts": "2026-12-03T21:36:25.571096+00:00",
+      "response_summary": {
+        "id": "2e6de4aa-f928-451d-89fa-56af754e7565",
+        "scope": "UNIVERSAL"
+      }
+    },
+    "ctx_inference": {
+      "agent": "inference",
+      "method": "POST",
+      "path": "/v1/context",
+      "status": 200,
+      "elapsed_ms": 399.9,
+      "ts": "2026-12-03T21:36:25.971225+00:00",
+      "response_summary": {
+        "bundle_id": "070aeaca-d292-46e5-8db7-0159b434d100",
+        "total_tokens_estimated": 80,
+        "memories_count": 2
+      }
+    },
+    "get_inference": {
+      "agent": "inference",
+      "method": "GET",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565",
+      "status": 200,
+      "elapsed_ms": 76.6,
+      "ts": "2026-12-03T21:36:26.048058+00:00",
+      "response_summary": {
+        "id": "2e6de4aa-f928-451d-89fa-56af754e7565",
+        "scope": "UNIVERSAL"
+      }
+    },
+    "ctx_intelx": {
+      "agent": "intelx",
+      "method": "POST",
+      "path": "/v1/context",
+      "status": 200,
+      "elapsed_ms": 319.4,
+      "ts": "2026-12-03T21:36:26.367668+00:00",
+      "response_summary": {
+        "bundle_id": "95c43123-bc32-4371-afc5-46d0725b4486",
+        "total_tokens_estimated": 55,
+        "memories_count": 1
+      }
+    },
+    "get_intelx": {
+      "agent": "intelx",
+      "method": "GET",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565",
+      "status": 200,
+      "elapsed_ms": 72.7,
+      "ts": "2026-12-03T21:36:26.440608+00:00",
+      "response_summary": {
+        "id": "2e6de4aa-f928-451d-89fa-56af754e7565",
+        "scope": "UNIVERSAL"
+      }
+    },
+    "ctx_memora": {
+      "agent": "memora",
+      "method": "POST",
+      "path": "/v1/context",
+      "status": 200,
+      "elapsed_ms": 100.3,
+      "ts": "2026-12-03T21:36:26.541196+00:00",
+      "response_summary": {
+        "bundle_id": "8e22c9d0-be07-49ec-bf71-f7b44ceb41e7",
+        "total_tokens_estimated": 55,
+        "memories_count": 1
+      }
+    },
+    "get_memora": {
+      "agent": "memora",
+      "method": "GET",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565",
+      "status": 200,
+      "elapsed_ms": 13.4,
+      "ts": "2026-12-03T21:36:26.554877+00:00",
+      "response_summary": {
+        "id": "2e6de4aa-f928-451d-89fa-56af754e7565",
+        "scope": "UNIVERSAL"
+      }
+    },
+    "ctx_sentinel": {
+      "agent": "sentinel",
+      "method": "POST",
+      "path": "/v1/context",
+      "status": 200,
+      "elapsed_ms": 178.2,
+      "ts": "2026-12-03T21:36:26.733325+00:00",
+      "response_summary": {
+        "bundle_id": "056dd551-5955-41b2-b1c4-19537bcf5d90",
+        "total_tokens_estimated": 55,
+        "memories_count": 1
+      }
+    },
+    "get_sentinel": {
+      "agent": "sentinel",
+      "method": "GET",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565",
+      "status": 200,
+      "elapsed_ms": 32.8,
+      "ts": "2026-12-03T21:36:26.766368+00:00",
+      "response_summary": {
+        "id": "2e6de4aa-f928-451d-89fa-56af754e7565",
+        "scope": "UNIVERSAL"
+      }
+    },
+    "ctx_stratex": {
+      "agent": "stratex",
+      "method": "POST",
+      "path": "/v1/context",
+      "status": 200,
+      "elapsed_ms": 532.8,
+      "ts": "2026-12-03T21:36:27.299350+00:00",
+      "response_summary": {
+        "bundle_id": "592d8bbe-8418-4f05-b14b-cf05f14f17c5",
+        "total_tokens_estimated": 55,
+        "memories_count": 1
+      }
+    },
+    "get_stratex": {
+      "agent": "stratex",
+      "method": "GET",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565",
+      "status": 200,
+      "elapsed_ms": 315.2,
+      "ts": "2026-12-03T21:36:27.614773+00:00",
+      "response_summary": {
+        "id": "2e6de4aa-f928-451d-89fa-56af754e7565",
+        "scope": "UNIVERSAL"
+      }
+    },
+    "ctx_vyralx": {
+      "agent": "vyralx",
+      "method": "POST",
+      "path": "/v1/context",
+      "status": 200,
+      "elapsed_ms": 306.1,
+      "ts": "2026-12-03T21:36:27.921166+00:00",
+      "response_summary": {
+        "bundle_id": "4574c154-1217-4870-af36-1d289a0e3727",
+        "total_tokens_estimated": 55,
+        "memories_count": 1
+      }
+    },
+    "get_vyralx": {
+      "agent": "vyralx",
+      "method": "GET",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565",
+      "status": 200,
+      "elapsed_ms": 66.5,
+      "ts": "2026-12-03T21:36:27.987914+00:00",
+      "response_summary": {
+        "id": "2e6de4aa-f928-451d-89fa-56af754e7565",
+        "scope": "UNIVERSAL"
+      }
+    },
+    "ctx_absent_friday": {
+      "agent": "friday",
+      "method": "POST",
+      "path": "/v1/context",
+      "status": 200,
+      "elapsed_ms": 9220.0,
+      "ts": "2026-12-03T21:36:37.209210+00:00",
+      "response_summary": {
+        "bundle_id": "24242e6e-1536-4d6f-b803-c60446a74404",
+        "total_tokens_estimated": 2845,
+        "memories_count": 46
+      }
+    },
+    "delete_owner_attempt": {
+      "agent": "sentinel",
+      "method": "DELETE",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565?hard=true",
+      "status": 403,
+      "elapsed_ms": 9.7,
+      "ts": "2026-12-03T21:36:37.221868+00:00",
+      "response_summary": {}
+    },
+    "delete_hard_service": {
+      "agent": "memora",
+      "method": "DELETE",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565?hard=true",
+      "status": 200,
+      "elapsed_ms": 195.4,
+      "ts": "2026-12-03T21:36:37.417617+00:00",
+      "response_summary": {
+        "status": "hard_deleted",
+        "deletion_converged": true,
+        "tombstone_status": "CONVERGED"
+      }
+    },
+    "get_after_delete_owner": {
+      "agent": "sentinel",
+      "method": "GET",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565",
+      "status": 404,
+      "elapsed_ms": 8.4,
+      "ts": "2026-12-03T21:36:37.426201+00:00",
+      "response_summary": {}
+    },
+    "get_after_delete_friday": {
+      "agent": "friday",
+      "method": "GET",
+      "path": "/v1/memories/2e6de4aa-f928-451d-89fa-56af754e7565",
+      "status": 404,
+      "elapsed_ms": 8.9,
+      "ts": "2026-12-03T21:36:37.435206+00:00",
+      "response_summary": {}
+    },
+    "audit_hard_delete": {
+      "agent": "memora",
+      "method": "GET",
+      "path": "/audit?memory_id=2e6de4aa-f928-451d-89fa-56af754e7565&limit=100",
+      "status": 200,
+      "elapsed_ms": 61.6,
+      "ts": "2026-12-03T21:36:37.496958+00:00",
+      "response_summary": []
+    }
+  },
+  "cycle_sha256": "4856862b6d515a03a2d1ee262a59909f0d798b82ae9e9f517eff573fe5d65365",
+  "cycle_bytes": 258474
+}
