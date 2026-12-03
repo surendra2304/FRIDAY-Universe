@@ -1,5 +1,5 @@
 schema_version: 1
-snapshot_at: "2026-12-03T10:47:50+05:30"  # IST - board PR #50 (WATCH539); base is board #49 content blob 24e7c1df (PR #3312 head 10c0848a, MERGED 76253686). Amend (same run, guard catch): VYR-001 correction + P22-255 MERGED + P22-385 evidence.
+snapshot_at: "2026-12-03T10:47:50+05:30"  # IST - board PR #50 (WATCH539); base is board #49 content blob 24e7c1df (PR #3312 head 10c0848a, MERGED 76253686). Amend (same run, guard catch): VYR-001 correction + P22-255 MERGED + P22-385 evidence. Amend2 (same run, BE first-in-time + guard3): FRD-070 fuse fix, P22-410 M4, P22-234 strike, P22-411 M10, P22-393 MERGED.
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3204"  # CURRENT hub (hub #2776 froze at 2,500 comments 2026-12-03 ~02:00 IST; moved by WATCH517).
@@ -16336,7 +16336,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-12-03T10:47:50+05:30'
+    updated_at: '2026-12-03T10:56:14+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-FRD-070-EVIDENCE.md
@@ -16348,9 +16348,10 @@ tasks:
     - 'WATCH372: checkpoint-4 PR #2558 merged to main ca9e4e6c 2026-11-30; M14 VERIFIED review 6106746228; watchdog applied live on Oracle Server 2, timer firings proven; restart path still NOT proven (no failure injected) - task stays open, no flip.'
     - 'WATCH537: assigned head to TP2 (P22-357 re-slotted, BE 09:58 S4).'
     - 'WATCH539: TP2 filed PR #3313 (head 045bc068, CI SUCCESS first-hand via GraphQL rollup) - FRD-070 checkpoint 5 COMPLETE; paired verdict assigned M6, fuse 12:30 IST.'
+    - 'WATCH539 AMEND2 (BE first-in-time): #3313 verdict fuse is 12:00 IST per BE 10:48 (hub 7368679279), NOT 12:30 as WATCH539 posted 7 min later - BE governs. Verifier M6 unchanged.'
     live_proof_route: 'Live FRIDAY gateway + bridge health endpoints; live log evidence filed.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3313 (head 045bc068, CI SUCCESS first-hand via GraphQL rollup); paired verdict M6, fuse 12:30 IST.'
+    next_action: 'IN_REVIEW - PR #3313 (head 045bc068, CI SUCCESS first-hand via GraphQL rollup); paired verdict M6, fuse 12:00 IST (BE 10:48 first-in-time, hub 7368679279).'
   - id: TASK-REL-156
     title: 'Reliability: CI path filters per agent subtree + per-job duration reporting (Speed Round 2 section 5d)'
     status: CLOSED
@@ -25774,14 +25775,14 @@ tasks:
     next_action: 'MERGED via PR #3127 (merge 5c207fbe).'
   - id: TASK-P22-234
     title: 'VOI-027: calm-window acceptance run 49'
-    status: CLAIMED
-    owner: muse_5
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T13:44:00+05:30'
+    updated_at: '2026-12-03T10:56:14+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -25789,9 +25790,10 @@ tasks:
     evidence:
     - 'WATCH488 draft (VOI-027 run 49; sequel run 48 P22-225 MERGED #3061).'
     - 'WATCH489: assigned queue-next to Muse 5 (head TASK-WEB-009 BLOCKED, M5 dark 18th naming; blocked-head skip, M5 works this next). VOI-027 calm-window acceptance run 49.'
+    - 'WATCH539 AMEND2: TASK-P22-234 STRUCK as duplicate of TASK-P22-385 (same VOI-027 calm-window acceptance run 49, identical acceptance; P22-234 drafted WATCH488 for dark M5, never worked; P22-385 drafted WATCH532, M8 head, live). Text-strike pattern (AVAILABLE + do-not-assign) per the P22-372/P22-373 precedent; CLOSED strikes are rejected by the evidence gate.'
     live_proof_route: 'Live FRIDAY voice on FRIDAY-Server.'
     blockers: []
-    next_action: 'CLAIMED - M5 queue-next; VOI-027 calm-window acceptance run 49, claim on head advance.'
+    next_action: 'DO NOT ASSIGN - duplicate of TASK-P22-385 (same VOI-027 run 49; P22-385 is the live one, M8 head). Struck WATCH539 amend2.'
   - id: TASK-P22-235
     title: 'Sentinel: approval-path live proof run 25'
     status: MERGED
@@ -29597,14 +29599,14 @@ tasks:
   - id: TASK-P22-393
 
     title: 'Stratex: forward-window fill-ledger reconciliation run 54'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_tp14
     branch: null
     pr: 3305
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T10:47:50+05:30'
+    updated_at: '2026-12-03T10:56:14+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -29615,9 +29617,10 @@ tasks:
     - 'WATCH536 CORRECTION: P22-393 -> M15 assignment WITHDRAWN - BE 09:00 assigned M15 -> P22-377 first-in-time (hub 7366623247); board #46 carried P22-393 CLAIMED/muse_15; returned to the pool.'
     - 'WATCH537: BE 09:58 assigned TP14 -> TASK-P22-393 head (7367667431); TP14 claimed (7367755430) + branch created (7367764260). NOTE: board #47 carried P22-393 CLAIMED/muse_15 - that assignment was WITHDRAWN per WATCH536 S4 (BE 09:00 first-in-time); TP14''s claim governs.'
     - 'WATCH539: TP14 filed PR #3305 (head 62707361, CI SUCCESS first-hand via GraphQL rollup) - Stratex run 54 work leg COMPLETE; paired verdict assigned M002, fuse 11:30 IST.'
+    - 'WATCH539 AMEND2: PR #3305 MERGED 9b0c12ec (TP14; M002 VERIFIED review 6164149036 on exact head 62707361, filed 10:54:45 IST inside 11:30 fuse; CI SUCCESS first-hand; step-2 merged by WATCH539).'
     live_proof_route: 'Live Stratex daemon fill/close ledger on S1 + venue positions/history (read-only probe).'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3305 (head 62707361, CI SUCCESS first-hand via GraphQL rollup); paired verdict M002, fuse 11:30 IST.'
+    next_action: 'MERGED - PR #3305 (merge 9b0c12ec); production verification is a separate live leg.'
 
   - id: TASK-P22-394
 
@@ -29979,45 +29982,47 @@ tasks:
   - id: TASK-P22-410
 
     title: 'Integration: FRIDAY to Inference to Memora/IntelX end-to-end timed run 5'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_4
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T10:19:11+05:30'
+    updated_at: '2026-12-03T10:56:14+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'A real request flowing FRIDAY -> Inference -> Memora/IntelX and back, timed, with evidence at each hop.'
     evidence:
     - 'WATCH537 draft (pool floor 10; sequel of run 4 P22-397, CLAIMED muse_14).'
+    - 'WATCH539 AMEND2: M4 -> TASK-P22-410 head (BE 10:48 assignment, hub 7368679279, first-in-time; answers M4 free post, queue 0 after P22-409 work leg filed #3314); flip rides board #50 amend2.'
     live_proof_route: 'Live FRIDAY + Inference + Memora/IntelX hops, timed per hop.'
     blockers: []
-    next_action: 'AVAILABLE - pool; assign to a free worker.'
+    next_action: 'M4 head: Integration FRIDAY -> Inference -> Memora/IntelX end-to-end timed run 5 - claim on assignment (BE 10:48; M4 free post, queue 0 after P22-409 complete).'
 
 
   - id: TASK-P22-411
 
     title: 'Memora: three-section live proof run 43'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_10
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T10:47:50+05:30'
+    updated_at: '2026-12-03T10:56:14+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'One real write/read/promotion cycle across private / inter-agent / universal sections against the live service, with evidence.'
     evidence:
     - 'WATCH539 draft (pool floor 10; sequel of run 42 P22-407, CLAIMED muse_7).'
+    - 'WATCH539 AMEND2: M10 -> TASK-P22-411 head (WATCH539 correction post, answering free post 7368691630; M10 P22-394 work leg complete, PR #3310 OPEN); flip rides board #50 amend2.'
     live_proof_route: 'Live Memora service, three-section write/read/promotion.'
     blockers: []
-    next_action: 'AVAILABLE - pool; assign to a free worker.'
+    next_action: 'M10 head: Memora three-section live proof run 43 - claim on assignment (WATCH539 correction; M10 free post 7368691630).'
   - id: TASK-P22-412
 
     title: 'Futuris: forecast accuracy scoring cycle 46'
