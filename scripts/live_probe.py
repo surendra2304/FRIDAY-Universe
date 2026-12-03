@@ -37,6 +37,19 @@ Two modes (TASK-REL-119 added --public; the keyed mode below is REL-104):
       that self-reports unhealthy stays visible (forge: /status reports
       unhealthy / database disconnected while /health reports ok).
 
+TASK-P22-456 (per-agent CLI slice): a single agent can be probed with the
+one-command form ``python scripts/live_probe.py memora [--public]`` — the
+positional agent is mutually exclusive with ``--agents``, and ``--agents``
+lists are de-duplicated preserving first-seen order. ``--list-agents``
+prints the 10 agents with their per-agent example commands and exits 0
+without any network call. ``--format md`` renders the same evidence as a
+markdown summary (header, gateway-health line, per-agent PASS/FAIL table,
+caveat footer) instead of JSON; ``--output`` writes whichever format was
+printed to stdout. The JSON evidence now carries ``"schema_version": 1``
+and each per-agent record carries its exact ``"command"`` invocation
+string (``--public`` / ``--health-only`` appended as applicable). All
+existing flags and JSON keys keep their meaning.
+
 CODE-READ CAVEAT (checkpoint 2, verified first-hand on main): leg B reasons
 IN-GATEWAY in keyed mode. ``execute_task`` (``Inference/app/api/universal_task_routes.py``)
 never forwards to the peer: it detects specialist requirements from
@@ -68,10 +81,16 @@ Usage:
     python scripts/live_probe.py --public              # no key; public gateway, per-agent /{agent}/health + one real read
     python scripts/live_probe.py --public --health-only
     python scripts/live_probe.py --public --output /tmp/probe-public.json
+    python scripts/live_probe.py memora
+    python scripts/live_probe.py memora --public
+    python scripts/live_probe.py --list-agents
+    python scripts/live_probe.py --format md --output /tmp/probe.md
+    python scripts/live_probe.py --public --format md
 
 Exit code: 0 when every probed agent passes both legs, 1 when any agent
 fails a leg, 2 when the gateway itself is unreachable or misconfigured.
-No daemon, no timer, no new service; output is one JSON evidence record.
+No daemon, no timer, no new service; output is one JSON evidence record
+(or, with --format md, its markdown rendering).
 """
 
 from __future__ import annotations
@@ -139,6 +158,16 @@ HEALTHY_VALUES = {"healthy", "ok"}
 PROBE_PROMPT = "Reply with the single word OK."
 
 
+def _agent_command(agent: str, public: bool, health_only: bool) -> str:
+    """TASK-P22-456: the exact per-agent one-command invocation string."""
+    command = f"python scripts/live_probe.py {agent}"
+    if public:
+        command += " --public"
+    if health_only:
+        command += " --health-only"
+    return command
+
+
 def _iso_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -193,6 +222,7 @@ def probe_agent(
     """Probe one agent: health leg + (unless --health-only) execute leg."""
     record: dict = {
         "agent": agent,
+        "command": _agent_command(agent, False, health_only),
         "started_at": started_at,
         "health": None,
         "execute": None,
@@ -351,6 +381,81 @@ def _body_snippet(body: dict | str | None, limit: int = 120) -> str:
     return " ".join(text.split())[:limit]
 
 
+def _md_cell(value: object) -> str:
+    """One markdown table cell: pipes escaped, newlines flattened."""
+    text = "" if value is None else str(value)
+    return text.replace("|", "\\|").replace("\r", " ").replace("\n", " ").strip()
+
+
+def render_markdown(evidence: dict) -> str:
+    """TASK-P22-456: markdown evidence summary of one probe run.
+
+    Header (tool/task/mode/gateway/timestamps/passed/failed/ok), one
+    gateway-health line, a per-agent PASS/FAIL table, and the caveat as
+    a footer line. Handles the gateway-down shape (agents == [], an
+    "error" key, no caveat) without per-agent rows.
+    """
+    gateway_health = evidence.get("gateway_health") or {}
+    ok = bool(evidence.get("ok"))
+    lines = [
+        f"# {evidence.get('tool', 'live_probe.py')} evidence — {evidence.get('task', '')}",
+        "",
+        f"- Tool: {evidence.get('tool', '')}",
+        f"- Task: {evidence.get('task', '')}",
+        f"- Mode: {evidence.get('mode', '')}",
+        f"- Gateway: {evidence.get('gateway', '')}",
+        f"- Started: {evidence.get('started_at', '')}",
+        f"- Finished: {evidence.get('finished_at', '')}",
+        f"- Result: passed {evidence.get('passed', 0)}, "
+        f"failed {evidence.get('failed', 0)}, ok {str(ok).lower()}",
+        f"- Gateway health: {gateway_health.get('via', '')} — "
+        f"status {gateway_health.get('status_code')}, "
+        f"reachable {gateway_health.get('reachable')}, "
+        f"latency {gateway_health.get('latency_ms')} ms",
+    ]
+    if evidence.get("error"):
+        lines.append(f"- Error: {evidence['error']}")
+    lines += [
+        "",
+        "| Agent | Health | Real request | Verdict |",
+        "|---|---|---|---|",
+    ]
+    records = evidence.get("agents") or []
+    if records:
+        for record in records:
+            health = record.get("health") or {}
+            health_cell = (
+                f"{health.get('via', '')} — status {health.get('status_code')}, "
+                f"{health.get('latency_ms')} ms, reachable {health.get('reachable')}"
+            )
+            execute = record.get("execute")
+            if execute is None:
+                real_cell = "skipped (--health-only)"
+            else:
+                real_cell = (
+                    f"{execute.get('via', '')} — status {execute.get('status_code')}, "
+                    f"result {execute.get('result_status')}"
+                )
+            verdict = "PASS" if record.get("pass") else "FAIL"
+            lines.append(
+                f"| {_md_cell(record.get('agent', ''))} | {_md_cell(health_cell)} "
+                f"| {_md_cell(real_cell)} | {verdict} |"
+            )
+    else:
+        lines.append("| — | no per-agent probes run | — | FAIL |")
+    footer = evidence.get("caveat") or evidence.get("error") or ""
+    if footer:
+        lines += ["", f"> {footer}"]
+    return "\n".join(lines)
+
+
+def _render(evidence: dict, fmt: str) -> str:
+    """Render evidence in the --format chosen on the command line."""
+    if fmt == "md":
+        return render_markdown(evidence)
+    return json.dumps(evidence, indent=2)
+
+
 def probe_agent_public(
     agent: str,
     gateway: str,
@@ -361,6 +466,7 @@ def probe_agent_public(
     """TASK-REL-119 public probe: GET /{agent}/health + one real GET, no key."""
     record: dict = {
         "agent": agent,
+        "command": _agent_command(agent, True, health_only),
         "started_at": started_at,
         "health": None,
         "execute": None,
@@ -412,6 +518,13 @@ def main(argv: list[str] | None = None) -> int:
         "gateway health + one real request, output filed as evidence."
     )
     parser.add_argument(
+        "agent",
+        nargs="?",
+        default=None,
+        help="Single agent to probe — the per-agent one-command form "
+        "(TASK-P22-456), e.g. 'memora'. Mutually exclusive with --agents.",
+    )
+    parser.add_argument(
         "--gateway",
         default=os.environ.get("LIVE_PROBE_GATEWAY", DEFAULT_GATEWAY),
         help=f"Gateway base URL (default {DEFAULT_GATEWAY}; "
@@ -419,8 +532,22 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--agents",
-        default=",".join(AGENTS),
-        help="Comma-separated agent subset (default: all 10).",
+        default=None,
+        help="Comma-separated agent subset (default: all 10). "
+        "Duplicates are dropped, first-seen order kept.",
+    )
+    parser.add_argument(
+        "--list-agents",
+        action="store_true",
+        help="List the 10 agents with their per-agent example commands "
+        "and exit 0 (no network calls).",
+    )
+    parser.add_argument(
+        "--format",
+        choices=["json", "md"],
+        default="json",
+        help="Output format: json (default) or md — a markdown evidence "
+        "summary of the same run (TASK-P22-456).",
     )
     parser.add_argument(
         "--api-key-env",
@@ -450,11 +577,38 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--output",
         default=None,
-        help="Write the JSON evidence record to this file as well as stdout.",
+        help="Write the rendered evidence (JSON, or markdown with "
+        "--format md) to this file as well as stdout.",
     )
     args = parser.parse_args(argv)
 
-    agents = [a.strip().lower() for a in args.agents.split(",") if a.strip()]
+    if args.list_agents:
+        for name in AGENTS:
+            print(
+                f"{name}  python scripts/live_probe.py {name}  |  "
+                f"python scripts/live_probe.py {name} --public"
+            )
+        return 0
+    if args.agent is not None and args.agents is not None:
+        print(
+            "error: positional agent and --agents are mutually exclusive — "
+            "give one or the other",
+            file=sys.stderr,
+        )
+        return 2
+    if args.agent is not None:
+        agents = [args.agent.strip().lower()]
+    else:
+        raw_agents = args.agents if args.agents is not None else ",".join(AGENTS)
+        agents = [a.strip().lower() for a in raw_agents.split(",") if a.strip()]
+    # De-duplicate preserving first-seen order (TASK-P22-456).
+    seen: set[str] = set()
+    deduped: list[str] = []
+    for name in agents:
+        if name not in seen:
+            seen.add(name)
+            deduped.append(name)
+    agents = deduped
     unknown = [a for a in agents if a not in AGENTS]
     if unknown:
         print(f"unknown agent(s): {', '.join(unknown)}", file=sys.stderr)
@@ -508,6 +662,7 @@ def main(argv: list[str] | None = None) -> int:
         gate_via = gateway_health["via"]
         evidence = {
             "tool": "live_probe.py",
+            "schema_version": 1,
             "task": "TASK-REL-119" if args.public else "TASK-REL-104",
             "mode": "public" if args.public else "gateway",
             "gateway": gateway,
@@ -520,10 +675,11 @@ def main(argv: list[str] | None = None) -> int:
             "ok": False,
             "error": f"gateway {gate_via} unreachable or unhealthy — no per-agent probes run",
         }
-        print(json.dumps(evidence, indent=2))
+        text = _render(evidence, args.format)
+        print(text)
         if args.output:
             with open(args.output, "w", encoding="utf-8") as fh:
-                json.dump(evidence, fh, indent=2)
+                fh.write(text + "\n")
         return 2
 
     if args.public:
@@ -539,6 +695,7 @@ def main(argv: list[str] | None = None) -> int:
     passed = sum(1 for r in records if r["pass"])
     evidence = {
         "tool": "live_probe.py",
+        "schema_version": 1,
         "task": "TASK-REL-119" if args.public else "TASK-REL-104",
         "mode": "public" if args.public else "gateway",
         "gateway": gateway,
@@ -564,7 +721,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         ),
     }
-    text = json.dumps(evidence, indent=2)
+    text = _render(evidence, args.format)
     print(text)
     if args.output:
         with open(args.output, "w", encoding="utf-8") as fh:
