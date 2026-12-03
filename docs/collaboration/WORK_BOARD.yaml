@@ -32069,7 +32069,7 @@ tasks:
     - 'WATCH555: M4 COMPLETE (work leg); PR #3430 OPEN, head e14b51ed, CI PENDING at WATCH555 read (17:21 IST).'
     live_proof_route: 'Live gateway + per-agent probes.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3430 OPEN; paired verdict M1, fuse 18:30 IST (WATCH555).'
+    next_action: 'IN_REVIEW - PR #3430 OPEN; paired verdict M3, fuse 18:30 IST (Burn Enforcer 17:27, hub 7377408609; WATCH555 assignment withdrawn, correction 7377483881).'
 
   - id: TASK-P22-490
 
