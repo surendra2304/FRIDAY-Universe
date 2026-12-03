@@ -590,7 +590,7 @@ def test_markdown_output_file(monkeypatch, stub, tmp_path):
 def test_schema_version_and_command_fields(monkeypatch, stub, public_stub):
     code, evidence = run_probe(monkeypatch, stub.url, ["--agents", "friday,memora"])
     assert code == 0
-    assert evidence["schema_version"] == 1
+    assert evidence["schema_version"] == 2
     for record in evidence["agents"]:
         assert record["command"] == (
             f"python scripts/live_probe.py {record['agent']}"
@@ -599,7 +599,7 @@ def test_schema_version_and_command_fields(monkeypatch, stub, public_stub):
         monkeypatch, public_stub.url, ["forge"]
     )
     assert code == 0
-    assert public_evidence["schema_version"] == 1
+    assert public_evidence["schema_version"] == 2
     assert len(public_evidence["agents"]) == 1
     public_record = public_evidence["agents"][0]
     assert public_record["agent"] == "forge"
@@ -695,3 +695,145 @@ def test_render_markdown_escapes_pipes():
     assert "| memora |" in out
     assert "PASS" in out
     assert out.rstrip().endswith("Leg B reasons in-gateway.")
+
+
+# --- TASK-P22-500: slice 4 — the 3 FAIL agents' health paths --------------
+# Slice 3 (TASK-P22-489) left stratex/futuris/intelx FAIL on the keyed
+# health leg: stratex's mesh ping returns null (direct health ~7 s, past
+# the ~2 s ping bound), futuris/intelx return 503 degraded on both paths.
+# The keyed probe now takes a no-key direct-health second opinion whenever
+# the mesh ping does NOT prove an agent reachable, and records
+# health_second_opinion + health_class. The verdict rule is unchanged: a
+# second opinion never flips a FAIL to PASS.
+
+
+def run_keyed_with_second_opinion(monkeypatch, gateway, opinion_base, extra_args=None):
+    """Keyed probe with --second-opinion-base pointed at a stub."""
+    module = load_live_probe()
+    monkeypatch.setenv("INFERENCE_API_KEY", "dummy-key-for-test")
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        code = module.main(
+            ["--gateway", gateway, "--second-opinion-base", opinion_base]
+            + (extra_args or [])
+        )
+    return code, json.loads(buf.getvalue())
+
+
+def test_classify_health_unit():
+    module = load_live_probe()
+    classify = module._classify_health
+    assert classify(True, None) == "healthy"
+    assert classify(True, {"reachable": False}) == "healthy"
+    assert classify(False, None) == "unreachable"
+    assert classify(False, {"reachable": True, "status_code": 200}) == "slow"
+    assert classify(False, {"reachable": False, "status_code": 503}) == "degraded"
+    assert classify(False, {"reachable": False, "status_code": None}) == "unreachable"
+    assert classify(False, {"reachable": False, "status_code": 404}) == "unreachable"
+
+
+def test_keyed_second_opinion_slow(monkeypatch, stub, public_stub):
+    # Slice-3 stratex class: mesh ping null, direct health 200 healthy.
+    stub.fail_ping = {"stratex"}
+    code, evidence = run_keyed_with_second_opinion(
+        monkeypatch, stub.url, public_stub.url, ["--agents", "stratex,memora"]
+    )
+    assert code == 1
+    assert evidence["schema_version"] == 2
+    stratex = next(r for r in evidence["agents"] if r["agent"] == "stratex")
+    assert stratex["pass"] is False  # verdict still follows the mesh ping
+    assert stratex["health"]["reachable"] is False
+    assert stratex["health_class"] == "slow"
+    second = stratex["health_second_opinion"]
+    assert second["via"] == "GET /stratex/health"
+    assert second["status_code"] == 200
+    assert second["reachable"] is True
+    assert "slow" in " ".join(stratex["notes"])
+    # Healthy memora took no second opinion at all.
+    memora = next(r for r in evidence["agents"] if r["agent"] == "memora")
+    assert memora["pass"] is True
+    assert memora["health_class"] == "healthy"
+    assert memora["health_second_opinion"] is None
+    assert public_stub.health_calls == ["stratex"]
+
+
+def test_keyed_second_opinion_degraded(monkeypatch, stub, public_stub):
+    # Slice-3 futuris/intelx class: mesh ping null AND direct health 503.
+    stub.fail_ping = {"futuris"}
+    public_stub.fail_health = {"futuris"}
+    code, evidence = run_keyed_with_second_opinion(
+        monkeypatch, stub.url, public_stub.url, ["--agents", "futuris"]
+    )
+    assert code == 1
+    futuris = evidence["agents"][0]
+    assert futuris["pass"] is False
+    assert futuris["health_class"] == "degraded"
+    second = futuris["health_second_opinion"]
+    assert second["status_code"] == 503
+    assert second["reachable"] is False
+    assert second["body_status"] == "degraded"
+
+
+def test_keyed_second_opinion_unreachable(monkeypatch, stub):
+    # Both paths fail: mesh ping null, second-opinion base refuses.
+    stub.fail_ping = {"intelx"}
+    code, evidence = run_keyed_with_second_opinion(
+        monkeypatch, stub.url, "http://127.0.0.1:1", ["--agents", "intelx"]
+    )
+    assert code == 1
+    intelx = evidence["agents"][0]
+    assert intelx["pass"] is False
+    assert intelx["health_class"] == "unreachable"
+    second = intelx["health_second_opinion"]
+    assert second["status_code"] is None
+    assert second["reachable"] is False
+
+
+def test_keyed_healthy_takes_no_second_opinion(monkeypatch, stub, public_stub):
+    code, evidence = run_keyed_with_second_opinion(
+        monkeypatch, stub.url, public_stub.url, ["--agents", "friday,memora"]
+    )
+    assert code == 0
+    assert evidence["ok"] is True
+    for record in evidence["agents"]:
+        assert record["health_class"] == "healthy"
+        assert record["health_second_opinion"] is None
+    assert public_stub.health_calls == []
+
+
+def test_public_health_class(monkeypatch, public_stub):
+    public_stub.fail_health = {"futuris"}
+    code, evidence = run_public_probe(monkeypatch, public_stub.url)
+    assert code == 1
+    by_agent = {r["agent"]: r for r in evidence["agents"]}
+    assert by_agent["friday"]["health_class"] == "healthy"
+    assert by_agent["futuris"]["health_class"] == "degraded"
+    assert by_agent["futuris"]["pass"] is False
+    assert by_agent["futuris"]["health_second_opinion"] is None
+
+
+def test_markdown_shows_health_class(monkeypatch, stub, public_stub):
+    stub.fail_ping = {"stratex"}
+    module = load_live_probe()
+    monkeypatch.setenv("INFERENCE_API_KEY", "dummy-key-for-test")
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        code = module.main(
+            [
+                "--gateway",
+                stub.url,
+                "--second-opinion-base",
+                public_stub.url,
+                "--agents",
+                "stratex,memora",
+                "--format",
+                "md",
+            ]
+        )
+    out = buf.getvalue()
+    assert code == 1
+    stratex_rows = [line for line in out.splitlines() if "stratex" in line]
+    assert stratex_rows and any("FAIL" in line for line in stratex_rows)
+    assert any("class slow" in line for line in stratex_rows)
+    assert any("2nd opinion" in line for line in stratex_rows)
+    assert any("class healthy" in line for line in out.splitlines() if "memora" in line)

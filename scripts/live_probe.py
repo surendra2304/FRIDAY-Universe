@@ -45,10 +45,30 @@ prints the 10 agents with their per-agent example commands and exits 0
 without any network call. ``--format md`` renders the same evidence as a
 markdown summary (header, gateway-health line, per-agent PASS/FAIL table,
 caveat footer) instead of JSON; ``--output`` writes whichever format was
-printed to stdout. The JSON evidence now carries ``"schema_version": 1``
+printed to stdout. The JSON evidence now carries ``"schema_version": 2``
 and each per-agent record carries its exact ``"command"`` invocation
 string (``--public`` / ``--health-only`` appended as applicable). All
 existing flags and JSON keys keep their meaning.
+
+TASK-P22-500 (Forge live-probe CLI slice 4 — the 3 FAIL agents' health
+paths): slice 3 (TASK-P22-489) left stratex, futuris and intelx FAIL on
+the keyed health leg — stratex's mesh ping returns null because its
+direct health takes ~7 s, beyond the ~2 s ping bound; futuris/intelx
+return 503 degraded on both paths. The keyed probe now takes a no-key
+direct-health second opinion (``GET {base}/{agent}/health`` on the public
+ingress, default ``https://friday-universe.duckdns.org``,
+``--second-opinion-base`` to point it elsewhere) whenever the mesh ping
+does NOT prove an agent reachable, and records it as
+``"health_second_opinion"`` plus a ``"health_class"`` on every record:
+``healthy`` (mesh reachable), ``slow`` (mesh null but direct health 200
+healthy/ok — the stratex class), ``degraded`` (direct health 503
+degraded, or mesh peer 503 — the futuris/intelx class), ``unreachable``
+(both paths fail). The verdict rule is UNCHANGED: ``pass`` still requires
+the mesh ping reachable, so a second opinion never flips a FAIL to PASS —
+it is evidence that names the failure class, not a redefinition of PASS.
+Public mode records carry ``health_class`` too (healthy/degraded/
+unreachable — the direct health IS the primary path there). The markdown
+table shows the class and second opinion inside the Health cell.
 
 CODE-READ CAVEAT (checkpoint 2, verified first-hand on main): leg B reasons
 IN-GATEWAY in keyed mode. ``execute_task`` (``Inference/app/api/universal_task_routes.py``)
@@ -211,6 +231,68 @@ def _request(
         return None, f"{type(exc).__name__}: {exc}", latency_ms
 
 
+def _maybe_json(body: dict | str | None) -> dict | str | None:
+    """TASK-P22-500: parse a JSON-string body.
+
+    ``_request`` returns HTTPError bodies unparsed (raw text), so a 503
+    health body arrives as a string and ``body.get("status")`` would be
+    None. Parse it here so ``body_status`` carries the agent's own
+    degraded/healthy self-report on error responses too. Non-JSON text
+    passes through unchanged.
+    """
+    if isinstance(body, str):
+        try:
+            return json.loads(body)
+        except json.JSONDecodeError:
+            return body
+    return body
+
+
+def _classify_health(mesh_reachable: bool, second_opinion: dict | None) -> str:
+    """TASK-P22-500: name the failure class of a keyed health leg.
+
+    healthy — the mesh ping proved the agent reachable.
+    slow — mesh ping null/unreachable but the direct-health second opinion
+        is 200 healthy/ok (stratex: ~7 s direct health vs the ~2 s ping
+        bound — alive, not down).
+    degraded — the second opinion is 503 with a degraded body, or the mesh
+        peer itself answered 503 (futuris/intelx).
+    unreachable — both paths failed (or no second opinion was taken).
+    Pure function: unit-tested without any network call.
+    """
+    if mesh_reachable:
+        return "healthy"
+    if not second_opinion:
+        return "unreachable"
+    if second_opinion.get("reachable"):
+        return "slow"
+    if second_opinion.get("status_code") == 503:
+        return "degraded"
+    return "unreachable"
+
+
+def probe_direct_health(agent: str, base: str, timeout: float) -> dict:
+    """TASK-P22-500: no-key direct-health second opinion for one agent.
+
+    GET {base}/{agent}/health on the public ingress — the same read the
+    public mode uses as leg A, reused here as the independent second path
+    when the keyed mesh ping does not prove the agent reachable.
+    """
+    status, body, latency_ms = _request(
+        "GET", f"{base.rstrip('/')}/{agent}/health", None, None, timeout
+    )
+    body = _maybe_json(body)
+    healthy = _public_health_ok(status, body)
+    return {
+        "via": f"GET /{agent}/health",
+        "status_code": status,
+        "latency_ms": latency_ms,
+        "reachable": healthy,
+        "body_status": body.get("status") if isinstance(body, dict) else None,
+        "detail": _body_snippet(body) if not healthy else None,
+    }
+
+
 def probe_agent(
     agent: str,
     gateway: str,
@@ -218,6 +300,7 @@ def probe_agent(
     timeout: float,
     health_only: bool,
     started_at: str,
+    second_opinion_base: str | None = None,
 ) -> dict:
     """Probe one agent: health leg + (unless --health-only) execute leg."""
     record: dict = {
@@ -225,6 +308,8 @@ def probe_agent(
         "command": _agent_command(agent, False, health_only),
         "started_at": started_at,
         "health": None,
+        "health_second_opinion": None,
+        "health_class": None,
         "execute": None,
         "pass": False,
         "notes": [],
@@ -287,6 +372,27 @@ def probe_agent(
                 "detail": body if isinstance(body, str) else str(body),
             }
     health_ok = bool(record["health"]["reachable"])
+
+    # --- TASK-P22-500: second opinion + failure class -------------------
+    # Only when the mesh ping did NOT prove the agent reachable: a no-key
+    # direct-health read on the public ingress. The verdict rule is
+    # unchanged — pass still requires the mesh ping reachable — the second
+    # opinion only names the failure class (slow/degraded/unreachable).
+    if health_ok:
+        record["health_class"] = "healthy"
+    else:
+        record["health_second_opinion"] = probe_direct_health(
+            agent, second_opinion_base or PUBLIC_BASE, timeout
+        )
+        record["health_class"] = _classify_health(
+            health_ok, record["health_second_opinion"]
+        )
+        record["notes"].append(
+            f"health class {record['health_class']} "
+            f"(mesh ping did not prove reachable; direct-health second "
+            f"opinion: {record['health_second_opinion']['via']} status "
+            f"{record['health_second_opinion']['status_code']})"
+        )
 
     # --- Leg B: one real request ---------------------------------------
     if health_only:
@@ -428,6 +534,18 @@ def render_markdown(evidence: dict) -> str:
                 f"{health.get('via', '')} — status {health.get('status_code')}, "
                 f"{health.get('latency_ms')} ms, reachable {health.get('reachable')}"
             )
+            # TASK-P22-500: the failure class and second opinion ride in
+            # the Health cell so the table header stays stable.
+            health_class = record.get("health_class")
+            if health_class:
+                health_cell += f", class {health_class}"
+            second = record.get("health_second_opinion") or {}
+            if second:
+                health_cell += (
+                    f"; 2nd opinion {second.get('via', '')} — status "
+                    f"{second.get('status_code')}, {second.get('latency_ms')} ms, "
+                    f"reachable {second.get('reachable')}"
+                )
             execute = record.get("execute")
             if execute is None:
                 real_cell = "skipped (--health-only)"
@@ -469,6 +587,8 @@ def probe_agent_public(
         "command": _agent_command(agent, True, health_only),
         "started_at": started_at,
         "health": None,
+        "health_second_opinion": None,
+        "health_class": None,
         "execute": None,
         "pass": False,
         "notes": [],
@@ -478,6 +598,7 @@ def probe_agent_public(
     status, body, latency_ms = _request(
         "GET", f"{gateway}/{agent}/health", None, None, timeout
     )
+    body = _maybe_json(body)
     healthy = _public_health_ok(status, body)
     record["health"] = {
         "via": f"GET /{agent}/health",
@@ -488,6 +609,15 @@ def probe_agent_public(
         "detail": _body_snippet(body) if not healthy else None,
     }
     health_ok = healthy
+    # TASK-P22-500: the direct health IS the primary path in public mode,
+    # so the class follows it directly (no "slow" class here — there is no
+    # mesh-ping bound to be slower than).
+    if healthy:
+        record["health_class"] = "healthy"
+    elif status == 503:
+        record["health_class"] = "degraded"
+    else:
+        record["health_class"] = "unreachable"
 
     # --- Leg B: one genuine read-only request to the agent's own app ------
     if health_only:
@@ -553,6 +683,12 @@ def main(argv: list[str] | None = None) -> int:
         "--api-key-env",
         default=DEFAULT_KEY_ENV,
         help=f"Env var holding the Inference API key (default {DEFAULT_KEY_ENV}).",
+    )
+    parser.add_argument(
+        "--second-opinion-base",
+        default=None,
+        help="TASK-P22-500: base URL for the no-key direct-health second "
+        f"opinion taken when a keyed mesh ping fails (default {PUBLIC_BASE}).",
     )
     parser.add_argument(
         "--timeout",
@@ -662,7 +798,7 @@ def main(argv: list[str] | None = None) -> int:
         gate_via = gateway_health["via"]
         evidence = {
             "tool": "live_probe.py",
-            "schema_version": 1,
+            "schema_version": 2,
             "task": "TASK-REL-119" if args.public else "TASK-REL-104",
             "mode": "public" if args.public else "gateway",
             "gateway": gateway,
@@ -689,13 +825,21 @@ def main(argv: list[str] | None = None) -> int:
         ]
     else:
         records = [
-            probe_agent(a, gateway, api_key, args.timeout, args.health_only, started_at)
+            probe_agent(
+                a,
+                gateway,
+                api_key,
+                args.timeout,
+                args.health_only,
+                started_at,
+                second_opinion_base=args.second_opinion_base,
+            )
             for a in agents
         ]
     passed = sum(1 for r in records if r["pass"])
     evidence = {
         "tool": "live_probe.py",
-        "schema_version": 1,
+        "schema_version": 2,
         "task": "TASK-REL-119" if args.public else "TASK-REL-104",
         "mode": "public" if args.public else "gateway",
         "gateway": gateway,
@@ -711,13 +855,20 @@ def main(argv: list[str] | None = None) -> int:
                 "Public mode: both legs hit each agent's own app through the "
                 "public ingress, no key, no LLM call, no mutation. A 503 "
                 "/degraded health fails that agent; a 200 whose body "
-                "self-reports unhealthy stays visible in body_status."
+                "self-reports unhealthy stays visible in body_status. "
+                "health_class names the failure class (healthy/degraded/"
+                "unreachable)."
             )
             if args.public
             else (
                 "Leg B (/v1/task/execute) reasons in-gateway; its receipt always "
                 "names target 'inference'. Leg A (mesh ping) is the per-agent "
-                "reach proof. See the script docstring."
+                "reach proof. TASK-P22-500: when the mesh ping does not prove "
+                "an agent reachable, a no-key direct-health second opinion is "
+                "recorded (health_second_opinion) and the failure is "
+                "classified (health_class: slow/degraded/unreachable); the "
+                "verdict still follows the mesh ping — a second opinion "
+                "never flips a FAIL to PASS. See the script docstring."
             )
         ),
     }
