@@ -17,6 +17,7 @@ from app.api.tasks import (
     get_orchestrator,
     get_state_store,
 )
+from app.api.provider_stamp import get_provider_stamp
 from app.core.logging import get_logger
 from app.core.orchestrator import OrchestratorCore
 from app.core.workspace import workspace_manager
@@ -421,6 +422,11 @@ async def get_task_status(
     if not task:
         raise HTTPException(status_code=404, detail=f"Task '{task_id}' not found.")
 
+    # TASK-P22-379: FRG-009 provider stamp — which provider generated the
+    # build (mock/degraded disclosure) — surfaced on the status poll; None
+    # for a clean build.
+    provider_stamp = await get_provider_stamp(store, task_id)
+
     # Check for verification manifest artifact
     manifest_data = None
     paths = workspace_manager.get_workspace_paths(task_id)
@@ -588,6 +594,7 @@ async def get_task_status(
             "build_verdict": status_str,
             "verdict_reasons": verdict_reasons,
             "verdict_superseded": verdict_superseded,
+            "provider_stamp": provider_stamp,
             "artifacts": _task_artifact_paths(task_id),
             "created_at": task.created_at.isoformat() if hasattr(task.created_at, "isoformat") else str(task.created_at),
         },
