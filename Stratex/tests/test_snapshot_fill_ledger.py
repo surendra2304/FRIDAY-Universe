@@ -166,19 +166,27 @@ def test_canonical_hash_ignores_key_order_and_whitespace(state_dir: Path) -> Non
     first = json.loads(
         next((state_dir / "snapshots").glob("*/manifest.json")).read_text()
     )
-    # Re-serialize the same rows with reversed key order and extra spaces.
+    # Re-serialize the same rows with reversed key order and compact
+    # separators (different whitespace, same content). Must stay one JSON
+    # object per line: the ledger is JSONL, and indent=1 multi-line output
+    # is not valid JSONL (it broke this test in PR CI, WATCH561 §5 fix).
     rows = _ledger_rows()
     reserialized = "".join(
-        json.dumps(dict(reversed(list(r.items()))), indent=1) + "\n" for r in rows
+        json.dumps(dict(reversed(list(r.items()))), separators=(",", ":"))
+        + "\n"
+        for r in rows
     )
     (state_dir / "fill_ledger.jsonl").write_text(reserialized, encoding="utf-8")
     # Bytes differ, so a new snapshot is taken — but the canonical content
     # hash must be identical: no real content change happened.
     second = _run("snapshot", state_dir=state_dir)
     assert "SNAPSHOT_OK" in second.stdout
+    # Latest manifest by taken_at_utc, not snapshot_id: same-second
+    # snapshots carry a microsecond suffix that sorts before the plain
+    # second-precision id, so snapshot_id order is not chronological.
     manifests = sorted(
         (state_dir / "snapshots").glob("*/manifest.json"),
-        key=lambda p: json.loads(p.read_text())["snapshot_id"],
+        key=lambda p: json.loads(p.read_text())["taken_at_utc"],
     )
     second_manifest = json.loads(manifests[-1].read_text())
     assert (
@@ -194,7 +202,7 @@ def test_canonical_hash_ignores_key_order_and_whitespace(state_dir: Path) -> Non
     assert "SNAPSHOT_OK" in third.stdout
     manifests = sorted(
         (state_dir / "snapshots").glob("*/manifest.json"),
-        key=lambda p: json.loads(p.read_text())["snapshot_id"],
+        key=lambda p: json.loads(p.read_text())["taken_at_utc"],
     )
     third_manifest = json.loads(manifests[-1].read_text())
     assert (
