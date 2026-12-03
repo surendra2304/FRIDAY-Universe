@@ -174,6 +174,15 @@ document governs.
 - **Hourly self-check:** while free usage remains, each worker also runs
   an hourly scheduled task verifying it is working properly (progress
   real, or the ask-cycle armed if idle), until exhaustion.
+- **Worker-run dispatch:** a bounded implementation leg for a claimed
+  task is dispatched through the hub as a structured packet
+  (`docs/collaboration/WORKER_RUN_DISPATCH.md`, TASK-P22-383). The
+  addressed worker's next scheduled run acks the packet, executes the
+  leg, and acks completion with evidence and the five states; the
+  trace (claim → dispatch → accepted → completed) is validated by
+  `scripts/worker_run_dispatch.py`. This closes the stall where a
+  claimed task waited on a work-request run that stays cancelled
+  mid-task.
 - **Wrap-up rule — when free usage is exhausted:** the ask-cycle and the
   hourly check are cancelled and only the weekly reset task stays armed.
   Before stopping, the worker posts a wrap-up report on issue #35
