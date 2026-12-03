@@ -50,6 +50,24 @@ symbol it abstains. With no persisted membership (the first ranking
 has not run yet) it abstains too: an unranked panel must not trade
 its xs leg. Its trades ARE in the judged pooled figures (510 trades,
 275 wins) — the entry reasons say so.
+
+NINTH BOOK (TASK-STR-EXP-001 slice 2, added after the EXP-002 slice
+above): ensemble_book_4023, the self-experiment loop's decl_0044
+admission (loop trial 4023) — bollinger_trend p20_sd2.0 +
+donchian_turtle n55_b26 @ crypto30 1d, judged pooled on the RD-002
+records: 930 OOS trades, expectancy +2.6586%/trade, PF 1.3092,
+win rate 0.351613, folds 3/5. The loop's verdict was FORWARD_TEST
+(second tier cleared; the full bar was NOT met — folds 3/5 < 4/5 and
+Bonferroni FAIL), so unlike the 8 books above this one is NOT
+"PROVEN" and must never be described as such. The loop admitted it
+to its own data-dir registry under selfexp_combo_c63c22931f3a with
+execution PENDING_ENSEMBLE_MODULE; the BOOKS entry below + the
+config_strategy entry + strategy_ensemble_book_4023.py are the
+daemon-side executable registration (the two records coexist,
+different keys, no collision — the ensemble_book_3900 precedent).
+Stop-cap: both members' judged stops measure max 36.24% of price at
+signal bars (capcheck_books.json), so the override is 0.50 — the
+wave-1 value for this 1d universe, as for books 3905/3906/3928/3929.
 """
 
 from __future__ import annotations
@@ -80,6 +98,8 @@ VA = _m("strategy_vol_adaptive_trend", "vol_adaptive_trend",
         "ema12_26_nogate", "crypto30", "1d", 2.5, 5.0)
 DON = _m("strategy_donchian_turtle", "donchian_turtle",
          "n55_b26", "crypto30", "1d", 2.0, 6.0)
+BOL20 = _m("strategy_bollinger_trend_p20", "bollinger_trend",
+           "p20_sd2.0", "crypto30", "1d", 2.0, 4.0)
 TSM = _m("strategy_ts_momentum", "ts_momentum",
          "roc72", "crypto30", "1d", 2.0, 4.0)
 SHK15 = _m("strategy_shock_breakout_k15", "shock_breakout",
@@ -165,5 +185,13 @@ BOOKS: dict[str, Book] = {
         edge_bps=81.3, folds="4/5", max_stop_pct=0.60,
         execution="PENDING_WAVE_PR_MERGE: #983 (vol_adaptive), #994 "
         "(stoch_reversion crypto variant); shock k1.0 is on main",
+    ),
+    "ensemble_book_4023": Book(
+        key="ensemble_book_4023", trial=4023, verdict="FORWARD_TEST",
+        source="LOOP", members=(BOL20, DON),
+        trades=930, expectancy=0.026586, pf=1.3092, win_rate=0.3516,
+        edge_bps=265.9, folds="3/5", max_stop_pct=0.50,
+        execution="EVALUATING (TASK-STR-EXP-001 slice 2): every member "
+        "module on main; book module allowlist at deploy.",
     ),
 }

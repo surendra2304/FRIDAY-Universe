@@ -924,6 +924,8 @@ def test_rd3_additions_do_not_expand_the_executable_lane():
         "ensemble_book_3933",
         "ensemble_book_3978",
         "ensemble_book_3900",
+        # TASK-STR-EXP-001 slice 2: the decl_0044 book (loop trial 4023).
+        "ensemble_book_4023",
         "supertrend_bare",
         # TASK-STR-FWD-024 (panel cross-sectional streams,
         # execution_mode "panel_xs"):
@@ -1065,6 +1067,8 @@ def test_non_tradable_lane_registrations_are_nulled_not_counted():
         "ensemble_book_3933",
         "ensemble_book_3978",
         "ensemble_book_3900",
+        # TASK-STR-EXP-001 slice 2: the decl_0044 book (loop trial 4023).
+        "ensemble_book_4023",
         "supertrend_bare",
         # TASK-STR-FWD-024 (panel cross-sectional streams,
         # execution_mode "panel_xs"):
@@ -1162,6 +1166,7 @@ def test_non_tradable_lane_registrations_are_nulled_not_counted():
         "ensemble_book_3933",
         "ensemble_book_3978",
         "ensemble_book_3900",
+        "ensemble_book_4023",
         "supertrend_bare",
         "xs_momentum",
         "xs_lowvol",
