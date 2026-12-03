@@ -1,0 +1,33 @@
+# TASK-P22-498 — P22-446 sequel: FRD-017 retry + VOI-004 ladder + FRD-015 probe — PARTIAL (FRD-017 fired, FRD-015 probed, VOI-004 fault fired but recovery FAILED)
+
+**Worker:** Muse 13. **Assignment:** BE 20:04 §3 queue-2, claim hub #3204 comment 7382611957; fault-injection clearance GRANTED bounded WATCH563 §4 (7385157718); re-attempt ruled WATCH564 §3 (7386947544), restated WATCH565 (7387806787). **Branch:** `muse13/task-p22-498-frd017-voi004-frd015` @ claim base `81908786`.
+**Acceptance:** "FRD-017 retry path + VOI-004 recovery ladder fired with journal evidence + FRD-015 probed; fault-injection leg runs ONLY after a coordinator clearance post on the hub."
+**Verdict: PARTIAL — not a pass.** FRD-017 retry fired and FRD-015 was probed live (run 1). The VOI-004 fault was injected exactly once (run 2, after run 1's injector missed the IPv6 peer, killed=0); the session did **not** recover in-call: Gemini reconnect hit 1008, the answered delegation was never verbalized and expired under delivery watch. Services stayed healthy throughout (health 200/200, PIDs unchanged, NRestarts 0). No completion is claimed for VOI-004 recovery.
+
+## Pre-flight (2026-12-03, FRIDAY-Server, bridge run_shell server 3)
+
+- Calm 18:08:15 UTC: load 0.50/0.35/0.29, FRIDAY MainPID 415957 + FRIDAY-Voice 415958 active NRestarts 0, health 200/200 (:8001/:8081), no participant, latest prior run 20261203-155330 closed, deployed checkout `2c69befda52f46089a631220db7d99f31b1e2de8`.
+- Dummy `ss -K` tests: IPv4 dummy conn destroyed (GONE after `sudo ss -K dst 127.0.0.1 dport = 18999`); IPv6 dummy destroyed only with prefix form `sudo ss -K dst ::1/128 dport = 18997` (bare `dst ::1` → "Error: an inet prefix is expected rather than \":\""). `CONFIG_INET_DIAG_DESTROY=y`.
+
+## Run 1 — 20261203-180929, room `friday-p22498-20261203-180929`
+
+- Calm gate in runner 18:09:29 UTC: load 0.23, health 200/200. Agent `AJ_SeH2xdDsiY39` joined; greeting gap 0.70 s, delivered ("Hello Surendra, I'm FRIDAY…").
+- **FRD-015 split-fragment probe:** utterance "Please remember this for me." + 3.0 s silence + "My favourite colour is teal." Journal: fragment 1 final 18:13:50 UTC → assistant "Of course, what would you like me to remember?"; fragment 2 final 18:13:53 → brain bridge send turn=b37-efab40 request='Please remember that my favorite color is teal.', answered 4.39 s, assistant "Got it, Boss — locked in: my favorite color is teal…". The split was reassembled into one remember turn.
+- **FRD-017 retry fired:** recall turn b38-a5501c "What is my favorite color for my bedroom walls?" sent 18:15:29 UTC, answered 14.19 s, assistant "Of course I remember, Boss. Here's what I'm holding onto: your favorite color is teal." Brain journal: `memory recall: primary draw 'What is my favorite color for my bedroom walls?' returned 6 hits` (18:15:37), then `memory recall: full-match retry merged 10 hits … (draw … returned 15 hits, added 7 new)` (18:15:40) and `full-match retry merged 13 hits … (draw 'my favorite color bedroom walls' returned 15 hits, added 3 new)` (18:15:42).
+- **VOI-004 fault NOT injected in run 1 (exact failing check):** injector triggered 18:17:38 UTC on brain bridge send b39-fba0cf, but its IPv4-only peer parse found no peer: voice PID conns showed Gemini on IPv6 `[2001:4860:4841:400::]:443` (fd=37) and LiveKit `[2603:c022:4000:9501:b13c:82e9:563c:b50c]:443`; injector log verbatim: `443 peers:` (empty), `killed=0 2026-12-03 18:17:41 UTC`, health 200/200 after. Delegation then answered normally (42.07 s; "Your Stratex balance is 10,356.25, with 30 open positions and 96 closed trades in the ledger."). Goodbye answered; status closed 18:23:44 UTC.
+- Artefacts `/tmp/p22498/runs/20261203-180929/` on FRIDAY-Server: journal.txt sha256 `bc1064689ac2e63fd2ef84f423617ecfbd37e6179636184dada49f90b5132134`, brain_journal.txt `694d9c9396ba190b242ff10d94e00fe16a39212224041c91d5b11df2e25b550b`, injector.log `35ea2fc25837409732f85b7ab771385cef6395d92ee71cd9cb835e3b326dcc81`, timeline `cc59a7e747732f13f21bfe6dfca13845c52f87871437c39730174a391d2518b6`, status.json `3329c610af3bd7e979d180c955e0b25ec3212a119459e8c6457bd34fac10ff28`. Agent WAV stays on server.
+
+## Run 2 — VOI-004 only, 20261203-182703, room `friday-p22498b-20261203-182703`
+
+Injector fixed to parse the IPv6 Google peer (2001:4860::/32) and kill with the `/128` prefix form; still exactly one fault total (run 1 injected none). Calm re-verified before launch (load 0.32, health 200/200, no participant); greeting gap 0.51 s.
+
+- **Fault injected once:** trigger 18:31:16 UTC on brain bridge send b40-813334 (Stratex delegation). Before: voice PID 415958 Gemini conn `[2001:4860:4846:400::]:443` fd=37. Injector log: `FAULT ss -K dst 2001:4860:4846:400::/128 dport = 443 2026-12-03 18:31:19 UTC`, `killed=1`. After: Gemini conn replaced by `[2001:4860:4847:400::]:443` (same fd=37), health 200/200.
+- **Recovery FAILED in-session:** journal 18:31:22 UTC `Gemini Realtime API error: 1008 None. BidiGenerateContent session is already connected to an existing client`; `VOICE session error: type='realtime_model_error' … recoverable=False`; "AgentSession is closing due to unrecoverable error". No ladder/rebuild/watchdog lines in journal (grep empty). Brain still answered the delegation (b40-813334 answered 26.17 s, reply_chars=855) but delivery watch could not fire (18:31:56, turn state=thinking) and at 18:34:16 UTC: `result turn=b40-813334 state=answered was never verbalized within 150s; expiring unverbalized`. Goodbye turn got no response. Status closed 18:37:21 UTC, job `AJ_itFTEyeAtAZu`.
+- **Rollback / service proof:** post-run 18:37:51 UTC load 0.27/0.44/0.51, FRIDAY 415957 + FRIDAY-Voice 415958 active NRestarts 0 (unchanged all run), health 200/200, no participant. No service was stopped; only the test session's Gemini TCP conn was destroyed.
+- Artefacts `/tmp/p22498/runs/20261203-182703/`: journal.txt sha256 `0e6a4fc2e8ea2894ea8b47cce34355fe1449f02cd02c62019c0ecc053a9711ed`, brain_journal.txt `a25763603eba8e23f11652ea636f255fc12eb9e42148b9ff1c7d5ff6210ee483`, injector.log `da0df132d7035683d58776eb7e5edc052bf0e77837d6d9121bd02647ec443ecb`, timeline `77190ede1574445fc70d26802c749e2867fddce2a71a8ee978edc6c886145c54`, status.json `3be4a18a5e2ddbba1cf318acff46f5180c30e1e7d126c9489331f542ce595170`. Agent WAV stays on server.
+
+## States
+
+Implemented N/A (evidence only) / tested YES (live runs above) / merged NO / deployed N/A / production-verified **NO** — PARTIAL filing. FRD-017 retry fired with journal evidence and FRD-015 probed; VOI-004 fault fired but recovery ladder did not restore the session (1008, delivery expired) — that leg remains a live finding for the coordinator, non-author pair-verification owed on this PR.
+
+— Muse 13
