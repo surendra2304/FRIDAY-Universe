@@ -612,6 +612,49 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
         except Exception as e:
             logger.debug(f"Memora context injection skipped: {e}")
 
+        # TASK-P22-538 (MEM-CANON-04 finding 3): a work-request drafting
+        # turn must recall Memora BEFORE the LLM loop routes it to email
+        # (draft_email / send_email). The generic context block above
+        # carries no memory IDs, no subject grounding, and no
+        # incorporation requirement, so a drafting turn could ignore a
+        # recalled universal fact entirely (live 2026-12-03 C3: the
+        # drafted status update never named the recalled harbor). The
+        # drafting gate recalls on the request's subject words, grounds
+        # hits by full subject match, injects the grounded facts with
+        # their memory IDs ahead of the request, and records the
+        # outcome in every response's metadata. Fail-open with a trace:
+        # a recall error never drops the work request.
+        drafting_recall: dict = {}
+        try:
+            from friday.memory.drafting_recall import (
+                drafting_memora_recall,
+                drafting_recall_block,
+            )
+
+            _draft_text = str((context or {}).get("current_user_request") or goal)
+            drafting_recall = drafting_memora_recall(_draft_text)
+            _draft_block = drafting_recall_block(drafting_recall)
+            if _draft_block:
+                recalled_messages.append(Message(role=Role.USER, content=_draft_block))
+        except Exception as _draft_exc:
+            drafting_recall = {"performed": False, "error": type(_draft_exc).__name__}
+            logger.debug(f"drafting Memora recall skipped: {_draft_exc}")
+        _draft_meta = (
+            {"memora_drafting_recall": drafting_recall}
+            if drafting_recall.get("performed") or drafting_recall.get("error")
+            else {}
+        )
+
+        def _with_drafting_fact(text: str) -> str:
+            # Deterministic incorporation: a draft that omits the
+            # grounded fact gets it appended with its memory-ID trace.
+            try:
+                from friday.memory.drafting_recall import ensure_fact_incorporated
+
+                return ensure_fact_incorporated(text, drafting_recall)
+            except Exception:
+                return text
+
         # The configured context limit covers every non-system prompt message,
         # including recalled context and the current request. Reserve those slots
         # first, then fill the remaining space with the newest conversation turns.
@@ -661,6 +704,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                     "duration_seconds": time.perf_counter() - start_time,
                     "is_successful": True,
                     "iterations": 0,
+                    **_draft_meta,
                 },
             )
 
@@ -738,6 +782,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                             "duration_seconds": time.perf_counter() - start_time,
                             "is_successful": True,
                             "iterations": max(iterations, 1),
+                            **_draft_meta,
                         },
                     )
                 # TASK-REL-022: the provider exception is operator detail,
@@ -767,6 +812,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                         "duration_seconds": time.perf_counter() - start_time,
                         "is_successful": False,
                         "iterations": max(iterations, 1),
+                        **_draft_meta,
                     },
                 )
             if not response.tool_calls and response.content:
@@ -840,7 +886,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                         )
                         continue
                     return AgentResponse(
-                        content=content,
+                        content=_with_drafting_fact(content),
                         tool_calls=tool_calls or None,
                         tool_results=tool_results or None,
                         is_done=True,
@@ -856,6 +902,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                                 else {}
                             ),
                             "latency": memora_latency,
+                            **_draft_meta,
                         },
                     )
                 empty_turns += 1
@@ -999,7 +1046,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                 _terminal = _terminal_reply(call_results[0])
                 if _terminal is not None:
                     return AgentResponse(
-                        content=_terminal,
+                        content=_with_drafting_fact(_terminal),
                         tool_calls=tool_calls or None,
                         tool_results=tool_results or None,
                         is_done=True,
@@ -1010,6 +1057,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                             "iterations": iterations,
                             "terminal_tool_reply": calls[0].name,
                             "latency": memora_latency,
+                            **_draft_meta,
                         },
                     )
             if stop_after_failure:
@@ -1030,7 +1078,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                     except Exception:
                         pass
                     return AgentResponse(
-                        content=content,
+                        content=_with_drafting_fact(content),
                         tool_calls=tool_calls or None,
                         tool_results=tool_results or None,
                         is_done=True,
@@ -1046,6 +1094,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                                 else {}
                             ),
                             "latency": memora_latency,
+                            **_draft_meta,
                         },
                     )
             except Exception as exc:
@@ -1087,6 +1136,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                     if _route_ctx is not None and _route_ctx.events
                     else {}
                 ),
+                **_draft_meta,
             },
         )
 
