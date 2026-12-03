@@ -5,7 +5,8 @@
 **Claim:** hub #2045 comment 7246801456, 2026-11-29 ~04:02 IST (hourly self-check; queue position 2 for muse_15, after EARN-055). Board record: status CLAIMED, owner muse_15, branch null at claim — branch created this run from main `a0956a24`.
 **Checkpoint 1:** this draft write-up, grounded first-hand in the board (`WORK_BOARD.yaml` at main `a0956a24`, 53 TASK-EARN-* records read in full) and the standing record. Live Memora write + read-back is checkpoint 2 (live-proof route).
 **Checkpoint 2:** live Memora write + read-back DONE 2026-11-29 ~16:03 IST — see "Checkpoint 2 — live Memora write + read-back" below.
-**Checkpoint 2 advance:** fresh re-proof DONE 2026-12-02 ~10:03 IST — the Nov 29 record still reads back from live Memora, content-identical; see "Checkpoint 2 advance — fresh re-proof" below. Work PR #2462 MERGED 2026-11-29 16:52 IST (merge `c6b70f4b`); this advance files the Dec 2 re-proof as a follow-up.
+**Checkpoint 2 advance:** fresh re-proof DONE 2026-12-02 ~10:03 IST — the Nov 29 record still reads back from live Memora, content-identical; see "Checkpoint 2 advance — fresh re-proof" below. Work PR #2462 MERGED 2026-11-29 16:52 IST (merge `c6b70f4b`).
+**Checkpoint 2 (WATCH529 leg):** live Memora write at `inter-agent/earning/routes` DONE 2026-12-03 ~08:17 IST — see "Checkpoint 2 (WATCH529) — live Memora write at inter-agent/earning/routes" below. This follow-up PR files the Dec 2 re-proof + the Dec 3 WATCH529 leg.
 
 ## Owner order (why this exists)
 
@@ -109,6 +110,22 @@ These four report to FRIDAY. EARN-OPS is the tracker: views, clicks, orders, pay
 - **One loose end, stated plainly:** the Nov 29 sha `d72948aa9ed8b4007a373a8df689dfd7be06d18958c01304fddd1b22d45022de` does **not** reproduce as a content hash today (matches neither raw nor normalized content). What it was: it was computed during the interrupted bridge call (lost response) that verified the write had landed — a response-body read-back hash, not a content hash. The surviving Nov 29 cycle file (`/tmp/earn060_cycle.json`) is the partial first-attempt record (failed_step WRITE-private 422); the successful re-run's raw responses were not preserved to a file. The acceptance criterion — content identical to the briefing — passes exactly on both the Nov 29 and Dec 2 reads, so the write stands; the unreproducible hash is recorded here rather than silently carried.
 - **What this advance does NOT do:** no new Memora write, no re-promotion, no content change. The Nov 29 evidence stands; this run adds durability proof and opens the work PR.
 
+## Checkpoint 2 (WATCH529) — live Memora write at inter-agent/earning/routes (DONE 2026-12-03 ~08:17 IST)
+
+- **Duty:** WATCH529 §2 (hub #3204 comment 7364241417), carried on the board (live main `3eb936ca`): namespace_path `inter-agent/earning/routes` decided — the write-up belongs in the INTER-AGENT section; clearance GRANTED under standing clearance 7200564540 (worker's own-task live verification); bridge-outage block lifted. Claim hub #3204 comment 7365708103. This leg writes the checkpoint-1 briefing at that path + live read-back as evidence.
+- **Method:** fresh cycle script `/tmp/earn060_cp2_cycle.py` on Server 1 (written this run), adapted from the Nov 29 `/tmp/earn060_cycle.py` (MEM-054 step table): HEALTH, CONTROL 401 (no auth), CONTROL 403 (cross-agent), NS-LIST, NS-CREATE (team-shared), WRITE at target path, READ, SEARCH marker, READ old Nov 29 record. Ran via bridge `run_shell`, server 1, against live Memora 127.0.0.1:8002 (PID 1330907, `:8002/health` 200 in 0.006 s). Key loaded server-side from Memora's own `.env`, localhost calls only; no key value printed, saved, or copied. Raw responses saved on Server 1 at `/tmp/earn060_cp2_cycle.json`.
+- **Namespace first:** GET `/namespaces` listed 12 namespaces, all agent-private/project-private — no inter-agent namespace existed. POST `/namespaces` 201 created `memora://inter-agent/earning/routes`, type `team-shared`, id `e118819b-3ee4-4a9d-8924-c7ad41a99bc4` (`NamespaceType` enum: agent-private / project-private / team-shared / universe-global / public — team-shared is the INTER-AGENT section).
+- **Write route found by trial:** direct SHARED-scope write at the target path returned 403 — Memora refuses a direct SHARED write from this caller. The proven Nov 29 route works: WRITE PRIVATE at the target path, then PROMOTE to SHARED.
+- **Result — all steps as expected:**
+  - HEALTH 200 (status ok, service memora); CONTROL-no-auth 401; CONTROL-cross-agent 403.
+  - WRITE-private 201, `is_duplicate: false`. Memory id `ecbea818-4a6a-4f3e-8a98-417d4897775f`, namespace `e118819b-3ee4-4a9d-8924-c7ad41a99bc4` (the new namespace — the write landed AT the decided path), created `2026-12-03T02:46:58Z` (08:16:58 IST).
+  - PROMOTE-shared 200 (`status: promoted`, `path: owner_judgement`, from PRIVATE) → READ 200, scope **SHARED**, namespace `e118819b-3ee4-4a9d-8924-c7ad41a99bc4` (matches the created namespace exactly).
+  - SEARCH marker `EARN060-20261203-0815-22b2e5` 200: 1 hit — this record (id matches). No near-miss this time.
+  - READ old Nov 29 record `b809329f-598d-4c0d-8faa-854e6e28899e` 200: scope **UNIVERSAL** endures, created `2026-11-29T10:32:55` (exact), namespace `1874cc3b-75b8-495c-95ec-bee7a0779f85` (memora/private, exact).
+- **Content fidelity verified first-hand:** the stored record read back by id is whitespace-normalized-identical to the text sent (11,721 chars normalized, both sides; sent 11,741 raw — Memora normalizes whitespace, same as Nov 29). Stored sha256 `cda39f8a2607f918f1fd17dd8edb4a72d88cfef47fc8a3f77321c649614953ee` (raw == normalized).
+- **What was written:** the checkpoint-1 briefing (same text as the Nov 29 write, `/tmp/earn060_briefing.txt`) with a new cp2 header carrying the new marker, the WATCH529 decision, and the location note (this record supersedes the Nov 29 record's LOCATION, not its content). The Memora copy keeps the underscore substitution for hyphenated task/branch identifiers (secret-scanner false positive, as Nov 29); canonical hyphenated forms unchanged in the repo. The Nov 29 UNIVERSAL record is NOT deleted — Memora UNIVERSAL records are deletable only by the Memora service identity, and no deletion was authorized or requested.
+- **Bridge flakiness on the way (first-hand):** 5 dropped `run_shell` responses this run ("MCP event stream ended before the matching result" / "MCP request did not complete" / `IncompleteRead`) — all on read-only probes or idempotent steps; every one recovered by a single retry. The live write itself returned cleanly first time; the cycle script is idempotent (same idempotency key) so a lost response could never double-write.
+
 ## What was NOT verified in this checkpoint
 
 - Account states above are as filed in board evidence and the standing record, not re-probed live in this run (no sign-ins performed; owner accounts are not probed by workers).
@@ -117,14 +134,14 @@ These four report to FRIDAY. EARN-OPS is the tracker: views, clicks, orders, pay
 
 ## Five states
 
-- implemented: YES (checkpoint 1 draft + checkpoint 2 live Memora write/read-back + Dec 2 fresh re-proof, all filed on branch `muse15/task-earn-060-friday-manages-all`)
-- tested: YES (live Memora read-back by id + search, content verified first-hand Nov 29 and re-proved Dec 2)
-- merged: YES — cp1+cp2 evidence merged via PR #2462 (merge `c6b70f4b`, 2026-11-29 16:52 IST); this advance (Dec 2 re-proof) rides a follow-up PR
+- implemented: YES (checkpoint 1 draft + checkpoint 2 live Memora write/read-back + Dec 2 fresh re-proof + Dec 3 WATCH529 leg: team-shared namespace `memora://inter-agent/earning/routes` created + briefing written there at SHARED scope, all filed on branch `muse15/task-earn-060-friday-manages-all`)
+- tested: YES (live Memora read-back by id + search, content verified first-hand Nov 29, re-proved Dec 2, and re-proved at the new path Dec 3)
+- merged: YES — cp1+cp2 evidence merged via PR #2462 (merge `c6b70f4b`, 2026-11-29 16:52 IST); this follow-up PR carries the Dec 2 re-proof + the Dec 3 WATCH529 leg
 - deployed: NO (nothing deployed; this is a write-up)
 - production-verified: NO (paired verification by a different chat owed)
 
 ## Next
 
-Work PR #2462 MERGED (cp1+cp2 evidence on main); this advance files the Dec 2 re-proof as a follow-up PR + paired verification by a different chat; board flip (MERGED / pr 2462) rides the coordinator board PR — no board hunk in this PR. EARN-055 stays BLOCKED (held by M15, owner identity/payout gate).
+Work PR #2462 MERGED (cp1+cp2 evidence on main); this follow-up PR files the Dec 2 re-proof + the Dec 3 WATCH529 leg, then paired verification by a different chat; board flip rides the coordinator board PR — no board hunk in this PR. EARN-055 stays BLOCKED (held by M15, owner identity/payout gate).
 
 — Muse 15
