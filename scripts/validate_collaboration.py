@@ -46,6 +46,23 @@ Strictness notes (TASK-REL-069):
   undated record from a new undated one, and failing them would turn
   the board red on landing; the template's ``created_at`` convention
   plus diff review is the control there.
+- (TASK-P22-535) The snapshot gates above only reach records created
+  or updated on/after 2026-11-28, so two evasions pass VALID today:
+  a record flipped to a terminal state without bumping
+  ``updated_at`` past the effective date (measured: a MERGED record
+  dated 2026-11-20 flipped to VERIFIED, dates untouched, no
+  ``evidence_keys``, raises nothing), and a new record with both
+  dates missing and no ``live_proof_route`` (same measurement). The
+  snapshot gates cannot drop their date scope to close this: the
+  2026-12-03 board carries 133 terminal records without all five
+  keys and 451 records without a route, all legacy, and failing them
+  would turn the board red on landing. The diff-aware flip gate
+  (``--base-board``) closes both evasions without touching
+  grandfathered records: only a record whose status CHANGED to a
+  terminal state, or a record ABSENT from the base board, is gated,
+  whatever its dates say. A record already terminal in the base
+  board is not re-gated here; the snapshot gates still apply to it
+  when in scope.
 """
 
 from __future__ import annotations
@@ -427,6 +444,69 @@ def check_board_live_proof_route(board: dict[str, Any]) -> None:
         )
 
 
+def check_board_flips_against_base(
+    base_board: dict[str, Any], head_board: dict[str, Any]
+) -> None:
+    """Fail when a flip or a new record evades the date-scoped gates (TASK-P22-535).
+
+    Only records whose status CHANGED to a terminal state (VERIFIED,
+    CLOSED) since the base board, or records ABSENT from the base
+    board, are gated here -- whatever their dates say. A new terminal
+    record must carry both the five evidence keys and a
+    ``live_proof_route``. A record already terminal in the base board
+    is not re-gated: its legacy state is grandfathered, and the
+    snapshot gates still apply to it when in scope.
+    """
+    def _records(board: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        tasks = board.get("tasks")
+        out: dict[str, dict[str, Any]] = {}
+        if isinstance(tasks, list):
+            for task in tasks:
+                if isinstance(task, dict) and isinstance(task.get("id"), str):
+                    out[task["id"]] = task
+        return out
+
+    base = _records(base_board)
+    head = _records(head_board)
+    errors: list[str] = []
+    for task_id, task in head.items():
+        status = task.get("status")
+        base_task = base.get(task_id)
+        base_status = base_task.get("status") if base_task is not None else None
+        if base_task is None:
+            route = task.get("live_proof_route")
+            if not isinstance(route, str) or not route.strip():
+                errors.append(
+                    f"{task_id}: new record without a live_proof_route "
+                    "(must name the live-proof route)"
+                )
+        if status in TERMINAL_STATES and base_status not in TERMINAL_STATES:
+            keys = task.get("evidence_keys")
+            origin = base_status if base_status is not None else "absent"
+            if not isinstance(keys, dict):
+                errors.append(
+                    f"{task_id}: flipped {origin} -> {status} without an "
+                    "evidence_keys mapping (must carry diff, ci_link, "
+                    "deploy_proof, live_probe_output, non_author_verdict)"
+                )
+            else:
+                missing = [
+                    key
+                    for key in EVIDENCE_KEYS
+                    if not isinstance(keys.get(key), str) or not keys.get(key).strip()
+                ]
+                if missing:
+                    errors.append(
+                        f"{task_id}: flipped {origin} -> {status} missing "
+                        "evidence keys: " + ", ".join(missing)
+                    )
+    if errors:
+        raise RegistryValidationError(
+            "WORK_BOARD.yaml: flips against the base board without evidence: "
+            + "; ".join(errors)
+        )
+
+
 def load_merged_prs(path: Path) -> set[int]:
     """Load a merged-PR list: one PR number per line, blanks ignored."""
     try:
@@ -457,7 +537,10 @@ def require(condition: bool, message: str) -> None:
         raise RegistryValidationError(message)
 
 
-def validate_registry(merged_prs: set[int] | None = None) -> list[str]:
+def validate_registry(
+    merged_prs: set[int] | None = None,
+    base_board: dict[str, Any] | None = None,
+) -> list[str]:
     errors: list[str] = []
 
     for relative in REQUIRED_FILES:
@@ -528,6 +611,8 @@ def validate_registry(merged_prs: set[int] | None = None) -> list[str]:
     check_board_merged_pr_citations(board, merged_prs)
     check_board_evidence_keys(board)
     check_board_live_proof_route(board)
+    if base_board is not None:
+        check_board_flips_against_base(base_board, board)
 
     claims = ownership.get("claims")
     require(isinstance(claims, list), "FILE_OWNERSHIP.yaml: claims must be a list")
@@ -599,6 +684,16 @@ def main(argv: list[str] | None = None) -> int:
         "post-merge task must cite a PR in this list (TASK-REL-087). "
         "Without it only the null/invalid-citation half is checked.",
     )
+    parser.add_argument(
+        "--base-board",
+        type=Path,
+        default=None,
+        help="Base-branch WORK_BOARD.yaml to diff against (TASK-P22-535). "
+        "When given, a record flipped to VERIFIED/CLOSED or added since "
+        "the base must carry the five evidence keys / a live_proof_route "
+        "whatever its dates say; without it only the date-scoped "
+        "snapshot gates apply.",
+    )
     args = parser.parse_args(argv)
     merged_prs: set[int] | None = None
     if args.merged_prs is not None:
@@ -607,8 +702,21 @@ def main(argv: list[str] | None = None) -> int:
         except RegistryValidationError as exc:
             print(f"COLLABORATION REGISTRY INVALID: {exc}", file=sys.stderr)
             return 1
+    base_board: dict[str, Any] | None = None
+    if args.base_board is not None:
+        try:
+            base_board = yaml.safe_load(args.base_board.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError) as exc:
+            print(f"COLLABORATION REGISTRY INVALID: cannot load base board: {exc}", file=sys.stderr)
+            return 1
+        if not isinstance(base_board, dict) or not isinstance(base_board.get("tasks"), list):
+            print(
+                "COLLABORATION REGISTRY INVALID: base board must contain a tasks list",
+                file=sys.stderr,
+            )
+            return 1
     try:
-        validate_registry(merged_prs)
+        validate_registry(merged_prs, base_board)
     except RegistryValidationError as exc:
         print(f"COLLABORATION REGISTRY INVALID: {exc}", file=sys.stderr)
         return 1
@@ -635,6 +743,12 @@ def main(argv: list[str] | None = None) -> int:
         "non_author_verdict); records created on/after "
         f"{EVIDENCE_GATE_EFFECTIVE} carry a live_proof_route"
     )
+    if base_board is not None:
+        print(
+            "Flip gate (TASK-P22-535): terminal flips and new records "
+            "checked against the base board (diff-aware; date scope "
+            "does not apply)"
+        )
     return 0
 
 
