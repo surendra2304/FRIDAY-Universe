@@ -466,3 +466,232 @@ def test_public_gateway_down_exits_2(monkeypatch):
     assert evidence["ok"] is False
     assert evidence["agents"] == []
     assert evidence["gateway_health"]["reachable"] is False
+
+
+# --- TASK-P22-456: per-agent CLI slice (positional agent, --list-agents,
+# --format md, schema_version + per-record command) ---
+
+
+def test_positional_single_agent(monkeypatch, stub):
+    module = load_live_probe()
+    monkeypatch.setenv("INFERENCE_API_KEY", "dummy-key-for-test")
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        code = module.main(["memora", "--gateway", stub.url])
+    evidence = json.loads(buf.getvalue())
+    assert code == 0
+    assert evidence["ok"] is True
+    assert len(evidence["agents"]) == 1
+    record = evidence["agents"][0]
+    assert record["agent"] == "memora"
+    assert record["pass"] is True
+    assert record["command"] == "python scripts/live_probe.py memora"
+    assert stub.ping_calls == ["memora"]
+    assert stub.execute_calls == ["memora"]
+
+
+def test_positional_and_agents_conflict_exits_2(monkeypatch, stub):
+    module = load_live_probe()
+    monkeypatch.setenv("INFERENCE_API_KEY", "dummy-key-for-test")
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        code = module.main(
+            ["memora", "--gateway", stub.url, "--agents", "friday"]
+        )
+    assert code == 2
+    assert buf.getvalue() == ""  # usage error goes to stderr, no JSON emitted
+    assert stub.ping_calls == []
+    assert stub.execute_calls == []
+
+
+def test_unknown_positional_agent_exits_2(monkeypatch, stub):
+    module = load_live_probe()
+    monkeypatch.setenv("INFERENCE_API_KEY", "dummy-key-for-test")
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        code = module.main(["nope", "--gateway", stub.url])
+    assert code == 2
+    assert buf.getvalue() == ""
+    assert stub.ping_calls == []
+    assert stub.execute_calls == []
+
+
+def test_agents_deduped_preserving_order(monkeypatch, stub):
+    code, evidence = run_probe(
+        monkeypatch, stub.url, ["--agents", "friday,friday,memora"]
+    )
+    assert code == 0
+    assert evidence["ok"] is True
+    assert [r["agent"] for r in evidence["agents"]] == ["friday", "memora"]
+    assert stub.ping_calls == ["friday", "memora"]
+    assert stub.execute_calls == ["friday", "memora"]
+
+
+def test_list_agents_no_network(monkeypatch, stub):
+    module = load_live_probe()
+    monkeypatch.setenv("INFERENCE_API_KEY", "dummy-key-for-test")
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        code = module.main(["--list-agents", "--gateway", stub.url])
+    out = buf.getvalue()
+    assert code == 0
+    for agent in module.AGENTS:
+        assert agent in out
+        assert f"python scripts/live_probe.py {agent}" in out
+        assert f"python scripts/live_probe.py {agent} --public" in out
+    assert stub.ping_calls == []
+    assert stub.execute_calls == []
+
+
+def test_markdown_format(monkeypatch, stub):
+    stub.fail_ping = {"stratex"}
+    module = load_live_probe()
+    monkeypatch.setenv("INFERENCE_API_KEY", "dummy-key-for-test")
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        code = module.main(["--gateway", stub.url, "--format", "md"])
+    out = buf.getvalue()
+    assert code == 1
+    assert "passed 9" in out
+    assert "failed 1" in out
+    stratex_rows = [line for line in out.splitlines() if "stratex" in line]
+    assert stratex_rows and any("FAIL" in line for line in stratex_rows)
+    assert any("PASS" in line for line in out.splitlines() if "memora" in line)
+    assert "| Agent | Health | Real request | Verdict |" in out
+    with pytest.raises(json.JSONDecodeError):
+        json.loads(out)
+
+
+def test_markdown_output_file(monkeypatch, stub, tmp_path):
+    module = load_live_probe()
+    monkeypatch.setenv("INFERENCE_API_KEY", "dummy-key-for-test")
+    output_path = tmp_path / "probe.md"
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        code = module.main(
+            [
+                "--gateway",
+                stub.url,
+                "--agents",
+                "friday,memora",
+                "--format",
+                "md",
+                "--output",
+                str(output_path),
+            ]
+        )
+    assert code == 0
+    file_text = output_path.read_text(encoding="utf-8")
+    assert file_text == buf.getvalue()
+    assert file_text.startswith("# live_probe.py evidence")
+    assert "| friday |" in file_text
+
+
+def test_schema_version_and_command_fields(monkeypatch, stub, public_stub):
+    code, evidence = run_probe(monkeypatch, stub.url, ["--agents", "friday,memora"])
+    assert code == 0
+    assert evidence["schema_version"] == 1
+    for record in evidence["agents"]:
+        assert record["command"] == (
+            f"python scripts/live_probe.py {record['agent']}"
+        )
+    code, public_evidence = run_public_probe(
+        monkeypatch, public_stub.url, ["forge"]
+    )
+    assert code == 0
+    assert public_evidence["schema_version"] == 1
+    assert len(public_evidence["agents"]) == 1
+    public_record = public_evidence["agents"][0]
+    assert public_record["agent"] == "forge"
+    assert public_record["command"].endswith("--public")
+    assert public_record["command"] == "python scripts/live_probe.py forge --public"
+
+
+def test_public_positional_single_agent(monkeypatch, public_stub):
+    module = load_live_probe()
+    monkeypatch.delenv("INFERENCE_API_KEY", raising=False)
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        code = module.main(["--public", "forge", "--gateway", public_stub.url])
+    evidence = json.loads(buf.getvalue())
+    assert code == 0
+    assert evidence["ok"] is True
+    assert evidence["mode"] == "public"
+    assert [r["agent"] for r in evidence["agents"]] == ["forge"]
+    assert public_stub.health_calls == ["forge"]
+    assert public_stub.real_calls == ["forge"]
+
+
+def test_markdown_gateway_down(monkeypatch):
+    stub = StubGateway(gateway_down=True)
+    try:
+        module = load_live_probe()
+        monkeypatch.setenv("INFERENCE_API_KEY", "dummy-key-for-test")
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = module.main(["--gateway", stub.url, "--format", "md"])
+        out = buf.getvalue()
+    finally:
+        stub.stop()
+    assert code == 2
+    assert "no per-agent probes" in out
+    assert "gateway" in out.lower()
+    assert "unreachable" in out.lower()
+    with pytest.raises(json.JSONDecodeError):
+        json.loads(out)
+
+
+def test_health_only_command_suffix(monkeypatch, stub):
+    code, evidence = run_probe(
+        monkeypatch, stub.url, ["--agents", "memora", "--health-only"]
+    )
+    assert code == 0
+    record = evidence["agents"][0]
+    assert record["command"] == "python scripts/live_probe.py memora --health-only"
+    assert record["execute"] is None
+
+
+def test_render_markdown_escapes_pipes():
+    module = load_live_probe()
+    evidence = {
+        "tool": "live_probe.py",
+        "schema_version": 1,
+        "task": "TASK-REL-104",
+        "mode": "gateway",
+        "gateway": "http://stub",
+        "started_at": "2026-12-03T00:00:00+00:00",
+        "finished_at": "2026-12-03T00:00:01+00:00",
+        "gateway_health": {
+            "via": "GET /v1/health",
+            "status_code": 200,
+            "reachable": True,
+            "latency_ms": 1.5,
+        },
+        "agents": [
+            {
+                "agent": "memora",
+                "command": "python scripts/live_probe.py memora",
+                "health": {
+                    "via": "POST /v1/mesh/ping/memora|extra",
+                    "status_code": 200,
+                    "latency_ms": 12.3,
+                    "reachable": True,
+                },
+                "execute": {
+                    "via": "POST /v1/task/execute",
+                    "status_code": 200,
+                    "result_status": "SUCCESS",
+                },
+                "pass": True,
+            }
+        ],
+        "passed": 1,
+        "failed": 0,
+        "ok": True,
+        "caveat": "Leg B reasons in-gateway.",
+    }
+    out = module.render_markdown(evidence)
+    assert "memora\\|extra" in out
+    assert "| memora |" in out
+    assert "PASS" in out
+    assert out.rstrip().endswith("Leg B reasons in-gateway.")
