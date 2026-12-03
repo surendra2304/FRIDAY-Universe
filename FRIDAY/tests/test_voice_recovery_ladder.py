@@ -428,3 +428,50 @@ def test_entrypoint_rungs_judge_proof_via_rung_proven():
     assert "_rung_unproven_reason(" in src
     # The false-success sentence is gone from the entrypoint.
     assert "survived the grace window" not in src
+
+
+# ---------------------------------------------------------------------------
+# TASK-P22-537: caller presence gate (P22-498 ladder never fired)
+# ---------------------------------------------------------------------------
+
+def test_caller_identity_owner_and_harness():
+    # Dashboard callers and the voice acceptance harness caller both
+    # count as the human in the room. In TASK-P22-498 run 2 the
+    # harness identity muse-frd005 was in the room when Gemini died
+    # recoverable=False, but the owner-*-only gate silently skipped
+    # the recovery ladder on every watchdog poll.
+    assert worker._is_caller_identity("owner-123") is True
+    assert worker._is_caller_identity("owner") is True
+    assert worker._is_caller_identity("muse-frd005") is True
+
+
+def test_caller_identity_rejects_agent_and_empty():
+    assert worker._is_caller_identity("agent-AJ_itFTEyeAtAZu") is False
+    assert worker._is_caller_identity("") is False
+    assert worker._is_caller_identity(None) is False
+    assert worker._is_caller_identity("muse-frd005-impostor") is False
+
+
+def test_caller_participants_filters_room():
+    room = [
+        SimpleNamespace(identity="agent-AJ_itFTEyeAtAZu"),
+        SimpleNamespace(identity="muse-frd005"),
+    ]
+    assert [p.identity for p in worker._caller_participants(room)] == [
+        "muse-frd005"
+    ]
+    assert worker._caller_participants([]) == []
+
+
+def test_classify_1008_already_connected_is_provider_failure():
+    # Verbatim TASK-P22-498 run-2 session error (2026-12-03 18:31:22
+    # UTC): the plugin's internal reconnect raced the still-connected
+    # Gemini session and died recoverable=False. This must classify
+    # as a provider failure so the watchdog runs the ladder.
+    text = (
+        "type='realtime_model_error' "
+        "label='livekit.plugins.google.realtime.realtime_api.RealtimeModel' "
+        "error=APIError('1008 None. BidiGenerateContent session is "
+        "already connected to an existing client') recoverable=False"
+    )
+    assert worker._classify_provider_failure(text) is True
