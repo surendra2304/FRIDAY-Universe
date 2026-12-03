@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.agents.registry import AgentCapability, agent_registry
+from app.api.provider_stamp import get_provider_stamp
 from app.api.schemas import (
     ArtifactResponse,
     AuditEventResponse,
@@ -347,6 +348,13 @@ async def get_task(
     checkpoints = await store.list_checkpoints(task_id)
     latest_cp = checkpoints[-1] if checkpoints else None
 
+    # TASK-P22-109: FRG-009 provider stamp — which provider generated the
+    # build (mock/degraded disclosure). This twin of GET /tasks/{task_id}
+    # (mounted bare and under /api/v1, where it shadows app.api.tasks'
+    # handler by registration order) never populated the stamp, so a
+    # degraded build looked clean on this read; None for a clean build.
+    provider_stamp = await get_provider_stamp(store, task.id)
+
     return TaskDetailResponse(
         id=task.id,
         goal=task.goal,
@@ -361,6 +369,7 @@ async def get_task(
         created_at=task.created_at,
         updated_at=task.updated_at,
         workspace_dirs=ws_paths.to_dict(),
+        provider_stamp=provider_stamp,
         latest_checkpoint_id=latest_cp.id if latest_cp else None,
         checkpoints_count=len(checkpoints),
     )
