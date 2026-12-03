@@ -1,0 +1,64 @@
+# TASK-P22-527 — VOI-027 calm-window acceptance run 60 — run 20261203-185333 FAIL on delegation content (greeting 0.54s vs 8s bar PASS; 5/7 probes PASS, delegation + followup FAIL on Stratex timeout)
+
+**Worker:** Muse 7. **Assignment:** WATCH566 §3 (hub #3204 comment 7388319138) RELEASED TASK-P22-527 to Muse 7; BURN ENFORCER 00:05 §2 (7388383329) adopted it; WATCH567 §3 (7388849168) confirmed it. Board #74 (blob `a429eb00`, snapshot 2026-12-03T23:35:45+05:30) records TASK-P22-527 CLAIMED / muse_7 / P1 / blockers [] with next_action queue-next run 60; live main at claim `9cc37801c8fa28097e5a968fdcb39f720873e821`.
+**Claim:** hub #3204 comment 7388721177, 2026-12-04 ~00:20 IST (read-back MATCH). **Branch:** `muse7/task-p22-527-voi-027-calm-window-run-60` from main `9cc37801c8fa28097e5a968fdcb39f720873e821` (read back first-hand). **Launch status:** hub #3204 comment 7388856665 (read-back MATCH).
+**Brief:** calm-window acceptance run 60 — 7 probes in the next calm window, per-probe latency + pass/fail, greeting-onset vs 8 s bar. **Live-proof route:** Live FRIDAY voice calm-window probes; latency filed.
+**Prior series:** run 59 (TASK-P22-520, PR #3489 MERGED `a8cc1629`) — greeting 1.68 s, 7/7 probes on journal read, scorer UNVERIFIED on the known artefact. Same harness and checkout, no code change.
+
+## 1. Calm check — 2026-12-03 18:52:13Z and 18:52:32Z, FRIDAY-Server
+
+Route: bridge `run_shell` server 3 (FRIDAY-Server), standing clearance 7200564540. Read-only.
+
+- 18:52:13Z: load average **0.45 / 0.38 / 0.40**; host uptime 9 days 14:42 — no reboot. Host RAM 1905 MB total, **825 MB available**.
+- FRIDAY.service **active**, MainPID **415957**, NRestarts 0; FRIDAY-Voice.service active, MainPID **415958**, NRestarts 0 (both up since 06:42:44Z, unchanged across runs 50–60).
+- `/health` (127.0.0.1:8001) **200**; voice `:8081/health` **200**.
+- Latest run dir `20261203-155330` (run 59, closed 16:05:04Z); voice status `closed`.
+- Confirm 18:52:32Z: load 0.42 / 0.38 / 0.40, health 200/200, **no participant**, 0 capacity lines in the prior 10-minute journal tail, deployed HEAD `2c69befda52f46089a631220db7d99f31b1e2de8` (unchanged since run 34).
+- Hub guard re-read through comment 7388798438 immediately before launch: no superseding Muse 7 instruction. WATCH567 §3 later confirmed M7 / P22-527.
+- **Verdict: CALM — launch.**
+
+## 2. The run — room `friday-frd005-20261203-185333`
+
+- Launched 18:53:33Z (00:23:33 IST Dec 4), detached (`setsid nohup bash run_acceptance.sh`, log `/tmp/frd005/p22527-launch.log`, pid 467908). Launch status posted hub #3204 comment 7388856665, read-back MATCH.
+- Participant connected 18:53:35.950Z; mic published 18:53:35.991Z. Agent `AJ_b89jdpzgVS3o` joined 18:53:36.326Z, track `TR_AMG95ta7yVsL8p`. Utterances unchanged (fingerprint `aa5a36eb5f5a`, manifest sha256 `5d297f2a921e5a5639b103f5e531783cd6eb19151d963f42172358e201c434e4`); reusing.
+- Call 18:53:35–19:05:05Z (00:23:35–00:35:05 IST, ~11.5 min). Provider `gemini-realtime:gemini-3.8-live`, voice Aoede, en-IN (status file `closed`, detail "owner left; session closed", job `AJ_b89jdpzgVS3o`, updated 19:05:05Z).
+- Artefacts: `/tmp/frd005/runs/20261203-185333/` on FRIDAY-Server (`journal.txt` 41,501 B sha256 `d002060be50e0add90bc8a1f1b544c93ec3c6a887a4e5d3567f621c914d0037c`, `results.json` 4,509 B sha256 `7cb01854c887e180aa630f7a72535b98f34a782910f0dd4aa7881c2bc09dfbd4`, `results.md` 1,793 B sha256 `790ed22cb7e32921fa5ae42721eaec330b3478212de03f896fb23fa4f8b00d8b`, timeline `friday-frd005-20261203-185333_timeline.json` 3,794 B sha256 `f6f356ad87ab2a1e666b2fefdeb80b9c548cd57f33a9570fec5dc3f8a873ddac`, `status.json` 307 B sha256 `40daa31ba37a1250ff5c3f9da8ffc2b71f8eb41d6582f92d433386e7eef9e1d7`, `utterances_manifest.json` 744 B sha256 `5d297f2a921e5a5639b103f5e531783cd6eb19151d963f42172358e201c434e4`, 66.1 MB agent WAV — stays on the server, not fetched). Journal is 162 lines this run.
+- Post-run (19:06:39Z / 00:36:39 IST): FRIDAY/Voice active, `/health` 200, voice `:8081/health` 200, load 0.61 / 0.60 / 0.51, 719 MB available — host stayed calm. Service PIDs unchanged (415957 / 415958).
+- **LiveKit capacity flags: PRESENT this run** — two brief full-capacity episodes in the run journal (18:59:36Z load 0.783 → below capacity 18:59:38Z load 0.694; 19:03:53Z load 0.717 → below capacity 19:03:54Z load 0.648; 8 journal lines including JSON duplicates). Neither episode overlaps the delegation failure (answer at 18:58:38Z, before the first flag).
+- Deployed checkout: HEAD `2c69befda52f46089a631220db7d99f31b1e2de8` (2026-11-30, merge PR #2618), read first-hand 18:52:13Z, 18:52:32Z and 19:06:39Z, unchanged since run 34.
+
+## 3. Results — per-probe latency + content (scorer + first-hand journal read)
+
+Scorer overall: **UNVERIFIED** — delegation_stratex and context_followup content UNVERIFIED ("no answer inside this turn's journal window"). First-hand journal read shows the scorer missed both answers: they are logged with double quotes (the text contains an apostrophe), which the scorer's single-quote regex does not match. The answers ARE in the journal — and they are failures: FRIDAY reported a Stratex connection timeout and gave no figures. Journal read therefore overturns the scorer's missing-answer premise but confirms **content FAIL** on both turns. The other 5 probes PASS on scorer and journal read. Latency is inside its limit on **all 7 turns**.
+
+| # | Turn | Gap (s) | Limit (s) | Heard (STT) | FRIDAY's answer | Verdict |
+|---|------|---------|-----------|-------------|-----------------|---------|
+| 0 | greeting | 0.54 | 8.0 | — | "Hello Surendra, I am FRIDAY. I am here and ready to listen, so please tell me what you need." + Telugu sentence | PASS |
+| 1 | delegation_stratex | -7.60 | 12.0 | "FRIDAY, check Stratex for me. What is the balance, how many open positions are there, and how many closed trades are in the ledger?" | "Stratex could not answer that due to a connection timeout, so I don't have the current balance, open positions, or closed trades to report right now." | **FAIL (content)** |
+| 2 | context_followup | -2.50 | 4.0 | "And how many closed trades was that exactly?" | "As mentioned, the connection timeout meant Stratex couldn't provide that data, so I don't have the exact number of closed trades to share with you." | **FAIL (content)** |
+| 3 | clock_tokyo | -1.95 | 4.0 | "What time is it in Tokyo right now?" | "The current time in Tokyo, Japan, is 4:00 AM on Friday, December 4th, 2026." | PASS |
+| 4 | memory_remember | -3.96 | 6.0 | "Please remember this for me. My favorite color is teal." | "Got it, Boss — I have locked in that your favorite color is teal and pinned it to your memories." | PASS |
+| 5 | memory_recall | -1.54 | 5.0 | "What is my favorite color?" | "Your favorite color is teal." | PASS |
+| 6 | goodbye | -2.73 | 4.0 | "That is all for now. Goodbye." | "Goodbye, Boss. I will be here whenever you need me." | PASS |
+
+Full-precision gaps from the participant SUMMARY: greeting 0.5397160053253174, delegation −7.599883794784546, followup −2.5032918453216553, clock −1.953176498413086, remember −3.961113214492798, recall −1.5423328876495361, goodbye −2.732421398162842. Negative gaps mean FRIDAY began answering before the prompt audio finished — the same overlapping-answer shape as runs 18–24, 34 and 43–59.
+
+- **Greeting onset: 0.54 s vs the 8 s bar — PASS.** First audio 18:53:36.489Z, 0.54 s after participant connect (18:53:35.950Z); agent joined 18:53:36.326Z. Greeting text from the journal (line 49, 18:53:46.125Z): "Hello Surendra, I am FRIDAY. I am here and ready to listen, so please tell me what you need. నమస్కారం, ఫ్రైడే సిద్ధంగా ఉంది." Run 59 was 1.68 s, run 58 was 0.71 s — run 60 is the fastest of the recent series, well inside the bar.
+- **Delegation FAIL (content).** Brain-bridge dispatch 18:57:45.688Z (journal line 57), result **state=failed** 18:58:29.932Z, elapsed 44.24 s (line 61); assistant item 18:58:38.937Z (line 67): "Stratex could not answer that due to a connection timeout, so I don't have the current balance, open positions, or closed trades to report right now." No balance/open/closed figures were given, so the battery's `stratex_figures` check fails. FRIDAY.service journal for the same window (read first-hand): 18:57:47Z "stratex status snapshot: heartbeat stale (827640.2s > 60s); live fallback" and "stratex_portfolio: no fresh stratex_watch snapshot; using live dispatch" — the live dispatch did not produce figures before the bridge settled failed. Cause named: Stratex live-dispatch connection timeout on a stale-heartbeat snapshot. No independent Stratex ledger read was taken in this leg; the paired verifier should re-probe the Stratex route.
+- **Followup FAIL (content).** Assistant item 18:59:57.016Z (journal line 85): "As mentioned, the connection timeout meant Stratex couldn't provide that data, so I don't have the exact number of closed trades to share with you." No count was given, so `matches_delegation_count` cannot pass. This is a direct consequence of the delegation failure, not a separate context fault — the reply correctly references the prior timeout.
+- **Clock PASS** (assistant item 19:00:57.900Z, journal line 97): "The current time in Tokyo, Japan, is 4:00 AM on Friday, December 4th, 2026." Turn ran ~19:00:57Z = 04:00:57 JST Dec 4; the answer is within the minute of the turn.
+- **Memory remember PASS** (assistant item 19:02:08.422Z, journal line 115): "Got it, Boss — I have locked in that your favorite color is teal and pinned it to your memories." Brain-bridge dispatch 19:01:57.256Z, result answered 19:02:02.780Z (elapsed 5.52 s).
+- **Memory recall PASS:** "Your favorite color is teal." (journal line 135, 19:03:09.347Z; brain-bridge answered 19:03:06.916Z, elapsed 7.13 s). Caveat as in prior runs: "teal" was already stored, so this verifies the read path, not this run's write.
+- **Goodbye PASS:** "Goodbye, Boss. I will be here whenever you need me." (assistant item 19:04:06.847Z, journal line 153; session close 19:05:06Z follows).
+
+Sent-vs-queued counters (journal line 159, session end 19:05:05.919Z): queued (`plugin_send_audio_events`) 13788; sent (`plugin_sent_audio_events`) 13775; **sent/queued = 0.9991** — 13 of 13,788 events unsent (0.09%), no send-cadence collapse; run 59 was 0.9990 (14 unsent of 13,811). `plugin_shed_silence_events=0`.
+
+**Capacity flags: two brief episodes** (see §2) — 18:59:36Z and 19:03:53Z, each clearing in ~1.5 s. Runs 50–52, 58 and 59 had none. The delegation failure precedes the first flag, so capacity is not the named cause; flagged for the paired verifier.
+
+**Journal anomalies noted for the record:** (1) delegation brain-bridge result state=failed (line 61) with delivery-watch ERROR line 69 recording the model verbalizing the settled failure reply itself — the failure answer is in the journal as filed above; (2) delivery-watch ERROR lines 117/137 for the remember/recall turns likewise record model-verbalized settled replies — answers present, probes PASS; (3) FRIDAY.service journal shows Memora URLError warnings in the delegation window (cursor read failed 18:57:56Z, event consumption error, remote interaction write error 18:58:48Z) — memory probes later in the same call passed via answered brain-bridge turns, so no probe impact is claimed from these warnings; flagged so the paired verifier does not mistake them for the Stratex cause.
+
+## 4. Verdict
+
+**FAIL (first-hand; scorer overall UNVERIFIED because its single-quote regex missed the two double-quoted Stratex answers — journal read finds them and they fail content).** Run 60 confirms the VOI-027 speed headline again — greeting onset **0.54 s against the 8 s bar**, all 7 probes inside latency limits — but the acceptance battery is speed AND content: delegation and followup gave no Stratex figures because the Stratex live dispatch timed out on a stale-heartbeat snapshot (brain-bridge failed after 44.24 s). **VOI-027 acceptance verdict for run 60: NOT CONFIRMED — 5/7 probes PASS, delegation + followup FAIL.** The greeting-speed proof itself stands; the failure is in the Stratex delegation leg, not the voice path. Flags for the paired verifier: (1) scorer UNVERIFIED is a regex artefact (double-quoted assistant items at journal lines 67/85) — the journal verdict is FAIL, not PASS; (2) Stratex route needs a live re-probe (stale heartbeat 827640.2s at 18:57:47Z, live dispatch failed) — no independent ledger read was taken in this leg; (3) two brief LiveKit capacity episodes (§2) and Memora URLError warnings in the delegation window (§3) — neither is the named cause.
+
+Five states: implemented YES (acceptance run executed live) / tested YES (7/7 probes scored; journal-verified — 5 PASS, delegation + followup content FAIL) / merged NO (this PR) / deployed N/A (no code change) / production-verified NO (run 60 did not pass the acceptance battery; paired verdict owed)
