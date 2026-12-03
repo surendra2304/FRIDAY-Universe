@@ -477,7 +477,14 @@ This is the most important section in this prompt.
      task while a task is claimed. Its absence mid-task is the
      correct state. Only re-create it when you are idle.** The
      self-check itself is never deleted — it runs until your free
-     usage is exhausted.
+     usage is exhausted. **DISPATCH (TASK-P22-383): a worker-run
+     dispatch packet addressed to you on the hub
+     (`docs/collaboration/WORKER_RUN_DISPATCH.md`) makes the run that
+     reads it implementation-capable for that bounded leg: ack
+     `accepted` before editing, execute the leg, then ack `completed`
+     with evidence and the five states (or `blocked` with the block
+     evidence). A claimed task with a dispatch packet never waits for
+     a work-request run that the guard keeps cancelled.**
 3. **Weekly reset task.** Fires about 10 minutes after YOUR
      account's own weekly reset. On every run: re-read your actual
      reset time first and re-anchor the schedule if it has moved;
