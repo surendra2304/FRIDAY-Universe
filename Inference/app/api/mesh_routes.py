@@ -359,7 +359,7 @@ async def get_mesh_status() -> MeshStatusResponse:
 
 async def ping_mesh_peer(agent_id: str) -> dict[str, Any]:
 
-    """Pings a peer agent's health endpoint with a fast 2.0s deadline."""
+    """Pings a peer agent's health endpoint with a 10s deadline."""
 
     norm_id = agent_id.lower().strip()
 
@@ -403,7 +403,7 @@ async def ping_mesh_peer(agent_id: str) -> dict[str, Any]:
 
     try:
 
-        resp = await client.get(target_health_url, headers=headers, timeout=2.0)
+        resp = await client.get(target_health_url, headers=headers, timeout=10.0)
 
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
