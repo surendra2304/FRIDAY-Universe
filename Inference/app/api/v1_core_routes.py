@@ -1094,6 +1094,16 @@ MODEL_CONTEXT_WINDOWS: dict[str, int] = {
     "nvidia/nemotron-3.5-lightning:free": 131072,
 }
 
+#: TASK-INF-CANON-03 — catalogue models declared vision-capable in the
+#: provider-verified catalogue (app/routers/operational.py /models:
+#: only the two Gemini flashes carry the "vision" capability).
+#: gemini-3.5-flash-lite is NOT declared vision-capable there, so it
+#: is not eligible for vision selection until that catalogue verifies
+#: it — capability is never assumed from a model family name.
+VISION_CAPABLE_MODELS: frozenset[str] = frozenset(
+    {"gemini-3.8-flash", "gemini-3.6-flash"}
+)
+
 #: Request-size estimation uses the gateway's calibrated estimator
 #: constants (TASK-INF-021: 2.6 chars/token, exact form 5/13), imported
 #: from app.providers.gateway so selection and the guard can never drift
@@ -1311,6 +1321,19 @@ def _ranked_suitable_models(
     request into a 503. Under the same never-empty discipline as the
     other overlays, if dropping Groq empties the pool the unfiltered
     pool is kept.
+
+    TASK-INF-CANON-03 adds capability eligibility for vision: a
+    vision task may only select a model declared vision-capable
+    (VISION_CAPABLE_MODELS). Unlike the availability overlays this
+    is a hard eligibility constraint, not a preference signal — a
+    text-only model cannot serve a vision request at all, and the
+    class-tier downgrade disclosure cannot express the loss (a
+    flagship text model reads as "no downgrade"). The filter runs
+    before fit and the availability overlays, which then operate
+    within the capable set under their usual never-empty discipline;
+    if exclusions empty the capable set the pool is empty and the
+    caller takes the honest no-selection path instead of a
+    capability-blind serve.
     """
     ranked = MODEL_SUITABILITY.get(task_type) or MODEL_SUITABILITY["chat"]
     excluded = {(item or "").lower() for item in (exclude or set())}
@@ -1319,6 +1342,9 @@ def _ranked_suitable_models(
         for model_id in ranked
         if model_id.lower() not in excluded and model_id.lower() in _CATALOG_PROVIDERS
     ]
+    # TASK-INF-CANON-03: vision capability eligibility (see docstring).
+    if task_type == "vision":
+        pool = [model_id for model_id in pool if model_id.lower() in VISION_CAPABLE_MODELS]
     # TASK-IG-INF-01-FIX-01: context-window fit filter FIRST, before
     # the availability overlays — a long-window model must not be
     # removed before fit runs (see the docstring; TASK-INF-035 L4).
@@ -1465,6 +1491,11 @@ def _select_best_suitable(
             else None
         ),
     }
+    if task_type == "vision":
+        # TASK-INF-CANON-03: disclose the capability constraint that
+        # shaped this selection, so provenance shows the pick was
+        # restricted to vision-capable catalogue models.
+        record["capability_requirement"] = "vision"
     if fit_applied:
         window = MODEL_CONTEXT_WINDOWS.get(chosen.lower(), 0)
         record["estimated_context_tokens"] = required_tokens
@@ -1918,6 +1949,13 @@ async def chat_completions(req: ChatCompletionRequest):
             body["provenance"]["selected_model"] = selection["model"]
             body["provenance"]["downgrade"] = selection["downgrade"]
             body["provenance"]["downgrade_reason"] = selection["downgrade_reason"]
+            if "capability_requirement" in selection:
+                # TASK-INF-CANON-03: the capability constraint behind
+                # this pick (vision picks come only from the declared
+                # vision-capable catalogue set).
+                body["provenance"]["capability_requirement"] = selection[
+                    "capability_requirement"
+                ]
 
             if "context_overflow" in selection:
                 # TASK-IG-INF-01: surface the fit accounting — the
