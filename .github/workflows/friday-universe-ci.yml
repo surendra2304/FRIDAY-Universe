@@ -1123,6 +1123,9 @@ jobs:
           # collected here for the same reason (INF-048 G5: the file was
           # collected by no PR-triggered workflow, so the routing-deadline
           # defaults-pinning test added there would have run nowhere).
+          # TASK-INF-CANON-03: tests/test_inf_canon_03_vision_capability.py
+          # is collected here for the same reason (this PR adds it; the
+          # REL-068 guard failed PR #3499 while it was uncollected).
           # TASK-REL-161: app/services/test_generation.py is collected
           # here as the regression pin for the contracts fix: the file's
           # import style broke the contracts step (qualified
@@ -1139,7 +1142,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-inference" \
             -- .venv-inference-ci/bin/python -m pytest -q $TESTMON \
-            tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py app/services/test_generation.py
+            tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py tests/test_inf_canon_03_vision_capability.py app/services/test_generation.py
 
       # TASK-REL-088: Sentinel tier-1 set (health-contract + durability +
       # foundation core files; no tier-1-named suite exists). Own venv
