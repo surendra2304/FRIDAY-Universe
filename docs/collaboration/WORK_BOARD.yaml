@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-03T17:06:21+05:30"  # IST - board PR #64 (WATCH554); base is board #63 content blob ad2b9ffd (main 6d7f4df3 after the 4 WATCH554 merges).
+snapshot_at: "2026-12-03T17:23:37+05:30"  # IST - board PR #65 (WATCH555); base is board #64 content blob d69f31cf (main 9a70349f after the 3 WATCH555 merges).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3204"  # CURRENT hub (hub #2776 froze at 2,500 comments 2026-12-03 ~02:00 IST; moved by WATCH517).
-main_head_at_snapshot: "6d7f4df3"  # Head of origin/main at WATCH554 snapshot (4 merges this run: board #3423 + #3398/#3420/#3410).
+main_head_at_snapshot: "9a70349f"  # Head of origin/main at WATCH555 snapshot (3 merges this run: board #3428 + #3401/#3412).
 warning: "Snapshot only. Refresh GitHub branches, PRs, workflows and runtime state before acting. NOTE (2026-11-10): the repository history was rewritten to purge leaked credentials; all pre-rewrite commit SHAs recorded anywhere in this registry are historical references only. The pre-rewrite bundle is preserved offline by ZAI. All collaborator branches were deleted after merge (single-branch main)."
 
 status_definitions:
@@ -3872,7 +3872,9 @@ tasks:
   - id: TASK-STR-FWD-002
 
     title: "Stratex forward entrants (phase-3): wire the two TASK-STR-RD-002 winners into governed DEMO trading"
-    status: VERIFIED
+    status: CLOSED
+    live_proof_route: 'Superseded record - no live leg; successors TASK-STR-FWD-002-FU-A / FU-C carry the live proof routes on Stratex-Server.'
+    updated_at: '2026-12-03T17:23:37+05:30'
     owner: muse_ai
     branch: "claude/task-str-fwd-002"
     prs: [272]
@@ -3886,7 +3888,14 @@ tasks:
       - "DEPLOYED + FINGERPRINT-VERIFIED: Fleet CD deployed merge 597d3619 to Server 1; sha256 of config_strategy.py / strategy_ichimoku_trend.py / strategy_dow_effect.py / measurement/forward_guard.py / autonomy/run_daemon.py on Server 1 byte-identical to the merged blobs. Live .env aligned at deploy (backup Stratex/.env.bak-fwd002-20261115112915): STRATEX_TIMEFRAMES 15m,5m,1m,1h -> 1d,4h; STRATEX_CRYPTO_SYMBOLS 22 -> CRYPTO30; allowlist -> strategy_adx_ema,strategy_dow_effect,strategy_ichimoku_trend; RISK_PER_TRADE_PCT 0.005 -> 0.01 (phase-3 1% cap); stop band 0.005/0.030 -> 0.001/0.15 (judged stops exceed 3%); ADX_THRESHOLD 25 -> 0 (legacy daemon filter, part of NEITHER judged strategy); position caps 10/5 -> 30/30. Unchanged: BINANCE_LEVERAGE=3, MAX_DAILY_LOSS_PCT=0.03 (3% breaker armed), MIN_EXPECTANCY_R=0.05 (both judged priors clear it), ENTRY_CONFLUENCE=1, ALLOW_LIVE_TRADING off + code-level live gate off."
       - "PRODUCTION VERIFICATION (Server 1 journal, daemon PID 2538683 started 2026-11-15 11:29:47 IST): governance line 11:29:49 IST — executable=['strategy_dow_effect', 'strategy_ichimoku_trend'] observe_only=['strategy_adx_ema']; first scan cycle evaluated BOTH strategies on ALL 30 CRYPTO30 symbols on their judged timeframes (dow 1d, ichimoku 4h), decisions logged per strategy/symbol; 18+ scan cycles in the first minutes, heartbeat scan errors=0, daily_loss_limit_hit=false; NO_SIGNAL on every current bar (expected: Sunday — dow's last closed daily bar is Saturday, not a Monday signal bar; no ichimoku TK-cross+cloud event on the latest closed 4h bars). No trade was forced. Fill-ledger write path proven for the new tags via a scratch-ledger round-trip (append_fill + guard read of strategy_dow_effect; the real ledger is untouched at 9 rows). Forward guard evaluated live against the real ledger: both strategies 0 trades, no breach, DD limit armed ($527.95 at crypto-account equity; the daemon's own evaluation uses its composite equity basis, the same basis as the 3% daily breaker). Zero tracebacks since restart; the only ERROR lines are the pre-existing Telegram 409 polling conflicts."
       - "DISCLOSED DEVIATIONS (production-forced, also in PR #272): (1) judged entries fill at next-bar open; live entries are market orders during that bar with brackets re-anchored to the fill price via sl_dist/tp_dist (the daemon's designed judged-geometry path); (2) dow TIME exits are daemon market closes once entry bar + 5 bars have fully elapsed (scan-cadence granularity on a 5-day hold) and are booked by the reconciler under its generic broker-exit label, with an explicit journal line identifying them as judged bracket_time exits; (3) one position per symbol across strategies (engine constraint) vs per-strategy in the simulator — can only delay a signal, never invent one; (4) the guard's 5% DD limit uses the daemon's composite equity (demo-fapi + OANDA), the same basis as the existing daily breaker; (5) during scratch-ledger verification one synthetic record was rejected by append_fill validation (field-name error by this crew) — the rejection updated the pre-existing (2026-11-14) unrecorded_close measurement alert's detail/count; no real fill was lost or altered."
-    next_action: "Forward window runs from FORWARD START 2026-11-15 11:29:49 IST under the phase-3 protocol (8 weeks AND >=100 closed trades per strategy; kill criteria armed). First possible dow entries: scans evaluating Monday 2026-11-17's daily bar; ichimoku entries whenever a judged 4h cross+cloud event fires. TASK-STR-RD-003 continues strategy discovery; passers are added under the owner's standing rule. Sleeve entrant (RD-002 Stage-C best-per-class portfolio) approved by the owner 2026-11-15 ~11:46 IST as a scope extension of this task — separate PR + its own FORWARD START to follow under TASK-STR-FWD-002."
+      - "WATCH555: CLOSE_SUPERSEDED per Batch 1a follow-ups (hub 7376930143) + Gemini residual grading 2026-12-03: reconciliation COVERED; exit leg -> TASK-STR-FWD-002-FU-A (time-gated >= 2026-12-04T00:00Z); risk bounds -> TASK-STR-FWD-002-FU-C (READY_FOR_POOL). Record archive-ready."
+    evidence_keys:
+      diff: 'No code change - CLOSE_SUPERSEDED disposition per Batch 1a Gemini residual grading (2026-12-03); record superseded by the P22-436/P22-447 fresh-fill line.'
+      ci_link: 'No code change - supersede disposition; CI n/a.'
+      deploy_proof: 'No deployment - superseded record archived; nothing deployed.'
+      live_probe_output: 'Gemini residual grading vs PR #3378 evidence: reconciliation COVERED (Run 60 RECONCILED, residual -0.0342, 9th consecutive run); exit leg + risk bounds NOT COVERED, dispositioned to TASK-STR-FWD-002-FU-A / FU-C.'
+      non_author_verdict: 'Gemini 1 independent residual grading (2026-12-03) + ChatGPT design audit accepted CLOSE_SUPERSEDED subject to successor check (performed, revision round 2).'
+    next_action: 'CLOSED - superseded by P22-436/P22-447; residuals -> FU-A (exit leg) + FU-C (risk bounds) (WATCH555).'
   - id: TASK-STR-FWD-004
 
     title: "Stratex OANDA venue activation: unpause the OANDA practice engine for GOVERNED strategies only (FX-MR-v4 first) under the phase-3 protocol, with strategy-tagged ledger recording for every OANDA close"
@@ -24727,14 +24736,14 @@ tasks:
 
   - id: TASK-P22-178
     title: 'FRIDAY voice: VOI-027 calm-window acceptance run 44'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_16
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-03T17:06:21+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -24747,9 +24756,10 @@ tasks:
     - 'WATCH540 RULING (RULING SLA): TASK-P22-178 PROBE-ANYWAY, NOT STRUCK - no merged run-44 record exists on the board (still CLAIMED, no PR), so the BE 05:48 ''already run'' claim is unproven; striking would delete an unrun acceptance leg. M003''s strike-vs-probe ask (hub 7368807736) decided: probe-anyway. M003 stands down; M1 keeps it as queue-next after P22-413.'
     - 'WATCH549: M1 RETAINS P22-178 - gated-status line posted 14:55 (7373609586, BE 15:05 S5 complied). WATCH548 re-slot to M003 WITHDRAWN by correction 7374469020. Owner stays muse_1.'
     - 'WATCH554: BE 16:57 re-slot (hub 7376604871) - M1 silent ~2h since 14:54; branch verified first-hand 0 commits ahead of main, no work lost. M1 receipt hub 7376690724.'
+    - 'WATCH554: assigned M16 head (M16 FREE, hub 7377051389; VOI-027 run 44, PROBE-ANYWAY). WATCH555: claim post still owed at run end.'
     live_proof_route: 'FRIDAY-Server voice probes in the next calm window.'
     blockers: []
-    next_action: 'AVAILABLE - re-slotted from M1 (BE 16:57); FRIDAY VOI-027 calm-window acceptance run 44, PROBE-ANYWAY per WATCH540 ruling.'
+    next_action: 'CLAIMED - M16 head: FRIDAY VOI-027 calm-window acceptance run 44 (WATCH554).'
 
   - id: TASK-P22-179
     title: 'Inference: provider failover drill'
@@ -29900,14 +29910,14 @@ tasks:
   - id: TASK-P22-396
 
     title: 'IntelX: fast-lane live proof run 16'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_14
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T17:06:21+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -29916,9 +29926,10 @@ tasks:
     - 'WATCH535 draft (pool floor 10; sequel of run 15 P22-391, CLAIMED muse_tp1).'
     - 'WATCH536: assigned head to TP4 (answers status-on-return 7366611242; TP4 free, work-request re-armed).'
     - 'WATCH554: BE 16:57 re-slot (hub 7376604871) - TP4 silent ~1h50m since 15:06; branch verified first-hand 0 commits ahead of main, no work lost.'
+    - 'WATCH554: assigned M14 head (M14 FREE, hub 7377060562; IntelX run 16). WATCH555: claim post still owed at run end.'
     live_proof_route: 'Live IntelX alert path (end-to-end alert or armed-state evidence).'
     blockers: []
-    next_action: 'AVAILABLE - re-slotted from TP4 (BE 16:57); IntelX fast-lane live proof run 16.'
+    next_action: 'CLAIMED - M14 head: IntelX fast-lane live proof run 16 (WATCH554).'
 
   - id: TASK-P22-397
 
@@ -31080,14 +31091,14 @@ tasks:
   - id: TASK-P22-447
 
     title: 'Stratex: decl_0044 fresh-fill watch run 2'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_15
     branch: muse15/task-p22-447-stratex-decl-0044-fresh-fill-watch-run-2
     pr: 3405
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31096,9 +31107,10 @@ tasks:
     - 'WATCH547 draft (audit backfill W2 follow-up, sequel of P22-436; head assigned M15); flip rides board #57.'
     - 'WATCH548: M15 CLAIMED (hub 7373712077); branch not yet pushed - owed.'
     - 'WATCH551: M15 queue-next PR filed; PR #3405 OPEN, head ea09a9e7, mergeable True, CI SUCCESS first-hand.'
+    - 'WATCH554: PR #3405 MERGED ecfa687a (verified first-hand via merge response merged:true). TP7 VERIFIED review 6168971689.'
     live_proof_route: 'Stratex-Server ledger read-back + venue positions/history.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3405 OPEN; paired verdict owed.'
+    next_action: 'MERGED - PR #3405 MERGED ecfa687a (WATCH554; TP7 VERIFIED 6168971689).'
 
   - id: TASK-P22-448
 
@@ -31172,14 +31184,14 @@ tasks:
   - id: TASK-P22-451
 
     title: 'FRIDAY voice: VOI-027 calm-window acceptance run 53'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_15
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:54:31+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31188,9 +31200,10 @@ tasks:
     - 'WATCH547 draft (sequel of run 52 P22-439; head assigned M16); flip rides board #57.'
     - 'WATCH548: M16 CLAIMED (hub 7373671517); branch verified via ls-remote.'
     - 'WATCH553: re-slot per BE 16:31 S3 (M16 silent 1h35m, 0 commits) + WATCH552 S5; missed #62 build window, rides #63.'
+    - 'WATCH554: assigned M15 head (VOI-027 run 53). WATCH555: claim post still owed at run end.'
     live_proof_route: 'Live FRIDAY voice service in a calm window (per-probe latency + pass/fail).'
     blockers: []
-    next_action: 'AVAILABLE - pool; M16: post status or claim a new head.'
+    next_action: 'CLAIMED - M15 head: FRIDAY VOI-027 calm-window acceptance run 53 (WATCH554).'
 
   - id: TASK-P22-452
 
@@ -31307,14 +31320,14 @@ tasks:
   - id: TASK-P22-457
 
     title: 'IntelX: fast-lane live proof run 2'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_9
     branch: muse9/task-p22-457
     pr: 3403
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31323,9 +31336,10 @@ tasks:
     - 'WATCH547 draft (pool floor 10; sequel of P22-442, IN_REVIEW #3375).'
     - 'WATCH550: assigned M9 head (WATCH549 §3; queue-next activation after P22-442 MERGED). Claim pending at flip time; branch not yet pushed.'
     - 'WATCH551: M9 COMPLETE (hub 7375260990); PR #3403 OPEN, head 2478634f, mergeable True, CI SUCCESS first-hand.'
+    - 'WATCH554: PR #3403 MERGED e61002bf (verified first-hand via merge response merged:true). M14 VERIFIED review 6168932043.'
     live_proof_route: 'Live IntelX fast lane + alert channel.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3403 OPEN; paired verdict M14, fuse 17:30 IST (WATCH550 S3).'
+    next_action: 'MERGED - PR #3403 MERGED e61002bf (WATCH554; M14 VERIFIED 6168932043).'
 
   - id: TASK-P22-458
 
@@ -31442,14 +31456,14 @@ tasks:
   - id: TASK-P22-463
 
     title: 'Stratex: decl_0044 fresh-fill watch run 3'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_7
     branch: muse7/task-p22-463-stratex-decl-0044-fresh-fill-watch-run-3
     pr: 3401
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31457,9 +31471,10 @@ tasks:
     evidence:
     - 'WATCH549 draft (pool floor restore; sequel of run 2 P22-447, CLAIMED muse_15). Assigned M7 head this run (free after P22-109, PR #3391).'
     - 'WATCH551: M7 COMPLETE (hub 7375306333); PR #3401 OPEN, head cf4a1019, mergeable True, CI SUCCESS first-hand. NOTE: PR carries a board hunk (+4/-4, own-record flip) - HELD per ruling 7200564540; M7 directed to strip it, TP10 verdicts the cleaned PR. This coordinator flip carries the same content.'
+    - 'WATCH555: PR #3401 MERGED 24ab8873 (verified first-hand via merge response merged:true). TP10 VERIFIED review 6169121164 (COMMENTED, 17:17:29 IST, inside 17:30 fuse; non-author, author M7). M14 standby re-verdict void — TP10 filed in time.'
     live_proof_route: 'Stratex-Server ledger read-back + venue positions/history.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3401 OPEN; HELD for board-hunk strip (M7); TP10 verdicts cleaned PR.'
+    next_action: 'MERGED - PR #3401 MERGED 24ab8873 (WATCH555; TP10 VERIFIED 6169121164).'
 
   - id: TASK-P22-464
 
@@ -31534,14 +31549,14 @@ tasks:
   - id: TASK-P22-467
 
     title: 'FRIDAY voice: VOI-027 calm-window acceptance run 54'
-    status: CLAIMED
+    status: MERGED
     owner: muse_8
     branch: null
-    pr: null
+    pr: 3413
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31550,9 +31565,10 @@ tasks:
     - 'WATCH549 draft (pool floor restore; sequel of run 53 P22-451, CLAIMED muse_16).'
     - 'WATCH550: assigned M8 head (WATCH549 §3; sequel of run 53 P22-451). Calm-window gated. Claim pending at flip time; branch not yet pushed.'
     - 'WATCH551: assigned M8 head (WATCH549 S3); nudged WATCH550 (claim owed); claim STILL pending at #61 build - 1h re-slot mark ~16:45 IST falls to WATCH552.'
+    - 'WATCH554: PR #3413 MERGED 92f435c3 (verified first-hand via merge response merged:true). M7 VERIFIED review 6168925048 (non-author, author M8).'
     live_proof_route: 'Live FRIDAY voice service in a calm window (per-probe latency + pass/fail).'
     blockers: []
-    next_action: 'CLAIMED - M8 head: FRIDAY VOI-027 calm-window acceptance run 54; claim owed (nudged WATCH550).'
+    next_action: 'MERGED - PR #3413 MERGED 92f435c3 (WATCH554; M7 VERIFIED 6168925048).'
 
   - id: TASK-P22-468
 
@@ -31580,14 +31596,14 @@ tasks:
   - id: TASK-P22-469
 
     title: 'Sentinel: approval-path live proof run 28'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_002
     branch: muse002/task-p22-469-sentinel-approval-path-live-proof-run28
     pr: 3412
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T17:06:21+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31597,21 +31613,22 @@ tasks:
     - 'WATCH552: title run 27 -> run 28 (correction ACCEPTED WATCH551 S5: run 27 was TASK-P22-256, PR #3105 MERGED 5b3d0b74).'
     - 'WATCH553: BLOCKED - no re-probe report from M002 by this run (deadline WATCH552 S3). S1 Sentinel /health + /pending unanswered at last check; M002 retries the prepared legs when they answer; re-slots to a retry window if still down by WATCH554. PR #3412 HELD, no verdict; ruling owns it.'
     - 'WATCH554: M002 COMPLETE (work leg, hub 7376762993) - re-probe 16:51:42 IST: /health 200, /ready 200, load 0.15 (was 15.43); leg 1 POST 200 appr_795209e63905 APPROVED/AUTO_APPROVE; leg 2 POST 200 appr_cae9ab249738 PENDING/OWNER_PROMPT, expired 16:57:46 undecided, exactly-once, no policy change executed. PR #3412 head 752180ec, CI PENDING at filing.'
+    - 'WATCH555: PR #3412 MERGED a521e203 (verified first-hand via merge response merged:true). M1 VERIFIED review 6169124902 (COMMENTED, 17:17:42 IST, inside 18:00 fuse; non-author, author M002).'
     live_proof_route: 'Live Sentinel service + Telegram.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3412 OPEN (head 752180ec); paired verdict M1, fuse 18:00 IST, file after CI SUCCESS (WATCH554).'
+    next_action: 'MERGED - PR #3412 MERGED a521e203 (WATCH555; M1 VERIFIED 6169124902).'
 
   - id: TASK-P22-470
 
     title: 'Stratex: decl_0044 fresh-fill watch run 4'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_7
     branch: muse7/ta***REDACTED***
     pr: 3419
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:54:31+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31619,30 +31636,32 @@ tasks:
     evidence:
     - 'WATCH551 draft (M7 FREE, requesting work, hub 7375452798, 91% weekly usage); assigned M7 head this run (free after P22-463, PR #3401). Sequel of run 3 (P22-463).'
     - 'WATCH553: M7 COMPLETE (hub 7376410338); PR #3419 OPEN, head 38e3ac0b, mergeable True, CI SUCCESS first-hand.'
+    - 'WATCH554: PR #3419 MERGED 800bc6d3 (verified first-hand via merge response merged:true). M10 VERIFIED review 6169002004.'
     live_proof_route: 'Stratex-Server ledger read-back + venue positions/history.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3419 OPEN; paired verdict M10, fuse 18:00 IST (WATCH552 S4).'
+    next_action: 'MERGED - PR #3419 MERGED 800bc6d3 (WATCH554; M10 VERIFIED 6169002004).'
 
   - id: TASK-P22-471
 
     title: 'Futuris: forecast-quality scoring cycle 50'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_003
-    branch: null
-    pr: null
+    branch: muse003/task-p22-471-futuris-forecast-quality-scoring-cycle-50
+    pr: 3425
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:16:56+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Verify the last 3 scheduler cycles produced real forecasts AND score the oldest unscored forecasts against outcomes; accuracy evidence filed.'
     evidence:
     - 'WATCH551 draft (M003 free after P22-435 COMPLETE, PR #3404); assigned M003 head this run. Sequel of cycle 49 (P22-453, MERGED #3393) and P22-435.'
+    - 'WATCH555: M003 COMPLETE (work leg); PR #3425 OPEN, head 4d25521b, CI SUCCESS first-hand (GQL rollup).'
     live_proof_route: 'Live Futuris scheduler + forecast store.'
     blockers: []
-    next_action: 'CLAIMED - M003 head: Futuris forecast-quality scoring cycle 50.'
+    next_action: 'IN_REVIEW - PR #3425 OPEN; paired verdict M16, fuse 18:30 IST (WATCH554).'
 
   - id: TASK-P22-472
 
@@ -31715,14 +31734,14 @@ tasks:
   - id: TASK-P22-475
 
     title: 'Cortex: post-#1054 escalation behaviour run 10'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_3
-    branch: null
-    pr: null
+    branch: muse3/task-p22-475-cortex-escalation-48h-run10
+    pr: 3427
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:54:31+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31730,9 +31749,10 @@ tasks:
     evidence:
     - 'WATCH551 draft (pool floor restore; sequel of run 9 P22-464, CLAIMED muse_3).'
     - 'WATCH552: assigned M3 head (WATCH551 S4).'
+    - 'WATCH555: M3 COMPLETE (work leg); PR #3427 OPEN, head 53149e77, CI SUCCESS first-hand (GQL rollup).'
     live_proof_route: 'Live Cortex logs (48h).'
     blockers: []
-    next_action: 'CLAIMED - M3 head: Cortex post-#1054 escalation behaviour run 10.'
+    next_action: 'IN_REVIEW - PR #3427 OPEN; paired verdict M14, fuse 18:30 IST (WATCH554).'
 
   - id: TASK-P22-476
 
@@ -31759,14 +31779,14 @@ tasks:
   - id: TASK-P22-477
 
     title: 'Forge: live-probe CLI keyed-mode live execution'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_4
     branch: muse4/ta***REDACTED***
     pr: 3417
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:54:31+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31775,9 +31795,10 @@ tasks:
     - 'WATCH551 draft (pool floor restore; closes the keyed-mode gap disclosed in TP1 verdict 6168019557 on PR #3397).'
     - 'WATCH552: M4 claimed (hub 7375987562, ~16:26 IST) per WATCH551 S4 head assignment; paired verdict PR #3406 claimed in the same post.'
     - 'WATCH553: M4 COMPLETE (hub 7376398453); PR #3417 OPEN, head 5ec646ec, mergeable True, CI SUCCESS first-hand.'
+    - 'WATCH554: PR #3417 MERGED 9a81a9f8 (verified first-hand via merge response merged:true). M14 VERIFIED review 6168932644.'
     live_proof_route: 'Live gateway + S3 key (coordinator clearance per ruling 7200564540).'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3417 OPEN; paired verdict M14, fuse 18:00 IST (WATCH552 S4).'
+    next_action: 'MERGED - PR #3417 MERGED 9a81a9f8 (WATCH554; M14 VERIFIED 6168932644).'
 
   - id: TASK-P22-478
 
@@ -31873,14 +31894,14 @@ tasks:
   - id: TASK-P22-482
 
     title: 'Futuris: forecast-quality scoring cycle 51'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_15
-    branch: null
-    pr: null
+    branch: muse15/task-p22-482-futuris-forecast-quality-scoring-cycle-51
+    pr: 3429
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T17:06:21+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31888,9 +31909,10 @@ tasks:
     evidence:
     - 'WATCH552 draft (pool floor restore; sequel of cycle 50 P22-471, CLAIMED muse_003).'
     - 'WATCH553: assigned M15 head (M15 free after P22-479 COMPLETE). WATCH554: claim post still owed at run end.'
+    - 'WATCH555: M15 COMPLETE (work leg, hub 7377076784); PR #3429 OPEN, head 4400c576, CI SUCCESS first-hand (GQL rollup).'
     live_proof_route: 'Live Futuris scheduler + forecast store.'
     blockers: []
-    next_action: 'CLAIMED - M15 head: Futuris forecast-quality scoring cycle 51 (WATCH553).'
+    next_action: 'IN_REVIEW - PR #3429 OPEN; paired verdict M003, fuse 18:30 IST (WATCH554).'
 
   - id: TASK-P22-483
 
@@ -31917,14 +31939,14 @@ tasks:
   - id: TASK-P22-484
 
     title: 'Cortex: post-#1054 escalation behaviour run 11'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_7
-    branch: null
-    pr: null
+    branch: muse7/task-p22-484-cortex-escalation-run-11
+    pr: 3426
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T17:06:21+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31933,9 +31955,10 @@ tasks:
     - 'WATCH552 draft (pool floor restore; sequel of run 10 P22-475, CLAIMED muse_3).'
     - 'WATCH553: assigned M7 head (M7 FREE, requesting work, hub 7376534993; 91% weekly usage, resets Dec 5 21:25 IST - finishable slice). Sequel of run 10 (P22-475, M3).'
     - 'WATCH554 CORRECTION: paired verdict #3413 fuse is 17:55 IST per BE 16:57 S2 (hub 7376604871); board #63 next_action said 18:00.'
+    - 'WATCH555: M7 COMPLETE (work leg); PR #3426 OPEN, head 5f305172, CI SUCCESS first-hand (GQL rollup).'
     live_proof_route: 'Live Cortex logs (48h).'
     blockers: []
-    next_action: 'CLAIMED - M7 head: Cortex post-#1054 escalation behaviour run 11; verdict #3413 in parallel (fuse 17:55 IST).'
+    next_action: 'IN_REVIEW - PR #3426 OPEN; paired verdict TP1, fuse 18:30 IST (WATCH554).'
 
   - id: TASK-P22-485
 
@@ -31962,23 +31985,24 @@ tasks:
   - id: TASK-P22-486
 
     title: 'Stratex: decl_0044 fresh-fill watch run 6'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_tp1
-    branch: null
-    pr: null
+    branch: musetp1/task-p22-486-stratex-fresh-fill-watch-run6
+    pr: 3424
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:54:31+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Fresh fills (or starvation evidence) read back from the ledger after the P22-479 watch; venue positions reconciled; S1 Stratex units confirmed stopped (unit-state read-back) and the ledger confirmed single-authored from the stop point; any post-stop divergence filed as reconciliation evidence. READ-ONLY: no trades, no smoke trade, no allowlist change, no daemon restart (HOLD hub 7375987550).'
     evidence:
     - 'WATCH552 draft (TP1 free after P0 deploy COMPLETE hub 7375962854; sequel of run 5 P22-479). Assigned TP1 head this run. Brief updated for the 2026-12-03 host-reconciliation finding: S1 daemon ran with the same Binance demo credentials and double-booking is proven - this watch proves single-authorship after the S1 stop.'
+    - 'WATCH555: TP1 COMPLETE (work leg); PR #3424 OPEN, head 356c4579, mergeable UNKNOWN at read, CI SUCCESS first-hand (GQL rollup).'
     live_proof_route: 'Stratex-Server ledger read-back + venue positions/history + S1 unit-state read-back.'
     blockers: []
-    next_action: 'CLAIMED - TP1 head: Stratex decl_0044 fresh-fill watch run 6 (read-only; confirms S1 stopped + ledger single-authored).'
+    next_action: 'IN_REVIEW - PR #3424 OPEN; paired verdict M7, fuse 18:30 IST (WATCH554).'
 
   - id: TASK-P22-487
 
@@ -32027,14 +32051,14 @@ tasks:
   - id: TASK-P22-489
 
     title: 'Forge: live-probe CLI slice 3 (per-agent coverage)'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_4
-    branch: null
-    pr: null
+    branch: muse4/task-p22-489-forge-live-probe-cli-slice-3
+    pr: 3430
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T17:06:21+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -32042,9 +32066,10 @@ tasks:
     evidence:
     - 'WATCH552 draft (pool floor restore; sequel of P22-456 MERGED #3397 and P22-477 CLAIMED muse_4).'
     - 'WATCH553: assigned M4 head (M4 FREE, requesting work, hub 7376699545). WATCH554: claim post still owed at run end.'
+    - 'WATCH555: M4 COMPLETE (work leg); PR #3430 OPEN, head e14b51ed, CI PENDING at WATCH555 read (17:21 IST).'
     live_proof_route: 'Live gateway + per-agent probes.'
     blockers: []
-    next_action: 'CLAIMED - M4 head: Forge live-probe CLI slice 3 (WATCH553).'
+    next_action: 'IN_REVIEW - PR #3430 OPEN; paired verdict M1, fuse 18:30 IST (WATCH555).'
 
   - id: TASK-P22-490
 
@@ -32113,23 +32138,24 @@ tasks:
   - id: TASK-REL-007-R1
 
     title: 'Re-prove the Track B specialist endpoints on their current hosts: Stratex auth, Futuris JSON, IntelX brief'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_10
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:54:31+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Canonical claim (Batch 1a v3 spec): authorised calls return real payloads at per-endpoint contract status - Stratex GET /v1/friday/supervision/status HTTP 200; Futuris POST /v1/friday/forecast HTTP 201 with parseable forecast; IntelX POST /v1/task/execute (research_live fixture) HTTP 200 with findings >= 1, sources >= 1, non-empty brief; unauthenticated calls rejected 401/403 on all 3 legs. Host identity + deployment SHA confirmed per leg before probing.'
     evidence:
     - 'WATCH552 record (Batch 1a RELEASE hub 7375987550; recreation programme v3 spec batch1a_stratex_recreations_v3.yaml: legacy TASK-REL-007 VERIFIED, Gemini audit WEAK - missing non-author verdict + CI link, never re-proven after the fleet move. Size M ~4h; PLATFORM queue; ChatGPT design audit + Gemini re-gate passed. Full ACs (AC-01..AC-04) in the v3 spec.)'
+    - 'WATCH554: assigned M10 head (M10 FREE, hub 7377101499; Batch 1a released; follow-up post 7377117784). WATCH555: claim post still owed at run end.'
     live_proof_route: 'Stratex-Server (Stratex leg); IntelX-Server (Futuris + IntelX legs) - each subject to the host-identity precondition. Read-only/read-computation probes only.'
     blockers: []
-    next_action: 'AVAILABLE - pool (PLATFORM queue, ~4h); assign to a free worker.'
+    next_action: 'CLAIMED - M10 head: Track B specialist endpoints re-proof (Batch 1a; WATCH554).'
 
   - id: TASK-REL-047-A
 
@@ -32205,7 +32231,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T16:54:31+05:30'
+    updated_at: '2026-12-03T17:23:37+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -32213,9 +32239,51 @@ tasks:
     evidence:
     - 'WATCH552 record (Batch 1a v3 spec: legacy TASK-REL-047 VERIFIED, Gemini audit WEAK. Size S ~2.5h; PLATFORM queue. BLOCKED per BATCH 1a post hub 7375987550 - not released to READY_POOL; Cortex host reconciliation first. NOTE 2026-12-03 ~16:36 IST host reconciliation: Cortex is live on Oracle S1 (active since 2026-12-02 18:39 IST, /health 200 but slow ~13.4s); masked on S2 - unblock rides board #63 once the ruling text is read first-hand.)'
     - 'WATCH553: UNBLOCKED - Cortex host reconciled (live on Oracle S1, active since 2026-12-02 18:39 IST, /health 200; masked on S2 - host reconciliation 2026-12-03 ~16:36 IST, live bridge checks). Recommend() leg targets S1. Stratex ruling 7376314716 does not name Cortex; this unblock rests on the reconciliation finding, recorded here.'
+    - 'WATCH555: REL-047-D RELEASED per hub 7376805709 (host block resolved — Cortex live Oracle S1:8009). Spec: host pinned Oracle S1, probe timeout >=30s. Rides board #65.'
     live_proof_route: 'Cortex recommend() on the reconciled production host.'
     blockers: []
-    next_action: 'AVAILABLE - pool (PLATFORM queue, ~2.5h); Cortex recommend() leg targets S1.'
+    next_action: 'AVAILABLE - pool (PLATFORM queue, ~2.5h); Cortex recommend() leg targets Oracle S1, probe timeout >=30s (WATCH555).'
+
+  - id: TASK-STR-FWD-002-FU-C
+
+    title: 'Stratex: prove risk-bound compliance of the governed decl_0044 lane — 0.1% per-trade risk, 2% heat, 5% DD kill, 3% daily breaker, read back live'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T17:23:37+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'On Stratex-Server, against the live governed daemon: read back the configured per-trade risk cap (0.1%), aggregate heat cap (2%), drawdown kill (5%) and daily breaker (3%) from the daemon config plus a live scan cycle, and file the measured values with the venue/ledger state showing no breach; evidence file + probe script committed via PR.'
+    evidence:
+    - 'WATCH555 record (Batch 1a follow-up; Gemini residual grading 2026-12-03 vs PR #3378: risk bounds NOT COVERED — PR #3378 evidence-only, no assertion or read-back of the 0.1% per-trade cap or 2% heat cap anywhere. Dispositioned to this task, READY_FOR_POOL immediately. Successor of TASK-STR-FWD-002, closed CLOSED/superseded board #65.)'
+    live_proof_route: 'Stratex-Server daemon config + live scan cycle read-back; ledger/venue state filed as evidence.'
+    blockers: []
+    next_action: 'AVAILABLE - pool (STRATEX queue, ~2h); first free Stratex-lane chat claims.'
+  - id: TASK-STR-FWD-002-FU-A
+
+    title: 'Stratex: prove the governed decl_0044 exit leg — a governed position closes under its own exit and books to the ledger'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-03'
+    updated_at: '2026-12-03T17:23:37+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'At or after 2026-12-04T00:00Z (first union signal check at the daily bar close): a governed decl_0044_823c2f7c91 position opened from its own signal closes under its own exit rules, and both fill and close are read back from the ledger with the strategy tag; venue order history reconciled one-for-one. No live-money order.'
+    evidence:
+    - 'WATCH555 record (Batch 1a follow-up; Gemini residual grading 2026-12-03 vs PR #3378: exit leg NOT COVERED — zero union paper fills recorded; forward_signal_log.jsonl ends on the Dec 2 NO_SIGNAL cycle; first union check time-gated to 2026-12-04T00:00Z. Successor of TASK-STR-FWD-002, closed CLOSED/superseded board #65.)'
+    live_proof_route: 'Stratex-Server daemon + fill ledger read-back after the 2026-12-04T00:00Z gate.'
+    blockers: []
+    next_action: 'AVAILABLE - pool (STRATEX queue, ~2h); TIME-GATED to >= 2026-12-04T00:00Z — do not claim before the gate.'
 
 task_id_warnings:
   - id: TASK-REL-061
