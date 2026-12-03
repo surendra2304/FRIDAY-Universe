@@ -824,3 +824,92 @@ async def test_task_detail_reports_no_stamp_for_clean_build(monkeypatch):
     )
     detail = await tasks_api.get_task("task_stamp", store=store)
     assert detail.provider_stamp is None
+
+
+# ----------------------------------------------------------------------
+# TASK-P22-401: provider-stamp disclosure on the task list view (slice 2)
+# ----------------------------------------------------------------------
+# Slice 1 (TASK-P22-379) wired the stamp into GET /tasks/{id}, the
+# delegate status poll, and the completion webhook. The list view
+# (GET /tasks, TaskSummaryResponse) still hid it, so a degraded build
+# looked clean in every list. These tests pin slice 2: COMPLETED
+# summaries carry the stamp, clean builds report None, and stamp reads
+# never run for tasks that have not completed. Fake stores only; no DB.
+# ----------------------------------------------------------------------
+
+
+def _list_task(task_id, state):
+    from datetime import datetime, timezone
+
+    from app.memory.models import TaskState
+
+    now = datetime.now(timezone.utc)
+    return SimpleNamespace(
+        id=task_id,
+        goal="Build a converter",
+        requirements=[],
+        state=state,
+        progress_percentage=100 if state == TaskState.COMPLETED else 40,
+        metadata={"project_type": "default"},
+        created_at=now,
+        updated_at=now,
+    )
+
+
+@pytest.mark.asyncio
+async def test_task_list_reports_provider_stamp_for_completed():
+    from app.api.tasks import list_tasks
+    from app.memory.models import TaskState
+
+    store = SimpleNamespace(
+        list_tasks=AsyncMock(return_value=[_list_task("task_stamp", TaskState.COMPLETED)]),
+        get_audit_trail=AsyncMock(return_value=[_degraded_event()]),
+        get_latest_task_graph_for_project=AsyncMock(return_value=None),
+    )
+    summaries = await list_tasks(
+        status=None, limit=50, since_timestamp=None,
+        include_archived=False, store=store,
+    )
+    assert len(summaries) == 1
+    assert summaries[0].provider_stamp == {
+        "provider": "mock/direct",
+        "providers": ["mock/direct"],
+        "generation_degraded": True,
+    }
+
+
+@pytest.mark.asyncio
+async def test_task_list_reports_no_stamp_for_clean_build():
+    from app.api.tasks import list_tasks
+    from app.memory.models import TaskState
+
+    store = SimpleNamespace(
+        list_tasks=AsyncMock(return_value=[_list_task("task_stamp", TaskState.COMPLETED)]),
+        get_audit_trail=AsyncMock(return_value=[]),
+        get_latest_task_graph_for_project=AsyncMock(return_value=_clean_graph()),
+    )
+    summaries = await list_tasks(
+        status=None, limit=50, since_timestamp=None,
+        include_archived=False, store=store,
+    )
+    assert len(summaries) == 1
+    assert summaries[0].provider_stamp is None
+
+
+@pytest.mark.asyncio
+async def test_task_list_skips_stamp_reads_for_unfinished():
+    from app.api.tasks import list_tasks
+    from app.memory.models import TaskState
+
+    store = SimpleNamespace(
+        list_tasks=AsyncMock(return_value=[_list_task("task_running", TaskState.RUNNING)]),
+        get_audit_trail=AsyncMock(return_value=[_degraded_event()]),
+        get_latest_task_graph_for_project=AsyncMock(return_value=None),
+    )
+    summaries = await list_tasks(
+        status=None, limit=50, since_timestamp=None,
+        include_archived=False, store=store,
+    )
+    assert len(summaries) == 1
+    assert summaries[0].provider_stamp is None
+    store.get_audit_trail.assert_not_called()
