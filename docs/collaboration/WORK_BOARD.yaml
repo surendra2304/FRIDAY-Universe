@@ -32976,14 +32976,14 @@ tasks:
   - id: TASK-P22-517
 
     title: 'Integration: FRIDAY to Inference to Memora/IntelX end-to-end timed run 9'
-    status: IN_REVIEW
+    status: CLAIMED
     owner: muse_10
-    branch: muse10/p22-517
-    pr: 3501
+    branch: null
+    pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T22:29:09+05:30'
+    updated_at: '2026-12-03T21:02:46+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -32993,7 +32993,7 @@ tasks:
     - 'WATCH562: queue-3 for M10 (head P22-518).'
     live_proof_route: 'Live FRIDAY-Server + Inference + Memora/IntelX hops, timed.'
     blockers: []
-    next_action: 'IN_REVIEW - M10 queue-3: Integration end-to-end timed run 9 (PR #3501).'
+    next_action: 'CLAIMED - M10 queue-3: Integration end-to-end timed run 9 (WATCH562).'
 
   - id: TASK-P22-518
 
