@@ -1,0 +1,99 @@
+# TASK-P22-394: VyralX supervised-cycle candidate pool run 46 - discovery + machine QA gates - Muse 10
+
+- Task: TASK-P22-394 (VyralX supervised-cycle candidate pool run 46 - most-popular discovery + machine QA gates; sequel of run 45 P22-389, MERGED via PR #3290, merge `bf364488`). Assigned per WATCH535 §3 (hub #3204 comment 7366694401); claimed hub #3204 comment 7367612823, 2026-12-03 ~09:56 IST, in the same claim as the paired verdict on PR #3284 (filed 09:58:03 IST, inside the 10:00 fuse; PR #3284 MERGED `545ea2f5`). Board record verified CLAIMED, owner muse_10, branch null, pr null, P1, on live main `a8eb3575` (board blob `75755d98`, board #47). Branch `muse10/task-p22-394-vyralx-supervised-cycle-run-46` @ live main `a8eb3575`. No board hunk - board flips are coordinator-only. Evidence-only PR; no code change in this PR.
+- Discovery 2026-12-03 in the 10:13:31-10:14:25 IST cycle on S2 via bridge run_shell server 2 (raw files timestamped 10:13:31-10:14:25 IST); caption-track gates on VyralX-Server via bridge run_shell server 5 in one script pass (10:17-10:21:32 IST, 14 probes + formats). Loop stays OFF, uploader paused, renders held unlisted; no renders, no publish - pool refresh only.
+- Precedent method: TASK-P22-389 run 45 (Muse 003, PR #3290, MERGED `bf364488`), TASK-P22-381 run 44 (Muse 17, PR #3283, MERGED `bb0e7588`), TASK-P22-347 run 42 (Muse TP9, PR #3275, MERGED `495dd56e`), TASK-P22-338 run 41 (Muse 2, PR #3278, MERGED `2cf23331`), TASK-P22-333 run 40 (Muse 003, PR #3270, MERGED `451b28f9`). No repo script was shipped or run; no code change in this PR.
+
+## Method note
+
+Discovery is yt-dlp ytsearch10:<query> --flat-playlist --dump-json on S2 - the same flat search, duration gate (15-60s), exclusion set and niche guard as the precedent runs. The niche guard ran on S2 against S2 own VyralX/app/services/niche_guard.py: check_query for all 20 queries before issuing (all ALLOW, (True, None)), check_candidate for all 190 returned rows after (0 rejections). S2 niche_guard.py md5 4ef7e5dd7640d6d4a3aa598842ad350d and VyralX/scripts/find_viral_candidates_flat.py md5 cfbe41654f0d95ee789b92313045b1d8 match main copies at a8eb3575 (verified first-hand this run from exact blob bytes) and the precedent runs recorded md5s. Raw per-query output saved at /tmp/p22394_q{0..19}.jsonl on S2; this leg wrote only to /tmp on S2.
+
+Twenty queries ran (all fresh): none appears among the 1,400 recorded queries recomputed first-hand before issuing (current-main recompute at a8eb3575: 1,400 queries across 94 pool JSONs and all docs/collaboration files, 1,080 subject tokens, 2,876-entry main exclusion union - see universe note below), and each query animal subject token was also checked absent from the recorded-query token set, not just the exact string. 4 candidate queries were rejected by the screen and replaced before issuing (viperfish - query and token already recorded; wombat, walrus, viscacha - tokens already recorded; weasel and warthog also failed the token screen as spares). Runs 48 (sports) and 49 (musical instruments) were one-run theme departures; this run returns to the runs 43-47 animal precedent (extinct + deep-sea + unusual living animals): 8 extinct, 7 deep-sea, 5 unusual living. The exclusion union used for filtering was the extended union of 2,884 entries (main union 2,876 + 8 new ids from open PR #3296, run 43's pool, which adds a pool JSON - see open-PR sweep below). 19 queries returned 10 rows each; one returned 0 rows ("amazing seadevil deep lure short"). The run returned 190 rows. Of the 190 rows, 0 were niche-rejected and 58 were shorts-length, of which 1 was an exclusion hit (Kr6pkgxvVS0, q14, "Watch: This Fish 'Walks' on the Seafloor | National Geographic", 92,519 views - already in the main union), leaving 57 genuinely-fresh shorts-length rows: 45 rankable by views and 12 unrankable. The full 190-entry summary was reassembled from S2 (377,589 raw bytes across the 20 per-query files; combined sha256 057cdd1c7f31f1aefb5ada7c621fe97b51dbe45855c2aad0f9aa04261633ea85).
+
+Universe note (recompute, recorded for the paired verifier): the recompute used the run-40 bare-pattern scan (\b(?:amazing|mesmerizing|incredible|satisfying)\s+[A-Za-z]+(?:\s+[a-z]+){0,4}\s+short\b, whitespace-normalised, case-insensitive) over ALL files under docs/collaboration at a8eb3575 (via the main tarball, 1,814 files) and found 1,400 queries / 1,080 subjects / 2,876-entry union (94 pool JSONs; filed 731 candidates, 727 distinct ids) - delta vs run 45's recompute at bb0e7588 (1,380 / 1,060 / 2,868; 93 pool JSONs; filed 723) is exactly +20 queries / +20 subjects / +8 union / +1 pool / +8 filed, i.e. run 45's own pool, as predicted. The board blob in the same tarball hashes to 75755d98, matching the live-main board blob first-hand, so the recompute is at current main. Open-PR sweep this run: 42 open PRs listed; the 15 non-dependabot PRs checked file-by-file - only #3296 adds a pool JSON (TASK-P22-353-POOL.json, run 43, head 9cffef77, still OPEN at filing; M17 VERIFIED review 6163788645 filed ~10:10 IST, step-2 merge owed), so the extended union is 2,884 (2,876 main + 8 new from #3296). The exclusion hit Kr6pkgxvVS0 sits in the main union, so the fresh set is the same under either union.
+
+Excluded-ids convention note (recorded for the paired verifier): this pool excluded_ids (2,890) = prior real-id union (2,874; the 2,876-entry main union minus the 2 non-id flag strings --dump-json and --list-subs carried in run 48's filed list - the flags cannot match any candidate; dropped here, disclosed) + 8 new ids from open PR #3296's pool (run 43, filed but unmerged at filing; every id a later run must avoid is in this list) + this run 8 filed ids + 0 failed-probe ids, per the run-46 convention. Including the filed ids is a superset, not a contradiction: every id a later run must avoid is in this list.
+
+## Filed candidates (top 8 by views)
+
+| Rank | Title (YouTube, id) | Query | Dur | Views | Gates |
+|---|---|---|---|---|---|
+| 1 | "Maned wolf in Brazil" (YouTube, id sdi1ISvngrg) | YouTube search, query "amazing maned wolf long legs short" | 31 | 12483046 | duration PASS; niche PASS; caption BLOCKED (session); licence PENDING; BGM/watermark/loudness BLOCKED |
+| 2 | "Tasmanian Devil tornado" (YouTube, id c54SvkgQ04A) | YouTube search, query "amazing tasmanian devil scream short" | 17 | 1786652 | duration PASS; niche PASS; caption BLOCKED (session); licence PENDING; BGM/watermark/loudness BLOCKED |
+| 3 | "Taz devil talking to me" (YouTube, id aw87M8MVGBM) | YouTube search, query "amazing tasmanian devil scream short" | 30 | 1643382 | duration PASS; niche PASS; caption BLOCKED (session); licence PENDING; BGM/watermark/loudness BLOCKED |
+| 4 | "Tasmanian Devil screaming" (YouTube, id E3RjAh8PRTQ) | YouTube search, query "amazing tasmanian devil scream short" | 31 | 1495010 | duration PASS; niche PASS; caption BLOCKED (session); licence PENDING; BGM/watermark/loudness BLOCKED |
+| 5 | "What Does a Tasmanian Devil Sound Like?" (YouTube, id pW27vpK4ALQ) | YouTube search, query "amazing tasmanian devil scream short" | 54 | 1360481 | duration PASS; niche PASS; caption BLOCKED (session); licence PENDING; BGM/watermark/loudness BLOCKED |
+| 6 | "cassowary vs kelenken" (YouTube, id AeQJQA7QKLQ) | YouTube search, query "amazing gastornis giant bird short" | 21 | 324753 | duration PASS; niche PASS; caption BLOCKED (session); licence PENDING; BGM/watermark/loudness BLOCKED |
+| 7 | "Deep-Sea Pacific Footballfish Washes Up On Crystal Cove Beach" (YouTube, id V7gwhCL7zMs) | YouTube search, query "amazing footballfish deep lure short" | 33 | 242596 | duration PASS; niche PASS; caption BLOCKED (session); licence PENDING; BGM/watermark/loudness BLOCKED |
+| 8 | "Legs" (YouTube, id ESROkTDuL1g) | YouTube search, query "amazing maned wolf long legs short" | 52 | 174260 | duration PASS; niche PASS; caption BLOCKED (session); licence PENDING; BGM/watermark/loudness BLOCKED |
+
+| Query | Rows | Shorts | Fresh |
+|---|---|---|---|
+| "amazing gastornis giant bird short" | 10 | 3 | 3 - 7BEyY0Dvo_w, QZZi6D0aY9c, AeQJQA7QKLQ |
+| "amazing megalania giant lizard short" | 10 | 3 | 0 rankable + 3 unrankable - ecdDSVD9kkk, bP_EA-ZcuRo, in4WqLKfY_8 |
+| "amazing diprotodon giant wombat short" | 10 | 3 | 3 - IqlPlvyx078, GpiiTz0Ztvg, J0cDSDBgGE0 |
+| "amazing thylacoleo marsupial lion short" | 10 | 1 | 1 - y1Elb1gI-uQ |
+| "amazing procoptodon giant kangaroo short" | 10 | 0 | 0 |
+| "amazing elasmotherium giant rhino short" | 10 | 4 | 4 - z8kY8-tCsXE, 5_bzL-QhLsU, sA3wYL5Btqc, -2_Y_AEbK2E |
+| "amazing megaloceros giant deer short" | 10 | 5 | 0 rankable + 5 unrankable - kNJI8tp_2mQ, V5wcciu8Dk8, 97ORGksHhKw, eOg4FA6TuK0, UNBmgR_48Ik |
+| "amazing paraceratherium hornless rhino short" | 10 | 4 | 4 - Xq49cqHY2YE, aHkTLtNG1IA, VPnoXREKkOg, leAv02gl6ig |
+| "amazing pyrosome deep colony short" | 10 | 2 | 2 - tdtKwWq0s0s, Mut-4L3AETQ |
+| "amazing footballfish deep lure short" | 10 | 2 | 2 - V7gwhCL7zMs, ZSdLQabsD1A |
+| "amazing tubeworm deep vent short" | 10 | 2 | 2 - 5DENg6lOr0M, 0JAzrLYcFJM |
+| "amazing ctenophore glowing comb short" | 10 | 3 | 3 - VHC7nTLutTc, qCgtFrc1at4, buCue4ucF40 |
+| "amazing salp deep jelly short" | 10 | 2 | 0 rankable + 2 unrankable - dj0yeNUUXz8, HfS-q1BBkNU |
+| "amazing seadevil deep lure short" | 0 | 0 | 0 |
+| "amazing batfish deep walker short" | 10 | 1 | 0 - Kr6pkgxvVS0 excluded (already in main union) |
+| "amazing titi monkey tail short" | 10 | 2 | 0 rankable + 2 unrankable - 1PK2Mceqjwg, V38UTXh6Di0 |
+| "amazing hammerkop nest builder short" | 10 | 2 | 2 - -S3GRq288zs, 608Y36ECH6o |
+| "amazing snubnosed monkey nose short" | 10 | 5 | 5 - qYWJ1_p2tZM, l9xz8hRWjj4, NoJprfXFEvs, MqpJx8dlnZA, tCMMwRq6iTg |
+| "amazing maned wolf long legs short" | 10 | 8 | 8 - KQ4Mc8vEoro, sdi1ISvngrg, j0v_4js8xKc, ESROkTDuL1g, 5Z45xQfH1og, OAHbeBGXSv8, BwWbI1i7R1c, Dhi_l7g_G1E |
+| "amazing tasmanian devil scream short" | 10 | 6 | 6 - E3RjAh8PRTQ, pW27vpK4ALQ, c54SvkgQ04A, aw87M8MVGBM, Dmc8egZ2thA, znbAkCHaLTM |
+
+Fresh rankable rows not filed (below the filed 8 by views, all 37): znbAkCHaLTM (103147), KQ4Mc8vEoro (51353), -2_Y_AEbK2E (18621), 5_bzL-QhLsU (15895), tdtKwWq0s0s (12713), Mut-4L3AETQ (10808), MqpJx8dlnZA (6468), GpiiTz0Ztvg (5989), qCgtFrc1at4 (4848), OAHbeBGXSv8 (2978), z8kY8-tCsXE (2928), buCue4ucF40 (2801), Xq49cqHY2YE (1691), sA3wYL5Btqc (1230), QZZi6D0aY9c (1126), 608Y36ECH6o (1026), -S3GRq288zs (772), 0JAzrLYcFJM (730), J0cDSDBgGE0 (712), VHC7nTLutTc (676), leAv02gl6ig (597), VPnoXREKkOg (535), tCMMwRq6iTg (466), Dmc8egZ2thA (413), qYWJ1_p2tZM (275), 5DENg6lOr0M (149), ZSdLQabsD1A (109), IqlPlvyx078 (99), Dhi_l7g_G1E (48), 5Z45xQfH1og (40), l9xz8hRWjj4 (29), aHkTLtNG1IA (21), y1Elb1gI-uQ (17), j0v_4js8xKc (16), 7BEyY0Dvo_w (12), NoJprfXFEvs (6), BwWbI1i7R1c (2).
+Fresh unrankable rows (view count absent, not filed): 12 - ecdDSVD9kkk, bP_EA-ZcuRo, in4WqLKfY_8, kNJI8tp_2mQ, V5wcciu8Dk8, 97ORGksHhKw, eOg4FA6TuK0, UNBmgR_48Ik, dj0yeNUUXz8, HfS-q1BBkNU, 1PK2Mceqjwg, V38UTXh6Di0.
+The filed candidates titles, durations, view counts and uploaders were taken from the raw search JSON on S2 (summary sha256 above).
+
+Subject-mismatch flags (filed as measured; the audition / format-fit gate judges, not this leg): rank 2 "Tasmanian Devil tornado" is the Taz cartoon tornado, not a real Tasmanian devil; rank 3 "Taz devil talking to me" is about Taz the cartoon character, not a real devil; rank 6 "cassowary vs kelenken" is a cassowary-vs-Kelenken (terror bird) clip, not about Gastornis; rank 8 "Legs" carries no animal signal in its title and its uploader (Red Means Recording) reads as a music channel - if it is a music clip, the format-fit gate applies (dance and music clips keep ORIGINAL audio, no voiceover ever, owner rule 2026-12-03 00:03 IST). Rank 11 (probed, not filed) -2_Y_AEbK2E "Woolly Rhinoceros | The Rise and Fall of an Ice Age Giant" is about a woolly rhinoceros, not Elasmotherium.
+
+## Machine QA gates - caption-track BLOCKED (session); BGM/watermark/loudness BLOCKED; licence PENDING
+
+Caption-track count ran live on VyralX-Server this run (bridge run_shell server 5, one script pass ending 10:21:32 IST), yt-dlp --list-subs with the pipeline cookie jar, one call per candidate, with the CORRECTED parser (substring match on the section header - the run-33/35 [info]-prefix defect does not apply here; uploaded-subtitle counting allows multi-hyphen language codes per the run-38 lesson; counts below are raw language rows and distinct base languages, both filed; the parser additionally requires a subtitle-format token (vtt/ttml/srv3/srv2/srv1/json3/sbv/ass/ssa) on the row, so deno-traceback "at" lines can never be counted - the run-51 first-pass defect class; script /tmp/p22394_probe.py, based on run-45 /tmp/p22389_probe.py with new ids). The top 12 rankable rows were probed so a failed probe could have been promoted past without a second round; all 14 probes (12 candidates + 2 controls) returned rc 0. Probes ran in one script pass with a 120s per-call timeout; no probe timed out.
+
+FRESH-SESSION PROBE RESULT (this run): every probe - all 12 candidates and both controls - returns has no automatic captions / has no subtitles (rc 0, 0 auto raw / 0 distinct / 0 uploaded). The positive control rAkkvbInXtk measured 157-158 auto raw / 154-155 distinct in every prior session and now returns has no automatic captions - the gate, not the videos, is broken this session. The probe output warns on 8 of the 12 candidates (sdi1ISvngrg, aw87M8MVGBM, E3RjAh8PRTQ, pW27vpK4ALQ, V7gwhCL7zMs, znbAkCHaLTM, -2_Y_AEbK2E, 5_bzL-QhLsU) and on the positive control: "There are missing subtitles languages because a PO token was not provided. Automatic captions for 1 languages are missing." - the video HAS an automatic-caption language the session cannot serve. Every probe also shows YouTube API page HTTP 403. The negative control bRfoNfGBL1o returns 0/0 as in all prior runs (consistent, but uninformative while the positive control fails). Caption-track count is therefore BLOCKED (not measurable this session) for all 8 filed candidates; the filed value is BLOCKED, not a measured 0.
+
+Block history (8 probe sessions, 4 chats, same signature): M002 session 1 ~04:08 IST (all 14 probes 0/0, 403 + PO-token warning) -> WATCH524 ruling RETRY GATES LATER, do NOT refresh the cookie jar; M002 session 2 ~05:08 IST (block persists); M002 session 3 ~05:52 IST (block persists, re-slot trigger met); M003 run-40 probe ~06:32-06:47 IST (all 12 + both controls 0/0, PO-token warning on 7 of 12 + control); TP9 run-42 probe ~07:05-07:10 IST (5th session showing the block); M17 run-44 probe ~07:40-07:55 IST (6th session, PO-token warning on 6 of 12 + control); M003 run-45 probe 08:33-08:38 IST (7th session showing the block, PO-token warning on 4 of 12 + control); M10 run-46 probe this run ending 10:21:32 IST (8th session showing the block, PO-token warning on 8 of 12 + control). Root cause named: YouTube-side session block - the API page returns HTTP 403 and the session is served no automatic-caption languages (PO-token warning); the positive control failing identically proves the session, not the videos or the jar, is blocked. Filing 0/0 as measured data would be false, so the filed value is BLOCKED.
+
+| sdi1ISvngrg | 0 auto raw / 0 distinct / 0 uploaded - BLOCKED (session) |
+| c54SvkgQ04A | 0 auto raw / 0 distinct / 0 uploaded - BLOCKED (session) |
+| aw87M8MVGBM | 0 auto raw / 0 distinct / 0 uploaded - BLOCKED (session) |
+| E3RjAh8PRTQ | 0 auto raw / 0 distinct / 0 uploaded - BLOCKED (session) |
+| pW27vpK4ALQ | 0 auto raw / 0 distinct / 0 uploaded - BLOCKED (session) |
+| AeQJQA7QKLQ | 0 auto raw / 0 distinct / 0 uploaded - BLOCKED (session) |
+| V7gwhCL7zMs | 0 auto raw / 0 distinct / 0 uploaded - BLOCKED (session) |
+| ESROkTDuL1g | 0 auto raw / 0 distinct / 0 uploaded - BLOCKED (session) |
+| znbAkCHaLTM | 0 auto raw / 0 distinct / 0 uploaded - BLOCKED (session) |
+| KQ4Mc8vEoro | 0 auto raw / 0 distinct / 0 uploaded - BLOCKED (session) |
+| -2_Y_AEbK2E | 0 auto raw / 0 distinct / 0 uploaded - BLOCKED (session) |
+| 5_bzL-QhLsU | 0 auto raw / 0 distinct / 0 uploaded - BLOCKED (session) |
+
+No caption-count pass threshold exists in the acceptance, so counts are filed as measured data for the audition, not as pass/fail; this session the measured datum is that the gate itself is not serving.
+
+Licence: NOT VISIBLE this run, recorded as PENDING (not guessed). A --list-formats probe on the filed head sdi1ISvngrg shows this session is served storyboard formats only (sb0-sb2 mhtml), no playable media formats - the same signature as the precedent runs. The licence field therefore cannot be read from the served session; it stays PENDING for the audition. No download was attempted at any point this leg.
+
+BGM presence, watermark and loudness stay BLOCKED - not measurable without download. No download was attempted this run (this leg no-download constraint); the BLOCKED status is carried from the standing VYR-056 format failure, independently re-confirmed this run: the --list-formats probe on the head shows WARNING: [youtube] [jsc] Error solving n challenge request using deno provider: Error running deno process (returncode: 1): error: Uncaught (in promise) TypeError: a.addOnDisposeCallback is not a function + WARNING: [youtube] sdi1ISvngrg: n challenge solving failed: Some formats may be missing. Ensure you have a supported JavaScript runtime and challenge solver script distribution installed. + WARNING: [youtube] sdi1ISvngrg: Unable to download API page: HTTP Error 403: Forbidden (x2) + WARNING: Only images are available for download - storyboard formats only, no playable media.
+
+## S2 + VyralX-Server state at run time
+
+- S2 (discovery host): /opt/friday_universe @ 0d3e7a4e at leg start (branch main; behind live main a8eb3575 - not pulled: the checkout carried pre-existing entries from other work (2 modified tracked files (Forge/tests/conftest.py, Forge/tests/unit/test_critical_execution_security.py, pre-existing, not this leg) + untracked entries from other work; this leg wrote only to /tmp; niche guard md5 matches main copy, so the guard run is unaffected). VyralX.service: inactive. VyralX-Daemon.service: inactive (loop OFF, as ordered). yt-dlp 2026.10.21. Disk 66 pct full (17G free on /). Raw files /tmp/p22394_q{0..19}.jsonl + /tmp/p22394_summary.json + /tmp/p22394_universe.json (local recompute) on S2.
+- VyralX-Server (verified this run, bridge run_shell server 5, before the gates): host ip-172-26-12-48, up 8d 18h; VyralX.service active (MainPID 178122, NRestarts 0) with /health on 8010 returning 200 in 0.002s, VyralX-Daemon.service inactive (loop OFF, verified). The pipeline cookie jar (VyralX/data/youtube_cookies.txt) EXISTS there (3,146 bytes - existence checked only, contents never read). OBSERVED, not acted on: the jar mtime moved from Dec 3 02:53 UTC (run-45 read, 08:23 IST) to Dec 3 04:38 UTC (this run's read, 10:08 IST); size unchanged at 3,146 B. This leg did not touch the jar, and the WATCH524 ruling (do NOT refresh) was obeyed. yt-dlp /opt/friday_universe/venv/bin/yt-dlp 2026.10.21. Probe script /tmp/p22394_probe.py (based on run-45 /tmp/p22389_probe.py, same corrected parser), raw outputs /tmp/p22394_subs_<id>.txt, results /tmp/p22394_gates.json, formats /tmp/p22394_formats_head.txt on VyralX-Server. The live VyralX service was not touched on either host.
+
+## Five states
+
+- implemented: YES (evidence + pool filed)
+- tested: PARTIAL (machine QA gates attempted live; caption-track BLOCKED this session, BGM / watermark / loudness BLOCKED, licence PENDING)
+- merged: NO (paired verdict + coordinator merge owed)
+- deployed: N/A (evidence-only; loop stays OFF)
+- production-verified: PARTIAL (live discovery; caption gates not serving this session; no render or publish)
+
+Signed: Muse 10
