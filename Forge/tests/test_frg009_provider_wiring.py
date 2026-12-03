@@ -618,3 +618,209 @@ def test_wiring_describe_reports_mock_state():
     info = describe_role_providers(Settings(role_provider="inference"))
     assert info["mock"] is False
     assert info["inference_base_url"]
+
+
+# ----------------------------------------------------------------------
+# TASK-P22-379: provider-stamp disclosure on the background completion path
+# ----------------------------------------------------------------------
+# FRG-038 checkpoint 3 removed the FRG-009 stamp from every delegate
+# response; the stamp survives only as the task.provider_degraded audit
+# event (recorded by the orchestrator before COMPLETED) and on the DAG node
+# results. These tests pin the read side: the stamp surfaces on the
+# delegate status poll, on GET /tasks/{id}, and in the completion webhook
+# payload — and a clean build reports no stamp. Fake stores only; no DB.
+# ----------------------------------------------------------------------
+
+
+def _stamp_task():
+    from app.memory.models import TaskEntity, TaskMode, TaskState
+
+    return TaskEntity(
+        id="task_stamp",
+        goal="Build a converter",
+        workspace_path="/tmp/forge-test-workspace",
+        mode=TaskMode.AUTONOMOUS,
+        state=TaskState.COMPLETED,
+        progress_percentage=100,
+    )
+
+
+def _degraded_event(provider="mock/direct"):
+    from app.memory.models import AuditEvent
+
+    return AuditEvent(
+        task_id="task_stamp",
+        event_type="task.provider_degraded",
+        payload={
+            "provider": provider,
+            "providers": [provider],
+            "generation_degraded": True,
+        },
+    )
+
+
+def _degraded_graph():
+    from app.memory.models import TaskGraph, TaskNode, TaskState
+
+    dev = TaskNode(
+        id="n_dev",
+        title="Implement converter",
+        status=TaskState.COMPLETED,
+        result={
+            "status": "success",
+            "generation_degraded": True,
+            "provider": "mock/direct",
+        },
+    )
+    clean = TaskNode(
+        id="n_clean",
+        title="Run tests",
+        status=TaskState.COMPLETED,
+        result={"status": "success"},
+    )
+    return TaskGraph(
+        id="graph_task_stamp",
+        project_id="task_stamp",
+        goal="Build a converter",
+        nodes={"n_dev": dev, "n_clean": clean},
+    )
+
+
+def _clean_graph():
+    from app.memory.models import TaskGraph, TaskNode, TaskState
+
+    node = TaskNode(
+        id="n_clean",
+        title="Run tests",
+        status=TaskState.COMPLETED,
+        result={"status": "success"},
+    )
+    return TaskGraph(
+        id="graph_task_stamp",
+        project_id="task_stamp",
+        goal="Build a converter",
+        nodes={"n_clean": node},
+    )
+
+
+@pytest.mark.asyncio
+async def test_provider_stamp_from_audit_event():
+    from app.api.provider_stamp import get_provider_stamp
+
+    store = SimpleNamespace(
+        get_audit_trail=AsyncMock(return_value=[_degraded_event()]),
+        get_latest_task_graph_for_project=AsyncMock(return_value=None),
+    )
+    stamp = await get_provider_stamp(store, "task_stamp")
+    assert stamp == {
+        "provider": "mock/direct",
+        "providers": ["mock/direct"],
+        "generation_degraded": True,
+    }
+
+
+@pytest.mark.asyncio
+async def test_provider_stamp_falls_back_to_graph_nodes():
+    from app.api.provider_stamp import get_provider_stamp
+
+    store = SimpleNamespace(
+        get_audit_trail=AsyncMock(return_value=[]),
+        get_latest_task_graph_for_project=AsyncMock(return_value=_degraded_graph()),
+    )
+    stamp = await get_provider_stamp(store, "task_stamp")
+    assert stamp == {
+        "provider": "mock/direct",
+        "providers": ["mock/direct"],
+        "generation_degraded": True,
+    }
+
+
+@pytest.mark.asyncio
+async def test_provider_stamp_none_for_clean_build():
+    from app.api.provider_stamp import get_provider_stamp
+
+    store = SimpleNamespace(
+        get_audit_trail=AsyncMock(return_value=[]),
+        get_latest_task_graph_for_project=AsyncMock(return_value=_clean_graph()),
+    )
+    assert await get_provider_stamp(store, "task_stamp") is None
+
+
+@pytest.mark.asyncio
+async def test_delegate_status_reports_provider_stamp(tmp_path, monkeypatch):
+    from app.api import delegate
+
+    monkeypatch.setattr(
+        delegate.workspace_manager,
+        "get_workspace_paths",
+        lambda _: SimpleNamespace(artifacts=tmp_path),
+    )
+    store = SimpleNamespace(
+        get_task=AsyncMock(return_value=_stamp_task()),
+        get_audit_trail=AsyncMock(return_value=[_degraded_event()]),
+        get_latest_task_graph_for_project=AsyncMock(return_value=None),
+    )
+    result = await delegate.get_task_status("task_stamp", store=store)
+    assert result.result["provider_stamp"] == {
+        "provider": "mock/direct",
+        "providers": ["mock/direct"],
+        "generation_degraded": True,
+    }
+
+
+@pytest.mark.asyncio
+async def test_delegate_status_reports_no_stamp_for_clean_build(tmp_path, monkeypatch):
+    from app.api import delegate
+
+    monkeypatch.setattr(
+        delegate.workspace_manager,
+        "get_workspace_paths",
+        lambda _: SimpleNamespace(artifacts=tmp_path),
+    )
+    store = SimpleNamespace(
+        get_task=AsyncMock(return_value=_stamp_task()),
+        get_audit_trail=AsyncMock(return_value=[]),
+        get_latest_task_graph_for_project=AsyncMock(return_value=_clean_graph()),
+    )
+    result = await delegate.get_task_status("task_stamp", store=store)
+    assert result.result["provider_stamp"] is None
+
+
+@pytest.mark.asyncio
+async def test_task_detail_reports_provider_stamp(monkeypatch):
+    from app.api import tasks as tasks_api
+
+    monkeypatch.setattr(
+        tasks_api.workspace_manager, "get_workspace_paths", lambda _: None
+    )
+    monkeypatch.setattr(tasks_api.ProgressTracker, "get_tracker", lambda _: None)
+    store = SimpleNamespace(
+        get_task=AsyncMock(return_value=_stamp_task()),
+        list_checkpoints=AsyncMock(return_value=[]),
+        get_audit_trail=AsyncMock(return_value=[_degraded_event()]),
+        get_latest_task_graph_for_project=AsyncMock(return_value=None),
+    )
+    detail = await tasks_api.get_task("task_stamp", store=store)
+    assert detail.provider_stamp == {
+        "provider": "mock/direct",
+        "providers": ["mock/direct"],
+        "generation_degraded": True,
+    }
+
+
+@pytest.mark.asyncio
+async def test_task_detail_reports_no_stamp_for_clean_build(monkeypatch):
+    from app.api import tasks as tasks_api
+
+    monkeypatch.setattr(
+        tasks_api.workspace_manager, "get_workspace_paths", lambda _: None
+    )
+    monkeypatch.setattr(tasks_api.ProgressTracker, "get_tracker", lambda _: None)
+    store = SimpleNamespace(
+        get_task=AsyncMock(return_value=_stamp_task()),
+        list_checkpoints=AsyncMock(return_value=[]),
+        get_audit_trail=AsyncMock(return_value=[]),
+        get_latest_task_graph_for_project=AsyncMock(return_value=_clean_graph()),
+    )
+    detail = await tasks_api.get_task("task_stamp", store=store)
+    assert detail.provider_stamp is None
