@@ -4263,9 +4263,13 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
                     f"{raw_cmd[:200]!r} returned {len(_hits)} hits "
                     f"for {raw_cmd[:60]!r}"
                 )
-            if not _hits and _q_personal:
+            if not _hits and _q_personal and not _q_words:
                 # Generic personal question ("what do you remember about me")
                 # has no subject words for search — probe owner facts directly.
+                # TASK-MEM-CANON-04: the probe is for subject-less questions
+                # only. A specific-subject question that drew zero hits
+                # (live 2026-12-03: an absent beacon code) must reach the
+                # honest-absence reply below, not an owner-fact dump.
                 _hits = (
                     await asyncio.to_thread(_memora.recall_memories, "friday", "my favorite preference boss surendra", limit=10)
                     or []
@@ -4290,7 +4294,7 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
         except Exception as _e:
             _mem_error = f"{type(_e).__name__}"
             logger.debug(f"Memora recall skipped in memory fast-path: {_e}")
-        if not _hits and _q_personal and not _mem_error:
+        if not _hits and _q_personal and not _q_words and not _mem_error:
             # TASK-FRD-001 (2026-11-15): the first search DID return hits,
             # but every one was filtered out above as unpresentable
             # (dialogue dumps, agent logs, experience records). The
@@ -4483,7 +4487,36 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
                 _lines.append(f"• {_text}")
             if len(_lines) >= 4:
                 break
-        if _lines:
+        # TASK-MEM-CANON-04: a specific-subject question whose subject no
+        # stored line matches must be reported absent, not answered with a
+        # confident neighbour list (live 2026-12-03: "MEM-CANON-99 beacon
+        # harbor" returned the MEM-CANON-04 line under "Of course I
+        # remember", and an absent beacon code returned owner facts).
+        # Full match = one presentable hit containing every question
+        # content word (the FRD-014 test); anything less leads with the
+        # honest absence and labels neighbours as closest lines only.
+        _hit_texts = [
+            _canon_line(_clean_memory_line(str(_h.get("content_text", ""))).lower())
+            for _h in _hits
+        ]
+        _any_full_match = bool(_q_words) and any(
+            all(_w in _t for _w in _q_words) for _t in _hit_texts
+        )
+        _unmatched_words = sorted(
+            _w for _w in _q_words if not any(_w in _t for _t in _hit_texts)
+        )
+        _absent_subject = bool(_q_words) and not _any_full_match
+        if _absent_subject:
+            _subject = ", ".join(_unmatched_words or sorted(_q_words))
+            _reply = (
+                f"I don't have anything stored matching '{_subject}' yet, Boss — "
+                "nothing in my memory store mentions it."
+            )
+            if _lines:
+                _reply += "\n\nClosest lines I do hold:\n\n" + "\n".join(_lines)
+            else:
+                _reply += " Tell me what matters and I'll keep it: just say 'remember that…'."
+        elif _lines:
             _reply = "Of course I remember, Boss. Here's what I'm holding onto:\n\n" + "\n".join(_lines)
         else:
             _reply = (
@@ -4499,8 +4532,11 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
         # bridge prefers for answered results), instead of leaving the
         # realtime model to mine the fact out of the bullet list (FRD-005
         # re-run #4: it spoke "I have your favorite color safely recorded
-        # in my memory" and never said 'teal'). The text reply keeps the
-        # list; only the spoken form becomes the direct answer. Browsing
+        # in my memory" and never said 'teal'). The spoken form becomes
+        # the direct answer; TASK-MEM-CANON-04 leads the text reply with
+        # the same direct answer (below), because 130-char bullet
+        # truncation can cut the answering sentence out of a longer
+        # record on the chat text surface. Browsing
         # questions ("what do you remember about me") leave no content
         # words after stopwords, so they never take this branch.
         _fact_sentence = ""
@@ -4521,6 +4557,11 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
                 if all(_w in _canon_line(_best_sent.lower()) for _w in _q_words):
                     _fact_sentence = _best_sent
                     _spoken_summary = _spoken_fact_form(_best_sent)
+        if _spoken_summary:
+            # TASK-MEM-CANON-04: lead the text reply with the direct
+            # answer; the supporting list follows. Voice still prefers
+            # metadata.spoken_summary, which is unchanged.
+            _reply = _spoken_summary + "\n\n" + _reply
         _meta: dict[str, Any] = {
             "fast_path": True,
             "conversational": True,
@@ -4531,6 +4572,8 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
         if _spoken_summary:
             _meta["spoken_summary"] = _spoken_summary
             _meta["fact"] = _fact_sentence
+        if _absent_subject:
+            _meta["absent_subject"] = _unmatched_words
         return {
             "reply": _reply,
             "metadata": _meta,
