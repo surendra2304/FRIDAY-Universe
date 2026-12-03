@@ -521,3 +521,13 @@ class TestRealContentEngine:
         )
         assert prediction.predicted_subscribers >= 1000
         assert prediction.timeline
+
+    def test_record_engagement_rejects_negative(self, engine):
+        # TASK-P22-459: negative increments must not corrupt totals.
+        content = engine.add_content("Test", "Test content", tags=["test"])
+        with pytest.raises(ValueError):
+            engine.record_engagement(content.content_id, views=-1)
+        with pytest.raises(ValueError):
+            engine.record_engagement(content.content_id, likes=-5)
+        assert content.views == 0
+        assert content.likes == 0
