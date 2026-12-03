@@ -52,13 +52,18 @@ no deploy.
   (by_target / by_evidence_class / by_nominal_level); matured_by_target sum
   1322.
 - **Last scheduler cycles produced real forecasts:** 134 forecasts in the
-  last 12h, hourly batches across 11 targets (fleet demand, IntelX finding
-  volume, macro DGS10/SPY/T10Y2Y/UNRATE, checkout capacity, BTC/ETH/SOL
-  variance, VyralX topic volume). Latest batch as_of
-  2026-12-02T20:59:41Z, created 21:00–21:05Z (model
-  `mean_ensemble@v1:ec8e91c0496d0114`). Honest limit: the newest batch is
-  ~4h older than the probe instant; hourly batches are present through
-  20:59Z in the 12h window, and no newer batch had landed by 00:52Z.
+  last 12h, hourly batches of 11 across 11 targets (fleet demand, IntelX
+  finding volume, macro DGS10/SPY/T10Y2Y/UNRATE, checkout capacity,
+  BTC/ETH/SOL variance, VyralX topic volume) in every hour 12:00–23:00Z
+  (13:00 hour holds 13 rows incl. two legacy one-offs). Last three hourly
+  cycles, each 11 rows: 21:59 cycle (as_of 21:59:41–21:59:52Z), 22:59
+  cycle (as_of 22:59:41–22:59:52Z), 23:59 cycle (as_of
+  23:59:41–23:59:50Z, rows created through 2026-12-03T00:06:05Z) — the
+  23:59 cycle is the +11 forecasts since cycle 41 (3254 → 3265). Each
+  cycle carries 1 live-class row (fleet) and 10 synthetic rows; the
+  standing caveat from prior cycles applies — only the fleet target is
+  live-class, synthetic targets are not established as real per-target
+  forecasts.
 - **Accuracy (rolling 30d):** hit_rate 0.893, status measured, n_in_window
   1000 (row_limit 1000), n_scored_total 1681.
 - **24h resolved-at window:** n=70, interval_hit_rate 1.0, coverage_80 1.0
