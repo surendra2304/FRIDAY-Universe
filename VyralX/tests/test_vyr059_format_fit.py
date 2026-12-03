@@ -845,3 +845,320 @@ def test_produce_holds_failed_watch_pending_approval(monkeypatch, tmp_path):
     renders = [o for o in session.added if type(o).__name__ == "RenderJob"]
     assert len(renders) == 1
     assert renders[0].status == "completed"
+
+
+# --------------------------------------------------------------------------- #
+# TASK-P22-334 Steps 1-2: subtitle-style check + meaning check
+# (subtitle-shorts lane).
+#
+# Owner directive 2026-12-03 03:19 IST (WATCH522 §5): subtitle-shorts is
+# THE lane — already-edited clips with their own voice/audio and NO
+# burned-in subtitles; VyralX adds ONLY subtitles per the reference spec
+# measured 03:33 IST from the PEYT20 Solo Leveling clip: one line, ALL
+# CAPS, bold heavy condensed slightly italic, ~52-57% frame height, cap
+# height ~3-4%, white + thick black outline + soft glow, NO box; KARAOKE
+# (spoken word bright cyan); captions vanish in silent/action beats. NO
+# voiceover/commentary ever.
+#
+# Step 1 is the subtitle-style gate (pure function + wiring): the
+# reference style passes, every violation class rejects with its own
+# reason, and a REJECT blocks the publish (pending_approval, render
+# kept). Step 2 is the meaning check: VYR-115's meaning_gate (merged PR
+# #3239) already runs in produce_viral_short before anything is
+# persisted — no second gate is added; the wiring tests prove a meaning
+# REJECT still skips outright even when a conforming subtitle style is
+# supplied, and that all three verdicts ride the render audit trail.
+# Every test here fails on pristine base code (no gate, no wiring —
+# produce_viral_short takes no subtitle_style argument).
+# --------------------------------------------------------------------------- #
+
+
+def _reference_cues():
+    """Two conforming karaoke rows for the dog-blanket clip."""
+    return [
+        {
+            "start": 0.0,
+            "end": 2.0,
+            "text": "THE DOG STEALS THE BLANKET",
+            "words": [
+                {"text": "THE", "start": 0.0, "end": 0.4},
+                {"text": "DOG", "start": 0.4, "end": 0.9},
+                {"text": "STEALS", "start": 0.9, "end": 1.4},
+                {"text": "THE", "start": 1.4, "end": 1.6},
+                {"text": "BLANKET", "start": 1.6, "end": 2.0},
+            ],
+        },
+        {
+            "start": 2.0,
+            "end": 4.0,
+            "text": "THE CAT LETS HIM KEEP IT",
+            "words": [
+                {"text": "THE", "start": 2.0, "end": 2.3},
+                {"text": "CAT", "start": 2.3, "end": 2.7},
+                {"text": "LETS", "start": 2.7, "end": 3.0},
+                {"text": "HIM", "start": 3.0, "end": 3.3},
+                {"text": "KEEP", "start": 3.3, "end": 3.6},
+                {"text": "IT", "start": 3.6, "end": 4.0},
+            ],
+        },
+    ]
+
+
+def test_subtitle_style_reference_style_passes():
+    verdict, reason, details = vr.subtitle_style_gate(
+        vr.subtitle_shorts_style(), _reference_cues()
+    )
+    assert verdict == "PASS"
+    assert reason == "subtitle_style_pass"
+    # Cap height 3.6% and band centre 54.5% — inside the spec ranges.
+    assert details["cap_height_fraction"] == pytest.approx(0.0365, abs=0.001)
+    assert details["band_fraction"] == pytest.approx(0.5448, abs=0.001)
+    assert details["cue_count"] == 2
+
+
+def test_subtitle_style_pending_without_style():
+    assert vr.subtitle_style_gate(None, _reference_cues()) == (
+        "PENDING",
+        "subtitle_style_unassessed",
+        {},
+    )
+
+
+def test_subtitle_style_pending_without_cues():
+    verdict, reason, _details = vr.subtitle_style_gate(
+        vr.subtitle_shorts_style(), None
+    )
+    assert verdict == "PENDING"
+    assert reason == "subtitle_style_cues_missing"
+
+
+def test_subtitle_style_rejects_malformed_style():
+    assert vr.subtitle_style_gate("not a dict", _reference_cues()) == (
+        "REJECT",
+        "subtitle_style_malformed",
+        {},
+    )
+
+
+@pytest.mark.parametrize(
+    "override,reason",
+    [
+        ({"bold": False}, "subtitle_style_not_bold"),
+        ({"italic": False}, "subtitle_style_not_italic"),
+        ({"scale_x": 120}, "subtitle_style_not_condensed"),
+        ({"fontsize": 150}, "subtitle_style_cap_height"),
+        ({"fontsize": 60}, "subtitle_style_cap_height"),
+        ({"primary_colour": "#FFE500"}, "subtitle_style_not_white"),
+        ({"outline_colour": "#333333"}, "subtitle_style_outline_not_black"),
+        ({"outline": 5.0}, "subtitle_style_outline_thin"),
+        ({"shadow": 0}, "subtitle_style_no_glow"),
+        ({"border_style": 3}, "subtitle_style_border_style"),
+        ({"margin_v": 400}, "subtitle_style_band"),
+        ({"margin_v": 100}, "subtitle_style_band"),
+        ({"karaoke_colour": "#FFE500"}, "subtitle_style_karaoke_colour"),
+    ],
+)
+def test_subtitle_style_rejects_style_violations(override, reason):
+    style = vr.subtitle_shorts_style()
+    style.update(override)
+    assert vr.subtitle_style_gate(style, _reference_cues())[1] == reason
+
+
+def test_subtitle_style_rejects_legacy_channel_style():
+    # The old AntonBold channel style (120pt, not bold/italic flags, no
+    # glow, lower-third band) does NOT conform to the reference spec —
+    # the gate is not vacuous, and the subtitle-shorts lane needs its
+    # own style constant rather than reusing AntonBold.
+    legacy = {
+        "font": "Anton",
+        "fontsize": 120,
+        "bold": False,
+        "italic": False,
+        "scale_x": 100,
+        "primary_colour": "#FFFFFF",
+        "outline_colour": "#000000",
+        "border_style": 1,
+        "outline": 13.0,
+        "shadow": 0,
+        "alignment": 2,
+        "margin_v": 400,
+        "karaoke_colour": "#00FFFF",
+    }
+    assert vr.subtitle_style_gate(legacy, _reference_cues())[1] == (
+        "subtitle_style_not_bold"
+    )
+
+
+def test_subtitle_style_rejects_no_cues():
+    assert vr.subtitle_style_gate(vr.subtitle_shorts_style(), [])[1] == (
+        "subtitle_style_no_cues"
+    )
+
+
+def test_subtitle_style_rejects_multi_line_cue():
+    cues = _reference_cues()
+    cues[0]["text"] = "THE DOG STEALS\\NTHE BLANKET"
+    assert vr.subtitle_style_gate(vr.subtitle_shorts_style(), cues)[1] == (
+        "subtitle_style_multi_line"
+    )
+
+
+def test_subtitle_style_rejects_lowercase_cue():
+    cues = _reference_cues()
+    cues[0]["text"] = "The dog steals the blanket"
+    assert vr.subtitle_style_gate(vr.subtitle_shorts_style(), cues)[1] == (
+        "subtitle_style_not_caps"
+    )
+
+
+def test_subtitle_style_rejects_cue_without_karaoke_words():
+    cues = _reference_cues()
+    del cues[0]["words"]
+    assert vr.subtitle_style_gate(vr.subtitle_shorts_style(), cues)[1] == (
+        "subtitle_style_no_karaoke_words"
+    )
+
+
+def test_subtitle_style_rejects_karaoke_word_outside_cue():
+    cues = _reference_cues()
+    cues[0]["words"][0]["end"] = 9.9
+    assert vr.subtitle_style_gate(vr.subtitle_shorts_style(), cues)[1] == (
+        "subtitle_style_bad_karaoke_timing"
+    )
+
+
+def test_subtitle_style_rejects_phrase_overlap():
+    cues = _reference_cues()
+    cues[1]["start"] = 1.5
+    cues[1]["words"][0]["start"] = 1.5
+    assert vr.subtitle_style_gate(vr.subtitle_shorts_style(), cues)[1] == (
+        "subtitle_style_phrase_overlap"
+    )
+
+
+def test_subtitle_style_rejects_cue_in_silence():
+    assert vr.subtitle_style_gate(
+        vr.subtitle_shorts_style(),
+        _reference_cues(),
+        silence_spans=[(1.0, 1.5)],
+    )[1] == "subtitle_style_cue_in_silence"
+
+
+def test_subtitle_style_passes_with_silence_map_when_clear():
+    verdict, _reason, details = vr.subtitle_style_gate(
+        vr.subtitle_shorts_style(),
+        _reference_cues(),
+        silence_spans=[(4.5, 6.0)],
+    )
+    assert verdict == "PASS"
+    assert details["silence_check"] == "checked 1 silent spans"
+
+
+# --------------------------------------------------------------------------- #
+# produce_viral_short wiring: subtitle-style verdict rides the guard.
+# --------------------------------------------------------------------------- #
+
+
+def _wire_subtitle_style(monkeypatch, tmp_path, cues):
+    """_wire_vyr115, but the render's cues are the subtitle plan."""
+    render_path = _wire_vyr115(monkeypatch, tmp_path, _dog_record())
+    monkeypatch.setattr(
+        vr, "build_commentary_cues", lambda tracks, script: cues
+    )
+    return render_path
+
+
+def test_produce_queues_when_all_three_gates_pass(monkeypatch, tmp_path):
+    render_path = _wire_subtitle_style(
+        monkeypatch, tmp_path, _reference_cues()
+    )
+    session = _FakeSession115()
+    result = vr.produce_viral_short(
+        _vyr115_candidate(),
+        session,
+        publish=True,
+        meaning_assessment=_pass_assessment(),
+        watch_attestation=_pass_attestation(render_path),
+        subtitle_style=vr.subtitle_shorts_style(),
+    )
+    assert result["status"] == "QUEUED_FOR_PUBLISH"
+    assert result["subtitle_style"] == "PASS"
+    assert result["meaning_gate"] == "PASS"
+    assert result["watch_gate"] == "PASS"
+    assert result["publish_blocked_reason"] is None
+    assert result["publish_job_status"] == "queued"
+    jobs = _publish_jobs(session)
+    assert len(jobs) == 1
+    assert jobs[0].status == "queued"
+
+
+def test_produce_holds_subtitle_style_reject_pending_approval(
+    monkeypatch, tmp_path
+):
+    render_path = _wire_subtitle_style(
+        monkeypatch, tmp_path, _reference_cues()
+    )
+    session = _FakeSession115()
+    bad_style = vr.subtitle_shorts_style()
+    bad_style["border_style"] = 3  # opaque box — forbidden by the spec
+    result = vr.produce_viral_short(
+        _vyr115_candidate(),
+        session,
+        publish=True,
+        meaning_assessment=_pass_assessment(),
+        watch_attestation=_pass_attestation(render_path),
+        subtitle_style=bad_style,
+    )
+    assert result["status"] == "QUEUED_FOR_PUBLISH"
+    assert result["subtitle_style"] == "REJECT"
+    assert result["subtitle_style_reason"] == "subtitle_style_border_style"
+    assert result["publish_blocked_reason"] == "subtitle_style_border_style"
+    assert result["publish_job_status"] == "pending_approval"
+    jobs = _publish_jobs(session)
+    assert len(jobs) == 1
+    assert jobs[0].status == "pending_approval"
+    assert jobs[0].approved_at is None
+    # The render is kept for review — only the publish is blocked.
+    renders = [o for o in session.added if type(o).__name__ == "RenderJob"]
+    assert len(renders) == 1
+    assert renders[0].status == "completed"
+
+
+def test_produce_skips_meaning_reject_despite_passing_subtitle_style(
+    monkeypatch, tmp_path
+):
+    _wire_subtitle_style(monkeypatch, tmp_path, _reference_cues())
+    session = _FakeSession115()
+    result = vr.produce_viral_short(
+        _vyr115_candidate(),
+        session,
+        publish=True,
+        meaning_assessment=_pass_assessment(
+            payoff="An elephant trumpets at sunrise"
+        ),
+        subtitle_style=vr.subtitle_shorts_style(),
+    )
+    # Step 2: the meaning check still governs — a conforming subtitle
+    # plan never promotes a clip with no grounded point.
+    assert result["status"] == "SKIPPED"
+    assert result["reason"] == "meaning_gate_payoff_ungrounded"
+    assert result["meaning_gate"] == "REJECT"
+    assert result["subtitle_style"] == "PASS"
+    assert session.added == []  # nothing persisted, no publish job
+
+
+def test_produce_subtitle_gate_noop_without_style(monkeypatch, tmp_path):
+    # The commentary lane passes no subtitle style: the gate does not
+    # run and existing behaviour is byte-identical to the VYR-115 tests.
+    render_path = _wire_vyr115(monkeypatch, tmp_path, _dog_record())
+    session = _FakeSession115()
+    result = vr.produce_viral_short(
+        _vyr115_candidate(),
+        session,
+        publish=True,
+        meaning_assessment=_pass_assessment(),
+        watch_attestation=_pass_attestation(render_path),
+    )
+    assert result["subtitle_style"] == "subtitle_style_not_run"
+    assert result["subtitle_style_reason"] == ""
+    assert result["publish_job_status"] == "queued"
