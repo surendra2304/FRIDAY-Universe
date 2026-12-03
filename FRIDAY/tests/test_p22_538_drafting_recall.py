@@ -389,3 +389,101 @@ def test_workflow_absent_subject_fabricates_nothing(monkeypatch):
         m.content or "" for m in mock_llm.generate.call_args.kwargs["messages"]
     )
     assert "no stored memory matches 'mem-canon-99'" in prompt_text
+
+
+# ---------------------------------------------------------------------------
+# Chat-surface trace forwarding: CognitiveMixin.process_message rebuilds
+# response metadata as a whitelist and dropped memora_drafting_recall, so
+# the live /api/chat surface carried the grounded fact with no AC-02 trace
+# (S3 re-proof 2026-12-04, D1/D3). The gate's trace must survive the
+# wrapper; non-drafting turns stay key-free.
+# ---------------------------------------------------------------------------
+
+_FAST_PATH_STUBS = (
+    "_greeting_fast_path",
+    "_conversational_fast_path",
+    "_pipeline_fast_path",
+    "_task_status_fast_path",
+    "_delegation_fast_path",
+    "_security_fast_path",
+    "_forecast_fast_path",
+    "_batch3_delegation_fast_path",
+    "_diagnostics_fast_path",
+    "_fleet_status_fast_path",
+    "_research_dispatch_fast_path",
+    "_portfolio_fast_path",
+    "_direct_desktop_action_fast_path",
+    "_deterministic_action_fast_path",
+    "_time_fast_path",
+)
+
+
+def _make_chat_agent(monkeypatch, fake_memora, fake_llm):
+    agent = _make_agent(monkeypatch, fake_memora, fake_llm)
+    from friday.agent.cognitive import CognitivePhase
+
+    agent.memory = SimpleNamespace(
+        max_messages=12,
+        get_messages=lambda: [],
+        add_message=lambda msg: None,
+        search=lambda query, limit=5: [],
+    )
+    agent.settings = SimpleNamespace(
+        max_recalled_memories=3,
+        max_recall_chars=1000,
+        user_name="Surendra",
+        cost_mode="free_first",
+        persona="friday",
+    )
+    agent.notifications = None
+    agent.task_context = None
+    agent._retrieve_relevant_memories = lambda goal: []
+    agent.cognitive_engine = SimpleNamespace(
+        evaluate_request=lambda text: SimpleNamespace(
+            current_phase=CognitivePhase.EXECUTE,
+            clarification_prompt=None,
+            lacks_information=False,
+            confidence=SimpleNamespace(
+                understanding_confidence=0.9, to_dict=lambda: {}
+            ),
+        )
+    )
+    agent.capability_router = SimpleNamespace(
+        route_request=lambda user_input, context=None: SimpleNamespace(
+            selected_capability=SimpleNamespace(value="DIRECT_REASONING")
+        )
+    )
+    for name in _FAST_PATH_STUBS:
+        monkeypatch.setattr(agent, name, lambda *a, **k: None, raising=False)
+    monkeypatch.setattr(agent, "normalize_wake_phrase", lambda text: text)
+    import friday.routing.intent_classifier as intent_module
+
+    monkeypatch.setattr(intent_module, "get_intent_classifier", lambda: None)
+    return agent
+
+
+def test_chat_surface_forwards_drafting_trace(monkeypatch):
+    events = []
+    fake_memora = FakeMemora(_hits(BEACON), events=events)
+    fake_llm = FakeLLM("Draft ready: the team status update is prepared.", events=events)
+    agent = _make_chat_agent(monkeypatch, fake_memora, fake_llm)
+
+    response = agent.process_message(C3)
+
+    assert "From memory [hit-0]:" in response.content
+    assert "amber tide nine" in response.content
+    trace = response.metadata["memora_drafting_recall"]
+    assert trace["performed"] is True
+    assert [g["id"] for g in trace["grounded"]] == ["hit-0"]
+    assert trace["error"] is None
+
+
+def test_chat_surface_omits_trace_on_non_drafting_turn(monkeypatch):
+    events = []
+    fake_memora = FakeMemora(_hits(BEACON), events=events)
+    fake_llm = FakeLLM("The fleet is healthy.", events=events)
+    agent = _make_chat_agent(monkeypatch, fake_memora, fake_llm)
+
+    response = agent.process_message("How is the fleet doing today?")
+
+    assert "memora_drafting_recall" not in response.metadata
