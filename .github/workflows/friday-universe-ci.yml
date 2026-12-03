@@ -106,6 +106,18 @@ jobs:
           ruff check Memora Stratex Inference Sentinel IntelX Futuris VyralX Forge \
             --select F821 --output-format=concise
 
+      # TASK-P22-501: bridge/mesh/tools have no agent suite, so no CI step
+      # exercised them (a PR touching only them ran zero tests). F821 is the
+      # same undefined-name gate as the siblings step: default ruff rules
+      # report 349 pre-existing findings here, F821 is clean — verified
+      # first-hand on main 3c6eb4c2 (ruff 0.17.6, 35 files). Widening to
+      # default rules is a separate cleanup task, not this one.
+      - name: Lint infra subtrees (ruff F821 — undefined names)
+        if: needs.detect-voice-changes.outputs.shared == 'true' || needs.detect-voice-changes.outputs.infra == 'true'
+        run: |
+          ruff check bridge mesh tools \
+            --select F821 --output-format=concise
+
       # regression-class floors in tests/COVERAGE_MANIFEST.json. A PR that
       # deletes/breaks the tests for a covered module fails here, not silently.
       - name: Run engine test suites with coverage
@@ -1634,6 +1646,7 @@ jobs:
       shared: ${{ steps.filter.outputs.shared || steps.force-full.outputs.shared }}
       any_code: ${{ steps.filter.outputs.any_code || steps.force-full.outputs.any_code }}
       siblings: ${{ steps.filter.outputs.siblings || steps.force-full.outputs.siblings }}
+      infra: ${{ steps.filter.outputs.infra || steps.force-full.outputs.infra }}
       friday: ${{ steps.filter.outputs.friday || steps.force-full.outputs.friday }}
       memora: ${{ steps.filter.outputs.memora || steps.force-full.outputs.memora }}
       cortex: ${{ steps.filter.outputs.cortex || steps.force-full.outputs.cortex }}
@@ -1687,6 +1700,11 @@ jobs:
               - 'Dockerfile'
               - 'docker-compose*.yml'
               - 'docker-compose*.yaml'
+              # TASK-P22-501: conftest.py governs all pytest collection and
+              # docker/ holds the 12 per-agent Dockerfiles — both matched
+              # NO filter (same class as the Dockerfile already here).
+              - 'conftest.py'
+              - 'docker/**'
             any_code:
               - '.github/workflows/friday-universe-ci.yml'
               - 'scripts/**'
@@ -1697,6 +1715,12 @@ jobs:
               - 'Dockerfile'
               - 'docker-compose*.yml'
               - 'docker-compose*.yaml'
+              # TASK-P22-501: shared ⊆ any_code must hold — every `shared`
+              # entry also matches here, or the ruff install step (gated on
+              # any_code) would skip while a lint step (gated on shared) runs
+              # and fails with `ruff: command not found`.
+              - 'conftest.py'
+              - 'docker/**'
               - 'FRIDAY/**'
               - 'Memora/**'
               - 'Cortex/**'
@@ -1712,6 +1736,22 @@ jobs:
               # pytest step skipped (paired verification, review
               # 6117458465: the 19 earning tests never ran in CI).
               - 'earning/**'
+              # TASK-P22-501: bridge/mesh/tools/deploy/staging matched NO
+              # filter — a PR touching only them ran zero tests (same class
+              # as the EARN-057 earning/ hole above). They now match here so
+              # the core test job runs; bridge/mesh/tools also get the F821
+              # lint step below via the new `infra` filter.
+              - 'bridge/**'
+              - 'mesh/**'
+              - 'tools/**'
+              - 'deploy/**'
+              - 'staging/**'
+            # TASK-P22-501: Python infra subtrees (bridge/mesh/tools) have
+            # no agent suite — gates the F821 lint step in the test job.
+            infra:
+              - 'bridge/**'
+              - 'mesh/**'
+              - 'tools/**'
             siblings:
               - 'Memora/**'
               - 'Stratex/**'
@@ -1752,7 +1792,7 @@ jobs:
         id: force-full
         if: github.event_name != 'pull_request'
         run: |
-          for output in voice shared any_code siblings friday memora cortex stratex forge inference sentinel intelx futuris vyralx; do
+          for output in voice shared any_code siblings infra friday memora cortex stratex forge inference sentinel intelx futuris vyralx; do
             echo "$output=true" >> "$GITHUB_OUTPUT"
           done
       - name: Report job duration
