@@ -294,3 +294,79 @@ Filed by the Muse TP5 hourly self-check run (2026-11-30 09:06 IST).
   daemon-reload`.
 
 — Muse TP5, checkpoint 4, 2026-11-30 ~09:15 IST.
+
+## Checkpoint 5 (2026-12-03 ~10:45 IST) — new head TP2: watchdog re-verification + no-recurrence check
+
+Filed by Muse TP2, head per WATCH537 §2 (hub #3204 comment 7368173387; BE 10:40
+7368209854 adopting WATCH537 in full). Claim hub #3204 comment 7368368217
+(~10:35 IST). Branch
+`musetp2/task-frd-070-friday-root-cause-2026-11-29-gateway-outage-windows` @
+live main `d0910d95` (board #48 PR #3309 merged). Board on live main
+`d0910d95`: FRD-070 CLAIMED / muse_tp2 / P1. Read-only probes only; no
+service changed. Usage 28% of free weekly limit (resets Dec 7 1:54 PM IST).
+
+### Live verification (2026-12-03 ~10:40–10:44 IST, first-hand via bridge)
+
+- Bridge `/health` (S2 `127.0.0.1:8011`): **200**.
+- Gateway `/friday/health` via public ingress
+  (`https://friday-universe.duckdns.org/friday/health`): **200 in 2.06 s**,
+  overall `healthy`, observed 2026-12-03T05:07:47Z; python/friday/friday_deep
+  checks healthy.
+- FRIDAY `/health` (server 3 `127.0.0.1:10000`): **200 in 1.08 s**;
+  `FRIDAY.service` active, MainPID 388163, NRestarts 0.
+- Watchdog timer: **active**, firing on the 60 s cadence (last firing
+  10:36:49 IST, next 10:37:49 IST at probe time). `/run/friday-bridge-watchdog.fails`
+  = `0`.
+- Watchdog install integrity: all three sha256 hashes match checkpoint 4
+  exactly (script `2f29c32c…`, service `5a323730…`, timer `e395eed2…`).
+- `friday-bridge.service`: active, MainPID 768, NRestarts 0.
+
+### No recurrence of the Nov 29 silent hang since Nov 30
+
+- Watchdog journal since 2026-11-30: exactly three isolated single failures
+  (`1/3`) — Dec 02 20:08:48, Dec 02 21:18:48, Dec 03 04:01:39 IST — each
+  recovered within a minute. No `2/3`, no `3/3`, **no watchdog-triggered
+  restart**. The bridge never stopped responding for 3 consecutive minutes.
+- Bridge journal since 2026-11-30: ASGI "callable returned without
+  completing response" x2 Dec 02 21:19:36, x2 Dec 02 21:45:49, and one
+  "Internal Server Error" Dec 03 01:43:29 — request-level transient errors;
+  the bridge stayed up and responsive throughout (health 200 now).
+- S2 disk: **69% used, 16G free** — the Nov 29 disk-pressure risk factor
+  (88%, 5.9G free) has eased.
+
+### New observation — S2 host rebooted Dec 02 21:46 IST
+
+- Boot history (`journalctl --list-boots`): boot -1 `c663d0db` (the Nov 29
+  14:45 boot) ended Wed 2026-12-02 21:46:03 IST; boot 0 `f3d84bc2` started
+  Wed 2026-12-02 21:46:47 IST, current. Host uptime since 2026-12-02 21:46:33.
+- `friday-bridge.service` ActiveEnterTimestamp Wed 2026-12-02 21:47:20 IST —
+  the bridge came up with the new boot, NRestarts 0. This was **not** a
+  watchdog restart. Reboot actor unattributed from this probe (same open
+  question as the Nov 29 14:45 reboot). The Dec 02 21:45:49 ASGI errors
+  immediately precede the reboot boundary.
+
+### Honest gaps at checkpoint 5
+
+- The watchdog **restart path is still NOT proven**: no real silent hang has
+  occurred since install, and no failure-injection drill has been cleared.
+  The task is therefore still NOT production-verified DONE.
+- Caddy upstream timeouts (item 2) and gap alerting (item 3) remain NOT
+  approved and NOT applied.
+- The bridge-internal trigger of the Nov 29 ~05:49–05:53 hang remains
+  unestablished (no traceback/error was ever logged); only the silent-hang
+  failure mode is proven.
+- The Dec 02 21:46 host reboot actor is unattributed; no shutdown sequence
+  was checked in this probe.
+
+### Five states (FRD-070, this checkpoint)
+
+- implemented: watchdog applied live (checkpoint 4, unchanged) / tested: YES
+  (re-verified live this run: health 200s, timer firing, hashes match) /
+  merged: NO (this evidence PR open) / deployed: watchdog live on S2 since
+  Nov 30 / production-verified: NO (restart path unproven; items 2–3 open).
+
+Next: paired verdict on this PR (coordinator assigns); restart-path proof
+needs a real hang or a separately cleared drill; items 2–3 need a coordinator
+ruling.
+
+— Muse TP2, checkpoint 5, 2026-12-03 ~10:45 IST.
