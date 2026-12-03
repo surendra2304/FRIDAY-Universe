@@ -1,0 +1,47 @@
+[
+  {
+    "symbol": "LTCUSDT",
+    "order_id": "1615011544",
+    "verdict": "RESOLVED_VIA_USERTRADES",
+    "cause": "",
+    "source": "userTrades VWAP (fresh) + income window",
+    "realized_pnl": -9.4149,
+    "commission": 0.1016
+  },
+  {
+    "symbol": "ALGOUSDT",
+    "order_id": "435073458",
+    "verdict": "RESOLVED_VIA_USERTRADES",
+    "cause": "",
+    "source": "userTrades VWAP (fresh) + income window",
+    "realized_pnl": 39.5674,
+    "commission": 0.0862
+  },
+  {
+    "symbol": "VETUSDT",
+    "order_id": "463549828",
+    "verdict": "RESOLVED_VIA_USERTRADES",
+    "cause": "",
+    "source": "userTrades VWAP (fresh) + income window",
+    "realized_pnl": -10.1786,
+    "commission": 0.1012
+  },
+  {
+    "symbol": "*",
+    "order_id": "aged-out-carry-34",
+    "verdict": "CARRIED_VIA_INCOME",
+    "cause": "",
+    "source": "income endpoint (run 11: 34 orders, +26.6267, all income_confirmed)",
+    "realized_pnl": 26.6267,
+    "commission": null
+  },
+  {
+    "symbol": "*",
+    "order_id": "oanda-2-rows",
+    "verdict": "OUT_OF_SCOPE_BINANCE",
+    "cause": "2 ledger rows are venue oanda, not binance_futures; reconciler matches Binance only",
+    "source": "ledger by_venue (run 11)",
+    "realized_pnl": -0.0478,
+    "commission": null
+  }
+]
