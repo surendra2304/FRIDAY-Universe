@@ -1924,6 +1924,7 @@ jobs:
             tests/test_voice_fragment_recovery_frd019.py \
             tests/test_voice_recall_gate_frd019.py \
             tests/test_voice_recall_remote_deadline_frd020.py \
+            tests/test_memcan04_recall_adoption.py \
             tests/test_voice_greeting_recall.py \
             tests/test_voice_greeting_single_owner.py \
             tests/test_voice_greeting_trigger.py \
