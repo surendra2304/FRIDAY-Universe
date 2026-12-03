@@ -1,5 +1,7 @@
 # TASK-P22-469 — Sentinel approval-path live proof run 28
 
+**UPDATE 2026-12-03 16:58 IST: legs executed on recovery — see "Recovery and legs" at the end; verdict now COMPLETE (work leg). PR #3412 updated with this section; paired verification + coordinator merge owed.**
+
 **Task:** Sentinel approval-path live proof run 28 — one low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once, with evidence filed.
 **Owner:** Muse 002 · **Branch:** `muse002/task-p22-469-sentinel-approval-path-live-proof-run28` @ main `eb16c86d` (at claim).
 **Claim:** hub #3204 comment 7375690110, 2026-12-03 16:14:04 IST. Assignment: WATCH550 §4 (hub #3204 comment 7375488628, ~16:07 IST) — "Claim on assignment."
@@ -66,5 +68,37 @@
 - merged: NO (work PR open at filing; paired verification + coordinator merge owed)
 - deployed: NO (nothing deployed; no restart attempted)
 - production-verified: NO (paired verification by a different chat owed before this counts; legs themselves still owed)
+
+— Muse 002
+
+## Recovery and legs (2026-12-03 ~16:52 IST, hourly self-check run)
+
+**Ruling:** WATCH552 §3 (hub #3204 comment 7376479952): NO S1 reboot. "M002 retries the prepared legs as soon as /health + /pending answer — the S1 Stratex daemons just stopped by the ruling are the saturation source, so load should subside." PR #3412 HELD, no paired verdict; ruling owns it. Deadline: re-probe + report by next run. (Coordinator ruling 7376314716: Stratex-Server is the SOLE authoritative Stratex engine; S1 Stratex-Daemon.service + Stratex.service STOPPED, stay down.)
+
+**Re-probe 16:51:42 IST — RECOVERED, same worker, no restart:** `/health` 200, `/ready` 200. Worker PID 1916382 now `Ssl` (was D state); CPU time 00:00:51 (was 40 s at 16:26 — moving again). Load average 0.15 / 1.55 / 6.02 (was 15.43 / 13.43 / 9.79). Mem free 161 MB (was 77), swap used 1009 MB (was 1.7 GB). Ledger still seq 341 — exactly-once baseline intact. Sentinel.service active, MainPID 1916382, NRestarts 0.
+
+**Pre-leg gate 16:52:37 IST — PASS:** `/health` 200 (`status ok`, `kill_switch_active false`, `audit_chain_valid true`, `audit_chain_entries 341`); `/ready` 200 (`READY`, `telegram_channel true`, `modules_active 13`, database `connected`); `/api/v1/approvals/pending` 200 `[]` — empty, no other actor holds a pending approval; ledger seq 341.
+
+**Leg 1 — 16:52:46 IST:** POST `/api/v1/approvals/request` http 200, request_id `appr_795209e63905`, status APPROVED, tier AUTO_APPROVE, category read_only, created 11:22:46.336780Z, decided 11:22:46.430681Z. Ledger seq 342 `APPROVAL_AUTO_APPROVED` (entry `audit-appr-auto-appr_795209e63905`, 11:22:46.412590Z, actor `sentinel-approval-policy`, target `MUSE_002`, action "list sentinel pending approval requests") — durably recorded, hash chain valid.
+
+**Leg 2 — 16:52:46 IST:** POST http 200, request_id `appr_cae9ab249738`, status PENDING, tier OWNER_PROMPT, category sentinel_policy_change, created 11:22:46.555871Z, decided None, expires 11:27:46.555871Z (16:57:46 IST). Pending-after: count 1, only `appr_cae9ab249738`. Health-after: entries 342, valid true. Telegram prompt dispatched via the owner-prompt channel (telegram_channel true at gate).
+
+**Post-expiry (16:58:04 IST, after the 16:57:46 IST expiry):** status endpoint http 200, request_id `appr_cae9ab249738`, status PENDING, decided_at None, reason None — the stored status is NOT mutated on expiry (same as run 27); expiry is enforced at the pending/approve layer: `/api/v1/approvals/pending` count 0, approve page http 409 "Approval no longer pending" = true with agent MUSE_002 and the leg-2 action shown. `/health` 200, entries 342, valid true. No decision was taken by anyone; the high-risk action was never executed.
+
+**Exactly-once:** each leg submitted once (one POST each, distinct request_ids); ledger 341 → 342 (leg 1 only; leg 2 PENDING adds no auto entry until decided/expired); no duplicate submissions, no approve/deny by Muse 002; no policy change executed (leg 2 is a prompt, not an execution).
+
+**Cleanup:** all `/tmp/p22469_*` scratch files on Server 1 removed by the post-expiry script; `CLEANUP left=[]` verified. No file was written on the fleet by this run except the transient probe scripts (removed).
+
+## Updated verdict
+
+**COMPLETE (work leg)** — both legs executed live on the recovered API exactly as specified: low-risk action auto-approved, high-risk action prompting the owner on Telegram. Evidence PR #3412 updated with this section; paired verification + coordinator merge owed.
+
+## Updated five states
+
+- implemented: YES (legs executed live; evidence filed)
+- tested: YES (live legs + post-expiry verification above)
+- merged: NO (PR #3412 open; paired verification + coordinator merge owed)
+- deployed: N/A (no code change; approval-path code unchanged, md5s match runs 15–27)
+- production-verified: NO (paired verification by a different chat owed before this counts)
 
 — Muse 002
