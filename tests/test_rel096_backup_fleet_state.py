@@ -361,3 +361,99 @@ def test_agent_runtime_env_loads_from_installed_root(tmp_path, monkeypatch):
     monkeypatch.setattr(backup_mod, "FLEET_INSTALLED_ROOT", installed)
     env = backup_mod.agent_runtime_env("STRATEX")
     assert env.get("STRATEX_DATABASE_URL") == "oracle+oracledb://u:p@dsn"
+
+
+# ---------------------------------------------------------------------------
+# TASK-P22-615 — coordinator HOLD on fleet-state bundles
+# ---------------------------------------------------------------------------
+
+_HOLD_REASON = "coordinator HOLD TASK-P22-615 hub #3204"
+
+
+def _fleetstate_bundle(root: Path, stamp: str, *, hold: bool = False) -> Path:
+    bundle = root / f"{stamp}-fleetstate"
+    bundle.mkdir(parents=True)
+    (bundle / "bundle_manifest.json").write_text(
+        json.dumps({"complete": True, "created_at": stamp}) + "\n")
+    if hold:
+        (bundle / "HOLD").write_text(_HOLD_REASON + "\n")
+    return bundle
+
+
+def test_hold_bundles_survive_newest_two_prune(tmp_path):
+    # The live pair (095329Z + 101035Z, both held) plus a newer unheld
+    # bundle and an older unheld one: only the older unheld bundle goes.
+    root = tmp_path / "backups"
+    root.mkdir()
+    old = _fleetstate_bundle(root, "20261204T090000Z")
+    held_old = _fleetstate_bundle(root, "20261204T095329Z", hold=True)
+    held_new = _fleetstate_bundle(root, "20261204T101035Z", hold=True)
+    mid = _fleetstate_bundle(root, "20261204T100000Z")
+    newest = _fleetstate_bundle(root, "20261204T110000Z")
+    removed = backup_mod.prune_fleet_state_bundles(root, log=lambda *a: None)
+    assert removed == [old]
+    assert not old.exists()
+    assert held_old.is_dir() and held_new.is_dir()
+    assert mid.is_dir() and newest.is_dir()
+
+
+def test_all_held_bundles_survive(tmp_path):
+    root = tmp_path / "backups"
+    root.mkdir()
+    held = [_fleetstate_bundle(root, f"20261204T0{i}0000Z", hold=True)
+            for i in (9, 10, 11)]
+    removed = backup_mod.prune_fleet_state_bundles(root, log=lambda *a: None)
+    assert removed == []
+    assert all(b.is_dir() for b in held)
+
+
+def test_unheld_newest_two_kept(tmp_path):
+    root = tmp_path / "backups"
+    root.mkdir()
+    old = _fleetstate_bundle(root, "20261204T090000Z")
+    mid = _fleetstate_bundle(root, "20261204T100000Z")
+    new = _fleetstate_bundle(root, "20261204T110000Z")
+    removed = backup_mod.prune_fleet_state_bundles(root, log=lambda *a: None)
+    assert removed == [old]
+    assert mid.is_dir() and new.is_dir()
+
+
+def test_dry_run_reports_without_deleting(tmp_path):
+    root = tmp_path / "backups"
+    root.mkdir()
+    old = _fleetstate_bundle(root, "20261204T090000Z")
+    _fleetstate_bundle(root, "20261204T100000Z")
+    _fleetstate_bundle(root, "20261204T110000Z")
+    seen: list[str] = []
+    removed = backup_mod.prune_fleet_state_bundles(
+        root, dry_run=True,
+        log=lambda *a: seen.append(" ".join(str(x) for x in a)))
+    assert removed == [old]
+    assert old.is_dir()
+    assert any("would remove" in line for line in seen)
+
+
+def test_hold_reason_is_reported(tmp_path):
+    root = tmp_path / "backups"
+    root.mkdir()
+    held = _fleetstate_bundle(root, "20261204T100000Z", hold=True)
+    plain = _fleetstate_bundle(root, "20261204T110000Z")
+    assert backup_mod.fleet_state_bundle_held(held) == _HOLD_REASON
+    assert backup_mod.fleet_state_bundle_held(plain) is None
+
+
+def test_fleet_state_only_dry_run_keeps_live_bundles(tmp_path, monkeypatch):
+    # The CLI path: --fleet-state-only --dry-run evaluates the HOLD rule
+    # against the live root shape and writes/deletes nothing.
+    root = tmp_path / "backups"
+    root.mkdir()
+    held_old = _fleetstate_bundle(root, "20261204T095329Z", hold=True)
+    held_new = _fleetstate_bundle(root, "20261204T101035Z", hold=True)
+    _fleetstate_bundle(root, "20261204T090000Z")
+    monkeypatch.setattr(sys, "argv", ["backup_fleet_databases.py",
+                                      "--fleet-state-only", "--dry-run",
+                                      "--out", str(root)])
+    assert backup_mod.main() == 0
+    assert held_old.is_dir() and held_new.is_dir()
+    assert (root / "20261204T090000Z-fleetstate").is_dir()
+    assert len(list(root.iterdir())) == 3

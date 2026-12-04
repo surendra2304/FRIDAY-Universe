@@ -934,6 +934,69 @@ def prune_old_backups(root: Path, *, keep: int, log=print) -> None:
             log(f"[PRUNE] removed old backup {old}")
 
 
+# TASK-P22-615 — coordinator HOLD on fleet-state bundles. A hub HOLD alone
+# cannot stop routine runs (routine runs deleted T043118Z/T050517Z on
+# 2026-12-04 under the hard-coded newest-two rule), so the hold is enforced
+# here, in the filesystem: a bundle directory containing a file named
+# ``HOLD`` is never pruned. The file's first non-empty line names the hold
+# reason (coordinator, task, hub ref) and is logged on every run. Remove
+# the file to release the bundle back to the newest-two rule.
+FLEET_STATE_HOLD_FILENAME = "HOLD"
+
+
+def fleet_state_bundle_held(bundle_dir: Path) -> str | None:
+    """Hold reason for a fleet-state bundle, else None.
+
+    A held bundle carries a ``HOLD`` file; its first non-empty line is the
+    reason. An unreadable HOLD file still holds — never delete what cannot
+    be classified.
+    """
+    hold_path = bundle_dir / FLEET_STATE_HOLD_FILENAME
+    if not hold_path.is_file():
+        return None
+    try:
+        for line in hold_path.read_text(errors="replace").splitlines():
+            if line.strip():
+                return line.strip()
+    except OSError:
+        pass
+    return "HOLD file present (reason unreadable)"
+
+
+def prune_fleet_state_bundles(root: Path, *, keep: int = 2, dry_run: bool = False,
+                              log=print) -> list[Path]:
+    """Prune ``*-fleetstate`` bundles under ``root`` to the newest ``keep``.
+
+    TASK-P22-615: bundles under a coordinator HOLD (a ``HOLD`` file inside
+    the bundle directory) are never pruned — the newest-``keep`` count
+    applies to unheld bundles only, so a held bundle survives any number
+    of routine runs. Returns the bundles removed, or (under ``dry_run``)
+    the bundles that would be removed; ``dry_run`` deletes nothing.
+    """
+    if not root.is_dir():
+        return []
+    bundles = sorted((d for d in root.iterdir()
+                      if d.is_dir() and d.name.endswith("-fleetstate")),
+                     reverse=True)
+    removed: list[Path] = []
+    unheld_seen = 0
+    for bundle in bundles:
+        reason = fleet_state_bundle_held(bundle)
+        if reason is not None:
+            log(f"[HOLD] keeping held fleet-state bundle {bundle} ({reason})")
+            continue
+        unheld_seen += 1
+        if unheld_seen <= keep:
+            continue
+        if dry_run:
+            log(f"[PRUNE] would remove old fleet-state bundle {bundle}")
+        else:
+            shutil.rmtree(bundle)
+            log(f"[PRUNE] removed old fleet-state bundle {bundle}")
+        removed.append(bundle)
+    return removed
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--agents", default="", help="comma list (default: all ten)")
@@ -962,18 +1025,19 @@ def main() -> int:
         prune_old_backups(Path(args.out), keep=args.keep or 4)
         return 0
     if args.fleet_state_only:
+        if args.dry_run:
+            # TASK-P22-615: decisions only — no bundle is collected and
+            # nothing is deleted. Evidence for the HOLD retention rule.
+            prune_fleet_state_bundles(Path(args.out), dry_run=True)
+            return 0
         stamp = dt.datetime.now().strftime("%Y%m%dT%H%M%SZ")
         bundle_dir = Path(args.out) / f"{stamp}-fleetstate"
         bundle_dir.mkdir(parents=True, exist_ok=True)
         os.chmod(bundle_dir, 0o700)
         bundle_manifest = collect_fleet_state(bundle_dir)
-        # Bundles are staging for --finalize: keep only the newest two.
-        root = Path(args.out)
-        bundles = sorted((d for d in root.iterdir()
-                          if d.is_dir() and d.name.endswith("-fleetstate")), reverse=True)
-        for old in bundles[2:]:
-            shutil.rmtree(old)
-            print(f"[PRUNE] removed old fleet-state bundle {old}")
+        # Bundles are staging for --finalize: keep the newest two unheld.
+        # TASK-P22-615: a bundle carrying a HOLD file is never pruned.
+        prune_fleet_state_bundles(Path(args.out))
         return 0 if bundle_manifest["complete"] else 1
     if args.finalize:
         if not args.from_dir or not args.bundle_dir:
