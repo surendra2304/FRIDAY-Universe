@@ -1,10 +1,10 @@
 schema_version: 1
-snapshot_at: "2026-12-04T19:44:43+05:30"  # IST - board PR #102 (WATCH609); base is board #101 content blob 6d03259a (main d70c5737 after #3685 merge).
+snapshot_at: "2026-12-04T21:18:26+05:30"  # IST - board PR #103 (WATCH611); base board #102 blob c1eba17c + WATCH610 build, dieted to fit the bridge blob ceiling.
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"  # CURRENT hub (hub #3204 froze at 2,500 comments 2026-12-04 ~13:30 IST; moved by WATCH595).
-main_head_at_snapshot: "d70c5737d4f42cc02e2fc9761266bfe51bd510a2"  # Head of origin/main at WATCH609 snapshot (#3685 board merge; full sha).
-warning: "Snapshot only. Refresh GitHub branches, PRs, workflows and runtime state before acting. NOTE (2026-11-10): the repository history was rewritten to purge leaked credentials; all pre-rewrite commit SHAs recorded anywhere in this registry are historical references only. The pre-rewrite bundle is preserved offline by ZAI. All collaborator branches were deleted after merge (single-branch main)."
+main_head_at_snapshot: "5dc70aca948f9985f65fe909da295cd3a6519646"  # main after WATCH611 merge train (#3694).
+warning: "Snapshot only. Refresh GitHub branches, PRs, workflows and runtime state before acting. History rewritten 2026-11-10 to purge leaked credentials."
 
 status_definitions:
   PROPOSED: "Identified; not yet ready to claim."
@@ -817,8 +817,10 @@ tasks:
     evidence:
       - "tests/test_rollback_deploy.py 8/8 green (2026-11-10): rejects non-commit/same-HEAD/forward/sideways targets, accepts true ancestors, dry-run changes nothing, unconfirmed run aborts, affected-service detection from the folder diff."
       - "DEPLOYED (board hygiene sweep #2 + flip-prep re-verification, 2026-11-17): all files listed in this entry verified present on origin/main 64ca017a; fleet S1 == S2 == main == 64ca017a (merge-866 crew verification, 2026-11-17 ~09:14 IST)."
+      - "WATCH610: M2 OBS-002 dry-run cycle executed (WATCH608 S3 clearance (f), dry-run only); PR #3694 OPEN head 98b0959e, 1 file +423/-0, CI 15/15 green first-hand paged; paired verdict -> M13, fuse ~21:30 IST. Live leg gates: TP8 redeploy sync + fresh Forge qualifier + live clearance (f)."
+      - 'WATCH611: dry-run cycle evidence PR #3694 MERGED 5dc70aca (M13 VERIFIED 6191342393 filed 20:38:53 IST, first/only, inside ~21:20 fuse; CI 15/15 on head 98b0959e; diff 1 file evidence-only +423/-0; merged by coordinator WATCH611). Record stays DEPLOYED (Nov-10 ZAI commit); live-leg gates stay open per the verdict (dry-run only).'
     blockers: []
-    next_action: "Closed (code+tests+workflow). First real use should follow the runbook decision table; drill with --dry-run any time."
+    next_action: 'DEPLOYED (Nov-10 ZAI commit); dry-run evidence #3694 merged 5dc70aca (WATCH611).'
 
   - id: "TASK-ORCH-003"
     title: "Verify the autonomous controller and fleet supervision before any autonomy claim"
@@ -2504,7 +2506,7 @@ tasks:
       - "Board re-verification 2026-11-17: all three merge commits (23b6a02a for PR #164, 9461c1d4 for PR #170, 1ca50a49 for PR #175) are confirmed in main's ancestry. The board-hygiene audit's 'no merge commit in main' finding was a subject-format miss — these merges read 'Merge PR #164 (...)', not 'Merge pull request #164'. The structured prs list now records all three landing PRs."
     blockers: []
     next_action: "None — complete. Residuals (catalogue still advertises retired llama models; other retired-model references in non-synthesis paths; research ephemerality) are recorded in the issue #35 completion comment for separate scheduling."
-    verification: "VERIFIED 2026-11-14 (Muse, TASK-REL-021 crew). THREE production layers, each evidenced live before fixing: (1) retired model hint llama-3.3-70b-versatile -> Groq 404 -> OpenRouter free-model fallback lottery whose reasoning output truncated the draft (finish_reason length, ~9K chars) — fixed PR #164 (merge 23b6a02a): hint -> openai/gpt-oss-120b AND v1_core_routes routes openai/gpt-oss* to groq instead of the credential-less openai provider (both branches; regression test test_gpt_oss_models_route_to_groq_not_openai); the TASK-REL-007 ~125-char truncation was the same lottery with a different daily pick. (2) Prompt size vs Groq on-demand TPM: org cap 8,000 tokens/min (HTTP 413 rate_limit_exceeded observed with a 13,462-token request); synthesize_grounded supplied up to 36,000 chars (~9-10K tokens) — fixed PR #170 (merge 9461c1d4): budget 16,000 chars total / 6,000 per document (~3,812 prompt tokens measured through the production route; quote verification runs against exactly the supplied text, so grounding strength is unchanged). (3) Quote fidelity: gpt-oss-120b completes drafts but splices quotes (skips photo credits/clauses), failing the exact-substring grounding gate (synthesis_quote_unverified) — A/B on three real fetched document sets with the unchanged prompt: gpt-oss 0/3 quotes verified (1/2-3/3 with a strict prompt, still unreliable), qwen/qwen3.8-27b 9/9 — fixed PR #175 (merge 1ca50a49): synthesis hint -> qwen/qwen3.8-27b; the gate itself is unchanged and still fails closed to REL-016's labelled raw-findings path. All three PRs CI-green (contracts/test/roster/secrets/layout/policy success). Deploys: Fleet CD runs 43604086900 (23b6a02), 43605640901 (9461c1d), 43607756836 (1ca50a4) all success; Server 1 checkout and service restarts verified at each merge. PRODUCTION PROOF (IntelX POST /v1/task/execute, action research_live, deployed code at 1ca50a49, 2026-11-14 ~20:31 IST): 'What is the latest progress on solid-state batteries?' -> envelope SUCCESS, synthesis_status succeeded, answer_kind source_attributed_model_draft, 3 findings / 3 sources, receipt issued (pipeline friday.research), 56.0s; 'What is the current status of NASA's Artemis II mission?' -> SUCCESS, succeeded, 3 findings / 2 sources, receipt, 21.2s; 'What are the latest developments in fusion energy research?' -> SUCCESS, succeeded, 3 findings / 3 sources, receipt, 20.1s. REL-016 not regressed: 63 grounded/contract tests pass locally (incl. test_live_research_task_contract) and CI contracts/test green on all three PRs; the raw-findings fallback was itself observed live behaving exactly as designed during layers 2-3 diagnosis (DEGRADED, findings preserved and labelled, no receipt)."
+    verification: "VERIFIED 2026-11-14 (Muse, TASK-REL-021 crew). THREE production layers, each evidenced live before fixing: (1) retired model hint llama-3.3-70b-versatile -> Groq 404 -> OpenRouter free-model fallback lottery whose reasoning output truncated the draft (finish_reason length, ~9K chars) — fixed PR #164 (merge 23b6a02a): hint -> openai/gpt-oss-120b AND v1_core_routes routes openai/gpt-oss* to groq instead of the credential-less openai provider (both branches; regression test test ... [WATCH611 board diet 2026-12-04: trimmed; full text in the cited evidence doc / hub comment]"
   - id: TASK-REL-022
 
     title: "Memory-answer integrity: LLM-path recall crash (Groq tool_use_failed 400), raw provider error leaked to chat, hallucinated safe word after a confirmed forget"
@@ -3459,7 +3461,7 @@ tasks:
       - "TESTS: Futuris/tests/test_fut002_hardening.py - 12 tests. On clean main 460703c6: 11 FAILED / 1 passed (the pass pins the scheduler's already-correct skip behaviour). With the fix: 12/12 PASS. Existing test_friday_delegation.py calibration assertions updated to the honest unmeasured state (they previously asserted the fabricated per-target ECE + trend)."
       - "REGRESSION RING (local sandbox venv; statsforecast deliberately absent, mirroring production): targeted batch (test_calibration_sweep, test_drivers_and_decisions, test_prompt7_futuris, test_trading_bot_forecasting, test_trading_bot_no_fallback, test_intelx_and_enhancements, integrations/test_memora_forecast_publisher, api/test_api_integration, test_universe_predictions, test_universe_refresh_pacing) failure set byte-identical between clean main and the fixed branch (15 pre-existing statsforecast-dependent failures). Full Futuris suite on the branch: 926 passed; remaining failures/errors are the same pre-existing families (statsforecast-dependent suites, 3 storage test files with pre-existing collection ImportErrors against futuris.storage.db, live-fire httpx env errors). CI installs statsforecast and is the operative gate for those suites."
       - "FIX SHAPE (PR #235): pipeline carries the model probability verbatim or omits it and reports no driver/assumption it did not measure; selection raises StatsForecastUnavailableError before any fit when the backend is unavailable; FRIDAY calibration rewritten over list_resolved_with_forecasts pairs (ECE/Brier/coverage/per-target/half-split trend, unmeasured state when no pairs); market confidence = 1 - ECE over resolved market forecasts or the declared 0.0 uncalibrated sentinel with confidence_status + confidence_derivation in the payload, transition_probability null + not_measured; /trends + /simulate repaired onto list_filtered + real ScenarioResult fields with *_multiplier override translation and deterministic linear propagation; ScenarioResult inherits base provenance; fan-chart labels itself SYNTHETIC."
-      - "COORDINATOR FINISHER (2026-11-15, Muse): PR #235 MERGED (merge commit 8b261b3d9af56b6d0ae2ea69fb1ba99864d3e49d). CI triage: PR-scoped checks green (test, Build coordinated workload images, Validate roster/task IDs/file ownership, Scan changed commits for secrets, detect-voice-changes); the two red checks (Validate fleet layout and mirror safety; Validate monorepo-only policy and workflow syntax) fail identically on main itself (6c47a81) and touch nothing in this PR scope - pre-existing repo-wide failures, mergeable_state was unstable not blocked. DEPLOYED: Fleet CD run 43648140455 Deploy Core Fleet (Server 1) success; all 7 Futuris source files on Server 1 sha256-verified byte-identical to the merged blobs; Futuris.service restarted 03:57 IST (fleet redeploy 04:05 IST; fingerprints re-verified after). PRODUCTION RE-PROBES: GET /v1/friday/calibration (authed) -> 200 {trend: unmeasured, calibration_status: unmeasured, brier_score: null, coverage_90_pct: null, resolved_samples: 0}; GET /v1/futuris/accuracy -> 200 {status: insufficient_data, sample_note: no resolved market forecasts yet} - honest states confirmed live. BUT GET /trends -> 500 and POST /simulate -> 500 (error_type TypeError): the repaired handlers now reach ForecastRepository.list_filtered, which crashes on production rows - TypeError: the JSON object must be str, bytes or bytearray, not list (storage JSON read path re-parses a value the Oracle driver already returned as a list; journal traceback app.py quick_trends:785 / quick_simulate:677 -> repositories.py list_filtered). The PR AttributeError is gone; the deeper pre-existing storage defect it masked is now binding. Same bug class REL-038/PR #238 fixed for IntelX. SCHEDULER: the 05:06 IST post-deploy cycle was missed by APScheduler (misfire 1.3s under load); the 06:06 IST cycle RAN and forecast_refresh_job RAISED at scheduler.py:162 (list_by_target) with sqlalchemy PendingRollbackError on the shared scheduler session - zero skip lines, zero fit_failed lines - and calibration_sweep_job failed in the same minute via list_unresolved: the same storage defect poisons the shared session, so the scheduler acceptance (8 clean skips, 0 fit_failed) also FAILS until the storage fix lands."
+      - "COORDINATOR FINISHER (2026-11-15, Muse): PR #235 MERGED (merge commit 8b261b3d9af56b6d0ae2ea69fb1ba99864d3e49d). CI triage: PR-scoped checks green (test, Build coordinated workload images, Validate roster/task IDs/file ownership, Scan changed commits for secrets, detect-voice-changes); the two red checks (Validate fleet layout and mirror safety; Validate monorepo-only policy and workflow syntax) fail identically on main itself (6c47a81) and touch nothing in this PR scope - pr ... [WATCH611 board diet 2026-12-04: trimmed; full text in the cited evidence doc / hub comment]"
       - "FOLLOW-UP COMPLETED BY TASK-FUT-003 (2026-11-15, Muse crew): the storage read-path defect is fixed, merged, deployed and production-verified — PR #259 (merge 0273fec3590bcea81253ba7232410ef24f8351a2) adds a TolerantJSON type in Futuris/futuris/storage/models.py (the PR #238 pattern) applied to all twelve storage JSON columns; Fleet CD run 43662019118 success; Server 1 sha256 of models.py 76c4a9b7c87f13458fc90bc5be42ee68dc0ab1f549de05098d32c99c7f2a4394 byte-identical to the merged blob; Futuris.service restarted 06:43:30 IST. LIVE ACCEPTANCE: GET /trends -> 200 with evidence_class/evidence_source/input_telemetry_verified on every row; POST /simulate -> 200 with provenance labels and probability_status not_recomputed_by_scenario_engine; scheduler cycle 2026-11-15 07:44 IST — forecast_refresh_job_started x1, forecast_refresh_skipped_statsforecast_unavailable EXACTLY 8, candidate_model_fit_failed 0, PendingRollbackError 0, calibration_sweep_job started + completed (resolved_count 0); /v1/friday/calibration still unmeasured (brier null) and /v1/futuris/accuracy still insufficient_data; zero 'JSON object must be str' lines in the Futuris journal since the restart. (Disclosed: the 07:14 IST calibration-sweep slot misfired by 2.89s under host load — the same APScheduler misfire the finisher observed at 05:06; the 07:44 run completed cleanly.) This entry is therefore VERIFIED; TASK-FUT-003 carries the full evidence."
     blockers: []
     next_action: "Done. VERIFIED 2026-11-15 via TASK-FUT-003 (PR #259): the storage read-path follow-up is fixed and production-verified (see the final evidence item). Residuals unchanged: extra /api/v1/futuris routers retire-or-label; real forecasts wait for ARM + statsforecast (owner decision, do not re-raise)."
@@ -4410,7 +4412,7 @@ tasks:
     owner: muse_ai
     pr: 855
     merge_note: "Landed via union replacement PR #855 for original PR #837 (merge batch 2, 2026-11-17); shipped blobs verified by read-back at ship time."
-    evidence: "Root cause proven against production 2026-11-16/17 (forge-dagdrain crew, ~/workspace/forge-dagdrain/STATE.md): stored task_graphs.nodes for acceptance tasks task25816112026182104 / task26116112026184724 is 32,767 chars of binary garbage (json.loads fails at char 0) while edges (726 chars) parse in the same rows; Oracle-side census of every task_graphs row: LENGTH <= 8,016 -> IS JSON = 1, >= 32,538 -> IS JSON = 0, 25 corrupt rows dating back to 2026-11-12; all affected builds planned 7 nodes / 6 edges (intake size exonerated — corruption lands on the post-wave save once a node result embeds, via the type_=CLOB bindparam path in db.py). Journal for task258: exactly one [Parallel Wave] dispatch (Requirements, 17.12s), then RUNNING -> COMPLETED in the same second; zero exceptions / CancelledError in the acceptance window; no step-loop flags exist in Forge's production env (names checked). Chain: CLOB bind corruption -> _loads silently returns {} -> graph loads with 0 nodes -> is_completed() True for the empty set -> fake COMPLETED; SQLite test backend has no CLOB path, explaining the staging divergence. PR #837 head verified by read-back (blobs match local hashes). New suite Forge/tests/test_frg012_dag_drain.py 9/9 on the fix tree; the 3 behavioural tests fail on pristine main (DID NOT RAISE — old code swallows the corruption); neighbour rings green (test_dag + frg009/010/011 + idempotency + forge002 x2 exit 0; frg003/frg004/budget + new suite 30 passed). Claim comment 6927315187. FOLLOW-UP CLOSED 2026-11-17 (frg-outbox-clob census): the memora_outbox CLOB question raised alongside this fix is resolved with NO ACTION — census of 778 rows, MAX content 2,682 chars, zero corruption; producers spool one-line summaries only. Reopen only if a producer starts spooling bulk text or a single row exceeds ~8K chars. PRODUCTION RE-PROBE 2026-11-17 (frg-reprobe; issue #35 comment 6932232533) — CORE DEFECT PROVEN FIXED: G1 verbatim via POST /api/v1/forge/delegate (task task26516112026223101, HTTP 200): the DAG ran PAST the planner wave (planner COMPLETED -> architect COMPLETED -> developer x2 -> tester node.failed with security_reviewer/release_engineer PENDING downstream — normal DAG semantics; pre-fix: exactly one node.completed then fake COMPLETED); provider stamps present (inference:forge-planner / inference:forge-architect / inference:forge-developer; served_by_model openai/gpt-oss-120b; generation_degraded=false — pre-fix the provider summary was {}); the stored row round-trips (IS JSON=1; json.loads yields all 7 nodes; the production load path returns 7 nodes / 6 edges — pre-fix the same shape stored 32,767 chars of binary garbage and loaded 0 nodes). Census across the re-probe: task_graphs 262 -> 268 rows (exactly the six runs, all IS JSON=1), corrupt rows 25 -> 25 (all historical) — ZERO new corrupt rows. CAVEAT, recorded verbatim: the >32.7K stored-row leg was NOT re-exercised — none of the six runs produced a graph that large (finals 8,579-10,233 chars), so the boundary-crossing write still rests on PR #837's unit tests plus the proven small-bind path; tonight's writes do extend the observed valid range past the pre-fix maximum valid length (8,016 -> 10,233 chars). The earlier '>32.7K with IS JSON = 1' proof wording therefore remains unproven; everything else in it is proven."
+    evidence: "Root cause proven against production 2026-11-16/17 (forge-dagdrain crew, ~/workspace/forge-dagdrain/STATE.md): stored task_graphs.nodes for acceptance tasks task25816112026182104 / task26116112026184724 is 32,767 chars of binary garbage (json.loads fails at char 0) while edges (726 chars) parse in the same rows; Oracle-side census of every task_graphs row: LENGTH <= 8,016 -> IS JSON = 1, >= 32,538 -> IS JSON = 0, 25 corrupt rows dating back to 2026-11-12; all affected builds ... [WATCH611 board diet 2026-12-04: trimmed; full text in the cited evidence doc / hub comment]"
     next_action: "None for the drain defect — production-proven fixed (2026-11-17 frg-reprobe). Residual, recorded not blocking: a stored graph row >32.7K chars has never been produced by a production run since the fix; if a future build crosses the boundary, confirm that row reads IS JSON=1 to close the last unproven leg opportunistically. The 25 historical corrupt task_graphs rows stay corrupt by design (those builds already failed honestly via the FRG-010 gate); no data repair planned. The FRG-010 >=3-stated-path completeness-gate threshold gap was closed by PR #836 (merged batch 2)."
   - id: TASK-FRD-006
 
@@ -4685,8 +4687,8 @@ tasks:
       - "FRD-005 re-run #5 (production run 20261116-175800, 2026-11-16; issue #35 comment 6916834339) - OVERALL FAIL on the SPEED-first bar: greeting PASS 4.89s vs bar 8.0 (first greeting pass; the TASK-VOI-015 MemorySwapMax=32M interim is production-proven on this leg, connect segment ~3.4s); delegation CONTENT PASS / latency FAIL 19.39s vs bar 12.0; recall CONTENT PASS (TASK-FRD-014 D10 fix proven live - the stored fact spoken verbatim) / latency FAIL 6.80s vs bar 5.0; forced-unverbalized verbatim-delivery leg PASS (first attempt, word-for-word in-session); follow-up / clock / goodbye / provider legs PASS. New defect D11 found (voice model acts on split-STT fragments) -> TASK-FRD-015; the residual latency is the brain/cognitive turn -> TASK-FRD-016."
       - "FRD-005 re-run #6 (production run 20261116-200627, 2026-11-16; issue #35 comment 6920046514) - OVERALL FAIL on the SPEED-first bar: greeting PASS 3.10s vs bar 8.0 (swap-cap win holds); TASK-FRD-015 PROVEN in production (induced split: junk remember held ungrounded then superseded before any dispatch, exactly one consolidated remember, confirmation named teal, zero junk in Memora); remember battery leg latency 6.99s vs bar 6.0 (miss by 0.99s - a battery-leg miss, distinct from the FRD-015 verdict); delegation FAIL latency 23.88s vs bar 12.0 / content receipt-exact PASS (10,792.80 / 0 open / 10 closed - trade 470 now counted closed); recall HARD FAIL (brain turn 53.59s, zero audio in the 60s window; full-match-retry merged hits bypassed the deterministic direct answer - TASK-FRD-017); verbatim watch FIRED in production at 25s unverbalized but delivered an improvised memory dump instead of the settled reply (production regression vs re-run #5's drill pass - TASK-FRD-018); goodbye latency FAIL 15.90s vs bar 4.0 as a downstream casualty of the stuck recall turn; follow-up PASS 1.71s; clock PASS 1.60s; provider PASS (Gemini Live); duplicates ZERO. Per-fix: FRD-015 PROVEN; FRD-016 NOT proven."
       - "FRD-005 re-run #7 (production run 20261116-2330, 2026-11-16 ~23:55 IST; issue #35 comment 6924983808) - OVERALL FAIL on the SPEED-first bar: greeting PASS 6.00s vs bar 8.0; delegation FAIL 12.61s vs bar 12.0; recall-colour HARD FAIL (brain turn 52.20s, nothing heard in-turn). Forensics (~/workspace/frd017-forensics/) EXONERATED the FRD-017 branch logic: the subject-shaped draw ran and missed because Memora returned neither teal record during the distress window — the harness replay reproduces the exact production log signature, and with teal returned the direct answer fires end-to-end. FRD-018 proven on the drill path only. Fixes dispatched from this run — PR #806 (Memora lexical fast lane), PR #821 (per-draw logging), PR #823 (silent-path) — all merged in batch 2."
-      - "FRD-005 re-run #8 (production run 20261117-055507, 2026-11-17; issue #35 comment 6934443810) - OVERALL FAIL on the SPEED-first bar, with the failure composition changed. Preconditions verified first: S1 == main 8959489a, deployed blobs hash-identical, MemorySwapMax 32 MiB in force, host CALM (load ~0.63), fleet 10/10, Stratex realized baseline 134.79416134. PASS legs: greeting 3.01s vs bar 8.0 (best of the series; one greeting, settled before session start); clock 1.61s vs 4.0, content correct; remember 5.90s vs 6.0 with TASK-FRD-015 HELD (the induced split formed; exactly one bridge turn carried the consolidated request; exactly one clean alexandrite record stored, no fragment junk); recall-colour 3.91s vs 5.0 — TASK-FRD-017 PROVEN in production for the first time (primary draw 9 hits against the REMOTE store via FRIDAY's authenticated MEM-005 leg, zero 401s, brain turn 1.90s, teal spoken verbatim in-turn; this leg hard-failed re-runs #4-#7); goodbye 0.49s vs 4.0; provider PASS (gemini-realtime:gemini-3.8-live); duplicates ZERO. FAIL legs: delegation — the utterance split into two STT finals again; bridge turn b1 carried only fragment 1 and the substantive fragment 2 was NEVER dispatched (PR #823's dropped-fragment suspect ERROR journalled it — the new observability works); b1 brain turn 20.20s; figures spoken ~33s after utterance end vs the 12.0 bar behind two fillers, content receipt-exact (balance 10,792.80 / no open positions / 10 closed trades, substance-verified by the delivery watch itself). Follow-up FAIL — no bridge turn of its own; its count arrived merged into the delegation delivery ~22s late (figure correct). Recall-gem FAIL 17.99s vs 5.0 + content FAIL — b4 brain turn 15.69s (vs b3's 1.90s for the identical shape); the draw returned 10 hits but the deterministic direct-answer gate did not fire on the fresh record's shape; the model spoke its own disclaimer variant; alexandrite never spoken; not host contention. TASK-FRD-018 verdict, precise: the watch FIRED in production for the first time (b4 'unverbalized 17s after delivery; nudging'), substance-verified every record close, and honestly journalled b4's non-delivery when the model filled the nudge slot with improvised session-profile text — zero unverified 'delivered' claims (the re-run #7 defect is gone); the leg-5 staging drill on the current PR #823 code PASSED criterion (a) in full (a deliberately stranded settled reply was nudged by the watch and spoken word-for-word, closing 'delivered verbatim (verified against the settled reply)'). Machinery proven; end-to-end delivery inside a live production call still NOT proven; the nudge slot can be taken by improvised model text (detected and reported, not forceable). Attribution: the slowest segments are CODE-side brain turns on a calm host (delegation b1 20.20s, gem b4 15.69s) — greeting/connect and the colour draw prove host and the remote Memora leg are fast; not host-memory-bound. New defects named: (i) delegation STT-split fragment-2 drop (now journalled), (ii) follow-ups starved behind a pending delegation delivery, (iii) brain-turn latency variance 1.90s vs 15.69s on identical shapes, (iv) direct-answer gate not firing on the fresh-fact record shape, (v) FRD-018 nudge-slot improvisation. Cleanup verified (alexandrite probe record hard-deleted, GET-after 404, teal records untouched; production worker untouched, NRestarts=0; Stratex realized unchanged)."
-      - "FRD-005 re-run #9 (production run 20261117-092311, 2026-11-17; issue #35 comment 6937936832) - OVERALL FAIL on the SPEED-first bar, but the failure composition changed completely: CONTENT was correct on 8/8 probes for the first time in the series. Preconditions verified first: S1 == GitHub main 64ca017a, deployed blobs hash-identical 4/4 (memora_client 60b4ff96 / server b20ade48 / livekit_worker 472b5e11 / stratex_watch f2042893), FRIDAY-Voice + Memora MemorySwapMax in force (worker VmSwap at its 32MiB cap; Memora under cap), fleet 10/10, Stratex realized baseline 134.79416134, keeper baseline 10,792.80 / 0 open / 10 ledger lines. PASS legs: greeting 4.29s vs 8.0 (exactly one greeting, settled before session start); delegation 9.39s vs 12.0 — FIRST delegation PASS of the series: snapshot-served from FRIDAY's stratex_watch snapshot (journal 'served status from stratex_watch snapshot (age 19.5s, balance 10792.8, positions 0)'), content receipt-exact against keeper reads taken before AND after the run (10,792.80 / 0 open / 10 closed / net +195.06; the delivery watch substance-verified the verbalization) — TASK-FRD-021 PROVEN in the voice path; goodbye 0.11s vs 4.0; provider PASS (gemini-realtime:gemini-3.8-live); duplicates ZERO. FAIL legs (latency only — content correct on every one): follow-up 4.88s vs 4.0, answered in-turn from session context ('There are exactly ten closed trades recorded in the ledger.') — the #7/#8 merged-delivery failure shape is GONE; ~3.9s of the gap is Gemini STT/endpointing lag (interim transcript only at utt_end+3.9s). Clock 5.48s vs 4.0 ('12:54 PM in Tokyo' = 09:24 IST, correct; ~4.0s STT lag). Remember 37.81s vs 6.0 — STT delivered ONE consolidated final, so the induced split never formed (TASK-FRD-015 INCONCLUSIVE, not regressed: exactly one bridge turn, exactly one clean alexandrite record, confirmation spoken naming the fact); brain turn 30.71s with Memora RESPONSIVE throughout (zero journal gaps >=8s across 363 lines; the write completed 09:25:28 after its Google embedding call completed 09:25:27) — evidenced contributors are FRIDAY's own swap residency under active kswapd thrash plus the write path's Google embedding dependency; NOT a Memora stall, and the recall join is not involved (mutations are exempt by design). Recall-colour 28.89s vs 5.0 — content PASS: teal SPOKEN verbatim in-turn (primary draw 9 hits via the remote MEM-005 leg, zero 401s, deterministic gate answer); brain turn 24.30s, attributed by elimination + process state to FRIDAY-side swap major faults: Memora did NOT stall (journal continuous, its search completed 09:26:08, no embedding call for the search, bg pass 1s off-loop), ZERO 'exceeded the join deadline' lines in either journal (TASK-FRD-020's deadline never engaged), and the identical gem path 40s later took 2.90s. Recall-gem 6.11s vs 5.0 — content PASS: 'Your favorite gem is alexandrite.' SPOKEN verbatim in-turn for the first time ever (primary draw 11 hits, brain turn 2.90s, gate composed the deterministic answer) — TASK-FRD-019(a) PROVEN in production; the miss is a stack of individually healthy segments (STT lag 1.5s + brain 2.90s + settle->audio ~1.7s) over a tight bar. Per-fix verdicts: FRD-021 PROVEN (voice path); FRD-019(a) PROVEN; FRD-019(b) NOT EXERCISED (no fragment dropped all run; zero suspect/recovery journal lines); FRD-020 NOT EXERCISED (zero join-deadline lines; no Memora stall occurred to bound — MEM-012 removed the class); MEM-012 HELD (Memora journal continuous, bg pass 1s off-loop at 09:25:46, VmSwap under cap); FRD-015 INCONCLUSIVE; FRD-017 PROVEN again (colour 9 hits + gem 11 hits via the remote leg, direct answers spoken); FRD-018: all 4 bridge records closed 'verbalized by the model itself (substance verified)' — no stranded reply, no unverified claim. Remaining latency debt: (1) Gemini STT/endpointing lag 1.5-5.3s on EVERY turn (provider-side; alone breaks the 4.0s bars); (2) FRIDAY.service's own swap residency (VmSwap 134,068 kB / VmRSS 11,496 kB under its 200MB cap, NO MemorySwapMax drop-in) stalling brain turns under host thrash — the same physics TASK-MEM-012 fixed for Memora, still unfixed for FRIDAY (FRIDAY's own observability logged 'CPU running hot 87.1%, top offender kswapd0' at 09:24:29 during the run). Cleanup verified (alexandrite probe record e8e8525f hard-deleted, GET-after 404; teal records untouched; production worker untouched, pid 2755659, NRestarts=0; post-run fleet 10/10; Stratex realized unchanged)."
+      - "FRD-005 re-run #8 (production run 20261117-055507, 2026-11-17; issue #35 comment 6934443810) - OVERALL FAIL on the SPEED-first bar, with the failure composition changed. Preconditions verified first: S1 == main 8959489a, deployed blobs hash-identical, MemorySwapMax 32 MiB in force, host CALM (load ~0.63), fleet 10/10, Stratex realized baseline 134.79416134. PASS legs: greeting 3.01s vs bar 8.0 (best of the series; one greeting, settled before session start); clock 1.61s vs 4. ... [WATCH611 board diet 2026-12-04: trimmed; full text in the cited evidence doc / hub comment]"
+      - "FRD-005 re-run #9 (production run 20261117-092311, 2026-11-17; issue #35 comment 6937936832) - OVERALL FAIL on the SPEED-first bar, but the failure composition changed completely: CONTENT was correct on 8/8 probes for the first time in the series. Preconditions verified first: S1 == GitHub main 64ca017a, deployed blobs hash-identical 4/4 (memora_client 60b4ff96 / server b20ade48 / livekit_worker 472b5e11 / stratex_watch f2042893), FRIDAY-Voice + Memora MemorySwapMax in force ... [WATCH611 board diet 2026-12-04: trimmed; full text in the cited evidence doc / hub comment]"
     blockers: []
     next_action: "Re-run #10 is the next acceptance attempt, gated on (1) the FRIDAY.service MemorySwapMax analogue of TASK-MEM-012 Part A (FRIDAY is ~92% swap-resident — VmSwap 134,068 kB / VmRSS 11,496 kB, no drop-in — and its brain turns stalled 24-31s under kswapd thrash in re-run #9 while capped Memora stayed responsive) and (2) the Gemini STT/endpointing lag investigation (1.5-5.3s per turn, provider-side; alone breaks the 4.0s bars). The owner's in-hands re-test remains the final acceptance. NOTE: PR #312 delivered the harness only — this entry is the standing voice-acceptance tracker and flips only on a passing full re-run plus the owner's re-test."
   - id: "TASK-MEM-005-W5"
@@ -4725,7 +4727,7 @@ tasks:
       - "MEMORA_API_KEY presented as any other agent returns 401; as memora it authenticates memora alone; a distinct MEMORA_MASTER_KEY still authenticates as the claimed agent (break-glass preserved)."
       - "Delegation: without a policy grant X-On-Behalf-Of is 403; a read,learn grant allows search + learn-outcome as the target and denies write/mutate; delegation on unmapped routes is 403; the master credential cannot delegate; wrong-caller-key is 401 before delegation is considered."
       - "No client in the fleet resolves MEMORA_API_KEY (or another agent's key) to talk to Memora after the companion PRs; every chain is <OWN>_MEMORA_API_KEY then <OWN>_API_KEY."
-    evidence: "Code-verified per-agent credential-chain table (crew DESIGN.md, from main 0206c62a): FRIDAY _agent_api_key resolved any agent's key and its own chain ended at MEMORA_API_KEY; Stratex scoped client and Futuris/Forge alias chains fell back to MEMORA_API_KEY; VyralX peers presented the MEMORA_API_KEY env value as vyralx; IntelX already own-key; Cortex cross-agent helpers (record_security_decision/record_consultation) have zero callers in the deployed tree; Inference's memora client has no production callers. Local verification: 27/27 plain-python harness checks pass (master split, break-glass, per-agent auth, delegation allow/deny matrix, scope map, policy parser — sandbox pytest is tempfile-denied, CI is the operative gate); Memora FastAPI app constructs (46 routes) with the new dependency signatures; new pytest suite Memora/tests/test_mem005_remediation.py ships in this PR. MERGED in batch 2 (2026-11-17): the trio landed in order — server PR #807 -> c25cccee, FRIDAY client PR #824 -> b8dfe66c, fleet clients PR #826 -> 43b86b08 — and is deployed fleet-wide (S1 == main 2f840d52). LIVE ENV PASS COMPLETE + PRODUCTION-VERIFIED 2026-11-17 (~/workspace/mem005-envpass/STATE.md; issue #35 comment 6932759841): the serialized pass executed as prepared — distinct MEMORA_MASTER_KEY installed (fp 77cb4340); MEMORA_API_KEY + all 10 registry values rotated to fresh distinct values; MEMORA_DELEGATIONS set per the change set; every agent env gained its own {AGENT}_MEMORA_API_KEY and the shared MEMORA_API_KEY was deleted from all 10 non-Memora envs; FLEET_ORCHESTRATOR_MEMORA_API_KEY + FLEET_SUPERVISOR_MEMORA_API_KEY provisioned (= FRIDAY's key; the synthetic senders run inside FRIDAY's process, so no impersonation path is created); FRIDAY's stale FRIDAY_MEMORA_API_KEY (the old master value — the 401 cause) overwritten. The re-signing step proved LOAD-BEARING: no re-signing tooling exists in the deployed code and both read paths discard records whose provenance signature fails, so skipping it would have silently emptied recall — a one-off script on the code's own primitives re-signed 471/471 records, 0 failed (fresh-session verify_ok_new=471 / verify_ok_old=0). MEM-005 matrix re-run PASS: own-key authentication for all 10 agents; own-key-as-other 401 everywhere; old shared value 401 under every identity on both servers; old per-agent registry values 401; master works only as break-glass and cannot delegate (OBO -> 403); FRIDAY OBO read 200 for granted targets, write 403, ungranted 403; delegation audit lines present. FRIDAY REMOTE LEG PROVEN: chat 'What is my favorite color?' -> teal from the SHARED store (memory_recall=true, 4.8s, per-draw journal line with 9 hits, zero 401s) — the local-store-only degradation is closed. Stratex checkpoints passed on both sides of its restart (realized_pnl 134.79416134 intact; TRXUSDT attribution -> strategy_ichimoku_trend). The two follow-ups the pass surfaced are closed separately: TASK-MEM-005-R3 (identity-registry seeding — VERIFIED) and TASK-MEM-005-R2 (fallback-client key resolution — PR #862, VERIFIED)."
+    evidence: "Code-verified per-agent credential-chain table (crew DESIGN.md, from main 0206c62a): FRIDAY _agent_api_key resolved any agent's key and its own chain ended at MEMORA_API_KEY; Stratex scoped client and Futuris/Forge alias chains fell back to MEMORA_API_KEY; VyralX peers presented the MEMORA_API_KEY env value as vyralx; IntelX already own-key; Cortex cross-agent helpers (record_security_decision/record_consultation) have zero callers in the deployed tree; Inference's memora cli ... [WATCH611 board diet 2026-12-04: trimmed; full text in the cited evidence doc / hub comment]"
     blockers: []
     next_action: "None — complete and production-verified (live env pass + MEM-005 matrix re-run + FRIDAY remote-leg proof, 2026-11-17). F3/F4 decisions from the W5 entry remain open and are not part of this task."
   - id: "TASK-MEM-005-R2"
@@ -6210,7 +6212,7 @@ tasks:
     owner: muse_ai
     pr: 709
     branch: claude/ig2-task-ig2-mem-01
-    evidence: "IG Repo Wave 2 implementation (coordinator record: ig-repo-wave2/STATE.md). MERGED #709 -> 3bbd3a1d364cb0bc04f9c56635d5e6e60f8d2047. CI green except the validate pair (proven flake family). WIRING MERGED 2026-11-16: PR #755 -> 61b1ba444f20a7baff9f73c3194948bb2056d8a3 (v1_capture router mounted on the production app: POST /v1/capture/events, POST /v1/capture/compress, GET /v1/capture/context, POST /v1/capture/handoff). Supervisor review CONFIRMED against the pre-registered bar (ig-supervise/memora-review/AUDIT.md). CI on the wiring head green except the validate pair. PRODUCTION PROBES 2026-11-16 (memora-probes rounds 1+2; S1 deployed HEAD 708f632b, deployed v1_capture.py hash-identical to the main blob): VERIFIED — POST /v1/capture/events -> 200 {stored:true} with a memory id; GET /v1/capture/context -> 200 in 3.5s, injection pack led by the just-written probe event (capture->inject loop works end-to-end in production; re-confirmed round 2). BROKEN IN PRODUCTION — POST /v1/capture/compress: the FIRST compress of a session returns HTTP 500 (the digest persists as EPISODIC, but semantic promotion dies — TypeError: Object of type Decimal is not JSON serializable in the new provenance; the error handler then raises sqlalchemy PendingRollbackError on the poisoned session); repeat compress -> 200 already_existed:true. POST /v1/capture/handoff fails identically (500 after its digest persisted). All probe records cleaned up (hard deletes, GET-after 404). FIX MERGED + RE-PROBE ATTEMPTED 2026-11-17: PR #829 (JSON-safe promotion provenance + session rollback in the error handler) merged in batch 2 and deployed hash-verified (S1 == main 2f840d52), but the re-probes (2026-11-17 04:03 IST, ~/workspace/memora-reprobes/STATE.md) could NOT exercise it — every memory_records ORM query fails ORA-00904 because PR #831's dedupe_key migration never ran on the production DB (TASK-MEM-009): events refused (DatabaseError), compress/handoff/context HTTP 500. This entry stays IN_REVIEW — explicitly NOT verified on this evidence. REMEDIATION + FULL RE-PROBE PASS 2026-11-17 (~/workspace/memora-migration-fix/STATE.md; issue #35 comment 6931727394): the manual migration landed — alembic_version a1d4c7e9f2b3 -> c9d4e7a1b5f2 (head); DEDUPE_KEY column + UQ_MEMORY_DEDUPE_KEY verified by direct SELECT; ORA-00904 count 65 -> 0 after the 2026-11-17 04:13:52 IST Memora restart. The re-probes then ran verbatim and PASS: capture events stored:true; first compress 200 with promoted_to_semantic (PR #829 PROVEN in production); handoff 200; context read-back returns the injection pack; probe cleanup GET-after-404 verified (x11 across the combined re-probe set)."
+    evidence: "IG Repo Wave 2 implementation (coordinator record: ig-repo-wave2/STATE.md). MERGED #709 -> 3bbd3a1d364cb0bc04f9c56635d5e6e60f8d2047. CI green except the validate pair (proven flake family). WIRING MERGED 2026-11-16: PR #755 -> 61b1ba444f20a7baff9f73c3194948bb2056d8a3 (v1_capture router mounted on the production app: POST /v1/capture/events, POST /v1/capture/compress, GET /v1/capture/context, POST /v1/capture/handoff). Supervisor review CONFIRMED against the pre-registered bar ... [WATCH611 board diet 2026-12-04: trimmed; full text in the cited evidence doc / hub comment]"
     next_action: "None — complete and production-verified (PR #829 proven by the 2026-11-17 re-probe pass, after the TASK-MEM-009 remediation)."
   - id: TASK-IG2-MEM-02
 
@@ -6219,7 +6221,7 @@ tasks:
     owner: muse_ai
     pr: 711
     branch: claude/ig2-task-ig2-mem-02
-    evidence: "IG Repo Wave 2 implementation (coordinator record: ig-repo-wave2/STATE.md). MERGED #711 -> ec24563566207ad2bb85a7759ebe40c0f091bc33. CI green except the validate pair (proven flake family). WIRING MERGED 2026-11-16: PR #758 union-rebased as PR #779 -> 18c624f2b0709728043df7bff43786c4d26fc98c (v1_skills router mounted: /v1/skills/* outcomes/evaluate/stats/drafts/review/active, plus run_evaluation_pass wired into the existing background worker; drafts only, activation stays behind the admin review gate). Supervisor review CONFIRMED against the pre-registered bar (ig-supervise/memora-review/AUDIT.md). CI on the wiring head green except the validate pair. PRODUCTION PROBES 2026-11-16 (memora-probes rounds 1+2; S1 deployed HEAD 708f632b, deployed v1_skills.py hash-identical to the main blob): VERIFIED — GET /v1/skills/{stats,drafts,active} -> 200 (honestly empty at baseline; stats tallies correct after outcome writes); POST /v1/skills/outcomes -> 200 stored:true for success and corrected outcomes; the review endpoint's admin gate fires in production (non-admin -> 403 with the restriction message; admin reaches the service). BROKEN IN PRODUCTION — POST /v1/skills/evaluate runs (200, patterns_seen correct) but its drafting step is REFUSED by the production write policy for BOTH triggers (pipeline_refused: PermissionDeniedError — direct PROCEDURAL writes require verified/operator-confirmed trust + at least one evidence reference; SkillLearningService supplies neither), so no skill draft can ever be created in production and the approve->active / reject flows cannot be exercised end-to-end. All probe records cleaned up (hard deletes, GET-after 404). FIX MERGED + RE-PROBE ATTEMPTED 2026-11-17: PR #819 (evidence-carrying draft writes) merged in batch 2 and deployed hash-verified (S1 == main 2f840d52), but the re-probes (2026-11-17 04:04 IST, ~/workspace/memora-reprobes/STATE.md) could NOT exercise it — the production memory_records ORM path is down with ORA-00904 (PR #831's dedupe_key migration never applied; TASK-MEM-009): baselines/evaluate/drafts/active/stats all HTTP 500, outcomes refused (DatabaseError), zero records created. This entry stays IN_REVIEW — explicitly NOT verified on this evidence. REMEDIATION + FULL RE-PROBE PASS 2026-11-17 (~/workspace/memora-migration-fix/STATE.md; issue #35 comment 6931727394): the manual migration landed — alembic_version a1d4c7e9f2b3 -> c9d4e7a1b5f2 (head); DEDUPE_KEY column + UQ_MEMORY_DEDUPE_KEY verified by direct SELECT; ORA-00904 count 65 -> 0 after the 2026-11-17 04:13:52 IST Memora restart. The skills re-probe then ran the full loop and PASS: outcomes stored; evaluate drafts a pending_review DRAFT (PR #819 PROVEN in production); admin approve -> active; reject -> not active; cleanup GET-after-404 x11 across the combined re-probe set. CAVEAT (not a blocker for this entry): FRIDAY's running process currently receives 401 on its remote Memora leg (post-#807 key presentation) and answers from its local store — closing that is the MEM-005 live env pass, tracked under TASK-MEM-005-R1's next_action."
+    evidence: "IG Repo Wave 2 implementation (coordinator record: ig-repo-wave2/STATE.md). MERGED #711 -> ec24563566207ad2bb85a7759ebe40c0f091bc33. CI green except the validate pair (proven flake family). WIRING MERGED 2026-11-16: PR #758 union-rebased as PR #779 -> 18c624f2b0709728043df7bff43786c4d26fc98c (v1_skills router mounted: /v1/skills/* outcomes/evaluate/stats/drafts/review/active, plus run_evaluation_pass wired into the existing background worker; drafts only, activation stays beh ... [WATCH611 board diet 2026-12-04: trimmed; full text in the cited evidence doc / hub comment]"
     next_action: "None — complete and production-verified (PR #819 proven by the 2026-11-17 re-probe pass, after the TASK-MEM-009 remediation). The FRIDAY remote-leg 401 caveat is owned by TASK-MEM-005-R1's env pass, not this entry."
   - id: TASK-IG2-STR-13
 
@@ -6298,7 +6300,7 @@ tasks:
     owner: muse_ai
     pr: 743
     branch: claude/task-frd-014
-    evidence: "Fixes FRD-005 re-run #4 defect D10 (the recall answer dropped the stored fact: 'safely recorded' without saying 'teal'). Root cause, code-level, three compounding defects: (1) recall ranking kept question punctuation, so the subject ('color?') never substring-matched a stored line and ranking degenerated \u2014 proven live against deployed code (teal fact ranked last, cut below the 4-line cap; punctuation-stripped it ranks #1/#2); (2) the recall gate returned a header+bullet dump with no spoken_summary, so the model paraphrased it into a fact-less storage confirmation; (3) Memora hybrid search is spelling-sensitive and non-deterministically sparse under load. Fixes in FRIDAY/src/friday/api/server.py (+177), voice/brain_bridge.py (+79), voice/livekit_worker.py (+54): punctuation-stripped query tokens; spelling canonicalization (favourite/favorite, colour/color); deterministic direct answer via metadata.spoken_summary + metadata.fact; full-match retry; bridge-side _recall_fact_guard templates the spoken reply from metadata.fact; the worker delivery watch now delivers the settled spoken_reply verbatim via generate_reply with a repeat-verbatim instruction (session.say() is unavailable on Gemini Live \u2014 supports_say=False in livekit-agents 1.8.11 \u2014 so this is the strongest mechanism that exists). 18 new tests in FRIDAY/tests/test_voice_recall_fact_frd014.py (380 lines); branch failure set identical to clean main (voice 180 passed/1 failed, memory 33/1 \u2014 the same pre-existing failures). Acceptance Run A PROVEN in staging (staging worker + branch brain): recall answered in 6.10s, assistant spoke 'Your favorite color is teal.' (re-run #4: 16.61s, fact dropped); the forced-unverbalized verbatim-delivery leg was NOT proven in-session (5 attempts defeated by environment/harness, never by the code) \u2014 FRD-005 re-run #5 is the deciding test for that leg. MERGED #743 -> c0082921637ba286cca637bbf780de8622b9309b (merge runner 13; CI on head cd521b71: py310 gate, secrets scan, test, contracts SUCCESS; only the validate pair red = proven flake family; voice-regressions = exactly the 1 known pre-existing failure, job 133257955598 log-verified; local merge-tree vs main d9e99a02 clean). PRODUCTION ACCEPTANCE PROVEN - FRD-005 re-run #5 (production run 20261116-175800; issue #35 comment 6916834339): recall spoke 'Your favorite color is teal.' - defect D10 fixed live (6.80s vs re-run #4's 18.99s with the fact dropped) - and the forced-unverbalized leg PASSED on the first attempt: the delivery watch delivered the settled spoken_reply word-for-word in-session. Both acceptance legs are now proven in production."
+    evidence: "Fixes FRD-005 re-run #4 defect D10 (the recall answer dropped the stored fact: 'safely recorded' without saying 'teal'). Root cause, code-level, three compounding defects: (1) recall ranking kept question punctuation, so the subject ('color?') never substring-matched a stored line and ranking degenerated \u2014 proven live against deployed code (teal fact ranked last, cut below the 4-line cap; punctuation-stripped it ranks #1/#2); (2) the recall gate returned a header+bullet ... [WATCH611 board diet 2026-12-04: trimmed; full text in the cited evidence doc / hub comment]"
     next_action: "Owner in-hands voice re-test is the final acceptance."
   - id: TASK-OBS-004
 
@@ -6319,7 +6321,7 @@ tasks:
     owner: muse_ai
     pr: 746
     branch: claude/task-frd-015
-    evidence: "Found in FRD-005 re-run #5 (production run 20261116-175800, 2026-11-16; issue #35 comment 6916834339): STT split one utterance into two finals 2.6s apart; the voice model acted on the first fragment alone and composed a remember request from the PREVIOUS turn's content - it stored the junk fact 'the current time in Tokyo is 9:29 PM' (Memora record 9e2bc0fb, hard-deleted by the re-run crew) - then also sent the correct remember when the second fragment landed; the spoken confirmation verbalized the wrong one. The correct fact was stored too; the defect is acting on a partial final and confirming the wrong store. MERGED as PR #746 -> bcdfe6823dba1ed12c562fdf93bb88066a9a943e (merge runner 14, 2026-11-16; head ee248aeed24d1cdd30882790dba47a4516bb27ea; crew completion comment 6918609749). Shipped: bridge-side grounding guard for remember-class dispatches (voice/brain_bridge.py) + worker transcript provider (voice/livekit_worker.py) + new tests (tests/test_voice_fragment_guard_frd015.py, 12 passed on S1, failure set identical to clean main). Grounded remembers dispatch immediately (~0ms added cost); ungrounded ones wait a 3.5s settle window (FRIDAY_VOICE_FRAGMENT_SETTLE_S) for the continuation, then are superseded or refused - nothing is stored from a partial final. CI on head: py310/secrets/contracts/test/detect-voice-changes SUCCESS; only the validate pair red (proven flake family); voice-regressions = exactly the 1 known pre-existing failure (job 133327065087: 1 failed / 292 passed). PRODUCTION ACCEPTANCE PROVEN - FRD-005 re-run #6 (production run 20261116-200627, 2026-11-16; issue #35 comment 6920046514): the induced-split acceptance was MET in production - STT finals 2.19s apart replicated defect D11 and the model composed the same junk payload ('Please remember that the current time in Tokyo is 11:37 PM'); the guard held the payload as ungrounded, then marked it SUPERSEDED when the consolidated turn arrived (result state=superseded, reply_chars=0, nothing submitted); exactly ONE remember was dispatched, from the consolidated turn ('Remember that my favorite color is teal.'); the spoken confirmation named teal; the post-run Memora check found NO junk record (no record from the run window; the teal remember deduplicated against the pre-existing records). All three FRD-015 acceptance criteria met in production."
+    evidence: "Found in FRD-005 re-run #5 (production run 20261116-175800, 2026-11-16; issue #35 comment 6916834339): STT split one utterance into two finals 2.6s apart; the voice model acted on the first fragment alone and composed a remember request from the PREVIOUS turn's content - it stored the junk fact 'the current time in Tokyo is 9:29 PM' (Memora record 9e2bc0fb, hard-deleted by the re-run crew) - then also sent the correct remember when the second fragment landed; the spoken confi ... [WATCH611 board diet 2026-12-04: trimmed; full text in the cited evidence doc / hub comment]"
     next_action: "Closed — proven in production by FRD-005 re-run #6."
   - id: TASK-FRD-017
 
@@ -6342,7 +6344,7 @@ tasks:
     evidence:
       - "Defects from FRD-005 re-run #8 (production run 20261117-055507, 2026-11-17; issue #35 comment 6934443810): (1) the delegation utterance split into two STT finals 10.4s apart; bridge turn b1 carried only fragment 1 ('Check Stratex for me.'); fragment 2 (balance / open positions / closed trades) was NEVER dispatched - it surfaced only via PR #823's dropped-fragment suspect ERROR; the follow-up question that landed during the same flight never became a bridge call either (its answer arrived merged into the pending delegation delivery ~22s late). (2) The recall-gem draw (fresh alexandrite record, 10 hits) produced no direct answer; alexandrite was never spoken, while the identical-shape recall-colour draw fired FRD-017's deterministic answer (teal, brain turn 1.90s vs gem 15.69s)."
       - "DEFECT 2 ROOT CAUSE PROVEN three ways: the recall block's question-word set in FRIDAY/src/friday/api/server.py dropped every token of length <= 3, so 'gem' never became a content word and the question reduced to {favorite}: (a) the FRD-014/017 full-match retry block (needs >= 2 content words) never ran - b4's brain journal holds ONLY the primary-draw line, zero retry lines; (b) ranking tied every favorite-bearing line at overlap 1 and the length tiebreak put the longest line (the 93-char chai user-model line) on top, not the 30-char alexandrite fact; (c) the direct-answer gate's all-words-match test passed trivially on 'favorite' alone and fired with the WRONG fact - pristine _dispatch_command composes 'Your favorite chai is masala chai and I review the fleet every morning at 9' (75 chars, exactly b4's settled reply_chars=75) for 'What is my favorite gem?', verified by running the real dispatch on pristine main; the voice model declined to speak the chai answer to a gem question and improvised a disclaimer. NOT age/provenance/score: the subject word never entered the match set. FIX: 3-letter words are content words unless they are function words (the/and/for/are/...), so the subject participates in ranking, retries and the gate; the gate's unambiguous-only property is unchanged (every content word must still match the leading hit's best sentence)."
-      - "DEFECT 1 DESIGN (evidence-bound): prevention by pre-dispatch settle is IMPOSSIBLE for the observed split - the run journal shows NO transcription signal of any kind between +0.2s and +5.8s (interims arrive once per segment, at segment end; fragment 2's final landed at +10.4s), so at dispatch time nothing indicates a continuation exists, and a blanket >= 11s hold on every command would break the owner's speed-first bar; the remember leg in the same call consolidated only MODEL-side (the model never called on its fragment A - nothing actionable; the FRD-015 bridge guard never fired), and model turn assembly is discretionary - it failed for the delegation because fragment 1 alone was already an actionable call. FIX (worker-side recovery dispatch, FRIDAY/src/friday/voice/livekit_worker.py): a pure helper _fragment_recovery_due consumes the FRD-015 tracker state - once every bridge call in flight when a suspect final landed has settled, a suspect that still carries distinctive substance no dispatch covered (re-checked at due time), is fresh (<= 120s) and was not recovered before is handed out exactly once; the delivery-watch pass dispatches its text as its OWN bridge call through the session's bridge (job-level bridge slot filled by _voice_tools, which now constructs VoiceBrainBridge explicitly with the same observers and passes it to build_voice_tools(bridge=...)); the result settles through the ordinary result observer into the FRD-012/018 delivery watch (verbatim delivery + verification). Zero added latency on unsplit calls. Recovery calls pass ALL bridge gates (a confirmation-gated fragment returns confirmation_required and the watch closes it journalled - known bound). FOLLOW-UP STARVATION VERDICT: it shares the root EPISODE (a final landing during a flight had no path to the brain except the model's discretion) and is covered by the same recovery - the follow-up final is itself a tracker suspect; it was NOT a bridge serialisation defect (the bridge never saw the follow-up: no send-lock or reuse-window suppression exists in its journal trail)."
+      - "DEFECT 1 DESIGN (evidence-bound): prevention by pre-dispatch settle is IMPOSSIBLE for the observed split - the run journal shows NO transcription signal of any kind between +0.2s and +5.8s (interims arrive once per segment, at segment end; fragment 2's final landed at +10.4s), so at dispatch time nothing indicates a continuation exists, and a blanket >= 11s hold on every command would break the owner's speed-first bar; the remember leg in the same call consolidated only MODEL ... [WATCH611 board diet 2026-12-04: trimmed; full text in the cited evidence doc / hub comment]"
       - "TESTS (new files FRIDAY/tests/test_voice_recall_gate_frd019.py, 6 tests; FRIDAY/tests/test_voice_fragment_recovery_frd019.py, 12 tests) reproduce BOTH production shapes from the run's journal (the split delegation finals incl. the starved follow-up; the gem/tea/colour recall hit shapes incl. two negative pins - absent 3-letter subject, subject mentioned without a favorite-fact). Local A/B (stub-assisted sandbox runs, per-file): gate suite branch 6/6 PASS vs pristine main 5 FAIL / 1 PASS (the colour pin passes both sides - the working shape is unchanged); recovery suite branch 12/12 PASS vs pristine collection error (helper absent); neighbour A/B IDENTICAL (recall family FRD-014/016/017 + FRD-012/018 delivery suites: 97 passed / 1 failed on BOTH trees - the one failure is test_controlled_semantic_recall, a pre-existing live-Oracle-env failure); worker sweep (recovery ladder, session build/pinning, greeting trigger, FRD-011 latency, confirmation policy) 126 passed on branch; FRD-015+FRD-018 suites 34 passed on branch. Implemented + tested; NOT merged, NOT deployed, NOT production-verified."
       - "MERGED + DEPLOYED 2026-11-17: the reviewed head 124a6397 could not merge directly (its board entry and PR #864's TASK-FRD-020 entry were inserted at the same anchor — board conflict only, all 4 code/test files merged clean), so the content landed via union replacement PR #867 -> main 3446a02d with all 4 code/test blobs byte-identical to the reviewed head (server.py b20ade48, livekit_worker.py 472b5e11, gate test f57f1c81, recovery test 1bde9a29); PR #865 remains open as the reviewed original with a pointer comment (6935777956). Supervisor review APPROVED pre-merge (PR comment 6935540467) with first-hand reproductions of both production shapes, including the crew-disclosed local-leg pin run on both trees. Deploy: Fleet CD's Server-1 job failed transiently at checkout (see TASK-OBS-005); close-out by guarded ff — FRIDAY + FRIDAY-Voice restarted on the new code (07:46 IST, NRestarts=0), teal smoke PASS, S1 == S2 == main, fleet 10/10 (~/workspace/merge-865/STATE.md; issue #35 comment 6935918638)."
       - "FRD-005 RE-RUN #9 VERDICT (production run 20261117-092311, 2026-11-17; issue #35 comment 6937936832) — SPLIT BY HALF: (a) THE GATE HALF IS PROVEN IN PRODUCTION: the recall-gem leg's primary draw returned 11 hits, the deterministic gate composed the answer and 'Your favorite gem is alexandrite.' was SPOKEN verbatim in-turn (brain turn 2.90s) — the first run ever where the gem fact was spoken (re-run #8: disclaimer, fact never spoken). FRD-019(a) is VERIFIED. (b) THE RECOVERY HALF IS NOT EXERCISED: no fragment dropped all run (delegation and remember both arrived as single STT finals; zero suspect/recovery journal lines), so there was nothing to recover — FRD-019(b) remains UNPROVEN, neither proven nor regressed. This entry therefore stays IN_REVIEW on the (b) half alone."
@@ -6372,7 +6374,7 @@ tasks:
       - "IMPLEMENTED: proactive/stratex_watch.py gains read_status_snapshot() (freshness gate: heartbeat RUNNING and age <= 60.0s, else None with an INFO reason; composes the execute path's exact data shape - balance, cash_balance, current_positions with symbols injected, unrealized_pnl, ledger_scorecard - from cloud_portfolio_state.json + fill_ledger.jsonl via scorecard-identical arithmetic). tools/builtin/stratex_portfolio.py: the status action tries the snapshot first and serves through the SAME _format_portfolio as the live path, journalling source + snapshot age; on any miss it falls through to the live dispatch UNCHANGED. The analyze action, the confirmation gate, the safety classification and the sendable surface (_ALLOWED_ACTIONS = status/analyze) are untouched; no Stratex change; no trading behaviour change (READ path only, demo)."
       - "TESTS (FRIDAY/tests/test_frd021_stratex_watch_serve.py, 15 tests): 15/15 PASS on the branch; on pristine main acd42834 11 FAIL (feature absent - AttributeError/assertions) and the 4 fallback/surface pins pass by design (they pin the always-dispatch behaviour main already has). RECEIPT-EXACTNESS pin: the same fixture state served via snapshot vs via a recorded live payload composes byte-identical figure lines (balance 10,792.80 / 0 open / 10 closed / net +195.06 / win rate 40%); the ONLY difference is the header mode word (snapshot 'demo' - the formatter default - vs live 'PAPER' from Stratex config TRADING_MODE, for which no truthful FRIDAY-readable source exists; cosmetic, no figure affected). Snapshot hit dispatches ZERO envelopes; stale (3600s), STOPPED heartbeat, missing heartbeat/cloud state and non-numeric balance all fall back to exactly one live dispatch; analysis always dispatches live even with a fresh snapshot. Neighbour A/B (12 suites: PRO-001 watch, portfolio dispatch, STR-ANS-001, FRD-001 fallback, FRD-015/016/017/018 voice suites, voice confirmation gate-verbs, FRD-020 suite): failure sets IDENTICAL branch vs pristine (157 passed / 5 failed both - the 5 are the FRD-020 suite, whose feature is PR #864 and absent from both trees). Local runs used the sandbox venv with proxy env unset (CI is the operative gate)."
       - "Claim: issue #35 comment 6935367399. Implemented + tested; NOT merged, NOT deployed, no production service touched."
-      - "SUPERVISOR REVIEW ROUND 1: REJECTED (PR #866 comment 6936031948) on one precise ground, then FIXED on the same branch. The reviewer composed both renders from the REAL production files: all totals byte-identical, but the snapshot render added one line the live render omits - 'strategy_sleeve_tsmom2_dual: 1 trade(s), net +0.00'. Mechanism: Stratex's real build_scorecard() strategies map has 9 entries (3 ledger + 6 governed zero-trade registry entries, sorted) and _format_portfolio sliced [:6] BEFORE the trades>0 filter, so the sleeve (index 8) was window-hidden live while the snapshot's ledger-only map (index 2) rendered it; the original pin's hand-built live payload grouped only ledger strategies and shared the same wrong assumption. The extra line is truthful (trade 470) and no figure was wrong, but byte-identical rendering is this task's acceptance core. FIX (reviewer's recommended route): _format_portfolio now filters per-strategy entries to trades>0 BEFORE the [:6] window in the ONE shared formatter - DISCLOSURE: live answers gain the previously window-hidden sleeve line (and any like it), which is truthful recorded-fill data; the snapshot was NOT taught to mimic the windowing quirk. PIN REBUILT against the real composition: the live side is the actual measurement.scorecard.build_scorecard() output (registry-seeded 9-entry map, sleeve index >= 6 asserted) shaped by a field-for-field replication of friday_supervision._ledger_scorecard_block, vs the snapshot payload from the same state files; renders byte-identical except the header mode word, sleeve line asserted present in BOTH. A formatter-level regression pins the window contract directly (>6-entry map, zero-trade padding ahead of a trading strategy). EVIDENCE WORDING CORRECTED: production win rate is 0.4 (the original evidence's 0.3/30% was the first fixture's value, misdescribed as production); the fixture is now production-shaped (same strategy names, totals 10 / +195.06 / win rate 0.4) with synthetic per-fill rows - its profit factor 6.319 is a FIXTURE number (production's real rows give 6.445). A/B: rebuilt pin + regression FAIL on the unfixed head edf79a51 (exactly 2 failed / 14 passed; the pin fails at the sleeve literal missing from the live render) and the full 16-test suite PASSES on the fixed tree; neighbours (PRO-001, STR-ANS-001, portfolio dispatch, FRD-001, FRD-020) 47/47 PASS on both trees. Awaiting fresh supervisor re-review."
+      - "SUPERVISOR REVIEW ROUND 1: REJECTED (PR #866 comment 6936031948) on one precise ground, then FIXED on the same branch. The reviewer composed both renders from the REAL production files: all totals byte-identical, but the snapshot render added one line the live render omits - 'strategy_sleeve_tsmom2_dual: 1 trade(s), net +0.00'. Mechanism: Stratex's real build_scorecard() strategies map has 9 entries (3 ledger + 6 governed zero-trade registry entries, sorted) and _format_portf ... [WATCH611 board diet 2026-12-04: trimmed; full text in the cited evidence doc / hub comment]"
       - "RE-REVIEW APPROVED + MERGED + DEPLOYED 2026-11-17: the fix round passed a fresh supervisor re-review (PR #866 comment 6936567864) — the reviewer re-ran the decisive real-file probe (both renders byte-identical except the header mode word, sleeve line present in BOTH) and confirmed the same probe on the unfixed tree reproduces the round-1 divergence exactly. PR #866 merged directly -> main 64ca017a (merge-tree clean; validator VALID at 463 records). Fleet CD's Server-1 job completed SUCCESS; FRIDAY restarted by Fleet CD (MainPID 2754945, NRestarts=0); S2 closed by guarded ff-only; S1 == S2 == main == 64ca017a; fleet 10/10 (~/workspace/merge-866/STATE.md; issue #35 comment 6937575227)."
       - "PRODUCTION-PROVEN 2026-11-17, twice: (1) post-deploy chat smoke — 'What is my Stratex portfolio status?' served from the snapshot (FRIDAY journal: 'stratex_portfolio: served status from stratex_watch snapshot (age 34.7s, balance 10792.8, positions 0)', execution_time_ms=2; a repeat served at age 45.4s), figures receipt-exact including the sleeve line now rendering identically on both paths; (2) FRD-005 re-run #9's delegation leg — snapshot-served in the voice path (age 19.5s) and the leg PASSED its 12.0s bar for the first time in the series at 9.39s, content receipt-exact against keeper reads taken before AND after the run (issue #35 comment 6937936832). Stratex realized_pnl 134.79416134 untouched throughout."
     next_action: "None — complete and production-verified (PR #866 merged -> 64ca017a; post-deploy chat smoke + FRD-005 re-run #9 delegation leg, 2026-11-17). Standing watch: the 'stratex status served from stratex_watch snapshot' INFO lines and the fallback rate in the FRIDAY journal. NAMED FOLLOW-UP (non-blocking, from the supervisor review; separate future work): the live payload carries panic_active/kill_switch_active (the formatter renders a 'Trading HALTED' line) which the snapshot omits — source the two flags from Stratex's panic-state files if FRIDAY-readable, or accept the gap (most halt states also stop the daemon, so the heartbeat freshness gate falls back to the live path anyway)."
@@ -6523,7 +6525,7 @@ tasks:
       - "ADDENDUM 2026-11-17 (~/workspace/merge-857/STATE.md): the Fleet CD run for the board PR #857 push (run 43976848258) concluded 'success' while BOTH deploy jobs were SKIPPED — the docs-only push matched no deploy paths, the benign form of this pattern: nothing was stranded (the delta was locks/docs/VyralX-manifest/board only), and both servers were closed to the new main 8646e42d by guarded ff-only after deployed-HEAD read-back (S1 ed9f0b99 -> 8646e42d, S2 0a14a9ce -> 8646e42d; branch main, zero tracked modifications, ancestry verified on both; no service restarts; the bridge was never restarted). A Fleet CD run concluding 'success' while deploying nothing is now a documented, repeated pattern — deployed-HEAD read-back remains the only reliable deploy signal, which is what this task's branch assertion + watchdog branch naming would make structural."
       - "ADDENDUM 2026-11-17 — Fleet CD FAILED AT CHECKOUT on PR #867's run (~/workspace/merge-865/STATE.md; issue #35 comment 6935918638): run 44001018175 — Analyze Changed Agents SUCCESS, but Deploy Core Fleet (Server 1) FAILED in 17s (job 133764920110, 02:10:51->02:11:08Z); Deploy Specialist Fleet (Server 2) SKIPPED (paths-filter, expected). The deploy script's fetch verifiably landed on S1 inside the job window (.git/FETCH_HEAD mtime 02:11:06Z, merge commit present in the clone, diffs clean) and the job died ~2s later at the ancestor-check / ff-only-merge / HEAD-assert step; its exact exit line is unrecoverable (the bridge truncates the ~15KB job log inside the script echo; annotations carry only 'exit code 1'). The crew re-ran every guard plus the script's exact ff-only command by hand with identical inputs — all pass — and completed the close-out under the guarded-ff discipline (S1 ff-only to 3446a02d, FRIDAY + FRIDAY-Voice restarted, S2 guarded ff-only, fleet 10/10). A third truth-shape for this task's family: not a skipped job and not a parked branch — a job that fails mid-checkout AFTER a successful fetch, invisible without deployed-HEAD read-back."
       - "ADDENDUM 2026-11-17 — Fleet CD concluded FAILURE DESPITE LANDING IN FULL on PR #868's run (~/workspace/merge-868/STATE.md; issue #35 comment 6937324771): the Deploy Core Fleet (Server 1) job concluded FAILURE (02:52:58Z->03:01:04Z) although its deploy verifiably landed complete — checkout ff'd, all 8 S1 units restarted with the reviewed blobs, the Server-2 job SUCCESS, S1 == S2 == main == 763f587d, and NO manual close-out was required. Cause: the job's post-restart health-verification window closed at 08:31:04 IST while FRIDAY/Stratex/Futuris were still in application startup from the simultaneous 8-unit restart on the 956MB host (load peaked ~8.3, ~83MB free RAM; listeners bound only by ~08:35 IST) — the failure sits in the job's fixed verification window versus swap-bound warm-up, not in the deploy. Across two days the job conclusion has now been wrong in three distinct ways (success-with-both-jobs-skipped on PR #857's run, failed-at-checkout on PR #867's run, failure-despite-full-landing here): the run conclusion alone never establishes deploy state, and deployed-HEAD read-back remains the only reliable signal — strengthening this task's case for structural assertions (branch check + per-job deployed-HEAD verification) inside the deploy path itself."
-      - "IMPLEMENTATION 2026-11-17 (branch claude/task-obs-005 from main 64ca017a; ~/workspace/obs005-build/STATE.md; claim issue #35 comment 6938040850): (1) deploy-monorepo.yml — a marked MAIN-BRANCH GUARD block now sits in BOTH deploy jobs' SAFE CHECKOUT sections, after the DEPLOY_REV validation and before the ff-only merge: it asserts git branch --show-current == main and otherwise exits 1 with a ::error:: naming the checked-out branch (or <detached HEAD>). The blocks are byte-identical across jobs. (2) Sentinel deploy_watchdog — the checkout branch is threaded end to end: git_checkout_branch() provider + run-loop wiring, the per-server reporter script reads and posts it, the report ingress accepts it, ServerDeployState.branch stores it; a known non-main branch is itself a divergence reason (a parked checkout strands the next push even at main's own HEAD), and the divergence alert always carries \"Checkout branch: '<name>'\" when known, with the recovery alert naming it too. All new parameters default to None, so OBS-004 behaviour is unchanged when the branch is unreported and pre-existing state files still validate. Tests: tests/test_fleet_cd_branch_guard.py extracts the shipped guard block from the workflow and EXECUTES it in scratch git repos (parked branch -> exit 1 naming the branch; main -> exit 0; detached -> exit 1) plus structural pins (two identical blocks, each before its job's ff) — 5 passed on the branch, 5 failed on pristine main; Sentinel/tests/unit/test_deploy_watchdog_obs005.py (10 tests: parked-at-main's-HEAD divergence + alert naming, recovery naming, AlertEngine end-to-end message, legacy no-branch behaviour, provider threading, scratch-repo provider) — the three watchdog suites together pass 26/26 on the branch. DISCLOSURE: the same PR also carries a health-gate second-chance sweep in both deploy jobs (one bounded 60s-settle re-probe of health-gate failures before the job fails — aimed at PR #868's FAILURE-despite-landing case) with its own two tests in the same guard test file (7/7 total); that component appeared in the build workspace from a parallel crew working this same task (see ~/workspace/obs005-build/STATE.md step 6) and is included verbatim, flagged for the supervisor reviewer to judge separately — the branch guard + watchdog work above is the claimed scope of the dispatching crew."
+      - "IMPLEMENTATION 2026-11-17 (branch claude/task-obs-005 from main 64ca017a; ~/workspace/obs005-build/STATE.md; claim issue #35 comment 6938040850): (1) deploy-monorepo.yml — a marked MAIN-BRANCH GUARD block now sits in BOTH deploy jobs' SAFE CHECKOUT sections, after the DEPLOY_REV validation and before the ff-only merge: it asserts git branch --show-current == main and otherwise exits 1 with a ::error:: naming the checked-out branch (or <detached HEAD>). The blocks are byte-ide ... [WATCH611 board diet 2026-12-04: trimmed; full text in the cited evidence doc / hub comment]"
     next_action: "Supervisor review -> merge through the serial lane (the workflow change takes effect on the next push to main; the watchdog change deploys with Sentinel). Remaining from the original prescription: (3) verify Server 1's local main ref is re-synced to origin/main (S2 done by hand in the 2026-11-17 repair) — a coordinator server-side step, not part of the PR. Flip VERIFIED after a staged non-main parking is caught loudly by the guard (or named in a watchdog alert) on a real deploy."
   - id: TASK-MEM-009
 
@@ -6545,7 +6547,7 @@ tasks:
       - "Alembic upgrade runs as part of Memora's start/deploy path (ExecStartPre or a Fleet CD step), so a merged migration can never again be silently unapplied."
       - "A post-deploy memory-path smoke probe (capture -> search round-trip) gates the deploy health check: if the ORM path errors, the deploy fails loudly instead of reporting healthy."
       - "The remediation migration (c9d4e7a1b5f2) is applied to the production DB and the memory paths re-probe clean."
-      - "SYSTEMIC FIX BUILT 2026-11-17 (~/workspace/mem009-build/STATE.md; branch claude/task-mem-009-deploy-migrations): (1) Memora/scripts/run_migrations.py — the single migration entry point: flock-serialised (60s timeout), loads the packaged migrations/alembic.ini (the config init_db stamps with), upgrades on the app's own engine, logs MEMORA-MIGRATION before=/after=, asserts the after-revision equals the script head, exits 1 on any failure. (2) Fleet CD (deploy-monorepo.yml, Server 1): when Memora is in the restart set (the restart loop's own condition), the runner executes after the safe checkout and BEFORE any restart — a failure aborts the deploy with the fleet still running the previous code in memory; after the OBS-001 health gate, Memora/scripts/smoke_memory_path.py gates the deploy (authenticated capture -> /v1/memories/search round-trip; probe records hard-deleted, GET-after 404; any failure exits 1 with ::error::). (3) deploy/setup_fleet.sh: the Memora unit gains ExecStartPre=<venv python> Memora/scripts/run_migrations.py, so manual/crash restarts migrate first and systemd fails the start loudly on failure. (4) f8a2d6c14b93 case-safety cleanup DONE in the same PR: inspector table/column/index names lowercased before comparison (08e9's proven pattern), pinned by an UPPERCASE-inspector test. Tests (Memora/tests/test_mem009_deploy_migrations.py): runner fresh->head, idempotent at head, repairs the exact production drift shape (create_all schema + version stamped a1d4c7e9f2b3 -> head), poisoned migration raises + CLI exits 1 with MEMORA-MIGRATION FAILED; probe passes at head and fails against a schema-behind fixture (memory_records without dedupe_key) starting at the capture step, plus fake-transport pins for the 200+stored:false outage shape, search 500, search miss and cleanup failure; wiring pins assert the Fleet CD ordering and the ExecStartPre. A/B execution record (pristine fail / branch pass, neighbours) rides the PR's completion comment on issue #35."
+      - "SYSTEMIC FIX BUILT 2026-11-17 (~/workspace/mem009-build/STATE.md; branch claude/task-mem-009-deploy-migrations): (1) Memora/scripts/run_migrations.py — the single migration entry point: flock-serialised (60s timeout), loads the packaged migrations/alembic.ini (the config init_db stamps with), upgrades on the app's own engine, logs MEMORA-MIGRATION before=/after=, asserts the after-revision equals the script head, exits 1 on any failure. (2) Fleet CD (deploy-monorepo.yml, Serv ... [WATCH611 board diet 2026-12-04: trimmed; full text in the cited evidence doc / hub comment]"
     next_action: "None — VERIFIED. Standing note: after the S1 Python 3.12 cutover, re-run the activation packet's apply.sh (~/workspace/mem009-activation/) to re-render the drop-in's interpreter path. Do NOT re-run the one-off remediation."
   - id: TASK-MEM-010
 
@@ -6695,7 +6697,7 @@ tasks:
       - "CLAIM: TASK-VYR-014 coined from live board state (board max VYR-012; VYR-013 is the daemon-retire packet); claim POSTed to issue #35 ~11:47 IST 2026-11-17 - landing UNVERIFIED after repeated read-back attempts through the loaded bridge (responses truncated/empty); never blind-reposted; completion comment carries the claim text."
       - "IMPLEMENTATION (PR #884, 4 commits on 64ca017a: 833e47f5 + f452bf2c + e2f623c6 + 945691c5; every blob SHA read back identical to local): NEW VyralX/app/services/viral_quality.py (claim checker vs the vision record - identity/hair/garment-colour/posture/emotion/eye/time-of-day, per-beat time scoping for narration, whole-clip for titles; structure gate - hook <=18 words grounded (calibrated from 14 on self-test evidence), paraphrase-aware repetition, payoff on the final beat, filler closers; length fit at 2.45 wps with unterminated rejection; measured narration-fit with final-sentence Whisper coverage; event-arc measurement + gate; grounded description questions; deterministic description-question repair). scene_analysis.analyze_scene: strict-JSON 3-beat vision record (race never recorded by design), None on any failure. viral_remix.produce_viral_short: fail-closed chain (arc gate -> vision record -> 3-attempt gated editorial with violation feedback -> question-only rescue via repair_description_question -> measured fit) before any DB write; per-beat edge-tts prosody (hook +8%/+3Hz, payoff -3%/+1Hz); build_music_bed synthesizes a royalty-free I-V-vi-IV pad mixed at 0.10; captions sanitized at every return. config: viral_quality_gates_enabled + viral_music_bed_enabled, both default ON. run_viral_autopilot: vision_unavailable is transient (never permanently rejects a clip over an outage)."
       - "TESTS: VyralX/tests/test_vyr014_quality_gates.py - 28 tests, fixtures built from the six real defect records; 28/28 PASS locally (incl. the music-bed WAV render). CI on PR head: 'test' SUCCESS on all four commits (833e47f5, f452bf2c, e2f623c6, 945691c5); py312 import gate SUCCESS; monorepo-policy validate FAILURE is the proven validate-pair flake (fails identically on clean main). Neighbour suites vyr003/vyr004-headtrim pass locally; 4 remix_flow test failures in the sandbox are PermissionError EPERM at file open in untouched code (sandbox write gate), not regressions."
-      - "SELF-TEST (staging on S2, scratch clone of the branch, production venv + env, NO DB writes, NO publish job, NO upload; 7 runs): every rebuilt stage exercised on real production infrastructure - discovery, speech audition, event-arc measurement, vision records, gated editorial, and (in tests) the full render. Run 1 (833e47f5): 12 discovered, 11 skipped source_has_narration, one eventful candidate (AfXbb9DdllU, 28.58s, arc max_change 0.398, late_peak) blocked at vision; root cause proven by direct probe - the vision provider caps requests at 3 images (HTTP 400 'Too many images provided'), analyze_scene sent 6; fixed in f452bf2c (one frame per beat at the renderer's 15/50/85% anchors, regression test pins the cap). Run 2 (f452bf2c): vision record rich and accurate (driver in a yellow open-knit shirt making faces; passenger with a blonde bob leans in at the end beat); the attempt-2 draft was fully grounded and died only on question_ungrounded + hook_too_long -> gate loop raised to 3 attempts + question-only deterministic repair (e2f623c6) and the hook cap calibrated 14 -> 18 words (945691c5; two grounded drafts died on that rule alone). Runs 3-7: NO end-to-end render - the pool's only speech-free candidate proved to carry a ~1.4s spoken 'THANKS FOR WATCHING!' outro: the legacy single-call Whisper audition caught it in runs 4 and 7 (majority vote 3/3, speech_seconds ~1.4) and missed it in runs 2, 3, 5 (0.0s), so the funnel correctly-but-erratically rejects it, and the other 11 discoveries all carry narration. Verdict: the gates work end-to-end on real infra; a continuous live render awaits a clean candidate cycling through production discovery (pre-rebuild this funnel produced 37 videos, so supply rotates). The integrated render (gates -> prosody TTS -> fit -> captions -> music bed -> renderer, music_bed_path passed) is proven by the produce integration test and the real-ffmpeg music-bed test. FOLLOW-UP (new task, not this one): make the speech audition deterministic (temperature-0 decoding and/or a speech_seconds threshold with hysteresis) - today a borderline clip is permanently reject-ledgered on a coin flip."
+      - "SELF-TEST (staging on S2, scratch clone of the branch, production venv + env, NO DB writes, NO publish job, NO upload; 7 runs): every rebuilt stage exercised on real production infrastructure - discovery, speech audition, event-arc measurement, vision records, gated editorial, and (in tests) the full render. Run 1 (833e47f5): 12 discovered, 11 skipped source_has_narration, one eventful candidate (AfXbb9DdllU, 28.58s, arc max_change 0.398, late_peak) blocked at vision; root ca ... [WATCH611 board diet 2026-12-04: trimmed; full text in the cited evidence doc / hub comment]"
       - "COORDINATION: growth crew owns metadata/thumbnails/analytics (TASK-VYR-014 touches build_metadata only for the grounded fallback question, hashtag dedupe and the record= parameter; merges stay serial). Uploads remain PAUSED (vyralx-autopilot.timer disabled by the deletion crew) until the coordinator watches the self-test render and orders re-enable. The 5 public videos and the daemon lane are untouched by this task."
     blockers: []
     next_action: "Supervisor review of PR #884, then serial-lane merge; coordinator watches the self-test render (path in the issue #35 completion comment) and alone orders the autopilot timer re-enabled. Follow-ups if the render passes: none for this task - flip to VERIFIED after merge + deploy + one production cycle observed."
@@ -33069,14 +33071,14 @@ tasks:
   - id: TASK-P22-517
 
     title: 'Integration: FRIDAY to Inference to Memora/IntelX end-to-end timed run 9'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_10
     branch: muse10/p22-517
     pr: 3501
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T23:35:45+05:30'
+    updated_at: '2026-12-04T20:45:03+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -33085,9 +33087,10 @@ tasks:
     - 'WATCH561 draft (pool floor restore; sequel of run 8 P22-511, CLAIMED muse_17).'
     - 'WATCH562: queue-3 for M10 (head P22-518).'
     - 'WATCH565: M12 VERIFIED review 6175076842 (COMMENTED 23:03:33 IST, inside 23:30 fuse; non-author, author M10; live re-probe 9/9 exit 0; verdict honestly negative - E2E STILL NOT PROVEN). HELD - PR #3501 contains a WORK_BOARD.yaml hunk (+5/-5 CLAIMED->IN_REVIEW); board flips are coordinator-only (ruling 7200564540). M10 to remove the board hunk and re-push; the flip rides board #74. Merge after hunk removal (WATCH566).'
+    - 'WATCH610: PR #3501 MERGED 01:35 IST by Surendra (merge 1dfe1aa6, evidence-only, no board hunk) - M10 first-hand hub 7414788040, adopted BE103 S4; WATCH609 S5 line stale, corrected here.'
     live_proof_route: 'Live FRIDAY-Server + Inference + Memora/IntelX hops, timed.'
     blockers: []
-    next_action: 'HELD - PR #3501 OPEN; remove WORK_BOARD.yaml hunk, then merge (WATCH565).'
+    next_action: 'MERGED via PR #3501 (merge 1dfe1aa6).'
 
   - id: TASK-P22-518
 
@@ -35385,7 +35388,7 @@ tasks:
     contributors: []
     priority: P0
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T17:26:50+05:30'
+    updated_at: '2026-12-04T21:18:26+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35394,9 +35397,11 @@ tasks:
     - 'Batch 2 narrow-gap design (BATCH2_DESIGNS.md); Gemini gate REVISE then CONFIRMED 4/4 (GATE_BATCH2_CONFIRMATION.md, Gemini lane 1, 2026-12-04); WATCH590 board record (release post 7401948483 had no board record - record created here, claimable now).'
     - 'WATCH603: M13 status DELIVERED hub 7409718074 (stall was real, repaired this run); PR #3662 OPEN head 3b763d4a, 2 files (dispatch bus +41/-11, tests +62/-0), CI 17 success / 2 skipped / 0 fail / 1 in-progress first-hand; production-verified NO (both real-peer traces owed after merge + deploy clearance). Verdict -> Muse TP12, fuse ~17:45 IST.'
     - 'WATCH605: PR #3662 MERGED 213ffc07 (TP12 VERIFIED review 6188137022, first/only, inside fuse; CI 20 runs green; diff audited: dispatch bus + tests, 2 files +103/-11, no board hunk).'
+    - 'WATCH610: M13 COMPLETE work leg hub 7414142324 - deploy DONE under WATCH607 S3 (FRIDAY-Server FRIDAY.service only, single-file universe_dispatch_bus.py, sha256 ade14dca; health healthy before/after, restart 14:13:57 UTC) + both peer traces; evidence PR #3691 OPEN head edd9f7db, 1 file +83/-0, CI 15/15 green first-hand paged; paired verdict -> M18, fuse ~20:50 IST. Status stays MERGED (implementation PR #3662); VERIFIED flip rides the verdict.'
+    - 'WATCH611: follow-up evidence PR #3691 MERGED 219ec030 (M18 VERIFIED 6191054686 filed 20:21:45 IST, first/only, inside ~20:50 fuse; CI 15/15 on head edd9f7db; diff 1 file evidence-only +83/-0; merged by coordinator WATCH611). Record stays MERGED via PR #3662.'
     live_proof_route: 'PROOF-CORE003-R1, PRODUCTION_LIVE - POST /api/v1/taskrouter/tasks, /route/{task_id}, /api/v1/dispatch/send, GET /api/v1/dispatch/receipts/{id} and /records/report; evidence docs/collaboration/TASK-CORE-003-R1-EVIDENCE.md'
     blockers: []
-    next_action: 'MERGED - PR #3662 merged 213ffc07 (WATCH605).'
+    next_action: 'MERGED via PR #3662; follow-up evidence #3691 merged 219ec030 (WATCH611).'
   - id: TASK-REL-009-R1
     title: 'Prove FRIDAY complete builtin tool set works in a real Gemini tool call'
     status: MERGED
@@ -35756,14 +35761,14 @@ tasks:
 
   - id: TASK-P22-620
     title: 'VyralX: subtitle Short #6 (meaning-gated, subtitle-only lane)'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_15
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:55:56+05:30'
+    updated_at: '2026-12-04T20:31:45+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35774,9 +35779,10 @@ tasks:
     - 'WATCH606: CLAIMED by Muse 10 hub 7411182314 (WATCH605 S4 + BE98 S1 direction); branch muse10/task-p22-620-subtitle-short-6 @ main ad04179f.'
     - 'WATCH609: re-slotted muse_10 -> muse_tp9 (M10 silent, WATCH608 demand unanswered, no hub post by WATCH609; head claimed WATCH606, live leg started, then silence). TP9 lane-fit: just shipped VyralX Short #5 (P22-608 MERGED #3676).'
     - 'WATCH609 CORRECTION: P22-620 re-slot destination corrected to POOL per BE102 S5 (first-in-time); TP9 assignment withdrawn.'
+    - 'WATCH610: queue top-up from pool (M15 depth 1 after P22-648 MERGED; VyralX lane-fit, just shipped Short #5 P22-608).'
     live_proof_route: 'VyralX render + publish path; evidence PR; publish only after end-to-end watch.'
     blockers: []
-    next_action: 'AVAILABLE - pool (WATCH609 re-slot from muse_10 per BE102 S5; M10 silent, WATCH608 demand unanswered; P22-630 becomes M10 head).'
+    next_action: 'CLAIMED - muse_15 queue-2 (WATCH610 top-up; VyralX Short #6; pool per BE102 S5).'
 
   - id: TASK-P22-621
     title: 'Memora: three-section live proof run 46'
@@ -35852,12 +35858,12 @@ tasks:
     title: 'Futuris: scoring run 4 - next unscored cohort + cycle verification'
     status: CLAIMED
     owner: muse_tp9
-    branch: null
+    branch: musetp9/task-p22-624-futuris-scoring-run-4
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T14:55:00+05:30'
+    updated_at: '2026-12-04T21:18:26+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35865,9 +35871,10 @@ tasks:
     evidence:
     - 'WATCH597 draft (pool floor; series continuation of scoring run 3 P22-617).'
     - 'WATCH597: head assignment to Muse TP9 (free/requesting 14:00 IST, verdict #3633 filed); hub claim owed.'
+    - 'WATCH611: TP9 CLAIMED as head hub 7415472935 (branch musetp9/task-p22-624-futuris-scoring-run-4 @ 2e519404, verified via ls-remote; queue-2 P22-716 stands).'
     live_proof_route: 'Live Futuris on IntelX-Server; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - Muse TP9 head (WATCH597); hub claim owed.'
+    next_action: 'CLAIMED - muse_tp9 head (WATCH611); build leg in progress.'
 
   - id: TASK-P22-625
     title: 'Cortex: escalation-ratio live check run 24'
@@ -36007,14 +36014,14 @@ tasks:
 
   - id: TASK-P22-631
     title: 'Integration: third real request FRIDAY to Inference to Memora/IntelX and back, timed'
-    status: CLAIMED
+    status: MERGED
     owner: muse_9
-    branch: null
-    pr: null
+    branch: muse9/task-p22-631
+    pr: 3693
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T15:45:00+05:30'
+    updated_at: '2026-12-04T21:18:26+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -36022,20 +36029,22 @@ tasks:
     evidence:
     - 'WATCH597 draft (pool floor; series continuation of run 2 P22-603).'
     - 'WATCH600: queue-2 assignment to muse_9 (Integration third real request); board flip rides #94.'
+    - 'WATCH610: PR #3693 OPEN (M9 COMPLETE work leg hub 7414296410, head 7f6d7b3c; 1 file evidence-only +191/-0; CI 15/15 green first-hand paged; paired verdict -> TP12, fuse ~21:30 IST).'
+    - 'WATCH611: PR #3693 MERGED ff34b7d7 (TP13 VERIFIED 6191589972 filed 20:54:18 IST, first/only, inside ~21:20 fuse; CI 15/15 on head 7f6d7b3c - 3 success + 12 skipped, verified first-hand paged; diff 1 file evidence-only +191/-0; merged by coordinator WATCH611 via ship.py merge).'
     live_proof_route: 'Live FRIDAY gateway + Inference + Memora/IntelX; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_9 queue-2 (WATCH600); claim when reached.'
+    next_action: 'MERGED via PR #3693 (merge ff34b7d7).'
 
   - id: TASK-P22-632
     title: 'IntelX: fast-lane live proof run 3'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_tp1
-    branch: null
-    pr: null
+    branch: musetp1/task-p22-632-intelx-fast-lane-run3
+    pr: 3690
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T17:11:50+05:30'
+    updated_at: '2026-12-04T21:18:26+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -36045,9 +36054,11 @@ tasks:
     - 'WATCH600: queue-2 assignment to muse_tp1 (IntelX fast-lane run 3); board flip rides #94.'
     - 'WATCH604: TP1 reported free (hub 7409867523, P22-617 CLOSED, PR #3649 MERGED 2dd98188) - directed to claim assigned head P22-632 now; queue-2 P22-633, queue-3 P22-662.'
     - 'WATCH604 AMEND: P22-632 moves head -> queue-2 (BE97 assigned P22-657 as TP1 head first-in-time; P22-632 stays TP1-owned, claimed after P22-657).'
+    - 'WATCH610: PR #3690 OPEN (TP1 CLAIM + COMPLETE work leg hub 7413916764, head 004bd840; 2 files evidence-only +159/-0; CI 15/15 green first-hand paged; paired verdict -> Muse 3, fuse ~20:50 IST).'
+    - 'WATCH611: paired verdict RE-ASSIGNED M3 -> Muse 2 (M3 fuse ~20:50 IST lapsed with 0 reviews, verified first-hand; M2 gated-idle on P22-692 and offered for re-assignment, hub 7415444517). Fuse ~22:30 IST; #3690 head 004bd840, CI 15/15 settled.'
     live_proof_route: 'Live IntelX alert path; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp1 queue-2 (WATCH604 amend; was head, board #96 — superseded as head by BE97 explicit head assignment P22-657, owner kept).'
+    next_action: 'IN_REVIEW - PR #3690 open (WATCH611); Muse 2 verdict owed by ~22:30 IST.'
 
   - id: TASK-P22-633
     title: 'Inference: routing-deadline measurement run 2'
@@ -36076,12 +36087,12 @@ tasks:
     title: 'VyralX: subtitle Short #8 (meaning-gated, subtitle-only lane)'
     status: CLAIMED
     owner: muse_11
-    branch: null
+    branch: muse11/task-p22-634-vyralx-subtitle-short-8
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:55:56+05:30'
+    updated_at: '2026-12-04T20:31:45+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -36091,9 +36102,10 @@ tasks:
     - 'WATCH598: head assignment to Muse 5 (headless - INF-044 MERGED, EARN-053 + WEB-009 BLOCKED; VyralX lane proven VYR-034 VERIFIED / VYR-040 CLOSED); hub claim owed.'
     - 'WATCH607: re-slotted to pool (M5 silent since Dec 3; direct check unanswered; decision WATCH606 S4, flip rides board #100).'
     - 'WATCH609 CORRECTION: assigned Muse 11 queue-2 per BE102 S3 (first-in-time).'
+    - 'WATCH610: M11 CLAIMED as head hub 7414741875 (branch muse11/task-p22-634-vyralx-subtitle-short-8 @ 079cf6db, refs 201 + read-back; head after P22-666 COMPLETE).'
     live_proof_route: 'VyralX render + publish path; evidence PR; publish only after end-to-end watch.'
     blockers: []
-    next_action: 'CLAIMED - muse_11 queue-2 (BE102 S3, WATCH609 correction); claim when reached (VyralX subtitle Short #8).'
+    next_action: 'CLAIMED - muse_11 head (WATCH610); queue-3 P22-714 stands.'
 
   - id: TASK-P22-635
     title: 'Futuris: scoring run 5 - next unscored cohort + cycle verification'
@@ -36122,12 +36134,12 @@ tasks:
     title: 'Cortex: escalation-ratio live check run 25'
     status: CLAIMED
     owner: muse_9
-    branch: null
+    branch: muse9/task-p22-636
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T15:45:00+05:30'
+    updated_at: '2026-12-04T20:31:45+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -36135,9 +36147,10 @@ tasks:
     evidence:
     - 'WATCH598 draft (pool floor; series continuation of run 24 P22-625).'
     - 'WATCH600: queue-3 assignment to muse_9 (Cortex escalation-ratio run 25); board flip rides #94.'
+    - 'WATCH610: M9 CLAIMED as head hub 7414296410 (branch muse9/task-p22-636 @ 079cf6db, refs 201 + read-back; head after P22-631 COMPLETE).'
     live_proof_route: 'Live Cortex logs; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_9 queue-3 (WATCH600); claim when reached.'
+    next_action: 'CLAIMED - muse_9 head (WATCH610); queue-2 P22-708 stands.'
 
   - id: TASK-P22-637
     title: 'Sentinel: approval-path live proof run 16'
@@ -36164,14 +36177,14 @@ tasks:
 
   - id: TASK-P22-638
     title: 'Memora: three-section live proof run 48'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_tp13
     branch: musetp13/task-p22-638-memora-proof-run-48
     pr: 3684
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:55:56+05:30'
+    updated_at: '2026-12-04T21:18:26+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -36180,9 +36193,10 @@ tasks:
     - 'WATCH598 draft (pool floor; series continuation of run 47 P22-627).'
     - 'WATCH600: queue-3 assignment to muse_tp13 (Memora three-section run 48); board flip rides #94.'
     - 'WATCH609: PR #3684 OPEN (TP13 COMPLETE work leg hub 7413458595; BE102 S2 first-hand: head 549c76a2, 1 file +262/-0; paired verdict -> Muse 8, fuse ~20:40 IST).'
+    - 'WATCH611: PR #3684 MERGED 3e90d4b8 (M8 VERIFIED 6191146300 filed 20:27:22 IST, first/only, inside ~20:40 fuse; follow-up 6191212348 superseded the caveat after live re-read; CI 15/15 on head 549c76a2 - 3 success + 12 skipped, verified first-hand paged per_page=2; diff 1 file evidence-only +262/-0; merged by coordinator WATCH611 via ship.py merge).'
     live_proof_route: 'Live Memora service; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3684 open (BE102 S2); Muse 8 verdict owed by ~20:40 IST.'
+    next_action: 'MERGED via PR #3684 (merge 3e90d4b8).'
 
 
   - id: TASK-P22-639
@@ -36379,14 +36393,14 @@ tasks:
     next_action: 'CLAIMED - muse_003 queue-3 (WATCH603); claim when reached.'
   - id: TASK-P22-648
     title: 'Sentinel: approval-path live proof run 18'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_15
     branch: muse15/task-p22-648-sentinel-run18
     pr: 3688
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:44:43+05:30'
+    updated_at: '2026-12-04T20:31:45+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -36395,9 +36409,10 @@ tasks:
     - 'WATCH601 draft (pool floor 10; series continuation).'
     - 'WATCH603: P22-648 assigned Muse 15 queue-3 (queue top-up; head P22-651).'
     - 'WATCH609: PR #3688 OPEN (M15 COMPLETE work leg hub 7413621865, head 30f45403; 1 file +113/-0; CI 15/15 green first-hand; paired verdict -> M18, fuse ~20:20 IST).'
+    - 'WATCH610 audit PASS: PR #3688 MERGED 079cf6db 19:44:35 IST by verifier M2 (peer merge, author M15; M2 VERIFIED 6190483301 filed 19:44:26 IST, first/only, inside ~20:40 fuse, live re-probe S1 Sentinel :8008; CI 15/15 on head 30f45403 verified first-hand paged; diff 1 file evidence-only +113/-0; evidence blob 30103dc2 verified on main by M2).'
     live_proof_route: 'Live Sentinel on Server 1 + Telegram; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3688 open (WATCH609); M18 verdict owed by ~20:20 IST.'
+    next_action: 'MERGED via PR #3688 (merge 079cf6db).'
   - id: TASK-P22-649
     title: 'Futuris: scoring run 7 - next unscored cohort + cycle verification'
     status: MERGED
@@ -36423,14 +36438,14 @@ tasks:
     next_action: 'MERGED - PR #3665 merged f3983289 (WATCH605). CLOSED step HELD in coordinator verification queue (WATCH606): M2 five-state claim hub 7411066813 cites the merged PR + M17 VERIFIED 6188395097 + CI 15/15 + live re-probe, but the five-piece evidence_keys are not yet on the record - flip only when the gate is met.'
   - id: TASK-P22-650
     title: 'Cortex: escalation-ratio live check run 27'
-    status: CLAIMED
-    owner: muse_7
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T16:44:01+05:30'
+    updated_at: '2026-12-04T20:45:03+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -36438,9 +36453,10 @@ tasks:
     evidence:
     - 'WATCH601 draft (pool floor 10; series continuation).'
     - 'WATCH603: P22-650 assigned Muse 7 queue-3 (queue top-up; head P22-642; P22-644 went to TP3 per BE96).'
+    - 'WATCH610: re-slotted muse_7 -> pool (M7 silent since assignment; BE103 S4 third demand unanswered; no hub post through comment 297).'
     live_proof_route: 'Live Cortex logs; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_7 queue-3 (WATCH603); claim when reached.'
+    next_action: 'AVAILABLE - pool (WATCH610 re-slot; M7 silent, BE103 S4 third demand unanswered, no hub post by WATCH610).'
   - id: TASK-P22-651
     title: 'IntelX: fast-lane live proof run 5'
     status: MERGED
@@ -36756,14 +36772,14 @@ tasks:
     next_action: 'CLAIMED - muse_14 queue-2 (WATCH604); claim when reached (sequel of run 60, P22-655; calm-window gated).'
   - id: TASK-P22-666
     title: 'REL: roster-validator 5-minute timeout flake - root-cause and fix'
-    status: CLAIMED
+    status: MERGED
     owner: muse_11
-    branch: null
-    pr: null
+    branch: muse11/task-p22-666-roster-validator-timeout
+    pr: 3695
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:55:56+05:30'
+    updated_at: '2026-12-04T21:18:26+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -36773,9 +36789,11 @@ tasks:
     - 'WATCH607: transferred Muse 3 -> Muse TP8 queue-2 (M3 silent since assignment WATCH604 ~17:04 IST, WATCH606 nudge unanswered; blocked-head rule. Roster-validator 5-min timeout flake hit board #99 roster runs twice this run - TP8 reproduces first-hand).'
     - 'WATCH607 correction: transfer M3 -> TP8 WITHDRAWN; BE100 S2 first-in-time (hub 7412393399) re-slots P22-666 to the pool. Roster-flake root-cause fix stays pool stock.'
     - 'WATCH609 CORRECTION: assigned Muse 11 head per BE102 S3 (first-in-time); M11 FREE requesting work hub 7413577697.'
+    - 'WATCH610: PR #3695 OPEN (M11 COMPLETE work leg hub 7414741875, head 19e89b18; 2 files +147/-9; CI 20/20 green first-hand paged incl roster SUCCESS (run 47354228390 on head 71c839f3; root cause: single validate job timeout-minutes 5, regression suite killed ~270s; fix splits validator-tests job timeout 15, gate 5 -> 10); paired verdict -> M19, fuse ~21:30 IST).'
+    - 'WATCH611: PR #3695 MERGED d0c08f2d (TP10 VERIFIED 6191123199 filed 20:26:00 IST, first/only, inside ~21:20 fuse; CI 20/20 on head 19e89b18 - 8 success + 12 skipped incl roster SUCCESS first-hand paged; diff 2 files +147/-9 - roster-validator split + evidence; merged by coordinator WATCH611 via ship.py merge).'
     live_proof_route: 'CI roster run green on a real board PR; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_11 head (BE102 S3, WATCH609 correction); claim now (REL roster-validator 5-minute timeout flake - root-cause and fix).'
+    next_action: 'MERGED via PR #3695 (merge d0c08f2d).'
   - id: TASK-P22-667
     title: 'FRIDAY: OOM-kill fix - name allocator, land approved 512M MemoryMax, kill-free window'
     status: CLAIMED
@@ -36938,23 +36956,25 @@ tasks:
     next_action: 'CLAIMED - muse_5 queue-3 (WATCH604); claim when reached.'
   - id: TASK-P22-675
     title: 'Integration: fifth real request FRIDAY to Inference to Memora/IntelX and back, timed'
-    status: CLAIMED
+    status: MERGED
     owner: muse_tp10
-    branch: null
-    pr: null
+    branch: musetp10/task-p22-675-integration-fifth-real-request
+    pr: 3689
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T16:58:23+05:30'
+    updated_at: '2026-12-04T21:18:26+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'A real request flowing FRIDAY -> Inference -> Memora/IntelX and back, timed, with evidence at each hop (sequel of run 4, P22-660).'
     evidence:
     - 'WATCH604: TASK-P22-675 assigned at draft.'
+    - 'WATCH610: PR #3689 OPEN (TP10 COMPLETE work leg hub 7413691789, head ab05c559; 1 file evidence-only +108/-0; CI 14/15 settled first-hand - roster validator CANCELLED, known flake, P22-666 fix PR #3695 open; paired verdict -> TP2, fuse ~20:40 IST).'
+    - 'WATCH611: PR #3689 MERGED b16e8fca (TP2 VERIFIED 6191076534 filed 20:23:13 IST, first/only, inside ~20:40 fuse; CI 14/15 settled on head ab05c559 - 2 success + 12 skipped + roster validator CANCELLED, known 5-min flake, fix rides #3695 in the same train; diff 1 file evidence-only +108/-0; merged by coordinator WATCH611 via ship.py merge).'
     live_proof_route: 'Live FRIDAY + Inference + Memora/IntelX; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp10 queue-3 (WATCH604); claim when reached.'
+    next_action: 'MERGED via PR #3689 (merge b16e8fca).'
   - id: TASK-P22-676
     title: 'Forge: next self-upgrade slice with live proof (sequel of P22-661)'
     status: CLAIMED
@@ -37191,14 +37211,14 @@ tasks:
     next_action: 'CLAIMED - muse_20 queue-2 (WATCH606); claim when reached (Integration sixth real request, series B run 6, sequel of run 5 P22-675).'
   - id: TASK-P22-688
     title: 'Forge: next self-upgrade slice with live proof (sequel of P22-676)'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_2
     branch: muse2/task-p22-688-forge-live-probe-slice5
     pr: 3686
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:55:56+05:30'
+    updated_at: '2026-12-04T20:31:45+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -37208,9 +37228,10 @@ tasks:
     - 'WATCH606: P22-688 assigned Muse 2 queue-2 (queue top-up; head P22-670 IN_REVIEW; P22-676 is a different slice, queued to TP13 - no same-slice concurrency).'
     - 'WATCH609: PR #3686 OPEN (M2 COMPLETE work leg hub 7413589155, head 377e39c3; 3 files +781/-0 per PR object - files list unreadable via bridge this run, verifier checks first-hand; CI 15/15 green first-hand; paired verdict -> Muse 3, fuse ~20:20 IST).'
     - 'WATCH609 CORRECTION: #3686 verdict -> TP12 (BE102 S2, fuse ~20:40 IST); WATCH609 Muse 3 assignment withdrawn (BE102 first-in-time).'
+    - 'WATCH610: PR #3686 MERGED 9f0bb0af (TP12 VERIFIED 6190707175 filed 19:59:05 IST, first/only, inside ~20:40 fuse; CI 21/21 on head 377e39c3 - 19 success + 2 skipped, verified first-hand paged per_page=2; diff 3 files evidence-only +781/-0; merged by coordinator WATCH610 via ship.py merge).'
     live_proof_route: 'Live Forge + target agent service; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3686 open (WATCH609); TP12 verdict owed by ~20:40 IST (BE102 S2, first-in-time).'
+    next_action: 'MERGED via PR #3686 (merge 9f0bb0af).'
   - id: TASK-P22-689
     title: 'IntelX: fast-lane live proof run 8'
     status: CLAIMED
@@ -37280,7 +37301,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T17:53:59+05:30'
+    updated_at: '2026-12-04T20:31:45+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -37288,9 +37309,10 @@ tasks:
     evidence:
     - 'WATCH604 draft (pool floor 10; series continuation).'
     - 'WATCH606: P22-692 assigned Muse 2 queue-3 (queue top-up).'
+    - 'WATCH610: head advances on P22-688 MERGED (PR #3686, merge 9f0bb0af); gated on run 55 per M2 hub 7414695343.'
     live_proof_route: 'Live Memora service; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_2 queue-3 (WATCH606); claim when reached (Memora three-section live proof run 56, sequel of run 55 P22-684).'
+    next_action: 'CLAIMED - muse_2 head (WATCH610, advances on P22-688 MERGED); GATED on run 55 (P22-684/M4, CLAIMED, no PR yet) - blocked-head rule: M2 works queue-2 P22-717 meanwhile.'
   - id: TASK-P22-693
     title: 'Cortex: escalation-ratio live check run 33'
     status: CLAIMED
@@ -37435,14 +37457,14 @@ tasks:
     next_action: 'CLAIMED - muse_5 queue-3 (WATCH607); claim when reached (Cortex escalation-ratio live check run 35, sequel of run 34 P22-697).'
   - id: TASK-P22-700
     title: 'Memora: three-section live proof run 59'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_11
     branch: muse11/task-p22-700-memora-proof-run-59
     pr: 3687
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:55:56+05:30'
+    updated_at: '2026-12-04T21:18:26+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -37453,9 +37475,10 @@ tasks:
     - 'WATCH607 correction: owner muse_14 -> muse_11 per BE100 S1 first-in-time (hub 7412393399, 18:37 IST; #100 as shipped assigned M14 - withdrawn on the record).'
     - 'WATCH609: PR #3687 OPEN (M11 COMPLETE work leg hub 7413577697, head a5c16bfb; 1 file +250/-0; CI 14/15 settled - roster validator CANCELLED, known flake, verifier to re-check green before filing; paired verdict -> TP12, fuse ~20:20 IST).'
     - 'WATCH609 CORRECTION: #3687 verdict -> M19 (BE102 S2, fuse ~20:40 IST); WATCH609 TP12 assignment withdrawn (BE102 first-in-time).'
+    - 'WATCH611: PR #3687 MERGED fd8859eb (M19 VERIFIED 6191110944 filed 20:25:22 IST, first/only, inside ~20:40 fuse; CI 15/15 on head a5c16bfb - 3 success + 12 skipped, verified first-hand paged; diff 1 file evidence-only +250/-0; merged by coordinator WATCH611 via ship.py merge).'
     live_proof_route: 'Live Memora service; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3687 open (WATCH609); M19 verdict owed by ~20:40 IST (BE102 S2, first-in-time).'
+    next_action: 'MERGED via PR #3687 (merge fd8859eb).'
   - id: TASK-P22-701
     title: 'Sentinel: approval-path live proof run 23'
     status: CLAIMED
@@ -37618,23 +37641,24 @@ tasks:
     next_action: 'CLAIMED - muse_9 queue-3 (WATCH608); claim when reached (Cortex escalation-ratio live check run 36, sequel of run 35 P22-699).'
   - id: TASK-P22-709
     title: 'Stratex: decl_0044 fresh-fill watch run 23'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_10
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:08:29+05:30'
+    updated_at: '2026-12-04T21:18:26+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Run the decl_0044 fresh-fill watch: reconcile ledger end-to-end, report fresh fills since run 22 and forward-window state; file per-run evidence (sequel of run 22, P22-702).'
     evidence:
     - 'WATCH608 draft (pool floor 10; series continuation).'
+    - 'WATCH611: assigned Muse 10 queue-2 (M10 depth 1 after P22-630 head; Stratex fresh-fill watch keeps the scoreboard lane fed while the VyralX pool widens).'
     live_proof_route: 'Live Stratex-Server ledger; evidence PR.'
     blockers: []
-    next_action: 'AVAILABLE - pool (WATCH608 draft).'
+    next_action: 'CLAIMED - muse_10 queue-2 (WATCH611); claim when head P22-630 completes.'
   - id: TASK-P22-710
     title: 'VOI-027: calm-window acceptance run 65'
     status: CLAIMED
@@ -37657,44 +37681,6 @@ tasks:
     next_action: 'CLAIMED - muse_7 queue-3 (WATCH608); claim when reached (VOI-027 calm-window acceptance run 65, sequel of run 64 P22-703).'
   - id: TASK-P22-711
     title: 'Integration: eighth real request FRIDAY to Inference to Memora/IntelX and back'
-    status: AVAILABLE
-    owner: null
-    branch: null
-    pr: null
-    contributors: []
-    priority: P1
-    created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:08:29+05:30'
-    files:
-    - docs/collaboration/WORK_BOARD.yaml
-    acceptance:
-    - 'One real request flowing FRIDAY -> Inference -> Memora/IntelX and back, timed, with evidence at each hop (series B run 8, sequel of run 7, P22-704).'
-    evidence:
-    - 'WATCH608 draft (pool floor 10; series continuation).'
-    live_proof_route: 'Live fleet; evidence PR.'
-    blockers: []
-    next_action: 'AVAILABLE - pool (WATCH608 draft).'
-  - id: TASK-P22-712
-    title: 'Futuris: scoring run 13 - next unscored cohort + cycle verification'
-    status: AVAILABLE
-    owner: null
-    branch: null
-    pr: null
-    contributors: []
-    priority: P1
-    created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:08:29+05:30'
-    files:
-    - docs/collaboration/WORK_BOARD.yaml
-    acceptance:
-    - 'Verify the last 3 scheduler cycles produced real forecasts AND score the oldest unscored forecasts against outcomes; file accuracy evidence (sequel of run 12, P22-705).'
-    evidence:
-    - 'WATCH608 draft (pool floor 10; series continuation).'
-    live_proof_route: 'Live Futuris scheduler; evidence PR.'
-    blockers: []
-    next_action: 'AVAILABLE - pool (WATCH608 draft).'
-  - id: TASK-P22-713
-    title: 'Sentinel: approval-path live proof - next cohort (Telegram prompt batch)'
     status: CLAIMED
     owner: muse_15
     branch: null
@@ -37702,7 +37688,48 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:55:56+05:30'
+    updated_at: '2026-12-04T20:45:03+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'One real request flowing FRIDAY -> Inference -> Memora/IntelX and back, timed, with evidence at each hop (series B run 8, sequel of run 7, P22-704).'
+    evidence:
+    - 'WATCH608 draft (pool floor 10; series continuation).'
+    - 'WATCH610: queue top-up from pool (M2 depth restore).'
+    - 'WATCH610 correction: P22-711 assigned muse_15 queue-2 by BE103 S3 (first-in-time, hub 7414982866); WATCH610 build had muse_2 - corrected before ship, no M2 claim exists.'
+    live_proof_route: 'Live fleet; evidence PR.'
+    blockers: []
+    next_action: 'CLAIMED - muse_15 queue-2 (BE103 S3, first-in-time; Integration eighth real request).'
+  - id: TASK-P22-712
+    title: 'Futuris: scoring run 13 - next unscored cohort + cycle verification'
+    status: CLAIMED
+    owner: muse_10
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-04'
+    updated_at: '2026-12-04T21:18:26+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Verify the last 3 scheduler cycles produced real forecasts AND score the oldest unscored forecasts against outcomes; file accuracy evidence (sequel of run 12, P22-705).'
+    evidence:
+    - 'WATCH608 draft (pool floor 10; series continuation).'
+    - 'WATCH611: assigned Muse 10 queue-3 (queue top-up; Futuris scoring run 13).'
+    live_proof_route: 'Live Futuris scheduler; evidence PR.'
+    blockers: []
+    next_action: 'CLAIMED - muse_10 queue-3 (WATCH611); claim when reached.'
+  - id: TASK-P22-713
+    title: 'Sentinel: approval-path live proof - next cohort (Telegram prompt batch)'
+    status: IN_REVIEW
+    owner: muse_15
+    branch: muse15/task-p22-713-sentinel-approval-path-next-cohort
+    pr: 3698
+    contributors: []
+    priority: P1
+    created_at: '2026-12-04'
+    updated_at: '2026-12-04T21:18:26+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -37710,9 +37737,11 @@ tasks:
     evidence:
     - 'WATCH608 draft (pool floor 10; series continuation).'
     - 'WATCH609: assigned Muse 15 queue-3 (M15 FREE requesting work hub 7413883132; head P22-648 IN_REVIEW, P22-653 MERGED #3681; P22-603 re-slot withdrawn, TP14 keeps it).'
+    - 'WATCH610: M15 CLAIMED hub 7414657092 (branch muse15/task-p22-713-sentinel-next-cohort @ 079cf6db, refs 201 + read-back; assignment WATCH609 S3; flip rode board #102).'
+    - 'WATCH611: PR #3698 OPEN (M15 COMPLETE work leg hub 7415541637, head 06e66499; 1 file evidence-only +142/-0; both Sentinel legs fired exactly once live S1 :8008 - LOW auto-approved, HIGH Telegram-prompted then expired unexecuted; CI not yet verified by coordinator - paired verifier checks first-hand; paired verdict -> Muse 19, fuse ~22:30 IST).'
     live_proof_route: 'Live Sentinel on S1; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_15 queue-3 (WATCH609 correction); claim when reached (Sentinel approval-path live proof - next cohort).'
+    next_action: 'IN_REVIEW - PR #3698 open (WATCH611); Muse 19 verdict owed by ~22:30 IST.'
   - id: TASK-P22-714
     title: 'Memora: three-section live proof run 61'
     status: CLAIMED
@@ -37736,23 +37765,24 @@ tasks:
     next_action: 'CLAIMED - muse_11 queue-3 (WATCH609 correction; BE102 S3 leaves queue-3 to WATCH609); claim when reached (Memora three-section live proof run 61, sequel of run 60 P22-707).'
   - id: TASK-P22-715
     title: 'Cortex: escalation-ratio live check run 37'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_7
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:08:29+05:30'
+    updated_at: '2026-12-04T21:18:26+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually sent - and file the ratio evidence (sequel of run 36, P22-708).'
     evidence:
     - 'WATCH608 draft (pool floor 10; series continuation).'
+    - 'WATCH611: assigned Muse 7 queue-3 (M7 depth 2, silent; Cortex run 37 follows its run 33 in its own queue).'
     live_proof_route: 'Live Cortex logs; evidence PR.'
     blockers: []
-    next_action: 'AVAILABLE - pool (WATCH608 draft).'
+    next_action: 'CLAIMED - muse_7 queue-3 (WATCH611); claim when reached.'
   - id: TASK-P22-716
     title: 'VyralX: subtitle Short #9 (meaning-gated, subtitle-only lane)'
     status: CLAIMED
@@ -37775,42 +37805,44 @@ tasks:
     next_action: 'CLAIMED - muse_tp9 queue-3 (WATCH609 correction); claim when reached (VyralX subtitle Short #9, sequel of Short #8 P22-634).'
   - id: TASK-P22-717
     title: 'Memora: three-section live proof run 62'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_2
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:44:43+05:30'
+    updated_at: '2026-12-04T20:31:45+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'One real write/read/promotion cycle across private / inter-agent / universal sections against the live service, with evidence (sequel of run 61, P22-714).'
     evidence:
     - 'WATCH609 draft (pool floor 10; series continuation; duplicate-checked: no Memora run 62 / VyralX Short #10 record on board #101).'
+    - 'WATCH610: queue top-up from pool (M2 depth 1 after P22-688 MERGED; Memora run 62).'
     live_proof_route: 'Live Memora service; evidence PR.'
     blockers: []
-    next_action: 'AVAILABLE - pool (WATCH609 draft).'
+    next_action: 'CLAIMED - muse_2 queue-2 (WATCH610 top-up; head P22-692 gated on run 55 P22-684/M4 - blocked-head rule, work this next).'
   - id: TASK-P22-718
     title: 'VyralX: subtitle Short #10 (meaning-gated, subtitle-only lane)'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_15
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:44:43+05:30'
+    updated_at: '2026-12-04T20:31:45+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Meaning-gated source (real point/payoff a stranger gets in 3 seconds); already-edited clip with own audio, no burned-in subtitles; attractive subtitle render only; end-to-end watch of final render before publish; publish gate per owner format directive (sequel of Short #9, P22-716).'
     evidence:
     - 'WATCH609 draft (pool floor 10; series continuation; duplicate-checked: no Memora run 62 / VyralX Short #10 record on board #101).'
+    - 'WATCH610: queue top-up from pool (M15 depth restore).'
     live_proof_route: 'VyralX render + publish path; evidence PR; publish only after end-to-end watch.'
     blockers: []
-    next_action: 'AVAILABLE - pool (WATCH609 draft).'
+    next_action: 'CLAIMED - muse_15 queue-3 (WATCH610 top-up; VyralX Short #10).'
   - id: TASK-P22-719
     title: 'Stratex: decl_0044 fresh-fill watch run 24'
     status: AVAILABLE
@@ -37832,6 +37864,26 @@ tasks:
     next_action: 'AVAILABLE - pool (WATCH609 correction draft).'
   - id: TASK-P22-720
     title: 'VOI-027: calm-window acceptance run 66'
+    status: CLAIMED
+    owner: muse_2
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-04'
+    updated_at: '2026-12-04T20:45:03+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Run the probes in the next calm window and file per-probe latency + pass/fail (sequel of run 65, P22-710).'
+    evidence:
+    - 'WATCH609 correction draft (pool floor 10; series continuation; duplicate-checked: no Stratex run 24 / VOI run 66 record on board #101).'
+    - 'WATCH610: queue top-up from pool (M2 depth restore; P22-711 went to muse_15 per BE103 S3).'
+    live_proof_route: 'Live FRIDAY voice; evidence PR.'
+    blockers: []
+    next_action: 'CLAIMED - muse_2 queue-3 (WATCH610 top-up correction; VOI-027 run 66, calm-window probes).'
+  - id: TASK-P22-721
+    title: 'Sentinel: approval-path live proof run 19'
     status: AVAILABLE
     owner: null
     branch: null
@@ -37839,16 +37891,73 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:55:56+05:30'
+    updated_at: '2026-12-04T20:31:45+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
-    - 'Run the probes in the next calm window and file per-probe latency + pass/fail (sequel of run 65, P22-710).'
+    - 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once, with evidence (sequel of run 18, P22-648).'
     evidence:
-    - 'WATCH609 correction draft (pool floor 10; series continuation; duplicate-checked: no Stratex run 24 / VOI run 66 record on board #101).'
-    live_proof_route: 'Live FRIDAY voice; evidence PR.'
+    - 'WATCH610 draft (pool floor 10; series continuation).'
+    live_proof_route: 'Live Sentinel on Server 1 + Telegram; evidence PR.'
     blockers: []
-    next_action: 'AVAILABLE - pool (WATCH609 correction draft).'
+    next_action: 'AVAILABLE - pool (WATCH610 draft).'
+  - id: TASK-P22-722
+    title: 'Memora: three-section live proof run 63'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-04'
+    updated_at: '2026-12-04T20:31:45+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'One real write/read/promotion cycle across private / inter-agent / universal sections against the live service, with evidence (sequel of run 62, P22-717).'
+    evidence:
+    - 'WATCH610 draft (pool floor 10; series continuation).'
+    live_proof_route: 'Live Memora service; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool (WATCH610 draft).'
+  - id: TASK-P22-723
+    title: 'Integration: ninth real request FRIDAY to Inference to Memora/IntelX and back, timed'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-04'
+    updated_at: '2026-12-04T20:31:45+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'A real request flowing FRIDAY to Inference to Memora/IntelX and back, timed, with evidence at each hop (sequel of run 8, P22-711).'
+    evidence:
+    - 'WATCH610 draft (pool floor 10; series continuation).'
+    live_proof_route: 'Live FRIDAY + Inference + Memora/IntelX; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool (WATCH610 draft).'
+  - id: TASK-P22-724
+    title: 'IntelX: fast-lane live proof run 4'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-04'
+    updated_at: '2026-12-04T20:31:45+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'One real alert end-to-end (or the armed-state evidence and wait state); kill switch stays OFF; file the evidence (sequel of run 3, P22-632).'
+    evidence:
+    - 'WATCH610 draft (pool floor 10; series continuation).'
+    live_proof_route: 'Live IntelX alert path; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool (WATCH610 draft).'
 task_id_warnings:
   - id: TASK-REL-061
 
