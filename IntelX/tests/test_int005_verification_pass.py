@@ -265,6 +265,32 @@ async def test_synthesis_prompt_stays_under_groq_guard():
     assert estimate <= 7_000, f"synthesis prompt estimates {estimate} tokens, over the Groq guard"
 
 
+async def test_synthesis_prompt_requires_verbatim_statement_wording():
+    """TASK-P22-614 (P22-580 fix #4): the draft contract must instruct the
+    model to write each statement in the cited source's own wording and to
+    avoid capitalised / hyphenated coinages absent from that source — the
+    paraphrase drift that failed both P22-597 draws on low_content_coverage
+    (CNET 11/16, Reap 12/20) and P22-559's second draw on an invented entity
+    (unsupported_entity:AI-generated). The gates are unchanged (a drifting
+    draft still degrades, test_synthesis_degrades_on_unentailed_statement);
+    this pins the contract that is supposed to stop the drift at the source."""
+    gateway = _CapturingGateway(_draft(
+        _SYNTH_SENTENCE.strip(),
+        quote="The committee reviewed the published evidence and confirmed",
+        source_id="doc1"))
+    result = await synthesize_grounded(
+        "What did the committee conclude about the evaluated intake level?",
+        [_long_doc("doc1")],
+        gateway=gateway,
+    )
+    assert result["status"] == "SUCCESS"
+    system_msg = gateway.messages[0]["content"]
+    assert "reuse its words and phrases verbatim" in system_msg
+    assert "do not paraphrase" in system_msg
+    assert "capitalised words or hyphenated coinages" in system_msg
+    assert "absent from its cited source is rejected" in system_msg
+
+
 async def test_synthesis_success_marks_entailment_verified():
     result = await synthesize_grounded(
         "What does the WHO say about aspartame?",
