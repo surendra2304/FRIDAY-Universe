@@ -11,7 +11,9 @@ showed 54 such 403s (100% of the route's traffic in the retained window)
 with *nothing* in the log naming the caller, the action or the gate — the
 auth-success line was the only clue. These tests pin the structured
 ``task_execute_rejected`` WARNING (and the client/path attribution on the
-auth-layer warning) so a future 403 on this route is self-explaining.
+auth-layer warnings — invalid key and, since TASK-COR-009-R1's live proof
+found the 401 path silent, missing key) so a future rejection on this
+route is self-explaining.
 
 Wire behaviour is unchanged: same statuses, same detail strings.
 """
@@ -131,8 +133,29 @@ def test_invalid_key_rejection_names_client(client, caplog):
     assert r.status_code == 403, r.text
     assert r.json()["detail"] == "Invalid FRIDAY service token."
     warnings = [r.getMessage() for r in caplog.records if r.name == "cortex-auth" and r.levelno == logging.WARNING]
-    assert any("invalid API key rejected" in m for m in warnings), warnings
-    assert any("client=testclient" in m and "path=/v1/task/execute" in m for m in warnings), warnings
+    attributed = [m for m in warnings if "invalid API key rejected" in m]
+    assert len(attributed) == 1, warnings
+    assert "client=testclient" in attributed[0] and "path=/v1/task/execute" in attributed[0], warnings
+    # TASK-COR-009-R1 AC-04: the supplied key value must never reach the log.
+    assert all("wrong-key" not in r.getMessage() for r in caplog.records)
+
+
+def test_missing_key_rejection_names_client(client, caplog):
+    """Auth-layer 401: exactly one correlated auth record, like the 403 path.
+
+    TASK-COR-009-R1 live proof (2026-12-04, Oracle Server 1): the missing-key
+    401 left only a bare uvicorn access line in the production journal — no
+    cortex-auth record naming the rejection. AC-04 requires one correlated
+    auth record for the missing-key case too.
+    """
+    with caplog.at_level(logging.WARNING, logger="cortex-auth"):
+        r = client.post("/v1/task/execute", json=_body("memory_recall", dict(_EVIDENCE)))
+    assert r.status_code == 401, r.text
+    assert "Missing X-Friday-Api-Key header" in r.json()["detail"]
+    warnings = [r.getMessage() for r in caplog.records if r.name == "cortex-auth" and r.levelno == logging.WARNING]
+    attributed = [m for m in warnings if "missing API key rejected" in m]
+    assert len(attributed) == 1, warnings
+    assert "client=testclient" in attributed[0] and "path=/v1/task/execute" in attributed[0], warnings
 
 
 def test_in_scope_action_succeeds_without_rejection_log(client, caplog):
