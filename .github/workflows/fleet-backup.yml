@@ -106,7 +106,7 @@ jobs:
           host: ${{ secrets.SERVER1_HOST }}
           username: ubuntu
           key: ${{ secrets.ORACLE_SSH_KEY }}
-          command_timeout: 30m
+          command_timeout: 90m
           script: |
             set -e
             cd /opt/friday_universe
@@ -230,7 +230,7 @@ jobs:
           host: ${{ secrets.SERVER2_HOST }}
           username: ubuntu
           key: ${{ secrets.ORACLE_SSH_KEY }}
-          command_timeout: 30m
+          command_timeout: 90m
           script: |
             set -e
             cd /opt/friday_universe
