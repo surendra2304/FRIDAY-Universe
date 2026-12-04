@@ -1,0 +1,65 @@
+{
+  "task": "TASK-P22-562 round 2 (post-merge deploy, S1 Forge)",
+  "merge": "#3556 merged ed1a2327 (TP14 VERIFIED 6180130887; conflict-repair merge commit 5e8a56bf, CI 22/22 on new head)",
+  "deploy": {
+    "host": "S1 friday-universe-vnic",
+    "checkout": "ed1a2327 (Fleet CD FF; tracked clean)",
+    "health_py_blob": "3fffe4bc == main",
+    "py_compile": "OK",
+    "restart": "Forge.service PID 2301441 (CD) -> 2301636 (this run, granted BE75 S3 / WATCH576 S4)",
+    "startup_complete_ist": "2026-12-04 05:24:47",
+    "startup_note": "~35 min start: Oracle DB init retries under host load 7-21 (956MB RAM, swap-thrashing); previous start 04:29:27->04:48:02 (~19 min) same pattern. Host-capacity stall, not a code defect: imports crawl host-wide (health/main import tests timed out at 120s/240s under load)."
+  },
+  "status_t0_event_loop": {
+    "samples": 0,
+    "total_samples": 0,
+    "sampler_running": true,
+    "interval_s": 0.25,
+    "wedge_threshold_ms": 250.0
+  },
+  "status_t1_event_loop": {
+    "samples": 240,
+    "total_samples": 271,
+    "last_ms": 1238.466,
+    "mean_ms": 67.791,
+    "p95_ms": 55.54,
+    "max_ms": 3261.458,
+    "wedge_events": 5,
+    "sampler_running": true
+  },
+  "status_t2_event_loop": {
+    "samples": 240,
+    "total_samples": 304,
+    "last_ms": 0.988,
+    "mean_ms": 70.569,
+    "p95_ms": 56.722,
+    "max_ms": 3261.458,
+    "wedge_events": 6,
+    "sampler_running": true
+  },
+  "selfcheck": {
+    "healthy": false,
+    "exit_code": 1,
+    "health_latency": {
+      "samples": 20,
+      "p50_ms": 49.948,
+      "p95_ms": 300.093,
+      "max_ms": 300.093,
+      "pass": true
+    },
+    "event_loop": {
+      "present": true,
+      "sampler_running": true,
+      "p95_ms": 56.722,
+      "max_ms": 3261.458,
+      "wedge_events": 6,
+      "pass": false
+    },
+    "forge_status": "unhealthy"
+  },
+  "notes": [
+    "/health/detailed returns unauthorized without auth; /status carries event_loop (the shipped surface).",
+    "forge_status unhealthy = DB leg (round-1 finding, COUNT(*) FROM tasks failing silently); DB latency improved 4892ms->~16ms but connected:false persists.",
+    "Wedge events are real loop stalls on an overloaded host (load 7-21, mem 90%); pre-deploy they were invisible except as /health spikes. The slice makes them measurable; host capacity + DB-leg fixes are follow-up tasks, not this slice."
+  ]
+}
