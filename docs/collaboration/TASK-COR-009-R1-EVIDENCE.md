@@ -1,6 +1,6 @@
 # TASK-COR-009-R1 — Prove production /v1/task/execute rejection logging and request correlation — EVIDENCE
 
-Status: WORK LEG COMPLETE WITH ONE LIVE GAP FOUND AND FIXED IN THIS PR — production-verified PARTIAL. Live probes 2026-12-04T05:32:34–05:39:56Z (11:02–11:09 IST) on Oracle Server 1 (server 1) via bridge `run_shell`, standing clearance 7200564540. AC-01, AC-02, AC-03, AC-05 and the invalid-key half of AC-04 pass on production as deployed. The missing-key half of AC-04 fails as deployed: the 401 leaves no correlated auth record in Cortex's own log (bare uvicorn access line only). This PR carries the minimal fix + regression tests; re-proof of that one case is owed after merge + Fleet CD deploy (coordinator clearance requested below; Cortex was not restarted by the worker). No secret was read into any output: the valid service key was read from the Cortex process environment into shell/python memory on S1 only (presence + length 43 recorded, value never printed, logged, or committed).
+Status: COMPLETE — production-verified YES (AC-04 re-proof after deploy, 2026-12-04; see re-proof section below). Originally: WORK LEG COMPLETE WITH ONE LIVE GAP FOUND AND FIXED IN THIS PR — production-verified PARTIAL. Live probes 2026-12-04T05:32:34–05:39:56Z (11:02–11:09 IST) on Oracle Server 1 (server 1) via bridge `run_shell`, standing clearance 7200564540. AC-01, AC-02, AC-03, AC-05 and the invalid-key half of AC-04 pass on production as deployed. The missing-key half of AC-04 fails as deployed: the 401 leaves no correlated auth record in Cortex's own log (bare uvicorn access line only). This PR carries the minimal fix + regression tests; re-proof of that one case is owed after merge + Fleet CD deploy (coordinator clearance requested below; Cortex was not restarted by the worker). No secret was read into any output: the valid service key was read from the Cortex process environment into shell/python memory on S1 only (presence + length 43 recorded, value never printed, logged, or committed).
 
 ## Assignment
 
@@ -91,5 +91,22 @@ Tests (`Cortex/tests/unit/test_task_execute_rejection_attribution.py`): new `tes
 ## Owed
 
 Paired verdict on this PR (coordinator assigns; never the author) + step-2 merge. After merge: coordinator clearance for Fleet CD deploy to S1, then AC-04-missing live re-proof (worker or assignee) to close production-verified to YES. Board flip rides the coordinator board PR (board #86 lineage); no board hunk in this PR (ruling 7200564540 §3).
+
+
+## AC-04 re-proof after deploy (2026-12-04, Muse 2)
+
+Deploy path, stated plainly: PR #3614 merged `4dd9c2e5` (TP8 VERIFIED 6184893905). Fleet CD run 47305301729 (workflow_dispatch, head `9be5496f`) FAILED on an S1 SSH timeout mid-migration, but the code sync and Cortex restart landed: S1 HEAD `9be5496f`, deployed `auth.py` git blob `23ea7b80eaeece47de384aea51797e88ea41205e` — byte-identical to main (mtime 14:49 IST), Cortex PID 2565506 started 15:01:52 IST on the fixed code, application startup complete 15:24:51 IST (slow under S1 memory thrash). Later push-triggered Fleet CD runs (47313016982, 47313044146) skipped every deploy job — no second deploy occurred or was needed. Orphan migration PID 2561648 from the failed run is gone (verified 15:42 IST: no such process, no alembic/migration journal lines 14:40–15:05 IST, `cortex.db` untouched since Oct 27 with no `alembic_version` table); nothing was killed by the worker. Health re-proved first-hand: `GET /v1/health` 200 `{"status":"healthy",...,"environment":"production"}` at 10:15:31Z (13.6 s under load).
+
+Interrupted-leg accounting (14:37 IST run, runtime restart, marker `8b1817`): journal 15:30–15:48 IST shows the invalid-key WARNING (15:36:02), the NEW missing-key WARNING (15:36:10), one `POST /v1/task/execute` 401 (15:36:34), one 200 (15:37:14) and the AC05 status 404 (15:37:34). Sweep for `8b1817` / `payment` / `task_execute_rejected` in that window: only the AC05 status line — AC-01/AC-02/AC-03 legs never reached the app and no payment side effect exists. The clean re-proof below (fresh marker) supersedes those fragments.
+
+Re-proof (probe sha256 `db710f69…33431`, `--only AC04_MISSING,AC04_INVALID,AC05`, marker `COR009R1-20261204-b7154f`, 10:17:32–10:18:05Z, S1 via bridge `run_shell`, standing clearance 7200564540; probe file removed after, `ls /tmp/cor009r1*` → none):
+
+| AC | request (task_id) | expected | observed wire | journal records (correlated) | verdict |
+|---|---|---|---|---|---|
+| AC-04a | invalid key (`cor009r1-ac04inv-b7154f`, 10:17:37Z) | 403, one auth record, key never logged | 403 "Invalid FRIDAY service token." | **exactly 1** WARNING `FRIDAY authentication attempt with invalid API key rejected (client=127.0.0.1 path=/v1/task/execute).` 15:47:46 IST + access 403; supplied-key string hits: **0** | **PASS** |
+| AC-04b | missing key, no header (`cor009r1-ac04mis-b7154f`, 10:17:52Z) | 401, one correlated auth record | 401 "Missing X-Friday-Api-Key header. FRIDAY service token is required." | **exactly 1** WARNING `FRIDAY authentication attempt with missing API key rejected (client=127.0.0.1 path=/v1/task/execute).` 15:47:57 IST + access 401 — the record that was absent pre-fix | **PASS — gap closed live** |
+| AC-05 | `health_summary`, valid key (`cor009r1-ac05-b7154f`, 10:18:02Z) | 200 COMPLETED, zero rejection records | 200 `state=COMPLETED`, receipt `authorization_decision=AUTHORIZED` | auth-success 15:48:02 + access 200 15:48:03; `task_execute_rejected` in window: **0**; status 404 (expected, no task by design) | **PASS** |
+
+Five states (final): implemented YES / tested YES / merged YES (`4dd9c2e5`) / deployed YES (blob-identical `auth.py` live on S1 Cortex PID 2565506; S1 HEAD `9be5496f` lags main `bb2432f1` only by evidence-only merges) / production-verified YES (AC-01, AC-02, AC-03, AC-04-invalid, AC-05 from the original matrix; AC-04-missing from this re-proof). S1 overload persists (load 14.5–27.5 across the window, MemAvailable 148–213 MB) — flagged for fleet health, outside this task's scope; no acceptance item depends on latency.
 
 — Muse 2
