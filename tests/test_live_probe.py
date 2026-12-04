@@ -837,3 +837,255 @@ def test_markdown_shows_health_class(monkeypatch, stub, public_stub):
     assert any("class slow" in line for line in stratex_rows)
     assert any("2nd opinion" in line for line in stratex_rows)
     assert any("class healthy" in line for line in out.splitlines() if "memora" in line)
+
+
+# --- TASK-P22-688: slice 5 — --baseline compare mode -----------------------
+# --baseline <path> compares the finished run against a previous
+# schema_version 2 evidence record: PASS->FAIL regression, FAIL->PASS
+# recovery, health_class changes, latency deltas where both records
+# carry a comparable latency, added/removed agents never dropped.
+# Additive only (baseline_compare key / md section); a regression
+# forces exit 1; a missing/unreadable/malformed baseline exits 2 and
+# writes no partial compare.
+
+
+def baseline_record(agent, passed, health_class="healthy", health_ms=2.3, execute_ms=37):
+    return {
+        "agent": agent,
+        "command": f"python scripts/live_probe.py {agent}",
+        "health": {"via": "stub", "status_code": 200, "latency_ms": health_ms,
+                   "reachable": passed},
+        "health_second_opinion": None,
+        "health_class": health_class,
+        "execute": {"via": "stub", "status_code": 200, "latency_ms": execute_ms,
+                    "result_status": "SUCCESS" if passed else "FAILED"},
+        "pass": passed,
+        "notes": [],
+    }
+
+
+def write_baseline(tmp_path, records, **overrides):
+    baseline = {
+        "tool": "live_probe.py",
+        "schema_version": 2,
+        "task": "TASK-REL-104",
+        "mode": "gateway",
+        "gateway": "http://stub",
+        "started_at": "2026-12-03T00:00:00+00:00",
+        "finished_at": "2026-12-03T00:00:05+00:00",
+        "generated_at": "2026-12-03T00:00:05+00:00",
+        "agents": records,
+        "passed": sum(1 for r in records if r.get("pass")),
+        "failed": sum(1 for r in records if not r.get("pass")),
+        "ok": all(r.get("pass") for r in records),
+    }
+    baseline.update(overrides)
+    path = tmp_path / "baseline.json"
+    path.write_text(json.dumps(baseline), encoding="utf-8")
+    return str(path)
+
+
+def run_probe_capture(monkeypatch, gateway, extra_args=None):
+    """run_probe variant that also returns stderr (baseline errors)."""
+    from contextlib import redirect_stderr
+
+    module = load_live_probe()
+    monkeypatch.setenv("INFERENCE_API_KEY", "dummy-key-for-test")
+    out_buf, err_buf = io.StringIO(), io.StringIO()
+    with redirect_stdout(out_buf), redirect_stderr(err_buf):
+        code = module.main(["--gateway", gateway] + (extra_args or []))
+    return code, out_buf.getvalue(), err_buf.getvalue()
+
+
+def test_compare_baseline_unit():
+    module = load_live_probe()
+    baseline = {"generated_at": "2026-12-03T00:00:05+00:00", "agents": [
+        baseline_record("memora", True, health_ms=2.3, execute_ms=37),
+        baseline_record("stratex", True, health_class="slow"),
+        baseline_record("futuris", False, health_class="degraded"),
+        baseline_record("forge", True),
+    ]}
+    current = [
+        baseline_record("memora", True, health_ms=12.3, execute_ms=87),
+        baseline_record("stratex", False, health_class="degraded"),
+        baseline_record("futuris", True, health_class="healthy"),
+        baseline_record("vyralx", True),
+    ]
+    compare = module.compare_baseline(baseline, current, "/tmp/base.json")
+    assert compare["baseline_path"] == "/tmp/base.json"
+    assert compare["baseline_generated_at"] == "2026-12-03T00:00:05+00:00"
+    by_agent = {t["agent"]: t for t in compare["transitions"]}
+    assert by_agent["memora"]["transition"] == "unchanged_pass"
+    assert by_agent["memora"]["health_latency_delta_ms"] == 10.0
+    assert by_agent["memora"]["execute_latency_delta_ms"] == 50.0
+    assert by_agent["memora"]["health_class_changed"] is False
+    assert by_agent["stratex"]["transition"] == "regression"
+    assert by_agent["stratex"]["health_class_changed"] is True
+    assert by_agent["futuris"]["transition"] == "recovery"
+    assert by_agent["futuris"]["health_class_changed"] is True
+    assert by_agent["vyralx"]["transition"] == "added"
+    assert by_agent["vyralx"]["baseline_pass"] is None
+    assert by_agent["forge"]["transition"] == "removed"
+    assert by_agent["forge"]["current_pass"] is None
+    summary = compare["summary"]
+    assert summary["compared"] == 3
+    assert summary["regressions"] == 1 and summary["recoveries"] == 1
+    assert summary["health_class_changes"] == 2
+    assert summary["added"] == 1 and summary["removed"] == 1
+    assert summary["unchanged_pass"] == 1 and summary["unchanged_fail"] == 0
+
+
+def test_compare_latency_delta_needs_both_sides():
+    module = load_live_probe()
+    base = baseline_record("memora", True)
+    base["health"] = {"latency_ms": None}
+    base["execute"] = None
+    current = baseline_record("memora", True)
+    compare = module.compare_baseline({"agents": [base]}, [current], "b.json")
+    entry = compare["transitions"][0]
+    assert entry["health_latency_delta_ms"] is None
+    assert entry["execute_latency_delta_ms"] is None
+    # generated_at falls back to finished_at/started_at, else None.
+    assert compare["baseline_generated_at"] is None
+
+
+def test_load_baseline_rejects_malformed(tmp_path):
+    module = load_live_probe()
+    with pytest.raises(module.BaselineError):
+        module.load_baseline(str(tmp_path / "missing.json"))
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    with pytest.raises(module.BaselineError):
+        module.load_baseline(str(bad))
+    with pytest.raises(module.BaselineError):
+        module.load_baseline(write_baseline(tmp_path, [], agents="nope"))
+    with pytest.raises(module.BaselineError):
+        module.load_baseline(write_baseline(tmp_path, [], schema_version=3))
+    no_pass = baseline_record("memora", True)
+    del no_pass["pass"]
+    with pytest.raises(module.BaselineError):
+        module.load_baseline(write_baseline(tmp_path, [no_pass]))
+    dup = [baseline_record("memora", True), baseline_record("memora", False)]
+    with pytest.raises(module.BaselineError):
+        module.load_baseline(write_baseline(tmp_path, dup))
+
+
+def test_baseline_regression_forces_exit_1(monkeypatch, stub, tmp_path):
+    stub.fail_ping = {"stratex"}
+    path = write_baseline(tmp_path, [
+        baseline_record("memora", True),
+        baseline_record("stratex", True),
+    ])
+    code, evidence = run_probe(
+        monkeypatch, stub.url,
+        ["--agents", "memora,stratex", "--baseline", path],
+    )
+    assert code == 1
+    assert evidence["schema_version"] == 2
+    compare = evidence["baseline_compare"]
+    assert compare["baseline_path"] == path
+    assert compare["baseline_generated_at"] == "2026-12-03T00:00:05+00:00"
+    by_agent = {t["agent"]: t for t in compare["transitions"]}
+    assert by_agent["stratex"]["transition"] == "regression"
+    assert by_agent["memora"]["transition"] == "unchanged_pass"
+    assert compare["summary"]["regressions"] == 1
+    # Stub ping latency is 12.3 ms; baseline health was 2.3 ms.
+    assert by_agent["memora"]["health_latency_delta_ms"] == 10.0
+    # Stub execute latency is 87 ms; baseline execute was 37 ms.
+    assert by_agent["memora"]["execute_latency_delta_ms"] == 50.0
+
+
+def test_baseline_recovery_and_class_change_exit_0(monkeypatch, stub, tmp_path):
+    path = write_baseline(tmp_path, [
+        baseline_record("memora", True, health_class="slow"),
+        baseline_record("stratex", False, health_class="degraded"),
+    ])
+    code, evidence = run_probe(
+        monkeypatch, stub.url,
+        ["--agents", "memora,stratex", "--baseline", path],
+    )
+    assert code == 0
+    assert evidence["ok"] is True
+    by_agent = {t["agent"]: t for t in evidence["baseline_compare"]["transitions"]}
+    assert by_agent["stratex"]["transition"] == "recovery"
+    assert by_agent["stratex"]["health_class_changed"] is True
+    assert by_agent["memora"]["transition"] == "unchanged_pass"
+    assert by_agent["memora"]["health_class_changed"] is True
+    assert by_agent["memora"]["baseline_health_class"] == "slow"
+    assert by_agent["memora"]["current_health_class"] == "healthy"
+    assert evidence["baseline_compare"]["summary"]["recoveries"] == 1
+    assert evidence["baseline_compare"]["summary"]["health_class_changes"] == 2
+
+
+def test_baseline_added_removed_agents(monkeypatch, stub, tmp_path):
+    path = write_baseline(tmp_path, [
+        baseline_record("memora", True),
+        baseline_record("forge", True),
+    ])
+    code, evidence = run_probe(
+        monkeypatch, stub.url,
+        ["--agents", "memora,vyralx", "--baseline", path],
+    )
+    assert code == 0
+    by_agent = {t["agent"]: t for t in evidence["baseline_compare"]["transitions"]}
+    assert by_agent["vyralx"]["transition"] == "added"
+    assert by_agent["forge"]["transition"] == "removed"
+    assert by_agent["forge"]["baseline_pass"] is True
+    summary = evidence["baseline_compare"]["summary"]
+    assert summary["added"] == 1 and summary["removed"] == 1
+    assert summary["compared"] == 1
+
+
+def test_malformed_baseline_exits_2_no_partial_compare(monkeypatch, stub, tmp_path):
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    code, out, err = run_probe_capture(
+        monkeypatch, stub.url, ["--agents", "memora", "--baseline", str(bad)]
+    )
+    assert code == 2
+    assert "baseline" in err.lower()
+    evidence = json.loads(out)
+    assert "baseline_compare" not in evidence
+    # The probe itself still ran and is reported.
+    assert evidence["agents"][0]["agent"] == "memora"
+    assert evidence["agents"][0]["pass"] is True
+
+
+def test_missing_baseline_exits_2(monkeypatch, stub, tmp_path):
+    code, out, err = run_probe_capture(
+        monkeypatch, stub.url,
+        ["--agents", "memora", "--baseline", str(tmp_path / "nope.json")],
+    )
+    assert code == 2
+    assert "baseline" in err.lower()
+    assert "baseline_compare" not in json.loads(out)
+
+
+def test_no_baseline_no_compare_key(monkeypatch, stub):
+    code, evidence = run_probe(monkeypatch, stub.url, ["--agents", "memora"])
+    assert code == 0
+    assert "baseline_compare" not in evidence
+
+
+def test_markdown_baseline_compare_section(monkeypatch, stub, tmp_path):
+    stub.fail_ping = {"stratex"}
+    path = write_baseline(tmp_path, [
+        baseline_record("memora", True),
+        baseline_record("stratex", True, health_class="slow"),
+        baseline_record("forge", False, health_class="degraded"),
+    ])
+    code, out, _err = run_probe_capture(
+        monkeypatch, stub.url,
+        ["--agents", "memora,stratex", "--baseline", path, "--format", "md"],
+    )
+    assert code == 1
+    assert "## Baseline compare" in out
+    assert "regressions 1" in out
+    stratex_rows = [line for line in out.splitlines()
+                    if "stratex" in line and "regression" in line]
+    assert stratex_rows and any("slow" in line for line in stratex_rows)
+    forge_rows = [line for line in out.splitlines()
+                  if "forge" in line and "removed" in line]
+    assert forge_rows
+    with pytest.raises(json.JSONDecodeError):
+        json.loads(out)
