@@ -35305,14 +35305,14 @@ tasks:
     next_action: 'IN_REVIEW - cp1 PR #3629 MERGED 2c3e00a5; cp2 owed (TP14 mid-task).'
   - id: TASK-P22-604
     title: 'REL: CI test selection - pytest-testmon on the PR path (repo-only)'
-    status: AVAILABLE
+    status: CLOSED
     owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T17:53:59+05:30'
+    updated_at: '2026-12-04T19:14:59+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35320,9 +35320,16 @@ tasks:
     evidence:
     - 'WATCH589 draft (SPEED + RESEARCH ROUND 2 addendum task (c); no existing board record).'
     - 'WATCH606: re-slotted to pool per BE98 run 98 S6 (hub 7410978194, adopted by BE98 correction 7411016887); M16 queue-3 P22-672 stands.'
+    - 'WATCH608 CORRECTION: CLOSED as duplicate of MERGED TASK-P22-459 (PR #3493, same pytest-testmon acceptance) - TP4 claimed hub 7412734492, withdrew hub 7413000369 after first-hand duplicate check; do not re-claim. (REL-105 carries the same acceptance under WATCH265 ruling; implementation leg REL-123.)'
+    evidence_keys:
+      diff: 'No code change - duplicate strike per WATCH608; board status corrected.'
+      ci_link: 'No code change - board-PR validator run (CI checks on this PR).'
+      deploy_proof: 'No deployment - duplicate record struck; nothing deployed.'
+      live_probe_output: 'No live probe - duplicate of TASK-P22-459 (identical acceptance); TP4 withdrawal hub 7413000369.'
+      non_author_verdict: 'WATCH608 ruling: STRUCK as duplicate of TASK-P22-459.'
     live_proof_route: 'REPO-ONLY: CI config + a demonstration PR; no live leg (M16 bridge MCP is policy-denied; see WATCH589).'
     blockers: []
-    next_action: 'AVAILABLE - pool (WATCH606; BE98 run 98 re-slot: M16 silent ~2h30m, no PR/commit output today; may re-claim on return if still AVAILABLE).'
+    next_action: 'CLOSED - duplicate of MERGED TASK-P22-459 (WATCH608 correction; do not re-claim).'
   - id: TASK-P22-605
     title: 'Futuris: scoring run 2 - next unscored cohort + cycle verification'
     status: MERGED
@@ -36324,14 +36331,14 @@ tasks:
 
   - id: TASK-P22-646
     title: 'VOI-027: calm-window acceptance run 59'
-    status: CLAIMED
-    owner: muse_7
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T16:44:01+05:30'
+    updated_at: '2026-12-04T19:14:59+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -36339,9 +36346,10 @@ tasks:
     evidence:
     - 'WATCH601 draft (pool floor 10; series continuation).'
     - 'WATCH603: P22-646 assigned Muse 7 queue-2 (queue top-up; head P22-642).'
+    - 'WATCH608 CORRECTION: re-slotted to pool - Muse 7 silent, WATCH607 direct demand (hub 7412656616 S4) unanswered ~30 min; head advances to P22-650. Re-claim allowed when M7 reports.'
     live_proof_route: 'Live FRIDAY voice on FRIDAY-Server, calm window only; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_7 queue-2 (WATCH603); claim when reached.'
+    next_action: 'AVAILABLE - pool (WATCH608 re-slot; Muse 7 silent, WATCH607 demand unanswered).'
   - id: TASK-P22-647
     title: 'Memora: three-section live proof run 50'
     status: CLAIMED
@@ -37614,23 +37622,24 @@ tasks:
     next_action: 'AVAILABLE - pool (WATCH608 draft).'
   - id: TASK-P22-710
     title: 'VOI-027: calm-window acceptance run 65'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_7
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T19:08:29+05:30'
+    updated_at: '2026-12-04T19:14:59+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Run the probes in the next calm window and file per-probe latency + pass/fail (sequel of run 64, P22-703).'
     evidence:
     - 'WATCH608 draft (pool floor 10; series continuation).'
+    - 'WATCH608: assigned Muse 7 queue-3 (queue top-up; head P22-646 re-slotted to pool).'
     live_proof_route: 'Live FRIDAY voice; evidence PR.'
     blockers: []
-    next_action: 'AVAILABLE - pool (WATCH608 draft).'
+    next_action: 'CLAIMED - muse_7 queue-3 (WATCH608); claim when reached (VOI-027 calm-window acceptance run 65, sequel of run 64 P22-703).'
   - id: TASK-P22-711
     title: 'Integration: eighth real request FRIDAY to Inference to Memora/IntelX and back'
     status: AVAILABLE
@@ -37724,6 +37733,25 @@ tasks:
     evidence:
     - 'WATCH608 draft (pool floor 10; series continuation).'
     live_proof_route: 'Live Cortex logs; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool (WATCH608 draft).'
+  - id: TASK-P22-716
+    title: 'VyralX: subtitle Short #9 (meaning-gated, subtitle-only lane)'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-04'
+    updated_at: '2026-12-04T19:14:59+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Meaning-gated source (real point/payoff a stranger gets in 3 seconds); already-edited clip with own audio, no burned-in subtitles; attractive subtitle render only; end-to-end watch of final render before publish; publish gate per owner format directive (sequel of Short #8, P22-634).'
+    evidence:
+    - 'WATCH608 draft (pool floor 10; series continuation).'
+    live_proof_route: 'VyralX render + publish path; evidence PR; publish only after end-to-end watch.'
     blockers: []
     next_action: 'AVAILABLE - pool (WATCH608 draft).'
 task_id_warnings:
