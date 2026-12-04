@@ -1,0 +1,58 @@
+# TASK-P22-732 live probe — raw output (Stratex-Server, server 4, bridge run_shell, read-only)
+Probe window: 2026-12-05 ~02:57–03:03 IST (2026-12-04 21:27–21:33 UTC). Bridge UP.
+
+## Daemon / service
+- Stratex-Daemon.service: active (running) since Thu 2026-12-03 10:42:35 UTC; 1d 10h uptime.
+- Main PID 276918: /opt/friday_universe/venv/bin/python -u /opt/friday_universe/Stratex/autonomy/run_daemon.py
+- Memory 161.8M (max 512M, peak 228.9M); CPU 21h49m; Tasks 7.
+- Stratex.service: active (running).
+- state/daemon_heartbeat.json: status RUNNING, pid 276918, timestamp 2026-12-04T21:30:55Z,
+  scan_count 5419, scan_interval 15s, last_strategy_evaluation 21:29:40Z,
+  last_cycle scanned 2340 / signals 0 / executed 0 / errors 0 / symbols 30,
+  total_balance 10366.55109851, total_equity 10613.38870564, unrealized_pnl 246.83760713,
+  realized_pnl 33.55429069, open_positions 28, daily_loss_limit_hit false,
+  daily_start_equity 10430.35806177, binance_connected true, market_data_transport rest,
+  measurement_alerts: [fill_ledger_reconciliation_discrepancy, fill_ledger_reconciliation_reset].
+- heartbeat.json: last_process_heartbeat 1796419622.63554, last_market_data same (fresh at probe time).
+- forward_health.json: market_data OK, strategy OK, portfolio OK, reconciliation OK,
+  persistence LOCAL_EPHEMERAL_ONLY, cloud_persistence_status NOT_CONFIGURED,
+  portfolio/ledger/signal_log file status VALID, local_write WRITABLE,
+  experiment_started_at 1796245993.99, last_update 1796419622.64.
+
+## Fill ledger (state/fill_ledger.jsonl, 105 lines)
+- Latest fill 1: LTCUSDT SHORT, strategy_donchian_turtle_n20_b26_4h, engine daemon,
+  venue binance_futures, qty 6.559, entry 42.44018447934, exit 37.74,
+  entry_time 1796198448.439, exit_time 1796414770.8713043 (= 2026-12-04 20:06:10 UTC = 01:36:10 IST Dec 5),
+  gross 30.82850999, fees 0.09901466 (broker), net +30.72949533, exit SL_TP_BROKER,
+  lane FORWARD_TEST, record_type FILL, recorded_at 2026-12-04T20:06:10.87Z.
+- Latest fill 2: XLMUSDT SHORT, strategy_ha_trend_one_candle_4h, engine daemon,
+  venue binance_futures, qty 2715.0, entry 0.1166926335175, exit 0.10905,
+  entry_time 1796280698.397, exit_time 1796415874.7507107 (= 2026-12-04 20:24:34 UTC = 01:54:34 IST Dec 5),
+  gross 20.74975, fees 0.1184283 (broker), net +20.63132170, exit SL_TP_BROKER,
+  lane FORWARD_TEST, record_type FILL, recorded_at 2026-12-04T20:24:34.75Z.
+- decl_0044 mentions in fill_ledger.jsonl: 0. In bot.log: 0. In bot.log trials: 0.
+- testnet_trade_ledger.jsonl last line = same XLMUSDT fill (source MULTI_VENUE_RECONCILIATION).
+- forward_scorecard.json generated 2026-12-04T21:23:49Z; global_forward_start 2026-11-15T11:29:49+05:30;
+  account_equity_usd 5195.04 (latest snapshot @20:52:32Z) — different basis from heartbeat equity 10613.39.
+
+## P&L / positions
+- state/realized_pnl.json: realized 33.55429069, daily_realized 40.76383111, daily_start_date 2026-12-04,
+  daily_loss_limit_hit false, daily_start_equity 10430.35806177, updated_at 1796415874.75.
+- active_trades.json: [] (0 entries) — vs heartbeat open_positions 28. UNRECONCILED, flagged.
+- Daily paper report 2026-12-03: equity 9917.210942407097, cash same, realized -82.78905759290458,
+  unrealized 0.0, fees 24.687451160469344, daily_loss 7.327483136827431, max_drawdown 0.0337683914000753,
+  open_positions 0, n_signals_today 0, n_trades_today 0, data gaps/stale/unavailable 0.
+  (Paper lane, experiment 7317c093; NOT the forward daemon lane — do not conflate.)
+- paper_trade_ledger.jsonl: 3 lines, all CLOSED, last exit 1794693643 (old); no new fills there.
+- forward_reconciliation.jsonl tail: reconciled_at 1796342456.41, status OK.
+
+## Not located this run (owed, not claimed)
+- TP12's "counter 4031 / last trial 4031 decl_0053 judged 07:09:45 IST Dec 4" source:
+  their probe file p22528_probe_0240_dec5.txt is NOT in server 4 /tmp (ls grep p22528 empty);
+  journalctl -u Stratex-Daemon.service timed out at 90s and was killed (no retry).
+  Counter comparison therefore NOT verified this run.
+
+## Block note
+- Evidence PR NOT filed this run: local clone content failed an execution-risk check
+  (system notice on the fetch/status/ls call in this run). No git commands in the clone,
+  no repo files opened in an editor, no exceptions on TP1 authority. Route ruling owed from Muse.
