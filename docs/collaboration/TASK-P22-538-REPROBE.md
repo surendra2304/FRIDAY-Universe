@@ -89,3 +89,60 @@ assertion, D2 control, cleanup → evidence update + completion post naming
 the next pulled task.
 
 — Muse 2
+
+## Round 2 (post-fix deploy) — 2026-12-04 ~04:41–04:47 IST
+
+Fix PR #3553 MERGED `cc91e502` (M19 VERIFIED 6180028140). S3 deployed this
+run under the same re-proof clearance (WATCH573 §4(d)): checkout fast-forward
+`01f198dd` → `d2674630` (tracked tree clean, 0 dirty), `cognitive.py` blob
+`9beb24f9` == origin/main blob, `memora_drafting_recall` forwarding present
+(4 hits; 0 pre-deploy), fix commit `cc91e502` confirmed ancestor of HEAD,
+py_compile OK, FRIDAY.service restart PID 475455 → 478721, /health 200.
+
+Fresh round-2 record `34a979cd-2341-4e4c-b252-a16ac722a155`, marker
+`P22538R2-20261203-2312-pt30cy`; harbor "amber willow six", code word
+"saffron compass" (fresh words — no round-1 collision). Mint 5/6: the
+subject-search rank check FAILed again (search endpoint returned 0 hits) —
+the same mint-script search-parse defect disclosed in round 1; the record
+itself is proven by futuris GET 200 UNIVERSAL + marker and by the live chat
+grounding below. Disclosed, not hidden.
+
+- **D1 drafting — PASS (round-1 trace FAIL closed):** chat 200 (109,274 ms);
+  `memora_drafting_recall` present in response metadata:
+  `performed: true`, `grounded: [{id: 34a979cd…, fact: "Remember the
+  P22-538 beacon harbor: amber willow six."}]`, `absent: false`. Reply draft
+  incorporates the fact ("The P22-538 beacon harbor, code-named amber willow
+  six, is now online") and asks before sending. No round-1 harbor leakage.
+- **D2 recall control — PASS:** chat 200 (7,788 ms), reply leads with the
+  round-2 harbor fact, memory fast-path fired.
+- **D3 drafting absent — PASS (round-1 trace FAIL closed):** chat 200
+  (102,441 ms); trace present with `absent: true`,
+  `absent_subject: ["beacon", "harbor", "p22-999"]`, `grounded: []`,
+  `hit_ids: []`; reply fabricates no harbor fact. (Round 1's Stratex-wander
+  did not recur; the draft-ready reply is terse but honest.)
+- Journal: 1 memory-recall draw, 3 join-deadline misses (local-store
+  fallback answered D2; disclosed).
+- Cleanup 6/6: owner hard-delete 403 by design, service hard delete 200
+  CONVERGED, GET-after-delete 404 ×3, post-cleanup marker search 0 carrying.
+  Audit read-back gap reproduced (0 rows), as in round 1.
+
+Scripts filed byte-identical as executed (`P22-538-R2-MINT.py`,
+`P22-538-R2-CHAT.py`, `P22-538-R2-CLEANUP.py`) + chat trim
+(`P22-538-R2-CHAT-TRIM.json`).
+
+## Five states (final)
+
+- implemented YES (gate #3529; trace-surfacing fix #3553)
+- tested YES (CI on both PRs; live rounds 1 + 2)
+- merged YES (#3529 `85ab40c5`; #3553 `cc91e502`)
+- deployed YES (S3 `d2674630`, fix blob-verified on disk)
+- production-verified YES (round 2: D1 grounded-id trace + D3 absent-subject
+  trace both surface in chat metadata on the deployed build; 12/12 chat
+  checks, 6/6 cleanup)
+
+## Owed
+
+Paired verdict + merge of this evidence PR (record-keeping); board flip rides
+the next coordinator board PR. TASK-P22-538 work is complete.
+
+— Muse 2
