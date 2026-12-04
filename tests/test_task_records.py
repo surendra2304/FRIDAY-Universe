@@ -443,6 +443,68 @@ class TestBusIntegration:
         assert record.status == "completed"
         assert record.result["result"] == "stub result"
 
+    def test_router_task_id_threads_through_dispatch_receipt_and_record(self, result_server):
+        # TASK-CORE-003-R1 AC-02 (unit leg): the router's one production ID
+        # must be the dispatch ID, the receipt ID and the record ID -- the
+        # bus must not mint a separate disp_ ID, and must not crash trying
+        # to re-create the record the router already created at submission.
+        store = TaskRecordStore()
+        router = UniverseTaskRouter(task_records=store)
+        router.register_agent("RecordProbeAgent", ["core003r1_probe"])
+        task = router.submit_task(
+            "CORE-003-R1 threading probe",
+            required_capabilities=["core003r1_probe"],
+        )
+        decision = router.route_task(task.task_id)
+        assert decision.assigned_agent == "RecordProbeAgent"
+
+        bus = UniverseDispatchBus(task_records=store)
+        bus.register_agent("RecordProbeAgent", result_server,
+                           max_retries=0, timeout_sec=5.0)
+        receipt = bus.dispatch(
+            "RecordProbeAgent", "run", {"x": 4}, task_id=task.task_id,
+        )
+        assert receipt.status == "completed"
+        assert receipt.task_id == task.task_id
+        assert bus.get_receipt(task.task_id)["task_id"] == task.task_id
+
+        record = store.get(task.task_id)
+        assert record is not None
+        assert record.status == "completed"
+        assert record.result["task_id"] == task.task_id
+        assert _transitions(record) == [
+            ("", "submitted"),
+            ("submitted", "assigned"),
+            ("assigned", "dispatched"),
+            ("dispatched", "completed"),
+        ]
+        assert store.report()["total"] == 1
+
+    def test_async_dispatch_threads_task_id_and_blank_id_fails_loud(self, result_server):
+        store = TaskRecordStore()
+        bus = UniverseDispatchBus(task_records=store)
+        bus.register_agent("RecordProbeAgent", result_server,
+                           max_retries=0, timeout_sec=5.0)
+
+        receipt = asyncio.run(bus.dispatch_async(
+            "RecordProbeAgent", "run", {"x": 5}, task_id="task_core003r1_async",
+        ))
+        assert receipt.status == "completed"
+        assert receipt.task_id == "task_core003r1_async"
+        assert store.get("task_core003r1_async").status == "completed"
+
+        with pytest.raises(HTTPException) as excinfo:
+            bus.dispatch("RecordProbeAgent", "run", {}, task_id="  ")
+        assert excinfo.value.status_code == 422
+
+    def test_dispatch_without_task_id_still_mints_disp_id(self, result_server):
+        bus = UniverseDispatchBus(task_records=TaskRecordStore())
+        bus.register_agent("RecordProbeAgent", result_server,
+                           max_retries=0, timeout_sec=5.0)
+        receipt = bus.dispatch("RecordProbeAgent", "run", {"x": 6})
+        assert receipt.status == "completed"
+        assert receipt.task_id.startswith("disp_")
+
     def test_bus_batch_dispatch_records_every_task(self, result_server):
         store = TaskRecordStore()
         bus = UniverseDispatchBus(task_records=store)
