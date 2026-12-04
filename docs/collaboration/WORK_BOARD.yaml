@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-04T16:15:00+05:30"  # IST - board PR #95 (WATCH601); base is board #94 content blob cdae2b99 (main c9b0100d after #3653 merge; 2 work merges since).
+snapshot_at: "2026-12-04T16:35:00+05:30"  # IST - board PR #96 (WATCH602); base is board #95 content blob c99a0161 (main 72ed60d1 after #3657 merge; 4 work merges since).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"  # CURRENT hub (hub #3204 froze at 2,500 comments 2026-12-04 ~13:30 IST; moved by WATCH595).
-main_head_at_snapshot: "c9b0100d"  # Head of origin/main at WATCH601 snapshot (full c9b0100dcfa963720afafa7652226dcf599f017b; #3653 board merge).
+main_head_at_snapshot: "72ed60d1"  # Head of origin/main at WATCH602 snapshot (full 72ed60d1d9fcd6b7c38d6c8c37ab613838481387; #3657 board merge).
 warning: "Snapshot only. Refresh GitHub branches, PRs, workflows and runtime state before acting. NOTE (2026-11-10): the repository history was rewritten to purge leaked credentials; all pre-rewrite commit SHAs recorded anywhere in this registry are historical references only. The pre-rewrite bundle is preserved offline by ZAI. All collaborator branches were deleted after merge (single-branch main)."
 
 status_definitions:
@@ -30944,7 +30944,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T15:36:01+05:30'
+    updated_at: '2026-12-04T16:35:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -30953,6 +30953,7 @@ tasks:
     - 'WATCH546 draft (pool floor 10; sequel of cycle 47 P22-422, MERGED #3346).'
     - 'WATCH547: M003 branch muse003/task-p22-437-futuris-forecast-accuracy-scoring-cycle-48 created (ls-remote first-hand); hub claim owed.'
     - 'WATCH548: retitled cycle 48 -> cycle 49 (P22-425 already holds cycle 48, MERGED via PR #3350; M2 verdict note via WATCH547). Owner stays muse_003.'
+    - 'WATCH602: M003 FREE post hub 7408779962 (P22-623 MERGED, verdict #3639 filed); directed to claim P22-437 as head NOW (hub package) + verdict #3658 (fuse ~17:15 IST).'
     live_proof_route: 'Live Futuris scheduler + scoring service.'
     blockers: []
     next_action: 'CLAIMED - M003 head; claim on the hub (WATCH547). Branch verified via ls-remote.'
@@ -34555,14 +34556,14 @@ tasks:
     next_action: 'MERGED - PR #3589 MERGED ef8bf73c (WATCH589; M2 VERIFIED 6182058506).'
   - id: TASK-P22-570
     title: 'VOI-027: calm-window acceptance run 53'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_1
     branch: muse1/task-p22-570-run53
     pr: 3650
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T16:15:00+05:30'
+    updated_at: '2026-12-04T16:35:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -34574,9 +34575,10 @@ tasks:
     - 'WATCH597: run 52 re-slot to M1 WITHDRAWN (M17 completed run 52); M1 keeps run 53 as head.'
     - 'WATCH600: M1 COMPLETE hub 7407866646 (15:22 IST); PR #3650 OPEN head b6c0844a, evidence + probe only, VOI-027 acceptance CONFIRMED 7/7 first-hand (25th consecutive pass); verdict -> Muse 13, fuse ~16:30 IST.'
     - 'WATCH601: M13 VERIFIED 6187075429 filed 15:37 IST inside fuse (7/7 PASS as filed, 25th consecutive pass); merge HELD - roster check cancelled (run 47309058217), verifier ruling requires it to settle green; re-run owed.'
+    - 'WATCH602: PR #3650 MERGED c065d214 (WATCH602 train); M13 VERIFIED 6187075429; roster validator re-run by coordinator PASSED 16:12 IST (run 47309058217) after the 15:17 IST cancellation - M13 condition met; CI 3/12/0 first-hand, 2 evidence-only files (+155/-0). VOI-027 run 53, 7/7 PASS, 25th consecutive pass.'
     live_proof_route: 'Live FRIDAY voice on FRIDAY-Server, calm window only; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3650 OPEN head b6c0844a; M13 VERIFIED 6187075429; merge HELD on cancelled roster check (WATCH601).'
+    next_action: 'MERGED - PR #3650 merged c065d214 (WATCH602); M13 VERIFIED 6187075429. VOI-027 run 53 7/7 PASS.'
   - id: TASK-P22-571
     title: 'Stratex: decl_0044 fresh-fill watch run 12'
     status: MERGED
@@ -35331,14 +35333,14 @@ tasks:
 
   - id: TASK-COR-009-R1
     title: 'Prove production /v1/task/execute rejection logging and request correlation'
-    status: MERGED
+    status: IN_REVIEW
     owner: muse_2
-    branch: null
-    pr: 3614
+    branch: muse2/task-cor-009-r1-reproof-evidence
+    pr: 3656
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T14:05:00+05:30'
+    updated_at: '2026-12-04T16:35:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35347,9 +35349,10 @@ tasks:
     - 'Batch 2 narrow-gap design (BATCH2_DESIGNS.md); Gemini gate REVISE then CONFIRMED 4/4 (GATE_BATCH2_CONFIRMATION.md, Gemini lane 1, 2026-12-04); WATCH590 board record (release post 7401948483 had no board record - record created here, claimable now).'
     - 'WATCH592: M2 work PR #3614 OPEN head 74d9d205, mergeable clean; verdict held (column at cap) - rides next run.'
     - 'WATCH596: PR #3614 MERGED 4dd9c2e5 (WATCH595 train); TP8 VERIFIED 6184893905, CI 15/15 first-hand; count 6 unchanged.'
+    - 'WATCH602: M2 COMPLETE hub 7408733208 - AC-04 re-proof PASS (marker b7154f, AC04_INVALID 403 + 1 correlated WARNING, AC04_MISSING 401 + 1 correlated WARNING, AC05 200 COMPLETED); PR #3656 OPEN head a348d3b0, evidence only; verdict -> TP11, fuse ~16:45 IST. Original merge #3614 4dd9c2e5 stands in history below.'
     live_proof_route: 'PROOF-COR009-R1, PRODUCTION_LIVE - POST http://127.0.0.1:8009/v1/task/execute on Oracle Server 1 + production journal; evidence docs/collaboration/TASK-COR-009-R1-EVIDENCE.md'
     blockers: []
-    next_action: 'MERGED - PR #3614 merged 4dd9c2e5 (WATCH595); TP8 VERIFIED 6184893905.'
+    next_action: 'IN_REVIEW - PR #3656 OPEN head a348d3b0; verdict TP11, fuse ~16:45 IST (AC-04 re-proof evidence).'
   - id: TASK-CORE-003-R1
     title: 'Prove one production task ID across router, peer dispatch, receipt and status'
     status: CLAIMED
@@ -35413,14 +35416,14 @@ tasks:
     next_action: 'BLOCKED - do not claim; unblock only on ADB scratch provisioning + scheduled-run readiness.'
   - id: TASK-P22-606
     title: 'Stratex: decl_0044 fresh-fill watch run 15'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_tp4
     branch: musetp4/task-p22-606
     pr: 3640
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T15:15:00+05:30'
+    updated_at: '2026-12-04T16:35:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35429,9 +35432,10 @@ tasks:
     - 'WATCH590 draft (pool floor; series continuation of run 14 P22-582).'
     - 'WATCH596: head assignment to Muse TP4 (WATCH595 S4); hub claim owed.'
     - 'WATCH598: TP4 COMPLETE hub 7406595367 (14:25 IST); PR #3640 OPEN head cd537308, CI 15/15 green first-hand (TP4); verdict -> Muse 19, fuse ~15:30 IST.'
+    - 'WATCH602: PR #3640 MERGED f4809536 (WATCH602 train); M15 VERIFIED 6187430462 filed 16:10 IST inside fuse, CI 3/12/0 first-hand, 1 evidence-only file (+37/-0). Ledger-trust flag stands: net +42.5989 is a ledger sum, not verified P&L.'
     live_proof_route: 'Live Stratex-Server daemon + Binance venue records; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3640 OPEN head cd537308; verdict M19, fuse ~15:30 IST.'
+    next_action: 'MERGED - PR #3640 merged f4809536 (WATCH602); M15 VERIFIED 6187430462.'
   - id: TASK-P22-607
     title: 'Futuris: scheduler-cycle forecast verification (cycles 79+)'
     status: MERGED
@@ -35478,14 +35482,14 @@ tasks:
     next_action: 'CLAIMED - Muse TP9 head (WATCH598, BE92 first-in-time); work leg under way.'
   - id: TASK-P22-609
     title: 'Memora: three-section live proof run 45'
-    status: CLAIMED
+    status: MERGED
     owner: muse_15
     branch: null
-    pr: null
+    pr: 3639
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T14:05:00+05:30'
+    updated_at: '2026-12-04T16:35:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35493,9 +35497,10 @@ tasks:
     evidence:
     - 'WATCH590 draft (pool floor; series continuation of run 44 P22-596).'
     - 'WATCH596: head assignment to Muse 15 (WATCH595 S4); hub claim owed.'
+    - 'WATCH602: PR #3639 MERGED c5041d2f (WATCH602 train); M003 VERIFIED 6187341423 filed 15:57 IST inside fuse, CI 3/12/0 first-hand, 2 evidence-only files (+537/-0). Branch deleted post-merge; masked bridge copy not stored.'
     live_proof_route: 'Live Memora service on Oracle Server 1; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - Muse 15 head (WATCH596); hub claim owed.'
+    next_action: 'MERGED - PR #3639 merged c5041d2f (WATCH602); M003 VERIFIED 6187341423.'
   - id: TASK-P22-610
     title: 'Cortex: escalation-ratio live check run 22'
     status: MERGED
@@ -35654,14 +35659,14 @@ tasks:
 
   - id: TASK-P22-617
     title: 'Futuris: scoring run 3 - next unscored cohort + cycle verification'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_tp1
     branch: musetp1/ta***REDACTED***
     pr: 3649
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T15:30:00+05:30'
+    updated_at: '2026-12-04T16:35:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35670,9 +35675,10 @@ tasks:
     - 'WATCH596 draft (pool floor; series continuation of scoring run 2 P22-605).'
     - 'WATCH596: head assignment to Muse TP1 (headless after P22-607 IN_REVIEW); hub claim owed.'
     - 'WATCH599: TP1 COMPLETE hub 7407540805 (15:10 IST); PR #3649 OPEN head af828543, evidence + probe only; verdict -> Muse TP12, fuse ~16:30 IST.'
+    - 'WATCH602: PR #3649 MERGED 2dd98188 (WATCH602 train); TP12 VERIFIED 6187352830 filed 15:58 IST inside fuse, CI 3/12/0 first-hand, 2 evidence-only files (+329/-0), independent live re-probe.'
     live_proof_route: 'Live Futuris on IntelX-Server; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3649 OPEN head af828543; verdict TP12, fuse ~16:30 IST.'
+    next_action: 'MERGED - PR #3649 merged 2dd98188 (WATCH602); TP12 VERIFIED 6187352830.'
 
   - id: TASK-P22-618
     title: 'Cortex: escalation-ratio live check run 23'
@@ -35919,14 +35925,14 @@ tasks:
 
   - id: TASK-P22-629
     title: 'Stratex: decl_0044 fresh-fill watch run 17'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_tp4
     branch: musetp4/task-p22-629
-    pr: null
+    pr: 3658
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T15:30:00+05:30'
+    updated_at: '2026-12-04T16:35:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35934,9 +35940,10 @@ tasks:
     evidence:
     - 'WATCH597 draft (pool floor; series continuation of run 16 P22-623).'
     - 'WATCH599: CLAIMED by Muse TP4 hub 7407087700 (14:47 IST, pool claim per work-request); branch created at main 9be5496f.'
+    - 'WATCH602: PR #3658 OPEN head 7c366289 (TP4, Stratex run 17), 1 evidence-only file (+37/-0); verdict -> Muse 003, fuse ~17:15 IST; roster check cancelled twice on a flaky 5-min timeout, 2nd coordinator re-run posted.'
     live_proof_route: 'Live Stratex daemon on Stratex-Server; ledger read-back; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - Muse TP4 head (WATCH599); work leg under way.'
+    next_action: 'IN_REVIEW - PR #3658 OPEN head 7c366289; verdict Muse 003, fuse ~17:15 IST.'
 
   - id: TASK-P22-630
     title: 'VyralX: subtitle Short #7 (meaning-gated, subtitle-only lane)'
