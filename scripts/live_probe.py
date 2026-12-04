@@ -70,6 +70,29 @@ Public mode records carry ``health_class`` too (healthy/degraded/
 unreachable — the direct health IS the primary path there). The markdown
 table shows the class and second opinion inside the Health cell.
 
+TASK-P22-688 (Forge live-probe CLI slice 5 — --baseline compare mode):
+``--baseline <path>`` loads a previous live_probe evidence record
+(schema_version 2 JSON) after the probe run completes and compares the
+current run against it per agent: PASS→FAIL is a ``regression``,
+FAIL→PASS a ``recovery``, ``health_class`` changes are flagged, and
+health/execute latency deltas are reported where both records carry a
+comparable numeric latency. Agents present in only one record are
+reported as ``added`` (current only) or ``removed`` (baseline only),
+never silently dropped. The compare is additive only: JSON evidence
+gains a ``"baseline_compare"`` object (baseline path, baseline
+generated_at — the baseline's ``generated_at`` if present, else its
+``finished_at``/``started_at`` — per-agent transition list, summary
+counts) and ``--format md`` gains a baseline-compare section/table;
+every existing flag, JSON key and meaning is unchanged and
+``schema_version`` stays 2. Exit codes keep their 0/1/2 semantics with
+one documented addition: a PASS→FAIL regression vs the baseline forces
+exit 1 even if the current run's own legs would otherwise exit 0. A
+missing, unreadable or malformed baseline file exits 2 with a clear
+error and writes no partial compare (the probe evidence itself is
+still rendered/written, without a ``baseline_compare`` key). Compare
+mode itself makes no network calls and is stdlib-only, like the rest
+of the file.
+
 CODE-READ CAVEAT (checkpoint 2, verified first-hand on main): leg B reasons
 IN-GATEWAY in keyed mode. ``execute_task`` (``Inference/app/api/universal_task_routes.py``)
 never forwards to the peer: it detects specialist requirements from
@@ -106,9 +129,15 @@ Usage:
     python scripts/live_probe.py --list-agents
     python scripts/live_probe.py --format md --output /tmp/probe.md
     python scripts/live_probe.py --public --format md
+    python scripts/live_probe.py --public --output /tmp/probe-baseline.json
+    python scripts/live_probe.py --public --baseline /tmp/probe-baseline.json
+    python scripts/live_probe.py --public --baseline /tmp/probe-baseline.json --format md
 
 Exit code: 0 when every probed agent passes both legs, 1 when any agent
 fails a leg, 2 when the gateway itself is unreachable or misconfigured.
+With --baseline (TASK-P22-688): a PASS→FAIL regression vs the baseline
+also forces exit 1, and a missing/unreadable/malformed baseline file
+exits 2 with no partial compare written.
 No daemon, no timer, no new service; output is one JSON evidence record
 (or, with --format md, its markdown rendering).
 """
@@ -493,6 +522,214 @@ def _md_cell(value: object) -> str:
     return text.replace("|", "\\|").replace("\r", " ").replace("\n", " ").strip()
 
 
+class BaselineError(Exception):
+    """TASK-P22-688: the --baseline file is missing/unreadable/malformed."""
+
+
+def load_baseline(path: str) -> dict:
+    """TASK-P22-688: load and validate a previous evidence record.
+
+    The baseline must be a live_probe JSON evidence record
+    (schema_version 2): a JSON object whose ``agents`` is a list of
+    per-agent records, each carrying an ``agent`` name and a boolean
+    ``pass``. Anything else raises BaselineError with a clear message;
+    the caller exits 2 and writes no partial compare.
+    """
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError as exc:
+        raise BaselineError(f"cannot read baseline file {path}: {exc}") from exc
+    try:
+        baseline = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise BaselineError(f"baseline file {path} is not valid JSON: {exc}") from exc
+    if not isinstance(baseline, dict):
+        raise BaselineError(
+            f"baseline file {path} is malformed: top level must be a JSON object"
+        )
+    schema_version = baseline.get("schema_version")
+    if schema_version is not None and schema_version != 2:
+        raise BaselineError(
+            f"baseline file {path} is malformed: schema_version "
+            f"{schema_version!r}, expected 2"
+        )
+    agents = baseline.get("agents")
+    if not isinstance(agents, list):
+        raise BaselineError(
+            f"baseline file {path} is malformed: 'agents' must be a list"
+        )
+    seen: set[str] = set()
+    for entry in agents:
+        if not isinstance(entry, dict):
+            raise BaselineError(
+                f"baseline file {path} is malformed: every agent record "
+                "must be a JSON object"
+            )
+        name = entry.get("agent")
+        if not isinstance(name, str) or not name:
+            raise BaselineError(
+                f"baseline file {path} is malformed: an agent record is "
+                "missing its 'agent' name"
+            )
+        if not isinstance(entry.get("pass"), bool):
+            raise BaselineError(
+                f"baseline file {path} is malformed: agent {name!r} is "
+                "missing a boolean 'pass'"
+            )
+        if name in seen:
+            raise BaselineError(
+                f"baseline file {path} is malformed: duplicate agent {name!r}"
+            )
+        seen.add(name)
+    return baseline
+
+
+def _latency_delta_ms(baseline_record: dict, current_record: dict, leg: str):
+    """TASK-P22-688: current-minus-baseline latency for one leg, or None.
+
+    A delta is reported only where BOTH records carry a comparable
+    numeric ``latency_ms`` for the same leg (``health`` / ``execute``);
+    anything else (missing leg, null, non-numeric) yields None — never
+    a fabricated number.
+    """
+    baseline_leg = baseline_record.get(leg)
+    current_leg = current_record.get(leg)
+    if not isinstance(baseline_leg, dict) or not isinstance(current_leg, dict):
+        return None
+    baseline_ms = baseline_leg.get("latency_ms")
+    current_ms = current_leg.get("latency_ms")
+    for value in (baseline_ms, current_ms):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+    return round(current_ms - baseline_ms, 2)
+
+
+def compare_baseline(baseline: dict, records: list[dict], baseline_path: str) -> dict:
+    """TASK-P22-688: per-agent transitions of the current run vs baseline.
+
+    Pure function (no I/O, no network): PASS→FAIL is ``regression``,
+    FAIL→PASS is ``recovery``, same-verdict pairs are
+    ``unchanged_pass`` / ``unchanged_fail``; agents in only one record
+    are ``added`` (current only) or ``removed`` (baseline only), never
+    silently dropped. ``health_class`` changes and latency deltas ride
+    on each compared entry. Ordering: current-run order first
+    (compared + added), then removed agents in baseline order.
+    """
+    baseline_by_agent = {r["agent"]: r for r in baseline.get("agents") or []}
+    current_by_agent = {r["agent"]: r for r in records}
+    transitions: list[dict] = []
+    summary = {
+        "compared": 0,
+        "regressions": 0,
+        "recoveries": 0,
+        "unchanged_pass": 0,
+        "unchanged_fail": 0,
+        "health_class_changes": 0,
+        "added": 0,
+        "removed": 0,
+    }
+    for record in records:
+        name = record["agent"]
+        base = baseline_by_agent.get(name)
+        if base is None:
+            transitions.append(
+                {
+                    "agent": name,
+                    "baseline_pass": None,
+                    "current_pass": bool(record.get("pass")),
+                    "transition": "added",
+                    "baseline_health_class": None,
+                    "current_health_class": record.get("health_class"),
+                    "health_class_changed": False,
+                    "health_latency_delta_ms": None,
+                    "execute_latency_delta_ms": None,
+                }
+            )
+            summary["added"] += 1
+            continue
+        baseline_pass = bool(base.get("pass"))
+        current_pass = bool(record.get("pass"))
+        if baseline_pass and not current_pass:
+            transition = "regression"
+            summary["regressions"] += 1
+        elif not baseline_pass and current_pass:
+            transition = "recovery"
+            summary["recoveries"] += 1
+        elif current_pass:
+            transition = "unchanged_pass"
+            summary["unchanged_pass"] += 1
+        else:
+            transition = "unchanged_fail"
+            summary["unchanged_fail"] += 1
+        baseline_class = base.get("health_class")
+        current_class = record.get("health_class")
+        class_changed = baseline_class != current_class
+        if class_changed:
+            summary["health_class_changes"] += 1
+        summary["compared"] += 1
+        transitions.append(
+            {
+                "agent": name,
+                "baseline_pass": baseline_pass,
+                "current_pass": current_pass,
+                "transition": transition,
+                "baseline_health_class": baseline_class,
+                "current_health_class": current_class,
+                "health_class_changed": class_changed,
+                "health_latency_delta_ms": _latency_delta_ms(base, record, "health"),
+                "execute_latency_delta_ms": _latency_delta_ms(base, record, "execute"),
+            }
+        )
+    for base in baseline.get("agents") or []:
+        name = base["agent"]
+        if name in current_by_agent:
+            continue
+        transitions.append(
+            {
+                "agent": name,
+                "baseline_pass": bool(base.get("pass")),
+                "current_pass": None,
+                "transition": "removed",
+                "baseline_health_class": base.get("health_class"),
+                "current_health_class": None,
+                "health_class_changed": False,
+                "health_latency_delta_ms": None,
+                "execute_latency_delta_ms": None,
+            }
+        )
+        summary["removed"] += 1
+    return {
+        "baseline_path": baseline_path,
+        "baseline_generated_at": (
+            baseline.get("generated_at")
+            or baseline.get("finished_at")
+            or baseline.get("started_at")
+        ),
+        "transitions": transitions,
+        "summary": summary,
+    }
+
+
+def _apply_baseline_compare(evidence: dict, baseline_path: str | None) -> str | None:
+    """TASK-P22-688: attach ``baseline_compare`` to evidence, in place.
+
+    Returns None on success (or when no baseline was requested). On a
+    missing/unreadable/malformed baseline, returns the error message
+    and attaches NOTHING — no partial compare is ever written.
+    """
+    if baseline_path is None:
+        return None
+    try:
+        baseline = load_baseline(baseline_path)
+    except BaselineError as exc:
+        return str(exc)
+    evidence["baseline_compare"] = compare_baseline(
+        baseline, evidence.get("agents") or [], baseline_path
+    )
+    return None
+
+
 def render_markdown(evidence: dict) -> str:
     """TASK-P22-456: markdown evidence summary of one probe run.
 
@@ -561,6 +798,54 @@ def render_markdown(evidence: dict) -> str:
             )
     else:
         lines.append("| — | no per-agent probes run | — | FAIL |")
+    # TASK-P22-688: baseline-compare section (additive; absent entirely
+    # when --baseline was not given or the baseline failed to load).
+    compare = evidence.get("baseline_compare")
+    if compare:
+        summary = compare.get("summary") or {}
+        lines += [
+            "",
+            "## Baseline compare",
+            "",
+            f"- Baseline: {compare.get('baseline_path', '')}",
+            f"- Baseline generated at: {compare.get('baseline_generated_at')}",
+            f"- Summary: compared {summary.get('compared', 0)}, "
+            f"regressions {summary.get('regressions', 0)}, "
+            f"recoveries {summary.get('recoveries', 0)}, "
+            f"health-class changes {summary.get('health_class_changes', 0)}, "
+            f"added {summary.get('added', 0)}, removed {summary.get('removed', 0)}, "
+            f"unchanged PASS {summary.get('unchanged_pass', 0)}, "
+            f"unchanged FAIL {summary.get('unchanged_fail', 0)}",
+            "",
+            "| Agent | Baseline | Current | Transition | Health class | Health latency Δ ms | Execute latency Δ ms |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for entry in compare.get("transitions") or []:
+            baseline_verdict = (
+                "—"
+                if entry.get("baseline_pass") is None
+                else ("PASS" if entry["baseline_pass"] else "FAIL")
+            )
+            current_verdict = (
+                "—"
+                if entry.get("current_pass") is None
+                else ("PASS" if entry["current_pass"] else "FAIL")
+            )
+            class_cell = (
+                f"{entry.get('baseline_health_class') or '—'} → "
+                f"{entry.get('current_health_class') or '—'}"
+            )
+            if entry.get("health_class_changed"):
+                class_cell += " (changed)"
+            health_delta = entry.get("health_latency_delta_ms")
+            execute_delta = entry.get("execute_latency_delta_ms")
+            lines.append(
+                f"| {_md_cell(entry.get('agent', ''))} | {baseline_verdict} "
+                f"| {current_verdict} | {_md_cell(entry.get('transition', ''))} "
+                f"| {_md_cell(class_cell)} "
+                f"| {'—' if health_delta is None else health_delta} "
+                f"| {'—' if execute_delta is None else execute_delta} |"
+            )
     footer = evidence.get("caveat") or evidence.get("error") or ""
     if footer:
         lines += ["", f"> {footer}"]
@@ -716,6 +1001,19 @@ def main(argv: list[str] | None = None) -> int:
         help="Write the rendered evidence (JSON, or markdown with "
         "--format md) to this file as well as stdout.",
     )
+    parser.add_argument(
+        "--baseline",
+        default=None,
+        metavar="PATH",
+        help="TASK-P22-688: compare this run against a previous "
+        "live_probe evidence JSON (schema_version 2) at PATH. Adds a "
+        "baseline_compare object (per-agent PASS→FAIL regressions, "
+        "FAIL→PASS recoveries, health_class changes, latency deltas, "
+        "added/removed agents) and, with --format md, a compare "
+        "section. A PASS→FAIL regression forces exit 1 even if this "
+        "run's own legs would otherwise exit 0; a missing, unreadable "
+        "or malformed baseline exits 2 and writes no partial compare.",
+    )
     args = parser.parse_args(argv)
 
     if args.list_agents:
@@ -811,11 +1109,17 @@ def main(argv: list[str] | None = None) -> int:
             "ok": False,
             "error": f"gateway {gate_via} unreachable or unhealthy — no per-agent probes run",
         }
+        # TASK-P22-688: the compare still runs (every baseline agent is
+        # "removed" — none were probed); a bad baseline adds its error
+        # to stderr. Either way this path exits 2.
+        baseline_error = _apply_baseline_compare(evidence, args.baseline)
         text = _render(evidence, args.format)
         print(text)
         if args.output:
             with open(args.output, "w", encoding="utf-8") as fh:
                 fh.write(text + "\n")
+        if baseline_error:
+            print(f"error: {baseline_error}", file=sys.stderr)
         return 2
 
     if args.public:
@@ -872,11 +1176,23 @@ def main(argv: list[str] | None = None) -> int:
             )
         ),
     }
+    # TASK-P22-688: baseline compare runs after the probe completes.
+    # A bad baseline exits 2 with no partial compare (the evidence
+    # above is still rendered/written, without baseline_compare); a
+    # PASS→FAIL regression forces exit 1 even if this run's own legs
+    # would otherwise exit 0.
+    baseline_error = _apply_baseline_compare(evidence, args.baseline)
     text = _render(evidence, args.format)
     print(text)
     if args.output:
         with open(args.output, "w", encoding="utf-8") as fh:
             fh.write(text + "\n")
+    if baseline_error:
+        print(f"error: {baseline_error}", file=sys.stderr)
+        return 2
+    compare = evidence.get("baseline_compare") or {}
+    if (compare.get("summary") or {}).get("regressions", 0) > 0:
+        return 1
     return 0 if evidence["ok"] else 1
 
 
