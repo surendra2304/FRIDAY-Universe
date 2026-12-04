@@ -1,0 +1,22 @@
+{
+  "claim": "New model nvidia/CodonFM-Encodon-5B-CDWT-v1 published on Hugging Face by nvidia, 662 downloads",
+  "date": "2026-11-25",
+  "discovered_at": "2026-12-04",
+  "evaluation": "pending \u2014 IG-INF-03 gate (benchmarks/evaluate_candidate.py); not admitted, not routed",
+  "filed_by": "discovery-feed",
+  "id": "huggingface-nvidia-codonfm-encodon-5b-cdwt-v1",
+  "kind": "model",
+  "name": "nvidia/CodonFM-Encodon-5B-CDWT-v1",
+  "provenance": "Filed automatically by the Inference discovery feed (TASK-INF-041) from huggingface on 2026-12-04. Source listing only \u2014 no serve-check, no bench, no free-tier verification has been run on this record.",
+  "route": {
+    "api_key_env": "",
+    "base_url": "",
+    "model_id": "nvidia/CodonFM-Encodon-5B-CDWT-v1",
+    "provider": "huggingface"
+  },
+  "schema": "inference.discovery-record/v1",
+  "source": "huggingface",
+  "source_url": "https://huggingface.co/nvidia/CodonFM-Encodon-5B-CDWT-v1",
+  "status": "filed",
+  "verification": "pending \u2014 source listing only; not evaluated"
+}
