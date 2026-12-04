@@ -1,5 +1,5 @@
 schema_version: 1
-snapshot_at: "2026-12-05T04:20:00+05:30"  # board #114 (WATCH624); base #113 blob eb84ed05; main a4ad421b.
+snapshot_at: "2026-12-05T04:40:00+05:30"  # board #114 amend (WATCH624); base #114 blob 47bc17de; main a4ad421b; + BE118 re-slots 644/660.
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"  # CURRENT hub.
@@ -36285,8 +36285,8 @@ tasks:
     next_action: 'IN_REVIEW #3743 (WATCH623; work leg complete, hub 7424878348; verdict M12 ~04:35).'
   - id: TASK-P22-644
     title: 'Cortex: escalation-ratio live check run 26'
-    status: CLAIMED
-    owner: muse_9
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
@@ -36304,7 +36304,7 @@ tasks:
     - 'WATCH613: assigned Muse 9 queue-3 (queue top-up; head P22-708, queue-2 P22-729).'
     live_proof_route: 'Live Cortex logs; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_9 HEAD (WATCH622; P22-715 MERGED #3731).'
+    next_action: 'AVAILABLE - BE118 re-slot: M9 silent ~84 min, Cortex run 26 live leg owed, no gate stated, no PR activity; claim when free.'
   - id: TASK-P22-645
     title: 'IntelX: fast-lane live proof run 4'
     status: IN_REVIEW
@@ -36630,8 +36630,8 @@ tasks:
     next_action: 'CLAIMED - muse_tp1 queue-3 (WATCH621; Futuris top-up).'
   - id: TASK-P22-660
     title: 'Integration: fourth real request FRIDAY to Inference to Memora/IntelX and back, timed'
-    status: CLAIMED
-    owner: muse_3
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
@@ -36647,7 +36647,7 @@ tasks:
     - 'WATCH604: P22-660 assigned Muse 3 queue-2 (queue top-up; head P22-666).'
     live_proof_route: 'Live FRIDAY + Inference + Memora/IntelX; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_3 queue-2 (WATCH604); claim when reached (sequel of run 3, P22-631).'
+    next_action: 'AVAILABLE - BE118 re-slot: M3 silent, WATCH623 demand unanswered (M16 answered the same demand); 683/695 stay queued to M3; claim when free.'
   - id: TASK-P22-661
     title: 'Forge: next self-upgrade slice with live proof (sequel of FRG-035)'
     status: CLAIMED
