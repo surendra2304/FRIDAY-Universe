@@ -323,10 +323,14 @@ class UniverseDispatchBus:
         """TASK-CORE-003: create + dispatch the task record, when a store is wired."""
         if self._task_records is None:
             return
-        self._task_records.create(
-            task_id, description=f"Dispatch {action} to {agent}",
-            owner_agent=agent,
-        )
+        # TASK-CORE-003-R1: when the caller threads a router task_id, the
+        # router already created the record at submission; creating again
+        # would raise ValueError. Create only when absent, then dispatch.
+        if self._task_records.get(task_id) is None:
+            self._task_records.create(
+                task_id, description=f"Dispatch {action} to {agent}",
+                owner_agent=agent,
+            )
         self._task_records.record_dispatch(task_id)
 
     @staticmethod
@@ -405,8 +409,24 @@ class UniverseDispatchBus:
             error=last_error,
         )
 
+    @staticmethod
+    def _resolve_task_id(task_id: str | None) -> str:
+        """TASK-CORE-003-R1: honor a caller-threaded (router) task_id.
+
+        One production task ID must survive router -> dispatch -> peer ->
+        receipt/status, so when the caller supplies the router's ID the bus
+        must not mint its own ``disp_`` ID. Without one, behavior is exactly
+        as before. A blank ID fails loud instead of silently re-minting.
+        """
+        if task_id is None:
+            return f"disp_{uuid.uuid4().hex[:12]}"
+        if not str(task_id).strip():
+            raise HTTPException(status_code=422, detail="task_id must be non-empty when provided")
+        return str(task_id)
+
     async def dispatch_async(self, agent: str, action: str, payload: dict[str, Any],
-                              priority: int = 100, timeout_sec: float = 0.0) -> TaskReceipt:
+                              priority: int = 100, timeout_sec: float = 0.0,
+                              task_id: str | None = None) -> TaskReceipt:
         """Dispatch a task to an agent via real HTTP with retry logic."""
         config = self._configs.get(agent)
         if not config:
@@ -414,7 +434,7 @@ class UniverseDispatchBus:
         if config.circuit_open:
             raise HTTPException(status_code=503, detail=f"Circuit open for {agent}")
 
-        task_id = f"disp_{uuid.uuid4().hex[:12]}"
+        task_id = self._resolve_task_id(task_id)
         envelope = TaskEnvelope(
             task_id=task_id, agent=agent, action=action, payload=payload,
             priority=priority,
@@ -436,7 +456,8 @@ class UniverseDispatchBus:
         return receipt
 
     def dispatch(self, agent: str, action: str, payload: dict[str, Any],
-                 priority: int = 100, timeout_sec: float = 0.0) -> TaskReceipt:
+                 priority: int = 100, timeout_sec: float = 0.0,
+                 task_id: str | None = None) -> TaskReceipt:
         """Dispatch a task to an agent (synchronous wrapper)."""
         config = self._configs.get(agent)
         if not config:
@@ -444,7 +465,7 @@ class UniverseDispatchBus:
         if config.circuit_open:
             raise HTTPException(status_code=503, detail=f"Circuit open for {agent}")
 
-        task_id = f"disp_{uuid.uuid4().hex[:12]}"
+        task_id = self._resolve_task_id(task_id)
         envelope = TaskEnvelope(
             task_id=task_id, agent=agent, action=action, payload=payload,
             priority=priority,
@@ -502,6 +523,7 @@ class UniverseDispatchBus:
             receipt = self.dispatch(
                 task["agent"], task["action"], task.get("payload", {}),
                 task.get("priority", 100), task.get("timeout_sec", 0),
+                task_id=task.get("task_id"),
             )
             receipts.append(receipt)
         return receipts
@@ -661,9 +683,16 @@ engine = UniverseDispatchBus(task_records=get_shared_task_records())
 
 @router.post("/dispatch/send")
 async def dispatch_task(agent: str, action: str, payload: dict[str, Any],
-                         priority: int = 100, timeout_sec: float = 0.0):
-    """Dispatch a task to a specialist agent via real HTTP."""
-    receipt = await engine.dispatch_async(agent, action, payload, priority, timeout_sec)
+                         priority: int = 100, timeout_sec: float = 0.0,
+                         task_id: str | None = None):
+    """Dispatch a task to a specialist agent via real HTTP.
+
+    TASK-CORE-003-R1: pass the router task_id through so the dispatch,
+    peer envelope, receipt and status all carry the one production ID.
+    """
+    receipt = await engine.dispatch_async(
+        agent, action, payload, priority, timeout_sec, task_id=task_id,
+    )
     return {
         "task_id": receipt.task_id,
         "agent": receipt.agent,
@@ -682,6 +711,7 @@ async def dispatch_batch(tasks: list[dict[str, Any]]):
         receipt = await engine.dispatch_async(
             task["agent"], task["action"], task.get("payload", {}),
             task.get("priority", 100), task.get("timeout_sec", 0),
+            task_id=task.get("task_id"),
         )
         receipts.append(receipt)
     return {
