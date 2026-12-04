@@ -56,6 +56,8 @@ class DiagnosticResponse(BaseModel):
     intelx: dict[str, Any] = Field(default_factory=dict)
     system_metrics: dict[str, Any]
     security_scanner: dict[str, Any] = Field(default_factory=dict)
+    # TASK-P22-562: event-loop lag sampler snapshot (wedge visibility).
+    event_loop: dict[str, Any] = Field(default_factory=dict)
     alerts: AlertStatus
 
 
@@ -224,6 +226,14 @@ async def health_detailed():
     sys_m = production_monitor.get_system_metrics()
     alerts = production_monitor.check_alerts()
 
+    # TASK-P22-562: loop-lag visibility. The sampler starts lazily on the
+    # first detailed read (idempotent); a wedged loop now shows up as
+    # wedge_events/p95 drift here instead of only as /health timeouts.
+    from app.monitoring.loop_lag import loop_lag_sampler
+
+    loop_lag_sampler.ensure_started()
+    event_loop = loop_lag_sampler.snapshot()
+
     overall_status = "healthy"
     if alerts.has_active_alerts:
         overall_status = "degraded"
@@ -252,6 +262,7 @@ async def health_detailed():
             "research_informed_builds_total": production_monitor.research_informed_builds_total,
         },
         system_metrics=sys_m,
+        event_loop=event_loop,
         security_scanner={
             "active": True,
             "cve_database_entries": len(CVE_VULNERABILITY_DB),

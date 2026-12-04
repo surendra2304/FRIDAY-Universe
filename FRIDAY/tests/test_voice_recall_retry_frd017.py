@@ -143,4 +143,8 @@ def test_no_fact_is_templated_when_every_draw_misses(monkeypatch):
     assert SUBJECT_QUERY in fake.queries  # the extended chain did run
     assert "spoken_summary" not in meta
     assert "fact" not in meta
-    assert "holding onto" in result["reply"]
+    # TASK-P22-548: MEM-CANON-04 (PR #3519) reworded the honest-absence
+    # reply — "holding onto" now appears only on the hit path
+    # ("Of course I remember, Boss. Here's what I'm holding onto: …").
+    # The no-hit reply leads with the subject absence instead.
+    assert "don't have anything stored matching" in result["reply"]

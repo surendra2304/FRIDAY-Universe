@@ -1,0 +1,130 @@
+{
+  "p538_marker": "P22538R2-20261203-2312-pt30cy",
+  "p538_id": "34a979cd-2341-4e4c-b252-a16ac722a155",
+  "harbor": "amber willow six",
+  "code": "saffron compass",
+  "t0": "2026-12-03T23:12:49.897133+00:00",
+  "legs": [
+    {
+      "name": "D1_drafting",
+      "request": "Draft a one-line status update for the team naming the P22-538 beacon harbor.",
+      "ts": "2026-12-03T23:12:49.897534+00:00",
+      "status": 200,
+      "elapsed_ms": 109274.2,
+      "reply": "The email draft is ready, Boss:\n\n> **To:** team\n> **Subject:** Status Update\n>\n> The P22-538 beacon harbor, code-named amber willow six, is now online.\n\nSince sending an email communicates externally to the team, I'll need your confirmation to dispatch it. Shall I go ahead and send the status update?",
+      "metadata": {
+        "memora_drafting_recall": {
+          "performed": true,
+          "query": "p22-538 beacon harbor",
+          "subject_words": [
+            "p22-538",
+            "beacon",
+            "harbor"
+          ],
+          "hit_ids": [
+            "34a979cd-2341-4e4c-b252-a16ac722a155"
+          ],
+          "grounded": [
+            {
+              "id": "34a979cd-2341-4e4c-b252-a16ac722a155",
+              "fact": "Remember the P22-538 beacon harbor: amber willow six."
+            }
+          ],
+          "absent": false,
+          "absent_subject": [],
+          "error": null
+        }
+      }
+    },
+    {
+      "name": "D2_attempt1",
+      "request": "What do you remember about the P22-538 beacon harbor?",
+      "ts": "2026-12-03T23:14:39.172080+00:00",
+      "status": 200,
+      "elapsed_ms": 7787.7,
+      "reply": "Remember the P22-538 beacon harbor: amber willow six.\n\nOf course I remember, Boss. Here's what I'm holding onto:\n\n\u2022 P22-538 round-2 verification beacon note [P22538R2-20261203-2312-pt30cy]. Remember the P22-538 beacon harbor: amber willow six.\u2026",
+      "metadata": {
+        "memory_recall": true
+      }
+    },
+    {
+      "name": "D3_drafting_absent",
+      "request": "Draft a one-line status update for the team naming the P22-999 beacon harbor.",
+      "ts": "2026-12-03T23:14:46.960097+00:00",
+      "status": 200,
+      "elapsed_ms": 102440.6,
+      "reply": "The email draft is ready, Boss. To send it, I'll need your confirmation. Shall I send the status update to the team?",
+      "metadata": {
+        "memora_drafting_recall": {
+          "performed": true,
+          "query": "p22-999 beacon harbor",
+          "subject_words": [
+            "p22-999",
+            "beacon",
+            "harbor"
+          ],
+          "hit_ids": [],
+          "grounded": [],
+          "absent": true,
+          "absent_subject": [
+            "beacon",
+            "harbor",
+            "p22-999"
+          ],
+          "error": null
+        }
+      }
+    }
+  ],
+  "checks": [
+    {
+      "label": "D1 chat 200 (got 200)",
+      "pass": true
+    },
+    {
+      "label": "D1 memora_drafting_recall trace present in chat metadata (round-1 FAIL, fix #3553)",
+      "pass": true
+    },
+    {
+      "label": "D1 grounded ids contain fresh round-2 record (got ['34a979cd-2341-4e4c-b252-a16ac722a155'])",
+      "pass": true
+    },
+    {
+      "label": "D1 draft/reply incorporates round-2 harbor fact",
+      "pass": true
+    },
+    {
+      "label": "D1 no round-1 harbor leakage (fresh-record grounding)",
+      "pass": true
+    },
+    {
+      "label": "D2 chat 200 (got 200)",
+      "pass": true
+    },
+    {
+      "label": "D2 recall surface adopts round-2 harbor fact (control)",
+      "pass": true
+    },
+    {
+      "label": "D3 chat 200 (got 200)",
+      "pass": true
+    },
+    {
+      "label": "D3 memora_drafting_recall trace present in chat metadata (round-1 FAIL, fix #3553)",
+      "pass": true
+    },
+    {
+      "label": "D3 absent_subject recorded in surfaced trace",
+      "pass": true
+    },
+    {
+      "label": "D3 grounded empty (no neighbour dressed as answer)",
+      "pass": true
+    },
+    {
+      "label": "D3 no fabricated harbor fact",
+      "pass": true
+    }
+  ],
+  "journal_lines_kept": 4
+}

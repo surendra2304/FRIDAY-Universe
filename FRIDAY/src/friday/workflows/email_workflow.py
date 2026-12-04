@@ -51,11 +51,27 @@ class EmailDraftingWorkflow:
         recipient = parsed["recipient"]
         topic = parsed["topic"]
 
+        # TASK-P22-538 (MEM-CANON-04 finding 3): recall Memora BEFORE
+        # drafting routes to email. The subject is the parsed topic
+        # (the recipient is addressing, not subject matter); grounded
+        # facts ride the prompt with their memory IDs, absence is
+        # stated honestly, and a recall error never drops the draft
+        # (fail-open with the outcome recorded in the returned dict).
+        from friday.memory.drafting_recall import (
+            drafting_memora_recall,
+            drafting_recall_block,
+            ensure_fact_incorporated,
+        )
+
+        recall = drafting_memora_recall(user_prompt, subject_text=topic)
+        recall_block = drafting_recall_block(recall)
+
         prompt = (
             "You are FRIDAY's Executive Email Drafting Engine.\n"
             f"Draft a professional, clear, and courteous email to '{recipient or 'the recipient'}' "
             f"regarding: '{topic}'.\n\n"
-            "Format your output strictly as follows:\n"
+            + (f"{recall_block}\n\n" if recall_block else "")
+            + "Format your output strictly as follows:\n"
             "Subject: <Subject Line>\n\n"
             "<Body Content>"
         )
@@ -88,6 +104,11 @@ class EmailDraftingWorkflow:
         except Exception as e:
             logger.warning(f"LLM drafting failed, using clean structured fallback: {e}")
 
+        # TASK-P22-538: deterministic incorporation — a draft that
+        # omits the grounded recalled fact gets it appended with its
+        # memory-ID trace; absent/error outcomes append nothing.
+        body = ensure_fact_incorporated(body, recall)
+
         preview_text = (
             f"Here is the draft email to {recipient}:\n\n"
             f"Subject: {subject}\n\n"
@@ -100,4 +121,13 @@ class EmailDraftingWorkflow:
             "subject": subject,
             "body": body,
             "preview_text": preview_text,
+            "memora_recall": {
+                "performed": bool(recall.get("performed")),
+                "query": recall.get("query") or "",
+                "memory_ids": [
+                    item.get("id") for item in (recall.get("grounded") or [])
+                ],
+                "absent_subject": list(recall.get("absent_subject") or []),
+                "error": recall.get("error"),
+            },
         }

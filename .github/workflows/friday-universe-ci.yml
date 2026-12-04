@@ -399,6 +399,7 @@ jobs:
             tests/test_gemini_turn_ordering_frd069.py \
             tests/test_intent_classifier_tier.py \
             tests/test_dispatch_bus_memora_auth.py \
+            tests/test_p22_538_drafting_recall.py \
             --deselect tests/test_reliability.py::test_retry_on_network_failure \
             --deselect tests/test_reliability.py::test_retry_on_rate_limit \
             --deselect tests/test_reliability.py::test_no_retry_on_auth_error
@@ -1019,6 +1020,8 @@ jobs:
             tests/unit/test_task_forge_002_recovery_escalation.py \
             tests/unit/test_task_forge_002_routing.py \
             tests/unit/test_task_forge_002_truthful_completion.py \
+            tests/unit/test_loop_lag.py \
+            tests/unit/test_mysql_readonly_probe.py \
             --deselect tests/unit/test_memora_integration.py::test_memora_client_local_fallback \
             --deselect tests/unit/test_memora_integration.py::test_recall_survives_a_degenerate_query \
             --deselect tests/unit/test_memora_integration.py::test_recall_still_finds_the_real_memory \
@@ -1928,6 +1931,7 @@ jobs:
             tests/test_voice_recall_gate_frd019.py \
             tests/test_voice_recall_remote_deadline_frd020.py \
             tests/test_memcan04_recall_adoption.py \
+            tests/test_p22_538_drafting_recall.py \
             tests/test_voice_greeting_recall.py \
             tests/test_voice_greeting_single_owner.py \
             tests/test_voice_greeting_trigger.py \
