@@ -6,7 +6,7 @@ Board #114 amend on live main `744ac5b8` (md5 `92df5bdb`, snapshot 04:40 IST): A
 
 Acceptance (board): renders 821/825 re-sourced to clean excerpts (or new candidates from most-popular discovery), re-rendered, and passing machine QA gates (caption-track count, BGM, watermark, loudness). Pipeline fix (single-track framed_cues, watermark marker in render_framed, BGM gaps via framing windows) lands for future renders. Renders stay held unlisted until QA passes.
 
-## Checkpoint 1 — 2026-12-05 ~05:15 IST — claim + recon: pipeline fix verified (main + deployed), re-source path narrowed
+## Checkpoint 1 — 2026-12-05 ~04:55 IST — claim + recon: pipeline fix verified (main + deployed), re-source path narrowed
 
 ### Pipeline fix — VERIFIED on main AND deployed (acceptance leg satisfied)
 
