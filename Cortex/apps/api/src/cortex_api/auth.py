@@ -246,6 +246,13 @@ async def verify_friday_token(
     """
     configured_key = FRIDAY_API_KEY or os.getenv("FRIDAY_API_KEY", "") or os.getenv("FRIDAY_UNIVERSE_API_KEY", "")
 
+    # TASK-COR-009-R1: name the caller endpoint-side on every auth-layer
+    # rejection (missing key included), so each one leaves exactly one
+    # correlated auth record in Cortex's own log — not only a bare access
+    # line. The supplied key value is never logged.
+    client_host = request.client.host if request is not None and request.client else "unknown"
+    request_path = request.url.path if request is not None else "unknown"
+
     is_prod = APP_ENV == "production" or os.getenv("RENDER", "").lower() in {"1", "true", "yes"}
 
     if is_prod:
@@ -255,6 +262,11 @@ async def verify_friday_token(
                 detail="FRIDAY service key is not configured securely for production.",
             )
         if not x_friday_api_key:
+            logger.warning(
+                "FRIDAY authentication attempt with missing API key rejected (client=%s path=%s).",
+                client_host,
+                request_path,
+            )
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Missing X-Friday-Api-Key header. FRIDAY service token is required.",
@@ -271,6 +283,11 @@ async def verify_friday_token(
             "system": "FRIDAY",
         }
     elif not x_friday_api_key:
+        logger.warning(
+            "FRIDAY authentication attempt with missing API key rejected (client=%s path=%s).",
+            client_host,
+            request_path,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing X-Friday-Api-Key header. FRIDAY service token is required.",
@@ -282,8 +299,6 @@ async def verify_friday_token(
     if not any(hmac.compare_digest(provided, vk.encode("utf-8")) for vk in valid_keys):
         # TASK-COR-009: name the caller endpoint-side so an auth-layer 403 is
         # attributable from the log alone (client + path), not just "rejected".
-        client_host = request.client.host if request is not None and request.client else "unknown"
-        request_path = request.url.path if request is not None else "unknown"
         logger.warning(
             "FRIDAY authentication attempt with invalid API key rejected (client=%s path=%s).",
             client_host,
