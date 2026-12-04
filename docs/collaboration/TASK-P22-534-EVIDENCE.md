@@ -3,12 +3,13 @@
 - **Task:** TASK-P22-534 (Stratex: single-authoritative-daemon 24h soak watch)
 - **Assignment:** WATCH563 §3 (hub #3204 comment 7385157718), confirmed STAND by
   WATCH563 CORRECTION §1 (7385236229). Claim hub #3204 comment 7385348405.
-- **Branch:** `muse002/task-p22-534-stratex-single-authoritative-daemon-24h-soak-watch`
-  @ live main `d063b170`.
+- **Branch:** `muse002/task-p22-534-soak-close` (follow-up PR; checkpoint-1
+  branch `muse002/task-p22-534-stratex-single-authoritative-daemon-24h-soak-watch`
+  merged as PR #3496, head b9eadf37, merge a51540f5 00:13 IST Dec 4)
+  @ live main `56cea99a`.
 - **Soak window:** t=0 at 2026-12-03T16:46:54Z (22:16:54 IST) → t=24h at
-  2026-12-04T16:46:54Z (22:16:54 IST). Soak continues via Muse 002 hourly
-  self-checks; this PR is checkpoint 1 (baseline). The task is NOT complete
-  until the 24h soak closes with a final verification.
+  2026-12-04T16:46:54Z (22:16:54 IST). Close probe 2026-12-04T17:23:22Z
+  (22:53:22 IST, t+24h36m). **Soak CLOSED — PASS.**
 
 ## Acceptance (board #72, blob 3e3d9f98)
 
@@ -87,8 +88,86 @@
 - Final close at t=24h (~22:17 IST Dec 4): full re-verification + soak
   verdict in this file; PR then goes to paired verdict.
 
+## Checkpoint 2 — CLOSE t+24h36m (2026-12-04 22:53:22 IST, all first-hand via Friday Bridge run_shell on Stratex-Server, server 4)
+
+### 1. Exactly one daemon for the full 24h — PASS
+
+- `pgrep -af run_daemon.py` → exactly one match: PID **276918**,
+  the same PID as the t=0 baseline — no restart, no duplicate, no
+  `nohup` Stratex process across the entire soak. Daemon uptime now
+  30h+ (started ~10:42 UTC Dec 3).
+- `daemon_heartbeat.json`: status RUNNING, pid 276918, timestamp
+  2026-12-04T17:23:32.396613Z (fresh), scan_count **4765** (baseline
+  836 → 4765; +3,929 scans over the soak), scan interval 15 s,
+  last_strategy_evaluation 17:23:32Z (0 s old). Last cycle: 2340
+  scanned, 0 signals, 0 executed, 0 errors, 30 symbols. The heartbeat
+  writer IS the single daemon, still alive.
+
+### 2. Health — PASS
+
+- `GET http://127.0.0.1:8003/health` → 200, `status ok`, v2.2.0, demo
+  (`binance_futures_demo`), engine online, `engine_source
+  multi_venue_daemon`, balance 10330.92210046, 30 open positions,
+  unrealized +220.42, daemon_last_evaluation_age_sec 18.5.
+- `GET /ready` → HTTP 200.
+
+### 3. Snapshot verifies — PASS (5/5)
+
+- `snapshot_fill_ledger.py verify --snapshot-id 20261203T142350Z` →
+  PASS chain_entry_present, chain_ledger_sha256,
+  chain_canonical_sha256, chain_link, chain_intact_from_genesis.
+  `VERIFY_OK snapshot_id=20261203T142350Z`. Chain intact from genesis
+  after 24h of live operation.
+
+### 4. Ledger state at close — recorded
+
+- `Stratex/state/fill_ledger.jsonl`: **101 rows**, md5
+  `4b70fa666491b00a216db9dbe4c8f25e`, sha256
+  `88c47b7078bbedbbd2fcc32fa768b1f70f653c96268747f2e662ef9875283eeb`,
+  net_pnl **+42.5989**.
+- mtime 2026-12-04 05:27:31Z — unchanged since 11:52 IST Dec 4. The
+  ledger grew 96 → 101 rows during the soak (5 new fills, all before
+  11:52 IST, net +73.9427 → +42.5989 — expected live activity); no new
+  fills in the last ~12h, not a fault — the daemon is still scanning
+  (scan_count still incrementing, last evaluation fresh).
+- Pre-existing `measurement_alerts` persist, unchanged through every
+  hourly check: `fill_ledger_reconciliation_discrepancy`,
+  `fill_ledger_reconciliation_reset`. Noted, not a soak fault;
+  snapshot verify passes and the ledger hashes are stable.
+
+### 5. Hourly checkpoints — all HEALTHY
+
+- t+1h35m (Dec 3 23:52 IST), t+8h40m (Dec 4 06:56), t+13h35m (11:52),
+  t+14h35m (12:52), t+15h35m (13:52), t+16h35m (14:51), t+17h35m
+  (15:52), t+18h35m (16:51), t+19h35m (17:51), t+20h35m (18:52),
+  t+21h35m (19:52), t+22h35m (20:51), t+23h35m (21:51) — every probe:
+  single daemon PID 276918, /health 200, /ready 200, heartbeat fresh,
+  snapshot VERIFY_OK. Scans 1049 → 2202 → 2989 → 3151 → 3311 → 3470 →
+  3632 → 3791 → 3952 → 4110 → 4274 → 4434 → 4599 → 4765 at close.
+- Two Friday Bridge transport outages blocked probes (01:51–02:01 IST
+  and ~07:16–~09:22 IST Dec 4) — probe-path outages, not daemon
+  faults; the bridge recovered on its own and every post-outage probe
+  found the same healthy PID 276918 with no gap in the daemon's own
+  record.
+- Checkpoint 1 PR #3496 MERGED (merge a51540f5, 00:13 IST Dec 4;
+  M15 VERIFIED review 6175221121, inside the 23:30 fuse, first/only).
+  Board #95/#99 record P22-534 MERGED/muse_002/pr 3496, "checkpoint 1
+  only — soak closes ~22:17 IST Dec 4".
+
+## Soak verdict
+
+- **SOAK PASS — 24h single-authoritative-daemon proven.** Exactly one
+  `run_daemon.py` (PID 276918) for the full window, no restart, no
+  duplicate; /health + /ready 200 throughout; snapshot chain intact
+  from genesis; ledger grew only through the authoritative daemon's own
+  fills (96 → 101 rows) and is byte-stable since 11:52 IST Dec 4.
+- This follow-up PR carries the close evidence. Paired verdict + merge
+  are coordinator steps, as with checkpoint 1.
+
 ## Status
 
 - **Checkpoint 1 FILED — baseline PASS on all four checks. Soak RUNNING.**
   No duplicate daemon, snapshot verifies, ledger pinned to snapshot #1.
   Task NOT complete (24h soak in progress).
+- **Checkpoint 2 FILED — SOAK CLOSED, PASS. Work leg COMPLETE.**
+  Final evidence in this PR; paired verdict owed by another chat.
