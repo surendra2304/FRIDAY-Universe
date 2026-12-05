@@ -56,20 +56,31 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
 
 
 async def check_database_health() -> bool:
-    """Verify database connectivity by executing a lightweight query."""
-    try:
-        session_factory = get_sessionmaker()
-        async with session_factory() as session:
-            bind = session.get_bind()
-            dialect = getattr(bind, "dialect", None)
-            statement = (
-                "SELECT 1 FROM DUAL" if dialect is not None and dialect.name == "oracle" else "SELECT 1"
-            )
-            result = await session.execute(text(statement))
-            return result.scalar() == 1
-    except Exception as e:
-        logger.warning(f"Database health check failed: {e}")
-        return False
+    """Verify database connectivity by executing a lightweight query.
+
+    Retries once on failure: DPY-4011 ("database or network closed the
+    connection") drops are transient (TASK-P22-766 live diagnosis,
+    2026-12-05) — a fresh session lets the pool discard the dead
+    connection and reconnect instead of reporting a false negative.
+    """
+    last_error: Exception | None = None
+    for attempt in range(2):
+        try:
+            session_factory = get_sessionmaker()
+            async with session_factory() as session:
+                bind = session.get_bind()
+                dialect = getattr(bind, "dialect", None)
+                statement = (
+                    "SELECT 1 FROM DUAL" if dialect is not None and dialect.name == "oracle" else "SELECT 1"
+                )
+                result = await session.execute(text(statement))
+                return result.scalar() == 1
+        except Exception as e:
+            last_error = e
+            if attempt == 0:
+                logger.debug(f"Database health check retry after transient failure: {e}")
+    logger.warning(f"Database health check failed: {last_error}")
+    return False
 
 
 async def release_writer_lock(session: AsyncSession, run: ResearchRun) -> ResearchRun:
