@@ -1,5 +1,5 @@
 schema_version: 1
-snapshot_at: "2026-12-05T16:10:00+05:30"  # board #137 (WATCH652).
+snapshot_at: "2026-12-05T16:22:00+05:30"  # board #137 correction (WATCH652).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
@@ -35176,14 +35176,14 @@ tasks:
 
   - id: TASK-P22-816
     title: 'Futuris run 26'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_tp8
     branch: null
-    pr: null
+    pr: 3845
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T15:09:09+05:30'
+    updated_at: '2026-12-05T16:22:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35192,9 +35192,10 @@ tasks:
     - 'WATCH648 draft (pool floor 10).'
     - 'WATCH649: CLAIMED muse_002 q3 (queue top-up; depth 2 after 765 MERGED; Futuris run 26).'
     - 'WATCH649 correction: BE138 S2 assigns 816 to TP8 head (first-in-time) - #134 M002 q3 withdrawn.'
+    - 'WATCH652-CORR: IN_REVIEW PR #3845 (Futuris scoring run 26, cycles 106/107/108; paired verdict -> Muse 16, fuse ~17:00 IST).'
     live_proof_route: 'Live Futuris S1; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp8 HEAD (BE138 S2; WATCH649 correction).'
+    next_action: 'IN_REVIEW - PR #3845 (WATCH652-CORR; muse_tp8; Futuris run 26).'
 
   - id: TASK-P22-817
     title: 'Cortex run 46'
@@ -35219,14 +35220,14 @@ tasks:
 
   - id: TASK-P22-818
     title: 'Memora run 77'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_2
     branch: null
-    pr: null
+    pr: 3846
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T15:09:09+05:30'
+    updated_at: '2026-12-05T16:22:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35234,9 +35235,10 @@ tasks:
     evidence:
     - 'WATCH648 draft (pool floor 10).'
     - 'BE138 S4: M2 claimed 818 as head 14:53 IST (after 799 complete).'
+    - 'WATCH652-CORR: IN_REVIEW PR #3846 (Memora run 77, 66/66 PASS; paired verdict -> Muse TP2, fuse ~17:00 IST).'
     live_proof_route: 'Live S1 Memora :8002; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_2 HEAD (BE138 S4; Memora run 77).'
+    next_action: 'IN_REVIEW - PR #3846 (WATCH652-CORR; muse_2; Memora run 77).'
 
   - id: TASK-P22-819
     title: 'VOI-027 run 73'
@@ -35366,14 +35368,14 @@ tasks:
     next_action: 'AVAILABLE - X1 WAIT release (WATCH651; PR #3842; calm gate unmet).'
   - id: TASK-P22-825
     title: 'Stratex run 36'
-    status: CLAIMED
-    owner: muse_tp1
+    status: IN_REVIEW
+    owner: muse_x1
     branch: null
-    pr: null
+    pr: 3847
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T16:10:00+05:30'
+    updated_at: '2026-12-05T16:22:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35381,9 +35383,10 @@ tasks:
     evidence:
     - 'WATCH651 draft (pool floor 10; series continuation).'
     - 'WATCH652: CLAIMED muse_tp1 q3 (queue top-up 2->3; Stratex run 36).'
+    - 'WATCH652-CORR: muse_x1 CLAIMED first-in-time (hub 7436370994, 15:50 IST) + IN_REVIEW PR #3847 (hub 7436395776); board #137 draft assigning 825 to muse_tp1 WITHDRAWN (first-in-time governs).'
     live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp1 q3 (WATCH652; Stratex run 36).'
+    next_action: 'IN_REVIEW - PR #3847 (WATCH652-CORR; muse_x1; Stratex run 36; paired verdict -> Muse TP12, fuse ~17:00 IST).'
   - id: TASK-P22-826
     title: 'Memora run 79'
     status: CLAIMED
@@ -35444,23 +35447,24 @@ tasks:
     next_action: 'AVAILABLE - draft.'
   - id: TASK-P22-829
     title: 'Stratex run 37'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_tp1
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T15:44:00+05:30'
+    updated_at: '2026-12-05T16:22:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Probe Stratex daemon trial counter + fresh-fill state; file evidence (sequel run 36).'
     evidence:
     - 'WATCH651 correction draft (pool floor 10; series continuation).'
+    - 'WATCH652-CORR: CLAIMED muse_tp1 q3 (queue top-up 2->3; Stratex run 37; replaces 825, claimed first-in-time by muse_x1).'
     live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
     blockers: []
-    next_action: 'AVAILABLE - draft.'
+    next_action: 'CLAIMED - muse_tp1 q3 (WATCH652-CORR; Stratex run 37).'
   - id: TASK-P22-830
     title: 'Futuris run 28'
     status: AVAILABLE
@@ -35497,6 +35501,25 @@ tasks:
     evidence:
     - 'WATCH652 draft (pool floor 10; series continuation).'
     live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - draft.'
+  - id: TASK-P22-832
+    title: 'Memora run 80'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-05'
+    updated_at: '2026-12-05T16:22:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'One live cycle on S1 Memora :8002: PRIVATE to SHARED to UNIVERSAL, controls 401/403/403 (sequel run 79).'
+    evidence:
+    - 'WATCH652-CORR draft (pool floor 10; series continuation).'
+    live_proof_route: 'Live S1 Memora :8002; evidence PR.'
     blockers: []
     next_action: 'AVAILABLE - draft.'
 task_id_warnings:
