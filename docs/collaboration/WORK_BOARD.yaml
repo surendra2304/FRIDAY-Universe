@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-05T16:12:00+05:30"  # board #138 correction (WATCH653).
+snapshot_at: "2026-12-05T16:47:00+05:30"  # board #139 (WATCH654).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
-main_head_at_snapshot: "4ca9eedcdcadb36a2b09f228209d9d9c3438a549"  # main 4ca9eedc.
+main_head_at_snapshot: "e5f5d80ee6270f5cf29c1b9f1849eaef7869c0d3"  # main e5f5d80e.
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -30538,7 +30538,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-05T15:35:00+05:30'
+    updated_at: '2026-12-05T16:47:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -30550,7 +30550,7 @@ tasks:
     - 'WATCH649 section 5 ruling: 603 cp2 stays with TP4 (board record governs); queue order 795 head, 798 q2, 603 q3.'
     live_proof_route: 'Live FRIDAY gateway + Inference + Memora/IntelX; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp4 q3 (WATCH650; after 798; cp2 owed per WATCH649 section 5 ruling).'
+    next_action: 'CLAIMED - muse_tp4 q2 (WATCH654; after 798; cp2 owed per WATCH649 section 5 ruling).'
   - id: TASK-P22-605
     title: 'Futuris: scoring run 2 - next unscored cohort + cycle verification'
     status: MERGED
@@ -32772,14 +32772,14 @@ tasks:
     next_action: 'CLAIMED - muse_tp11 q2 (WATCH649; head P22-669; Sentinel run 23).'
   - id: TASK-P22-702
     title: 'Stratex: decl_0044 fresh-fill watch run 22'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_x1
     branch: null
     pr: 3836
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-05T15:44:00+05:30'
+    updated_at: '2026-12-05T16:47:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -32790,9 +32790,10 @@ tasks:
     - 'WATCH647: returned to pool - muse_7 silent ~10.5h (21st naming); 663 already re-slotted to M1 (WATCH645).'
     - 'WATCH651: CLAIMED muse_x1 HEAD (hub 7436068141, branch musex1/task-p22-702; Stratex decl_0044 fresh-fill watch run 22).'
     - 'WATCH651 correction: PR #3836 OPEN (head 3565cb4d, evidence-only +42/-0); verdict assigned M19, fuse ~16:40 IST.'
+    - 'WATCH654: PR #3836 MERGED 397dbf21 (M19 VERIFIED 6202498783, filed inside fuse; full-diff read + live re-probe exact; CI 16/16 on exact head).'
     live_proof_route: 'Live Stratex-Server ledger; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - muse_x1 (WATCH651 correction; PR #3836).'
+    next_action: 'MERGED - PR #3836 397dbf21 (WATCH654; M19 VERIFIED 6202498783).'
   - id: TASK-P22-703
     title: 'VOI-027: calm-window acceptance run 64'
     status: CLAIMED
@@ -33724,7 +33725,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T15:09:09+05:30'
+    updated_at: '2026-12-05T16:47:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -33733,7 +33734,7 @@ tasks:
     - 'WATCH624 draft (pool floor 10; Futuris scoring run 16 follows run 15).'
     live_proof_route: 'Live Futuris on S1 via bridge run_shell; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_16 q2 (WATCH649 correction; head P22-817).'
+    next_action: 'CLAIMED - muse_16 HEAD (WATCH654; head after 817 release, Cortex 403; Futuris scoring run 16).'
 
   - id: TASK-P22-749
     title: 'Sentinel: approval-path live proof run 43'
@@ -33828,14 +33829,14 @@ tasks:
 
   - id: TASK-P22-753
     title: 'Cortex: escalation-ratio live check run 41'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_tp3
     branch: musetp3/ta***REDACTED***
     pr: 3816
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T13:35:06+05:30'
+    updated_at: '2026-12-05T16:47:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -33843,9 +33844,10 @@ tasks:
     evidence:
     - 'WATCH624 draft (TP3 queue-3; Cortex run 41 follows run 40 P22-750).'
     - 'WATCH646: #3816 OPEN (TP3; verifier M17, fuse ~14:20 IST).'
+    - 'WATCH654: PR #3816 MERGED e5f5d80e (TP9 VERIFIED 6202509602, filed inside fuse; full-diff read + live re-probe exact; CI 16/16 on exact head).'
     live_proof_route: 'Live S1 Cortex journal read-only via bridge run_shell; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3816 (WATCH646).'
+    next_action: 'MERGED - PR #3816 e5f5d80e (WATCH654; TP9 VERIFIED 6202509602).'
 
   - id: TASK-P22-754
     title: 'VyralX: subtitle Short #15 (meaning-gated, subtitle-only lane)'
@@ -34136,7 +34138,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T16:12:00+05:30'
+    updated_at: '2026-12-05T16:47:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -34147,6 +34149,7 @@ tasks:
     - 'WATCH647: #3809 MERGED e0404bcb (M13 VERIFIED 6201584976, filed 13:39 IST).'
     - 'WATCH652: DEPLOYED - M9 deploy leg executed (hub 7436272652): S6 IntelX session.py 2e0f020c->32265fad (== merged main), /health database: connected, DPY-4011 0 + ERROR 0 since restart; production-verified PARTIAL, re-probe owed.'
     - 'WATCH653-CORR: M12 probe 23 live verification (hub 7436564603): IntelX restarted 10:10:58Z, deployed session.py check_database_health() retries once (PR #3809 fix) in the running tree; watches re-polled, outbox unchanged; re-probe window continues for production-verified.'
+    - 'WATCH654: M9 deploy leg EXECUTED 15:42 IST (hub 7436272652) - S6 IntelX intelx/db/session.py 2e0f020c->32265fad (== merged main), backup session.py.bak-m9-766-20261205 kept; re-probe owed for production-verified.'
     live_proof_route: 'Live IntelX on S1 via bridge run_shell under standing clearance 7200564540; evidence PR.'
     blockers: []
     next_action: 'DEPLOYED - PR #3809 e0404bcb; M9 deploy executed (WATCH652); re-probe owed for production-verified.'
@@ -34521,23 +34524,24 @@ tasks:
 
   - id: TASK-P22-784
     title: 'VyralX: subtitle Short #17'
-    status: CLAIMED
-    owner: muse_14
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T12:50:00+05:30'
+    updated_at: '2026-12-05T16:47:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Meaning-gated subtitle Short: already-edited clip, own audio, no burned-in subtitles; end-to-end watch before publish (sequel Short #16).'
     evidence:
     - 'WATCH643 draft; CLAIMED muse_14 head (M14 queue empty - all prior tasks MERGED).'
+    - 'WATCH654: re-slotted to pool - M14 silent 5h+, WATCH653 status demand unanswered; head passes to 788.'
     live_proof_route: 'VyralX-Server render + QA.'
     blockers: []
-    next_action: 'CLAIMED - muse_14 head (WATCH643).'
+    next_action: 'AVAILABLE - re-slotted to pool (WATCH654; muse_14 silent, demand unanswered).'
 
   - id: TASK-P22-785
     title: 'VOI-027 run 70'
@@ -34609,7 +34613,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T12:50:00+05:30'
+    updated_at: '2026-12-05T16:47:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -34618,7 +34622,7 @@ tasks:
     - 'WATCH643 draft; CLAIMED muse_14 q2.'
     live_proof_route: 'Live S1 Cortex journal; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_14 q2 (WATCH643).'
+    next_action: 'CLAIMED - muse_14 HEAD (WATCH654; head after 784 re-slot; Cortex run 42).'
 
   - id: TASK-P22-789
     title: 'Sentinel run 32'
@@ -34742,14 +34746,14 @@ tasks:
 
   - id: TASK-P22-795
     title: 'Forge: self-upgrade slice 1'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_tp4
     branch: null
     pr: 3832
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T15:35:00+05:30'
+    updated_at: '2026-12-05T16:47:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -34758,9 +34762,10 @@ tasks:
     - 'WATCH643 draft (pool floor 10).'
     - 'WATCH647: CLAIMED muse_tp4 q3 (queue top-up; 751 re-slotted to M17).'
     - 'WATCH650: work leg complete, PR #3832 OPEN (head c11affd8, evidence-only +56/-0); verdict assigned M3, fuse ~16:25 IST (BE139 section 1).'
+    - 'WATCH654: PR #3832 MERGED 9e13b454 (M10 VERIFIED 6202463210, filed inside fuse; full-diff read + live re-probe exact; CI 16/16 on exact head).'
     live_proof_route: 'Live Forge host; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - muse_tp4 HEAD (WATCH650; PR #3832; then 798, then 603 per WATCH649 section 5 ruling).'
+    next_action: 'MERGED - PR #3832 9e13b454 (WATCH654; M10 VERIFIED 6202463210).'
 
   - id: TASK-P22-796
     title: 'EARN: digital-product draft 2'
@@ -34813,7 +34818,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T15:35:00+05:30'
+    updated_at: '2026-12-05T16:47:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -34822,7 +34827,7 @@ tasks:
     - 'WATCH643 draft; CLAIMED muse_tp4 q3 (TP4 queue top-up 2->3).'
     live_proof_route: 'Live S1 Memora :8002; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp4 q2 (WATCH650; after 795, before 603 per WATCH649 section 5 ruling).'
+    next_action: 'CLAIMED - muse_tp4 HEAD (WATCH654; head after 795 MERGED; Memora run 74).'
 
   - id: TASK-P22-799
     title: 'Sentinel run 33'
@@ -35017,14 +35022,14 @@ tasks:
 
   - id: TASK-P22-808
     title: 'Stratex run 33'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_x1
     branch: null
     pr: 3837
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T15:44:00+05:30'
+    updated_at: '2026-12-05T16:47:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35033,9 +35038,10 @@ tasks:
     - 'WATCH647 draft (pool floor 10).'
     - 'WATCH651: CLAIMED muse_x1 q2 (queue top-up 1->3; Stratex run 33).'
     - 'WATCH651 correction: PR #3837 OPEN (head a6224422, evidence-only +33/-0); verdict assigned M8, fuse ~16:40 IST.'
+    - 'WATCH654: PR #3837 MERGED 0a7ac611 (M8 VERIFIED 6202501200, filed inside fuse; full-diff read + live re-probe exact; CI 16/16 on exact head).'
     live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - muse_x1 (WATCH651 correction; PR #3837).'
+    next_action: 'MERGED - PR #3837 0a7ac611 (WATCH654; M8 VERIFIED 6202501200).'
 
   - id: TASK-P22-809
     title: 'Futuris run 25'
@@ -35276,14 +35282,14 @@ tasks:
 
   - id: TASK-P22-820
     title: 'Stratex run 35'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_x1
     branch: null
     pr: 3839
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T15:44:00+05:30'
+    updated_at: '2026-12-05T16:47:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35291,20 +35297,21 @@ tasks:
     evidence:
     - 'WATCH649 correction draft (pool floor 10).'
     - 'WATCH651 correction: PR #3839 OPEN (head 5ad36f0f, evidence-only +33/-0); verdict assigned M6, fuse ~16:40 IST.'
+    - 'WATCH654: PR #3839 MERGED 2ee9a690 (M6 VERIFIED 6202447802, filed inside fuse; full-diff read + live re-probe exact; CI 16/16 on exact head).'
     live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - muse_x1 (WATCH651 correction; PR #3839).'
+    next_action: 'MERGED - PR #3839 2ee9a690 (WATCH654; M6 VERIFIED 6202447802).'
 
   - id: TASK-P22-821
     title: 'Futuris run 27'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_x1
     branch: null
     pr: 3840
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T15:44:00+05:30'
+    updated_at: '2026-12-05T16:47:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35313,9 +35320,10 @@ tasks:
     - 'WATCH649 correction draft (pool floor 10).'
     - 'WATCH651: CLAIMED muse_x1 q3 (queue top-up 2->3; Futuris run 27).'
     - 'WATCH651 correction: PR #3840 OPEN (head d841d97e, evidence-only +42/-0); verdict assigned M18, fuse ~16:40 IST.'
+    - 'WATCH654: PR #3840 MERGED 42d3a294 (M18 VERIFIED 6202476712, filed inside fuse; full-diff read + live re-probe exact; CI 16/16 on exact head).'
     live_proof_route: 'Live Futuris S1; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - muse_x1 (WATCH651 correction; PR #3840).'
+    next_action: 'MERGED - PR #3840 42d3a294 (WATCH654; M18 VERIFIED 6202476712).'
 
   - id: TASK-P22-822
     title: 'Cortex run 47'
@@ -35423,25 +35431,46 @@ tasks:
     next_action: 'CLAIMED - muse_2 (WATCH652-CORR2; Memora run 79).'
   - id: TASK-P22-827
     title: 'VOI-027 run 75'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_7
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T15:40:00+05:30'
+    updated_at: '2026-12-05T16:47:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Run probes in next calm window; file per-probe latency + pass/fail (sequel run 74).'
     evidence:
     - 'WATCH651 draft (pool floor 10; series continuation).'
+    - 'WATCH654: CLAIMED muse_7 q3 (replacement top-up after 831 reassigned to muse_x1; VOI run 75).'
     live_proof_route: 'Live FRIDAY voice probes, calm window.'
     blockers: []
-    next_action: 'AVAILABLE - draft.'
+    next_action: 'CLAIMED - muse_7 q3 (WATCH654; VOI run 75).'
   - id: TASK-P22-828
     title: 'VyralX: subtitle Short #21'
+    status: CLAIMED
+    owner: muse_tp4
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-05'
+    updated_at: '2026-12-05T16:47:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Meaning-gated subtitle Short: already-edited clip, own audio, no burned-in subtitles; end-to-end watch before publish (sequel Short #20).'
+    evidence:
+    - 'WATCH651 draft (pool floor 10; series continuation).'
+    - 'WATCH654: CLAIMED muse_tp4 q3 (queue top-up 2->3 after 795 MERGED; VyralX Short #21).'
+    live_proof_route: 'VyralX-Server render + QA.'
+    blockers: []
+    next_action: 'CLAIMED - muse_tp4 q3 (WATCH654; VyralX Short #21).'
+  - id: TASK-P22-834
+    title: 'VOI-027 run 76'
     status: AVAILABLE
     owner: null
     branch: null
@@ -35449,14 +35478,14 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T15:40:00+05:30'
+    updated_at: '2026-12-05T16:47:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
-    - 'Meaning-gated subtitle Short: already-edited clip, own audio, no burned-in subtitles; end-to-end watch before publish (sequel Short #20).'
+    - 'Run probes in next calm window; file per-probe latency + pass/fail (sequel run 75).'
     evidence:
-    - 'WATCH651 draft (pool floor 10; series continuation).'
-    live_proof_route: 'VyralX-Server render + QA.'
+    - 'WATCH654 draft (pool floor 10; series continuation).'
+    live_proof_route: 'Live FRIDAY voice probes, calm window.'
     blockers: []
     next_action: 'AVAILABLE - draft.'
   - id: TASK-P22-829
@@ -35502,14 +35531,14 @@ tasks:
     next_action: 'CLAIMED - muse_8 q3 (WATCH652-CORR2; Futuris run 28).'
   - id: TASK-P22-831
     title: 'Stratex run 38'
-    status: CLAIMED
-    owner: muse_7
+    status: IN_REVIEW
+    owner: muse_x1
     branch: null
-    pr: null
+    pr: 3853
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T16:10:00+05:30'
+    updated_at: '2026-12-05T16:47:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35517,9 +35546,10 @@ tasks:
     evidence:
     - 'WATCH652 draft (pool floor 10; series continuation).'
     - 'WATCH653: CLAIMED muse_7 q3 (queue top-up 2->3 after re-slot; Stratex run 38).'
+    - 'WATCH654: reassigned muse_7 -> muse_x1 - X1 first-in-time hub claim 7436716656 + PR #3853 filed 16:20 IST (verdict rides column drain); M7 silent, never claimed 831 (WATCH653 q3 top-up unclaimed); M7 replacement q3 is 827.'
     live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_7 q3 (WATCH653; Stratex run 38).'
+    next_action: 'IN_REVIEW - muse_x1 (WATCH654; PR #3853; Stratex run 38).'
   - id: TASK-P22-832
     title: 'Memora run 80'
     status: CLAIMED
