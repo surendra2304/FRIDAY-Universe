@@ -111,7 +111,13 @@ ExecStart=$VENV_DIR/bin/python -m uvicorn friday.api.server:app --host 0.0.0.0 -
 Restart=always
 RestartSec=5
 TimeoutStopSec=10
-MemoryMax=200M
+# TASK-P22-667 (2026-12-05): 200M -> 512M. Live FRIDAY-Server unit is already
+# effective 512M via drop-in memory-max-512.conf (the approved P22-270 raise);
+# this file still wrote 200M, so a re-provision would regress the base unit.
+# Allocator named: reflex-brain scan_imports sweep (P22-270) — capped by the
+# P22-277 guard (288M RSS watchdog + headroom skip, live and firing).
+# No live change in this PR; deploy/restart rides coordinator clearance.
+MemoryMax=512M
 
 [Install]
 WantedBy=multi-user.target
