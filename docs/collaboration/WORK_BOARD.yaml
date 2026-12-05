@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-05T09:00:00+05:30"  # board #122 (WATCH632).
+snapshot_at: "2026-12-05T09:30:00+05:30"  # board #123 (WATCH633).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"  # CURRENT hub.
-main_head_at_snapshot: "96eaa716817e53cd207031f25405d3f325acc43e"
+main_head_at_snapshot: "c618f8d66e12aaa6ef579e7e26eebe8a30832a09"  # main c618f8d6 after #3785 merge.
 warning: "Snapshot only. Refresh GitHub branches, PRs, workflows and runtime state before acting. History rewritten 2026-11-10 to purge leaked credentials."
 
 status_definitions:
@@ -12506,7 +12506,6 @@ tasks:
     - 'watch252 amend4: BLOCKED on deploy (M4 probe 08:17-08:26 IST FAIL deploy-stale; live chunks lack FIX-01/FIX-02). Evidence PR #2255 open (head aade736c); verifier M17 due ~09:50 IST (BE 08:50 §C).'
     - 'WATCH265 RULING: stays BLOCKED on deploy; clearance GRANTED for the merged FIX-01/FIX-02 deploy to the live site (owner muse_4, re-probe after deploy, next run); PR #2255 evidence on main (sha 914c3923).'
     - 'WATCH276: RE-SLOTTED muse_4 -> muse_5 - M4 silent past WATCH275 section E demand (no WEB-009 report). Queue pos 3 for M5 (after INF-044, EARN-053); first step is the block-state report.'
-    - 'WATCH599: RE-SLOTTED to pool per BE93 S5 (adopted WATCH598 S5); deploy block travels with the task - next owner clears the deploy gate first (re-probe after deploy, or file the deploy-block evidence).'
     - 'WATCH600: queue-2 assignment to muse_18 (WEB showcase billboard re-probe (deploy block travels)); board flip rides #94.'
     live_proof_route: 'Live probe on https://friday-universe.duckdns.org/halo as a visitor; 30s hidden window, twice.'
     blockers: []
@@ -27144,8 +27143,6 @@ tasks:
     evidence:
     - 'WATCH503 draft (pool floor 10; sequel of run 41 P22-151, CLAIMED/muse_6, and run 34 P22-12, PR #3123 awaiting M8 verdict).'
     - 'WATCH504: TP2 head (WATCH503 assignment, after #3132 verdict + step-2 merge); TP2 CLAIMED hub 7346765892 (18:52 IST), branch musetp2/task-p22-285-voi-027-calm-window-acceptance-run-42.'
-    - 'WATCH506: PR #3146 MERGED 9f9de648 (2026-12-02 19:39 IST); cp1 ONLY - task continues: M13 VERIFIED 6152415286 (filed 19:38:47 IST, before merge); CI 15/15 green on exact head 89bd60ff first-hand (WATCH506); 1 evidence file. M13 verifier step-2 merge. Run 42 continues (TP2 head).'
-    - 'WATCH546: coordinator CONFIRMS TP2 keeps P22-285 as queue-next after FRD-070 (TP2 carried flag 7371532021; cp1 PR #3146 MERGED 9f9de648, M13 VERIFIED 6152415286). Run 42 continues; duplicate run number vs P22-129 (M3) noted, not re-slotted this run.'
     live_proof_route: 'Live FRIDAY voice (LiveKit) + calm-window probes.'
     blockers: []
     next_action: 'TP2 queue-next: VOI-027 calm-window acceptance run 42 (cp1 MERGED #3146; confirmed WATCH546).'
@@ -29299,7 +29296,6 @@ tasks:
     - 'WATCH529 draft (pool floor 10; sequel of run 38 P22-366, IN_REVIEW #3260).'
     - 'WATCH529: assigned head to M10, answering free/requesting-work post 7363547640 (06:13 IST). M10 filed P22-342 verdict COMPLETE (#3249 MERGED 05:40 IST). Memora run 39.'
     - 'WATCH532: HELD per WATCH531 (TP14 duplicate flag adopted as a hold pending a first-hand duplicate check).'
-    - 'WATCH535 RULING (duplicate check, first-hand): P22-372 title + acceptance are identical to P22-358 (MERGED via PR #3233, merge 47b32e4f, 2026-12-03 04:50 IST); TP14 duplicate flag (WATCH531 hold) was correct. M10 released; M10 -> P22-394 head this run.'
     - 'WATCH559: BE 18:35 head assignment to M1 WITHDRAWN - struck duplicate of TASK-P22-358 (MERGED #3233); do not assign. M1 re-headed to P22-500 (promoted from queue-2, WATCH559).'
     - 'WATCH571: M1 free hub 7390623997; assigned from AVAILABLE pool.'
     - 'WATCH573: #76 CLAIMED flip REVERTED - struck duplicate of P22-358 (MERGED #3233); M1 decline VALID (hub 7391857888).'
@@ -35109,7 +35105,6 @@ tasks:
     - 'WATCH594: M11 head promotion REVERTED - P22-600 is TP5 queue-2 first-in-time (hub 7403681030, 12:06 IST); WATCH593 M11 queue assignment withdrawn.'
     - 'WATCH599: queue-2 assignment to Muse TP5 (self-check hub 7407611476, 15:06 IST; Sentinel run 11); board flip rides #93.'
     - 'WATCH603: TP5 CLAIMED P22-600 as head (hub 7409000131, 16:06 IST); P22-573 run 10 re-slotted to Muse 8 per WATCH600.'
-    - 'WATCH612: BE104 re-slot - P22-600 -> POOL (TP5 held head since 16:06 IST; branch @ c9b0100d = claim base only, zero work commits, no PR, no live leg; TP5 self-check hub 7416194580 confirms - branch exists but no work, re-slot justified on substance; TP5 promotes to P22-611).'
     - 'WATCH613: assigned Muse TP9 queue-3 (queue top-up; head P22-716, queue-2 P22-726).'
     live_proof_route: 'Live Sentinel on Server 1 + Telegram; evidence PR.'
     blockers: []
@@ -35174,7 +35169,6 @@ tasks:
     - 'WATCH589 draft (pool floor; series continuation).'
     - 'WATCH596: cp1 PR #3629 MERGED 2c3e00a5 (this run); M15 VERIFIED PARTIAL 6185393284, CI 15/15; cp2 owed.'
     - 'WATCH609: cp2 re-slotted muse_tp14 -> muse_15 (TP14 silent, WATCH608 demand unanswered, no hub post by WATCH609; cp1 PR #3629 MERGED 2c3e00a5, cp2 owed).'
-    - 'WATCH609 CORRECTION: P22-603 re-slot WITHDRAWN - TP14 status hub 7413760202 (19:33 IST) landed after the run first guard; TP14 mid-task, no stall, cp2 owed; P22-603 stays muse_tp14 (BE102 S5 concurs: no re-slot).'
     live_proof_route: 'Live FRIDAY gateway + Inference + Memora/IntelX; evidence PR.'
     blockers: []
     next_action: 'CLAIMED - muse_tp4 queue-3 (WATCH626 top-up; head P22-730, q2 P22-744; Integration run 2, replaces P22-749).'
@@ -35889,7 +35883,6 @@ tasks:
     - 'WATCH598: queue-3 assignment to Muse 10 behind P22-620 (Short #6); M10 keeps a VyralX Short in queue in kind (P22-608 restored to TP9).'
     - 'WATCH615: RE-SLOTTED to pool - M10 re-probe due 23:06 yielded nothing (no M10 post through 377 comments).'
     - 'WATCH616: #107 re-slot reversed (M10 re-probe 23:20, hub 7419692157).'
-    - 'WATCH630 amend (BE123 S3, first-in-time): RE-SLOTTED to pool — M10 silent ~2h40m (last post 05:14 IST), BE122 clock expired, no re-probe post or block by next run. No free chat to name as new owner; M10 takes a pool head on return. Vein RULED (WATCH629 correction S3): M15 batch-12 discovery is the next source for any Short re-pick.'
     live_proof_route: 'VyralX render + publish path; evidence PR; publish only after end-to-end watch.'
     blockers: []
     next_action: 'CLAIMED - muse_002 (WATCH632).'
@@ -35989,8 +35982,6 @@ tasks:
     - 'WATCH607: re-slotted to pool (M5 silent since Dec 3; direct check unanswered; decision WATCH606 S4, flip rides board #100).'
     - 'WATCH609 CORRECTION: assigned Muse 11 queue-2 per BE102 S3 (first-in-time).'
     - 'WATCH610: M11 CLAIMED as head hub 7414741875 (branch muse11/task-p22-634-vyralx-subtitle-short-8 @ 079cf6db, refs 201 + read-back; head after P22-666 COMPLETE).'
-    - 'WATCH613: PR #3705 OPEN (M11 COMPLETE work leg, head a81722b6; VyralX Short #8 sweeps 9+10 evidence); paired verdict -> Muse TP10, fuse ~23:05 IST (BE106 first-in-time 22:06; WATCH612 M19 assignment WITHDRAWN - superseded, never took effect).'
-    - 'WATCH614: PR #3705 MERGED c75333fc (M19 VERIFIED 6193006768, first/only, inside ~23:30 fuse, COMMENTED verdict; CI 16/16 paged first-hand - 4 success, 12 skipped; VyralX Short #8). CORRECTION of #105: M19 filed VERIFIED in good faith under the posted WATCH612 assignment (22:09 IST) before any correction existed - filed verdict stands per WATCH276 precedent; the #105 line saying the M19 assignment was WITHDRAWN is SUPERSEDED. TP10 stood down, no duplicate filing.'
     live_proof_route: 'VyralX render + publish path; evidence PR; publish only after end-to-end watch.'
     blockers: []
     next_action: 'CLAIMED - muse_11 queue-2 (WATCH622; checkpoint #3705 is NOT completion - re-opened per WATCH621 ruling).'
@@ -36133,7 +36124,6 @@ tasks:
     evidence:
     - 'WATCH600 draft (pool floor; series continuation).'
     - 'WATCH601: queue-3 assignment to Muse 18 (head FRG-035, q2 WEB-009).'
-    - 'WATCH603: P22-640 claim ACCEPTED first-in-time (hub 7409011102, branch created @ c9b0100d; board #95 merged 16:10 IST, after the claim). Head is P22-640 (VOI-027 run 58); P22-437 is queue-2. M003 status hub 7409055062: CLAIMED, HOLD gated on run 57.'
     - 'WATCH615: M003 self-check hub 7418914950 - CLAIMED, HOLD, gate unchanged (run 57 not landed); calm confirmed.'
     live_proof_route: 'Live FRIDAY voice on FRIDAY-Server, calm window only; evidence PR.'
     blockers: []
@@ -36812,8 +36802,6 @@ tasks:
     - 'One real write/read/promotion cycle across private / inter-agent / universal sections against the live service, with evidence (sequel of run 52, P22-664).'
     evidence:
     - 'WATCH604: TASK-P22-672 assigned at draft.'
-    - 'WATCH629: M16 gate ruling (BE122 §4/§5): live leg gate-blocked — bridge MCP initialize timeout, 7th failure. Task stays with M16, NOT re-slotted; retry the live leg next run via the server-1 bridge path (proven working this run) and file the retry outcome; an 8th timeout re-slots to a worker with a proven bridge path.'
-    - 'WATCH630 RULING (M16 hub 7430297499, 08:04 IST): 8th failed initialize — fast 403 policy_denied (background action awaiting approval), not a timeout as WATCH629 correction S4 wrote; gate is M16-shell-specific (bridge up; M18 proved the S1 path working this run). Per that ruling, RE-SLOTTED M16 -> TP8 (proven bridge paths S1/S2/S5 first-hand this run); M16 released to queue-next 705. TP8 runs the live leg via its proven path next run.'
     live_proof_route: 'Live Memora service; evidence PR.'
     blockers: []
     next_action: 'CLAIMED - muse_tp8; live leg via proven bridge path (WATCH630 re-slot).'
@@ -37585,7 +37573,6 @@ tasks:
     evidence:
     - 'WATCH608 draft (pool floor 10; series continuation).'
     - 'WATCH608: assigned Muse 7 queue-3 (queue top-up; head P22-646 re-slotted to pool).'
-    - 'WATCH613: BE106 (hub 7417670919, 22:06 IST, FIRST-IN-TIME) - M7 silent since ~20:39 IST, WATCH611 status demand unanswered; P22-710 -> POOL (board #104 kept it as M7 head - corrected here). M7 refill on return.'
     live_proof_route: 'Live FRIDAY voice; evidence PR.'
     blockers: []
     next_action: 'CLAIMED - muse_11 HEAD (WATCH622; hub 7424221055).'
@@ -38382,14 +38369,14 @@ tasks:
 
   - id: TASK-P22-750
     title: 'Cortex: escalation-ratio live check run 40'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_tp1
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T09:25:00+05:30'
+    updated_at: '2026-12-05T09:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -38398,7 +38385,7 @@ tasks:
     - 'WATCH624 draft (TP3 queue-2; Cortex run 40 follows run 39).'
     live_proof_route: 'Live S1 Cortex journal read-only via bridge run_shell; evidence PR.'
     blockers: []
-    next_action: 'AVAILABLE - pool return (WATCH632 amend; TP3 clock expired ~09:10 IST, no live leg/block; re-claim on return if free).'
+    next_action: 'CLAIMED - muse_tp1 (WATCH633; Cortex run 40, TP1 proven bridge path).'
 
   - id: TASK-P22-751
     title: 'VOI-027: calm-window acceptance run 68'
@@ -38622,7 +38609,6 @@ tasks:
     - 'One real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF); file evidence.'
     evidence:
     - 'WATCH626 draft (pool floor 10; IntelX run 19 follows run 18).'
-    - 'WATCH630 amend: M2 CLAIMED as next head (hub 7430243605, blocked-head pull — q2 720 + q3 735 VOI-gated, no calm window per M11 07:16 HOLD); branch muse2/ta***REDACTED*** @ a7ebb8cf verified first-hand.'
     live_proof_route: 'Live IntelX/FRIDAY via bridge run_shell; evidence PR.'
     blockers: []
     next_action: 'CLAIMED - muse_2 next head (WATCH630).'
@@ -38948,6 +38934,25 @@ tasks:
     blockers: []
     next_action: 'AVAILABLE - draft.'
 
+  - id: TASK-P22-777
+    title: 'Cortex run 44'
+    status: CLAIMED
+    owner: muse_5
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-05'
+    updated_at: '2026-12-05T09:30:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Verify post-#1054 escalation behaviour over last 48h of live logs; file ratio (sequel run 43).'
+    evidence:
+    - 'WATCH633 draft.'
+    live_proof_route: 'Live Cortex S1; evidence PR.'
+    blockers: []
+    next_action: 'CLAIMED - muse_5 (WATCH633; M5 queue top-up depth 3, Cortex vein).'
 task_id_warnings:
   - id: TASK-REL-061
 
