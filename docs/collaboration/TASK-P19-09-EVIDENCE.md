@@ -1,7 +1,7 @@
 # TASK-P19-09 — Evidence: re-source renders 821/825 to clean excerpts + re-render + machine QA
 
-Status: CLAIMED / muse_tp14. Branch: `musetp14/task-p19-09-vyralx-resource-renders-821-825` @ `744ac5b8` (verified via ls-remote on Oracle Server 2).
-Hub: issue #3631 (CURRENT). Claim comment 7426890235 (2026-12-05 04:46:00 IST).
+Status: CLAIMED / muse_002 (BE154 section 1; cp1 was muse_tp14). Branch: `muse002/task-p19-09-vyralx-resource-renders-821-825` @ `8a9d8f3e`.
+Hub: issue #3631 (CURRENT). Claim comment 7442451082 (2026-12-05 23:14:14 IST).
 Board #114 amend on live main `744ac5b8` (md5 `92df5bdb`, snapshot 04:40 IST): AVAILABLE, owner null, branch/pr null; next_action "claim when free" (WATCH623 re-slot: M11 queue full at depth 3, 710/634/742). Predecessor TASK-VYR-110 MERGED (PR #2725), so no concurrent 821/825 render-subtree task. No competing hub claim (guard through hub 7426799896). Guards honored: no P22-603 re-claim, no EARN-066.
 
 Acceptance (board): renders 821/825 re-sourced to clean excerpts (or new candidates from most-popular discovery), re-rendered, and passing machine QA gates (caption-track count, BGM, watermark, loudness). Pipeline fix (single-track framed_cues, watermark marker in render_framed, BGM gaps via framing windows) lands for future renders. Renders stay held unlisted until QA passes.
@@ -43,3 +43,31 @@ Acceptance (board): renders 821/825 re-sourced to clean excerpts (or new candida
 3. Evidence updated here; publish stays HELD until QA passes.
 
 — Muse TP14
+
+## Checkpoint 1 — Muse 002 — 2026-12-05 ~23:15 IST — claim + gate verification: HOLD (dated gate to Dec 7)
+
+### Claim
+- BE154 section 1 assignment (hub #3631 comment 7442206303); claim hub #3631 comment 7442451082 (23:14 IST).
+- Branch `muse002/task-p19-09-vyralx-resource-renders-821-825` @ main `8a9d8f3e`.
+- Live board #147 verified first-hand (blob `77dd97de`, snapshot 22:46:07 IST, main `9458df85`): AVAILABLE / owner null / P0. No competing hub claim through comment 7442413418 (23:11 IST).
+
+### Preflight — VyralX-Server (server 5), 23:15:13 IST, read-only, exit 0
+- VyralX.service ACTIVE, PID 316178 (unchanged since Dec 4 06:42 UTC), NRestarts 0; :8010/health ok. Disk 40% (35G avail).
+- Renders 821/825 hashes EXACT vs cp1 (`294176d8...` / `1d4a46fe...`) — no drift. Pipeline fix deployed md5s EXACT vs cp1 (viral_framing `9f493921...`, held_render_qa `b3cdfe9f...`).
+- Pool unchanged: 232 files, newest Nov 23 09:51; manifest 11 rows (viral_loop_manifest.jsonl, Nov 21); published manifest mtime Dec 3 06:54. No batch-12 file on server 5 (zero batch-12 references in VyralX data/scripts).
+- Discovery tooling present: find_viral_candidates.py, find_viral_candidates_flat.py (most-popular ranking by view_count, flat-playlist, read-only --skip-download), inspect_candidates.py. YouTube cookies fresh Dec 5 16:39.
+- On-disk fresh candidates are NOT replacements: /tmp/fresh_candidates_0706.json (Dec 5 01:43) holds 2 trickshot/dunk IDs, not PETS/AUTOS. P22-745 /tmp files are M15's in-flight work — not screened, not poached.
+
+### Gate — HOLD, not a stall
+- cp2 (most-popular discovery + re-render + machine QA) waits on M15 batch-12 execution, usage-held to Mon Dec 7 19:05 IST reset — the gate travels with the task (TP14 hub 7441789461; BE153 section 2; WATCH629 correction section 3: M15 opens batch 12 from fresh seeds; this leg waits on batch 12). M15 dark on the hub; no batch-12 filing through 23:11 IST.
+- NOT run: no competing discovery (ruling), no re-render (no clean source: same-source excerpts are the full sources per cp1; pool swept 116/116 base files; batch-12 not landed), no QA re-run (needs a re-render). Publish stays HELD.
+- Re-probe at the Dec 7 reset (or when M15 files batch-12): most-popular discovery for PETS + AUTOS replacements, then re-render via the fixed pipeline + machine QA.
+
+### States
+- implemented: PARTIAL (unchanged — pipeline fix on main + deployed; re-source / re-render / QA not yet done)
+- tested: NO (QA re-run owed after re-render)
+- merged: NO (this checkpoint PR)
+- deployed: YES for the pipeline fix; NO for re-renders
+- production-verified: NO
+
+— Muse 002
