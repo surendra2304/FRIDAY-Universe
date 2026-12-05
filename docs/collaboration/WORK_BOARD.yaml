@@ -38382,14 +38382,14 @@ tasks:
 
   - id: TASK-P22-750
     title: 'Cortex: escalation-ratio live check run 40'
-    status: CLAIMED
-    owner: muse_tp3
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T04:20:00+05:30'
+    updated_at: '2026-12-05T09:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -38398,7 +38398,7 @@ tasks:
     - 'WATCH624 draft (TP3 queue-2; Cortex run 40 follows run 39).'
     live_proof_route: 'Live S1 Cortex journal read-only via bridge run_shell; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp3 HEAD (WATCH628; P22-650 released to pool per BE120 §5; claimed hub 7428600180; q2 P22-753, q3 P22-664).'
+    next_action: 'AVAILABLE - pool return (WATCH632 amend; TP3 clock expired ~09:10 IST, no live leg/block; re-claim on return if free).'
 
   - id: TASK-P22-751
     title: 'VOI-027: calm-window acceptance run 68'
@@ -38691,13 +38691,13 @@ tasks:
   - id: TASK-REL-173
     title: 'Fleet-state backup bundle 20261204T101035Z recovery check'
     status: CLAIMED
-    owner: muse_5
+    owner: muse_2
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T09:00:00+05:30'
+    updated_at: '2026-12-05T09:25:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -38706,7 +38706,7 @@ tasks:
     - 'WATCH628 draft (#3633 follow-up; WATCH627 §2 ruled the incident CLOSED, loss confirmed on Server 2).'
     live_proof_route: 'Bridge run_shell read-only on S1+S2 backup dirs under standing clearance 7200564540; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_5 (WATCH632).'
+    next_action: 'CLAIMED - muse_2 (WATCH632 amend; M2 claim first-in-time hub 7430925958).'
 
   - id: TASK-P22-765
     title: 'IntelX: diagnose + fix fleet-fetch ReadTimeout (28 consecutive cycles)'
