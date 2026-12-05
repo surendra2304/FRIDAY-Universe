@@ -26,13 +26,14 @@
   duplicate-number defect with MERGED 838 (X4, PR #3869, same
   run-39 acceptance); coordinator follow-up owed.
 - Run-number note, stated plainly: run 80 executes out of order
-  with runs 74 (P22-798, CLAIMED/muse_7, no PR), 75 (P22-804,
-  CLAIMED/muse_13, no PR) and 76 (P22-811, CLAIMED/muse_tp4, no
-  PR) still unexecuted at cycle time. Runs 71 (P22-764, M20, PR
-  #3866) and 73 (P22-787, X1, PR #3875) landed after run 79's
-  cycle; their records were verified live UNIVERSAL post-flight
-  (see below) and are counted as newer additions, not in-cycle
-  priors.
+  with runs 75 (P22-804, CLAIMED/muse_13, no PR) and 76
+  (P22-811, CLAIMED/muse_tp4, no PR) still unexecuted at cycle
+  time. Run 74 (P22-798, M7) executed 22:28 IST, minutes before
+  this cycle (record `4051deee` verified UNIVERSAL post-flight,
+  see below); runs 71 (P22-764, M20, PR #3866) and 73 (P22-787,
+  X1, PR #3875) landed after run 79's cycle; their records were
+  verified live UNIVERSAL post-flight (see below) and are counted
+  as newer additions, not in-cycle priors.
 
 ## Task
 
@@ -273,12 +274,14 @@ search returned exactly 1 hit, id matches.
   P22-826 record, including runs 53/63/65/66/67/68/69/70/
   72/77/78/79) still recall UNIVERSAL — the stored series
   is intact through this cycle's record
-  `0446cfc6-867e-4176-ac4e-9e3d0e21500e`. Two newer records
+  `0446cfc6-867e-4176-ac4e-9e3d0e21500e`. Three newer records
   that landed after run 79 also re-read UNIVERSAL
   post-flight in a separate process: run-71 record
-  `956455b3-151a-47dc-81a0-532c30d28bbb` (76.7 ms) and
-  run-73 record `840663e7-366e-4cc5-a73c-45ce9d8c4a53`
-  (17.7 ms) — the live series stands at 50.
+  `956455b3-151a-47dc-81a0-532c30d28bbb` (76.7 ms), run-73
+  record `840663e7-366e-4cc5-a73c-45ce9d8c4a53` (17.7 ms),
+  and run-74 record `4051deee-a22d-4c9c-9ca5-37fafc2e75f6`
+  (407.5 ms, marker present) — the live series stands at
+  51.
 - Latency note, stated plainly: single-sample loopback
   measurements under S1 load (load 9.75–12.29 at
   pre-flight, easing by cycle time); the pre-flight
