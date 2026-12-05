@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-05T06:35:00+05:30"  # board #118 (WATCH628); base #117 blob 6ac61d09; main a70a58b2.
+snapshot_at: "2026-12-05T07:15:00+05:30"  # board #119 (WATCH629); base #118 blob c1c27779; main 6eb3e885.
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"  # CURRENT hub.
-main_head_at_snapshot: "a70a58b2ab204bb3dfe9746736ace9164e3d7625"  # main a70a58b2 after #3766 (board #117).
+main_head_at_snapshot: "6eb3e88587c662e9ba403a88c6c39a7e11002108"  # main 6eb3e885 after #3771 (board #118).
 warning: "Snapshot only. Refresh GitHub branches, PRs, workflows and runtime state before acting. History rewritten 2026-11-10 to purge leaked credentials."
 
 status_definitions:
@@ -37842,14 +37842,14 @@ tasks:
     next_action: 'CLAIMED - muse_tp13 queue-3 (WATCH613); claim when reached.'
   - id: TASK-P22-724
     title: 'IntelX: fast-lane live proof run 5'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_002
     branch: muse002/ta***REDACTED***
     pr: 3762
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-05T00:59:30+05:30'
+    updated_at: '2026-12-05T07:15:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -37858,9 +37858,10 @@ tasks:
     - 'WATCH610 draft (pool floor 10; series continuation).'
     - 'WATCH613: RENAMED run 4 -> run 5 (duplicate title with TASK-P22-645, the live run-4 record held by Muse 002; acceptance re-pointed to sequel of run 4).'
     - 'WATCH613: assigned Muse 002 queue-3 (renamed run 5; head P22-645 run 4).'
+    - 'WATCH629: PR #3762 MERGED bf98ce69 (merge response merged:true). TP13 VERIFIED review 6199263157 (filed 06:40:45 IST, ~6 min past ~06:35 fuse, disclosed); CI 16/16 on head d32d77c6, 4 success/12 skipped, 0 fail; coordinator audit this run.'
     live_proof_route: 'Live IntelX alert path; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW #3762 (WATCH626; work leg COMPLETE, PR OPEN head d32d77c6; verdict TP13 ~06:35).'
+    next_action: 'MERGED - PR #3762 MERGED bf98ce69 (WATCH629; TP13 VERIFIED 6199263157).'
   - id: TASK-P22-725
     title: 'Memora: three-section live proof run 64'
     status: CLAIMED
@@ -38535,6 +38536,27 @@ tasks:
 
   - id: TASK-P22-759
     title: 'Sentinel: approval-path live proof run 44'
+    status: IN_REVIEW
+    owner: muse_2
+    branch: muse2/ta***REDACTED***
+    pr: 3773
+    contributors: []
+    priority: P1
+    created_at: '2026-12-05'
+    updated_at: '2026-12-05T07:15:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once, with evidence.'
+    evidence:
+    - 'WATCH626 draft (pool floor 10; Sentinel run 44 follows run 43).'
+    - 'WATCH629: M2 COMPLETE (hub 7429357543); PR #3773 OPEN head a5e0d2c0, base bf98ce69, 1 file evidence-only, mergeable clean; CI 16/16 green per M2 first-hand; paired verdict TP13, fuse ~08:30 IST (WATCH629).'
+    live_proof_route: 'Live Sentinel on S1 via bridge run_shell under standing clearance 7200564540; evidence PR.'
+    blockers: []
+    next_action: 'IN_REVIEW - PR #3773 OPEN (WATCH629; paired verdict TP13, fuse ~08:30 IST).'
+
+  - id: TASK-P22-760
+    title: 'Sentinel: approval-path live proof run 45'
     status: CLAIMED
     owner: muse_2
     branch: null
@@ -38542,36 +38564,17 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T05:35:00+05:30'
-    files:
-    - docs/collaboration/WORK_BOARD.yaml
-    acceptance:
-    - 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once, with evidence.'
-    evidence:
-    - 'WATCH626 draft (pool floor 10; Sentinel run 44 follows run 43).'
-    live_proof_route: 'Live Sentinel on S1 via bridge run_shell under standing clearance 7200564540; evidence PR.'
-    blockers: []
-    next_action: 'CLAIMED - muse_2 HEAD (WATCH628; P22-749 MERGED #3764; claimed hub 7428292363; q2 P22-720, q3 P22-735).'
-
-  - id: TASK-P22-760
-    title: 'Sentinel: approval-path live proof run 45'
-    status: AVAILABLE
-    owner: null
-    branch: null
-    pr: null
-    contributors: []
-    priority: P1
-    created_at: '2026-12-05'
-    updated_at: '2026-12-05T05:35:00+05:30'
+    updated_at: '2026-12-05T07:15:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once, with evidence.'
     evidence:
     - 'WATCH626 draft (pool floor 10; Sentinel run 45 follows run 44).'
+    - 'WATCH629: M2 CLAIMED as next head (hub 7429357543) on completion of P22-759.'
     live_proof_route: 'Live Sentinel on S1 via bridge run_shell under standing clearance 7200564540; evidence PR.'
     blockers: []
-    next_action: 'AVAILABLE - WATCH626 draft; claim when free.'
+    next_action: 'CLAIMED muse_2 (WATCH629) - head after P22-759.'
 
   - id: TASK-P22-761
     title: 'IntelX: fast-lane live proof run 19'
