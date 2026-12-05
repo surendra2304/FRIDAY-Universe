@@ -1,0 +1,255 @@
+===== PROBE 1 — 2026-12-05 12:52:49Z / 18:22:49 IST — daemon/health/heartbeat/counter/ledger =====
+=== PROBE TASK-P22-801 Stratex run 32 ===
+2026-12-05T12:52:49Z UTC
+2026-12-05 12:52:49 UTC IST
+--- daemon ---
+MainPID=276918
+NRestarts=1
+ExecMainStartTimestamp=Thu 2026-12-03 10:42:35 UTC
+MemoryCurrent=212566016
+ActiveState=active
+SubState=running
+MainPID=276782
+MemoryCurrent=304545792
+ActiveState=active
+--- health :8003 ---
+{"capabilities":{"market_data":{"checked_at":"2026-12-05T12:52:49.979117Z","evidence":"binance connected over REST, no websocket in use","state":"ok"},"trading_capable":{"checked_at":"2026-12-05T12:52:49.979117Z","evidence":"engine healthy, executable strategies loaded, evaluation fresh","state":"ok"},"trading_engine":{"checked_at":"2026-12-05T12:52:49.979117Z","evidence":"multi-venue daemon heartbeat fresh, pid alive","state":"ok"}},"capability_reasons":[],"capability_warnings":["DEMO_ENVIRONMENT: execution venue is Binance Futures demo; Pepperstone pending-approval"],"daemon_balance":10544.87205559,"daemon_last_evaluation":"2026-12-05T12:52:35.353612Z","daemon_last_evaluation_age_sec":14.6,"dashboard":"online","database":"connected","database_backend":"oracle","dependencies":{"database":{"checked_at":"2026-12-05T12:52:49.979117Z","evidence":"Oracle SELECT 1 FROM DUAL succeeded","state":"ok"}},"engine":"online","engine_healthy":true,"engine_source":"multi_venue_daemon","engine_trading_capable":true,"environment":"binance_futures_demo","evidence_class":"capability_report","mode":"FUTURES","observed_at":"2026-12-05T12:52:49.979117Z","open_positions":30,"service":"stratex","status":"ok","timestamp":"2026-12-05T12:52:49.979117Z","unrealized_pnl":273.2,"version":"2.2.0"}
+
+--- state dir ---
+total 1468
+-rw-rw-r-- 1 ubuntu ubuntu     71 Nov  3 09:56 account_balance.json
+-rw-r--r-- 1 ubuntu ubuntu     90 Nov  8 11:11 cloud_portfolio_state.json
+-rw-r--r-- 1 ubuntu ubuntu    858 Dec  5 12:52 daemon_heartbeat.json
+-rw-r--r-- 1 ubuntu ubuntu     39 Dec  5 00:04 daily_summary_state.json
+-rw-r--r-- 1 ubuntu ubuntu 460360 Dec  5 11:56 equity_snapshots.jsonl
+-rw-r--r-- 1 ubuntu ubuntu      0 Nov 14 12:36 equity_snapshots.jsonl.lock
+-rw-rw-r-- 1 ubuntu ubuntu  60364 Dec  4 23:46 fill_ledger.jsonl
+-rw-rw-r-- 1 ubuntu ubuntu  46594 Dec  3 14:12 fill_ledger.jsonl.bak-20261203T141224Z
+-rw-rw-r-- 1 ubuntu ubuntu      0 Nov 14 12:41 fill_ledger.jsonl.lock
+-rw-rw-r-- 1 ubuntu ubuntu   6743 Oct 23 16:05 fix_symbol_map.json
+-rw------- 1 ubuntu ubuntu 273384 Dec  5 12:48 forward_scorecard.json
+-rw-rw-r-- 1 ubuntu ubuntu   1647 Nov 14 12:10 legacy_close_records.json
+-rw------- 1 ubuntu ubuntu   1792 Dec  5 09:59 measurement_alerts.json
+-rw-r--r-- 1 ubuntu ubuntu  78032 Dec  5 00:05 position_tags.jsonl
+-rw-r--r-- 1 ubuntu ubuntu  13198 Nov 16 16:29 position_tags.jsonl.bak-fwdbookkeeping-20261117
+-rw-r--r-- 1 ubuntu ubuntu      0 Nov 14 12:45 position_tags.jsonl.lock
+-rw-r--r-- 1 ubuntu ubuntu    208 Dec  5 00:04 realized_pnl.json
+drwxrwxr-x 2 ubuntu ubuntu   4096 Dec  5 09:59 reconciliation
+-rw------- 1 ubuntu ubuntu  14104 Nov 30 00:00 scorecard.json
+-rw------- 1 ubuntu ubuntu     56 Dec  5 12:00 shadow_open.json
+-rw-r--r-- 1 ubuntu ubuntu 448975 Dec  5 12:00 shadow_trades.jsonl
+-rw-r--r-- 1 ubuntu ubuntu      0 Nov 29 07:05 shadow_trades.jsonl.lock
+drwxrwxr-x 3 ubuntu ubuntu   4096 Dec  3 14:23 snapshots
+-rw-r--r-- 1 ubuntu ubuntu     44 Dec  3 06:49 startup_pair_state.json
+-rw-r--r-- 1 ubuntu ubuntu     23 Nov 14 00:00 strategy_denylist.json
+-rw-rw-r-- 1 ubuntu ubuntu    278 Nov 13 03:21 strategy_priors.json
+-rw-rw-r-- 1 ubuntu ubuntu    607 Nov  4 13:26 strategy_priors.json.bak-1794540071
+-rw-r--r-- 1 ubuntu ubuntu  16775 Dec  5 00:05 telegram_sends.jsonl
+--- heartbeat ---
+{
+  "status": "RUNNING",
+  "pid": 276918,
+  "timestamp": "2026-12-05T12:52:50.450300Z",
+  "updated_at": 1796475170.4503005,
+  "scan_count": 7502,
+  "scan_interval_seconds": 15.0,
+  "last_strategy_evaluation": "2026-12-05T12:52:35.353612Z",
+  "last_cycle": {
+    "scanned": 2340,
+    "signals": 0,
+    "executed": 0,
+    "errors": 0,
+    "symbols": 30,
+    "symbols_1d": 30
+  },
+  "total_balance": 10544.87205559,
+  "total_equity": 10818.07450229,
+  "unrealized_pnl": 273.2024467,
+  "realized_pnl": 165.36157114999997,
+  "open_positions": 30,
+  "daily_loss_limit_hit": false,
+  "daily_start_equity": 10758.83900572,
+  "venue_alerts": [],
+  "measurement_alerts": [
+    "fill_ledger_reconciliation_discrepancy",
+    "fill_ledger_reconciliation_reset"
+  ],
+  "venues": [
+    "binance_futures"
+  ],
+  "market_data_transport": "rest",
+  "binance_connected": true
+}
+--- trial counter ---
+{
+  "value": 4035,
+  "seed": 3979,
+  "seed_source": "Reconciled 2026-11-20 (TASK-STR-EXP-004; ~/workspace/986-activation/RECONCILIATION.md): EXP-001 seed 3,899 = programme counter at RD-020 (rd020-record/STATE.md: 'Programme trial counter now 3,899'; str-nearmiss/REPORT.md headline); +4 = 3,903 RD-021 floor reservation \u2014 trials 3,900-3,903 allocated but UNEXECUTED (strictly executed total is 3,975, not 3,979); +76 = 3,979 RD-025 executed trials 3,904-3,979 (verified against the MySQL store's RD-025 rows). RD-025's judging N of 3,987 (counter + 8 reserved E2 headroom, never consumed) is a spent judging parameter, not the counter.",
+  "updated_at": "2026-12-05T00:10:06.884409+00:00",
+  "owner": "stratex_self_experiments"
+}--- experiments log ---
+225 Stratex/self_experiments_data/experiments.jsonl
+-rw-r--r-- 1 ubuntu ubuntu 222778 Dec  5 00:10 Stratex/self_experiments_data/experiments.jsonl
+{"kind": "admission", "ts": "2026-12-05T00:10:06.888035+00:00", "declaration_id": "decl_0057_a6e33272b1", "admission_key": "selfexp_combo_c04e4d15a35e", "verdict": "FORWARD_TEST", "trial": 4035}
+{"kind": "result", "ts": "2026-12-05T00:10:06.888256+00:00", "declaration_id": "decl_0057_a6e33272b1", "status": "ran", "experiment_type": "combination_pair", "hypothesis": "Combining bollinger_trend/p20_sd2.0@crypto30/1d + rsi_momentum/rsi14_55_45@crypto30/1d (@ crypto30 1d) as an equal-standing union of their judged OOS trade streams will clear the frozen bar better than the members' individual records suggest, because the member mechanisms differ (2-stream combination). Judged pooled, pre-declared, on RD-002 OOS folds W1-W5 (2024-07-01..2026-07-01).", "metrics": {"members": ["bollinger_trend/p20_sd2.0@crypto30/1d", "rsi_momentum/rsi14_55_45@crypto30/1d"], "trades": 1280, "wins": 458, "win_rate": 0.357812, "expectancy": 0.010870404188788438, "pf": 1.1237050079968478, "gross_profit": 126.39232327230795, "gross_loss": 112.47820591065882, "per_fold": {"W1": {"trades": 380, "expectancy": -0.002073211065128811}, "W2": {"trades": 207, "expectancy": 0.011867888667262246}, "W3": {"trades": 258, "expectancy": 0.04966925743918462}, "W4": {"trades": 216, "expectancy": -0.010985527900881701}, "W5": {"trades": 219, "expectancy": 0.008235115157788488}}, "positive_folds": 3, "folds_with_trades": 5, "holdout_trades": 416, "holdout_expectancy": 0.01146270957261024, "t_stat": 1.7854085938177768, "p_one_sided": 0.03709753285901117}, "verdict": {"verdict": "FORWARD_TEST", "checks": {"expectancy_gt_0": true, "pf_gte_full_bar": false, "pf_gte_second_tier": true, "trades_gte_200": true, "folds_gte_4_of_5": false, "bonferroni": false, "holdout_present": true, "holdout_expectancy_gt_0": true}, "reasons": ["second tier cleared (expectancy +1.0870%, PF 1.1237, 1280 trades); full bar not met on: pf_gte_full_bar, folds_gte_4_of_5, bonferroni \u2014 demo forward evidence decides it"]}, "trial": 4035, "admission_key": "selfexp_combo_c04e4d15a35e", "scheduling": "load_gate", "load1": 0.60009765625, "load5": 0.453125}
+--- fill ledger ---
+116 Stratex/state/fill_ledger.jsonl
+000aeca69eff80f7eea7bcb1f443a58b  Stratex/state/fill_ledger.jsonl
+{"strategy":"strategy_keltner_breakout","engine":"daemon","venue":"binance_futures","symbol":"ETCUSDT","side":"SHORT","qty":14.63,"entry_price":5.659,"exit_price":5.199,"entry_time":1795151126.117,"exit_time":1796425776.863531,"gross_pnl":0.0,"fees":0.0,"fees_source":"broker","net_pnl":0.0,"exit_reason":"SL_TP_BROKER","order_id":"","lane":"FORWARD_TEST","record_type":"FILL","entry_order_id":"","signal_id":"","recorded_at":"2026-12-04T23:09:36.863540+00:00"}
+{"strategy":"strategy_ha_trend","engine":"daemon","venue":"binance_futures","symbol":"DOTUSDT","side":"SHORT","qty":102.7,"entry_price":0.6728,"exit_price":0.60953989,"entry_time":1795476726.906,"exit_time":1796425803.388209,"gross_pnl":0.0,"fees":0.0,"fees_source":"broker","net_pnl":0.0,"exit_reason":"SL_TP_BROKER","order_id":"","lane":"FORWARD_TEST","record_type":"FILL","entry_order_id":"","signal_id":"","recorded_at":"2026-12-04T23:10:03.388219+00:00"}
+{"strategy":"strategy_ha_trend_one_candle_4h","engine":"daemon","venue":"binance_futures","symbol":"ALGOUSDT","side":"SHORT","qty":957.6,"entry_price":0.09267,"exit_price":0.10397,"entry_time":1796414470.453,"exit_time":1796428008.385007,"gross_pnl":-10.82088,"fees":0.03982466,"fees_source":"broker","net_pnl":-10.860704660000001,"exit_reason":"SL_TP_BROKER","order_id":"","lane":"FORWARD_TEST","record_type":"FILL","entry_order_id":"","signal_id":"","recorded_at":"2026-12-04T23:46:48.385015+00:00"}
+--- signal log ---
+wc: Stratex/state/forward_signal_log.jsonl: No such file or directory
+tail: cannot open 'Stratex/state/forward_signal_log.jsonl' for reading: No such file or directory
+--- realized pnl ---
+{
+  "realized_pnl": 165.36157115,
+  "daily_realized_pnl": 0.0,
+  "daily_start_date": "2026-12-05",
+  "daily_loss_limit_hit": false,
+  "daily_start_equity": 10758.83900572,
+  "updated_at": 1796429054.9033906
+}
+--- forward health ---
+cat: Stratex/state/forward_health.json: No such file or directory
+
+--- reconciliation tail ---
+tail: cannot open 'Stratex/state/forward_reconciliation.jsonl' for reading: No such file or directory
+--- paper ledger ---
+wc: Stratex/state/paper_trade_ledger.jsonl: No such file or directory
+tail: cannot open 'Stratex/state/paper_trade_ledger.jsonl' for reading: No such file or directory
+--- testnet ledger ---
+tail: cannot open 'Stratex/state/testnet_trade_ledger.jsonl' for reading: No such file or directory
+--- active trades ---
+cat: Stratex/state/active_trades.json: No such file or directory
+
+--- scorecard ---
+{
+  "generated_at": "2026-12-05T12:48:08.637878+00:00",
+  "source": "state/fill_ledger.jsonl + state/equity_snapshots.jsonl + state/position_tags.jsonl + live probe (if supplied)",
+  "global_forward_start": "2026-11-15T11:29:49+05:30",
+  "account_equity_usd": 5418.93,
+  "account_equity_source": "latest_snapshot @2026-12-05T11:56:19.193717+00:00",
+  "entrants": [
+    {
+      "id": "ichimoku_trend",
+      "label": "ichimoku_trend",
+      "lane": "FORWARD",
+      "sleeve": false,
+      "strategies": [
+        "strategy_ichimoku_trend",
+        "ichimoku_trend"
+      ],
+      "window_start": "2026
+=== END ===
+
+[exit code 0]
+
+===== PROBE 2 — 2026-12-05 ~12:55Z / ~18:25 IST — file locations + tails =====
+--- locate ---
+== forward_signal_log.jsonl
+/opt/friday_universe/Stratex/forward_signal_log.jsonl
+== forward_health.json
+/opt/friday_universe/Stratex/forward_health.json
+== forward_reconciliation.jsonl
+/opt/friday_universe/Stratex/forward_reconciliation.jsonl
+== paper_trade_ledger.jsonl
+/opt/friday_universe/Stratex/paper_trade_ledger.jsonl
+== testnet_trade_ledger.jsonl
+/opt/friday_universe/Stratex/testnet_trade_ledger.jsonl
+== active_trades.json
+/opt/friday_universe/Stratex/active_trades.json
+== bot.log
+/opt/friday_universe/Stratex/bot.log
+/opt/friday_universe/bot.log
+--- signal log tail (found path) ---
+path: /opt/friday_universe/Stratex/forward_signal_log.jsonl
+1086 /opt/friday_universe/Stratex/forward_signal_log.jsonl
+{"signal_id":"ea2767d1-94e8-57c0-8a31-6f2a7a683e85","timestamp":1796342400.0,"strategy":"strategy_bollinger_donchian_union","symbol":"SANDUSDT","side":"SELL","confidence":null,"confidence_status":"UNKNOWN_NOT_ESTIMATED","entry_price":0.02673,"sl":0.03242632202193647,"tp":0.009641033934190607,"decisi
+{"signal_id":"8e5cde54-deba-5a9c-8ee7-926f62737344","timestamp":1796342400.0,"strategy":"strategy_bollinger_donchian_union","symbol":"MANAUSDT","side":"SELL","confidence":null,"confidence_status":"UNKNOWN_NOT_ESTIMATED","entry_price":0.04634,"sl":0.053938245933511375,"tp":0.023545262199465865,"decis
+{"signal_id":"e3bcc93e-66fd-5b23-bcd5-3c664fa586f0","timestamp":1796342400.0,"strategy":"strategy_bollinger_donchian_union","symbol":"AAVEUSDT","side":"SELL","confidence":null,"confidence_status":"UNKNOWN_NOT_ESTIMATED","entry_price":77.17,"sl":96.26311521084102,"tp":19.89065436747694,"decision":"RE
+--- forward health ---
+path: /opt/friday_universe/Stratex/forward_health.json
+{
+    "market_data": "OK",
+    "strategy": "OK",
+    "portfolio": "OK",
+    "persistence": "LOCAL_EPHEMERAL_ONLY",
+    "reconciliation": "OK",
+    "storage_scope": "CONTAINER_LOCAL_EPHEMERAL",
+    "cloud_persistence_status": "NOT_CONFIGURED",
+    "portfolio_file_status": "VALID",
+    "ledger_file_status": "VALID",
+    "signal_log_file_status": "VALID",
+    "local_write_status": "WRITABLE",
+    "experiment_started_at": 1796245993.9909246,
+    "last_update": 1796475233.4236367
+}
+--- reconciliation tail ---
+path: /opt/friday_universe/Stratex/forward_reconciliation.jsonl
+{"reconciled_at": 1796342456.4144194, "status": "OK", "detail": "OK"}
+{"reconciled_at": 1796428816.7890623, "status": "OK", "detail": "OK"}
+--- paper ledger ---
+path: /opt/friday_universe/Stratex/paper_trade_ledger.jsonl
+5 /opt/friday_universe/Stratex/paper_trade_ledger.jsonl
+{"trade_id": "678b20fd-2021-4dee-bc37-4510d43e67f7", "symbol": "BNBUSDT", "direction": "SHORT", "entry_time": 1796342472.9235187, "exit_time": 1796428832.0460908, "entry_price": 519.66004, "exit_price": 417.63217165125155, "quantity": 1.9349196412996585, "gross_pnl": 197.4157264279291, "exit_fee": 0
+{"trade_id": "d06b4a88-a6cd-41d4-883c-8aa4baa46df8", "symbol": "NEARUSDT", "direction": "LONG", "entry_time": 1796342473.578924, "exit_time": 1796428832.0500698, "entry_price": 3.4927455, "exit_price": 2.7971628208104877, "quantity": 143.1530083852399, "gross_pnl": -99.57475310664387, "exit_fee": 0.
+--- testnet ledger ---
+path: /opt/friday_universe/Stratex/testnet_trade_ledger.jsonl
+{"symbol": "ALGOUSDT", "strategy": "strategy_ha_trend_one_candle_4h", "timeframe": "4h", "side": "SHORT", "quantity": 957.6, "entry_price": 0.09267, "exit_price": 0.10397, "gross_pnl": -10.82088, "fees": 0.03982466, "net_pnl": -10.860704660000001, "r_multiple": 0.0, "trades": 1, "exit_reason": "SL_T
+{"symbol": "BCHUSDT", "strategy": "strategy_keltner_breakout", "timeframe": "1d", "side": "SHORT", "quantity": 0.388, "entry_price": 208.3815979381, "exit_price": 197.6166411, "gross_pnl": 0.0, "fees": 0.0, "net_pnl": 0.0, "r_multiple": 0.0, "trades": 0, "exit_reason": "SL_TP_BROKER", "source": "MUL
+--- active trades ---
+path: /opt/friday_universe/Stratex/active_trades.json
+[]
+--- bot.log tail ---
+path: /opt/friday_universe/Stratex/bot.log
+{"timestamp": "2026-12-05T12:55:07.979414Z", "level": "INFO", "component": "stratex_daemon", "message": "[STRATEX] Strategy strategy_vol_adaptive_trend_ema20_50_nogate on binance_futures:SUIUSDT 1d: NO_SIGNAL - N/A", "mode": "FUTURES"}
+{"timestamp": "2026-12-05T12:55:07.982751Z", "level": "INFO", "component": "stratex_daemon", "message": "[STRATEX] Strategy strategy_volume_breakout on binance_futures:SUIUSDT 1d: NO_SIGNAL - N/A", "mode": "FUTURES"}
+{"timestamp": "2026-12-05T12:55:07.985646Z", "level": "INFO", "component": "stratex_daemon", "message": "[STRATEX] Strategy strategy_wf_select_tsmom on binance_futures:SUIUSDT 1d: NO_SIGNAL - N/A", "mode": "FUTURES"}
+{"timestamp": "2026-12-05T12:55:07.986138Z", "level": "INFO", "component": "stratex_daemon", "message": "[STRATEX] Strategy strategy_xs_lowvol on binance_futures:SUIUSDT 1d: NO_SIGNAL - N/A", "mode": "FUTURES"}
+{"timestamp": "2026-12-05T12:55:07.987060Z", "level": "INFO", "component": "stratex_daemon", "message": "[STRATEX] Strategy strategy_xs_momentum on binance_futures:SUIUSDT 1d: NO_SIGNAL - N/A", "mode": "FUTURES"}
+--- decl_0044 search ---
+Stratex/experiments/7317c093-cc21-4ee8-a9ef-8d67087b3bf0.json
+Stratex/__pycache__/strategy_bollinger_donchian_union.cpython-310.pyc
+Stratex/__pycache__/paper_forward_runner.cpython-310.pyc
+Stratex/__pycache__/strategy_ensemble_book_4023.cpython-310.pyc
+Stratex/__pycache__/config_strategy.cpython-310.pyc
+0
+=== END2 ===
+
+[exit code 0]
+
+===== PROBE 3 — 2026-12-05 12:56:24Z / 18:26:24 IST — signal-log max logged_at + ledger row count =====
+rows: 1086
+max logged_at: 1796428834.5668406
+last row logged_at: 1796428834.5668406 timestamp: 1796342400.0 decision: REJECTED
+last row keys: ['confidence', 'confidence_status', 'data_source', 'decision', 'entry_price', 'evidence_status', 'logged_at', 'rejection_reason', 'side', 'signal_id', 'sl', 'strategy', 'symbol', 'timeframe', 'timestamp', 'tp']
+max logged_at UTC: 2026-12-05T00:00:34.566841+00:00
+max logged_at IST: 2026-12-05T05:30:34.566841+05:30
+--- fill ledger last recorded_at ---
+rows: 117
+last recorded_at: 2026-12-05T12:54:02.221181+00:00 BCHUSDT 0.0
+2026-12-05T12:56:24Z UTC
+
+[exit code 0]
+===== PROBE 4 — 2026-12-05 12:57:15Z / 18:27:15 IST — ledger re-read (new fill confirmed) + heartbeat/health =====
+2026-12-05T12:57:15Z UTC
+--- fill ledger now ---
+117 state/fill_ledger.jsonl
+e94eef146931b31f7f1cebc06981c069  state/fill_ledger.jsonl
+rows: 117
+{"engine": "daemon", "entry_order_id": "", "entry_price": 0.09267, "entry_time": 1796414470.453, "exit_price": 0.10397, "exit_reason": "SL_TP_BROKER", "exit_time": 1796428008.385007, "fees": 0.03982466, "fees_source": "broker", "gross_pnl": -10.82088, "lane": "FORWARD_TEST", "net_pnl": -10.860704660000001, "order_id": "", "qty": 957.6, "record_type": "FILL", "recorded_at": "2026-12-04T23:46:48.385015+00:00", "side": "SHORT", "signal_id": "", "strategy": "strategy_ha_trend_one_candle_4h", "symbol": "ALGOUSDT", "venue": "binance_futures"}
+{"engine": "daemon", "entry_order_id": "", "entry_price": 208.3815979381, "entry_time": 1795082303.004, "exit_price": 197.6166411, "exit_reason": "SL_TP_BROKER", "exit_time": 1796475242.221165, "fees": 0.0, "fees_source": "broker", "gross_pnl": 0.0, "lane": "FORWARD_TEST", "net_pnl": 0.0, "order_id": "", "qty": 0.388, "record_type": "FILL", "recorded_at": "2026-12-05T12:54:02.221181+00:00", "side": "SHORT", "signal_id": "", "strategy": "strategy_keltner_breakout", "symbol": "BCHUSDT", "venue": "binance_futures"}
+rows recorded after 2026-12-05T00:00Z: 1
+NEW: 2026-12-05T12:54:02.221181+00:00 BCHUSDT SHORT strategy_keltner_breakout entry 1795082303.004 exit 1796475242.221165 net 0.0 exit_reason SL_TP_BROKER
+--- heartbeat now ---
+scan_count: 7511 ts: 2026-12-05T12:57:05.823774Z
+last_cycle: {'scanned': 2340, 'signals': 0, 'executed': 0, 'errors': 0, 'symbols': 30, 'symbols_1d': 30}
+balance: 10561.59292539 equity: 10831.17297606 unrealized: 269.58005067 realized: 165.36157114999997 open: 29
+--- health now ---
+status: ok balance: 10561.59292539 unrealized: 269.58 open: 29 last_eval_age: 10.5
+--- reconciliation now ---
+{"reconciled_at": 1796428816.7890623, "status": "OK", "detail": "OK"}
+=== END4 ===
+
+[exit code 0]
