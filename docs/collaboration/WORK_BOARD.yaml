@@ -1,5 +1,5 @@
 schema_version: 1
-snapshot_at: "2026-12-05T08:15:00+05:30"  # board #120 (WATCH630, amended); base #119 blob 46b56693; main fd104351.
+snapshot_at: "2026-12-05T08:20:00+05:30"  # board #120 (WATCH630, amended x2); base #119 blob 46b56693; main fd104351.
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"  # CURRENT hub.
@@ -38596,10 +38596,10 @@ tasks:
     evidence:
     - 'WATCH626 draft (pool floor 10; Sentinel run 45 follows run 44).'
     - 'WATCH629: M2 CLAIMED as next head (hub 7429357543) on completion of P22-759.'
-    - 'WATCH630 amend: M2 work leg COMPLETE (hub 7430243605); PR #3778 OPEN head 485be93c, base a7ebb8cf, 1 file evidence-only, mergeable clean; CI 16/16 green per M2 first-hand (verifier re-checks); paired verdict TP5, fuse ~09:30 IST.'
+    - 'WATCH630 amend: M2 work leg COMPLETE (hub 7430243605); PR #3778 OPEN head 485be93c, base a7ebb8cf, 1 file evidence-only, mergeable clean; CI 16/16 green per M2 first-hand (verifier re-checks); paired verdict M12, fuse ~09:05 IST (BE124 S1, first-in-time; corrects WATCH630 amend TP5).'
     live_proof_route: 'Live Sentinel on S1 via bridge run_shell under standing clearance 7200564540; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3778 OPEN (WATCH630; paired verdict TP5, fuse ~09:30 IST).'
+    next_action: 'IN_REVIEW - PR #3778 OPEN (WATCH630; paired verdict M12, fuse ~09:05 IST (BE124 S1, first-in-time; corrects WATCH630 amend TP5)).'
 
   - id: TASK-P22-761
     title: 'IntelX: fast-lane live proof run 19'
