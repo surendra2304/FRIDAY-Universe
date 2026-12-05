@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-05T15:44:00+05:30"  # board #136 correction (WATCH651).
+snapshot_at: "2026-12-05T16:10:00+05:30"  # board #137 (WATCH652).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
-main_head_at_snapshot: "7ba3a5c2fede7d651bc654e5bebebfec26dd83b9"  # main 7ba3a5c2.
+main_head_at_snapshot: "94d7904c89e1039312c08eb0c34fa6734500c05f"  # main 94d7904c.
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -15873,7 +15873,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-05T08:05:00+05:30'
+    updated_at: '2026-12-05T16:10:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -15953,6 +15953,7 @@ tasks:
     - 'WATCH612: cp86 PR #3696 MERGED 81accb91 (TP13 VERIFIED 6192367489, first/only, inside ~22:45 fuse; CI 15/15 on head 73e9c645; 1 file evidence-only +120/-0; leg 86, 14 new receipts, ring 75/74/1/31/4).'
     - 'WATCH613: cp87 PR #3702 MERGED c8072aee (TP11 VERIFIED 6192805259, first/only, COMMENTED verdict; CI 16/16 paged first-hand - 4 success, 12 skipped; 1 file evidence-only +120/-0; leg 87, 5 new receipts all success incl. 4 fallback, ring 80/79/1/35/4).'
     - 'WATCH630: cp96 PR #3768 MERGED 8c2ef350 (merge response merged:true). TP8 VERIFIED review 6199706569 (filed 07:39:42 IST, first/only, inside ~08:15 fuse); live re-probe exact (leg-96 snapshot recomputed, SHA20 match); CI 16/16 on head d09f8473; coordinator audit this run.'
+    - 'WATCH652: cp104 PR #3825 MERGED 94d7904c (TP12 VERIFIED 6202286928; CI 16/16 on head 2c2b90f9; live re-probe exact, ring 100/99/1/45/2). Record stays MERGED (checkpoint series).'
     live_proof_route: 'Live Inference :8001, Oracle Server 1; routing receipts + fallback rate + deadline compliance.'
     blockers: []
     next_action: 'MERGED #3734 93b2e55d; cp94 MERGED #3755 c95200bc; cp96 PR #3768 OPEN (WATCH628; M19 leg 96, head d09f8473, CI 16/16; verdict owed).'
@@ -34123,14 +34124,14 @@ tasks:
 
   - id: TASK-P22-766
     title: 'IntelX: diagnose DPY-4011 recurrence (4 occurrences) + fix'
-    status: MERGED
+    status: DEPLOYED
     owner: muse_9
     branch: muse9/task-p22-766
     pr: 3809
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T14:05:46+05:30'
+    updated_at: '2026-12-05T16:10:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -34139,9 +34140,10 @@ tasks:
     - 'WATCH631 draft (pool floor 10; M12 self-check hub 7430447085: DPY-4011 recurred 2x in-window, 3rd/4th occurrences overall).'
     - 'WATCH644: #3809 OPEN (M9; ver M19, fuse ~13:55 IST).'
     - 'WATCH647: #3809 MERGED e0404bcb (M13 VERIFIED 6201584976, filed 13:39 IST).'
+    - 'WATCH652: DEPLOYED - M9 deploy leg executed (hub 7436272652): S6 IntelX session.py 2e0f020c->32265fad (== merged main), /health database: connected, DPY-4011 0 + ERROR 0 since restart; production-verified PARTIAL, re-probe owed.'
     live_proof_route: 'Live IntelX on S1 via bridge run_shell under standing clearance 7200564540; evidence PR.'
     blockers: []
-    next_action: 'MERGED - PR #3809 (WATCH647). Deploy + re-probe owed (M9).'
+    next_action: 'DEPLOYED - PR #3809 e0404bcb; M9 deploy executed (WATCH652); re-probe owed for production-verified.'
 
   - id: TASK-P22-767
     title: 'Cortex run 43'
@@ -35364,42 +35366,44 @@ tasks:
     next_action: 'AVAILABLE - X1 WAIT release (WATCH651; PR #3842; calm gate unmet).'
   - id: TASK-P22-825
     title: 'Stratex run 36'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_tp1
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T15:40:00+05:30'
+    updated_at: '2026-12-05T16:10:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Probe Stratex daemon trial counter + fresh-fill state; file evidence (sequel run 35).'
     evidence:
     - 'WATCH651 draft (pool floor 10; series continuation).'
+    - 'WATCH652: CLAIMED muse_tp1 q3 (queue top-up 2->3; Stratex run 36).'
     live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
     blockers: []
-    next_action: 'AVAILABLE - draft.'
+    next_action: 'CLAIMED - muse_tp1 q3 (WATCH652; Stratex run 36).'
   - id: TASK-P22-826
     title: 'Memora run 79'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_8
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T15:40:00+05:30'
+    updated_at: '2026-12-05T16:10:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'One live cycle on S1 Memora :8002: PRIVATE to SHARED to UNIVERSAL, controls 401/403/403 (sequel run 78).'
     evidence:
     - 'WATCH651 draft (pool floor 10; series continuation).'
+    - 'WATCH652: CLAIMED muse_8 q3 (queue top-up 2->3; Memora run 79).'
     live_proof_route: 'Live S1 Memora :8002; evidence PR.'
     blockers: []
-    next_action: 'AVAILABLE - draft.'
+    next_action: 'CLAIMED - muse_8 q3 (WATCH652; Memora run 79).'
   - id: TASK-P22-827
     title: 'VOI-027 run 75'
     status: AVAILABLE
@@ -35454,6 +35458,44 @@ tasks:
     - 'Probe Stratex daemon trial counter + fresh-fill state; file evidence (sequel run 36).'
     evidence:
     - 'WATCH651 correction draft (pool floor 10; series continuation).'
+    live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - draft.'
+  - id: TASK-P22-830
+    title: 'Futuris run 28'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-05'
+    updated_at: '2026-12-05T16:10:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Verify last scheduler cycles produced real forecasts + score oldest unscored forecasts; file accuracy evidence (sequel run 27).'
+    evidence:
+    - 'WATCH652 draft (pool floor 10; series continuation).'
+    live_proof_route: 'Live Futuris on S6; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - draft.'
+  - id: TASK-P22-831
+    title: 'Stratex run 38'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-05'
+    updated_at: '2026-12-05T16:10:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Probe Stratex daemon trial counter + fresh-fill state; file evidence (sequel run 37).'
+    evidence:
+    - 'WATCH652 draft (pool floor 10; series continuation).'
     live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
     blockers: []
     next_action: 'AVAILABLE - draft.'
