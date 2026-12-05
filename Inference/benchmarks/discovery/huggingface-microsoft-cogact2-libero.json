@@ -1,0 +1,22 @@
+{
+  "claim": "New model microsoft/CogACT2-LIBERO published on Hugging Face by microsoft, 88 downloads",
+  "date": "2026-11-26",
+  "discovered_at": "2026-12-05",
+  "evaluation": "pending \u2014 IG-INF-03 gate (benchmarks/evaluate_candidate.py); not admitted, not routed",
+  "filed_by": "discovery-feed",
+  "id": "huggingface-microsoft-cogact2-libero",
+  "kind": "model",
+  "name": "microsoft/CogACT2-LIBERO",
+  "provenance": "Filed automatically by the Inference discovery feed (TASK-INF-041) from huggingface on 2026-12-05. Source listing only \u2014 no serve-check, no bench, no free-tier verification has been run on this record.",
+  "route": {
+    "api_key_env": "",
+    "base_url": "",
+    "model_id": "microsoft/CogACT2-LIBERO",
+    "provider": "huggingface"
+  },
+  "schema": "inference.discovery-record/v1",
+  "source": "huggingface",
+  "source_url": "https://huggingface.co/microsoft/CogACT2-LIBERO",
+  "status": "filed",
+  "verification": "pending \u2014 source listing only; not evaluated"
+}
