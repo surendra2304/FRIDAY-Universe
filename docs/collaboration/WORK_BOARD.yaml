@@ -38393,7 +38393,7 @@ tasks:
     - 'Verify post-#1054 escalation behaviour over the last 48h of live Cortex logs - fires vs messages actually sent - file ratio evidence.'
     evidence:
     - 'WATCH624 draft (TP3 queue-2; Cortex run 40 follows run 39).'
-    - 'WATCH640: #3800 OPEN (TP1; verifier M13, fuse ~12:35).'
+    - 'WATCH640: #3800 OPEN (TP1; verifier M16, fuse ~12:25, BE131).'
     live_proof_route: 'Live S1 Cortex journal read-only via bridge run_shell; evidence PR.'
     blockers: []
     next_action: 'IN_REVIEW - PR #3800 (WATCH640).'
