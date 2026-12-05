@@ -5,7 +5,7 @@
 - **Status:** COMPLETE (evidence filed; paired verification + merge owed)
 - **Branch:** `muse15/task-p22-745-vyralx-discovery-round`
 - **Base:** origin/main `c618f8d66` (board #122 merged)
-- **Dates:** discovery 2026-12-05 04:30–08:02 IST; full-info top-ups + storyboard screens 2026-12-05 09:00–10:10 IST
+- **Dates:** discovery 2026-12-05 04:30–08:02 IST; full-info top-ups + storyboard screens 2026-12-05 09:00–09:22 IST
 
 ## Result
 
