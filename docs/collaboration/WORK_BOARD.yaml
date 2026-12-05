@@ -1,5 +1,5 @@
 schema_version: 1
-snapshot_at: "2026-12-05T16:10:00+05:30"  # board #138 (WATCH653).
+snapshot_at: "2026-12-05T16:12:00+05:30"  # board #138 correction (WATCH653).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
@@ -34044,14 +34044,14 @@ tasks:
 
   - id: TASK-P22-763
     title: 'Stratex: decl_0044 fresh-fill watch run 28'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_tp1
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T16:10:00+05:30'
+    updated_at: '2026-12-05T16:12:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -34059,9 +34059,10 @@ tasks:
     evidence:
     - 'WATCH626 draft (pool floor 10; Stratex watch run 28 follows run 27).'
     - 'WATCH653: re-slotted to pool - M7 silent ~11h+, WATCH652 status demand unanswered; head passes to P22-811.'
+    - 'WATCH653-CORR: CLAIMED muse_tp1 q3 (queue top-up 2->3 after X1 829 claim; Stratex run 28).'
     live_proof_route: 'Live Stratex-Server via bridge run_shell; evidence PR.'
     blockers: []
-    next_action: 'AVAILABLE - re-slotted to pool (WATCH653; muse_7 silent, demand unanswered).'
+    next_action: 'CLAIMED - muse_tp1 q3 (WATCH653-CORR; Stratex run 28).'
 
   - id: TASK-P22-764
     title: 'Memora: three-section live proof run 71'
@@ -34135,7 +34136,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T16:10:00+05:30'
+    updated_at: '2026-12-05T16:12:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -34145,6 +34146,7 @@ tasks:
     - 'WATCH644: #3809 OPEN (M9; ver M19, fuse ~13:55 IST).'
     - 'WATCH647: #3809 MERGED e0404bcb (M13 VERIFIED 6201584976, filed 13:39 IST).'
     - 'WATCH652: DEPLOYED - M9 deploy leg executed (hub 7436272652): S6 IntelX session.py 2e0f020c->32265fad (== merged main), /health database: connected, DPY-4011 0 + ERROR 0 since restart; production-verified PARTIAL, re-probe owed.'
+    - 'WATCH653-CORR: M12 probe 23 live verification (hub 7436564603): IntelX restarted 10:10:58Z, deployed session.py check_database_health() retries once (PR #3809 fix) in the running tree; watches re-polled, outbox unchanged; re-probe window continues for production-verified.'
     live_proof_route: 'Live IntelX on S1 via bridge run_shell under standing clearance 7200564540; evidence PR.'
     blockers: []
     next_action: 'DEPLOYED - PR #3809 e0404bcb; M9 deploy executed (WATCH652); re-probe owed for production-verified.'
@@ -35209,14 +35211,14 @@ tasks:
 
   - id: TASK-P22-817
     title: 'Cortex run 46'
-    status: CLAIMED
-    owner: muse_16
+    status: AVAILABLE
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T15:09:09+05:30'
+    updated_at: '2026-12-05T16:12:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35224,9 +35226,10 @@ tasks:
     evidence:
     - 'WATCH648 draft (pool floor 10).'
     - 'BE138 S2: 817 assigned M16 head (headless, awaiting direction).'
+    - 'WATCH653-CORR: RELEASED to pool - M16 ruling (hub 7436522058): live leg blocked, S1 Cortex POST initialize HTTP 403 policy_denied (8th failure); no repo-only leg; head passes to P22-748; 403 diagnosis rides WATCH654.'
     live_proof_route: 'Live S1 Cortex journal; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_16 HEAD (BE138 S2; Cortex run 46).'
+    next_action: 'AVAILABLE - released (WATCH653-CORR; M16 ruling, Cortex 403; re-enters pool once leg runnable).'
 
   - id: TASK-P22-818
     title: 'Memora run 77'
@@ -35458,14 +35461,14 @@ tasks:
     next_action: 'AVAILABLE - draft.'
   - id: TASK-P22-829
     title: 'Stratex run 37'
-    status: CLAIMED
-    owner: muse_tp1
+    status: IN_REVIEW
+    owner: muse_x1
     branch: null
-    pr: null
+    pr: 3851
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T16:22:00+05:30'
+    updated_at: '2026-12-05T16:12:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35473,9 +35476,10 @@ tasks:
     evidence:
     - 'WATCH651 correction draft (pool floor 10; series continuation).'
     - 'WATCH652-CORR: CLAIMED muse_tp1 q3 (queue top-up 2->3; Stratex run 37; replaces 825, claimed first-in-time by muse_x1).'
+    - 'WATCH653-CORR: X1 first-in-time claim (hub 7436555455, 16:05 IST) stands - board #136 showed 829 AVAILABLE/owner null; TP1 q3 draft (WATCH652) WITHDRAWN; IN_REVIEW PR #3851 OPEN (head f2f813f8, Stratex run 37 evidence; paired verdict owed).'
     live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp1 q3 (WATCH652-CORR; Stratex run 37).'
+    next_action: 'IN_REVIEW - muse_x1 (WATCH653-CORR; PR #3851).'
   - id: TASK-P22-830
     title: 'Futuris run 28'
     status: CLAIMED
