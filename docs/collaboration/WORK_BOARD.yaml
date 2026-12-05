@@ -34742,7 +34742,7 @@ tasks:
     evidence:
     - 'WATCH643 draft (pool floor 10).'
     - 'WATCH647: CLAIMED muse_tp4 q3 (queue top-up; 751 re-slotted to M17).'
-    - 'WATCH650: work leg complete, PR #3832 OPEN (head c11affd8, evidence-only +56/-0); verdict assigned M3, fuse ~16:50 IST.'
+    - 'WATCH650: work leg complete, PR #3832 OPEN (head c11affd8, evidence-only +56/-0); verdict assigned M3, fuse ~16:25 IST (BE139 section 1).'
     live_proof_route: 'Live Forge host; evidence PR.'
     blockers: []
     next_action: 'IN_REVIEW - muse_tp4 HEAD (WATCH650; PR #3832; then 798, then 603 per WATCH649 section 5 ruling).'
@@ -35159,7 +35159,7 @@ tasks:
     evidence:
     - 'WATCH648 draft (pool floor 10).'
     - 'BE138 S2: 815 assigned M002 head (M002 idle, both heads MERGED); claimed hub 7435697715, 15:02 IST.'
-    - 'WATCH650: work leg complete, PR #3833 OPEN (head 3b13ca6b, evidence-only +691/-0, mergeable True); verdict assigned M16, fuse ~16:50 IST.'
+    - 'WATCH650: work leg complete, PR #3833 OPEN (head 3b13ca6b, evidence-only +691/-0, mergeable True); verdict assigned TP1, fuse ~16:25 IST (BE139 section 1, first-in-time).'
     live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
     blockers: []
     next_action: 'IN_REVIEW - muse_002 HEAD (WATCH650; PR #3833).'
