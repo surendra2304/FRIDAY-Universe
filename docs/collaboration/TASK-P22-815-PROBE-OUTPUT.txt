@@ -1,0 +1,538 @@
+TASK-P22-815 — Stratex run 34 — RAW PROBE OUTPUT
+Bridge: Friday Bridge run_shell, server 4 (Stratex-Server), read-only.
+Probe window: 2026-12-05 09:32:00Z–09:36:05Z (15:02:00–15:06:05 IST).
+All 10 calls exit 0. No bridge flap this run.
+Commands and outputs as returned by the bridge.
+
+================================================================
+PROBE 1 — 09:32:00Z — daemon status + layout
+COMMAND: date -u +%FT%TZ; hostname; echo ---LAYOUT---; ls Stratex/ | head -40; echo ---STATE---; ls Stratex/state/ | head -60; echo ---DAEMON---; systemctl status Stratex-Daemon.service --no-pager | head -n 15; echo ---STRATEX---; systemctl status Stratex.service --no-pager | head -n 15
+
+2026-12-05T09:32:00Z
+stratex-server
+---LAYOUT---
+AGENT_PROGRESS.md
+AUDIT_PHASE0-2.md
+DIARY.md
+DIARY_SUMMARY.md
+Dockerfile
+FUTURES_MIGRATION_PLAN.md
+PERFORMANCE_BASELINE.md
+PROJECT_HANDOFF.md
+README.md
+REPO_ANALYSIS.md
+STRATEX_AUDIT_REPORT.md
+STRATEX_MASTER_UPGRADE_PLAN.md
+STRATEX_PAPER_LAB.md
+SYSTEM_MANIFEST.md
+TASK-STR-DAEMON-001_MONITORING.md
+__init__.py
+__pycache__
+account_client.py
+active_trades.json
+active_trades.json.lock
+advisory_gate.py
+advisory_ledger.py
+advisory_log.jsonl
+advisory_params.py
+advisory_params_state.json.lock
+advisory_scheduler.py
+advisory_telemetry.py
+ai_universe_client.py
+alerting
+analysis
+analytics
+api
+app
+atomic_io.py
+audit
+autonomy
+backtest
+backtest_engine.py
+backtester.py
+backtesting
+---STATE---
+account_balance.json
+cloud_portfolio_state.json
+daemon_heartbeat.json
+daily_summary_state.json
+equity_snapshots.jsonl
+equity_snapshots.jsonl.lock
+fill_ledger.jsonl
+fill_ledger.jsonl.bak-20261203T141224Z
+fill_ledger.jsonl.lock
+fix_symbol_map.json
+forward_scorecard.json
+legacy_close_records.json
+measurement_alerts.json
+position_tags.jsonl
+position_tags.jsonl.bak-fwdbookkeeping-20261117
+position_tags.jsonl.lock
+realized_pnl.json
+reconciliation
+scorecard.json
+shadow_open.json
+shadow_trades.jsonl
+shadow_trades.jsonl.lock
+snapshots
+startup_pair_state.json
+strategy_denylist.json
+strategy_priors.json
+strategy_priors.json.bak-1794540071
+telegram_sends.jsonl
+---DAEMON---
+● Stratex-Daemon.service - FRIDAY Universe - Stratex 24/7 IC Markets cTrader Autonomous Engine + Telegram
+     Loaded: loaded (/etc/systemd/system/Stratex-Daemon.service; enabled; preset: enabled)
+    Drop-In: /etc/systemd/system.control/Stratex-Daemon.service.d
+             └─50-MemoryMax.conf
+     Active: active (running) since Thu 2026-12-03 10:42:35 UTC; 1 day 22h ago
+   Main PID: 276918 (python)
+      Tasks: 7 (limit: 1741)
+     Memory: 166.3M (max: 512.0M available: 345.6M peak: 228.9M swap: 51.5M swap peak: 51.5M)
+        CPU: 1d 5h 55min 27.143s
+     CGroup: /system.slice/Stratex-Daemon.service
+             └─276918 /opt/friday_universe/venv/bin/python -u /opt/friday_universe/Stratex/autonomy/run_daemon.py
+
+Dec 05 09:32:02 stratex-server python[276918]: [INFO] [stratex_daemon] [STRATEX] Strategy strategy_ichimoku_trend_1d on binance_futures:XRPUSDT 1d: NO_SIGNAL - N/A
+Dec 05 09:32:03 stratex-server python[276918]: [INFO] [stratex_daemon] [STRATEX] Strategy strategy_keltner_breakout on binance_futures:XRPUSDT 1d: NO_SIGNAL - N/A
+Dec 05 09:32:03 stratex-server python[276918]: [INFO] [stratex_daemon] [STRATEX] Strategy strategy_keltner_breakout_ema20_m15 on binance_futures:XRPUSDT 1d: NO_SIGNAL - N/A
+---STRATEX---
+● Stratex.service - FRIDAY Universe - 24/7 Autonomous Algorithmic Trading
+     Loaded: loaded (/etc/systemd/system/Stratex.service; enabled; preset: enabled)
+    Drop-In: /etc/systemd/system.control/Stratex.service.d
+             └─50-MemoryMax.conf
+     Active: active (running) since Thu 2026-12-03 10:42:05 UTC; 1 day 22h ago
+   Main PID: 276782 (python)
+      Tasks: 9 (limit: 1741)
+     Memory: 290.5M (max: 512.0M available: 221.4M peak: 396.9M swap: 176.3M swap peak: 176.7M)
+        CPU: 3h 27min 9.345s
+     CGroup: /system.slice/Stratex.service
+             └─276782 /opt/friday_universe/venv/bin/python dashboard.py
+
+Dec 05 09:31:47 stratex-server python[276782]: [INFO] [ctrader_autonomous_engine] [CTRADER_ENGINE] EURUSD bracket widened to a tradable stop (0.00014 -> 0.00080, R:R 1.67)
+Dec 05 09:31:48 stratex-server python[276782]: [INFO] [strategies.ml_ensemble] ML ensemble signal: SELL confidence=0.51
+Dec 05 09:31:48 stratex-server python[276782]: [INFO] [ctrader_autonomous_engine] [CTRADER_ENGINE] GBPUSD bracket widened to a tradable stop (0.00020 -> 0.00080, R:R 1.67)
+
+[exit code 0]
+
+================================================================
+PROBE 2 — 09:32:30Z — heartbeat + ledger state
+COMMAND: echo ---HB---; cat Stratex/state/daemon_heartbeat.json; echo; echo ---REALIZED---; cat Stratex/state/realized_pnl.json; echo; echo ---LEDGER---; wc -l Stratex/state/fill_ledger.jsonl; tail -n 3 Stratex/state/fill_ledger.jsonl; echo ---LOCATE---; for f in forward_signal_log.jsonl forward_reconciliation.jsonl forward_health.json heartbeat.json testnet_trade_ledger.jsonl paper_trade_ledger.jsonl active_trades.json bot.log; do ls -la Stratex/$f Stratex/state/$f 2>/dev/null; done; echo ---SCORECARD---; head -c 1200 Stratex/state/forward_scorecard.json; echo
+
+---HB---
+{
+  "status": "RUNNING",
+  "pid": 276918,
+  "timestamp": "2026-12-05T09:32:30.303006Z",
+  "updated_at": 1796463150.3030062,
+  "scan_count": 7118,
+  "scan_interval_seconds": 15.0,
+  "last_strategy_evaluation": "2026-12-05T09:31:45.174007Z",
+  "last_cycle": {
+    "scanned": 2340,
+    "signals": 0,
+    "executed": 0,
+    "errors": 0,
+    "symbols": 30,
+    "symbols_1d": 30
+  },
+  "total_balance": 10568.68770441,
+  "total_equity": 10741.40131861,
+  "unrealized_pnl": 172.7136142,
+  "realized_pnl": 165.36157114999997,
+  "open_positions": 30,
+  "daily_loss_limit_hit": false,
+  "daily_start_equity": 10758.83900572,
+  "venue_alerts": [],
+  "measurement_alerts": [
+    "fill_ledger_reconciliation_discrepancy",
+    "fill_ledger_reconciliation_reset"
+  ],
+  "venues": [
+    "binance_futures"
+  ],
+  "market_data_transport": "rest",
+  "binance_connected": true
+}
+---REALIZED---
+{
+  "realized_pnl": 165.36157115,
+  "daily_realized_pnl": 0.0,
+  "daily_start_date": "2026-12-05",
+  "daily_loss_limit_hit": false,
+  "daily_start_equity": 10758.83900572,
+  "updated_at": 1796429054.9033906
+}
+---LEDGER---
+116 Stratex/state/fill_ledger.jsonl
+{"strategy":"strategy_keltner_breakout","engine":"daemon","venue":"binance_futures","symbol":"ETCUSDT","side":"SHORT","qty":14.63,"entry_price":5.659,"exit_price":5.199,"entry_time":1795151126.117,"exit_time":1796425776.863531,"gross_pnl":0.0,"fees":0.0,"fees_source":"broker","net_pnl":0.0,"exit_reason":"SL_TP_BROKER","order_id":"","lane":"FORWARD_TEST","record_type":"FILL","entry_order_id":"","signal_id":"","recorded_at":"2026-12-04T23:09:36.863540+00:00"}
+{"strategy":"strategy_ha_trend","engine":"daemon","venue":"binance_futures","symbol":"DOTUSDT","side":"SHORT","qty":102.7,"entry_price":0.6728,"exit_price":0.60953989,"entry_time":1795476726.906,"exit_time":1796425803.388209,"gross_pnl":0.0,"fees":0.0,"fees_source":"broker","net_pnl":0.0,"exit_reason":"SL_TP_BROKER","order_id":"","lane":"FORWARD_TEST","record_type":"FILL","entry_order_id":"","signal_id":"","recorded_at":"2026-12-04T23:10:03.388219+00:00"}
+{"strategy":"strategy_ha_trend_one_candle_4h","engine":"daemon","venue":"binance_futures","symbol":"ALGOUSDT","side":"SHORT","qty":957.6,"entry_price":0.09267,"exit_price":0.10397,"entry_time":1796414470.453,"exit_time":1796428008.385007,"gross_pnl":-10.82088,"fees":0.03982466,"fees_source":"broker","net_pnl":-10.860704660000001,"exit_reason":"SL_TP_BROKER","order_id":"","lane":"FORWARD_TEST","record_type":"FILL","entry_order_id":"","signal_id":"","recorded_at":"2026-12-04T23:46:48.385015+00:00"}
+---LOCATE---
+-rw-r--r-- 1 ubuntu ubuntu 521984 Dec  5 00:00 Stratex/forward_signal_log.jsonl
+-rw-r--r-- 1 ubuntu ubuntu 21068 Dec  5 00:00 Stratex/forward_reconciliation.jsonl
+-rw------- 1 ubuntu ubuntu 480 Dec  5 09:31 Stratex/forward_health.json
+-rw------- 1 ubuntu ubuntu 84 Dec  5 09:31 Stratex/heartbeat.json
+-rw-rw-r-- 1 ubuntu ubuntu 102280 Dec  4 23:46 Stratex/testnet_trade_ledger.jsonl
+-rw-r--r-- 1 ubuntu ubuntu 3038 Dec  5 00:00 Stratex/paper_trade_ledger.jsonl
+-rw------- 1 ubuntu ubuntu 2 Nov 14 21:03 Stratex/active_trades.json
+-rw-r--r-- 1 ubuntu ubuntu 2507466 Dec  5 09:32 Stratex/bot.log
+---SCORECARD---
+{
+  "generated_at": "2026-12-05T09:30:47.985786+00:00",
+  "source": "state/fill_ledger.jsonl + state/equity_snapshots.jsonl + state/position_tags.jsonl + live probe (if supplied)",
+  "global_forward_start": "2026-11-15T11:29:49+05:30",
+  "account_equity_usd": 5355.05,
+  "account_equity_source": "latest_snapshot @2026-12-05T08:54:56.455524+00:00",
+  "entrants": [
+    {
+      "id": "ichimoku_trend",
+      "label": "ichimoku_trend",
+      "lane": "FORWARD",
+      "sleeve": false,
+      "strategies": [
+        "strategy_ichimoku_trend",
+        "ichimoku_trend"
+      ],
+      "window_start": "2026-11-15T11:29:49+05:30",
+      "closed_trades": 4,
+      "stats_basis": "ledger_booked",
+      "closed_trades_booked": 4,
+      "closed_trades_verified": 0,
+      "closed_trades_unverified": 4,
+      "verified_net_pnl": 0,
+      "unverified_closes": [
+        {
+          "symbol": "TRXUSDT",
+          "venue": "binance_futures",
+          "order_id": "",
+          "exit_time": 1795073799.096593,
+          "recorded_at": "2026-11-19T07:36:39.097097+00:00",
+          "net_pnl": 0.0,
+          "reasons": [
+            "fallback_exit_time"
+          ]
+        },
+        {
+          "symbol": "DOTUS
+
+[exit code 0]
+
+================================================================
+PROBE 3 — 09:33Z — signal log / reconciliation / health / paper+testnet tails / decl grep
+COMMAND: echo ---SIGNAL---; wc -l Stratex/forward_signal_log.jsonl; tail -n 3 Stratex/forward_signal_log.jsonl; echo ---RECON---; tail -n 3 Stratex/forward_reconciliation.jsonl; echo ---HEALTH---; cat Stratex/forward_health.json; echo; echo ---HB2---; cat Stratex/heartbeat.json; echo; echo ---TESTNET---; tail -n 2 Stratex/testnet_trade_ledger.jsonl; echo ---PAPER---; wc -l Stratex/paper_trade_ledger.jsonl; tail -n 2 Stratex/paper_trade_ledger.jsonl; echo ---ACTIVE---; cat Stratex/active_trades.json; echo; echo ---DECL---; echo -n 'fill_ledger decl_0044: '; grep -c decl_0044 Stratex/state/fill_ledger.jsonl; echo -n 'bot.log decl_0044: '; grep -c decl_0044 Stratex/bot.log; echo -n 'signal-log decl_0044: '; grep -c decl_0044 Stratex/forward_signal_log.jsonl; echo -n 'bot.log trial: '; grep -ci trial Stratex/bot.log; echo -n 'signal-log trial: '; grep -ci trial Stratex/forward_signal_log.jsonl; echo -n 'state-json decl_0044 files: '; grep -l decl_0044 Stratex/state/*.json 2>/dev/null | head -5; echo done
+
+---SIGNAL---
+1086 Stratex/forward_signal_log.jsonl
+{"signal_id":"ea2767d1-94e8-57c0-8a31-6f2a7a683e85","timestamp":1796342400.0,"strategy":"strategy_bollinger_donchian_union","symbol":"SANDUSDT","side":"SELL","confidence":null,"confidence_status":"UNKNOWN_NOT_ESTIMATED","entry_price":0.02673,"sl":0.03242632202193647,"tp":0.009641033934190607,"decision":"REJECTED","rejection_reason":"RISK_LIMIT: Risk Block: Max simultaneous positions exceeded (5)","data_source":"BINANCE_REST","timeframe":"1d","evidence_status":"UNVALIDATED_PAPER_EXPERIMENT","logged_at":1796428834.401723}
+{"signal_id":"8e5cde54-deba-5a9c-8ee7-926f62737344","timestamp":1796342400.0,"strategy":"strategy_bollinger_donchian_union","symbol":"MANAUSDT","side":"SELL","confidence":null,"confidence_status":"UNKNOWN_NOT_ESTIMATED","entry_price":0.04634,"sl":0.053938245933511375,"tp":0.023545262199465865,"decision":"REJECTED","rejection_reason":"RISK_LIMIT: Risk Block: Max simultaneous positions exceeded (5)","data_source":"BINANCE_REST","timeframe":"1d","evidence_status":"UNVALIDATED_PAPER_EXPERIMENT","logged_at":1796428834.4859655}
+{"signal_id":"e3bcc93e-66fd-5b23-bcd5-3c664fa586f0","timestamp":1796342400.0,"strategy":"strategy_bollinger_donchian_union","symbol":"AAVEUSDT","side":"SELL","confidence":null,"confidence_status":"UNKNOWN_NOT_ESTIMATED","entry_price":77.17,"sl":96.26311521084102,"tp":19.89065436747694,"decision":"REJECTED","rejection_reason":"RISK_LIMIT: Risk Block: Max simultaneous positions exceeded (5)","data_source":"BINANCE_REST","timeframe":"1d","evidence_status":"UNVALIDATED_PAPER_EXPERIMENT","logged_at":1796428834.5668406}
+---RECON---
+{"reconciled_at": 1796294552.0803678, "status": "OK", "detail": "OK"}
+{"reconciled_at": 1796342456.4144194, "status": "OK", "detail": "OK"}
+{"reconciled_at": 1796428816.7890623, "status": "OK", "detail": "OK"}
+---HEALTH---
+{
+    "market_data": "OK",
+    "strategy": "OK",
+    "portfolio": "OK",
+    "persistence": "LOCAL_EPHEMERAL_ONLY",
+    "reconciliation": "OK",
+    "storage_scope": "CONTAINER_LOCAL_EPHEMERAL",
+    "cloud_persistence_status": "NOT_CONFIGURED",
+    "portfolio_file_status": "VALID",
+    "ledger_file_status": "VALID",
+    "signal_log_file_status": "VALID",
+    "local_write_status": "WRITABLE",
+    "experiment_started_at": 1796245993.9909246,
+    "last_update": 1796463178.3043318
+}
+---HB2---
+{"last_process_heartbeat": 1796463178.3043318, "last_market_data": 1796463178.3043318}
+---TESTNET---
+{"symbol": "DOTUSDT", "strategy": "strategy_ha_trend", "timeframe": "1d", "side": "SHORT", "quantity": 102.7, "entry_price": 0.6728, "exit_price": 0.60953989, "gross_pnl": 0.0, "fees": 0.0, "net_pnl": 0.0, "r_multiple": 0.0, "trades": 0, "exit_reason": "SL_TP_BROKER", "source": "MULTI_VENUE_RECONCILIATION", "entry_timestamp": 1795476726.906, "exit_timestamp": 1796425803.3880198, "timestamp": 1796425803.38802, "lane": "FORWARD_TEST"}
+{"symbol": "ALGOUSDT", "strategy": "strategy_ha_trend_one_candle_4h", "timeframe": "4h", "side": "SHORT", "quantity": 957.6, "entry_price": 0.09267, "exit_price": 0.10397, "gross_pnl": -10.82088, "fees": 0.03982466, "net_pnl": -10.860704660000001, "r_multiple": 0.0, "trades": 1, "exit_reason": "SL_TP_BROKER", "source": "MULTI_VENUE_RECONCILIATION", "entry_timestamp": 1796414470.453, "exit_timestamp": 1796428008.3849216, "timestamp": 1796428008.384922, "lane": "FORWARD_TEST"}
+---PAPER---
+5 Stratex/paper_trade_ledger.jsonl
+{"trade_id": "678b20fd-2021-4dee-bc37-4510d43e67f7", "symbol": "BNBUSDT", "direction": "SHORT", "entry_time": 1796342472.9235187, "exit_time": 1796428832.0460908, "entry_price": 519.66004, "exit_price": 417.63217165125155, "quantity": 1.9349196412996585, "gross_pnl": 197.4157264279291, "exit_fee": 0.8080846917666371, "funding_pnl": 0.0, "net_pnl": 196.60764173616246, "status": "CLOSED", "strategy": "strategy_bollinger_donchian_union", "strategy_version": "1.0.0", "signal_id": "2aa2b9ae-a02c-5df5-b164-825addbe7772", "evidence_status": "UNVALIDATED_PAPER_EXPERIMENT", "margin_released": 1006.0034199045184}
+{"trade_id": "d06b4a88-a6cd-41d4-883c-8aa4baa46df8", "symbol": "NEARUSDT", "direction": "LONG", "entry_time": 1796342473.578924, "exit_time": 1796428832.0500698, "entry_price": 3.4927455, "exit_price": 2.7971628208104877, "quantity": 143.1530083852399, "gross_pnl": -99.57475310664387, "exit_fee": 0.4004222727423651, "funding_pnl": 0.0, "net_pnl": -99.97517537938623, "status": "CLOSED", "strategy": "strategy_bollinger_donchian_union", "strategy_version": "1.0.0", "signal_id": "6645c795-1bc4-5065-a561-1ec3ee467dbf", "evidence_status": "UNVALIDATED_PAPER_EXPERIMENT", "margin_released": 499.7471522728725}
+---ACTIVE---
+[]
+---DECL---
+fill_ledger decl_0044: 0
+bot.log decl_0044: 0
+signal-log decl_0044: 0
+bot.log trial: 6
+signal-log trial: 0
+state-json decl_0044 files: done
+
+[exit code 0]
+
+================================================================
+PROBE 4 — 09:33Z — the 6 'trial' lines in bot.log + decl counts
+COMMAND: echo ---TRIAL-LINES---; grep -in trial Stratex/bot.log | tail -n 6; echo ---DECL-ANY---; echo -n 'bot.log decl_ (ci): '; grep -ci 'decl_' Stratex/bot.log; echo -n 'bot.log decl_0044 (cs): '; grep -c decl_0044 Stratex/bot.log; echo -n 'signal-log decl_ (ci): '; grep -ci 'decl_' Stratex/forward_signal_log.jsonl; echo ---TRIAL-COUNT-CHECK---; grep -c 'trial 4027\|trial_4027\|counter 4027\|4027' Stratex/bot.log Stratex/state/fill_ledger.jsonl 2>/dev/null; echo done
+
+---TRIAL-LINES---
+4529:{"timestamp": "2026-12-05T09:28:08.379823Z", "level": "INFO", "component": "self_experiments.loop", "message": "self-experiment starvation breaker firing: no trial in 6h, load1=1.65 load5=1.21 (gate 1.40, ceiling 4.00)", "mode": "FUTURES"}
+5978:{"timestamp": "2026-12-05T09:29:09.096992Z", "level": "INFO", "component": "self_experiments.loop", "message": "self-experiment starvation breaker firing: no trial in 6h, load1=2.11 load5=1.40 (gate 1.40, ceiling 4.00)", "mode": "FUTURES"}
+7355:{"timestamp": "2026-12-05T09:30:09.345743Z", "level": "INFO", "component": "self_experiments.loop", "message": "self-experiment starvation breaker firing: no trial in 6h, load1=1.58 load5=1.39 (gate 1.40, ceiling 4.00)", "mode": "FUTURES"}
+9289:{"timestamp": "2026-12-05T09:31:10.691362Z", "level": "INFO", "component": "self_experiments.loop", "message": "self-experiment starvation breaker firing: no trial in 6h, load1=1.91 load5=1.47 (gate 1.40, ceiling 4.00)", "mode": "FUTURES"}
+10604:{"timestamp": "2026-12-05T09:32:11.103368Z", "level": "INFO", "component": "self_experiments.loop", "message": "self-experiment starvation breaker firing: no trial in 6h, load1=2.69 load5=1.76 (gate 1.40, ceiling 4.00)", "mode": "FUTURES"}
+11754:{"timestamp": "2026-12-05T09:33:11.336736Z", "level": "INFO", "component": "self_experiments.loop", "message": "self-experiment starvation breaker firing: no trial in 6h, load1=3.23 load5=2.10 (gate 1.40, ceiling 4.00)", "mode": "FUTURES"}
+---DECL-ANY---
+bot.log decl_ (ci): 0
+bot.log decl_0044 (cs): 0
+signal-log decl_ (ci): 0
+---TRIAL-COUNT-CHECK---
+Stratex/bot.log:4
+Stratex/state/fill_ledger.jsonl:0
+done
+
+[exit code 0]
+
+================================================================
+PROBE 5 — 09:33Z — the 4 '4027' lines + self-experiments dirs + decl_0053
+COMMAND: echo ---4027-LINES---; grep -n '4027' Stratex/bot.log | tail -n 4; echo ---SELFEXP-STATE---; ls Stratex/state/ | grep -i 'self\|experiment\|trial'; ls Stratex/ | grep -i 'self\|experiment\|trial'; echo ---DECL0053---; grep -c 'decl_0053\|decl_0052' Stratex/bot.log Stratex/state/fill_ledger.jsonl Stratex/forward_signal_log.jsonl 2>/dev/null; echo done
+
+---4027-LINES---
+1459:{"timestamp": "2026-12-05T09:25:52.544027Z", "level": "INFO", "component": "stratex_daemon", "message": "[STRATEX] Strategy strategy_donchian_turtle_n55_trail on binance_futures:BCHUSDT 1d: SIGNAL - SELL", "mode": "FUTURES"}
+3401:{"timestamp": "2026-12-05T09:27:15.744027Z", "level": "INFO", "component": "stratex_daemon", "message": "[STRATEX] Strategy strategy_ensemble_book_3905 on binance_futures:AVAXUSDT 1d: SIGNAL - SELL", "mode": "FUTURES"}
+6675:{"timestamp": "2026-12-05T09:29:42.534027Z", "level": "INFO", "component": "stratex_daemon", "message": "[STRATEX] Strategy strategy_shock_breakout on binance_futures:HBARUSDT 1d: SIGNAL - SELL", "mode": "FUTURES"}
+10747:{"timestamp": "2026-12-05T09:32:17.814027Z", "level": "INFO", "component": "stratex_daemon", "message": "[STRATEX] Strategy strategy_turtle2_n20_trail_filt_4h on binance_futures:LINKUSDT 4h: NO_SIGNAL - N/A", "mode": "FUTURES"}
+---SELFEXP-STATE---
+experiments
+self_experiments
+self_experiments_data
+---DECL0053---
+Stratex/bot.log:0
+Stratex/state/fill_ledger.jsonl:0
+Stratex/forward_signal_log.jsonl:0
+done
+
+[exit code 0]
+
+================================================================
+PROBE 6 — 09:34Z — self-experiments lookup, WRONG PATH (Stratex/state/ instead of Stratex/)
+COMMAND: echo ---SELFEXP-LS---; ls -la Stratex/state/self_experiments/ Stratex/state/self_experiments_data/ Stratex/state/experiments/ 2>&1 | head -n 40; echo ---TRIAL-COUNTER-GREP---; grep -rhoE '"trial[^,]{0,80}' Stratex/state/self_experiments/ Stratex/state/self_experiments_data/ 2>/dev/null | head -n 10; echo ---COUNTER-FILES---; grep -rl 'trial_count\|trials_completed\|last_trial' Stratex/state/self_experiments/ Stratex/state/self_experiments_data/ Stratex/state/experiments/ 2>/dev/null | head; echo done
+
+---SELFEXP-LS---
+ls: cannot access 'Stratex/state/self_experiments/': No such file or directory
+ls: cannot access 'Stratex/state/self_experiments_data/': No such file or directory
+ls: cannot access 'Stratex/state/experiments/': No such file or directory
+---TRIAL-COUNTER-GREP---
+---COUNTER-FILES---
+done
+
+[exit code 0]
+
+================================================================
+PROBE 7 — 09:34Z — self-experiments lookup, CORRECT PATH (Stratex/)
+COMMAND: echo ---SELFEXP-LS---; ls -la Stratex/self_experiments/ Stratex/self_experiments_data/ Stratex/experiments/ 2>&1 | head -n 50; echo ---TRIAL-GREP---; grep -rhoE '"trial(_count|_id|s_completed)?"[^,]{0,60}' Stratex/self_experiments/ Stratex/self_experiments_data/ Stratex/experiments/ 2>/dev/null | sort | uniq -c | head -n 15; echo ---DECL-GREP---; grep -rl 'decl_0044' Stratex/self_experiments/ Stratex/self_experiments_data/ Stratex/experiments/ 2>/dev/null | head; echo done
+
+---SELFEXP-LS---
+Stratex/experiments/:
+total 996
+drwxr-xr-x  2 ubuntu ubuntu 36864 Dec  2 21:13 .
+drwxr-xr-x 79 ubuntu ubuntu 20480 Dec  5 09:34 ..
+-rw-------  1 ubuntu ubuntu  1745 Nov 17 03:01 0089dec0-8f3e-44f2-817a-3c0417228d5f.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 17 00:05 0089dec0-8f3e-44f2-817a-3c0417228d5f.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Oct 23 07:29 017e2096-65e2-4b23-8294-9599c2ed9a6b.json
+-rw-r--r--  1 ubuntu ubuntu     0 Oct 23 06:59 017e2096-65e2-4b23-8294-9599c2ed9a6b.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 20 21:55 03a6805c-01ce-4770-814a-9ff5f9cd2feb.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 20 16:11 03a6805c-01ce-4770-814a-9ff5f9cd2feb.json.lock
+-rw-------  1 ubuntu ubuntu  1745 Nov 17 11:51 050112a8-5285-4acf-abf4-eb0313db9965.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 17 11:45 050112a8-5285-4acf-abf4-eb0313db9965.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 18 15:24 054ca59a-9005-4098-8d0a-24cfc6a37881.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 18 15:11 054ca59a-9005-4098-8d0a-24cfc6a37881.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 21 21:28 058cd18e-f43c-4b6d-80a8-8bd07ba8d65d2feb.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 21 21:28 058cd18e-f43c-4b6d-80a8-8bd07ba8d65d2feb.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 17 12:27 065a9dbd-9af8-45f4-bdfa-1279d6c119a1.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 17 12:19 065a9dbd-9af8-45f4-bdfa-1279d6c119a1.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 21 22:00 066c29e1-2dc0-4b7d-9212-49f92b056a53.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 21 21:28 066c29e1-2dc0-4b7d-9212-49f92b056a53.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 18 14:20 06b9d5e9-38d5-40e9-841e-328836491140.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 18 14:07 06b9d5e9-38d5-40e9-841e-328836491140.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 16 09:09 079e1df1-7e0d-493b-b0e1-c471bcd7e785.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 16 07:57 079e1df1-7e0d-493b-b0e1-c471bcd7e785.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 21 15:04 0805379d-ba25-4c15-a996-e975b34a4df2.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 21 14:08 0805379d-ba25-4c15-a996-e975b34a4df2.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 15 16:27 083a4d21-7e0d-493b-b0e1-c471bcd7e785.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 15 16:13 083a4d21-7e0d-493b-b0e1-c471bcd7e785.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 15 23:09 08d9e287-2a43-4b25-a91c-a3b08d4c9a6b.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 15 23:07 08d9e287-2a43-4b25-a91c-a3b08d4c9a6b.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 16 23:26 0e72e44e-eabc-4bc6-ad2e-03e9799a156d.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 16 23:26 0e72e44e-eabc-4bc6-ad2e-03e9799a156d.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 15 17:10 0eefdec0-7395-4b7e-909f-846751ab7cd5.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 15 16:27 0eefdec0-7395-4b7e-909f-846751ab7cd5.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 23 14:34 12303f76-5ad9-4933-8f3c-09cb56f5dc86.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 23 13:19 12303f76-5ad9-4933-8f3c-09cb56f5dc86.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 18 16:03 13838487-892a-468f-9869-fa08497bb77e.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 18 15:56 13838487-892a-468f-9869-fa08497bb77e.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 17 19:13 1583cea1-c855-4fdf-bd41-fa3e49e853d2.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 17 18:40 1583cea1-c855-4fdf-bd41-fa3e49e853d2.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 11 17:59 16096009-f66f-482e-b35e-4efe18a0cb1e.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 11 17:51 16096009-f66f-482e-b35e-4efe18a0cb1e.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 15 12:17 1877ee43-d51c-46fe-9cb0-70709fe8d77c.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 15 12:07 1877ee43-d51c-46fe-9cb0-70709fe8d77c.json.lock
+-rw-------  1 ubuntu ubuntu  1744 Nov 10 05:28 19450371-3193-4883-baed-a8ef0a855030.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 10 05:14 19450371-3193-4883-baed-a8ef0a855030.json.lock
+-rw-------  1 ubuntu ubuntu  1746 Nov 15 08:07 1aaf8809-f2b6-4140-bb4b-f3e18663aa8a.json
+-rw-r--r--  1 ubuntu ubuntu     0 Nov 15 07:57 1aaf8809-f2b6-4140-bb4b-f3e18663aa8a.json.lock
+---TRIAL-GREP---
+      3 "trial": 3980
+      1 "trial": 3980}
+      3 "trial": 3981
+      1 "trial": 3981}
+      3 "trial": 3982
+      1 "trial": 3982}
+      3 "trial": 3983
+      1 "trial": 3983}
+      3 "trial": 3984
+      1 "trial": 3984}
+      3 "trial": 3985
+      1 "trial": 3985}
+      3 "trial": 3986
+      1 "trial": 3986}
+      3 "trial": 3987
+---DECL-GREP---
+Stratex/self_experiments_data/experiments.jsonl
+Stratex/self_experiments_data/lessons.jsonl
+Stratex/self_experiments_data/admissions.json
+Stratex/experiments/7317c093-cc21-4ee8-a9ef-8d67087b3bf0.json
+done
+
+[exit code 0]
+
+================================================================
+PROBE 8 — 09:35Z — trial count / max trial / newest trial files / decl_0044 context
+COMMAND: echo ---TRIAL-COUNT---; ls Stratex/experiments/*.json | wc -l; echo ---MAX-TRIAL---; grep -rhoE '"trial": [0-9]+' Stratex/experiments/*.json 2>/dev/null | grep -oE '[0-9]+$' | sort -n | tail -n 3; echo ---NEWEST---; ls -t Stratex/experiments/*.json | head -n 3; echo ---NEWEST-CONTENT---; for f in $(ls -t Stratex/experiments/*.json | head -n 2); do echo "== $f"; head -c 900 "$f"; echo; done; echo ---DECL0044-CTX---; grep -n 'decl_0044' Stratex/self_experiments_data/experiments.jsonl | tail -n 3; grep -n 'decl_0044' Stratex/self_experiments_data/admissions.json | tail -n 3; echo ---DATA-MTIME---; ls -la Stratex/self_experiments_data/ | head -n 20; echo done
+
+---TRIAL-COUNT---
+233
+---MAX-TRIAL---
+4023
+---NEWEST---
+Stratex/experiments/registry.json
+Stratex/experiments/7317c093-cc21-4ee8-a9ef-8d67087b3bf0.json
+Stratex/experiments/e18494cb-eb92-4bff-8f7d-c7221fbda5d3.json
+---NEWEST-CONTENT---
+== Stratex/experiments/registry.json
+{
+    "experiments": [
+        {
+            "experiment_id": "3e9994da-2af4-46f1-ac0b-4a6f97e23edc",
+            "experiment_name": "forward_exp_001",
+            "strategy_name": "strategy_swing_macd_200ema",
+            "git_sha": "b912302862e1ea3afa6094a53b18fc6609a6eb3e",
+            "created_at": 1795349811.809669,
+            "status": "ABORTED"
+        },
+        {
+            "experiment_id": "63766c23-c085-4103-abd6-373b07a1d0c7",
+            "experiment_name": "forward_exp_001",
+            "strategy_name": "strategy_swing_macd_200ema",
+            "git_sha": "958cc1331559570dc3416dec582ea1b783558061",
+            "created_at": 1795433214.6097279,
+            "status": "ABORTED"
+        },
+        {
+            "experiment_id": "12303f76-5ad9-4933-8f3c-09cb56f5dc86",
+            "experiment_name": "forward_exp_001",
+            "strategy_name": "strategy_swing_macd_200ema",
+  
+---NEWEST-CONTENT (continued, second file)---
+== Stratex/experiments/7317c093-cc21-4ee8-a9ef-8d67087b3bf0.json
+{
+    "experiment_id": "7317c093-cc21-4ee8-a9ef-8d67087b3bf0",
+    "experiment_name": "forward_exp_decl0044_union",
+    "created_at": 1796245993.9909074,
+    "git_sha": "7a602beec1eebfa4dede4a8bf856396aa232e6e0",
+    "strategy_name": "strategy_bollinger_donchian_union",
+    "strategy_version": "1.0.0",
+    "strategy_params": {
+        "declaration": "decl_0044_823c2f7c91",
+        "trial": 4023,
+        "bollinger": {
+            "member": "bollinger_trend/p20_sd2.0@crypto30/1d",
+            "period": 20,
+            "sd": 2.0,
+            "bracket": "BR24",
+            "sl_atr": 2.0,
+            "tp_atr": 4.0
+        },
+        "donchian": {
+            "member": "donchian_turtle/n55_b26@crypto30/1d",
+            "n": 55,
+            "b": 26,
+            "bracket": "BR26",
+            "sl_atr": 2.0,
+            "tp_atr": 6.0
+        },
+        "union": "LONG if either longs and neither 
+---DECL0044-CTX---
+174:{"kind": "evaluation", "ts": "2026-12-02T00:11:07.824002+00:00", "declaration_id": "decl_0044_823c2f7c91", "trial": 4023, "members": ["bollinger_trend/p20_sd2.0@crypto30/1d", "donchian_turtle/n55_b26@crypto30/1d"], "metrics": {"members": ["bollinger_trend/p20_sd2.0@crypto30/1d", "donchian_turtle/n55_b26@crypto30/1d"], "trades": 930, "wins": 327, "win_rate": 0.351613, "expectancy": 0.026585772732945503, "pf": 1.3091867904794587, "gross_profit": 104.69186103681699, "gross_loss": 79.96709239517767, "per_fold": {"W1": {"trades": 302, "expectancy": 0.02704794809897731}, "W2": {"trades": 158, "expectancy": 0.028069344269754336}, "W3": {"trades": 186, "expectancy": 0.08440130489768564}, "W4": {"trades": 142, "expectancy": -0.014143945133199186}, "W5": {"trades": 142, "expectancy": -0.011048384372734218}}, "positive_folds": 3, "folds_with_trades": 5, "holdout_trades": 317, "holdout_expectancy": 0.02725192272414681, "t_stat": 3.357708851812138, "p_one_sided": 0.00039295673052177607}}
+175:{"kind": "admission", "ts": "2026-12-02T00:11:07.826778+00:00", "declaration_id": "decl_0044_823c2f7c91", "admission_key": "selfexp_combo_cb2d064d84e4", "verdict": "FORWARD_TEST", "trial": 4023}
+176:{"kind": "result", "ts": "2026-12-02T00:11:07.826866+00:00", "declaration_id": "decl_0044_823c2f7c91", "status": "ran", "experiment_type": "combination_pair", "hypothesis": "Combining bollinger_trend/p20_sd2.0@crypto30/1d + donchian_turtle/n55_b26@crypto30/1d (@ crypto30 1d) as an equal-standing union of their judged OOS trade streams will clear the frozen bar better than the members' individual records suggest, because the member mechanisms differ (2-stream combination). Judged pooled, pre-declared, on RD-002 OOS folds W1-W5 (2024-07-01..2026-07-01).", "metrics": {"members": ["bollinger_trend/p20_sd2.0@crypto30/1d", "donchian_turtle/n55_b26@crypto30/1d"], "trades": 930, "wins": 327, "win_rate": 0.351613, "expectancy": 0.026585772732945503, "pf": 1.3091867904794587, "gross_profit": 104.69186103681699, "gross_loss": 79.96709239517767, "per_fold": {"W1": {"trades": 302, "expectancy": 0.02704794809897731}, "W2": {"trades": 158, "expectancy": 0.028069344269754336}, "W3": {"trades": 186, "expectancy": 0.08440130489768564}, "W4": {"trades": 142, "expectancy": -0.014143945133199186}, "W5": {"trades": 142, "expectancy": -0.011048384372734218}}, "positive_folds": 3, "folds_with_trades": 5, "holdout_trades": 317, "holdout_expectancy": 0.02725192272414681, "t_stat": 3.357708851812138, "p_one_sided": 0.00039295673052177607}, "verdict": {"verdict": "FORWARD_TEST", "checks": {"expectancy_gt_0": true, "pf_gte_full_bar": true, "pf_gte_second_tier": true, "trades_gte_200": true, "folds_gte_4_of_5": false, "bonferroni": false, "holdout_present": true, "holdout_expectancy_gt_0": true}, "reasons": ["second tier cleared (expectancy +2.6586%, PF 1.3092, 930 trades); full bar not met on: folds_gte_4_of_5, bonferroni — demo forward evidence decides it"]}, "trial": 4023, "admission_key": "selfexp_combo_cb2d064d84e4", "scheduling": "load_gate", "load1": 0.62451171875, "load5": 0.57177734375}
+2595:      "declaration_id": "decl_0044_823c2f7c91",
+2601:      "reason": "TASK-STR-EXP-001 SELF-EXPERIMENT admission (FORWARD_TEST): combination of bollinger_trend/p20_sd2.0@crypto30/1d, donchian_turtle/n55_b26@crypto30/1d @ crypto30 1d judged pooled on stored OOS trades (declaration decl_0044_823c2f7c91, global trial N=4023): expectancy +2.6586%/trade, PF 1.3092, 930 OOS trades, 3/5 positive folds. FORWARD_TEST lane terms as for the FWD-003 entries (0.1% per-trade risk on venue equity, 2% heat cap, kill criteria expectancy<0 or PF<1.0 after >=50 closed trades or mark-to-market drawdown >5% of venue equity), fills tagged FORWARD_TEST. Execution pending the ensemble module (slice 2): the registry fail-closes unregistered modules, so this entry cannot trade until that module lands — registered, not substituted."
+---DATA-MTIME---
+total 492
+drwxrwxr-x  3 ubuntu ubuntu   4096 Dec  5 00:10 .
+drwxr-xr-x 79 ubuntu ubuntu   20480 Dec  5 09:34 ..
+-rw-r--r--  144393 Dec  5 00:10 admissions.json
+-rw-r--r--  222778 Dec  5 00:10 experiments.jsonl
+-rw-r--r--  89228 Dec  5 00:10 lessons.jsonl
+drwxrwx---  3 ubuntu ubuntu   4096 Nov 20 06:26 stream_store
+-rw-r--r--  735 Dec  5 00:10 trial_counter.json
+done
+
+[exit code 0]
+
+================================================================
+PROBE 9 — 09:35Z — trial_counter.json + experiments.jsonl tail + max trial + decl_0044 lessons
+COMMAND: echo ---COUNTER---; cat Stratex/self_experiments_data/trial_counter.json; echo; echo ---EXPERIMENTS-TAIL---; tail -n 2 Stratex/self_experiments_data/experiments.jsonl | cut -c1-700; echo ---MAX-TRIAL-JSONL---; grep -oE '"trial": [0-9]+' Stratex/self_experiments_data/experiments.jsonl | grep -oE '[0-9]+$' | sort -n | tail -n 3; echo ---LESSONS-DECL0044---; grep -n 'decl_0044' Stratex/self_experiments_data/lessons.jsonl | tail -n 2 | cut -c1-500; echo done
+
+---COUNTER---
+{
+  "value": 4035,
+  "seed": 3979,
+  "seed_source": "Reconciled 2026-11-20 (TASK-STR-EXP-004; ~/workspace/986-activation/RECONCILIATION.md): EXP-001 seed 3,899 = programme counter at RD-020 (rd020-record/STATE.md: 'Programme trial counter now 3,899'; str-nearmiss/REPORT.md headline); +4 = 3,903 RD-021 floor reservation — trials 3,900-3,903 allocated but UNEXECUTED (strictly executed total is 3,975, not 3,979); +76 = 3,979 RD-025 executed trials 3,904-3,979 (verified against the MySQL store's RD-025 rows). RD-025's judging N of 3,987 (counter + 8 reserved E2 headroom, never consumed) is a spent judging parameter, not the counter.",
+  "updated_at": "2026-12-05T00:10:06.884409+00:00",
+  "owner": "stratex_self_experiments"
+}
+---EXPERIMENTS-TAIL---
+{"kind": "admission", "ts": "2026-12-05T00:10:06.888035+00:00", "declaration_id": "decl_0057_a6e33272b1", "admission_key": "selfexp_combo_c04e4d15a35e", "verdict": "FORWARD_TEST", "trial": 4035}
+{"kind": "result", "ts": "2026-12-05T00:10:06.888256+00:00", "declaration_id": "decl_0057_a6e33272b1", "status": "ran", "experiment_type": "combination_pair", "hypothesis": "Combining bollinger_trend/p20_sd2.0@crypto30/1d + rsi_momentum/rsi14_55_45@crypto30/1d (@ crypto30 1d) as an equal-standing union of their judged OOS trade streams will clear the frozen bar better than the members' individual records suggest, because the member mechanisms differ (2-stream combination). Judged pooled, pre-declared, on RD-002 OOS folds W1-W5 (2024-07-01..2026-07-01).", "metrics": {"members": ["bollinger_trend/p20_sd2.0@crypto30/1d", "rsi_momentum/rsi14_55_45@crypto30/1d"], "trades": 1280, "wins": 458, "win
+---MAX-TRIAL-JSONL---
+4035
+4035
+4035
+---LESSONS-DECL0044---
+44:{"ts": "2026-12-02T00:11:07.827633+00:00", "declaration_id": "decl_0044_823c2f7c91", "verdict": "FORWARD_TEST", "content": "Self-experiment decl_0044_823c2f7c91 (combination_pair, global trial N=4023) on RD-002 OOS folds W1-W5 (2024-07-01..2026-07-01): Combining bollinger_trend/p20_sd2.0@crypto30/1d + donchian_turtle/n55_b26@crypto30/1d (@ crypto30 1d) as an equal-standing union of their judged OOS trade streams will clear the frozen bar better than the members' individual records suggest, be
+done
+
+[exit code 0]
+
+================================================================
+PROBE 10 — 09:36Z — trial 4035 full metrics + bot.log SIGNAL counts + tail
+COMMAND: echo ---TRIAL4035-FULL---; grep '"trial": 4035' Stratex/self_experiments_data/experiments.jsonl | tail -n 1 | python3 -c "import json,sys; d=json.loads(sys.stdin.read()); m=d.get('metrics',{}); print('trial',d.get('trial'),'decl',d.get('declaration_id'),'verdict',d.get('verdict',{}).get('verdict') if isinstance(d.get('verdict'),dict) else d.get('verdict')); print('trades',m.get('trades'),'wins',m.get('wins'),'win_rate',m.get('win_rate'),'expectancy',m.get('expectancy'),'pf',m.get('pf'),'gross_profit',m.get('gross_profit'),'gross_loss',m.get('gross_loss'),'holdout_trades',m.get('holdout_trades'),'holdout_expectancy',m.get('holdout_expectancy'),'t_stat',m.get('t_stat'),'p',m.get('p_one_sided'))"; echo ---BOTLOG-SIGNALS---; echo -n 'SIGNAL lines in bot.log (all): '; grep -c ': SIGNAL - ' Stratex/bot.log; echo -n 'SIGNAL lines last hour (09:00Z+): '; grep ': SIGNAL - ' Stratex/bot.log | grep -c 'T09:'; echo -n 'NO_SIGNAL lines last hour: '; grep ': NO_SIGNAL' Stratex/bot.log | grep -c 'T09:3'; echo ---BOTLOG-TAIL---; tail -n 2 Stratex/bot.log | cut -c1-300; echo done
+
+---TRIAL4035-FULL---
+trial 4035 decl decl_0057_a6e33272b1 verdict FORWARD_TEST
+trades 1280 wins 458 win_rate 0.357812 expectancy 0.010870404188788438 pf 1.1237050079968478 gross_profit 126.39232327230795 gross_loss 112.47820591065882 holdout_trades 416 holdout_expectancy 0.01146270957261024 t_stat 1.7854085938177768 p 0.03709753285901117
+---BOTLOG-SIGNALS---
+SIGNAL lines in bot.log (all): 4091
+SIGNAL lines last hour (09:00Z+): 4092
+NO_SIGNAL lines last hour: 5132
+---BOTLOG-TAIL---
+{"timestamp": "2026-12-05T09:36:05.663588Z", "level": "INFO", "component": "stratex_daemon", "message": "[STRATEX] Strategy strategy_ts_momentum_roc168 on binance_futures:DOTUSDT 1d: NO_SIGNAL - N/A", "mode": "FUTURES"}
+{"timestamp": "2026-12-05T09:36:05.666303Z", "level": "INFO", "component": "stratex_daemon", "message": "[STRATEX] Strategy strategy_ts_momentum_roc42 on binance_futures:DOTUSDT 1d: NO_SIGNAL - N/A", "mode": "FUTURES"}
+done
+
+[exit code 0]
+
+— END OF PROBE OUTPUT —
+NOTE (transcriber): the bot.log SIGNAL counts in PROBE 10 are mutually inconsistent
+(4092 "last hour" > 4091 "all") because bot.log is written live while greps run;
+those two counts are NOT relied on in the evidence MD. The SIGNAL-line samples
+(PROBE 5) and the live tail (PROBE 10) are the relied-on facts.
