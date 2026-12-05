@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-05T08:28:00+05:30"  # board #121 (WATCH631); base #120 blob 2e812264; main 14387887.
+snapshot_at: "2026-12-05T08:48:00+05:30"  # board #121 (WATCH631, amended); base #120 blob 2e812264; main 2d367746.
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"  # CURRENT hub.
-main_head_at_snapshot: "143878870c7ec61f1049b912c069f46e0b147453"  # main 14387887 after #3778 merge.
+main_head_at_snapshot: "2d3677467c9b5e2f3991d763e5a7e7db342127a7"  # main 2d367746 after #3777 merge.
 warning: "Snapshot only. Refresh GitHub branches, PRs, workflows and runtime state before acting. History rewritten 2026-11-10 to purge leaked credentials."
 
 status_definitions:
@@ -37176,14 +37176,14 @@ tasks:
     next_action: 'CLAIMED - muse_6 queue-3 (WATCH606); claim when reached (VOI-027 calm-window acceptance run 63, sequel of run 62 P22-680).'
   - id: TASK-P22-691
     title: 'Stratex: decl_0044 fresh-fill watch run 21'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_13
     branch: muse13/ta***REDACTED***
     pr: 3777
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-05T08:05:00+05:30'
+    updated_at: '2026-12-05T08:48:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -37192,9 +37192,10 @@ tasks:
     - 'WATCH604 draft (pool floor 10; series continuation).'
     - 'WATCH605: P22-691 assigned Muse 13 queue-3 (queue top-up; head P22-419 Stratex ledger run 58 IN_REVIEW, queue-2 P22-671 Cortex run 30).'
     - 'WATCH630: M13 work leg COMPLETE (hub 7430009733); PR #3777 OPEN head d4c9c51f, base a7ebb8cf, 1 file evidence-only, mergeable clean; CI 15/16 settled at filing (verifier re-checks); paired verdict M6, fuse ~08:55 IST (BE123 S2). DISCREPANCY filed as-is: residual -60.6672 vs tolerance 10.79; 11 fresh FORWARD_TEST fills, decl_0044 attribution NOT proven.'
+    - 'WATCH631 amend: PR #3777 MERGED 2d367746 (M6 VERIFIED 6199909704, first/only, inside ~08:55 fuse; CI 16/16 on head d4c9c51f; DISCREPANCY filed as-is — residual -60.6672 vs tolerance 10.79, decl_0044 attribution NOT proven; production-verified PARTIAL).'
     live_proof_route: 'Live Stratex daemon on Stratex-Server; ledger read-back; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3777 OPEN (WATCH630; paired verdict M6, fuse ~08:55 IST (BE123 S2)).'
+    next_action: 'MERGED - PR #3777 (WATCH631).'
   - id: TASK-P22-692
     title: 'Memora: three-section live proof run 56'
     status: MERGED
@@ -38177,14 +38178,14 @@ tasks:
     next_action: 'MERGED #3723 e17c52de.'
   - id: TASK-P22-740
     title: 'VyralX: subtitle Short #12 (meaning-gated, subtitle-only lane)'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_002
     branch: muse002/ta***REDACTED***
     pr: 3774
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-05T07:52:00+05:30'
+    updated_at: '2026-12-05T08:48:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -38192,9 +38193,10 @@ tasks:
     evidence:
     - 'WATCH615 draft (pool floor 10; series continuation).'
     - 'WATCH629: M002 leg-1 checkpoint COMPLETE (hub 7429557214); PR #3774 OPEN head fa499092, base 6eb3e885, 1 file evidence-only, mergeable clean; CI settling at filing (verifier re-checks); paired verdict M19, fuse ~09:00 IST (WATCH629, first-in-time over BE122 TP9).'
+    - 'WATCH631 amend: PR #3774 MERGED 586ec22b (M19 VERIFIED 6199949459, first/only, inside ~09:00 fuse; CI 16/16 on head fa499092; checkpoint evidence — Short #12 has no clean source/render, BLOCKED on vein, coordinator ruling owed; five states honest all NO).'
     live_proof_route: 'VyralX render + publish path; evidence PR; publish only after end-to-end watch.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3774 OPEN (WATCH629; paired verdict M19, fuse ~09:00 IST).'
+    next_action: 'MERGED - PR #3774 (WATCH631).'
 
   - id: TASK-P22-742
     title: 'VyralX: subtitle Short #14 (meaning-gated, subtitle-only lane)'
