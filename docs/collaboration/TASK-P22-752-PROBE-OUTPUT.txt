@@ -1,0 +1,112 @@
+# TASK-P22-752 live probe — raw output (Stratex-Server, server 4, bridge run_shell, read-only)
+Probe window: 2026-12-05 ~09:19-09:25 IST (2026-12-05 03:49-03:55 UTC). Bridge UP (v1.30.0).
+Four run_shell calls, all read-only, exit 0 (call 1 exit code 1 only because the
+state/forward_health.json cat found no such file — the file lives at top level; see call 2).
+
+## Call 1 — layout / services / heartbeat (~09:19 IST)
+- /opt/friday_universe/Stratex/ contains active_trades.json, advisory_log.jsonl,
+  forward_health.json, forward_reconciliation.jsonl, forward_signal_log.jsonl,
+  heartbeat.json, paper_trade_ledger.jsonl, testnet_trade_ledger.jsonl, bot.log(.1-.5), ...
+- state/ contains account_balance.json, daemon_heartbeat.json, equity_snapshots.jsonl,
+  fill_ledger.jsonl (+ .bak-20261203T141224Z), forward_scorecard.json,
+  legacy_close_records.json, measurement_alerts.json, position_tags.jsonl,
+  realized_pnl.json, reconciliation/, scorecard.json, shadow_open.json,
+  shadow_trades.jsonl, snapshots/, startup_pair_state.json, strategy_denylist.json,
+  strategy_priors.json, telegram_sends.jsonl. (No forward_health.json, heartbeat.json
+  or forward_reconciliation.jsonl under state/ — they are top-level.)
+- Stratex-Daemon.service: active (running) since Thu 2026-12-03 10:42:35 UTC; 1 day 17h.
+  Main PID 276918 (python); Tasks 7; Memory 217.2M (max 512.0M, peak 228.9M);
+  CPU 1d 1h 58min; /opt/friday_universe/venv/bin/python -u
+  /opt/friday_universe/Stratex/autonomy/run_daemon.py
+- Stratex.service: active (running) since Thu 2026-12-03 10:42:05 UTC; Main PID 276782.
+- state/daemon_heartbeat.json: status RUNNING, pid 276918, timestamp
+  2026-12-05T03:49:15.710023Z, updated_at 1796442555.710023, scan_count 6340,
+  scan_interval_seconds 15.0, last_strategy_evaluation 2026-12-05T03:49:00.708945Z,
+  last_cycle scanned 2340 / signals 0 / executed 0 / errors 0 / symbols 30,
+  total_balance 10566.94222034, total_equity 10749.60347572,
+  unrealized_pnl 182.66125538, realized_pnl 165.36157114999997, open_positions 30,
+  daily_loss_limit_hit false, daily_start_equity 10758.83900572, venue_alerts [],
+  measurement_alerts [fill_ledger_reconciliation_discrepancy,
+  fill_ledger_reconciliation_reset], venues [binance_futures],
+  market_data_transport rest, binance_connected true.
+
+## Call 2 — ledger / PnL / scorecard / active trades (~09:21 IST)
+- fill_ledger.jsonl: 116 lines (was 105 at run 26).
+- Latest fill 1: ETCUSDT SHORT, strategy_keltner_breakout, engine daemon, venue
+  binance_futures, qty 14.63, entry 5.659, exit 5.199, entry_time 1795151126.117,
+  exit_time 1796425776.863531 (= 2026-12-04 23:09:36 UTC = 04:39:36 IST Dec 5),
+  gross_pnl 0.0, fees 0.0, fees_source broker, net_pnl 0.0, exit SL_TP_BROKER,
+  lane FORWARD_TEST, record_type FILL, recorded_at 2026-12-04T23:09:36.863540+00:00.
+- Latest fill 2: DOTUSDT SHORT, strategy_ha_trend, qty 102.7, entry 0.6728,
+  exit 0.60953989, entry_time 1795476726.906, exit_time 1796425803.388209
+  (= 23:10:03 UTC = 04:40:03 IST), gross_pnl 0.0, fees 0.0, net_pnl 0.0,
+  exit SL_TP_BROKER, lane FORWARD_TEST, record_type FILL,
+  recorded_at 2026-12-04T23:10:03.388219+00:00.
+- Latest fill 3: ALGOUSDT SHORT, strategy_ha_trend_one_candle_4h, qty 957.6,
+  entry 0.09267, exit 0.10397, entry_time 1796414470.453,
+  exit_time 1796428008.385007 (= 23:46:48 UTC = 05:16:48 IST),
+  gross_pnl -10.82088, fees 0.03982466, net_pnl -10.860704660000001,
+  exit SL_TP_BROKER, lane FORWARD_TEST, record_type FILL,
+  recorded_at 2026-12-04T23:46:48.385015+00:00.
+- state/realized_pnl.json: realized_pnl 165.36157115, daily_realized_pnl 0.0,
+  daily_start_date 2026-12-05, daily_loss_limit_hit false,
+  daily_start_equity 10758.83900572, updated_at 1796429054.9033906.
+- state/forward_scorecard.json: generated_at 2026-12-05T03:42:39.273826+00:00,
+  source "state/fill_ledger.jsonl + state/equity_snapshots.jsonl +
+  state/position_tags.jsonl + live probe (if supplied)",
+  global_forward_start 2026-11-15T11:29:49+05:30, account_equity_usd 5416.49,
+  account_equity_source "latest_snapshot @2026-12-05T02:53:39.228377+00:00".
+  (Bridge response truncated the full scorecard dump after the first entrant block;
+  the fields above are the complete captured header.)
+- active_trades.json: list, 0 entries (call 3 confirms).
+
+## Call 3 — new fills / health / reconciliation / decl search (~09:23 IST)
+- New fills since run 26 (tail -11 of fill_ledger.jsonl; all FILL, all SHORT):
+  ADAUSDT net= 19.72296472 2026-12-04T22:25:49.159292+00:00
+  INJUSDT net= 0.0 2026-12-04T22:40:56.159931+00:00
+  BTCUSDT net= 60.432266320000004 2026-12-04T22:45:55.573990+00:00
+  VETUSDT net= 21.35810052 2026-12-04T22:47:25.001869+00:00
+  SOLUSDT net= 20.8719452 2026-12-04T22:47:52.802779+00:00
+  MANAUSDT net= 0.0 2026-12-04T22:49:19.189847+00:00
+  ATOMUSDT net= 20.28270836 2026-12-04T23:07:44.612586+00:00
+  XRPUSDT net= 0.0 2026-12-04T23:08:54.387968+00:00
+  ETCUSDT net= 0.0 2026-12-04T23:09:36.863540+00:00
+  DOTUSDT net= 0.0 2026-12-04T23:10:03.388219+00:00
+  ALGOUSDT net= -10.860704660000001 2026-12-04T23:46:48.385015+00:00
+- active_trades.json: list 0.
+- forward_health.json: market_data OK, strategy OK, portfolio OK,
+  persistence LOCAL_EPHEMERAL_ONLY, reconciliation OK,
+  storage_scope CONTAINER_LOCAL_EPHEMERAL, cloud_persistence_status NOT_CONFIGURED,
+  portfolio_file_status VALID, ledger_file_status VALID,
+  signal_log_file_status VALID, local_write_status WRITABLE,
+  experiment_started_at 1796245993.9909246, last_update 1796442576.7094371.
+- heartbeat.json: last_process_heartbeat 1796442576.7094371,
+  last_market_data 1796442576.7094371.
+- forward_reconciliation.jsonl tail: reconciled_at 1796342456.4144194 status OK;
+  reconciled_at 1796428816.7890623 status OK detail OK.
+- testnet_trade_ledger.jsonl tail: ALGOUSDT, strategy_ha_trend_one_candle_4h, 4h,
+  SHORT, qty 957.6, entry 0.09267, exit 0.10397, gross -10.82088, fees 0.03982466,
+  net -10.860704660000001, r_multiple 0.0, trades 1, exit SL_TP_BROKER,
+  source MULTI_VENUE_RECONCILIATION, entry_timestamp 1796414470.453,
+  exit_timestamp 1796428008.3849216, lane FORWARD_TEST.
+- decl_0044: 0 in fill_ledger.jsonl; 0 in bot.log. No decl_[0-9]* id in bot.log.
+- 'trial' in bot.log: 0 lines.
+- /tmp (newest first, probe-related): p22709_probe2_0806.txt, p22709_probe_0806.txt,
+  p22-623-recon, p22592_recon.out, p22592_smoke.json, p22592_smokef.out,
+  p22592_smokef.py, p22592_smoke.out, p22592_smoke.py, p22592_bracket.out.
+  (No p22528 file.)
+- paper_trade_ledger.jsonl: 5 lines. Tail: NEARUSDT LONG, trade_id
+  d06b4a88-a6cd-41d4-883c-8aa4baa46df8, entry_time 1796342473.578924,
+  exit_time 1796428832.0500698, entry 3.4927455, exit 2.7971628208104877,
+  qty 143.1530083852399, gross -99.57475310664387, exit_fee 0.4004222727423651,
+  funding_pnl 0.0, net -99.97517537938623, status CLOSED,
+  strategy strategy_bollinger_donchian_union v1.0.0.
+
+## Call 4 — decl sweep / daily summary / paper new lines / account (~09:25 IST)
+- decl_00* search over state/*.json and top-level *.json: no matches.
+- state/daily_summary_state.json: {"last_summary_date": "2026-12-05"}.
+- Paper new lines (tail -2): BNBUSDT SHORT net= 196.60764173616246 CLOSED
+  exit= 1796428832.0460908; NEARUSDT LONG net= -99.97517537938623 CLOSED
+  exit= 1796428832.0500698.
+- state/account_balance.json: balance 1078.59, updated_at 2026-11-03T09:56:29.123471Z
+  (stale — not used).
