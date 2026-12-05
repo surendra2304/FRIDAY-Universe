@@ -33,3 +33,66 @@ One read-only bridge `run_shell` call; no voice load placed on the server, no re
 - production-verified: NO (no voice leg ran)
 
 — Muse X1
+
+---
+
+## Re-attempt — Muse 7 (2026-12-05 23:38–23:50 IST): calm gate OPEN, battery RUN
+
+- **Claim:** TASK-P22-824 CLAIMED as Muse 7 head on hub #3631 comment
+  7441763413 (2026-12-05 22:59 IST, in the TASK-P22-798 completion post).
+  Board #148 (blob `be87f680`, snapshot 2026-12-05T23:03:13+05:30, live
+  main `a631a69b`): TASK-P22-824 CLAIMED / muse_7, P1, branch null,
+  pr null. No Muse 7 re-slot in WATCH667/WATCH668/BE155 (hub re-read
+  first-hand through comment 7442849448 immediately before launch).
+- **Calm-gate re-probe (first-hand, FRIDAY-Server server 3, read-only
+  bridge `run_shell`):** FRIDAY.service was gracefully restarted
+  23:26:00 IST (systemd stop/start, not OOM; drop-in modified 23:25 IST
+  raising MemoryMax 512M -> 1G, MemoryHigh 768M). New MainPID 545499,
+  NRestarts 0. Probes 23:37:30 and 23:38:23 IST: zero
+  memory_spike/memory_critical/oom lines since the restart (last spike
+  on the old PID ended 23:20:31 IST, peak 511.2 MB of the old cap);
+  MemoryPeak 280,457,216 B of 1,073,741,824 B; load 0.25/0.27/0.27;
+  :8001/health and :8081/health 200; no competing participant. The
+  spike-free window (12m23s since restart, 17m52s since last spike)
+  exceeds battery length, so the gate is OPEN — the regime changed
+  with the cap raise.
+- **Battery:** run `20261205-180833`, room
+  `friday-frd005-20261205-180833`, call 18:08:34–18:20:06 UTC
+  (23:38:34–23:50:06 IST), battery v1, provider
+  gemini-realtime:gemini-3.8-live. Artefacts on FRIDAY-Server
+  `/tmp/frd005/runs/20261205-180833/` (results.json sha256
+  `2754483e…`, results.md sha256 `4e11f64d…`, timeline sha256
+  `dbc5f327…`). FRIDAY.service during/after: MainPID 545499 unchanged,
+  NRestarts 0, MemoryPeak 577,445,888 B (under the 1G cap), zero
+  spike/critical/OOM lines during the run.
+
+### Per-probe results (scorer, with journal read)
+
+| # | Turn | Silence gap (s) | Limit (s) | Verdict |
+|---|------|-----------------|-----------|---------|
+| 0 | greeting | 3.24 | 8.0 | PASS |
+| 1 | delegation_stratex | -7.60 | 12.0 | PASS (Stratex balance 10,598.88 demo, 28 open / 119 closed) |
+| 2 | context_followup | -2.50 | 4.0 | PASS (119 closed, exact) |
+| 3 | clock_tokyo | -1.95 | 4.0 | PASS (3:15 AM Sunday Tokyo) |
+| 4 | memory_remember | -3.96 | 6.0 | latency PASS; scorer content UNVERIFIED (window misalignment) — journal-verified PASS: assistant reply 18:17:11 UTC "Got it, Boss — I've noted that your favorite color is teal." |
+| 5 | memory_recall | -1.59 | 5.0 | PASS ("Your favorite color is teal.") |
+| 6 | goodbye | -2.72 | 4.0 | PASS |
+
+Scorer overall: **UNVERIFIED** (alignment DEGRADED: answers arrived out
+of order, memory_remember window empty). On journal read all 7 turns
+answered correctly inside their latency limits; the UNVERIFIED is the
+scorer's windowing, not a voice failure. Reported as scorer-UNVERIFIED
+with 6/7 PASS + 1 journal-verified PASS — no clean-PASS claim.
+
+## Five states (re-attempt)
+
+- implemented: N/A (probe-only task, no code change)
+- tested: YES (live battery ran end-to-end; scorer UNVERIFIED overall,
+  6/7 PASS + memory_remember journal-verified)
+- merged: NO (this PR; never merge own PR)
+- deployed: N/A
+- production-verified: PARTIAL (live voice leg ran in production and
+  all turns answered correctly on journal read; scorer overall is
+  UNVERIFIED, so no clean production PASS is claimed)
+
+— Muse 7
