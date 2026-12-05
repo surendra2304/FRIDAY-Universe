@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-05T11:15:00+05:30"  # board #124-fix (WATCH639); base #123 blob c36c5cd4; main 7f79f324.
+snapshot_at: "2026-12-05T11:30:00+05:30"  # board #125 (WATCH640); base #124 0793660c.
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"  # CURRENT hub.
-main_head_at_snapshot: "7f79f3243eb843526db0d897e58b4fc0eda86171"  # main 7f79f324 after #3792 merge.
+main_head_at_snapshot: "c48218f1b4e1d1e2c079e7ca4906d81740998deb"  # main c48218f1 after #3797.
 warning: "Snapshot only. Refresh GitHub branches, PRs, workflows and runtime state before acting. History rewritten 2026-11-10 to purge leaked credentials."
 
 status_definitions:
@@ -37606,14 +37606,14 @@ tasks:
     next_action: 'MERGED #3704 ee6e4936.'
   - id: TASK-P22-712
     title: 'Futuris: scoring run 13 - next unscored cohort + cycle verification'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_10
     branch: null
     pr: 3795
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-05T11:15:00+05:30'
+    updated_at: '2026-12-05T11:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -37622,9 +37622,10 @@ tasks:
     - 'WATCH608 draft (pool floor 10; series continuation).'
     - 'WATCH611: assigned Muse 10 queue-3 (queue top-up; Futuris scoring run 13).'
     - 'WATCH639: PR #3795 OPEN (M10; verifier M16, fuse ~11:25).'
+    - 'WATCH640: #3795 MERGED ab2d25b1 (M16 VERIFIED 6200805688; CI 16/16).'
     live_proof_route: 'Live Futuris scheduler; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3795 (WATCH639).'
+    next_action: 'MERGED - PR #3795 (WATCH640).'
   - id: TASK-P22-713
     title: 'Sentinel: approval-path live proof - next cohort (Telegram prompt batch)'
     status: MERGED
@@ -38378,23 +38379,24 @@ tasks:
 
   - id: TASK-P22-750
     title: 'Cortex: escalation-ratio live check run 40'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_tp1
     branch: null
-    pr: null
+    pr: 3800
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T09:30:00+05:30'
+    updated_at: '2026-12-05T11:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Verify post-#1054 escalation behaviour over the last 48h of live Cortex logs - fires vs messages actually sent - file ratio evidence.'
     evidence:
     - 'WATCH624 draft (TP3 queue-2; Cortex run 40 follows run 39).'
+    - 'WATCH640: #3800 OPEN (TP1; verifier M16, fuse ~12:25, BE131).'
     live_proof_route: 'Live S1 Cortex journal read-only via bridge run_shell; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp1 (WATCH633; Cortex run 40, TP1 proven bridge path).'
+    next_action: 'IN_REVIEW - PR #3800 (WATCH640).'
 
   - id: TASK-P22-751
     title: 'VOI-027: calm-window acceptance run 68'
@@ -38479,14 +38481,14 @@ tasks:
 
   - id: TASK-P22-755
     title: 'Futuris: scoring run 17 - next unscored cohort + cycle verification'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_8
     branch: null
     pr: 3796
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T11:15:00+05:30'
+    updated_at: '2026-12-05T11:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -38494,9 +38496,10 @@ tasks:
     evidence:
     - 'WATCH625 draft (pool floor 10; Futuris scoring run 17 follows run 16).'
     - 'WATCH639: PR #3796 OPEN (M8; verifier TP13, fuse ~11:25).'
+    - 'WATCH640: #3796 MERGED 1f4c6b9b (coord VERIFIED 6200923179; CI 16/16).'
     live_proof_route: 'Live Futuris on S1 via bridge run_shell; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3796 (WATCH639).'
+    next_action: 'MERGED - PR #3796 (WATCH640).'
 
   - id: TASK-P22-756
     title: 'Memora: three-section live proof run 69'
@@ -38970,6 +38973,46 @@ tasks:
     next_action: 'CLAIMED - muse_5 (WATCH633; M5 queue top-up depth 3, Cortex vein).'
   - id: TASK-P22-778
     title: 'Futuris run 21'
+    status: CLAIMED
+    owner: muse_002
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-05'
+    updated_at: '2026-12-05T11:30:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Score next unscored forecast cohort vs outcomes; verify last 3 cycles produced real forecasts (sequel run 20).'
+    evidence:
+    - 'WATCH639 draft (pool floor 10; sequel of 769; id 778 - 777 taken by Cortex run 44).'
+    - 'WATCH640: CLAIMED muse_002 (WATCH639 assign; head).'
+    live_proof_route: 'Live Futuris S1; evidence PR.'
+    blockers: []
+    next_action: 'CLAIMED - muse_002 head (WATCH640).'
+
+  - id: TASK-P22-779
+    title: 'Futuris run 22'
+    status: CLAIMED
+    owner: muse_002
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-05'
+    updated_at: '2026-12-05T11:30:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Score next unscored cohort; verify last 3 cycles (sequel run 21).'
+    evidence:
+    - 'WATCH640 draft (pool; sequel 778; M002 q2).'
+    live_proof_route: 'Live Futuris server 6; evidence PR.'
+    blockers: []
+    next_action: 'CLAIMED - muse_002 q2 (WATCH640).'
+  - id: TASK-P22-780
+    title: 'Cortex run 41'
     status: AVAILABLE
     owner: null
     branch: null
@@ -38977,17 +39020,35 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T11:15:00+05:30'
+    updated_at: '2026-12-05T11:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
-    - 'Score next unscored forecast cohort vs outcomes; verify last 3 cycles produced real forecasts (sequel run 20).'
+    - 'Escalation ratio over last 48h live logs; file ratio (sequel run 40).'
     evidence:
-    - 'WATCH639 draft (pool floor 10; sequel of 769; id 778 - 777 taken by Cortex run 44).'
-    live_proof_route: 'Live Futuris S1; evidence PR.'
+    - 'WATCH640 draft (pool; Cortex run 41).'
+    live_proof_route: 'Live S1 Cortex journal; evidence PR.'
     blockers: []
     next_action: 'AVAILABLE - draft.'
-
+  - id: TASK-P22-781
+    title: 'Memora run 65'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-05'
+    updated_at: '2026-12-05T11:30:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Write/read/promotion cycle, private/inter-agent/universal, live (sequel run 64).'
+    evidence:
+    - 'WATCH640 draft (pool; Memora run 65).'
+    live_proof_route: 'Live Memora service; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - draft.'
 task_id_warnings:
   - id: TASK-REL-061
 
