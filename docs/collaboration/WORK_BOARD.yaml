@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-05T13:14:10+05:30"  # board #130 (WATCH645).
+snapshot_at: "2026-12-05T13:35:06+05:30"  # board #131 (WATCH646).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
-main_head_at_snapshot: "1291874fc001b49f41e1f3bfc90e079046aef5ed"  # main 1291874f.
+main_head_at_snapshot: "8753762f3745990045157baa5f782a40bc36f827"  # main 8753762f.
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -31672,14 +31672,14 @@ tasks:
     next_action: 'MERGED - PR #3665 merged f3983289 (WATCH605). CLOSED step HELD in coordinator verification queue (WATCH606): M2 five-state claim hub 7411066813 cites the merged PR + M17 VERIFIED 6188395097 + CI 15/15 + live re-probe, but the five-piece evidence_keys are not yet on the record - flip only when the gate is met.'
   - id: TASK-P22-650
     title: 'Cortex: escalation-ratio live check run 27'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_3
     branch: muse3/task-p22-650-cortex-run-27
     pr: 3805
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-05T12:50:00+05:30'
+    updated_at: '2026-12-05T13:35:06+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -31690,9 +31690,10 @@ tasks:
     - 'WATCH610: re-slotted muse_7 -> pool (M7 silent since assignment; BE103 S4 third demand unanswered; no hub post through comment 297).'
     - 'WATCH612: assigned Muse TP3 queue-3 (queue top-up; head P22-697, queue-2 P22-678).'
     - 'WATCH643: #3805 OPEN (M3; ver M12, fuse ~13:35 IST).'
+    - 'WATCH646: #3805 MERGED bdd5dfed (M12 VERIFIED 6201431456, filed 13:11 IST).'
     live_proof_route: 'Live Cortex logs; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3805 (WATCH643).'
+    next_action: 'MERGED - PR #3805 (WATCH646).'
   - id: TASK-P22-651
     title: 'IntelX: fast-lane live proof run 5'
     status: MERGED
@@ -33809,23 +33810,24 @@ tasks:
 
   - id: TASK-P22-753
     title: 'Cortex: escalation-ratio live check run 41'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_tp3
-    branch: null
-    pr: null
+    branch: musetp3/ta***REDACTED***
+    pr: 3816
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T04:20:00+05:30'
+    updated_at: '2026-12-05T13:35:06+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Verify post-#1054 escalation behaviour over the last 48h of live Cortex logs - fires vs messages actually sent - file ratio evidence.'
     evidence:
     - 'WATCH624 draft (TP3 queue-3; Cortex run 41 follows run 40 P22-750).'
+    - 'WATCH646: #3816 OPEN (TP3; verifier M17, fuse ~14:20 IST).'
     live_proof_route: 'Live S1 Cortex journal read-only via bridge run_shell; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp3 queue-2 (WATCH628; head P22-750, q3 P22-664; Cortex run 41).'
+    next_action: 'IN_REVIEW - PR #3816 (WATCH646).'
 
   - id: TASK-P22-754
     title: 'VyralX: subtitle Short #15 (meaning-gated, subtitle-only lane)'
@@ -33892,14 +33894,14 @@ tasks:
 
   - id: TASK-P22-757
     title: 'Memora: three-section live proof run 70'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_13
     branch: muse13/task-p22-757-memora-run-70
     pr: 3814
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T13:14:10+05:30'
+    updated_at: '2026-12-05T13:35:06+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -33907,9 +33909,10 @@ tasks:
     evidence:
     - 'WATCH626 draft (pool floor 10; Memora run 70 follows run 69).'
     - 'WATCH645: #3814 OPEN (M13; verifier M19, fuse ~13:55 IST).'
+    - 'WATCH646: #3814 MERGED 8753762f (M19 VERIFIED 6201504053, filed 13:24 IST; CI 16/16 on exact head 59bb0bd2 verified first-hand).'
     live_proof_route: 'Live S1 Memora :8002 via bridge run_shell under standing clearance 7200564540; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3814 (WATCH645).'
+    next_action: 'MERGED - PR #3814 (WATCH646).'
 
   - id: TASK-P22-758
     title: 'Cortex: escalation-ratio live check run 42'
@@ -34167,14 +34170,14 @@ tasks:
 
   - id: TASK-P22-769
     title: 'Futuris run 19'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_10
     branch: muse10/task-p22-769-futuris-run-19
     pr: 3807
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T12:50:00+05:30'
+    updated_at: '2026-12-05T13:35:06+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -34183,9 +34186,10 @@ tasks:
     - 'WATCH632 draft.'
     - 'WATCH639: CLAIMED muse_10 (FUT-017 WITHDRAWN - already MERGED pr 2145; 769 replacement head).'
     - 'WATCH643: #3807 OPEN (M10; ver M6, fuse ~13:55 IST).'
+    - 'WATCH646: #3807 MERGED 4fe7087b (M6 VERIFIED 6201446869, filed 13:13 IST).'
     live_proof_route: 'Live Futuris S1; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - PR #3807 (WATCH643).'
+    next_action: 'MERGED - PR #3807 (WATCH646).'
 
   - id: TASK-P22-770
     title: 'Stratex run 28'
@@ -34379,14 +34383,14 @@ tasks:
 
   - id: TASK-P22-779
     title: 'Futuris run 22'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_002
-    branch: null
-    pr: null
+    branch: muse002/ta***REDACTED***
+    pr: 3817
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T13:14:10+05:30'
+    updated_at: '2026-12-05T13:35:06+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -34394,9 +34398,10 @@ tasks:
     evidence:
     - 'WATCH640 draft (pool; sequel 778; M002 q2).'
     - 'WATCH645: M002 claimed 779 as head (hub 7434185387) after #3802 MERGED d24cddea.'
+    - 'WATCH646: #3817 OPEN (M002; verifier M10, fuse ~14:20 IST).'
     live_proof_route: 'Live Futuris server 6; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_002 HEAD (WATCH645; hub 7434185387).'
+    next_action: 'IN_REVIEW - PR #3817 (WATCH646).'
   - id: TASK-P22-780
     title: 'Cortex run 41'
     status: CLAIMED
