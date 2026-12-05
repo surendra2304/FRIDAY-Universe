@@ -986,8 +986,23 @@ class ForecastScheduler:
             return {}
 
     def start(self) -> None:
-        """Start scheduler with registered recurring jobs."""
-        self.scheduler.add_job(self.ingest_job, "interval", minutes=15, id="ingest_job")
+        """Start scheduler with registered recurring jobs.
+
+        TASK-P22-857 (WATCH662 §4): the five interval jobs shared one
+        anchor (:04:40/:34:40), so one slow tick misfired them all at
+        once. Each job now gets a distinct start-delay offset, and
+        forecast_scoring_job gets misfire_grace_time=300s + coalesce=True
+        so a trigger delayed by seconds still runs once instead of being
+        dropped.
+        """
+        anchor = datetime.now(UTC)
+        self.scheduler.add_job(
+            self.ingest_job,
+            "interval",
+            minutes=15,
+            id="ingest_job",
+            start_date=anchor + timedelta(seconds=0),
+        )
         self.scheduler.add_job(
             self.forecast_refresh_job, "interval", minutes=60, id="forecast_refresh_job"
         )
@@ -998,16 +1013,34 @@ class ForecastScheduler:
             id="universe_provider_refresh_job",
         )
         self.scheduler.add_job(
-            self.lifecycle_sweep_job, "interval", minutes=30, id="lifecycle_sweep_job"
+            self.lifecycle_sweep_job,
+            "interval",
+            minutes=30,
+            id="lifecycle_sweep_job",
+            start_date=anchor + timedelta(seconds=60),
         )
         self.scheduler.add_job(
-            self.calibration_sweep_job, "interval", minutes=30, id="calibration_sweep_job"
+            self.calibration_sweep_job,
+            "interval",
+            minutes=30,
+            id="calibration_sweep_job",
+            start_date=anchor + timedelta(seconds=120),
         )
         self.scheduler.add_job(
-            self.forecast_scoring_job, "interval", minutes=30, id="forecast_scoring_job"
+            self.forecast_scoring_job,
+            "interval",
+            minutes=30,
+            id="forecast_scoring_job",
+            start_date=anchor + timedelta(seconds=180),
+            misfire_grace_time=300,
+            coalesce=True,
         )
         self.scheduler.add_job(
-            self.stream_risk_pulse_job, "interval", minutes=5, id="stream_risk_pulse_job"
+            self.stream_risk_pulse_job,
+            "interval",
+            minutes=5,
+            id="stream_risk_pulse_job",
+            start_date=anchor + timedelta(seconds=240),
         )
         self.scheduler.add_job(self.backtest_nightly_job, "cron", hour=2, id="backtest_nightly_job")
         self.scheduler.start()
