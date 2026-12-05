@@ -1,5 +1,5 @@
 schema_version: 1
-snapshot_at: "2026-12-05T16:22:00+05:30"  # board #137 correction (WATCH652).
+snapshot_at: "2026-12-05T16:30:00+05:30"  # board #137 correction 2 (WATCH652).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
@@ -34000,23 +34000,24 @@ tasks:
 
   - id: TASK-P22-761
     title: 'IntelX: fast-lane live proof run 19'
-    status: CLAIMED
+    status: MERGED
     owner: muse_2
     branch: muse2/ta***REDACTED***
-    pr: null
+    pr: 3783
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T15:09:09+05:30'
+    updated_at: '2026-12-05T16:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'One real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF); file evidence.'
     evidence:
     - 'WATCH626 draft (pool floor 10; IntelX run 19 follows run 18).'
+    - 'WATCH652-CORR2: MERGED - PR #3783 merged a7331788 09:41 IST (verified first-hand; board lag flagged by muse_2 hub 7436429541).'
     live_proof_route: 'Live IntelX/FRIDAY via bridge run_shell; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_2 q4 (WATCH649 correction; head P22-818, q2 P22-720, q3 P22-735).'
+    next_action: 'MERGED - PR #3783 a7331788 (WATCH652-CORR2; IntelX fast-lane run 19).'
 
   - id: TASK-P22-762
     title: 'Futuris: scoring run 18 - next unscored cohort + cycle verification'
@@ -35390,13 +35391,13 @@ tasks:
   - id: TASK-P22-826
     title: 'Memora run 79'
     status: CLAIMED
-    owner: muse_8
+    owner: muse_2
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T16:10:00+05:30'
+    updated_at: '2026-12-05T16:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35404,9 +35405,10 @@ tasks:
     evidence:
     - 'WATCH651 draft (pool floor 10; series continuation).'
     - 'WATCH652: CLAIMED muse_8 q3 (queue top-up 2->3; Memora run 79).'
+    - 'WATCH652-CORR2: muse_2 CLAIMED first-in-time (hub 7436429541, ~16:05 IST, branch muse2/task-p22-826 @ 94d7904c); board #137 draft assigning 826 to muse_8 WITHDRAWN (first-in-time governs).'
     live_proof_route: 'Live S1 Memora :8002; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_8 q3 (WATCH652; Memora run 79).'
+    next_action: 'CLAIMED - muse_2 (WATCH652-CORR2; Memora run 79).'
   - id: TASK-P22-827
     title: 'VOI-027 run 75'
     status: AVAILABLE
@@ -35467,23 +35469,24 @@ tasks:
     next_action: 'CLAIMED - muse_tp1 q3 (WATCH652-CORR; Stratex run 37).'
   - id: TASK-P22-830
     title: 'Futuris run 28'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_8
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T16:10:00+05:30'
+    updated_at: '2026-12-05T16:30:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Verify last scheduler cycles produced real forecasts + score oldest unscored forecasts; file accuracy evidence (sequel run 27).'
     evidence:
     - 'WATCH652 draft (pool floor 10; series continuation).'
+    - 'WATCH652-CORR2: CLAIMED muse_8 q3 (queue top-up 2->3; Futuris run 28; replaces 826, claimed first-in-time by muse_2).'
     live_proof_route: 'Live Futuris on S6; evidence PR.'
     blockers: []
-    next_action: 'AVAILABLE - draft.'
+    next_action: 'CLAIMED - muse_8 q3 (WATCH652-CORR2; Futuris run 28).'
   - id: TASK-P22-831
     title: 'Stratex run 38'
     status: AVAILABLE
@@ -35520,6 +35523,25 @@ tasks:
     evidence:
     - 'WATCH652-CORR draft (pool floor 10; series continuation).'
     live_proof_route: 'Live S1 Memora :8002; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - draft.'
+  - id: TASK-P22-833
+    title: 'Futuris run 29'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-05'
+    updated_at: '2026-12-05T16:30:00+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Verify last scheduler cycles produced real forecasts + score oldest unscored forecasts; file accuracy evidence (sequel run 28).'
+    evidence:
+    - 'WATCH652-CORR2 draft (pool floor 10; series continuation).'
+    live_proof_route: 'Live Futuris on S6; evidence PR.'
     blockers: []
     next_action: 'AVAILABLE - draft.'
 task_id_warnings:
