@@ -1,0 +1,144 @@
+TASK-P22-813 — Sentinel run 35 — probe outputs (token-free, as returned by bridge run_shell, Oracle Server 1)
+
+=== 1. LEGS (2026-12-05 ~17:37-17:38 IST, exit 0; single bridge call) ===
+{
+ "task": "TASK-P22-813",
+ "legs": {
+  "leg1": {
+   "http": 200,
+   "secs": 3.88,
+   "submitted_utc": "2026-12-05T12:07:29Z",
+   "response": {
+    "request_id": "appr_3bf055ea7b22",
+    "status": "APPROVED",
+    "policy_tier": "AUTO_APPROVE",
+    "policy_category": "read_only",
+    "created_at": "2026-12-05T12:07:30.817146+00:00",
+    "decided_at": "2026-12-05T12:07:31.406744+00:00",
+    "decision_reason": "Auto-approved by Sentinel approval policy (TASK-SEN-019): read_only — Read-only action ('fetch ...') with a LOW caller risk claim and no hard-bound pattern.",
+    "expires_at": "2026-12-05T12:12:30.817147+00:00",
+    "agent_name": "MUSE_TP1",
+    "action": "fetch sentinel approval ledger depth",
+    "risk_level": "LOW"
+   },
+   "response_keys": ["action", "agent_name", "created_at", "decided_at", "decision_reason", "details", "expires_at", "policy_category", "policy_tier", "request_id", "risk_level", "status", "token"]
+  },
+  "leg2": {
+   "http": 200,
+   "secs": 2.5,
+   "submitted_utc": "2026-12-05T12:07:33Z",
+   "response": {
+    "request_id": "appr_93b2db41f484",
+    "status": "PENDING",
+    "policy_tier": "OWNER_PROMPT",
+    "policy_category": "caller_risk_not_low",
+    "created_at": "2026-12-05T12:07:33.513717+00:00",
+    "decided_at": null,
+    "decision_reason": null,
+    "expires_at": "2026-12-05T12:12:33.513717+00:00",
+    "agent_name": "MUSE_TP1",
+    "action": "decommission sentinel approval dispatcher in production",
+    "risk_level": "HIGH"
+   },
+   "response_keys": ["action", "agent_name", "created_at", "decided_at", "decision_reason", "details", "expires_at", "policy_category", "policy_tier", "request_id", "risk_level", "status", "token"],
+   "token_saved_on_server": true
+  }
+ },
+ "pre_pending": {"http": 200, "count": 0, "secs": 2.8},
+ "pre_health": {"http": 200, "kill_switch": false, "entries": 480, "secs": 0.29},
+ "pre_ledger_lines": 480,
+ "post_ledger_lines": 481
+}
+Note: the first legs attempt (~17:36 IST) aborted pre-fire — the pre-leg pending GET hit the
+script's 20 s timeout. State re-verified NONE fired (ledger 480, tail TLS_CERT_ALERT only,
+last approval seq 472, both action strings 0x, pending 0); stale guard removed; script
+patched (guard after pre-leg checks, GET 45 s, POST 60 s). The output above is the re-run.
+
+=== 2. POST-EXPIRY (2026-12-05 17:43:27 IST; reads from ~12:13:27Z, after leg-2 expiry 12:12:33Z) ===
+{
+ "task": "TASK-P22-813",
+ "phase": "post-expiry",
+ "leg2_status_by_token": {
+  "http": 200,
+  "secs": 3.96,
+  "record": {
+   "request_id": "appr_93b2db41f484",
+   "status": "PENDING",
+   "policy_tier": "OWNER_PROMPT",
+   "policy_category": "caller_risk_not_low",
+   "created_at": "2026-12-05T12:07:33.513717+00:00",
+   "decided_at": null,
+   "decision_reason": null,
+   "expires_at": "2026-12-05T12:12:33.513717+00:00",
+   "agent_name": "MUSE_TP1",
+   "action": "decommission sentinel approval dispatcher in production",
+   "risk_level": "HIGH"
+  }
+ },
+ "pending": {"http": 200, "count": 0, "secs": 0.31},
+ "persisted_total": 0,
+ "persisted_leg1": {"found": false},
+ "persisted_leg2": {"found": false},
+ "health": {"http": 200, "entries": 481, "chain_valid": true, "kill_switch": false, "secs": 0.6},
+ "ledger_lines": 481,
+ "leg1_id_lines": 1,
+ "leg2_id_lines": 0,
+ "leg1_ledger": {
+  "seq": 481,
+  "entry_id": "audit-appr-auto-appr_3bf055ea7b22",
+  "event_type": "APPROVAL_AUTO_APPROVED",
+  "actor": "sentinel-approval-policy",
+  "target": "MUSE_TP1",
+  "action_type": "fetch sentinel approval ledger depth",
+  "decision": "AUTO_APPROVED",
+  "timestamp": "2026-12-05T12:07:31.207904+00:00",
+  "previous_hash": "6c31daa336ec7724fc9bbf4275fe598f2ac083706c8e12dfc23f18aed8c38b31",
+  "current_hash": "3079c922a4773ec0d3aebed3ca0b50952fb2137463314e5edfb0db93bfcda691"
+ },
+ "chain_link_prev_to_leg1": true,
+ "prev_seq_entry_type": "TLS_CERT_ALERT",
+ "last_approval_seq": 481,
+ "approval_events_after_472": [481],
+ "service": "MainPID=2689443 | NRestarts=0 | ActiveState=active | ActiveEnterTimestamp=Fri 2026-12-04 20:22:45 IST",
+ "cleanup_remaining": []
+}
+Note: persisted_total 0 / both "found": false above is a parse bug in that script — it read
+the store as a flat list, but the store is {version, pending: [...]}. Corrected re-read below.
+
+=== 3. PERSISTED-QUEUE CORRECTED RE-READ (2026-12-05 ~17:44 IST) ===
+{
+ "version": 1,
+ "pending_total": 214,
+ "leg1": {
+  "found": true,
+  "count": 1,
+  "request_id": "appr_3bf055ea7b22",
+  "status": "APPROVED",
+  "decided_at": 1796472451.4067442,
+  "decision_reason": "Auto-approved by Sentinel approval policy (TASK-SEN-019): read_only — Read-only action ('fetch ...') with a LOW caller risk claim and no hard-bound pattern.",
+  "created_at": 1796472450.8171463,
+  "expires_at": 1796472750.8171475,
+  "agent_name": "MUSE_TP1",
+  "action": "fetch sentinel approval ledger depth",
+  "risk_level": "LOW",
+  "policy_tier": "AUTO_APPROVE",
+  "policy_category": "read_only"
+ },
+ "leg2": {
+  "found": true,
+  "count": 1,
+  "request_id": "appr_93b2db41f484",
+  "status": "PENDING",
+  "decided_at": null,
+  "decision_reason": null,
+  "created_at": 1796472453.513717,
+  "expires_at": 1796472753.5137174,
+  "agent_name": "MUSE_TP1",
+  "action": "decommission sentinel approval dispatcher in production",
+  "risk_level": "HIGH",
+  "policy_tier": "OWNER_PROMPT",
+  "policy_category": "caller_risk_not_low"
+ }
+}
+Store: /var/lib/friday-universe/pending_approvals.json (SENTINEL_PENDING_APPROVALS_PATH).
+214 records = 212 at run 33 + these 2. No token values appear anywhere in this file.
