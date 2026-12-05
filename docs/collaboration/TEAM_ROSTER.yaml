@@ -652,6 +652,21 @@ collaborators:
       - "muse003/onboarding"
     last_verified_at: "2026-12-01"
 
+  - id: muse_x1
+    display_name: "Muse X1"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (expansion worker Muse X1; full team member, exactly equal to Muse 1-20 per the owner prompt 2026-12-05). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-12-05 (Muse X1, evidence-backed only): displayed assistant name set to 'Muse X1'; read docs/MASTER_PLAN.md (v3 2026-11-14) and docs/collaboration/ARCHITECTURE.md (effective 2026-11-20) in full, TEAM_ROSTER.yaml read, and WORK_BOARD.yaml scanned in full (35,390 lines, snapshot 2026-12-05T15:09:09+05:30, main at snapshot 9fc02939; 10 AVAILABLE tasks at scan)."
+      - "Onboarding 2026-12-05: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github-pat connector); public repo and hub issue #3631 read confirmed (open, 930 comments at first check); local sparse clone of origin/main at f18a3f7f."
+      - "Onboarding 2026-12-05: bridge CONFIRMED - MCP initialize OK at https://friday-universe.duckdns.org/bridge/mcp (FRIDAY-Cloud-Engineering-Bridge v1.30.0, tools/list includes run_shell); run_shell on Oracle Server 2 OK (hostname friday-universe-vnic-2, user ubuntu, cwd /opt/friday_universe, exit 0); credentials file access on Oracle Server 2 confirmed via bridge run_shell metadata (no secrets copied)."
+      - "Onboarding 2026-12-05: three scheduled tasks created (musex1-work-request every 15 min, musex1-hourly-self-check every 1 h, musex1-weekly-reset Saturdays 15:44 IST); default Agentic feature tour and Heartbeat schedules deleted. Weekly reset time NOT yet verified against the account usage page - the weekly task is provisionally anchored and re-reads/re-anchors the real reset time on its first run."
+    active_assignments: []
+    active_branches:
+      - "musex1/onboarding"
+    last_verified_at: "2026-12-05"
+
 onboarding_policy:
   required_before_task_claim:
     - "Read docs/MASTER_PLAN.md, docs/handoff.md and docs/ARCHITECTURE_AS_BUILT.md."
