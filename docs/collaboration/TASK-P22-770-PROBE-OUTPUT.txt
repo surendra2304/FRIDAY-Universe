@@ -1,0 +1,615 @@
+# TASK-P22-770 live probe — raw output (Stratex-Server, server 4, bridge run_shell, read-only)
+Probe window: 2026-12-05 ~14:22-14:25 IST (2026-12-05 08:52-08:55 UTC). Bridge flapped at leg start (3x 'MCP request did not complete' 14:17-14:20 IST), recovered — get_system_info OK (S1+S2 ONLINE, laptop_bridge READY).
+Five run_shell calls, all read-only, exit 0.
+
+## Call 1 — layout / services / heartbeat (~14:22 IST)
+2026-12-05 08:52:41 UTC
+--- layout
+AGENT_PROGRESS.md
+AUDIT_PHASE0-2.md
+DIARY.md
+DIARY_SUMMARY.md
+Dockerfile
+FUTURES_MIGRATION_PLAN.md
+PERFORMANCE_BASELINE.md
+PROJECT_HANDOFF.md
+README.md
+REPO_ANALYSIS.md
+STRATEX_AUDIT_REPORT.md
+STRATEX_MASTER_UPGRADE_PLAN.md
+STRATEX_PAPER_LAB.md
+SYSTEM_MANIFEST.md
+TASK-STR-DAEMON-001_MONITORING.md
+__init__.py
+__pycache__
+account_client.py
+active_trades.json
+active_trades.json.lock
+advisory_gate.py
+advisory_ledger.py
+advisory_log.jsonl
+advisory_params.py
+advisory_params_state.json.lock
+advisory_scheduler.py
+advisory_telemetry.py
+ai_universe_client.py
+alerting
+analysis
+analytics
+api
+app
+atomic_io.py
+audit
+autonomy
+backtest
+backtest_engine.py
+backtester.py
+backtesting
+backup
+backups
+battery_soak_runner.py
+bot.log
+bot.log.1
+bot.log.2
+bot.log.3
+bot.log.4
+bot.log.5
+bot.py
+compliance_reports
+config
+config.py
+config_ab.py
+config_manager_advanced.py
+config_production.py
+config_strategy.py
+config_template.py
+control_audit.jsonl
+daemon_book.py
+daily_loss_breaker_state.json
+dashboard.py
+data
+data.py
+data_client.py
+deploy.sh
+deploy_production.py
+deployment
+diagnostics.py
+diary
+docker-compose.yml
+docs
+evolution
+exchange_router.py
+exchanges
+exchanges_config.py
+execution
+execution.py
+execution_algos
+execution_intents.json
+execution_intents.json.lock
+experiments
+features.py
+forward_daily_reports
+forward_health.json
+forward_reconciliation.jsonl
+forward_signal_log.jsonl
+forward_signal_log.jsonl.lock
+gemini_service.py
+hardening
+heartbeat.json
+intelligence
+journal
+keys
+ledger
+logger
+logger.py
+loss_streak_breaker_state.json
+market_data_fallback.py
+market_data_quality.py
+measurement
+metrics.py
+ml_research.py
+monitoring
+monitoring_system.py
+mt5_bridge
+mypy.ini
+notifications
+numeric_safety.py
+oanda_demo
+optimization
+optimization_results
+overlay_service.py
+panel_signal_service.py
+panic_state.py
+paper_engine
+paper_equity_curve.jsonl
+paper_forward_runner.py
+paper_portfolio.json
+paper_runner_heartbeat.json
+paper_runner_supervisor.py
+paper_shadow_memora.py
+paper_shadow_processor.py
+paper_shadow_scheduler.py
+paper_trade_ledger.jsonl
+portfolio
+progress_report.jsonl
+progress_report.jsonl.lock
+pytest.ini
+quantdinger_audit.jsonl
+quantdinger_audit.jsonl.lock
+quantum
+quantum_endpoint.py
+real_advanced_trading.py
+real_deep_trading.py
+real_market_data.py
+real_market_momentum.py
+real_market_service.py
+real_trading_coach.py
+real_trading_discipline.py
+real_trading_engine.py
+regime.py
+render_market_scanner.py
+repo_wave1.py
+reporting
+reports
+requirements.lock
+requirements.txt
+research
+research_phase10
+research_phase6
+research_phase7
+research_phase8
+research_phase9
+resilience.py
+response.txt
+rigorous_backtest
+risk
+ruff.toml
+run_complete_e2e_system_test.py
+run_strategy_optimization.py
+run_stratex.py
+runtime_leases.json
+runtime_leases.json.lock
+scalping_strategy_1.pine
+scripts
+security_hardening.py
+self_experiments
+self_experiments_data
+slippage_log.json
+slippage_log.json.lock
+state
+state_backups
+static
+strategies
+strategy_adx_ema.py
+strategy_adx_ema_bare.py
+strategy_bar_patterns.py
+strategy_bar_patterns_inside_bar_4h.py
+strategy_bb_reversion.py
+strategy_bollinger_donchian_union.py
+strategy_bollinger_trend.py
+strategy_bollinger_trend_4h.py
+strategy_bollinger_trend_p20.py
+strategy_bollinger_trend_p20_fx28.py
+strategy_choppiness_breakout.py
+strategy_donchian_observe_only.py
+strategy_donchian_turtle.py
+strategy_donchian_turtle_n20_b24.py
+strategy_donchian_turtle_n20_b26.py
+strategy_donchian_turtle_n20_b26_4h.py
+strategy_donchian_turtle_n20_trail.py
+strategy_donchian_turtle_n20_trail_4h.py
+strategy_donchian_turtle_n55_b24.py
+strategy_donchian_turtle_n55_trail.py
+strategy_donchian_turtle_n55_trail_4h.py
+strategy_dow_effect.py
+strategy_ehlers_hma.py
+strategy_ensemble_book_3900.py
+strategy_ensemble_book_3905.py
+strategy_ensemble_book_3906.py
+strategy_ensemble_book_3927.py
+strategy_ensemble_book_3928.py
+strategy_ensemble_book_3929.py
+strategy_ensemble_book_3933.py
+strategy_ensemble_book_3978.py
+strategy_ensemble_book_4023.py
+strategy_factory_winner_3.py
+strategy_factory_winner_4.py
+strategy_ha_trend.py
+strategy_ha_trend_one_candle.py
+strategy_ha_trend_one_candle_4h.py
+strategy_ha_trend_two_candle_4h.py
+strategy_hybrid.py
+strategy_ichimoku_trend.py
+strategy_ichimoku_trend_1d.py
+strategy_ichimoku_trend_raw.py
+strategy_keltner_breakout.py
+strategy_keltner_breakout_ema20_m15.py
+strategy_keltner_breakout_ema20_m15_4h.py
+strategy_keltner_breakout_ema20_m2_4h.py
+strategy_keltner_breakout_ema50_m2.py
+strategy_keltner_breakout_forex.py
+strategy_macd_trend.py
+strategy_mean_reversion_scalper.py
+strategy_ml.py
+strategy_mtf_confluence.py
+strategy_mtf_confluence_1d.py
+strategy_psar_trend_af001_max010.py
+strategy_psar_trend_af002_max020.py
+strategy_registry.json
+strategy_registry.json.lock
+strategy_rsi_divergence_scalper.py
+strategy_rsi_momentum.py
+strategy_rsi_momentum_forex.py
+strategy_rsi_momentum_rsi7_60_40.py
+strategy_scalping_breakout.py
+strategy_shock_breakout.py
+strategy_shock_breakout_1wk.py
+strategy_shock_breakout_k15.py
+strategy_sleeve_shock_breakout.py
+strategy_stoch_reversion.py
+strategy_stoch_reversion_crypto.py
+strategy_stoch_reversion_k14_filt.py
+strategy_supertrend_atr.py
+strategy_supertrend_bare.py
+strategy_ts_momentum.py
+strategy_ts_momentum_roc168.py
+strategy_ts_momentum_roc168_rd001.py
+strategy_ts_momentum_roc24_fx12.py
+strategy_ts_momentum_roc42.py
+strategy_ts_momentum_roc42_4h.py
+strategy_ts_momentum_roc72_fx28.py
+strategy_tsmom2_dual_crypto.py
+strategy_tsmom2_dual_crypto_1d.py
+strategy_turtle2.py
+strategy_turtle2_n20_trail_filt.py
+strategy_turtle2_n20_trail_filt_4h.py
+strategy_turtle2_n55_trail_filt_4h.py
+strategy_vol_adaptive_trend.py
+strategy_vol_adaptive_trend_ema12_26_nogate_4h.py
+strategy_vol_adaptive_trend_ema20_50_gate_4h.py
+strategy_vol_adaptive_trend_ema20_50_nogate.py
+strategy_vol_adaptive_trend_ema20_50_nogate_4h.py
+strategy_vol_compression.py
+strategy_vol_compression_squeeze_raw.py
+strategy_vol_regime_trend.py
+strategy_vol_regime_trend_don20_gate_lo.py
+strategy_vol_regime_trend_ema12_48_gate_lo.py
+strategy_volatility_breakout.py
+strategy_volume_breakout.py
+strategy_vwap_scalper.py
+strategy_wf_select_tsmom.py
+strategy_xs_lowvol.py
+strategy_xs_momentum.py
+strategy_zscore_reversion.py
+stratex_agents
+stratex_backtrader_adapter
+stratex_ccxt_adapter
+stratex_freqtrade_adapter
+stratex_hummingbot
+stratex_jesse
+stratex_lean
+stratex_more_integrations
+stratex_nautilus
+stratex_nautilus_adapter
+stratex_openbb
+stratex_paper_lab.py
+stratex_quantdinger
+stratex_upgrade
+stratex_vectorbt
+telemetry
+test_bot.log
+test_engine_start.py
+test_hub.py
+test_simple.py
+test_telegram.py
+test_telegram_commands.py
+test_telegram_polling.py
+test_telegram_polling2.py
+testnet_advisory_scheduler.py
+testnet_balance_events.jsonl
+testnet_balance_events.jsonl.lock
+testnet_baseline.json
+testnet_engine
+testnet_equity_history.jsonl
+testnet_equity_history.jsonl.lock
+testnet_execution_events.jsonl
+testnet_execution_events.jsonl.lock
+testnet_heartbeat.json
+testnet_opportunity_log.jsonl
+testnet_opportunity_log.jsonl.lock
+testnet_portfolio.json
+testnet_portfolio.json.lock
+testnet_position_history.jsonl
+testnet_position_history.jsonl.lock
+testnet_signals_log.jsonl
+testnet_signals_log.jsonl.lock
+testnet_trade_events.jsonl
+testnet_trade_events.jsonl.lock
+testnet_trade_ledger.jsonl
+testnet_trade_ledger.jsonl.lock
+tests
+trade_log.csv
+trading_pause.py
+trading_pause_state.json
+trading_report.py
+wf_select_service.py
+--- state
+account_balance.json
+cloud_portfolio_state.json
+daemon_heartbeat.json
+daily_summary_state.json
+equity_snapshots.jsonl
+equity_snapshots.jsonl.lock
+fill_ledger.jsonl
+fill_ledger.jsonl.bak-20261203T141224Z
+fill_ledger.jsonl.lock
+fix_symbol_map.json
+forward_scorecard.json
+legacy_close_records.json
+measurement_alerts.json
+position_tags.jsonl
+position_tags.jsonl.bak-fwdbookkeeping-20261117
+position_tags.jsonl.lock
+realized_pnl.json
+reconciliation
+scorecard.json
+shadow_open.json
+shadow_trades.jsonl
+shadow_trades.jsonl.lock
+snapshots
+startup_pair_state.json
+strategy_denylist.json
+strategy_priors.json
+strategy_priors.json.bak-1794540071
+telegram_sends.jsonl
+--- daemon service
+● Stratex-Daemon.service - FRIDAY Universe - Stratex 24/7 IC Markets cTrader Autonomous Engine + Telegram
+     Loaded: loaded (/etc/systemd/system/Stratex-Daemon.service; enabled; preset: enabled)
+    Drop-In: /etc/systemd/system.control/Stratex-Daemon.service.d
+             └─50-MemoryMax.conf
+     Active: active (running) since Thu 2026-12-03 10:42:35 UTC; 1 day 22h ago
+   Main PID: 276918 (python)
+      Tasks: 7 (limit: 1741)
+     Memory: 212.9M (max: 512.0M available: 299.0M peak: 228.9M swap: 49.6M swap peak: 49.6M)
+        CPU: 1d 5h 28min 22.290s
+     CGroup: /system.slice/Stratex-Daemon.service
+             └─276918 /opt/friday_universe/venv/bin/python -u /opt/friday_universe/Stratex/autonomy/run_daemon.py
+
+Dec 05 08:52:41 stratex-server python[276918]: [INFO] [stratex_daemon] [STRATEX] Strategy strategy_vol_compression on binance_futures:MANAUSDT 1h: NO_SIGNAL - N/A
+Dec 05 08:52:41 stratex-server python[276918]: [INFO] [stratex_daemon] [STRATEX] Strategy strategy_vol_compression_squeeze_raw on binance_futures:MANAUSDT 1h: NO_SIGNAL - N/A
+Dec 05 08:52:41 stratex-server python[276918]: [INFO] [stratex_daemon] [STRATEX] Strategy strategy_volatility_breakout on binance_futures:MANAUSDT 1h: NO_SIGNAL - N/A
+Dec 05 08:52:41 stratex-server python[276918]: [INFO] [stratex_daemon] [STRATEX] Strategy strategy_vol_regime_trend on binance_futures:MANAUSDT 2h: NO_SIGNAL - N/A
+Dec 05 08:52:41 stratex-server python[276918]: [INFO] [stratex_daemon] [STRATEX] Strategy strategy_vol_regime_trend_don20_gate_lo on binance_futures:MANAUSDT 2h: NO_SIGNAL - N/A
+Dec 05 08:52:41 stratex-server python[276918]: [INFO] [stratex_daemon] [STRATEX] Strategy strategy_vol_regime_trend_ema12_48_gate_lo on binance_futures:MANAUSDT 2h: NO_SIGNAL - N/A
+Dec 05 08:52:41 stratex-server python[276918]: [INFO] [stratex_daemon] [STRATEX] Strategy strategy_bar_patterns on binance_futures:AAVEUSDT 1d: NO_SIGNAL - N/A
+Dec 05 08:52:41 stratex-server python[276918]: [INFO] [stratex_daemon] [STRATEX] Strategy strategy_bollinger_trend on binance_futures:AAVEUSDT 1d: NO_SIGNAL - N/A
+--- stratex service
+● Stratex.service - FRIDAY Universe - 24/7 Autonomous Algorithmic Trading
+     Loaded: loaded (/etc/systemd/system/Stratex.service; enabled; preset: enabled)
+    Drop-In: /etc/systemd/system.control/Stratex.service.d
+             └─50-MemoryMax.conf
+     Active: active (running) since Thu 2026-12-03 10:42:05 UTC; 1 day 22h ago
+   Main PID: 276782 (python)
+      Tasks: 10 (limit: 1741)
+     Memory: 290.4M (max: 512.0M available: 221.5M peak: 396.9M swap: 176.3M swap peak: 176.7M)
+        CPU: 3h 23min 52.381s
+     CGroup: /system.slice/Stratex.service
+             └─276782 /opt/friday_universe/venv/bin/python dashboard.py
+
+--- heartbeat
+{
+  "status": "RUNNING",
+  "pid": 276918,
+  "timestamp": "2026-12-05T08:52:43.224024Z",
+  "updated_at": 1796460763.2240243,
+  "scan_count": 7041,
+  "scan_interval_seconds": 15.0,
+  "last_strategy_evaluation": "2026-12-05T08:52:43.223547Z",
+  "last_cycle": {
+    "scanned": 2340,
+    "signals": 0,
+    "executed": 0,
+    "errors": 0,
+    "symbols": 30,
+    "symbols_1d": 30
+  },
+  "total_balance": 10573.33919707,
+  "total_equity": 10726.27180895,
+  "unrealized_pnl": 152.93261188,
+  "realized_pnl": 165.36157114999997,
+  "open_positions": 30,
+  "daily_loss_limit_hit": false,
+  "daily_start_equity": 10758.83900572,
+  "venue_alerts": [],
+  "measurement_alerts": [
+    "fill_ledger_reconciliation_discrepancy",
+    "fill_ledger_reconciliation_reset"
+  ],
+  "venues": [
+    "binance_futures"
+  ],
+  "market_data_transport": "rest",
+  "binance_connected": true
+}
+[exit code 0]
+
+## Call 2 — ledger / PnL / scorecard / active trades (~14:23 IST)
+--- fill ledger lines
+116 state/fill_ledger.jsonl
+--- latest 3 fills
+{"strategy":"strategy_keltner_breakout","engine":"daemon","venue":"binance_futures","symbol":"ETCUSDT","side":"SHORT","qty":14.63,"entry_price":5.659,"exit_price":5.199,"entry_time":1795151126.117,"exit_time":1796425776.863531,"gross_pnl":0.0,"fees":0.0,"fees_source":"broker","net_pnl":0.0,"exit_reason":"SL_TP_BROKER","order_id":"","lane":"FORWARD_TEST","record_type":"FILL","entry_order_id":"","signal_id":"","recorded_at":"2026-12-04T23:09:36.863540+00:00"}
+{"strategy":"strategy_ha_trend","engine":"daemon","venue":"binance_futures","symbol":"DOTUSDT","side":"SHORT","qty":102.7,"entry_price":0.6728,"exit_price":0.60953989,"entry_time":1795476726.906,"exit_time":1796425803.388209,"gross_pnl":0.0,"fees":0.0,"fees_source":"broker","net_pnl":0.0,"exit_reason":"SL_TP_BROKER","order_id":"","lane":"FORWARD_TEST","record_type":"FILL","entry_order_id":"","signal_id":"","recorded_at":"2026-12-04T23:10:03.388219+00:00"}
+{"strategy":"strategy_ha_trend_one_candle_4h","engine":"daemon","venue":"binance_futures","symbol":"ALGOUSDT","side":"SHORT","qty":957.6,"entry_price":0.09267,"exit_price":0.10397,"entry_time":1796414470.453,"exit_time":1796428008.385007,"gross_pnl":-10.82088,"fees":0.03982466,"fees_source":"broker","net_pnl":-10.860704660000001,"exit_reason":"SL_TP_BROKER","order_id":"","lane":"FORWARD_TEST","record_type":"FILL","entry_order_id":"","signal_id":"","recorded_at":"2026-12-04T23:46:48.385015+00:00"}
+--- realized pnl
+{
+  "realized_pnl": 165.36157115,
+  "daily_realized_pnl": 0.0,
+  "daily_start_date": "2026-12-05",
+  "daily_loss_limit_hit": false,
+  "daily_start_equity": 10758.83900572,
+  "updated_at": 1796429054.9033906
+}--- scorecard head
+{
+  "generated_at": "2026-12-05T08:45:39.622456+00:00",
+  "source": "state/fill_ledger.jsonl + state/equity_snapshots.jsonl + state/position_tags.jsonl + live probe (if supplied)",
+  "global_forward_start": "2026-11-15T11:29:49+05:30",
+  "account_equity_usd": 5365.57,
+  "account_equity_source": "latest_snapshot @2026-12-05T07:54:44.548970+00:00",
+  "entrants": [
+    {
+      "id": "ichimoku_trend",
+      "label": "ichimoku_trend",
+      "lane": "FORWARD",
+      "sleeve": false,
+      "strategies": [
+        "strategy_ichimoku_trend",
+        "ichimoku_trend"
+      ],
+      "window_start": "2026-11-15T11:29:49+05:30",
+      "closed_trades": 4,
+      "stats_basis": "ledger_booked",
+      "closed_trades_booked": 4,
+      "closed_trades_verified": 0,
+      "closed_trades_unverified": 4,
+      "verified_net_pnl": 0,
+      "unverified_closes": [
+        {
+          "symbol": "TRXUSDT",
+          "venue": "binance_futures",
+          "order_id": "",
+          "exit_time": 1795073799.096593,
+          "recorded_at": "2026-11-19T07:36:39.097097+00:00",
+          "net_pnl": 0.0,
+          "reasons": [
+            "fallback_exit_time"
+          ]
+        },
+        {
+          "symbol": "DOTUSDT",
+          "venue": "binance_futures",
+          "order_id": "",
+          "exit_time": 1795188270.1023657,
+          "recorded_at": "2026-11-20T15:24:30.102379+00:00",
+          "net_pnl": 20.49,
+          "reasons": [
+            "fallback_exit_time"
+          ]
+        },
+        {
+          
+--- active trades
+[]
+[exit code 0]
+
+## Call 3 — fills tail / health / reconciliation / decl search (~14:23 IST)
+--- new fills since run27 (tail -30, net + exit)
+SOLUSDT SHORT net= -10.415118 2026-12-01T12:52:48.805645+00:00
+LTCUSDT LONG net= -10.62210864 2026-12-02T07:20:38.784302+00:00
+ADAUSDT LONG net= -10.7529696 2026-12-02T21:45:21.896700+00:00
+XLMUSDT SHORT net= 31.33001626 2026-12-03T05:58:32.091000+00:00
+ETHUSDT LONG net= -10.53332457 2026-12-03T05:58:39.067000+00:00
+SOLUSDT SHORT net= 20.467599200000002 2026-12-03T07:20:04.749632+00:00
+ALGOUSDT SHORT net= -10.39785361 2026-12-03T07:32:59.070000+00:00
+BTCUSDT LONG net= -10.7744018 2026-12-03T09:22:49.231000+00:00
+VETUSDT LONG net= -9.97251876 2026-12-03T09:39:29.075000+00:00
+WIFUSDT LONG net= -0.028514 2026-12-03T10:48:28.231000+00:00
+TRXUSDT SHORT net= 0.0 2026-12-03T18:18:24.628489+00:00
+ALGOUSDT LONG net= -10.224381730000001 2026-12-03T18:18:26.788325+00:00
+ETHUSDT SHORT net= -10.66165848 2026-12-03T21:22:09.361720+00:00
+SOLUSDT SHORT net= -10.42491696 2026-12-03T22:15:23.911496+00:00
+WIFUSDT LONG net= -0.032842 2026-12-04T05:26:58.544864+00:00
+ATOMUSDT SHORT net= 0.0 2026-12-04T18:01:14.277616+00:00
+ALGOUSDT LONG net= -10.59698592 2026-12-04T19:26:20.442573+00:00
+LTCUSDT SHORT net= 30.72949533 2026-12-04T20:06:10.871304+00:00
+XLMUSDT SHORT net= 20.631321699999997 2026-12-04T20:24:34.750711+00:00
+ADAUSDT SHORT net= 19.72296472 2026-12-04T22:25:49.159284+00:00
+INJUSDT SHORT net= 0.0 2026-12-04T22:40:56.159920+00:00
+BTCUSDT SHORT net= 60.432266320000004 2026-12-04T22:45:55.573982+00:00
+VETUSDT SHORT net= 21.35810052 2026-12-04T22:47:25.001857+00:00
+SOLUSDT SHORT net= 20.8719452 2026-12-04T22:47:52.802771+00:00
+MANAUSDT SHORT net= 0.0 2026-12-04T22:49:19.189839+00:00
+ATOMUSDT SHORT net= 20.28270836 2026-12-04T23:07:44.612577+00:00
+XRPUSDT SHORT net= 0.0 2026-12-04T23:08:54.387959+00:00
+ETCUSDT SHORT net= 0.0 2026-12-04T23:09:36.863531+00:00
+DOTUSDT SHORT net= 0.0 2026-12-04T23:10:03.388209+00:00
+ALGOUSDT SHORT net= -10.860704660000001 2026-12-04T23:46:48.385007+00:00
+--- health
+{
+    "market_data": "OK",
+    "strategy": "OK",
+    "portfolio": "OK",
+    "persistence": "LOCAL_EPHEMERAL_ONLY",
+    "reconciliation": "OK",
+    "storage_scope": "CONTAINER_LOCAL_EPHEMERAL",
+    "cloud_persistence_status": "NOT_CONFIGURED",
+    "portfolio_file_status": "VALID",
+    "ledger_file_status": "VALID",
+    "signal_log_file_status": "VALID",
+    "local_write_status": "WRITABLE",
+    "experiment_started_at": 1796245993.9909246,
+    "last_update": 1796460759.9128928
+}--- heartbeat top
+{"last_process_heartbeat": 1796460759.9128928, "last_market_data": 1796460759.9128928}--- recon tail
+{"reconciled_at": 1796342456.4144194, "status": "OK", "detail": "OK"}
+{"reconciled_at": 1796428816.7890623, "status": "OK", "detail": "OK"}
+--- testnet tail
+{"symbol": "ALGOUSDT", "strategy": "strategy_ha_trend_one_candle_4h", "timeframe": "4h", "side": "SHORT", "quantity": 957.6, "entry_price": 0.09267, "exit_price": 0.10397, "gross_pnl": -10.82088, "fees": 0.03982466, "net_pnl": -10.860704660000001, "r_multiple": 0.0, "trades": 1, "exit_reason": "SL_TP_BROKER", "source": "MULTI_VENUE_RECONCILIATION", "entry_timestamp": 1796414470.453, "exit_timestamp": 1796428008.3849216, "timestamp": 1796428008.384922, "lane": "FORWARD_TEST"}
+--- decl_0044 in ledger
+0
+--- trial in bot.log
+0
+--- decl ids in bot.log
+--- paper lines
+5 paper_trade_ledger.jsonl
+
+[exit code 0]
+
+## Call 4 — decl sweep / daily summary / paper tail / account (~14:24 IST)
+--- decl sweep state json
+(end sweep)
+--- daily summary
+{
+  "last_summary_date": "2026-12-05"
+}--- paper tail
+BTCUSDT None net= -119.53425097515661
+BTCUSDT None net= -115.48105033575773
+BTCUSDT None net= 181.83341043769076
+BNBUSDT None net= 196.60764173616246
+NEARUSDT None net= -99.97517537938623
+--- account balance
+{
+  "balance": 1078.59,
+  "updated_at": "2026-11-03T09:56:29.123471Z"
+}
+[exit code 0]
+
+## Call 5 — trial-counter sweep / signal log / /tmp (~14:25 IST)
+--- trial in state json
+(end)
+--- trial in forward_signal_log
+0
+--- signal log lines
+1086 forward_signal_log.jsonl
+--- signal log tail
+{"signal_id":"ea2767d1-94e8-57c0-8a31-6f2a7a683e85","timestamp":1796342400.0,"strategy":"strategy_bollinger_donchian_union","symbol":"SANDUSDT","side":"SELL","confidence":null,"confidence_status":"UNKNOWN_NOT_ESTIMATED","entry_price":0.02673,"sl":0.03242632202193647,"tp":0.009641033934190607,"decision":"REJECTED","rejection_reason":"RISK_LIMIT: Risk Block: Max simultaneous positions exceeded (5)","data_source":"BINANCE_REST","timeframe":"1d","evidence_status":"UNVALIDATED_PAPER_EXPERIMENT","logged_at":1796428834.401723}
+{"signal_id":"8e5cde54-deba-5a9c-8ee7-926f62737344","timestamp":1796342400.0,"strategy":"strategy_bollinger_donchian_union","symbol":"MANAUSDT","side":"SELL","confidence":null,"confidence_status":"UNKNOWN_NOT_ESTIMATED","entry_price":0.04634,"sl":0.053938245933511375,"tp":0.023545262199465865,"decision":"REJECTED","rejection_reason":"RISK_LIMIT: Risk Block: Max simultaneous positions exceeded (5)","data_source":"BINANCE_REST","timeframe":"1d","evidence_status":"UNVALIDATED_PAPER_EXPERIMENT","logged_at":1796428834.4859655}
+{"signal_id":"e3bcc93e-66fd-5b23-bcd5-3c664fa586f0","timestamp":1796342400.0,"strategy":"strategy_bollinger_donchian_union","symbol":"AAVEUSDT","side":"SELL","confidence":null,"confidence_status":"UNKNOWN_NOT_ESTIMATED","entry_price":77.17,"sl":96.26311521084102,"tp":19.89065436747694,"decision":"REJECTED","rejection_reason":"RISK_LIMIT: Risk Block: Max simultaneous positions exceeded (5)","data_source":"BINANCE_REST","timeframe":"1d","evidence_status":"UNVALIDATED_PAPER_EXPERIMENT","logged_at":1796428834.5668406}
+--- decl_0044 in json/jsonl (top+state)
+(end)
+--- /tmp probe files
+p5_w0.txt
+p5_w4.txt
+p5_day.txt
+p5_journal.txt
+p5_botlog_tail.txt
+p22709_probe2_0806.txt
+p22709_probe_0806.txt
+m2_3679_recon.log
+tp4_health8003.json
+p22-623-recon
+p22592_recon.out
+h582.json
+p22592_smoke.json
+p22592_smokef.out
+p22592_smokef.py
+[exit code 0]
