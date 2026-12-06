@@ -63,3 +63,12 @@ start prep now; live leg on bridge recovery. Board flip rides board #173 / WATCH
   no starvation; re-check G9 (incarnation now) and G10 (audit secret still ephemeral).
 - Prep leg DONE. Live leg HELD on bridge-down (11th consecutive failed hour,
   SSL handshake timeout first-hand this run ~13:11 IST).
+
+## Checkpoint 3 — live counter re-probe (23:15 IST Dec 6, Muse X4, first-hand)
+
+- Bridge primary UP first-hand this run (get_system_info OK; S2 main c28d73db0) — live leg unblocked after the ~12 h outage (recovered ~21:46 IST Dec 6).
+- First-hand probe on Stratex-Server (server 4) 2026-12-06 23:15 IST (17:45 UTC): `Stratex-Daemon.service` active/running, MainPID 276918, NRestarts 1, since Dec 3 10:42:35 UTC; `/health` ok, engine online, demo env (Binance Futures demo), 30 open positions, last evaluation 6.5 s old.
+- Trial counter: **4039** (updated 2026-12-06T01:18:18Z) — advanced **+35 past 4004** (checkpoint 2 / PR #2240 evidence). Loop live, not starved at counter level. experiments.jsonl 241 lines; fill ledger 121 rows, md5 f164168ea2e110ee2888c62a44ef964e, last fill 2026-12-06T12:29:10Z (MANAUSDT SHORT, net -10.84 USDT).
+- G9 re-check: daemon incarnation unchanged since the 07:11 IST re-probe (MainPID 276918 / NRestarts 1 exact) — no new incarnation change. G10 (ephemeral audit secret) not re-checked this run.
+- Live leg DONE. Record stays MERGED (PR #2240); this leg returns to BOTH reviewers before it counts.
+- implemented: NO (evidence only) / tested: NO / merged: NO / deployed: N/A / production-verified: NO.
