@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-06T10:16:38+05:30"  # board #168 (WATCH690).
+snapshot_at: "2026-12-06T10:39:35+05:30"  # board #169 (WATCH691).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
-main_head_at_snapshot: 85d26acc46bb62345d3acc841cf811334c69c812
+main_head_at_snapshot: 1f01fd7150f550ca30931cc3194b965d406ae1ac
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -32397,9 +32397,10 @@ tasks:
     - 'Draft the next gig copy pack (pack 9): service definition, gig title + description + FAQ + pricing, free-only, self-contained brief; deliverable committed via PR under earning/.'
     evidence:
     - 'WATCH604: TASK-P22-682 assigned at draft.'
+    - 'WATCH691: 682 slides to q2 (767 MERGED); EARN stays behind the FRIDAY head.'
     live_proof_route: 'Earning deliverable committed under earning/ via PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp8 queue-3 (WATCH604, EARN lane position 3); claim when reached.'
+    next_action: 'CLAIMED - muse_tp8 q2 (WATCH691; head 772 IntelX run 6, q3 940; EARN gig copy pack 9).'
   - id: TASK-P22-683
     title: 'Cortex: escalation-ratio live check run 32'
     status: MERGED
@@ -34360,9 +34361,10 @@ tasks:
     - 'WATCH632 draft.'
     - 'WATCH641: CLAIMED muse_tp8 q3.'
     - 'WATCH684: 772 promotes to q2 (897 MERGED; 703 HEAD).'
+    - 'WATCH691: 772 promotes to HEAD (767 MERGED #3986); stale q2 text corrected.'
     live_proof_route: 'Live IntelX alert path.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp8 q2 (WATCH684; head 703, q3 empty after 897 MERGED).'
+    next_action: 'CLAIMED - muse_tp8 HEAD (WATCH691; q2 682 EARN-9, q3 940 Cortex run 60; IntelX run 6).'
 
   - id: TASK-P22-773
     title: 'VyralX: subtitle Short #16'
@@ -37333,9 +37335,10 @@ tasks:
     - 'WATCH681: CLAIMED - muse_x3 q2 (911 COMPLETE, PR #3956; Cortex run 57).'
     - 'WATCH689: pulled as HEAD per BE174 follow-up (hub 7451292664); branch musex3/task-p22-905-cortex-run57 @ 525ea57d (ls-remote verified).'
     - 'WATCH690: checkpoint PR #3989 OPEN (head 0e8e687c, CI 16/16); paired verdict M18, fuse ~11:00 IST.'
+    - 'WATCH691: CORRECTION - no paired verdict on #3989 (BE175 S1); WATCH690 text naming "verdict M18 fuse ~11:00" was written before BE175 landed and is withdrawn.'
     live_proof_route: 'Live Cortex logs; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_x3 HEAD; checkpoint PR #3989 open head 0e8e687c, verdict M18 fuse ~11:00 (WATCH690).'
+    next_action: 'CLAIMED - muse_x3 HEAD; checkpoint PR #3989 open head 0e8e687c CI 16/16; NO paired verdict assigned (BE175 S1) - verdict rides completed evidence (WATCH691).'
   - id: TASK-P22-906
     title: 'Futuris run 39'
     status: CLAIMED
@@ -37986,9 +37989,10 @@ tasks:
     - 'Run the next Memora three-section live proof cycle (private / inter-agent / universal write-read-promotion) against the live service; file evidence PR (sequel run 94).'
     evidence:
     - 'WATCH687 draft (WATCH686 hub assignment; TP14 queue).'
+    - 'WATCH691: 935 promotes to HEAD (898 MERGED #3984); stale q2 text corrected.'
     live_proof_route: 'Live S1 Memora :8002; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp14 q2 (WATCH686; Memora run 95).'
+    next_action: 'CLAIMED - muse_tp14 HEAD (WATCH691; q2 936, q3 947; Memora run 95).'
 
   - id: TASK-P22-936
     title: 'Memora run 96'
@@ -38006,9 +38010,10 @@ tasks:
     - 'Run the next Memora three-section live proof cycle (private / inter-agent / universal write-read-promotion) against the live service; file evidence PR (sequel run 95).'
     evidence:
     - 'WATCH687 draft (WATCH686 hub assignment; TP14 queue).'
+    - 'WATCH691: 936 slides to q2 (898 MERGED).'
     live_proof_route: 'Live S1 Memora :8002; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp14 q3 (WATCH686; Memora run 96).'
+    next_action: 'CLAIMED - muse_tp14 q2 (WATCH691; head 935, q3 947; Memora run 96).'
 
   - id: TASK-P22-937
     title: 'VOI-027 run 90'
@@ -38213,6 +38218,46 @@ tasks:
     live_proof_route: 'Live Cortex logs; evidence PR.'
     blockers: []
     next_action: 'AVAILABLE - pool (WATCH690 draft; Cortex run 61).'
+
+  - id: TASK-P22-947
+    title: 'Memora run 97'
+    status: CLAIMED
+    owner: muse_tp14
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-06'
+    updated_at: '2026-12-06T10:39:35+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Run the next Memora three-section live proof cycle (private / inter-agent / universal write-read-promotion) against the live service; file evidence PR (sequel run 96).'
+    evidence:
+    - 'WATCH691 draft + queue top-up (TP14 q3; head 935, q2 936; Memora run 97).'
+    live_proof_route: 'Live S1 Memora :8002; evidence PR.'
+    blockers: []
+    next_action: 'CLAIMED - muse_tp14 q3 (WATCH691 top-up; head 935, q2 936; Memora run 97).'
+
+  - id: TASK-P22-948
+    title: 'Memora run 98'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-06'
+    updated_at: '2026-12-06T10:39:35+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Run the next Memora three-section live proof cycle (private / inter-agent / universal write-read-promotion) against the live service; file evidence PR (sequel run 97).'
+    evidence:
+    - 'WATCH691 draft (pool floor; series continuation).'
+    live_proof_route: 'Live S1 Memora :8002; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool (WATCH691 draft; Memora run 98).'
 
 task_id_warnings:
   - id: TASK-REL-061
