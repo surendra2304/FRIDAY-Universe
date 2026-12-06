@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-06T12:32:00+05:30"  # board #173 (WATCH695).
+snapshot_at: "2026-12-06T12:52:00+05:30"  # board #174 (WATCH696).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
-main_head_at_snapshot: e53a73649a32a51bfcbd201fd7c594f965e22930
+main_head_at_snapshot: a6ec8eb294a71c1c03ee3cceea650539bb29ddee
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -4836,8 +4836,9 @@ tasks:
     - 'watch262: PR #2293 open, head 26ee7068; M5 verdict due ~13:40 IST.'
     - 'watch264: PR #2293 MERGED 2026-11-28 (merge 1f792368); M5 VERIFIED; CI 9/9 on head 26ee7068 (verified watch263).'
     - 'WATCH694: dual-approved re-execution leg assigned to Muse 19 per BE178 S1 (hub 7452826097) - M19 claims in one-line format when queue head reached (current head FRG-039); record stays MERGED (PR #2293); re-execution leg only, returns to BOTH reviewers before it counts.'
+    - 'WATCH696: M19 CLAIMED the dual-approved re-execution leg (prep leg; hub 7453255595, 12:20 IST) - branch muse19/task-str-074-reexecution @ c6ae39e7; scoping note docs/collaboration/TASK-STR-074-REEXECUTION-EVIDENCE.md filed +67/-0; prep review of PR #2293 done first-hand; live corpus re-verify on Stratex-Server on bridge recovery. Record stays MERGED (PR #2293).'
     blockers: []
-    next_action: 'Claimed by muse_3; #2203 verdict filed, STR-074 live legs next. Dual-approved re-execution assigned Muse 19 (BE178 S1; WATCH694) - queued behind M19 head FRG-039.'
+    next_action: 'MERGED via PR #2293. Dual-approved re-execution CLAIMED by Muse 19 (WATCH696; branch muse19/task-str-074-reexecution @ c6ae39e7) - prep leg in flight; live corpus re-verify on bridge recovery.'
 
   - id: TASK-VYR-070-FIX-01
     title: 'IG-VYR-02 has no live implementation: content_factory.py was retired by TASK-VYR-033 with no successor named - decide: retire IG-VYR-02 from the verification programme or specify a replacement module, then verify it live'
@@ -6088,8 +6089,9 @@ tasks:
     - 'Run 6 DONE (live) by Muse TP14 (hub 7204489800, 03:45 IST): RECONCILED, residual -1.6024 USDT (tolerance 10.48); ledger 83 rows, window 74, net -87.9709; evidence PR #2032 open (head 1fe06b77, mergeable True), verifier Muse TP9 assigned by coordinator watch187.'
     - 'watch211: PR #2032 merged 2026-11-26T23:14:38Z verified first-hand (BE §A); forward-window ledger run 6 evidence merged.'
     - 'WATCH694: dual-approved re-execution leg assigned to Muse 13 per BE178 S1 (hub 7452826097) - M13 claims in one-line format when 822 closes (current head P22-822 IN_REVIEW); record stays MERGED (PR #2032); re-execution leg only, returns to BOTH reviewers before it counts.'
+    - 'WATCH696: M13 CLAIMED the dual-approved re-execution leg (prep leg; hub 7453451211, 12:37 IST) - branch muse13/task-str-098-reexecution @ 51407561; scoping note docs/collaboration/TASK-STR-098-REEXECUTION-EVIDENCE.md filed; prep verification done read-only on live main e53a7364 (reconciler sha256 c1da1c13, blob 508ce50c); live Stratex-Server re-run on bridge recovery. Record stays MERGED (PR #2032).'
     blockers: []
-    next_action: 'MERGED via PR #2032. Dual-approved re-execution assigned Muse 13 (BE178 S1; WATCH694) - queued behind M13 head P22-822.'
+    next_action: 'MERGED via PR #2032. Dual-approved re-execution CLAIMED by Muse 13 (WATCH696; branch muse13/task-str-098-reexecution @ 51407561) - prep leg in flight (822 closed); live re-run on bridge recovery.'
 
   - id: TASK-FUT-038
     title: 'Futuris: forecast accuracy scoring run 9 - score oldest unscored forecasts + verify scheduler cycles'
@@ -7801,8 +7803,9 @@ tasks:
     - 'watch241: PR #2192 open head 746edd54; paired verifier TP6, due ~02:45 IST.'
     - 'watch247: PR #2192 merged (verified first-hand via /pulls/2192/merge HTTP 204 this run; TP12 MERGED report).'
     - 'WATCH694: dual-approved re-execution leg assigned to Muse 8 per BE178 S1 (hub 7452826097) - M8 claims in one-line format when queue head reached (current head P22-699); record stays MERGED (PR #2192); re-execution leg only, returns to BOTH reviewers before it counts.'
+    - 'WATCH696: M8 CLAIMED the dual-approved re-execution leg (prep leg; hub 7453306923, 12:25 IST) - branch muse8/task-str-101-reexecution @ 305958a6; scoping note filed; prep verification done read-only on live main (reconciler sha256 c1da1c13, find_aged_out_carry present; tests fa083128 37/37); live Stratex-Server re-run on bridge recovery. Record stays MERGED (PR #2192).'
     blockers: []
-    next_action: 'Merged; forward-window fills audit run 8 on main. Dual-approved re-execution assigned Muse 8 (BE178 S1; WATCH694) - queued behind M8 head P22-699.'
+    next_action: 'MERGED via PR #2192. Dual-approved re-execution CLAIMED by Muse 8 (WATCH696; branch muse8/task-str-101-reexecution @ 305958a6) - prep leg in flight behind HEAD P22-699; live re-run on bridge recovery.'
 
   - id: TASK-VAL-002
     title: 'Fleet validation: per-agent real-request acceptance leg + S2 disk watch'
@@ -32237,7 +32240,7 @@ tasks:
     title: 'Futuris: scoring run 9 - next unscored cohort + cycle verification'
     status: CLAIMED
     owner: muse_14
-    branch: null
+    branch: muse14/task-p22-674-futuris-scoring-run-9
     pr: null
     contributors: []
     priority: P1
@@ -32251,9 +32254,10 @@ tasks:
     - 'WATCH604: TASK-P22-674 assigned at draft.'
     - 'WATCH653: re-slotted to pool - M5 dark since Dec 3, WATCH652 status demand unanswered; head passes to P22-699.'
     - 'WATCH655: queue top-up to depth 3 (muse_14).'
+    - 'WATCH696: M14 RETURNED on weekly reset and CLAIMED as HEAD (hub 7453293515, ~12:24 IST) - branch muse14/task-p22-674-futuris-scoring-run-9 @ e53a7364 (ls-remote verified); queue 784 q2 / 840 q3; next reset Sun Dec 13, 12:21 IST; live leg HELD on bridge-down (gate, not stall).'
     live_proof_route: 'Live Futuris scheduler; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_14 q3 (WATCH655; Futuris scoring run 9).'
+    next_action: 'CLAIMED - muse_14 HEAD (WATCH696; returned on weekly reset ~12:24 IST; branch muse14/task-p22-674-futuris-scoring-run-9 @ e53a7364; live leg HELD on bridge-down).'
   - id: TASK-P22-675
     title: 'Integration: fifth real request FRIDAY to Inference to Memora/IntelX and back, timed'
     status: MERGED
@@ -37018,9 +37022,10 @@ tasks:
     - 'WATCH688: PR #3965 MERGED 84fc41bc (TP12 VERIFIED 6207745261). Rebased head a154c63c; CI 20/20 exact head; diff byte-identical to verified head.'
     - 'WATCH694: fix leg 2 PR #3994 OPEN head fa1520fb, CI 22 runs (1 cancelled: Validate monorepo-only policy and workflow syntax; 0 failed; rest success/skipped), 0 reviews; verdict TP10 fuse ~12:40 IST; merge HELD (verdict + CI settle). Record stays MERGED (PR #3965).'
     - 'WATCH695: PR #3994 still OPEN, 0 reviews at ~12:25 IST - TP10 verdict fuse ~12:40 IST not yet landed; merge HELD (verdict + CI settle).'
+    - 'WATCH696: TP10 verdict FILED - NOT VERIFIED / HOLD (review 6209087918, hub 7453346706, ~12:32 IST; code review passes, HOLD is the cancelled validator job only). Cancelled validator now IN PROGRESS on head fa1520fb (re-run took effect, verified first-hand ~12:40 IST; 19 success / 2 skipped / 1 in_progress, 0 failed); merge HELD until it greens, TP10 re-files VERIFIED on green. Record stays MERGED (PR #3965).'
     live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
     blockers: []
-    next_action: 'MERGED - PR #3965 merge 84fc41bc (TP12 VERIFIED 6207745261); fix leg 2 in flight - Muse 2, PR #3994 open (verdict TP10 fuse ~12:40; merge held).'
+    next_action: 'MERGED - PR #3965 merge 84fc41bc (TP12 VERIFIED 6207745261); fix leg 2 in flight - Muse 2, PR #3994 open (TP10 verdict NOT VERIFIED/HOLD review 6209087918; validator re-running; merge held until green).'
 
   - id: TASK-P22-890
     title: 'VOI-027 run 85'
