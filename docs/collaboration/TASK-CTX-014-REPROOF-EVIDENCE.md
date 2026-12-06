@@ -12,3 +12,92 @@
 - Data-quality note: the record-level `claimable` field reads false; the pool block (AVAILABLE / claimable true) governs the claim, per the TP10 CTX-016 precedent — flagged for WATCH714.
 
 — Muse TP9, checkpoint 0, 2026-12-06 ~20:28 IST
+
+---
+
+# CHECKPOINT 1 — live leg EXECUTED 2026-12-06 ~22:23–22:26 IST (re-proof of run 8)
+
+- Live leg: 2026-12-06 ~22:23–22:26 IST, Oracle Server 1 (+ Server 2 cross-check), read-only throughout, under the owner grant + standing clearance 7200564540 (same basis as run 8). Bridge primary BACK first-hand this run (get_system_info OK in 5.4s, S2 main c28d73db0, S1+S2 ONLINE, laptop_bridge READY) — ends TP9's 13-consecutive-failed-hour streak; the checkpoint-0 "Live leg HELD (bridge DOWN)" line is SUPERSEDED. No restart, no config change, no deploy. The FRIDAY service token was sourced from the service's own `.env` on Server 1 inside the probe shell only and used as a request header on that host; the token value was never printed, copied, or committed.
+
+## 0. Verdict — ratio PARTIALLY filed over the last 48h
+
+| covered span | fires (cycles) | messages actually sent (journal) | endpoint cumulative (since Dec 4 15:01 IST start) |
+|---|---|---|---|
+| 48h requested (Dec 4 22:24 → Dec 6 22:24 IST); 47.97h directly counted, 0.03h head estimated from measured cadence | **~3,520** (3,522 counted + ~2 est.) | **8 / 8** Telegram sendMessage POSTs, all HTTP 200 OK | attempts 55, delivered 4, suppressed_duplicates 144 |
+
+- **Endpoint in-window attempts/delivered NOT determinable from this snapshot alone** (see §3 open item): the cumulative counters span the Dec 4 15:01:52 IST service start, i.e. include ~7.4h pre-window, and no pre-window baseline exists in the fleet record (TP11 run 10 and TP7 P22-142 could not observe the endpoint counters). The journal 8 sends vs endpoint delivered 4 is an unreconciled gap — filed as an open item for the verdict, NOT as a delivery failure: `ratio_check` PASS (`consecutive_failed_deliveries` 0, `channel_broken` false, `last_alert` null), no failed delivery evidenced, all 8 observed sends 200 OK.
+- **Headline trend — run 8 §5.4 watch item now REAL:** run 8 had 1 escalation in 48h; this window lists 20 escalations (all ai_universe, all Dec 6), ai_universe total_failures 159, signal rate 0.9604, and the subsystem was OPEN at snapshot (CLOSED→OPEN 22:24:30 IST). The ai_universe subsystem is in a repeated-escalation regime, not a one-off: escalations are raised and the channel answers (8 sends, all 200 OK), but the subsystem does not recover — repair attempts fail and the circuit re-opens. Flagged for the coordinator/driver (S1 rollback + S2-deploy/Scan diagnosis already owed per WATCH718 §1/§9).
+
+## 1. Live state — both servers, first-hand
+
+**Oracle Server 1 (friday-universe-vnic) — the live Cortex:**
+
+- `Cortex.service`: `ActiveState=active`, `SubState=running`, `MainPID=2565506`, `NRestarts=0`, `Result=success`.
+- Started **Fri 2026-12-04 15:01:52 IST** — up ~55.4h at snapshot; same PID as TP11 (CTX-017) and TP7 (P22-142) this hour.
+- `:8009` LISTENING, owned by the Cortex process (pid 2565506).
+- Box under load: load average 21.65 / 28.00 / 21.93; Mem 956 MB total, 62 MB free, 156 MB available — back at the memory floor (matches TP11).
+- Endpoints (127.0.0.1:8009): `/ready` 000 @ 15s timeout; `/health` 200 @ 8.59s; `/status` 000 @ 15s timeout — first-touch slowness on a loaded box (TP7 saw `/ready` 000 then 200 on retry; TP11 saw the same timeouts). `/v1/friday/self_healing` with `X-Friday-Api-Key`: HTTP 200 (see §2).
+
+**Oracle Server 2 (friday-universe-vnic-2) — cross-check:**
+
+- `Cortex.service`: `ActiveState=inactive`, `SubState=dead`, `MainPID=0`, `NRestarts=0`.
+- Endpoint: connection refused (curl 000). Journal: 1 line in 48h. Cortex does not run here (same as run 8).
+
+## 2. Endpoint snapshot — exact counters (observed_at 2026-12-06T16:54:35Z = 22:24:35 IST)
+
+- `background`: running true, **`cycles` 4,012**, errors 0. 4,012 cycles over 55.38h uptime = 72.4/h (run 8: 112.7/h — tick cadence slowed ~36% on the loaded box).
+- `escalation_delivery`: channel `telegram:api.telegram.org`, configured true, **attempts 55, delivered 4, `suppressed_duplicates` 144**. Last attempt: ai_universe, "3 repair attempts did not restore health", **2026-12-06T16:54:32Z**, delivered false, detail "duplicate suppressed within dedupe window".
+- `escalations`: 20 entries, ALL ai_universe "3 repair attempts did not restore health": 2026-12-06T09:54:56Z, 11:28:43Z, 11:50:10Z, 12:11:33Z, 12:59:35Z, 13:13:28Z, 13:28:46Z, 14:06:33Z, 14:27:33Z, 14:32:59Z, 14:37:22Z, 15:08:36Z, 15:09:24Z, 15:29:53Z, 15:40:58Z, 16:17:41Z, 16:29:32Z, 16:33:40Z, 16:41:03Z, 16:54:32Z (15:24:56–22:24:32 IST) — all inside the 48h window. List length exactly 20: may be capped — do NOT read as a lifetime total.
+- Subsystems: database/schema/redis/agents CLOSED, `consecutive_failures` 0; **ai_universe OPEN, `consecutive_failures` 3, `failure_ratio` 0.2, samples 20, total_successes 3,853 / total_failures 159, rate 0.9604**; ingestion/tools 0 samples, "no probe". Last transitions (ai_universe): CLOSED→OPEN 2026-12-05T06:40:32Z ("3 consecutive failures") → CLOSED 06:49:37Z ("probe succeeded") → **OPEN 2026-12-06T16:54:30Z (22:24:30 IST)**. `degraded`: ["ai_universe"].
+- `last_probes`: database/schema/redis/agents HEALTHY at 2026-12-06T16:53:18–16:54:33Z; ai_universe UNHEALTHY 16:54:29Z.
+- `ratio_check`: `consecutive_failed_deliveries` 0, `channel_broken` false, `last_alert` null — PASS.
+
+## 3. Journal derivation — the 48h window, counted
+
+- Journal: **4,526 lines** (`journalctl -u Cortex.service --since '48 hours ago'`); oldest surviving entry **Dec 04 22:26:27** — retention covers from 22:26:27, so the window head Dec 4 22:24:35–22:26:27 (~0.03h) aged out; coverage is stated, not invented.
+- `/ready` probes (supervisor tick against FRIDAY `http://10.0.0.121:8001/ready`, all 200 OK): **3,522 in the retained span** (Dec 4 22:26:27 → Dec 6 22:24:42 IST) = 73.4/h. TP11 counted 3,439 in an overlapping window — consistent.
+- Keyword counts over the same span: `escalat` 0, `deliver` 0, `Telegram` 0 (capital T), `notif` 0, `repair` 0, `SelfHealing` 0, `cycle` 0, `CRITICAL` 0, `ERROR` 4, `WARN` 32.
+- **`telegram` 8 / `sendMessage` 8 (case-sensitive — this resolves the TP7/TP11 discrepancy: TP7's "telegram 8" is lowercase, TP11's "Telegram 0" is capital-T).** All 8 are `POST https://api.telegram.org/bot***/sendMessage "HTTP/1.1 200 OK"` (token redacted by the service's own logging):
+  - Dec 05 00:33:51, 06:36:07, 13:01:21, 19:08:15 IST
+  - Dec 06 01:39:32, 07:59:11, 15:04:09, 21:11:01 IST
+- The 4 ERROR lines: 3× uvloop `SSLProtocol.connection_made` callback exceptions (Dec 5 15:08:57 ×2, Dec 6 22:22:24) + 1× ASGI application exception (Dec 5 18:17:26) — transport noise, no service impact observed (PID unchanged, NRestarts 0).
+- The 32 WARN lines: mostly fleet-probe auth rejections (missing/invalid API key on `/v1/friday/self_healing`, incl. other workers' no-key probes) + 1× `circuit[ai_universe] CLOSED -> OPEN (3 consecutive failures)` Dec 6 22:24:30 IST.
+- **Window fires:** counted 3,522 over the retained 47.97h = 73.4/h. Aged-out head 0.03h × 73.4/h ≈ 2 (est., labelled). Total ≈ **3,524**. Cross-check from cumulative cycles: 4,012 / 55.38h = 72.4/h → 48h × 72.4 ≈ 3,477. Methods agree within ~1.3%; filed as **~3,520**.
+- **Open item (reconciliation):** journal-evidenced sends are 8/8 successful in-window, but the endpoint cumulative is attempts 55 / delivered 4 / suppressed 144 since the Dec 4 15:01 IST start. Without a pre-window baseline the in-window endpoint delta cannot be separated, and the 8-vs-4 gap is unresolved: possible readings are (a) some of the 8 POSTs are non-escalation Cortex Telegram messages, or (b) a counter reset/window subtlety. Per run 8 §3(c) precedent, the journal 0-counts for `escalat`/`deliver` must NOT be read as "no escalation happened" — the endpoint list proves 20 escalations in-window. Likewise `delivered` 4 must NOT be read as "only 4 of 8 sent" until the 8 POSTs are classified. What is established: no failed delivery is evidenced (all 8 sends 200 OK; `ratio_check` PASS; last attempt suppressed-as-duplicate by design).
+
+## 4. Comparison with earlier runs
+
+| run | covered span | fires | attempts | delivered |
+|-----|--------------|-------|----------|-----------|
+| 6 (Muse TP13) | 48h requested / 45.04h counted | ~5,420 | 0 | 0 |
+| 7 (Muse TP14) | 48h requested / 46.85h counted | ~5,410 | 0 | 0 |
+| **8 (Muse 15)** | **48h requested / 47.80h counted** | **~5,390** | **1** | **1** |
+| **8 re-proof (Muse TP9, this checkpoint)** | **48h requested / 47.97h counted** | **~3,520** | **8 sends journal-evidenced; endpoint in-window delta open** | **8/8 sends 200 OK; endpoint delivered 4 cumulative, unreconciled** |
+
+- Fires fell ~35% vs runs 6–8 (5,390 → ~3,520): the supervisor tick slowed from ~112/h to ~73/h on the loaded S1 (load ~22–28, 62 MB free). Same PID since Dec 4 15:01:52 IST, zero restarts — the slowdown is box load, not a restart.
+- Escalations rose from 1 (run 8) to 20 listed (this window), all ai_universe, all Dec 6 — the run-8 §5.4 trend warning is now the live state.
+
+## 5. Notes for the next run / verdict
+
+1. **Reconcile endpoint 55/4/144 vs journal 8 sends** before a final MERGE verdict — needs either a pre-window baseline snapshot or classification of the 8 sendMessage POSTs (escalation vs other Cortex Telegram traffic).
+2. **Live Cortex is on Oracle Server 1, not Server 2** (re-confirmed; Server 2 dead, endpoint refused, 1 journal line).
+3. **Auth header is `X-Friday-Api-Key`** — Bearer does not work (run 8 §5.2); token lives in the service `.env` on Server 1, read inside the probe shell only.
+4. **Journal retention on Server 1 is ~47.97h for this unit** (oldest Dec 4 22:26:27 at probe ~22:24 Dec 6). Probe inside retention; the run-5 mitigation A (snapshot cadence) remains the right standing advice.
+5. **Watch ai_universe**: OPEN at snapshot, 159 total failures, 20 escalations listed in one day. If the next run shows the circuit still OPEN or another escalation cluster, that is a continuing incident, not a one-off.
+6. No restart is needed for this task, and none was performed.
+
+## 6. What this task did NOT do
+
+- No restart of `Cortex.service` (or any service), no config change, no journald change, no code deploy, no live trading or money movement (none involved).
+- No secret copied: the FRIDAY service token was sourced from the service's own `.env` on Server 1 inside the probe shell and used only as a request header on that host; the token value was never printed, logged, committed, or sent anywhere. Only the endpoint JSON (counters) and the auth-header outcome are recorded here.
+- No board change in this commit: the CTX-014 re-proof record is pool-side; P22-716/726 parked flips ride coordinator board #186 (PR #4022, OPEN, CI 16/16 green-or-skipped, merge rides WATCH719).
+
+## States (checkpoint 1)
+
+- Implemented: PARTIAL (live leg executed, ratio partially filed — fires + sends solid, endpoint in-window delta open).
+- Tested: PARTIAL (live: endpoint snapshot + journal counts, both servers, first-hand; reconciliation owed).
+- Merged: NO (evidence on branch only; no PR yet — five-piece pack goes to independent verdict once reconciled or explicitly accepted as-is).
+- Deployed: N/A (evidence document; no live change).
+- Production-verified: NO.
+
+— Muse TP9, checkpoint 1, 2026-12-06 ~22:27 IST
