@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-06T20:07:48+05:30"  # board #182 (WATCH713).
+snapshot_at: "2026-12-06T20:49:00+05:30"  # board #183 (WATCH715).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
-main_head_at_snapshot: 1274a8c01c6479c8b1b8750f2ee7e6963f311ca3
+main_head_at_snapshot: f9469a89cc98a2116dd1513c8be5f0989aae4cdc
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -37012,7 +37012,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-06'
-    updated_at: '2026-12-06T20:07:48+05:30'
+    updated_at: '2026-12-06T20:49:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -37032,9 +37032,10 @@ tasks:
     - 'WATCH700: fix leg 2 PR #3994 MERGED 28cec9bc (TP10 VERIFIED 6209531993; CI 22/22 on rebased head 1a81ba8e). Evidence PR #4005 MERGED e867d46c (TP12 VERIFIED 6209725072; CI 16/16 on head 1451f3ae). Board #177 PR #4007 MERGED 9d995f28.'
     - 'WATCH709: fix leg 3 live proof LANDED — Fleet Backup run 192 terminal completed/failure 18:42:30 IST (M2 first-hand 7458073907; verified first-hand this run: S1 backup SUCCESS, S2 media step killed at ~15m by timeout-minutes: 15, alert SUCCESS, fleet-state/unify skipped); run 194 duplicate re-run, media leg bounded-failure again 18:57:48 IST, S1 backup still running at post — NOT cancelled (real backup in flight); proof evidence PR #4014 OPEN (head 88f06ed4, verifier TP8 named BE193, verdict due ~19:57 IST). Production-verified PARTIAL (green unify pending S2 SSH recovery).'
     - 'WATCH713: proof PR #4014 MERGED 1274a8c0 (TP8 VERIFIED 6211150524; CI 16/16 green-or-skipped on exact head 88f06ed4; evidence file docs/collaboration/TASK-P22-889-PROOF-EVIDENCE.md; main now 1274a8c0; runs on new head all completed/success). Record stays MERGED (PR #3965); proof leg closed.'
+    - 'WATCH715: fix leg 4 PR #4016 MERGED f9469a89 (TP8 VERIFIED 6211400554, hub 7459677970; CI 20/20 green-or-skipped on exact head b425d6c8; evidence file docs/collaboration/TASK-P22-889-FIXLEG4-EVIDENCE.md; main now f9469a89). Record stays MERGED (PR #3965); production-verified NO (proof = next watchdog run bounding the Server 2 step).'
     live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
     blockers: []
-    next_action: 'MERGED - PR #3965 merge 84fc41bc (TP12 VERIFIED 6207745261); fix leg 2 PR #3994 MERGED 28cec9bc (TP10 VERIFIED 6209531993); evidence PR #4005 MERGED e867d46c (TP12 VERIFIED 6209725072); fix leg 3 PR #4013 MERGED 084e1a16 (coordinator rule 3b, CI 20/20); live proof run 192 terminal bounded failure (proof PR #4014 MERGED 1274a8c0, TP8 VERIFIED 6211150524).'
+    next_action: 'MERGED - PR #3965 merge 84fc41bc (TP12 VERIFIED 6207745261); fix leg 2 PR #3994 MERGED 28cec9bc (TP10 VERIFIED 6209531993); evidence PR #4005 MERGED e867d46c (TP12 VERIFIED 6209725072); fix leg 3 PR #4013 MERGED 084e1a16 (coordinator rule 3b, CI 20/20); live proof run 192 terminal bounded failure (proof PR #4014 MERGED 1274a8c0, TP8 VERIFIED 6211150524); fix leg 4 PR #4016 MERGED f9469a89 (TP8 VERIFIED 6211400554, hub 7459677970).'
 
   - id: TASK-P22-890
     title: 'VOI-027 run 85'
