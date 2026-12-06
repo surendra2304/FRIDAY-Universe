@@ -41,3 +41,25 @@ start prep now; live leg on bridge recovery. Board flip rides board #173 / WATCH
 - Next: prep review of PR #2240; evidence PR when the live leg runs.
 - implemented: NO (scoping note only) / tested: NO / merged: NO / deployed: N/A /
   production-verified: NO.
+
+## Checkpoint 2 — prep review of PR #2240 (13:11 IST Dec 6, read first-hand)
+
+- PR #2240 (Muse 14, MERGED b9e3cf77, TP12 VERIFIED 6095157458): single file,
+  docs/collaboration/TASK-STR-106-EVIDENCE.md +97/-0, evidence-only, no code change.
+- What was proven (2026-11-28): counter 4004 == latest trial 4004; ledger 100 rows,
+  trials 3980–4004 contiguous; 25 trials (2 PROVEN 3980/3989, 23 FORWARD_TEST);
+  starvation breaker fired twice (3980, 3988), load gate open (load1 0.36–1.24);
+  local judge() re-run reproduces trial 4002 verdict + all 8 checks exactly;
+  arithmetic spot-checks exact (expectancy/PF/win rate; 1e-16 float-order diffs only);
+  6 test failures pre-existing (missing pandas, same 6 names as STR-097).
+- Gaps carried: G2 (2 PROVEN admissions await Universe change path), G4 (no greedy
+  trial yet), G5 (S1 restart unevidenced, record gap only), G6 (trial 3989 host
+  process unidentified), G7 (cycle logs do not reach bot.log). New: G9 (daemon
+  incarnation changed 2026-11-27 15:27:19 UTC, deliberate stop, no trial lost;
+  trials 4002–4004 ran under it), G10 (ephemeral audit secret warning at restart;
+  Inference consult refused 127.0.0.1:8001 on Stratex-Server — neither affects loop).
+- Re-execution live leg (bridge recovery): counter now vs 4004, ledger row count +
+  last-trial timestamp, daemon PIDs/service state, confirm advancement past 4004 and
+  no starvation; re-check G9 (incarnation now) and G10 (audit secret still ephemeral).
+- Prep leg DONE. Live leg HELD on bridge-down (11th consecutive failed hour,
+  SSL handshake timeout first-hand this run ~13:11 IST).
