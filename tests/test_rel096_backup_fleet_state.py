@@ -14,6 +14,7 @@ import gzip
 import hashlib
 import importlib.util
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -66,6 +67,9 @@ def test_rsync_argv_shape_and_sudo_variant():
     argv = backup_mod.fleet_state_rsync_argv("13.211.78.20", "/opt/friday_universe/Stratex/state",
                                              Path("/tmp/dest"))
     assert argv[0] == "rsync" and "--relative" in argv
+    # TASK-P22-889 fix leg 2: rsync's I/O timeout aborts a stalled
+    # transfer into the retry path instead of hanging to the cap.
+    assert f"--timeout={backup_mod.RSYNC_IO_TIMEOUT_SECS}" in argv
     assert argv[-2] == "ubuntu@13.211.78.20:/opt/friday_universe/Stratex/state"
     assert argv[-1] == "/tmp/dest"
     assert "--rsync-path=sudo -n rsync" not in argv
@@ -132,7 +136,10 @@ def _fake_runner_factory(fail_paths=(), missing_paths=(), exists_paths=(),
         if source in missing_paths:
             return _Result(23)
         if flaky.get(source):
-            return _Result(flaky[source].pop(0))
+            nxt = flaky[source].pop(0)
+            if nxt == "timeout":
+                raise subprocess.TimeoutExpired(argv, timeout=backup_mod.RSYNC_TIMEOUT_SECS)
+            return _Result(nxt)
         # Simulate rsync --relative: dest/<source path>/payload.txt
         target = dest / source.lstrip("/")
         target.mkdir(parents=True, exist_ok=True)
@@ -277,6 +284,53 @@ def test_collect_rsync_absent_source_stays_missing_and_fails(tmp_path, monkeypat
     entry = next(s for s in manifest["sources"]
                  if s["path"] == "/opt/friday_universe/VyralX/data")
     assert entry["status"] == "missing" and entry["attempts"] == 3
+
+
+def test_collect_rsync_timeout_retries_then_succeeds(tmp_path, monkeypatch):
+    # TASK-P22-889 fix leg 2 (run 47605124316): a stalled transfer joins
+    # the churn retry path; the retry resumes and the source ends "ok".
+    runner = _fake_runner_factory(
+        flaky_paths={"/opt/friday_universe/Forge/workspaces": ["timeout"]})
+    manifest = _collect(tmp_path, monkeypatch, runner)
+    assert manifest["complete"] is True
+    assert manifest["failed_required"] == []
+    assert manifest["partial_sources"] == []
+    entry = next(s for s in manifest["sources"]
+                 if s["path"] == "/opt/friday_universe/Forge/workspaces")
+    assert entry["status"] == "ok" and entry["attempts"] == 2 and entry["rc"] == 0
+
+
+def test_collect_rsync_timeout_exhausted_but_present_is_partial(tmp_path, monkeypatch):
+    # Every attempt stalls while the source exists: partial capture,
+    # never "missing", and the required source does not fail the bundle.
+    runner = _fake_runner_factory(
+        flaky_paths={"/opt/friday_universe/Forge/workspaces":
+                     ["timeout", "timeout", "timeout"]},
+        exists_paths=("/opt/friday_universe/Forge/workspaces",))
+    manifest = _collect(tmp_path, monkeypatch, runner)
+    assert manifest["complete"] is True
+    assert manifest["failed_required"] == []
+    entry = next(s for s in manifest["sources"]
+                 if s["path"] == "/opt/friday_universe/Forge/workspaces")
+    assert entry["status"] == "partial" and entry["attempts"] == 3
+    assert entry["rc"] == "timeout"
+    assert any("Forge/workspaces" in p and "timeout" in p
+               for p in manifest["partial_sources"])
+
+
+def test_collect_rsync_timeout_absent_is_missing_and_fails(tmp_path, monkeypatch):
+    # Fail-closed: exhausted timeouts with the probe reporting absence
+    # keep the missing verdict; a required source fails the bundle.
+    runner = _fake_runner_factory(
+        flaky_paths={"/opt/friday_universe/Forge/workspaces":
+                     ["timeout", "timeout", "timeout"]})
+    manifest = _collect(tmp_path, monkeypatch, runner)
+    assert manifest["complete"] is False
+    assert any("Forge/workspaces" in f for f in manifest["failed_required"])
+    entry = next(s for s in manifest["sources"]
+                 if s["path"] == "/opt/friday_universe/Forge/workspaces")
+    assert entry["status"] == "missing" and entry["attempts"] == 3
+    assert entry["rc"] == "timeout"
 
 
 def test_is_transient_oracle_drop_classification():
