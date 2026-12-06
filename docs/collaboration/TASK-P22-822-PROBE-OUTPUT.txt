@@ -1,0 +1,64 @@
+2026-12-06T04:08:53Z
+Sun Dec  6 09:38:53 IST 2026
+ 09:38:54 up 52 days, 22:20,  0 users,  load average: 21.24, 18.17, 14.40
+MainPID=2565506
+NRestarts=0
+MemoryCurrent=5943296
+ActiveState=active
+SubState=running
+ActiveEnterTimestamp=Fri 2026-12-04 15:01:52 IST
+LISTEN 0      1024         0.0.0.0:8009       0.0.0.0:*    users:(("python",pid=2565506,fd=18))
+1eb1a83d773d3dba86463db2442714ab49a1ea903059f52c352bff438125049e  /opt/friday_universe/Cortex/packages/core/src/cortex_core/resilience.py
+1022:        dedupe_window_seconds: float = 21600.0,
+journal_exit=0
+4657 /tmp/m13_p22822_journal.txt
+689872 /tmp/m13_p22822_journal.txt
+5d182252b3157d14f60a101ad10bce1b30c8c8df2c5a89a00311a4f6de93a9d0  /tmp/m13_p22822_journal.txt
+Dec 04 09:00:26 friday-universe-vnic python[1330430]: [2026-12-04 09:00:26] [INFO] [cortex]: HTTP Request: GET http://10.0.0.121:8001/ready "HTTP/1.1 200 OK"
+Dec 06 09:38:25 friday-universe-vnic python[2565506]: [2026-12-06 09:38:24] [INFO] [cortex]: HTTP Request: GET http://10.0.0.121:8001/ready "HTTP/1.1 200 OK"
+  File "<stdin>", line 25
+    gaps=sorted(((times[i+1]-times[i]).total_seconds(),times[i],times[i+1]) for i in range(len(times)-1)),reverse=True)
+                                                                                                                      ^
+SyntaxError: unmatched ')'
+health:000 15.082107s
+status:000 15.000234s
+ready:200 46.992238s
+
+[exit code 0]
+Sun Dec  6 09:42:06 IST 2026
+ 09:42:06 up 52 days, 22:23,  0 users,  load average: 12.60, 17.07, 14.82
+total 4657 inwindow 4585 before 72 after 0 noparse 0
+first 2026-12-04 09:40:16+05:30 last 2026-12-06 09:38:24+05:30 span_s 172688.0
+ready_total 3312 httpx 3204 httpx200 3204 own 108 own200 107 own503 1
+mean_cadence 52.15584415584416
+gap 1565.0 2026-12-04 14:59:28+05:30 2026-12-04 15:25:33+05:30
+gap 1219.0 2026-12-05 11:59:16+05:30 2026-12-05 12:19:35+05:30
+gap 1058.0 2026-12-04 16:00:41+05:30 2026-12-04 16:18:19+05:30
+sends 8 sends200 8
+send 2026-12-04 13:28:21+05:30 200
+send 2026-12-04 16:25:16+05:30 200
+send 2026-12-05 00:33:50+05:30 200
+send 2026-12-05 06:36:06+05:30 200
+send 2026-12-05 13:01:21+05:30 200
+send 2026-12-05 19:08:15+05:30 200
+send 2026-12-06 01:39:32+05:30 200
+send 2026-12-06 07:59:10+05:30 200
+keyword 10 ai_universe 4
+kw 2026-12-04 14:50:01+05:30 Dec 04 14:50:03 friday-universe-vnic python[1330430]: [2026-12-04 14:50:01] [WARNING] [cortex]: circuit[ai_universe] CLOSED -> OPEN (3 consecutive failures)
+kw 2026-12-04 14:52:21+05:30 Dec 04 14:52:21 friday-universe-vnic python[1330430]: [2026-12-04 14:52:21] [WARNING] [cortex]: circuit[ai_universe] OPEN -> CLOSED (probe succeeded)
+kw 2026-12-04 15:24:44+05:30 Dec 04 15:24:44 friday-universe-vnic python[2565506]: [2026-12-04 15:24:44] [INFO] [cortex]: Background self-healing started (enabled=True, interval=30s)
+kw 2026-12-04 15:38:56+05:30 :57 friday-universe-vnic python[2565506]: [2026-12-04 15:38:56] [WARNING] [cortex]: self-healing: ensuring the AI Universe client runs in deterministic fallback
+kw 2026-12-04 15:57:23+05:30 :24 friday-universe-vnic python[2565506]: [2026-12-04 15:57:23] [WARNING] [cortex]: self-healing: ensuring the AI Universe client runs in deterministic fallback
+kw 2026-12-04 15:58:47+05:30 :48 friday-universe-vnic python[2565506]: [2026-12-04 15:58:47] [WARNING] [cortex]: self-healing: ensuring the AI Universe client runs in deterministic fallback
+kw 2026-12-05 12:10:33+05:30 Dec 05 12:10:33 friday-universe-vnic python[2565506]: [2026-12-05 12:10:33] [WARNING] [cortex]: circuit[ai_universe] CLOSED -> OPEN (3 consecutive failures)
+kw 2026-12-05 12:19:37+05:30 Dec 05 12:19:37 friday-universe-vnic python[2565506]: [2026-12-05 12:19:37] [WARNING] [cortex]: circuit[ai_universe] OPEN -> CLOSED (probe succeeded)
+kw 2026-12-05 18:20:38+05:30 Dec 05 18:20:39 friday-universe-vnic python[2565506]: [2026-12-05 18:20:38] [WARNING] [cortex]: self-healing: disposing the database connection pool
+kw 2026-12-05 18:47:07+05:30 Dec 05 18:47:07 friday-universe-vnic python[2565506]: [2026-12-05 18:47:07] [WARNING] [cortex]: self-healing: disposing the database connection pool
+health 578 risk 0 ratio-check 0 fallback 3 systemd 15
+cross httpx_file 3269 send_file 8 ai_file 4
+MainPID=2565506
+NRestarts=0
+MemoryCurrent=35610624
+ActiveState=active
+
+[exit code 0]
