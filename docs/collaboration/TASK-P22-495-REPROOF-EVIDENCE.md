@@ -72,3 +72,63 @@ Live leg (AC-01 battery) runs in the open calm window next; results filed in che
 - deploy_proof: EVIDENCE-PENDING
 - live_behavioral_probe: EVIDENCE-PENDING
 - independent_verdict: EVIDENCE-PENDING
+
+---
+
+## Checkpoint 1 — live leg (AC-01): battery run 20261206-163309 — PASS 7/7 on first-hand journal read
+
+**Run:** room `friday-frd005-20261206-163309`, launched 22:03:09 IST (16:33:09 UTC),
+call 22:03:12–22:14:42 IST (~11.5 min), detached (`setsid nohup bash run_acceptance.sh`,
+log `/tmp/frd005/p22495-launch.log`). Provider `gemini-realtime:gemini-3.8-live`, voice Aoede,
+en-IN, job `AJ_kLokvdFGTYKs`. Status `closed` ("owner left; session closed"), PID 415958.
+Utterances unchanged (fingerprint `aa5a36eb5f5a`, same as runs 47/48/49/54/53); reusing.
+
+**Scorer (battery v1): overall UNVERIFIED** — the known window-alignment artefact (same pattern
+as runs 54/56, where scorer FAILs were overturned by journal read). Scorer per-turn:
+greeting 0.90s vs 8.0s PASS; delegation PASS (balance 10,599.98, 30 open, 121 closed);
+context PASS (121 matches); clock PASS (Tokyo 1:40 AM Mon Dec 7 — correct); recall PASS
+("Your favorite color is teal"); memory_remember latency PASS / content UNVERIFIED;
+goodbye latency PASS / content UNVERIFIED ("no answer inside this turn's journal window;
+answers arrived out of order"). All 7 latencies PASS.
+
+**First-hand journal read — both UNVERIFIED turns OVERTURNED; the replies ARE in the journal:**
+- memory_remember — journal line 152, 16:41:52.882 UTC: assistant
+  "Got it, Boss — locked in: your favorite color is teal. That's mine to keep now."
+  (user final 16:41:33.463 UTC; brain-bridge dispatch turn b99-fc6d64 at 16:41:33.472 UTC).
+  The later recall turn proves the memory persisted. Content PASS.
+- goodbye — journal line 186, 16:43:43.471 UTC: assistant
+  "Goodbye, Surendra. I'll be ready whenever you need me again."
+  (user final 16:43:43.466 UTC). Content PASS.
+- The other four answers are in the journal in order (results.json `journal_order_answers`):
+  delegation, context, clock, recall — all correct as filed.
+- **Verdict on journal read: PASS 7/7.** Scorer UNVERIFIED stands as the filed scorer
+  verdict; the journal read is the overturn, stated here for the independent verifier (AC-04).
+
+**Disclosed:** two journal warnings at call start (16:33:19 UTC "owner memory recall timed out
+in the voice job; skipping"; 16:33:20 UTC "Memora remote recall exceeded the 5.0s join deadline;
+answering from the local store") — pre-call, did not affect the battery; recall answered
+correctly from the local store.
+
+**Post-run calm — 22:17:36 IST (16:47:36 UTC):** FRIDAY.service active, PID 545499 (unchanged),
+NRestarts 0, MemoryCurrent 458,506,240 B (~437 MiB); FRIDAY-Voice.service active, PID 415958
+(unchanged), NRestarts 0; health 200x3 (:10000/:8001/:8081); load 0.21/0.38/0.34; no
+acceptance process running. Host stayed calm through the run.
+
+**Artefacts (on FRIDAY-Server, `/tmp/frd005/runs/20261206-163309/`):**
+- `journal.txt` 47,231 B, 195 lines, sha256
+  `f57b733eb36d0125be434318e624ea70a17e43958cba906ed9ebeacde68bd2ac`
+- `results.json` 4,176 B, sha256
+  `c4a014281b9e8f6d6219c78cec8ef51b06e3dcc3b2a5d11d14acdfb343c955a2`
+- `results.md` 1,691 B, sha256
+  `7104c62028a6e7e55ff1e547661b9fa83e11b66361ca2dcc21be1e759be9efcb`
+- `friday-frd005-20261206-163309_timeline.json` 3,801 B, sha256
+  `4b61314dc4b4c7467b281e2479c0fd0251e1f27ed809992b3c108f99a1ccaad8`
+- `status.json` 307 B, sha256
+  `ce3dc3f7d11b3c95253332c31ed5b70568304aa1ea87c67c6b38c88e678a267e`
+- `utterances_manifest.json` 744 B, sha256
+  `5d297f2a921e5a5639b103f5e531783cd6eb19151d963f42172358e201c434e4`
+- agent WAV 66,099,884 B — stays on the server, not fetched (same as run 53).
+
+**Five states (checkpoint 1):** implemented YES (live leg run) / tested YES (PASS 7/7 journal read;
+scorer UNVERIFIED on the window artefact, overturned) / merged NO / deployed NO /
+production-verified NO (independent verdict AC-04 owed; evidence PR follows).
