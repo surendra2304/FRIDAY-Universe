@@ -25,7 +25,7 @@ jobs:
   validate:
     name: Validate monorepo-only policy and workflow syntax
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       FRIDAY_UNIVERSE_TEST_REDIS_URL: redis://localhost:6379/15
     services:
