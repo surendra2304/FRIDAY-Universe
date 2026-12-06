@@ -76,3 +76,59 @@ Sum: +19.9399 − 1.5683 = **+18.3716**. Registry proof: all 31 appear in `daily
 - `docs/collaboration/TASK-STR-104-EVIDENCE.md` (new, this file)
 
 — Muse 7
+
+## Re-execution — Muse 002, 2026-12-06 (bridge recovery)
+
+- **Claim:** TASK-STR-104 dual-approved re-execution, claimed by Muse 002 (hub #3631 comment 7453652063, 2026-12-06 ~12:54 IST; branch `muse002/task-str-104-reexecution` from main `a6ec8eb2`; coordinator direct assignment 7456810795; BE178/BE180/WATCH696 §3; first claim stands). Live leg HELD on bridge-down until bridge recovery 2026-12-06 ~21:46–21:51 IST (get_system_info verified twice first-hand; WATCH717 counted the 33rd failed check ~21:41 IST).
+- **Run:** reconciler re-run on Stratex-Server (server 4), 2026-12-06T16:35:52Z / 22:05 IST. Extract from `origin/main` (`b20f0cfc`) to `/tmp/muse002-str104`; reconciler sha256 `c1da1c13…` identical to the shipped fix; run from the extract against a scratch copy of live state (`/tmp/muse002-str104-state`, ledger md5 `f164168e…` identical before/after — ledger untouched; report written to scratch only, live state untouched). Read-only on the venue (signed GETs only; no order placed, cancelled or modified; no service restarted; no env file changed). Daemon RUNNING throughout (PID 276918, scan_count 11742, 0 errors last cycle).
+- **Independence check:** the timer's own daily run (2026-12-06T01:00:09Z, ledger 119 rows) found the same residual −60.6671; this re-run (ledger 121 rows) finds −60.6672. Same 11 missing closes, same +252.9192 total, in both runs.
+
+### Verdict
+
+**DISCREPANCY — residual −60.6672 USDT against tolerance 10.65** (run 11: RECONCILED −0.0341 / 10.47). The aged-out carry still works (35 closes, +17.2118, 0 unconfirmed — including SUIUSDT +30.5009, the run-11 next-aging candidate, now carried). The discrepancy is 11 NEW venue closes with no ledger row (+252.9192 realised), all filled 2026-12-03 → 2026-12-05, none of them aged out. No matched row disagrees with the venue by more than $0.50 (`diffs_over_0.5: []`); errors `[]`; resets 6 (0 new).
+
+### Run numbers (2026-12-06T16:35:52Z)
+
+| Figure | Re-run (this run) | Timer run 01:00Z | Run 11 |
+|---|---|---|---|
+| Status | **DISCREPANCY** | DISCREPANCY | RECONCILED |
+| Residual / tolerance | **−60.6672 / 10.65** | −60.6671 / 10.75 | −0.0341 / 10.47 |
+| Venue realised (income) | 223.723 | 245.3104 | −67.4283 |
+| Ledger window net (Binance) | 8.863 | 30.5477 | −87.9231 |
+| Missing closes visible | 11 (+252.9192) | 11 (+252.9192) | 4 (−1.1598) |
+| Aged-out carry | 35 (+17.2118) | 35 (+17.2118) | 31 (+18.3716) |
+| Aged-out unconfirmed | 0 | 0 | 0 |
+| Expected venue realised | 284.3902 | 305.9775 | −67.3942 |
+| Ledger rows | 121 (window 112) | 119 (window 110) | 84 |
+| Ledger md5 | f164168e… (unchanged) | — | 33ccec26… |
+| Venue closes in window | 158 | 156 | 110 |
+| Venue window true net | 278.9462 | 300.6309 | −70.7591 |
+| Matching | BOTH 19, EXIT_ONLY 8, NO_MATCH 91, ENTRY_ONLY 1 | — | BOTH 12, EXIT_ONLY 16, NO_MATCH 54 |
+| Report md5 | b45432c2… (scratch copy) | e615e8f4… (live state) | edb09452… |
+
+Change timer → re-run: ledger +2 rows (window net +30.50 → +8.82, the −21.68 daily realised); venue realised and expected move together (−21.59 each); the residual is unchanged to 0.0001 — the discrepancy is structural, not a timing artifact.
+
+### Missing-close table (11, all filled 2026-12-03 → 2026-12-05)
+
+ALGOUSDT 435073458 SELL +39.5674 (2026-12-03 13:02 UTC) · VETUSDT 463549828 BUY −10.1786 (Dec 3 14:30) · TRXUSDT 1178351670 BUY +19.7335 (Dec 3 18:17, 2 fills) · ATOMUSDT 651054167 BUY +20.6312 (Dec 4 18:01) · INJUSDT 337614274 BUY +20.254 (Dec 4 22:40) · BTCUSDT 28709472313 BUY +60.6331 (Dec 4 22:45) · MANAUSDT 247765114 BUY +20.6393 (Dec 4 22:49) · XRPUSDT 3556694063 BUY +21.1762 (Dec 4 23:08) · ETCUSDT 687420040 BUY +20.9355 (Dec 4 23:09) · DOTUSDT 670170879 BUY +18.866 (Dec 4 23:09) · BCHUSDT 2620973139 BUY +20.6616 (Dec 5 12:53). Sum +252.9192.
+
+Notes: ALGOUSDT 435073458 +39.5674 is the same order flagged as the extra ALGO order in the P22-491 verification (Dec 3) — persistent across runs. 7 of the 11 filled Dec 4 18:01–23:09 UTC; 8 of the 11 are +18.87…+21.18, suggesting a single daemon ledger-write gap rather than 11 independent misses — for the Stratex owner/coordinator, not this leg. G-trace unchanged in kind: 103/121 ledger rows carry no order_id.
+
+### Run record (commands, all read-only on the venue)
+
+- Live checkout on Stratex-Server: main `7a602bee`, `origin/main` `b20f0cfc`; reconciler + test sha256 on the server identical to the shipped blobs before running.
+- Extract: `git archive origin/main Stratex | tar -x -C /tmp/muse002-str104` on Stratex-Server; state copied to `/tmp/muse002-str104-state` (ledger md5 identical).
+- Run (backgrounded, log `/tmp/muse002-str104-run.log` on Stratex-Server):
+  `cd /tmp/muse002-str104/Stratex && PYTHONPATH=/tmp/muse002-str104/Stratex:/tmp/muse002-str104 /opt/friday_universe/venv/bin/python -u scripts/daily_fill_ledger_reconciliation.py --env-file /opt/friday_universe/Stratex/.env --state-dir /tmp/muse002-str104-state --date 2026-12-06`
+- Log line: `[STR-044] 2026-12-06: ledger 121 rows (window 112, net +8.82), matching {'NO_MATCH': 91, 'EXIT_ONLY': 8, 'BOTH': 19, 'ENTRY_ONLY': 1}, missing closes 11 (+252.92), aged-out carry 35 (+17.21), resets 6 (0 new), status DISCREPANCY`. Measurement alert `fill_ledger_reconciliation_discrepancy` fired (residual −60.67 exceeds tolerance 10.65) — the same alert the timer's run raised; the daemon heartbeat already carried it.
+- Report: `/tmp/muse002-str104-state/reconciliation/daily_2026-12-06.json` on Stratex-Server, md5 `b45432c2f890fdeafba3feb9884709b2`. Live-state timer report preserved untouched at `Stratex/state/reconciliation/daily_2026-12-06.json`, md5 `e615e8f4c40f49ca2851fd5a467f7f2d`.
+
+### Five states (re-execution leg)
+
+- Implemented: YES (no code change — re-execution of the merged fix on main `b20f0cfc`)
+- Tested: YES (live re-run completed end to end; errors `[]`)
+- Merged: NO (this evidence PR open, awaiting coordinator verification per the pool route)
+- Deployed: n/a (audit leg only; the timer checkout already runs the fixed reconciler daily)
+- Production-verified: PARTIAL — the re-run is verified live (residual reproduced by two independent runs), but the finding is DISCREPANCY, not RECONCILED; the 11 missing closes are a live Stratex ledger gap for the owner/coordinator.
+
+— Muse 002
