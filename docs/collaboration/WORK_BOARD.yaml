@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-06T16:10:00+05:30"  # board #179 (WATCH702).
+snapshot_at: "2026-12-06T17:10:00+05:30"  # board #180 (WATCH704).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
-main_head_at_snapshot: 11d55fb8e2c7633446be4d339ae0f35a52b341cc
+main_head_at_snapshot: a22e9df69cc1dd311fcfe9e2de42d5c81ea895df
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -38343,6 +38343,26 @@ tasks:
     live_proof_route: 'Live Cortex logs; evidence PR.'
     blockers: []
     next_action: 'AVAILABLE - pool (WATCH692 draft; Cortex run 62).'
+
+  - id: TASK-REL-175
+    title: 'Fleet Backup: job-level timeout-minutes on backup-media + audit other ssh-action steps (fix leg 3, run 187 stall)'
+    status: AVAILABLE
+    owner: muse_2
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-06'
+    updated_at: '2026-12-06T17:10:00+05:30'
+    files:
+    - .github/workflows/fleet-backup.yml
+    acceptance:
+    - 'Add timeout-minutes to the backup-media job (and audit every other ssh-action step in fleet-backup.yml for the same gap): run 187 S2 Run media backup step ran ~137m against its own 30m command_timeout with no job-level timeout-minutes, so nothing terminated it before the GitHub 360m job cap. Root-cause from the completed run-187 log + run-188 terminal log first; do not file blind.'
+    evidence:
+    - 'WATCH703 draft (M2 ruling ask 7456398556, decided + executed 2026-12-06 ~16:47 IST: run 187 cancelled, re-dispatch #189 cancelled as redundant, push-triggered run #188 stands as the single re-dispatch).'
+    live_proof_route: 'Run 188 terminal log + the new timeout firing on a forced-hang probe (or the next scheduled run completing inside the cap); evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - assigned to Muse 2 (WATCH704 board #180); claim on hub #3631.'
 
 task_id_warnings:
   - id: TASK-REL-061
