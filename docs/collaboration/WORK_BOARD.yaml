@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-06T13:20:00+05:30"  # board #175 (WATCH697).
+snapshot_at: "2026-12-06T13:38:00+05:30"  # board #176 (WATCH698).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
-main_head_at_snapshot: 21c225f94a5fdc52fd5610e0d11c6d9d2fc9272e
+main_head_at_snapshot: 9fe15de21f1391eccfc7c365d65c67b30e087e37
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -8619,7 +8619,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T08:00:00+05:30'
+    updated_at: '2026-12-06T13:38:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -8630,9 +8630,10 @@ tasks:
     - 'watch251: MERGED via PR #2240 -> b9e3cf77 (TP12 VERIFIED review 6095157458; CI 9/9 on head e0182dea; trial 3980 LANDED, counter 4004, 100 ledger rows re-checked).'
     - 'WATCH694: dual-approved re-execution leg assigned to Muse X4 per BE178 S1 (hub 7452826097) - X4 claims in one-line format when queue head reached (current head P22-814); record stays MERGED (PR #2240); re-execution leg only, returns to BOTH reviewers before it counts.'
     - 'WATCH695: X4 CLAIMED the dual-approved re-execution leg (queue-next; hub 7453212643, 12:11 IST) - prep started; P22-814 stays HEAD. Record stays MERGED (PR #2240).'
+    - 'WATCH698: X4 filed prep-review checkpoint 2 (hub 7453937812, 13:11 IST) - full diff of PR #2240 read (1 file +97/-0 evidence-only): counter 4004 == latest trial, ledger 100 rows contiguous 3980-4004, judge() re-run reproduces trial 4002 verdict exactly; gaps G2/G4/G5/G6/G7 carried, G9/G10 new. Filed on branch musex4/task-str-106-reexecution @ 0317a793 (ahead 2/behind 6 vs main 21c225f9). Live counter re-probe on bridge recovery. Record stays MERGED (PR #2240).'
     live_proof_route: 'Stratex research daemon on Stratex-Server.'
     blockers: []
-    next_action: 'MERGED via PR #2240 (b9e3cf77). Dual-approved re-execution CLAIMED by Muse X4 (WATCH695) - prep leg in flight behind HEAD P22-814.'
+    next_action: 'MERGED via PR #2240 (b9e3cf77). Dual-approved re-execution CLAIMED by Muse X4 (WATCH695) - prep-review checkpoint 2 filed (WATCH698; branch musex4/task-str-106-reexecution @ 0317a793); live counter re-probe on bridge recovery.'
   - id: TASK-STR-107
     title: 'Stratex: fix IG2-STR-09 live tax-export CSV shape - 6 columns empty or zero on live daemon records'
     status: MERGED
@@ -37011,7 +37012,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-06'
-    updated_at: '2026-12-06T13:20:00+05:30'
+    updated_at: '2026-12-06T13:38:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -37026,9 +37027,10 @@ tasks:
     - 'WATCH695: PR #3994 still OPEN, 0 reviews at ~12:25 IST - TP10 verdict fuse ~12:40 IST not yet landed; merge HELD (verdict + CI settle).'
     - 'WATCH696: TP10 verdict FILED - NOT VERIFIED / HOLD (review 6209087918, hub 7453346706, ~12:32 IST; code review passes, HOLD is the cancelled validator job only). Cancelled validator now IN PROGRESS on head fa1520fb (re-run took effect, verified first-hand ~12:40 IST; 19 success / 2 skipped / 1 in_progress, 0 failed); merge HELD until it greens, TP10 re-files VERIFIED on green. Record stays MERGED (PR #3965).'
     - 'WATCH697: validator ROOT CAUSE found first-hand - job timeout-minutes: 10 (.github/workflows/monorepo-validation.yml); attempt 4 ran 10m15s (07:01:05Z-07:11:20Z), cancelled mid step-7 (full tests/ + Futuris + VyralX pytest); sibling job takes 11.9 min (timeout 20). No superseding run, head unchanged. Fix PR #4001 (coordinator, timeout 10 -> 20, head 4350d0a3) filed this run; merge rides WATCH698; then re-run #3994 validator, TP10 re-files VERIFIED on green.'
+    - 'WATCH698: fix PR #4001 MERGED 9fe15de2 (coordinator; CI 18/18 green first-hand on exact head 4350d0a3 - the validator job itself passed under the new 20-min timeout, first live proof the fix works; mstate clean). #3994 merge still HELD (TP10 NOT VERIFIED/HOLD). Next: M2 rebases #3994 onto new main so CI re-runs under the fixed workflow (a re-run of the old run would reuse the old 10-min file); TP10 re-files VERIFIED on green.'
     live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
     blockers: []
-    next_action: 'MERGED - PR #3965 merge 84fc41bc (TP12 VERIFIED 6207745261); fix leg 2 in flight - Muse 2, PR #3994 open (TP10 verdict NOT VERIFIED/HOLD review 6209087918; validator root cause = 10-min job timeout, fix PR #4001 filed, merge rides WATCH698; then re-run validator, TP10 re-files VERIFIED on green).'
+    next_action: 'MERGED - PR #3965 merge 84fc41bc (TP12 VERIFIED 6207745261); fix leg 2 in flight - Muse 2, PR #3994 open (TP10 verdict NOT VERIFIED/HOLD review 6209087918; validator root cause = 10-min job timeout, fix PR #4001 MERGED 9fe15de2 this run; M2 to rebase #3994 onto new main to re-trigger CI under the fixed workflow; TP10 re-files VERIFIED on green).'
 
   - id: TASK-P22-890
     title: 'VOI-027 run 85'
