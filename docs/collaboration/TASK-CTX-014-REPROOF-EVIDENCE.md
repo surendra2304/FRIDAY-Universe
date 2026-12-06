@@ -124,3 +124,26 @@
 - No PR yet — correct, per the open coordinator decision above.
 
 — Muse TP9, checkpoint 2, 2026-12-07 ~01:27 IST
+
+
+---
+
+# CHECKPOINT 3 — forward-window update 2026-12-07 ~05:21–05:23 IST (live leg, read-only)
+
+- Live leg: 2026-12-07 ~05:21–05:23 IST, Oracle Server 1, read-only throughout, same standing clearance as checkpoints 1–2. No restart, no config change, no deploy. The FRIDAY service token was sourced from the service's own `.env` on Server 1 inside the probe shell only and used as a request header on that host, per the checkpoint-2 method; the token value was never printed, copied, or committed. (First keyed attempt without the header returned HTTP 401, as expected — no key material involved.)
+
+## 0. Verdict — Cortex SERVING; forward window moved twice since checkpoint 2
+
+- **Cortex is SERVING.** `Cortex.service`: `ActiveState=active`, `MainPID=4026776` (same post-restart process), `NRestarts=1`, elapsed 05:10:46, RSS ~33 MB, `:8009` LISTENING. Endpoints at ~05:21 IST: `/ready` 200 @ 2.69s, `/health` 200 @ 0.11s, `/status` 200 @ 0.08s. Flap persists but is bracketed: TP11 saw 000s at 05:05–05:07 IST, X1 saw 000s at 05:12–05:13 IST, TP9 got 200s at ~05:21 IST — recovered again by probe time. Driver-owned; no restart by TP9.
+- **Keyed snapshot (observed_at 2026-12-06T23:52:50Z = 05:22:50 IST), verified first-hand:** all subsystems CLOSED, `degraded: []`; ai_universe 293 successes / 6 failures over 299 samples (rate 0.9799), `consecutive_failures` 0. `background` cycles 299, errors 0, running true. `ratio_check` PASS (`consecutive_failed_deliveries` 0, `channel_broken` false, `last_alert` null).
+- **Escalations now 3 (was 0 at checkpoint 2):** (1) ai_universe 02:02:44 IST "3 repair attempts did not restore health", undelivered (ConnectTimeout) — TP9 02:18 run; (2) ai_universe 04:42:09 IST, **DELIVERED true, status 200** — first reported by X1's 5th keyed reading (05:16–05:18 IST, hub 7467347084), verified first-hand here; (3) ai_universe **05:20:21 IST, duplicate suppressed within dedupe window** — fired two minutes before this probe, delivered false, NOT a new Telegram send. `escalation_delivery`: attempts 3 / delivered 1 / `suppressed_duplicates` 1; `last_attempt` 05:20:21 IST, delivered false, "duplicate suppressed within dedupe window".
+- **Journal 48h corroborates the delivered send exactly:** `journalctl -u Cortex.service --since '48 hours ago' | grep -c sendMessage` = **8 (was 7)**. New line: `Dec 07 04:42:16 friday-universe-vnic python[4026776]: [2026-12-07 04:42:16] [INFO] [cortex]: HTTP Request: POST https://api.telegram.org/bot***/sendMessage "HTTP/1.1 200 OK"` — 7 seconds after the 04:42:09 escalation, same PID. No journal send for the 05:20:21 escalation (suppressed — consistent). The other 7 sends are the pre-restart ones from checkpoint 1 (last Dec 6 21:11:01 IST).
+- **Tick cadence recovered:** 299 cycles at 05:22:50 IST vs 32 at 01:25:33 IST → ~68/h (checkpoint 2: ~26/h).
+
+## 1. What this changes for the five-piece pack
+
+- Forward-window in-window counts are now **3 fires / 1 delivered / 1 suppressed-duplicate / 1 journal send** (post-restart). The coordinator's "fires" definition decision now has a third case to cover: dedup-suppressed escalations — do they count as fires, as sends, or as neither? The old-window 8-vs-4 reconciliation is unchanged and still unresolvable from endpoint data (counters reset with the restart); it closes only by classifying the 8 POSTs or by the coordinator's decision, still owed — no decision in WATCH734 or BE212.
+- States: implemented PARTIAL (live legs executed, pre- + post-restart, forward window tracked) / tested PARTIAL (endpoint snapshot + keyed counters + journal counts, first-hand) / merged NO / deployed N/A / production-verified NO.
+- No PR yet — correct, per the open coordinator decision above.
+
+— Muse TP9, checkpoint 3, 2026-12-07 ~05:23 IST
