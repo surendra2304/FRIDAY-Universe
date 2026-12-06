@@ -10,8 +10,9 @@ strategies while /health reported ``engine: offline`` for 12 days, because
    the MT5 cTrader engine writes — the deployed daemon never writes it.
 
 The daemon now writes state/daemon_heartbeat.json every scan cycle, and the
-dashboard reads it (pid-checked, freshness-bounded) before the legacy
-snapshot. These tests pin that behaviour.
+dashboard reads it (pid-checked, freshness-bounded) as its only daemon
+witness — the legacy MT5 cloud-state snapshot reader has been deleted.
+These tests pin that behaviour.
 """
 
 import datetime
@@ -22,32 +23,28 @@ import pytest
 
 import config
 import paper_runner_supervisor
-from dashboard import _health_payload, get_engine_health_data
+from dashboard import (
+    _daemon_capability_warnings,
+    _health_payload,
+    get_engine_health_data,
+)
 
 
-def _stale_testnet_hb(tmp_path, monkeypatch):
-    """The production condition: a testnet heartbeat frozen on 2026-11-02."""
-    hb = {
-        "status": "STOPPED",
-        "worker_alive": False,
-        "binance_connected": True,
-        "websocket_connected": True,
-        "pid": os.getpid(),
-        "timestamp": "2026-11-02T06:19:25Z",
-        "strategies": ["bb_reversion", "supertrend"],
-        "timeframes": ["15m", "1h", "4h"],
-        "last_strategy_evaluation": "2026-11-02T06:15:22Z",
-    }
-    f = tmp_path / "testnet_heartbeat.json"
-    f.write_text(json.dumps(hb))
-    monkeypatch.setenv("TESTNET_HEARTBEAT_FILE", str(f))
+def _futures_no_paper(monkeypatch):
+    """FUTURES mode with the paper runner stubbed stopped.
+
+    TASK-REL-071: the frozen testnet-heartbeat fixture this file used to
+    set up (_stale_testnet_hb) is gone — the health path no longer reads
+    testnet_heartbeat.json at all, so there is nothing to freeze. The
+    daemon-heartbeat fixture below is now the only heartbeat the tests
+    stage; this helper keeps just the mode + paper stubs the tests need.
+    """
     monkeypatch.setattr(
         paper_runner_supervisor,
         "get_status",
         lambda: {"paper_runner_status": "STOPPED", "alive": False},
     )
     monkeypatch.setattr(config, "TRADING_MODE", "FUTURES")
-    return f
 
 
 def _daemon_hb(tmp_path, monkeypatch, age_seconds=0, **overrides):
@@ -80,7 +77,7 @@ def _daemon_hb(tmp_path, monkeypatch, age_seconds=0, **overrides):
 
 class TestMultiVenueDaemonSnapshot:
     def test_live_daemon_makes_engine_online_with_its_real_state(self, tmp_path, monkeypatch):
-        _stale_testnet_hb(tmp_path, monkeypatch)
+        _futures_no_paper(monkeypatch)
         _daemon_hb(tmp_path, monkeypatch)
 
         data = get_engine_health_data()
@@ -93,8 +90,10 @@ class TestMultiVenueDaemonSnapshot:
         assert data["daemon_balance"] == 1234.5
         assert data["open_positions"] == 3
         assert data["unrealized_pnl"] == 12.35
-        assert data["environment"] == "multi_venue_testnet_practice"
-        assert any("testnet" in w for w in data["capability_warnings"])
+        assert data["environment"] == "binance_futures_demo"
+        assert any("Binance Futures demo" in w for w in data["capability_warnings"])
+        assert any("Pepperstone pending-approval" in w for w in data["capability_warnings"])
+        assert not any("oanda" in w.lower() for w in data["capability_warnings"])
 
         payload = _health_payload("process_liveness")
         assert payload["engine"] == "online"
@@ -103,7 +102,7 @@ class TestMultiVenueDaemonSnapshot:
         assert payload["engine_source"] == "multi_venue_daemon"
 
     def test_stale_daemon_heartbeat_does_not_resurrect_the_engine(self, tmp_path, monkeypatch):
-        _stale_testnet_hb(tmp_path, monkeypatch)
+        _futures_no_paper(monkeypatch)
         _daemon_hb(tmp_path, monkeypatch, age_seconds=3600)
 
         data = get_engine_health_data()
@@ -113,7 +112,7 @@ class TestMultiVenueDaemonSnapshot:
         assert data.get("engine_source") is None
 
     def test_dead_daemon_pid_does_not_count_as_alive(self, tmp_path, monkeypatch):
-        _stale_testnet_hb(tmp_path, monkeypatch)
+        _futures_no_paper(monkeypatch)
         # A pid above the Linux pid_max ceiling cannot be a live process.
         _daemon_hb(tmp_path, monkeypatch, pid=99_999_999)
 
@@ -123,7 +122,7 @@ class TestMultiVenueDaemonSnapshot:
         assert data.get("engine_source") is None
 
     def test_stopped_daemon_heartbeat_is_not_a_live_engine(self, tmp_path, monkeypatch):
-        _stale_testnet_hb(tmp_path, monkeypatch)
+        _futures_no_paper(monkeypatch)
         _daemon_hb(tmp_path, monkeypatch, status="STOPPED")
 
         data = get_engine_health_data()
@@ -131,8 +130,11 @@ class TestMultiVenueDaemonSnapshot:
         assert data["healthy"] is False
         assert data.get("engine_source") is None
 
-    def test_missing_testnet_heartbeat_still_consults_the_daemon(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("TESTNET_HEARTBEAT_FILE", str(tmp_path / "absent.json"))
+    def test_missing_primary_heartbeat_still_consults_the_daemon(self, tmp_path, monkeypatch):
+        # TASK-REL-071: the explicit override points at a missing file, so
+        # the top-level heartbeat read is empty — the gated daemon snapshot
+        # must still rescue the engine.
+        monkeypatch.setenv("STRATEX_HEARTBEAT_FILE", str(tmp_path / "absent.json"))
         monkeypatch.setattr(
             paper_runner_supervisor,
             "get_status",
@@ -146,8 +148,12 @@ class TestMultiVenueDaemonSnapshot:
         assert data["healthy"] is True
         assert data["engine_source"] == "multi_venue_daemon"
 
-    def test_legacy_cloud_snapshot_remains_the_fallback(self, tmp_path, monkeypatch):
-        _stale_testnet_hb(tmp_path, monkeypatch)
+    def test_legacy_cloud_snapshot_no_longer_resurrects_the_engine(self, tmp_path, monkeypatch):
+        # The legacy MT5 cloud-state fallback (_daemon_engine_snapshot)
+        # has been deleted: a fresh cloud_portfolio_state.json must NOT
+        # make the engine healthy. That file belongs to a retired engine
+        # and its figures must never be served as the live book.
+        _futures_no_paper(monkeypatch)
         monkeypatch.setenv("STRATEX_DAEMON_HEARTBEAT_FILE", str(tmp_path / "absent_daemon.json"))
         state_dir = tmp_path / "state"
         state_dir.mkdir()
@@ -160,11 +166,10 @@ class TestMultiVenueDaemonSnapshot:
 
         data = get_engine_health_data()
 
-        assert data["healthy"] is True
-        assert data["engine_source"] == "autonomous_daemon"
-        assert data["daemon_balance"] == 10792.8
-        assert data["open_positions"] == 1
-        assert data["environment"] == "ctrader_demo"
+        assert data["healthy"] is False
+        assert data["engine_status"] == "OFFLINE"
+        assert data.get("engine_source") is None
+        assert data.get("daemon_balance") is None
 
 
 class TestDaemonHeartbeatWriter:
@@ -213,3 +218,31 @@ class TestDaemonHeartbeatWriter:
         stopped = json.loads((tmp_path / "daemon_heartbeat.json").read_text())
         assert stopped["status"] == "STOPPED"
         assert stopped["last_strategy_evaluation"] == first["last_strategy_evaluation"]
+
+
+class TestDaemonCapabilityWarnings:
+    """TASK-STR-HLT-001: /health capability text names the live venue truthfully.
+
+    OANDA was retired 2026-11-19 and the Binance testnet host was excised
+    in TASK-STR-FWD-032; the capability warning must say Binance Futures
+    demo with Pepperstone pending-approval, and never name OANDA.
+    """
+
+    def test_names_binance_demo_and_pepperstone_pending(self):
+        warnings = _daemon_capability_warnings(
+            {"engine_source": "multi_venue_daemon"}
+        )
+        assert warnings == [
+            "DEMO_ENVIRONMENT: execution venue is Binance Futures demo; "
+            "Pepperstone pending-approval"
+        ]
+
+    def test_no_oanda_mention_in_any_warning(self):
+        warnings = _daemon_capability_warnings(
+            {"engine_source": "multi_venue_daemon"}
+        )
+        assert warnings
+        assert not any("oanda" in w.lower() for w in warnings)
+
+    def test_no_snapshot_means_no_warnings(self):
+        assert _daemon_capability_warnings(None) == []

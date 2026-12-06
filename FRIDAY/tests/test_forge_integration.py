@@ -14,7 +14,7 @@ from friday.skills.forge_manager import ForgeManagerSkill
 from friday.skills.registry import SkillRegistry
 from friday.skills.voice_ecosystem import VoiceEcosystemSkill
 from friday.trading.intelligence_engine import IntelligenceEngine
-from tests.mock_forge_api import MockForgeServer
+from FRIDAY.tests.mock_forge_api import MockForgeServer
 
 
 @pytest.fixture

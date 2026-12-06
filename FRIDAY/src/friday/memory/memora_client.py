@@ -159,6 +159,7 @@ class MemoraClient:
         remote_enabled: Optional[bool] = None,
         recall_timeout: Optional[float] = None,
         write_timeout: Optional[float] = None,
+        recall_join_deadline: Optional[float] = None,
     ):
         if remote_enabled is not None:
             self.remote_enabled = remote_enabled
@@ -167,10 +168,13 @@ class MemoraClient:
             self.remote_enabled = (
                 configured.lower() in ("true", "1", "yes")
                 if configured is not None
-                else bool(os.getenv("FRIDAY_API_KEY"))
+                else bool(os.getenv("FRIDAY_MEMORA_API_KEY") or os.getenv("FRIDAY_API_KEY"))
             )
         self.base_url = (base_url or os.getenv("MEMORA_URL", "http://memora:8000")).rstrip("/")
-        self.api_key = api_key or os.getenv("MEMORA_API_KEY")
+        # TASK-MEM-005-R1: FRIDAY's Memora credential is its own dedicated
+        # key. MEMORA_API_KEY (Memora's own key / the former master fallback)
+        # is never read here.
+        self.api_key = api_key or os.getenv("FRIDAY_MEMORA_API_KEY")
         self.timeout = 3.5 if timeout is None else timeout
         # Distinguish defaults from an explicitly configured transport budget.
         # Never silently override a caller's chosen timeout (WF015 CI contract).
@@ -192,12 +196,36 @@ class MemoraClient:
                 self.write_timeout = float(os.getenv("FRIDAY_MEMORA_WRITE_TIMEOUT", "20"))
             except (TypeError, ValueError):
                 self.write_timeout = 20.0
+        # TASK-FRD-020 (2026-11-17): how long read-only recall waits for
+        # the remote leg once the local leg has answered (see the join in
+        # recall_memories). This bounds the CALLER's wait, never the
+        # request itself: the remote leg keeps its full recall_timeout
+        # socket budget and finishes (or times out) unobserved on its
+        # daemon thread — the WF015 contract above is about the request
+        # budget and is unchanged. <= 0 disables the deadline (the caller
+        # waits out the remote leg, the pre-FRD-020 behaviour).
+        if recall_join_deadline is not None:
+            self.recall_join_deadline = recall_join_deadline
+        else:
+            try:
+                self.recall_join_deadline = float(
+                    os.getenv("FRIDAY_MEMORA_RECALL_JOIN_DEADLINE_S", "5")
+                )
+            except (TypeError, ValueError):
+                self.recall_join_deadline = 5.0
         # Delays (seconds) between background re-sync attempts for a fact
         # that landed local_only. Bounded: after the last delay the fact
         # stays local and recall keeps serving it (REL-005 merge), but the
         # failure is on the record at WARNING level, not silent.
         self.resync_delays: tuple = (5.0, 25.0, 90.0)
         self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="friday-memory")
+
+        # TASK-MEM-029: one process is one capture session unless a caller
+        # passes an explicit session_id. The CLI is one process per session
+        # and the agent runtimes that record interactions are likewise
+        # single-session processes, so a process-stable id keeps one
+        # session's events compressible into one digest at session end.
+        self.session_id = f"friday-{uuid.uuid4().hex[:12]}"
 
         # Local fallback storage. Production uses the FRIDAY Oracle schema; an
         # explicit path is test-only.
@@ -222,21 +250,33 @@ class MemoraClient:
             self._ensure_tables()
 
     def _remote_headers(self, agent_name: str, *, json_body: bool = False, api_key: Optional[str] = None) -> dict[str, str]:
-        headers = {"X-Agent-Name": agent_name.lower()}
+        # TASK-MEM-005-R1 scoped delegation: FRIDAY always authenticates as
+        # itself, with its OWN key. Access to another agent's namespace is
+        # requested via X-On-Behalf-Of and granted (or denied) by Memora's
+        # MEMORA_DELEGATIONS policy — the target agent's key is never used.
+        target = agent_name.lower().strip()
+        headers = {"X-Agent-Name": "friday"}
+        if target != "friday":
+            headers["X-On-Behalf-Of"] = target
         if json_body:
             headers["Content-Type"] = "application/json"
-        credential = api_key or self._agent_api_key(agent_name)
+        credential = api_key or self._own_api_key()
         if credential:
             headers["Authorization"] = f"Bearer {credential}"
         return headers
 
-    def _agent_api_key(self, agent_name: str) -> Optional[str]:
-        agent = agent_name.lower().strip()
+    def _own_api_key(self) -> Optional[str]:
+        """FRIDAY's own Memora credential — never another agent's key.
+
+        FRIDAY_MEMORA_API_KEY is the dedicated Memora credential; FRIDAY_API_KEY
+        is FRIDAY's per-agent key (accepted by Memora's registry); both live
+        only in FRIDAY's environment. MEMORA_API_KEY is deliberately absent.
+        """
         return (
-            os.getenv(f"{agent.upper()}_API_KEY")
-            or (os.getenv("FRIDAY_MEMORA_API_KEY") if agent == "friday" else None)
-            or (os.getenv("FRIDAY_UNIVERSE_API_KEY") if agent == "friday" else None)
-            or (self.api_key if agent == "friday" else None)
+            os.getenv("FRIDAY_MEMORA_API_KEY")
+            or os.getenv("FRIDAY_API_KEY")
+            or os.getenv("FRIDAY_UNIVERSE_API_KEY")
+            or self.api_key
         )
 
     def poll_events(self, agent_name: str = "friday", after_id: int = 0, limit: int = 100) -> Dict[str, Any]:
@@ -246,9 +286,9 @@ class MemoraClient:
         if not self.remote_enabled:
             return {"status": "disabled", "events": [], "next_after_id": after_id}
         agent = agent_name.lower().strip()
-        agent_key = self._agent_api_key(agent)
+        agent_key = self._own_api_key()
         if not agent_key:
-            return {"status": "error", "error": f"{agent.upper()}_API_KEY is not configured"}
+            return {"status": "error", "error": "FRIDAY_MEMORA_API_KEY/FRIDAY_API_KEY is not configured"}
         query = urllib.parse.urlencode({"after_id": after_id, "limit": limit})
         url = f"{self.base_url}/v1/events?{query}"
         try:
@@ -315,9 +355,9 @@ class MemoraClient:
     def read_event_cursor(self, agent_name: str = "friday", consumer_id: str = "default") -> Dict[str, Any]:
         """Read FRIDAY's independent server-persisted feed cursor."""
         agent = agent_name.lower().strip()
-        key = self._agent_api_key(agent)
+        key = self._own_api_key()
         if not self.remote_enabled or not key:
-            return {"status": "error", "error": f"{agent.upper()}_API_KEY is not configured or Memora remote is disabled"}
+            return {"status": "error", "error": "FRIDAY_MEMORA_API_KEY/FRIDAY_API_KEY is not configured or Memora remote is disabled"}
         try:
             req = urllib.request.Request(
                 f"{self.base_url}/v1/events/cursor?{urllib.parse.urlencode({'consumer_id': consumer_id})}",
@@ -334,9 +374,9 @@ class MemoraClient:
     def acknowledge_event(self, agent_name: str, event_id: int, consumer_id: str = "default") -> Dict[str, Any]:
         """Persist an event acknowledgement after successful local handling."""
         agent = agent_name.lower().strip()
-        key = self._agent_api_key(agent)
+        key = self._own_api_key()
         if not self.remote_enabled or not key:
-            return {"status": "error", "error": f"{agent.upper()}_API_KEY is not configured or Memora remote is disabled"}
+            return {"status": "error", "error": "FRIDAY_MEMORA_API_KEY/FRIDAY_API_KEY is not configured or Memora remote is disabled"}
         try:
             req = urllib.request.Request(
                 f"{self.base_url}/v1/events/ack",
@@ -356,7 +396,7 @@ class MemoraClient:
 
     def persist_event_notice(self, event: Dict[str, Any], message: str, consumer_id: str) -> bool:
         """Durably archive an untrusted event notice in Memora before its cursor advances."""
-        if not self.remote_enabled or not self._agent_api_key("friday"):
+        if not self.remote_enabled or not self._own_api_key():
             logger.warning("Memora event notice was not persisted: remote memory is not configured")
             return False
         event_id = event.get("id")
@@ -413,9 +453,14 @@ class MemoraClient:
     ) -> Dict[str, Any]:
         """Sign and persist an idempotent agent notification through Memora."""
         source = source_agent.lower().strip()
-        key = self._agent_api_key(source)
+        if source != "friday":
+            # TASK-MEM-005-R1: an envelope signature proves the publisher's
+            # identity, so it cannot be delegated — only FRIDAY's own events
+            # are signed here, with FRIDAY's own key.
+            return {"status": "error", "error": "publish_event source_agent must be 'friday': envelope signatures cannot be delegated (TASK-MEM-005-R1)"}
+        key = self._own_api_key()
         if not key:
-            return {"status": "error", "error": f"{source.upper()}_API_KEY is not configured"}
+            return {"status": "error", "error": "FRIDAY_MEMORA_API_KEY/FRIDAY_API_KEY is not configured"}
         if not (1 <= ttl <= 86400):
             return {"status": "error", "error": "ttl must be in the range 1..86400 seconds"}
         envelope = {
@@ -520,6 +565,26 @@ class MemoraClient:
             sanitized = pat.sub("[REDACTED_CREDENTIAL]", sanitized)
         return sanitized
 
+    def _capture_turn(self, agent_name: str, user_input: str, agent_output: str) -> None:
+        """Best-effort session-capture event for one turn (TASK-MEM-029).
+
+        Called from record_interaction on every path (remote success,
+        remote miss, local-only) so every turn is captured exactly once.
+        Never raises; a miss is logged at WARNING and the turn's own
+        record is unaffected. The content is the already-sanitized turn
+        text, truncated to the capture router's 20000-char limit.
+        """
+        if not self.remote_enabled:
+            return
+        try:
+            self.capture_session_event(
+                agent_name,
+                kind="observation",
+                content=f"User: {user_input}\nFRIDAY: {agent_output}"[:19000],
+            )
+        except Exception as e:
+            logger.warning(f"Memora session capture skipped: {type(e).__name__}.")
+
     def record_interaction_async(
         self,
         user_input: str,
@@ -579,10 +644,20 @@ class MemoraClient:
                 # logged at WARNING (was DEBUG — invisible in production).
                 with urllib.request.urlopen(req, timeout=self.write_timeout) as resp:
                     if resp.status in (200, 201):
-                        return json.loads(resp.read().decode("utf-8"))
+                        result = json.loads(resp.read().decode("utf-8"))
+                        self._capture_turn(agent_name, user_clean, agent_clean)
+                        return result
                     logger.warning(f"Memora remote interaction write returned HTTP {resp.status}; recording locally.")
             except Exception as e:
                 logger.warning(f"Memora remote interaction write error: {type(e).__name__}; recording locally.")
+
+        # TASK-MEM-029: the same turn is the session-capture loop's input.
+        # Every interaction already flows through here, so this is the
+        # capture service's production caller — no per-call-site wiring.
+        # Best-effort and independent of the record above: a capture miss
+        # never changes this method's result or raises into the caller.
+        # (The success path above captures before its early return.)
+        self._capture_turn(agent_name, user_clean, agent_clean)
 
         local_result = self._record_locally(agent_name, user_clean, agent_clean)
         return {**local_result, "status": "local_only" if local_result.get("status") == "success" else local_result.get("status"), "cloud": False}
@@ -788,26 +863,40 @@ class MemoraClient:
         # skipped so every twin id reaches the resolver (REL-014 groups
         # identical-text twins into one target and deletes them all).
         # Display recall keeps the dedupe, so chat surfaces are unchanged.
-        remote_results: List[Dict[str, Any]] = []
-        remote_answered = False
-        if self.remote_enabled and self.base_url and not self.base_url.startswith("http://localhost"):
-            try:
-                encoded_q = urllib.parse.quote(query)
-                url = f"{self.base_url}/v1/memories/search?q={encoded_q}&limit={limit}&min_score=0"
-                headers = self._remote_headers(agent_name)
-                req = urllib.request.Request(url, headers=headers, method="GET")
-                # Read-only hybrid search measured 11.2s on the loaded host.
-                # Give it a separate bounded budget; mutation timeout/retry
-                # semantics are deliberately unchanged.
-                with urllib.request.urlopen(req, timeout=getattr(self, "recall_timeout", self.timeout)) as resp:
-                    if resp.status == 200:
-                        results = json.loads(resp.read().decode("utf-8"))
-                        if not isinstance(results, list) or not all(isinstance(row, dict) for row in results):
-                            raise ValueError("invalid memory search response")
-                        remote_results = results
-                        remote_answered = True
-            except Exception as e:
-                logger.debug(f"Memora remote recall error: {type(e).__name__}")
+        # TASK-FRD-016 (2026-11-16): the remote and local legs are
+        # independent reads of two stores; running them serially stacked
+        # their latencies on every recall. Measured on the loaded host:
+        # the remote hybrid search alone consumed the full 15s recall
+        # budget while the ~0.1s local leg waited behind it, so a
+        # distressed Memora taxed every recall by the whole timeout even
+        # when the local store already held the answer. Run the remote
+        # leg on a worker thread and the local leg on the calling thread;
+        # the merge below is byte-for-byte the old one — same request,
+        # same error tolerance, same merge order and dedupe.
+        _remote_box: Dict[str, Any] = {"results": [], "answered": False}
+
+        def _remote_leg() -> None:
+            if self.remote_enabled and self.base_url and not self.base_url.startswith("http://localhost"):
+                try:
+                    encoded_q = urllib.parse.quote(query)
+                    url = f"{self.base_url}/v1/memories/search?q={encoded_q}&limit={limit}&min_score=0"
+                    headers = self._remote_headers(agent_name)
+                    req = urllib.request.Request(url, headers=headers, method="GET")
+                    # Read-only hybrid search measured 11.2s on the loaded host.
+                    # Give it a separate bounded budget; mutation timeout/retry
+                    # semantics are deliberately unchanged.
+                    with urllib.request.urlopen(req, timeout=getattr(self, "recall_timeout", self.timeout)) as resp:
+                        if resp.status == 200:
+                            results = json.loads(resp.read().decode("utf-8"))
+                            if not isinstance(results, list) or not all(isinstance(row, dict) for row in results):
+                                raise ValueError("invalid memory search response")
+                            _remote_box["results"] = results
+                            _remote_box["answered"] = True
+                except Exception as e:
+                    logger.debug(f"Memora remote recall error: {type(e).__name__}")
+
+        _remote_thread = threading.Thread(target=_remote_leg, daemon=True)
+        _remote_thread.start()
 
         # TASK-BRAIN-002 (2026-11-11 IST): production runs the ORACLE local
         # fallback (local_db_path is None there), and os.path.exists(None)
@@ -821,6 +910,39 @@ class MemoraClient:
                 local_results = self._recall_locally(agent_name, query, limit)
             except Exception as e:
                 logger.debug(f"Memora local recall error: {type(e).__name__}")
+
+        # TASK-FRD-020 (2026-11-17): FRD-016 parallelised the legs but
+        # the unbounded join below preserved the serial tax — a stalled
+        # remote leg still cost the caller its full recall_timeout even
+        # with the local answer already in hand. FRD-005 re-run #8
+        # measured exactly that: the recall-gem brain turn burned
+        # 15.69s waiting out a remote leg Memora never served (its
+        # journal is silent for ~51s spanning the draw) while the local
+        # leg's 10 hits sat ready. So for read-only recall the wait is
+        # bounded by recall_join_deadline: a remote leg that outlives
+        # it is treated exactly like a remote error (the local answer
+        # stands; the daemon thread finishes or times out unobserved).
+        # Mutation recall (for_mutation=True) is exempt — REL-022 twin
+        # resolution needs the authoritative remote picture however
+        # long it takes — and a deadline <= 0 disables the bound.
+        _join_deadline = getattr(self, "recall_join_deadline", None)
+        if (
+            for_mutation
+            or not _join_deadline
+            or _join_deadline <= 0
+        ):
+            _remote_thread.join()
+        else:
+            _remote_thread.join(timeout=float(_join_deadline))
+            if _remote_thread.is_alive():
+                logger.info(
+                    "Memora remote recall exceeded the %.1fs join deadline; "
+                    "answering from the local store",
+                    float(_join_deadline),
+                )
+                return local_results
+        remote_results = _remote_box["results"]
+        remote_answered = bool(_remote_box["answered"])
 
         if not remote_answered:
             return local_results
@@ -1501,6 +1623,326 @@ class MemoraClient:
 
         local = self._learn_locally(agent_name, task_name, status, error_clean, actions_clean, context_clean, domain)
         return {**local, "status": "local_only" if local.get("status") == "success" else local.get("status"), "cloud": False, "sync_error": sync_error}
+
+    # ------------------------------------------------------------------
+    # TASK-MEM-029: production callers for the three shipped-but-never-
+    # invoked Memora services (skill-learning TASK-IG2-MEM-02, user-model
+    # TASK-IG2-MEM-03, session capture PR #709). Each method is fail-soft
+    # by the same contract as the rest of this client: a remote miss is
+    # logged at WARNING and reported in the result, never raised into the
+    # caller. There is no local fallback for these writes — the services
+    # live in Memora, so a missed write is reported as missed, not kept
+    # local and silently diverged.
+    # ------------------------------------------------------------------
+
+    def _post_json(
+        self,
+        path: str,
+        payload: Dict[str, Any],
+        *,
+        agent_name: str,
+        method: str = "POST",
+    ) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
+        """POST/PUT one JSON body to Memora. Returns (parsed, error)."""
+        if not self.remote_enabled:
+            return None, "remote_disabled"
+        try:
+            url = f"{self.base_url}{path}"
+            headers = self._remote_headers(agent_name, json_body=True)
+            req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method=method)
+            with urllib.request.urlopen(req, timeout=self.write_timeout) as resp:
+                if resp.status in (200, 201):
+                    return json.loads(resp.read().decode("utf-8")), None
+                return None, f"HTTP {resp.status}"
+        except Exception as e:
+            return None, type(e).__name__
+
+    def record_skill_outcome(
+        self,
+        agent_name: str = "friday",
+        *,
+        pattern_key: str,
+        outcome: str,
+        detail: str,
+        correction: Optional[str] = None,
+        task_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Record one task outcome with the skill-learning loop (TASK-IG2-MEM-02).
+
+        POST /v1/skills/outcomes. The loop's trigger pass runs in Memora's
+        background worker, so recording the outcome is the whole caller
+        contract on this side — evaluation and drafting happen server-side.
+        """
+        payload: Dict[str, Any] = {
+            "pattern_key": pattern_key,
+            "outcome": outcome,
+            "detail": detail,
+        }
+        if correction:
+            payload["correction"] = correction
+        if task_id:
+            payload["task_id"] = task_id
+        result, error = self._post_json("/v1/skills/outcomes", payload, agent_name=agent_name)
+        if error is not None:
+            logger.warning(f"Memora skill-outcome write failed ({error}); outcome not recorded.")
+            return {"stored": False, "reason": error}
+        return result or {"stored": False, "reason": "empty_response"}
+
+    def record_skill_outcome_async(
+        self,
+        agent_name: str = "friday",
+        *,
+        pattern_key: str,
+        outcome: str,
+        detail: str,
+        correction: Optional[str] = None,
+        task_id: Optional[str] = None,
+    ) -> None:
+        """Non-blocking skill-outcome record (same executor as the other async writes)."""
+        try:
+            self._executor.submit(
+                self.record_skill_outcome,
+                agent_name,
+                pattern_key=pattern_key,
+                outcome=outcome,
+                detail=detail,
+                correction=correction,
+                task_id=task_id,
+            )
+        except Exception as e:
+            logger.debug(f"Memora async skill-outcome record failed to submit: {e}")
+
+    def report_task_outcome_async(
+        self,
+        agent_name: str,
+        task_name: str,
+        status: str,
+        error_log: Optional[str] = None,
+        actions_taken: Optional[str] = None,
+        context: Optional[str] = None,
+        domain: Optional[str] = None,
+        pattern_key: Optional[str] = None,
+        correction: Optional[str] = None,
+    ) -> None:
+        """Report one task outcome to BOTH learning paths, non-blocking.
+
+        The fan-out is the production caller for the skill-learning loop:
+        every site that already reported an outcome to the old
+        /v1/memories/learn-outcome path reports the same event as a
+        skill-loop outcome (pattern_key defaults to the task name — the
+        recurring task shape the loop keys on). The old path keeps its
+        guideline synthesis; the new path feeds the draft loop. One call
+        site, one pairing — the two can never drift apart.
+        """
+        self.learn_from_outcome_async(
+            agent_name,
+            task_name,
+            status,
+            error_log,
+            actions_taken,
+            context,
+            domain,
+        )
+        skill_outcome = (
+            "success" if status == "success"
+            else "corrected" if status == "corrected" else "failure"
+        )
+        self.record_skill_outcome_async(
+            agent_name,
+            pattern_key=pattern_key or task_name,
+            outcome=skill_outcome,
+            detail=(actions_taken or error_log or task_name),
+            correction=correction,
+        )
+
+    def update_user_model_field(
+        self,
+        agent_name: str = "friday",
+        *,
+        field: str,
+        value: Any,
+        kind: str,
+        subject: str = "owner",
+        source_ref: Optional[str] = None,
+        confidence: float = 0.8,
+    ) -> Dict[str, Any]:
+        """Set one user-model field (TASK-IG2-MEM-03): PUT /v1/user-model/field."""
+        payload: Dict[str, Any] = {
+            "field": field,
+            "value": value,
+            "kind": kind,
+            "subject": subject,
+            "confidence": confidence,
+        }
+        if source_ref:
+            payload["source_ref"] = source_ref
+        result, error = self._post_json("/v1/user-model/field", payload, agent_name=agent_name, method="PUT")
+        if error is not None:
+            logger.warning(f"Memora user-model field write failed ({error}); field not updated.")
+            return {"updated": False, "reason": error}
+        return result or {"updated": False, "reason": "empty_response"}
+
+    def update_user_model_field_async(
+        self,
+        agent_name: str = "friday",
+        *,
+        field: str,
+        value: Any,
+        kind: str,
+        subject: str = "owner",
+        source_ref: Optional[str] = None,
+        confidence: float = 0.8,
+    ) -> None:
+        """Non-blocking user-model field update (same executor as the other async writes)."""
+        try:
+            self._executor.submit(
+                self.update_user_model_field,
+                agent_name,
+                field=field,
+                value=value,
+                kind=kind,
+                subject=subject,
+                source_ref=source_ref,
+                confidence=confidence,
+            )
+        except Exception as e:
+            logger.debug(f"Memora async user-model field update failed to submit: {e}")
+
+    def record_owner_correction(
+        self,
+        agent_name: str = "friday",
+        *,
+        field: str,
+        value: Any,
+        subject: str = "owner",
+        source_ref: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Record an owner correction as a standing rule (TASK-IG2-MEM-03).
+
+        POST /v1/user-model/corrections. A correction is the highest-value
+        teaching signal there is, so it lands at confidence 1.0 and
+        outranks inferred preferences by design — server-side.
+        """
+        payload: Dict[str, Any] = {"field": field, "value": value, "subject": subject}
+        if source_ref:
+            payload["source_ref"] = source_ref
+        result, error = self._post_json("/v1/user-model/corrections", payload, agent_name=agent_name)
+        if error is not None:
+            logger.warning(f"Memora user-model correction failed ({error}); correction not recorded.")
+            return {"updated": False, "reason": error}
+        return result or {"updated": False, "reason": "empty_response"}
+
+    def record_owner_correction_async(
+        self,
+        agent_name: str = "friday",
+        *,
+        field: str,
+        value: Any,
+        subject: str = "owner",
+        source_ref: Optional[str] = None,
+    ) -> None:
+        """Non-blocking owner-correction record (same executor as the other async writes)."""
+        try:
+            self._executor.submit(
+                self.record_owner_correction,
+                agent_name,
+                field=field,
+                value=value,
+                subject=subject,
+                source_ref=source_ref,
+            )
+        except Exception as e:
+            logger.debug(f"Memora async owner-correction record failed to submit: {e}")
+
+    def fetch_user_model_render(self, agent_name: str = "friday", *, subject: str = "owner") -> str:
+        """The owner's rendered profile for session-start injection (TASK-IG2-MEM-03).
+
+        GET /v1/user-model/render. Returns "" when remote is off, the
+        service fails, or no fields exist yet — "nothing assumed" is not
+        injected into the prompt; absence stays absence.
+        """
+        if not self.remote_enabled:
+            return ""
+        try:
+            query = urllib.parse.urlencode({"subject": subject})
+            url = f"{self.base_url}/v1/user-model/render?{query}"
+            headers = self._remote_headers(agent_name)
+            req = urllib.request.Request(url, headers=headers, method="GET")
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                if resp.status != 200:
+                    return ""
+                profile = (json.loads(resp.read().decode("utf-8")) or {}).get("profile") or ""
+        except Exception as e:
+            logger.debug(f"Memora user-model render failed ({type(e).__name__}).")
+            return ""
+        if "nothing assumed" in profile.lower():
+            return ""
+        return profile
+
+    def capture_session_event(
+        self,
+        agent_name: str = "friday",
+        *,
+        session_id: Optional[str] = None,
+        kind: str = "observation",
+        content: str,
+        task_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Capture one session event (TASK-IG2-MEM-01, PR #709): POST /v1/capture/events.
+
+        The service secret-scrubs before storage; callers pass already
+        sanitized text (record_interaction sanitizes before calling).
+        """
+        payload: Dict[str, Any] = {
+            "session_id": session_id or self.session_id,
+            "kind": kind,
+            "content": content,
+        }
+        if task_id:
+            payload["task_id"] = task_id
+        result, error = self._post_json("/v1/capture/events", payload, agent_name=agent_name)
+        if error is not None:
+            logger.warning(f"Memora session capture failed ({error}); event not captured.")
+            return {"stored": False, "reason": error}
+        return result or {"stored": False, "reason": "empty_response"}
+
+    def capture_session_event_async(
+        self,
+        agent_name: str = "friday",
+        *,
+        session_id: Optional[str] = None,
+        kind: str = "observation",
+        content: str,
+        task_id: Optional[str] = None,
+    ) -> None:
+        """Non-blocking session-event capture (same executor as the other async writes)."""
+        try:
+            self._executor.submit(
+                self.capture_session_event,
+                agent_name,
+                session_id=session_id,
+                kind=kind,
+                content=content,
+                task_id=task_id,
+            )
+        except Exception as e:
+            logger.debug(f"Memora async session capture failed to submit: {e}")
+
+    def compress_session(self, agent_name: str = "friday", *, session_id: Optional[str] = None) -> Dict[str, Any]:
+        """Compress one session's captured events into its digest (TASK-IG2-MEM-01).
+
+        POST /v1/capture/compress. Idempotent per event set server-side.
+        Called at session end (CLI text loop, voice session end).
+        """
+        result, error = self._post_json(
+            "/v1/capture/compress",
+            {"session_id": session_id or self.session_id},
+            agent_name=agent_name,
+        )
+        if error is not None:
+            logger.warning(f"Memora session compress failed ({error}); session not compressed.")
+            return {"compressed": False, "reason": error}
+        return result or {"compressed": False, "reason": "empty_response"}
 
     def recall_experience(
         self,

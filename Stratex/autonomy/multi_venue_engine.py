@@ -1,7 +1,9 @@
 """
 autonomy/multi_venue_engine.py — Multi-Venue Trading Engine for Stratex.
 
-Orchestrates trading across Binance Futures (Crypto) and OANDA (Forex/Indices/Commodities).
+Orchestrates trading on Binance Futures (Crypto).
+(The OANDA venue was removed in TASK-REL-054 after the owner retired it
+on 2026-11-19; forex execution returns with the Pepperstone cTrader lane.)
 Unified risk management, balance tracking, and position management across venues.
 """
 from __future__ import annotations
@@ -38,7 +40,6 @@ class MultiVenueEngine:
     
     Manages trading across:
     - Binance Futures: Crypto perpetual futures (24/7)
-    - OANDA: Forex, Indices, Commodities, Crypto CFDs (24/5)
     
     Features:
     - Unified balance tracking across venues
@@ -51,10 +52,6 @@ class MultiVenueEngine:
         self,
         binance_api_key: str = "",
         binance_secret: str = "",
-        binance_testnet: bool = True,
-        oanda_api_key: str = "",
-        oanda_account_id: str = "",
-        oanda_practice: bool = True,
         starting_balance: float = 1000.0,
         max_positions_per_venue: int = 9999,
         max_total_positions: int = 9999,
@@ -79,33 +76,18 @@ class MultiVenueEngine:
         if binance_key:
             try:
                 from exchanges.binance_futures_adapter import BinanceFuturesAdapter
+                # Demo Trading is the only non-production venue (TASK-STR-FWD-032):
+                # the adapter resolves its environment from BINANCE_ENV and
+                # refuses the retired classic-testnet venue.
                 self.venues["binance_futures"] = BinanceFuturesAdapter(
                     api_key=binance_key,
                     secret_key=binance_secret or os.getenv("BINANCE_API_SECRET", ""),
-                    testnet=binance_testnet,
                 )
                 logger.info("[MULTI_VENUE] Binance Futures adapter initialized")
             except Exception as e:
                 logger.warning(f"[MULTI_VENUE] Binance Futures init failed: {e}")
         else:
             logger.info("[MULTI_VENUE] Binance Futures skipped (no API key)")
-
-        # OANDA (Forex/Indices/Commodities)
-        oanda_key = oanda_api_key or os.getenv("OANDA_API_KEY", "")
-        oanda_acct = oanda_account_id or os.getenv("OANDA_ACCOUNT_ID", "")
-        if oanda_key and oanda_acct:
-            try:
-                from exchanges.oanda_adapter import OandaExchangeAdapter
-                self.venues["oanda"] = OandaExchangeAdapter(
-                    api_key=oanda_key,
-                    account_id=oanda_acct,
-                    practice=oanda_practice,
-                )
-                logger.info("[MULTI_VENUE] OANDA adapter initialized")
-            except Exception as e:
-                logger.warning(f"[MULTI_VENUE] OANDA init failed: {e}")
-        else:
-            logger.info("[MULTI_VENUE] OANDA skipped (credentials not configured)")
 
         # Venue health (TASK-STR-PHASE2-001): venue name ->
         # {"ok": bool, "checked_at": epoch}. A venue whose account reads
@@ -156,33 +138,180 @@ class MultiVenueEngine:
                     if key in self.positions:
                         continue
                     self.positions[key] = pos
-                    self.position_opened_at[key] = now_ms
+                    self.position_opened_at[key] = self._adopted_opened_at_ms(
+                        venue, pos, now_ms
+                    )
                     adopted += 1
-                    # Ownership tag (TASK-STR-PHASE2-001): adopted positions
-                    # predate attribution, so they are tagged UNATTRIBUTED —
-                    # visibly, not silently — for later reconciliation.
-                    try:
-                        from measurement import fill_ledger as _fl
-
-                        _fl.append_position_tag({
-                            "engine": "daemon",
-                            "venue": venue,
-                            "venue_env": getattr(adapter, "base_url", ""),
-                            "symbol": pos.symbol,
-                            "strategy": "UNATTRIBUTED",
-                            "side": pos.side,
-                            "qty": pos.quantity,
-                            "entry_price": pos.entry_price,
-                            "note": "adopted_at_startup",
-                        })
-                    except Exception:
-                        pass
+                    # Ownership tag + attribution (TASK-STR-PHASE2-001,
+                    # TASK-STR-FWD-008): restore from the tag stream when
+                    # this daemon opened the position before the restart;
+                    # tag UNATTRIBUTED only for genuinely foreign ones.
+                    self._tag_adopted_position(venue, adapter, pos)
             except Exception as e:
                 logger.warning(f"[MULTI_VENUE] Adoption failed for {venue}: {e}")
 
         if adopted:
             logger.info(f"[MULTI_VENUE] Adopted {adopted} existing position(s) into tracking")
         return adopted
+
+    def _adopted_opened_at_ms(self, venue: str, pos: Any, now_ms: int) -> int:
+        """Open time (ms epoch) for one adopted position (TASK-STR-FWD-026).
+
+        Adoption used to stamp position_opened_at with the adoption
+        instant, so every daemon restart re-anchored the judged time
+        exit (dow_effect max_bars=5, run_daemon._manage_forward_time_exits
+        via forward_guard.time_exit_due) to the restart: the book entered
+        2026-11-17 (judged exit 2026-11-22T00:00Z) computed its exit as
+        2026-11-23 after the 2026-11-19 restart, and each further restart
+        would slip it again. The tag stream carries the original entry
+        timestamp — restore from the EARLIEST fingerprint-matching tag
+        (later tags are adoption corrections stamped at restart time, so
+        anchoring to them would keep the defect). Restoring from the
+        stream also makes re-adoption idempotent: the same book adopted
+        twice yields the same opened_at.
+
+        Falls back to now_ms ONLY when the stream holds no tag with a
+        usable timestamp for this position, and logs that fallback at
+        WARNING — a position on the fallback clock exits late, which
+        must be visible, never silent. Never raises: a clock lookup must
+        not break adoption.
+        """
+        key = f"{venue}:{pos.symbol}"
+        try:
+            from measurement import fill_ledger as _fl
+
+            tag = _fl.earliest_position_tag(
+                venue,
+                pos.symbol,
+                side=str(getattr(pos, "side", "") or ""),
+                qty=float(getattr(pos, "quantity", 0.0) or 0.0),
+                entry_price=float(getattr(pos, "entry_price", 0.0) or 0.0),
+            )
+            ts = float(tag.get("ts") or 0.0) if tag else 0.0
+            if ts > 0:
+                return int(ts * 1000)
+            logger.warning(
+                f"[MULTI_VENUE] Adoption: no tag timestamp for {key}; "
+                "time-exit clock anchored to adoption time"
+            )
+        except Exception as e:
+            logger.warning(
+                f"[MULTI_VENUE] Adoption: tag timestamp lookup failed for "
+                f"{key} ({e}); time-exit clock anchored to adoption time"
+            )
+        return now_ms
+
+    def _tag_adopted_position(self, venue: str, adapter: Any, pos: Any) -> None:
+        """Attribution for one adopted position (TASK-STR-FWD-008).
+
+        The pre-fix adoption tagged EVERY adopted position UNATTRIBUTED
+        and never set position_strategy — including positions this same
+        daemon opened before the restart, whose open tags sit in the tag
+        stream. Attribution is in-memory only, so a restart forgot who
+        owned the trade: a broker-side close was then booked by NOBODY
+        (the reconciler's TASK-STR-FWD-007 guard leaves positions with
+        no daemon attribution to an "owning engine" that, for a
+        daemon-opened Binance position, does not exist) and an
+        engine-initiated close booked as UNATTRIBUTED. Live evidence
+        2026-11-16: ichimoku's first forward position (TRXUSDT SHORT,
+        opened by the daemon 16:04Z) was re-tagged UNATTRIBUTED at the
+        16:29Z restart.
+
+        Restore instead, from the tag stream (measurement/fill_ledger):
+          * newest DAEMON tag with a real strategy whose fingerprint
+            (side/qty/entry) matches the broker position -> restore
+            position_strategy / position_timeframe, and append ONE
+            corrective tag carrying the restored strategy — only when
+            the newest tag for the position does not already carry it
+            (e.g. a pre-fix UNATTRIBUTED adoption tag does);
+          * a position the fill ledger already closed -> NO tag (the
+            broker read is stale; re-tagging a closed position is what
+            gave the closed trade-470 sleeve position 31 re-tags);
+          * a position already described by a fingerprint-matching tag
+            -> NO duplicate tag;
+          * anything else (genuinely foreign — another engine sharing
+            the account) keeps the historical behaviour: one
+            UNATTRIBUTED adopted_at_startup tag, visibly, and FWD-007
+            leaves its close to the owning engine.
+        Never raises: tagging must not break adoption.
+        """
+        key = f"{venue}:{pos.symbol}"
+        try:
+            from measurement import fill_ledger as _fl
+
+            side = str(getattr(pos, "side", "") or "")
+            qty = float(getattr(pos, "quantity", 0.0) or 0.0)
+            entry = float(getattr(pos, "entry_price", 0.0) or 0.0)
+
+            own = _fl.attributed_position_tag(
+                venue, pos.symbol, side=side, qty=qty, entry_price=entry,
+                engine="daemon",
+            )
+            if own is not None:
+                strat = str(own.get("strategy") or "")
+                if _fl.position_closed_in_ledger(
+                    venue, pos.symbol, side=side, qty=qty, entry_price=entry,
+                    since_ts=float(own.get("ts") or 0.0),
+                ):
+                    logger.info(
+                        f"[MULTI_VENUE] Adoption: {key} matches daemon tag "
+                        f"{strat} but the fill ledger already closed it; "
+                        "tracked without a new tag"
+                    )
+                    return
+                self.position_strategy[key] = strat
+                timeframe = str(own.get("timeframe") or "")
+                if timeframe:
+                    self.position_timeframe[key] = timeframe
+                latest = _fl.latest_position_tag(
+                    venue, pos.symbol, side=side, qty=qty, entry_price=entry
+                )
+                if latest is None or str(latest.get("strategy") or "") != strat:
+                    _fl.append_position_tag({
+                        "engine": "daemon",
+                        "venue": venue,
+                        "venue_env": getattr(adapter, "base_url", ""),
+                        "symbol": pos.symbol,
+                        "strategy": strat,
+                        "timeframe": timeframe,
+                        "side": pos.side,
+                        "qty": pos.quantity,
+                        "entry_price": pos.entry_price,
+                        "order_id": str(own.get("order_id") or ""),
+                        "note": "adopted_at_startup_attribution_restored",
+                    })
+                logger.info(
+                    f"[MULTI_VENUE] Adoption restored attribution {key} -> {strat}"
+                )
+                return
+
+            if _fl.position_closed_in_ledger(
+                venue, pos.symbol, side=side, qty=qty, entry_price=entry
+            ):
+                logger.info(
+                    f"[MULTI_VENUE] Adoption: {key} already closed in the "
+                    "fill ledger; tracked without a new tag"
+                )
+                return
+
+            if _fl.latest_position_tag(
+                venue, pos.symbol, side=side, qty=qty, entry_price=entry
+            ) is not None:
+                return  # already described in the tag stream; no duplicate
+
+            _fl.append_position_tag({
+                "engine": "daemon",
+                "venue": venue,
+                "venue_env": getattr(adapter, "base_url", ""),
+                "symbol": pos.symbol,
+                "strategy": "UNATTRIBUTED",
+                "side": pos.side,
+                "qty": pos.quantity,
+                "entry_price": pos.entry_price,
+                "note": "adopted_at_startup",
+            })
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------------
     # Balance & Equity
@@ -1007,14 +1136,6 @@ class MultiVenueEngine:
                 "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "MATICUSDT", "DOTUSDT",
                 "LTCUSDT", "LINKUSDT", "BCHUSDT", "UNIUSDT", "ATOMUSDT",
             ],
-            "oanda": [
-                "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD", "USDCAD", "NZDUSD",
-                "EURGBP", "EURJPY", "EURAUD", "EURCAD", "EURCHF",
-                "GBPJPY", "GBPAUD", "GBPCAD", "GBPCHF",
-                "AUDJPY", "CADJPY", "CHFJPY", "NZDJPY",
-                "XAUUSD", "XAGUSD", "US30", "US500", "USTEC", "DE30", "UK100",
-                "USOIL", "UKOIL", "BCOUSD", "NATGAS",
-            ],
         }
 
     def get_symbol_venue(self, symbol: str) -> Optional[str]:
@@ -1030,19 +1151,11 @@ class MultiVenueEngine:
 def create_multi_venue_engine(
     binance_api_key: str = "",
     binance_secret: str = "",
-    binance_testnet: bool = True,
-    oanda_api_key: str = "",
-    oanda_account_id: str = "",
-    oanda_practice: bool = True,
     **kwargs
 ) -> "MultiVenueEngine":
     """Create multi-venue engine from environment or parameters."""
     return MultiVenueEngine(
         binance_api_key=binance_api_key,
         binance_secret=binance_secret,
-        binance_testnet=binance_testnet,
-        oanda_api_key=oanda_api_key,
-        oanda_account_id=oanda_account_id,
-        oanda_practice=oanda_practice,
         **kwargs
     )

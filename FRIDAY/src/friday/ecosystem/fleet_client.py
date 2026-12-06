@@ -33,31 +33,142 @@ from friday.core.resilience import AsyncCircuitBreaker, retry_with_backoff, safe
 
 
 
-def _classify_health_response(response: httpx.Response) -> str:
+# TASK-REL-067: REL-004 section 4 — the classifier reads the section 2.2
+# contract fields first. A peer that sends a `capabilities` block is judged
+# on its capability states, not on its top-level string alone; a peer with no
+# capabilities block is reachability-only and is NEVER ONLINE (ONLINE is
+# earned only by a contract body with all required capabilities ok).
+_CONTRACT_CAPABILITY_STATES = {"ok", "degraded", "unavailable", "unknown"}
+
+
+def _fmt_capability(cap: tuple[str, str, str]) -> str:
+    name, state, detail = cap
+    return f"{name} {state} ({detail})" if detail else f"{name} {state}"
+
+
+def _contract_failings(body: dict) -> list[tuple[str, str, str]] | None:
+    """Non-ok capabilities of a REL-004 section 2.2 body, or None.
+
+    Returns None when the body carries no `capabilities` block (pre-contract
+    peer). Otherwise one (name, state, detail) tuple per capability whose
+    state is not "ok". A malformed capabilities block (not a dict of dicts,
+    or a state outside the closed vocabulary) is treated as no contract body,
+    never a crash.
+    """
+    capabilities = body.get("capabilities")
+    if not isinstance(capabilities, dict):
+        return None
+    failings: list[tuple[str, str, str]] = []
+    for name, cap in capabilities.items():
+        if not isinstance(cap, dict):
+            return None
+        state = cap.get("state")
+        if state not in _CONTRACT_CAPABILITY_STATES:
+            return None
+        if state == "ok":
+            continue
+        detail = cap.get("detail")
+        failings.append(
+            (name, state, detail if isinstance(detail, str) and detail.strip() else "")
+        )
+    return failings
+
+
+def _classify_health_response(response: httpx.Response) -> tuple[str, str]:
+    """Classify one /health response as (status, contract_note).
+
+    status is ONLINE, REACHABLE or DEGRADED (UNREACHABLE is the caller's
+    _probe_failure: no answer at all). contract_note is "" unless the answer
+    must carry contract wording in AgentStatus.details:
+    - contract body, all capabilities ok -> ("ONLINE", "capabilities ok");
+    - contract body, a capability degraded/unavailable -> ("DEGRADED",
+      "<cap> <state> (<REASON>)[; ...]");
+    - contract body, a capability unknown and none worse -> ("REACHABLE",
+      "capability unknown — <cap> unknown (<REASON>)"): an unknown required
+      capability is never silently reported ok, and never called degraded
+      either — the peer answered, its capability state is unknown;
+    - no capabilities block -> ("REACHABLE", "capability unknown — pre-contract /health");
+    - 401/403 -> ("REACHABLE", "capability unknown — auth required");
+    - 204 -> ("REACHABLE", "capability unknown — empty health body").
+    HTTP 503 with a contract body is DEGRADED, not UNREACHABLE: a 503 is an
+    answer, and the body says why. The top-level `status` is trusted for
+    required-ness (the agent derives it); capability states are trusted for
+    naming failures — a degraded capability under an "ok" verdict is still
+    DEGRADED, because the failure evidence is specific.
+    """
     if response.status_code in (401, 403):
-        return "REACHABLE"
-    if response.status_code not in (200, 201, 204):
-        return "DEGRADED"
+        return "REACHABLE", "capability unknown — auth required"
     if response.status_code == 204:
-        return "REACHABLE"
+        return "REACHABLE", "capability unknown — empty health body"
     try:
         body = response.json()
     except (ValueError, json.JSONDecodeError):
         body = None
     if isinstance(body, dict):
+        failings = _contract_failings(body)
+        if failings is not None:
+            top = body.get("status")
+            top_str = top.strip().lower() if isinstance(top, str) else None
+            hard = [c for c in failings if c[1] in {"degraded", "unavailable"}]
+            unknown = [c for c in failings if c[1] == "unknown"]
+            if hard:
+                return "DEGRADED", "; ".join(_fmt_capability(c) for c in failings)
+            if top_str is not None and top_str != "ok":
+                if unknown:
+                    return "DEGRADED", "; ".join(_fmt_capability(c) for c in unknown)
+                return "DEGRADED", f"peer reports status={top_str} (no failing capability named)"
+            if unknown:
+                return (
+                    "REACHABLE",
+                    "capability unknown — " + "; ".join(_fmt_capability(c) for c in unknown),
+                )
+            if response.status_code not in (200, 201, 204):
+                return "DEGRADED", f"HTTP {response.status_code} with ok capability report"
+            return "ONLINE", "capabilities ok"
         for name in ("status", "health", "state"):
             value = body.get(name)
             if isinstance(value, str):
                 normalized = value.strip().lower()
                 if normalized in {"healthy", "ok", "online", "up", "ready"}:
-                    return "ONLINE"
+                    if response.status_code not in (200, 201, 204):
+                        return "DEGRADED", f"HTTP {response.status_code} with {name}={normalized}"
+                    return "REACHABLE", "capability unknown — pre-contract /health"
                 if normalized in {"unhealthy", "degraded", "down", "error", "unavailable", "critical"}:
-                    return "DEGRADED"
+                    return "DEGRADED", f"peer reports {name}={normalized}"
             elif value is True:
-                return "ONLINE"
+                if response.status_code not in (200, 201, 204):
+                    return "DEGRADED", f"HTTP {response.status_code} with {name}=true"
+                return "REACHABLE", "capability unknown — pre-contract /health"
             elif value is False:
-                return "DEGRADED"
-    return "REACHABLE"
+                return "DEGRADED", f"peer reports {name}=false"
+    if response.status_code not in (200, 201, 204):
+        return "DEGRADED", ""
+    return "REACHABLE", "capability unknown — pre-contract /health"
+
+
+def _ok_details(status: str, contract_note: str, latency_ms: int, caveat: str) -> str:
+    """Details for an ONLINE/REACHABLE probe answer.
+
+    Contract peers say what was actually verified ("capabilities ok");
+    pre-contract peers are labelled capability-unknown. The per-probe caveat
+    (what was NOT checked) is kept — it is still true.
+    """
+    if contract_note:
+        return f"{contract_note} ({latency_ms}ms). {caveat}"
+    return f"{status}: HTTP health response received ({latency_ms}ms). {caveat}"
+
+
+def _degraded_details(name: str, contract_note: str, fallback: str) -> str:
+    """Details for a DEGRADED probe answer.
+
+    A contract body names the failing capability and its reason code
+    ("Stratex DEGRADED: trading_capable unavailable
+    (STALE_STRATEGY_EVALUATION)"); anything else keeps the probe's own HTTP
+    wording.
+    """
+    if contract_note:
+        return f"{name} DEGRADED: {contract_note}"
+    return fallback
 
 
 @dataclass
@@ -87,16 +198,54 @@ def _error_text(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {text}" if text else type(exc).__name__
 
 
+# WEB FLEET-PANEL FIX: connect-level failures are the only probe failures
+# that prove a peer UNREACHABLE. httpx raises ConnectError when nothing
+# accepts the connection (refused / DNS) and ConnectTimeout when the
+# connect itself times out; in httpx 0.28 ConnectTimeout subclasses
+# TimeoutException, NOT ConnectError, so both must be named. Every other
+# timeout (Read / Write / Pool) means the probe simply got no answer
+# inside its budget — on the swap-loaded 956MB host that is usually
+# FRIDAY's own event-loop stall (peers answer in <=0.25s when curled
+# directly, TASK-REL-023), so it is DEGRADED, never proof of a dead peer.
+_PROBE_CONNECT_FAILURES = (httpx.ConnectError, httpx.ConnectTimeout)
+
+
+def _probe_failure(exc: BaseException) -> tuple[str, str]:
+    """Classify a probe exception as (status, reason) for an honest panel.
+
+    Timeout-class failures are DEGRADED with "probe timed out"; the reason
+    always carries the exception type via _error_text() because httpx
+    timeout exceptions have an empty str() (TASK-REL-007).
+    """
+    if isinstance(exc, _PROBE_CONNECT_FAILURES):
+        return "UNREACHABLE", _error_text(exc)
+    if isinstance(exc, httpx.TimeoutException):
+        return "DEGRADED", f"probe timed out ({_error_text(exc)})"
+    return "DEGRADED", f"probe failed ({_error_text(exc)})"
+
+
+# Deployed layout (TASK-VAL-006, verified live 2026-11-22; TASK-P15-04 F1 fix,
+# 2026-11-30): S1 = 10.0.0.121 (inference, memora, forge) + loopback Sentinel
+# and Cortex (127.0.0.1:8009); server 6 = 32.236.185.237 (intelx :8005,
+# futuris :8004) — IntelX/Futuris moved off S2 (10.0.0.120, nothing listens
+# there); Stratex on AWS U1 via the S1 SSH tunnel on 127.0.0.1:18003 (its S1
+# unit is masked by design); VyralX on AWS 16.176.9.247:8010. The pre-VAL-006
+# map pointed Stratex at 10.0.0.121:8003 and VyralX at 10.0.0.120:8010 —
+# nothing listens there, so /api/agents/status reported both UNREACHABLE
+# while they were alive (VAL-005 finding F1).
+# NOTE: the deployed FRIDAY .env overrides STRATEX_URL / SENTINEL_URL /
+# VYRALX_URL — the .env values must match this map too (deploy step in
+# TASK-VAL-006 doc), or env wins over the map and the false-down returns.
 CANONICAL_INTERNAL_MESH_URLS: dict[str, str] = {
     "inference": "http://10.0.0.121:8001",
     "memora": "http://10.0.0.121:8002",
-    "stratex": "http://10.0.0.121:8003",
-    "futuris": "http://10.0.0.121:8004",
-    "intelx": "http://10.0.0.121:8005",
+    "stratex": "http://127.0.0.1:18003",
+    "futuris": "http://32.236.185.237:8004",
+    "intelx": "http://32.236.185.237:8005",
     "forge": "http://10.0.0.121:8006",
-    "sentinel": "http://10.0.0.120:8008",
-    "cortex": "http://10.0.0.120:8009",
-    "vyralx": "http://10.0.0.120:8010",
+    "sentinel": "http://127.0.0.1:8008",
+    "cortex": "http://127.0.0.1:8009",
+    "vyralx": "http://16.176.9.247:8010",
 }
 
 # TASK-REL-007D: overall deadline for one fleet probe sweep (seconds).
@@ -124,6 +273,18 @@ except (TypeError, ValueError):
 # be honestly inferred from free text (render/publish/project/voiceover need
 # ids and rights confirmations) stay blocked — with the specific reason, not
 # a blanket refusal.
+# TASK-FRD-011: the Stratex task-dispatch budget. Measured on production
+# (FRD-005 re-run 20261116-103839): a Stratex "status" execute normally
+# completes in 0.01–2 s, but took ~14 s when two executes ran concurrently
+# in Stratex's process alongside its own analysis cycle — while this
+# dispatch allowed only 10 s, so the caller's stratex_portfolio tool
+# (budget 45 s) and the voice brain bridge (60 s) never saw the answer
+# and every loaded delegation returned the honest-timeout text instead.
+# 30 s covers the measured worst case with >2x headroom while staying
+# inside both budgets above it. Do not lower it back under the measured
+# worst case without new measurements.
+STRATEX_TASK_TIMEOUT_S = 30.0
+
 _VYRALX_STRUCTURED_ONLY = (
     ("publish", "publish.request",
      "publishing needs a completed render, verified rights confirmations and your explicit approval inside VyralX"),
@@ -284,7 +445,14 @@ class FleetClient:
                     self._shared_client = None
         limits = httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=30.0)
         timeout = httpx.Timeout(30.0, connect=5.0, read=30.0, write=10.0)
-        client = httpx.AsyncClient(limits=limits, timeout=timeout, follow_redirects=True)
+        # TASK-REL-067: trust_env=False — the fleet client talks to internal
+        # peers only. It must never route through an egress proxy, and must
+        # never crash parsing proxy env vars: httpx raises InvalidURL on
+        # bracketed-IPv6 NO_PROXY entries (port ':1]'), which broke
+        # TestRenderTool + the tier1 f1 tests the moment CI collected them.
+        client = httpx.AsyncClient(
+            limits=limits, timeout=timeout, follow_redirects=True, trust_env=False
+        )
         self._clients_by_loop[loop] = client
         self._shared_client = client
         return client
@@ -319,26 +487,27 @@ class FleetClient:
             headers = {"Authorization": f"Bearer {self.inference_key}"} if self.inference_key else {}
             r = await client.get(f"{self.inference_url}/health", headers=headers, timeout=8.0)
             lat = int((time.time() - t0) * 1000)
-            status = _classify_health_response(r)
+            status, contract_note = _classify_health_response(r)
             if status in {"ONLINE", "REACHABLE"}:
                 return AgentStatus(
                     id="inference", name="Inference", role="Cloud AI Gateway", icon="⚡",
                     status=status, latency_ms=lat, endpoint=self.inference_url,
-                    details=f"{status}: HTTP health response received ({lat}ms). Model completion was not checked.",
+                    details=_ok_details(status, contract_note, lat, "Model completion was not checked."),
                     last_checked=datetime.now(timezone.utc).isoformat(),
                 )
         except Exception as e:
             lat = int((time.time() - t0) * 1000)
+            fail_status, reason = _probe_failure(e)
             return AgentStatus(
                 id="inference", name="Inference", role="Cloud AI Gateway", icon="⚡",
-                status="UNREACHABLE", latency_ms=lat, endpoint=self.inference_url,
-                details=f"Inference gateway error: {e}",
+                status=fail_status, latency_ms=lat, endpoint=self.inference_url,
+                details=f"Inference gateway error: {reason}",
                 last_checked=datetime.now(timezone.utc).isoformat(),
             )
         return AgentStatus(
             id="inference", name="Inference", role="Cloud AI Gateway", icon="⚡",
             status="DEGRADED", latency_ms=int((time.time() - t0) * 1000), endpoint=self.inference_url,
-            details=f"Status HTTP {r.status_code}", last_checked=datetime.now(timezone.utc).isoformat(),
+            details=_degraded_details("Inference", contract_note, f"Status HTTP {r.status_code}"), last_checked=datetime.now(timezone.utc).isoformat(),
         )
 
     async def probe_memora(self, client: httpx.AsyncClient) -> AgentStatus:
@@ -349,26 +518,27 @@ class FleetClient:
                 headers["Authorization"] = f"Bearer {self.memora_key}"
             r = await client.get(f"{self.memora_url}/health", headers=headers, timeout=8.0)
             lat = int((time.time() - t0) * 1000)
-            status = _classify_health_response(r)
+            status, contract_note = _classify_health_response(r)
             if status in {"ONLINE", "REACHABLE"}:
                 return AgentStatus(
                     id="memora", name="Memora", role="Persistent Memory", icon="🧠",
                     status=status, latency_ms=lat, endpoint=self.memora_url,
-                    details=f"{status}: HTTP health response received ({lat}ms). Memory write/read was not checked.",
+                    details=_ok_details(status, contract_note, lat, "Memory write/read was not checked."),
                     last_checked=datetime.now(timezone.utc).isoformat(),
                 )
         except Exception as e:
             lat = int((time.time() - t0) * 1000)
+            fail_status, reason = _probe_failure(e)
             return AgentStatus(
                 id="memora", name="Memora", role="Persistent Memory", icon="🧠",
-                status="UNREACHABLE", latency_ms=lat, endpoint=self.memora_url,
-                details=f"Cloud memory probe error: {e}",
+                status=fail_status, latency_ms=lat, endpoint=self.memora_url,
+                details=f"Cloud memory probe error: {reason}",
                 last_checked=datetime.now(timezone.utc).isoformat(),
             )
         return AgentStatus(
             id="memora", name="Memora", role="Persistent Memory", icon="🧠",
             status="DEGRADED", latency_ms=int((time.time() - t0) * 1000), endpoint=self.memora_url,
-            details=f"Health endpoint returned HTTP {r.status_code}; memory access was not verified.",
+            details=_degraded_details("Memora", contract_note, f"Health endpoint returned HTTP {r.status_code}; memory access was not verified."),
             last_checked=datetime.now(timezone.utc).isoformat(),
         )
 
@@ -381,26 +551,27 @@ class FleetClient:
             health_path = os.getenv("FRIDAY_STRATEX_HEALTH_PATH", "/health")
             r = await client.get(f"{self.stratex_url}{health_path}", headers=headers, timeout=8.0)
             lat = int((time.time() - t0) * 1000)
-            status = _classify_health_response(r)
+            status, contract_note = _classify_health_response(r)
             if status in {"ONLINE", "REACHABLE"}:
                 return AgentStatus(
                     id="stratex", name="Stratex", role="Algorithmic Trading", icon="📈",
                     status=status, latency_ms=lat, endpoint=self.stratex_url,
-                    details=f"{status}: HTTP health response received ({lat}ms). Trading mode and order execution were not checked.",
+                    details=_ok_details(status, contract_note, lat, "Trading mode and order execution were not checked."),
                     last_checked=datetime.now(timezone.utc).isoformat(),
                 )
         except Exception as e:
             lat = int((time.time() - t0) * 1000)
+            fail_status, reason = _probe_failure(e)
             return AgentStatus(
                 id="stratex", name="Stratex", role="Algorithmic Trading", icon="📈",
-                status="UNREACHABLE", latency_ms=lat, endpoint=self.stratex_url,
-                details=f"Trading engine probe error: {e}",
+                status=fail_status, latency_ms=lat, endpoint=self.stratex_url,
+                details=f"Trading engine probe error: {reason}",
                 last_checked=datetime.now(timezone.utc).isoformat(),
             )
         return AgentStatus(
             id="stratex", name="Stratex", role="Algorithmic Trading", icon="📈",
             status="DEGRADED", latency_ms=int((time.time() - t0) * 1000), endpoint=self.stratex_url,
-            details=f"Health endpoint returned HTTP {r.status_code}; trading functionality was not verified.",
+            details=_degraded_details("Stratex", contract_note, f"Health endpoint returned HTTP {r.status_code}; trading functionality was not verified."),
             last_checked=datetime.now(timezone.utc).isoformat(),
         )
 
@@ -408,29 +579,35 @@ class FleetClient:
         t0 = time.time()
         try:
             headers = {"Authorization": f"Bearer {self.intelx_key}"} if self.intelx_key else {}
-            health_path = os.getenv("FRIDAY_INTELX_HEALTH_PATH", "/api/v1/healthz")
+            # TASK-REL-067: the fleet reads IntelX's contract /health, not
+            # the liveness-only /healthz (which stays 200/"ok" per INT-012).
+            # Safe pre-deploy: the old /health alias returned the same
+            # liveness body, which the classifier reads as pre-contract
+            # REACHABLE — identical to probing /healthz.
+            health_path = os.getenv("FRIDAY_INTELX_HEALTH_PATH", "/api/v1/health")
             r = await client.get(f"{self.intelx_url}{health_path}", headers=headers, timeout=8.0)
             lat = int((time.time() - t0) * 1000)
-            status = _classify_health_response(r)
+            status, contract_note = _classify_health_response(r)
             if status in {"ONLINE", "REACHABLE"}:
                 return AgentStatus(
                     id="intelx", name="IntelX", role="Macro Research", icon="🔍",
                     status=status, latency_ms=lat, endpoint=self.intelx_url,
-                    details=f"{status}: HTTP health response received ({lat}ms). Source ingestion and research were not checked.",
+                    details=_ok_details(status, contract_note, lat, "Source ingestion and research were not checked."),
                     last_checked=datetime.now(timezone.utc).isoformat(),
                 )
         except Exception as e:
             lat = int((time.time() - t0) * 1000)
+            fail_status, reason = _probe_failure(e)
             return AgentStatus(
                 id="intelx", name="IntelX", role="Macro Research", icon="🔍",
-                status="UNREACHABLE", latency_ms=lat, endpoint=self.intelx_url,
-                details=f"Research engine error: {e}",
+                status=fail_status, latency_ms=lat, endpoint=self.intelx_url,
+                details=f"Research engine error: {reason}",
                 last_checked=datetime.now(timezone.utc).isoformat(),
             )
         return AgentStatus(
             id="intelx", name="IntelX", role="Macro Research", icon="🔍",
             status="DEGRADED", latency_ms=int((time.time() - t0) * 1000), endpoint=self.intelx_url,
-            details=f"Health endpoint returned HTTP {r.status_code}; research functionality was not verified.",
+            details=_degraded_details("IntelX", contract_note, f"Health endpoint returned HTTP {r.status_code}; research functionality was not verified."),
             last_checked=datetime.now(timezone.utc).isoformat(),
         )
 
@@ -440,12 +617,14 @@ class FleetClient:
         try:
             r_loc = await client.get(f"{self.futuris_local_url}/health", timeout=2.5) if self.futuris_local_url else None
             lat_loc = int((time.time() - t0) * 1000)
-            if r_loc is not None and _classify_health_response(r_loc) in {"ONLINE", "REACHABLE"}:
-                local_status = _classify_health_response(r_loc)
+            local_status, local_note = (
+                _classify_health_response(r_loc) if r_loc is not None else ("UNREACHABLE", "")
+            )
+            if local_status in {"ONLINE", "REACHABLE"}:
                 return AgentStatus(
                     id="futuris", name="Futuris", role="Predictive Forecaster", icon="🔮",
                     status=local_status, latency_ms=lat_loc, endpoint=self.futuris_local_url,
-                    details=f"{local_status}: HTTP health response received ({lat_loc}ms). Forecasting was not checked.",
+                    details=_ok_details(local_status, local_note, lat_loc, "Forecasting was not checked."),
                     last_checked=datetime.now(timezone.utc).isoformat(),
                 )
         except Exception:
@@ -455,28 +634,32 @@ class FleetClient:
         try:
             headers = {"Authorization": f"Bearer {self.futuris_key}"} if self.futuris_key else {}
             health_path = os.getenv("FRIDAY_FUTURIS_HEALTH_PATH", "/health")
-            r = await client.get(f"{self.futuris_url}{health_path}", headers=headers, timeout=5.0)
+            # WEB FLEET-PANEL FIX: cloud budget 5s -> 8s to match peers
+            # (5s was the tightest budget in the fleet and lost the probe
+            # timeout lottery most often; the local attempt stays 2.5s).
+            r = await client.get(f"{self.futuris_url}{health_path}", headers=headers, timeout=8.0)
             lat = int((time.time() - t0) * 1000)
-            status = _classify_health_response(r)
+            status, contract_note = _classify_health_response(r)
             if status in {"ONLINE", "REACHABLE"}:
                 return AgentStatus(
                     id="futuris", name="Futuris", role="Predictive Forecaster", icon="🔮",
                     status=status, latency_ms=lat, endpoint=self.futuris_url,
-                    details=f"{status}: HTTP health response received ({lat}ms). Forecasting was not checked.",
+                    details=_ok_details(status, contract_note, lat, "Forecasting was not checked."),
                     last_checked=datetime.now(timezone.utc).isoformat(),
                 )
             return AgentStatus(
                 id="futuris", name="Futuris", role="Predictive Forecaster", icon="🔮",
-                status="UNREACHABLE", latency_ms=lat, endpoint=self.futuris_url,
-                details=f"Forecasting engine returned status {r.status_code}",
+                status="DEGRADED", latency_ms=lat, endpoint=self.futuris_url,
+                details=_degraded_details("Futuris", contract_note, f"Health endpoint returned HTTP {r.status_code}; forecasting functionality was not verified."),
                 last_checked=datetime.now(timezone.utc).isoformat(),
             )
         except Exception as e:
             lat_err = int((time.time() - t0) * 1000)
+            fail_status, reason = _probe_failure(e)
             return AgentStatus(
                 id="futuris", name="Futuris", role="Predictive Forecaster", icon="🔮",
-                status="UNREACHABLE", latency_ms=lat_err, endpoint=self.futuris_url,
-                details=f"Forecasting engine unreachable: {e}",
+                status=fail_status, latency_ms=lat_err, endpoint=self.futuris_url,
+                details=f"Forecasting engine probe error: {reason}",
                 last_checked=datetime.now(timezone.utc).isoformat(),
             )
 
@@ -487,26 +670,27 @@ class FleetClient:
             health_path = os.getenv("FRIDAY_CORTEX_HEALTH_PATH", "/health")
             r = await client.get(f"{self.cortex_url}{health_path}", headers=headers, timeout=8.0)
             lat = int((time.time() - t0) * 1000)
-            status = _classify_health_response(r)
+            status, contract_note = _classify_health_response(r)
             if status in {"ONLINE", "REACHABLE"}:
                 return AgentStatus(
                     id="cortex", name="Cortex", role="Web Operations", icon="🌐",
                     status=status, latency_ms=lat, endpoint=self.cortex_url,
-                    details=f"{status}: HTTP health response received ({lat}ms). CRM, outreach, and worker activity were not checked.",
+                    details=_ok_details(status, contract_note, lat, "CRM, outreach, and worker activity were not checked."),
                     last_checked=datetime.now(timezone.utc).isoformat(),
                 )
         except Exception as e:
             lat = int((time.time() - t0) * 1000)
+            fail_status, reason = _probe_failure(e)
             return AgentStatus(
                 id="cortex", name="Cortex", role="Web Operations", icon="🌐",
-                status="UNREACHABLE", latency_ms=lat, endpoint=self.cortex_url,
-                details=f"Web operations probe error: {e}",
+                status=fail_status, latency_ms=lat, endpoint=self.cortex_url,
+                details=f"Web operations probe error: {reason}",
                 last_checked=datetime.now(timezone.utc).isoformat(),
             )
         return AgentStatus(
             id="cortex", name="Cortex", role="Web Operations", icon="🌐",
             status="DEGRADED", latency_ms=int((time.time() - t0) * 1000), endpoint=self.cortex_url,
-            details=f"Health summary returned HTTP {r.status_code}; Cortex workflows were not verified.",
+            details=_degraded_details("Cortex", contract_note, f"Health summary returned HTTP {r.status_code}; Cortex workflows were not verified."),
             last_checked=datetime.now(timezone.utc).isoformat(),
         )
 
@@ -517,26 +701,27 @@ class FleetClient:
             health_path = os.getenv("FRIDAY_FORGE_HEALTH_PATH", "/health")
             r = await client.get(f"{self.forge_url}{health_path}", headers=headers, timeout=10.0)
             lat = int((time.time() - t0) * 1000)
-            status = _classify_health_response(r)
+            status, contract_note = _classify_health_response(r)
             if status in {"ONLINE", "REACHABLE"}:
                 return AgentStatus(
                     id="forge", name="Forge", role="Software Engineering", icon="🛠️",
                     status=status, latency_ms=lat, endpoint=self.forge_url,
-                    details=f"{status}: HTTP health response received ({lat}ms). Build execution was not checked.",
+                    details=_ok_details(status, contract_note, lat, "Build execution was not checked."),
                     last_checked=datetime.now(timezone.utc).isoformat(),
                 )
         except Exception as e:
             lat = int((time.time() - t0) * 1000)
+            fail_status, reason = _probe_failure(e)
             return AgentStatus(
                 id="forge", name="Forge", role="Software Engineering", icon="🛠️",
-                status="UNREACHABLE", latency_ms=lat, endpoint=self.forge_url,
-                details=f"Forge local daemon unreachable ({lat}ms): {e}",
+                status=fail_status, latency_ms=lat, endpoint=self.forge_url,
+                details=f"Forge local daemon probe error ({lat}ms): {reason}",
                 last_checked=datetime.now(timezone.utc).isoformat(),
             )
         return AgentStatus(
             id="forge", name="Forge", role="Software Engineering", icon="🛠️",
             status="DEGRADED", latency_ms=int((time.time() - t0) * 1000), endpoint=self.forge_url,
-            details=f"Health endpoint returned HTTP {r.status_code}; build functionality was not verified.",
+            details=_degraded_details("Forge", contract_note, f"Health endpoint returned HTTP {r.status_code}; build functionality was not verified."),
             last_checked=datetime.now(timezone.utc).isoformat(),
         )
 
@@ -547,26 +732,27 @@ class FleetClient:
             health_path = os.getenv("FRIDAY_SENTINEL_HEALTH_PATH", "/health")
             r = await client.get(f"{self.sentinel_url}{health_path}", headers=headers, timeout=10.0)
             lat = int((time.time() - t0) * 1000)
-            status = _classify_health_response(r)
+            status, contract_note = _classify_health_response(r)
             if status in {"ONLINE", "REACHABLE"}:
                 return AgentStatus(
                     id="sentinel", name="Sentinel", role="Cybersecurity Shield", icon="🛡️",
                     status=status, latency_ms=lat, endpoint=self.sentinel_url,
-                    details=f"{status}: HTTP health response received ({lat}ms). Audit integrity and scanning were not checked.",
+                    details=_ok_details(status, contract_note, lat, "Audit integrity and scanning were not checked."),
                     last_checked=datetime.now(timezone.utc).isoformat(),
                 )
         except Exception as e:
             lat = int((time.time() - t0) * 1000)
+            fail_status, reason = _probe_failure(e)
             return AgentStatus(
                 id="sentinel", name="Sentinel", role="Cybersecurity Shield", icon="🛡️",
-                status="UNREACHABLE", latency_ms=lat, endpoint=self.sentinel_url,
-                details=f"Sentinel local daemon unreachable ({lat}ms): {e}",
+                status=fail_status, latency_ms=lat, endpoint=self.sentinel_url,
+                details=f"Sentinel local daemon probe error ({lat}ms): {reason}",
                 last_checked=datetime.now(timezone.utc).isoformat(),
             )
         return AgentStatus(
             id="sentinel", name="Sentinel", role="Cybersecurity Shield", icon="🛡️",
             status="DEGRADED", latency_ms=int((time.time() - t0) * 1000), endpoint=self.sentinel_url,
-            details=f"Health endpoint returned HTTP {r.status_code}; security functionality was not verified.",
+            details=_degraded_details("Sentinel", contract_note, f"Health endpoint returned HTTP {r.status_code}; security functionality was not verified."),
             last_checked=datetime.now(timezone.utc).isoformat(),
         )
 
@@ -594,29 +780,30 @@ class FleetClient:
                 follow_redirects=False,
             )
             latency = int((time.time() - t0) * 1000)
-            status = _classify_health_response(response)
+            status, contract_note = _classify_health_response(response)
             if status in {"ONLINE", "REACHABLE"}:
                 return AgentStatus(
                     id="vyralx", name="VyralX", role="Video Production", icon="🎬",
                     status=status, latency_ms=latency, endpoint=self.vyralx_url,
-                    details=(
-                        f"{status}: VyralX process health responded ({latency}ms). "
-                        "Database readiness, worker heartbeat, rights checks, and publishing were not verified."
+                    details=_ok_details(
+                        status, contract_note, latency,
+                        "VyralX process health responded. Database readiness, worker heartbeat, rights checks, and publishing were not verified.",
                     ),
                     last_checked=datetime.now(timezone.utc).isoformat(),
                 )
             return AgentStatus(
                 id="vyralx", name="VyralX", role="Video Production", icon="🎬",
                 status="DEGRADED", latency_ms=latency, endpoint=self.vyralx_url,
-                details=f"VyralX health endpoint returned HTTP {response.status_code}; task execution was not checked.",
+                details=_degraded_details("VyralX", contract_note, f"VyralX health endpoint returned HTTP {response.status_code}; task execution was not checked."),
                 last_checked=datetime.now(timezone.utc).isoformat(),
             )
         except Exception as exc:
             latency = int((time.time() - t0) * 1000)
+            fail_status, reason = _probe_failure(exc)
             return AgentStatus(
                 id="vyralx", name="VyralX", role="Video Production", icon="🎬",
-                status="UNREACHABLE", latency_ms=latency, endpoint=self.vyralx_url,
-                details=f"VyralX health probe could not complete ({type(exc).__name__}).",
+                status=fail_status, latency_ms=latency, endpoint=self.vyralx_url,
+                details=f"VyralX health probe could not complete: {reason}.",
                 last_checked=datetime.now(timezone.utc).isoformat(),
             )
 
@@ -1486,17 +1673,25 @@ class FleetClient:
         # "All microservices connected and synchronized with FRIDAY Central
         # Core." A status report whose summary contradicts its own table is
         # worse than no summary: the reader trusts the sentence.
+        # TASK-REL-067: ONLINE means "all required capabilities ok" now, so
+        # the middle branches must not read it as "answered": a fleet of
+        # pre-contract peers answers (REACHABLE) while online_count is 0.
+        reachable_count = sum(1 for s in statuses if s.status == "REACHABLE")
+        degraded_count = sum(1 for s in statuses if s.status == "DEGRADED")
+        unreachable_count = sum(1 for s in statuses if s.status == "UNREACHABLE")
+        answered_count = online_count + reachable_count + degraded_count
         if online_count == total_count and total_count:
             lines.append("All microservices connected and synchronized with FRIDAY Central Core.")
-        elif online_count == 0:
+        elif answered_count == 0:
             lines.append(
                 "No peer microservice answered from this machine. Nothing above was reached; the "
                 "statuses are connection attempts, not confirmations."
             )
         else:
             lines.append(
-                f"{online_count} of {total_count} microservices answered. Treat the UNREACHABLE rows "
-                "as unverified, not as healthy."
+                f"{online_count} of {total_count} microservices report all required capabilities ok "
+                f"({reachable_count} reachable with capability unknown, {degraded_count} degraded, "
+                f"{unreachable_count} unreachable). Treat the UNREACHABLE rows as unverified, not as healthy."
             )
 
         return {
@@ -1594,7 +1789,7 @@ class FleetClient:
             elif target == "stratex":
                 url = f"{self.stratex_url}/v1/task/execute"
                 headers = {"X-API-Key": self.stratex_key, "Authorization": f"Bearer {self.stratex_key}", "Content-Type": "application/json"}
-                resp = await client.post(url, json=envelope.model_dump(), headers=headers, timeout=10.0)
+                resp = await client.post(url, json=envelope.model_dump(), headers=headers, timeout=STRATEX_TASK_TIMEOUT_S)
                 if resp.status_code in (404, 405):
                     contract_endpoint_used = False
                     alt_url = f"{self.stratex_url}/api/engine-health"

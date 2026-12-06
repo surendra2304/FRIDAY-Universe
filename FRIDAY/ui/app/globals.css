@@ -463,7 +463,16 @@ button {
 
 /* ---------------------------------------------------------------- stream */
 
-.stream-wrap {
+/* TASK-P18-04 (2026-11-30): every conversation rule in this section
+   (stream, bubbles, control gate, composer) is scoped to the Halo
+   root, .stage. The Conversation component is shared with the ULTRON
+   stage; unscoped, these Halo rules (the 26px glass pill composer,
+   the circular send button, the stream mask fade, the rounded
+   bubbles) leaked into ULTRON's square panels wherever ultron.css
+   did not reset a property. Scoped, they can never leak again —
+   ultron.css carries its own native conversation styling. */
+
+.stage .stream-wrap {
   position: relative;
   z-index: 2;
   flex: 1;
@@ -473,7 +482,7 @@ button {
   margin-top: 14px;
 }
 
-.stream {
+.stage .stream {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -486,7 +495,7 @@ button {
   mask-image: linear-gradient(to bottom, transparent, black 26px, black calc(100% - 10px), transparent);
 }
 
-.stream-empty {
+.stage .stream-empty {
   margin: auto;
   max-width: 430px;
   text-align: center;
@@ -496,7 +505,7 @@ button {
   padding: 22px 10px;
 }
 
-.stream-divider {
+.stage .stream-divider {
   align-self: center;
   font-family: var(--font-display);
   font-size: 10.5px;
@@ -509,7 +518,72 @@ button {
   margin: 2px 0 4px;
 }
 
-.bubble {
+/* TASK-FRD-038 checkpoint 2: the paste-once owner key gate (D-023).
+   Sits above the composer when a chat call answers 401. */
+.stage .control-gate {
+  border: 1px solid var(--hair-soft);
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin: 4px 0 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stage .control-gate-text {
+  color: var(--faint);
+  font-size: 13.5px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.stage .control-gate-row {
+  display: flex;
+  gap: 8px;
+}
+
+.stage .control-gate-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 1px solid var(--hair-soft);
+  border-radius: 999px;
+  padding: 9px 14px;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.stage .control-gate-input:focus {
+  border-color: rgba(148, 163, 255, 0.6);
+}
+
+.stage .control-gate-button {
+  border: 1px solid var(--hair-soft);
+  border-radius: 999px;
+  padding: 9px 16px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.stage .control-gate-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.stage .control-gate-error {
+  color: #f0a3a3;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.stage .bubble {
   max-width: min(78%, 560px);
   padding: 11px 15px 8px;
   border-radius: 20px;
@@ -527,26 +601,33 @@ button {
   }
 }
 
-.bubble.owner {
+.stage .bubble.owner {
   align-self: flex-end;
   background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(99, 102, 241, 0.22));
   border: 1px solid rgba(56, 189, 248, 0.25);
   border-bottom-right-radius: 6px;
 }
 
-.bubble.friday {
+.stage .bubble.friday {
   align-self: flex-start;
   background: rgba(13, 18, 36, 0.82);
   border: 1px solid var(--hair-soft);
   border-bottom-left-radius: 6px;
 }
 
-.bubble.is-error {
+/* TASK-P18-05: a live voice turn still being spoken — dimmed
+   until its final settles the same bubble. Scoped to .stage per
+   TASK-P18-04; the ULTRON twin lives in ultron.css. */
+.stage .bubble.is-partial {
+  opacity: 0.55;
+}
+
+.stage .bubble.is-error {
   border-color: rgba(251, 191, 36, 0.4);
   color: #fde9c0;
 }
 
-.bubble-text {
+.stage .bubble-text {
   margin: 0;
   font-size: 15px;
   line-height: 1.6;
@@ -554,7 +635,7 @@ button {
   overflow-wrap: anywhere;
 }
 
-.bubble-time {
+.stage .bubble-time {
   display: block;
   margin-top: 5px;
   font-family: var(--font-mono);
@@ -563,11 +644,11 @@ button {
   text-align: right;
 }
 
-.bubble.friday .bubble-time {
+.stage .bubble.friday .bubble-time {
   text-align: left;
 }
 
-.stream-working {
+.stage .stream-working {
   align-self: flex-start;
   margin: 2px 4px;
   font-family: var(--font-display);
@@ -575,7 +656,7 @@ button {
   letter-spacing: 0.05em;
 }
 
-.composer {
+.stage .composer {
   display: flex;
   align-items: flex-end;
   gap: 9px;
@@ -587,7 +668,7 @@ button {
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
-.composer-input {
+.stage .composer-input {
   flex: 1;
   resize: none;
   border: none;
@@ -601,11 +682,11 @@ button {
   padding: 8px 6px;
 }
 
-.composer-input::placeholder {
+.stage .composer-input::placeholder {
   color: var(--faint);
 }
 
-.composer-send {
+.stage .composer-send {
   flex: none;
   width: 42px;
   height: 42px;
@@ -618,12 +699,12 @@ button {
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-.composer-send:disabled {
+.stage .composer-send:disabled {
   opacity: 0.35;
   box-shadow: none;
 }
 
-.composer-send:not(:disabled):hover {
+.stage .composer-send:not(:disabled):hover {
   transform: translateY(-1px);
 }
 
@@ -1249,19 +1330,6 @@ button {
   height: 6px;
 }
 
-.tour-reveal {
-  opacity: 0;
-  transform: translateY(16px);
-  transition:
-    opacity 0.6s ease,
-    transform 0.6s ease;
-}
-
-.tour-reveal.is-in {
-  opacity: 1;
-  transform: none;
-}
-
 .tour-chapter {
   padding: 30px 6px 26px;
   border-bottom: 1px solid var(--hair-soft);
@@ -1336,12 +1404,6 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tour-reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-
   .tour-cta {
     transition: none;
   }

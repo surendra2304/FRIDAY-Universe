@@ -51,6 +51,7 @@ from friday.voice import livekit_worker as worker  # noqa: E402
 @pytest.fixture(autouse=True)
 def _reset_key_cache():
     saved = dict(worker._KEY_CACHE)
+    saved_quota = dict(worker._KEY_QUOTA_COOLDOWN_UNTIL)
     worker._KEY_CACHE.update(
         {
             "key": None,
@@ -60,9 +61,12 @@ def _reset_key_cache():
             "tentative_ts": 0.0,
         }
     )
+    worker._KEY_QUOTA_COOLDOWN_UNTIL.clear()
     yield
     worker._KEY_CACHE.clear()
     worker._KEY_CACHE.update(saved)
+    worker._KEY_QUOTA_COOLDOWN_UNTIL.clear()
+    worker._KEY_QUOTA_COOLDOWN_UNTIL.update(saved_quota)
 
 
 def _run(coro):
@@ -145,36 +149,194 @@ def test_all_auth_rejected_is_a_hard_failure(monkeypatch):
     assert worker._KEY_CACHE["failed_ts"] != 0.0  # negative cache earned
 
 
-def test_probe_classifies_transport_errors_as_inconclusive(monkeypatch):
-    """The probe itself: a connection-class failure raises
-    _ProbeInconclusive; an API-level error still counts as key-valid;
-    an auth failure still counts as key-dead."""
+class _FakeLiveCM:
+    """Async context manager standing in for a Gemini Live connect."""
+
+    def __init__(self, exc=None):
+        self._exc = exc
+
+    async def __aenter__(self):
+        if self._exc is not None:
+            raise self._exc
+        return SimpleNamespace()
+
+    async def __aexit__(self, *args):
+        return False
+
+
+class _FakeGenaiClient:
+    """Stands in for google.genai.Client: the probe's text stage
+    fails via .models, its Live stage via .aio.live.connect — each
+    stage's failure is set independently. Every stage invocation is
+    recorded in .calls as (stage, model) so tests can assert which
+    stage ran and which model it judged."""
+
+    def __init__(self, models_exc=None, live_exc=None):
+        self._models_exc = models_exc
+        self._live_exc = live_exc
+        self.calls = []
+
+    @property
+    def models(self):
+        if self._models_exc is not None:
+            raise self._models_exc
+
+        def _generate_content(**kwargs):
+            self.calls.append(("text", kwargs.get("model")))
+            return SimpleNamespace()
+
+        return SimpleNamespace(generate_content=_generate_content)
+
+    @property
+    def aio(self):
+        def _connect(model=None, config=None):
+            self.calls.append(("live", model))
+            return _FakeLiveCM(self._live_exc)
+
+        live = SimpleNamespace(connect=_connect)
+        return SimpleNamespace(live=live)
+
+
+def _patch_genai_client(monkeypatch, **kwargs):
     import google.genai as genai
 
-    class _Boom:
-        def __init__(self, exc):
-            self._exc = exc
+    created = []
 
-        @property
-        def models(self):
-            raise self._exc
+    def _factory(api_key):
+        client = _FakeGenaiClient(**kwargs)
+        created.append(client)
+        return client
 
-    def client_raising(exc):
-        return lambda api_key: _Boom(exc)
+    monkeypatch.setattr(genai, "Client", _factory)
+    return created
 
-    monkeypatch.setattr(genai, "Client", client_raising(ConnectionError("connection reset by peer")))
+
+def test_probe_classifies_transport_errors_as_inconclusive(monkeypatch):
+    """The probe itself: a connection-class failure raises
+    _ProbeInconclusive; an auth failure counts as key-dead; a
+    text-stage API answer that is neither auth, quota nor transport
+    (a 503) falls through to the Live stage, whose connect decides —
+    2026-11-17 key-probe fix: the pre-fix probe counted any such
+    answer, a 429 included, as key-valid without ever judging Live
+    availability."""
+    _patch_genai_client(
+        monkeypatch, models_exc=ConnectionError("connection reset by peer")
+    )
     with pytest.raises(worker._ProbeInconclusive):
         worker._probe_gemini_key_sync("k")
 
-    monkeypatch.setattr(
-        genai, "Client", client_raising(RuntimeError("503 UNAVAILABLE: high demand"))
+    _patch_genai_client(monkeypatch, models_exc=RuntimeError("API_KEY_INVALID"))
+    assert worker._probe_gemini_key_sync("k") is False
+
+    # text stage answers 503 (the key authenticated); Live connects
+    _patch_genai_client(
+        monkeypatch, models_exc=RuntimeError("503 UNAVAILABLE: high demand")
     )
     assert worker._probe_gemini_key_sync("k") is True
 
-    monkeypatch.setattr(
-        genai, "Client", client_raising(RuntimeError("API_KEY_INVALID"))
+    # text stage answers 503; the Live stage refuses for quota
+    _patch_genai_client(
+        monkeypatch,
+        models_exc=RuntimeError("503 UNAVAILABLE: high demand"),
+        live_exc=RuntimeError("429 RESOURCE_EXHAUSTED: you exceeded your current quota"),
+    )
+    with pytest.raises(worker._ProbeQuotaExhausted):
+        worker._probe_gemini_key_sync("k")
+
+
+def test_probe_text_quota_falls_through_to_live_stage(monkeypatch):
+    """TASK-VOI-020: a 429 RESOURCE_EXHAUSTED from the probe's TEXT
+    stage judges the TEXT bucket only — Gemini Live is metered
+    separately (no daily cap), and the text bucket is a per-model
+    daily allowance the keeper's own probing can drain. The probe
+    now falls through to the Live stage, whose verdict governs.
+
+    The TASK-VOI-018 invariant is preserved: the 429 itself certifies
+    NOTHING — a key is valid here only because the Live connect
+    actually succeeded. (This replaces the VOI-018 pin "a text-stage
+    429 condemns the key and the Live stage is not consulted": that
+    premise is the defect that killed re-acceptance #12, where all 5
+    keys were condemned on the text bucket's exhaustion and no Live
+    session was ever attempted.)"""
+    # text quota-dead, Live connects -> certified BY THE LIVE STAGE
+    created = _patch_genai_client(
+        monkeypatch,
+        models_exc=RuntimeError(
+            "429 RESOURCE_EXHAUSTED: you exceeded your current quota"
+        ),
+    )
+    assert worker._probe_gemini_key_sync("k") is True
+    assert [stage for stage, _model in created[0].calls] == ["live"]
+
+    # text quota-dead, Live also quota-dead -> condemned, as before
+    _patch_genai_client(
+        monkeypatch,
+        models_exc=RuntimeError("429 RESOURCE_EXHAUSTED: quota"),
+        live_exc=RuntimeError("429 RESOURCE_EXHAUSTED: quota"),
+    )
+    with pytest.raises(worker._ProbeQuotaExhausted):
+        worker._probe_gemini_key_sync("k")
+
+    # text quota-dead, Live auth-rejects -> the key is dead
+    _patch_genai_client(
+        monkeypatch,
+        models_exc=RuntimeError("429 RESOURCE_EXHAUSTED: quota"),
+        live_exc=RuntimeError("API_KEY_INVALID"),
     )
     assert worker._probe_gemini_key_sync("k") is False
+
+
+def test_probe_auth_rejection_never_reaches_live_stage(monkeypatch):
+    """Auth is a property of the key, not of a bucket: a stage-1 auth
+    rejection condemns the key immediately — exactly as before
+    TASK-VOI-020, the Live stage is not consulted."""
+    created = _patch_genai_client(
+        monkeypatch, models_exc=RuntimeError("API_KEY_INVALID")
+    )
+    assert worker._probe_gemini_key_sync("k") is False
+    assert created[0].calls == []
+
+
+def test_probe_stage1_pings_the_flash_lite_catalogue_model(monkeypatch):
+    """TASK-VOI-020 (a) + TASK-VOI-021: stage 1 draws on the
+    Flash-Lite model's bucket (free tier 15 RPM / 500 requests/day,
+    verified 2026-11-18), not the voice Flash model's (5 RPM /
+    ~20/day) — routine probing must not drain the scarce bucket.
+    The pinned id is gemini-3.5-flash-lite, the current Flash-Lite
+    id; the legacy gemini-2.5-flash-lite alias routes to it from
+    2026-12-01 and is not pinned."""
+    created = _patch_genai_client(monkeypatch)
+    assert worker._probe_gemini_key_sync("k") is True
+    assert created[0].calls[0] == ("text", "gemini-3.5-flash-lite")
+    assert worker._PROBE_TEXT_MODEL == "gemini-3.5-flash-lite"
+
+
+def test_verified_key_cache_ttl_is_thirty_minutes():
+    """TASK-VOI-020 (c): the verified-key TTL is 1800 s (~7x fewer
+    keeper probe rounds than the old 240 s), and the cache honours
+    it — a key verified 5 minutes ago (dead under the old TTL) is
+    still trusted; one verified 31 minutes ago is not."""
+    assert worker._KEY_CACHE_TTL_S == 1800.0
+    worker._KEY_CACHE.update({"key": "k1", "ts": time.time() - 300.0})
+    assert worker._cached_gemini_key() == "k1"
+    worker._KEY_CACHE.update({"key": "k1", "ts": time.time() - 1801.0})
+    assert worker._cached_gemini_key() is None
+
+
+def test_probe_live_stage_verdicts(monkeypatch):
+    """With a clean text stage, the Live stage alone decides:
+    connect -> valid; auth -> dead; transport -> unjudged."""
+    _patch_genai_client(monkeypatch)
+    assert worker._probe_gemini_key_sync("k") is True
+
+    _patch_genai_client(monkeypatch, live_exc=RuntimeError("API_KEY_INVALID"))
+    assert worker._probe_gemini_key_sync("k") is False
+
+    _patch_genai_client(
+        monkeypatch, live_exc=ConnectionError("connection reset by peer")
+    )
+    with pytest.raises(worker._ProbeInconclusive):
+        worker._probe_gemini_key_sync("k")
 
 
 # ---------------------------------------------------------------------------
@@ -261,3 +423,64 @@ def test_keeper_step_reports_cooling_and_tentative(monkeypatch):
     monkeypatch.setattr(worker, "_probe_gemini_key_sync", inconclusive)
     assert worker._key_keeper_step() == "tentative"
     assert worker._cached_gemini_key() is None
+
+
+# ---------------------------------------------------------------------------
+# Quota verdicts: never valid, never tentative — cooled down (2026-11-17)
+# ---------------------------------------------------------------------------
+
+
+def test_quota_candidate_cooled_and_next_candidate_selected(monkeypatch):
+    monkeypatch.setattr(worker, "GOOGLE_PLUGIN_AVAILABLE", True)
+    monkeypatch.setattr(worker, "_gemini_pool_keys", lambda: ["quota-key", "good-key"])
+    calls = []
+
+    def fake_probe(key):
+        calls.append(key)
+        if key == "quota-key":
+            raise worker._ProbeQuotaExhausted("429 resource_exhausted")
+        return True
+
+    monkeypatch.setattr(worker, "_probe_gemini_key_sync", fake_probe)
+    assert _run(worker._gemini_best_key()) == "good-key"
+    assert calls == ["quota-key", "good-key"]
+    # the verified key is the good one; the quota key is cooled, not cached
+    assert worker._cached_gemini_key() == "good-key"
+    assert worker._key_quota_cooling("quota-key")
+    assert not worker._key_quota_cooling("good-key")
+
+
+def test_all_quota_round_fails_and_cooldown_prevents_reprobing(monkeypatch):
+    monkeypatch.setattr(worker, "GOOGLE_PLUGIN_AVAILABLE", True)
+    monkeypatch.setattr(worker, "_gemini_pool_keys", lambda: ["q1", "q2"])
+    calls = []
+
+    def quota_probe(key):
+        calls.append(key)
+        raise worker._ProbeQuotaExhausted("429 resource_exhausted")
+
+    monkeypatch.setattr(worker, "_probe_gemini_key_sync", quota_probe)
+    assert _run(worker._gemini_best_key()) is None
+    # quota is a judgement: nothing verified, nothing tentative
+    assert worker._cached_gemini_key() is None
+    assert worker._cached_tentative_key() is None
+    assert calls == ["q1", "q2"]
+    # past the negative-cache window, cooled keys are skipped, not re-probed
+    worker._KEY_CACHE["failed_ts"] = 0.0
+    calls.clear()
+    assert worker._resolve_gemini_key_sync() is None
+    assert calls == []
+
+
+def test_rotation_order_preserved_for_healthy_keys(monkeypatch):
+    monkeypatch.setattr(worker, "GOOGLE_PLUGIN_AVAILABLE", True)
+    monkeypatch.setattr(worker, "_gemini_pool_keys", lambda: ["k1", "k2", "k3"])
+    calls = []
+
+    def ok_probe(key):
+        calls.append(key)
+        return True
+
+    monkeypatch.setattr(worker, "_probe_gemini_key_sync", ok_probe)
+    assert _run(worker._gemini_best_key()) == "k1"
+    assert calls == ["k1"]  # first healthy key wins; the rest are not probed

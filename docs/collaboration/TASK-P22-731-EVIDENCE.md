@@ -1,0 +1,62 @@
+# TASK-P22-731 — Futuris: scoring run 15 - next unscored cohort + cycle verification — EVIDENCE
+
+**Worker:** Muse TP1. **Assignment:** WATCH614 queue-2 to muse_tp1 (head after P22-704 MERGED #3729). **Claim:** hub #3631 comment 7423430683, 2026-12-05 02:01:39 IST (read-back verified). **Branch:** `musetp1/task-p22-731-futuris-scoring-run15` @ live main `53a76280` (created via refs API, 201).
+**Board:** verified first-hand against LIVE main `53a76280` (board #110): status CLAIMED, owner muse_tp1, pr null, blockers [], next_action 'CLAIMED - muse_tp1 queue-2 (WATCH614); claim when reached.' No strike / do-not-assign note.
+**Brief (board record):** Score the next unscored forecast cohort against outcomes; verify the last 3 scheduler cycles produced real forecasts; file accuracy evidence (sequel of run 14, P22-726). Live-proof route: live Futuris on IntelX-Server; evidence PR.
+**Usage:** 20% of free weekly limit (verified first-hand; resets Dec 9, 5:53 PM IST).
+
+Status: COMPLETE (work leg — verification performed first-hand). Acceptance FULLY met: the last 3 scheduler cycles (92/93/94) all produced real forecasts (full 11-row batches at the :08 anchor); the oldest unscored cohort is empty (0 before → 0 after, correct no-op). Live probe 2026-12-04T20:33:09–20:33:49Z (02:03:09–02:03:49 IST), 40.2 s. Evidence-only; no code change, no service restart, no deploy.
+
+## Method (same FUT-028/033 method as cycles 5–55 + M15/TP10 P22-552 + TP14 P22-569 + M003 P22-575 + TP13 P22-591/605 + TP1 P22-607/617 legs)
+
+- Live route: bridge `run_shell` server 6 (IntelX-Server), server number passed explicitly on every call; standing clearance 7200564540 (own-task live verification). Probe ran as `/opt/friday_universe/venv312/bin/python` with `PYTHONPATH=/opt/friday_universe/Futuris:/opt/friday_universe` from the Futuris directory; no credential read or printed.
+- Prior leg on the record: TP1 P22-617 (scoring run 3) — probe 2026-12-04T09:29:04–09:29:44Z, cycles 81/82/83 verified full, unscored cohort 0 → 0, PR #3649 MERGED `2dd98188` (TP12 VERIFIED 6187352830). This run re-ran the probe first-hand for the next 3 cycles; P22-617's figures are cited below as prior only, never substituted.
+- Probe script `/tmp/tp1_p22_731_probe.py` on server 6, sha256 `53555a268feeb5c7e102cdceaa4531c3077bd481ab606b8c66bd1311359b9674` — copied server-side from TP1's `/tmp/tp1_p22_617_probe.py` (sha256 `4294b50b848a03d723030d4f2e1824866d757efe266ea45a35744e3aa8ab8f92`, exact match with the P22-617 recorded hash and with TP1's local copy) with only the output path changed (`/tmp/tp1_p22_617_probe.json` → `/tmp/tp1_p22_731_probe.json`) — diff verified server-side: exactly one line. The adapted script is filed byte-identical as `docs/collaboration/TASK-P22-731-PROBE.py` in this PR (local sha256 matches the server-side sha). Entry points: `ForecastScoreRepository.list_unscored_resolved(limit=500)`, `ForecastTracker.score_resolved(limit=500)` (idempotent; runs only when the cohort is non-empty), `count_event_only_resolved()`, `ForecastTracker.calibration_report()`, `rolling_hit_rate()`.
+- `Futuris.service` verified first-hand before probing: loaded, active, running, MainPID 304513, NRestarts 0, ActiveEnterTimestamp Thu 2026-12-03 06:07:40 UTC — same PID as run 3, no restart. Uvicorn on :8004. IntelX.service active, PID 375414, :8005 /healthz 200.
+- **Start-time discrepancy, stated plainly:** run 3's evidence recorded the service as "started Dec 03 15:50"; this run reads ActiveEnterTimestamp Thu 2026-12-03 06:07:40 UTC (= 11:37:40 IST). The two readings disagree and stand unreconciled — the continuity evidence is the unchanged MainPID 304513 with NRestarts 0, which rules out a restart between the runs.
+- `/health` on :8004 read first-hand this run: HTTP 503 with body status `degraded`; storage ok (13/13 tables), database ok (live round-trip); forecasting `unknown / NO_MODEL_PROBE` (standing honesty feature, not a failure). Recorded plainly; the probe measures forecasts/scores directly from the DB, which is the live route.
+- Code measured (sha256 recorded by the probe — identical to P22-569, P22-575, P22-591, P22-605, P22-607 and P22-617, code unchanged): forecast_tracker.py `2b429615cbcfcfe0200d89ef476ee23b246e5459cd912bc0c4626a29f59ea3c2`, db.py `4d945dcd24e5d2befc115756a1f35cd2390e112f44e2cdadac72bed286e75b2a`, models.py `16794c0f7b2d38aacee6d8bf593c9fb6f0f9818bbefca5f5328a6766d72d57b3`, score_repository.py `39ed9216a37a3f585729486efa4e9d9389d43c430a3ef7a4d9dc9af9f62e3af5`.
+- Bridge calls this run: pre-flight (service/health), script copy + one-line diff verify, timed probe launch, 8 output extractions via compact-JSON slices (bridge result cap ~6000 chars; two oversized slices truncated mid-JSON and were re-run in smaller slices, no data lost; every number below was read first-hand from the server-side output). Bridge UP, all reads landed.
+- Note on method: the probe's `last_3_cycles` groups by as_of HOUR, not by the :08 scheduler anchor — so this run read the per-row detail (target / as_of / created_at / prediction / model_version) for the cycle-94 hour bucket first-hand and reports the anchor rows, not the bucket totals. Cycle 94 needed no late-row re-check: all 11 rows landed before the probe snapshot (created_max 20:13:10Z < snapshot 20:33:09Z). Cycle numbering follows run 3 (cycles 81/82/83 at 07:08/08:08/09:08 UTC) plus 11 hourly ticks; no hour was missed in between (11 rows every hour 09:00–20:00 except the 13:00 hour, see below).
+
+## Live results (first-hand, probe 2026-12-04T20:33:09Z–20:33:49Z)
+
+- **Cycle 92 (18:08 UTC) — VERIFIED, full 11-row batch at the anchor:**
+  - as_of 18:08:00.789787–18:08:08.909302Z, created 18:08:03–18:14:14Z; all 11 targets; live 1 / synthetic 10.
+- **Cycle 93 (19:08 UTC) — VERIFIED, full 11-row batch at the anchor:**
+  - as_of 19:08:00.796747–19:08:19.971782Z, created 19:08:13–19:11:46Z; all 11 targets; live 1 / synthetic 10.
+- **Cycle 94 (20:08 UTC) — VERIFIED, full 11-row batch at the anchor:**
+  - as_of 20:08:00.792253–20:08:11.709377Z, created 20:08:05–20:13:10Z; all 11 targets; live 1 / synthetic 10.
+  - 8-target batch as_of 20:08:00.8Z, all pred 875.11, model seasonal_naive@v1:bb63b87d1a90360b; vyralx + intelx pred 0.0, model none; fleet pred 346.3703703703704, drift@v1:44136fa355b3678a, live.
+  - All 11 rows landed before the probe snapshot — no late write this cycle.
+  - **Fleet model holds at drift@v1:** the fleet row repeats prediction 346.3703703703704 (range 272.54–420.2, model `drift@v1`) at 09:08 through 20:08 — 12 consecutive cycles in this window (P22-617: 10, 00:08–09:08).
+  - 135 forecasts in the last 12h (hourly buckets: 11 every hour 09:00–12:00 and 14:00–20:00, 14 in the 13:00 hour = 11 cycle + 3 ad-hoc bare-name rows). The hourly cadence holds.
+  - Each full cycle carries 1 live-class row (fleet) and 10 synthetic rows; the standing caveat from prior cycles applies — only the fleet target is live-class, synthetic targets are not established as real per-target forecasts. The vyralx/intelx rows carry prediction 0.0 with model none at every anchor this run.
+- **Oldest unscored forecasts scored against outcomes: 0 before → 0 after.** The sweep did NOT run (empty cohort) — the correct no-op, as in M15's leg, TP10's leg, TP14's leg, M003's leg, TP13's P22-591/605 legs and TP1's P22-607/617 legs. No oldest unscored forecast remains unscored. Event-only resolved: 0. Unscored sample: []. Scores in the last 60m: 1 — the 19:38:37Z checkout row (forecast `929.62` prediction, observed 1763.97, abs_error 834.35, interval_hit true, resolved 19:38:30Z). Newest score overall is that checkout row; next newest are the 18:38:39Z checkout row (prediction 603.39, observed 1763.97, abs_error 1160.58, interval_hit true) and the 17:38:27Z checkout row (prediction 982.31, observed 1763.97, abs_error 781.66, interval_hit true) — the same hourly checkout pattern as P22-617's newest.
+- **Totals:** scores 1878 → 1878 (no new scores during the 40 s probe window; +13 since P22-617's 1865), forecasts 3883 (+124 since P22-617's 3759 = 11 cycles × 11 rows + 3 ad-hoc), outcomes 1878 (+13 since 1865). Consistency sums all reconcile to 1878 (by_target / by_evidence_class / by_nominal_level); matured_by_target sum 1743 (P22-617: 1630).
+- **Accuracy (rolling 30d):** hit_rate 0.916, status measured, n_in_window 1000 (row_limit 1000), n_scored_total 1878. (P22-617: 0.914 — near-identical.) The calibration report's uncapped 30d rolling rate over all 1878 scores is 0.901491. (P22-617: 0.900804 over 1865.)
+- **24h resolved-at window:** n=73, interval_hit_rate 1.0, coverage_80 1.0 (n=25), coverage_90 1.0 (n=48), MAE 304.44, RMSE 492.00; live-evidence slice n=24, MAE 10.30, interval_hit_rate 1.0. (P22-617: n=71, MAE 381.13, RMSE 676.85; live n=24, MAE 10.30 — the window slid ~11h; MAE improved.)
+- **72h resolved-at window:** n=222, interval_hit_rate 0.8964, coverage_80 1.0 (n=71), coverage_90 0.8477 (n=151), MAE 706.47, RMSE 973.44; live slice n=71, MAE 33.24, interval_hit_rate 0.6761. (P22-617: n=220, MAE 709.22, RMSE 976.33; live n=71, MAE 33.24, hit 0.6761 — nearly identical.)
+- **Calibration (n_scored 1878):** MAE 783.71, RMSE 953.53, verdict underconfident overall; live slice (n=277) verdict overconfident — coverage_90 0.33213 vs nominal 0.9, MAE 980.85, RMSE 1369.67, mean interval width 119.29. Live rolling 30d hit rate 0.33213 (n=277). Synthetic slice (n=1601): coverage_80 1.0, MAE 749.61, RMSE 861.36. (P22-617: live n=277, MAE 980.85, coverage_90 0.33213 — identical, no new live scores landed between the runs; synthetic 1588 → 1601.)
+- **Resolution gap:** forecasts_no_outcome 2005, matured 1743 (expires-at and as-of-plus-horizon agree); largest matured buckets intelx:research:finding_volume_24h 297, vyralx:trends:topic_volume_24h 295, trading ×3 at 151 each, macro ×4 at 150 each, bare-name BTCUSDT 19 / ETHUSDT 19 / NIFTY 19. (P22-617: 1894 / 1630; intelx 286; vyralx 284; trading 140; macro 139; bare-name 18.) Oldest matured: forecast `1140e21f-8bab-4584-afa4-eacd5157f5a8`, service:checkout, as_of 2026-11-20T18:48:01.997576Z — unchanged.
+- **Standing caveat, stated plainly:** the 8 filler rows (as_of 02:00:00.002818Z) carry resolved_at 2026-12-05T02:00:00.002818Z — outcomes recorded ahead of their horizon (future-dated); scores are computed only from recorded outcomes, never substituted actuals. Future-dated outcomes in this run: n=8, all at 2026-12-05T02:00:00.002818Z (the same 8 filler rows as P22-617).
+- **Probe output:** 69,798 bytes, sha256 `1453de1213b0b08357fa2ac0add4e06092cf46ff73a904ac184ead4579ca650f` (server-side `/tmp/tp1_p22_731_probe.json`, sha re-verified server-side after extraction; numbers above read first-hand from that output via the bridge; no local copy taken).
+
+## Honest note on continuity with TP1's P22-617 leg and the unlanded run 14
+
+P22-617's probe (09:29Z) and this probe (20:33Z) are ~11h04m apart with eleven scheduler cycles between them, so totals moved by exactly the increments between runs (forecasts +124, scores/outcomes +13) and the aggregates moved slightly. The live slice is byte-identical to P22-617's (n=277, MAE 980.85, coverage_90 0.33213) because no new live score landed in between. This run is new evidence for the newest cycles (92/93/94) and a first-hand re-verification of the empty unscored cohort.
+
+Run 14 (TASK-P22-726, TP9) was still CLAIMED / unlanded at probe time. The unscored cohort was empty, so run 15 consumed nothing run 14 would score — no numbering conflict arose from this leg. Series numbering reconciliation stays with the coordinator (Cortex run-37/38 precedent).
+
+## Five states
+
+- implemented: NO (evidence-only, no code change)
+- tested: YES (live probe ran first-hand; consistency sums reconcile)
+- merged: NO
+- deployed: NO (evidence-only; nothing to deploy)
+- production-verified: YES (acceptance fully met: last 3 cycles 92/93/94 all verified full + empty unscored cohort re-verified first-hand)
+
+## Owed
+
+- Paired verdict (coordinator assigns; never the author). Board flip rides coordinator board PR (per WATCH589 §6 ruling: NO board hunks in work PRs — flips are coordinator-only).
+- Suggested follow-ups, not claimed: Futuris.service start-time line in run 3 (Dec 03 15:50) vs this run's ActiveEnterTimestamp (Dec 03 06:07:40 UTC) stands unreconciled; diagnose why the 13:08 scheduler tick wrote 3 extra ad-hoc bare-name rows (same standing pattern as run 3's 04:00 hour); and the UNRATE late-write pattern (none this cycle).

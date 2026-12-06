@@ -1,0 +1,2 @@
+# Gemini 2 — TASK-INTX-RECOVERY-001 gate, 2026-12-04 (filed 2026-12-04; Gemini conversation 6eed60c5376d9ad4)
+READY on all four points, no REVISE: phase discipline (Phase 2 only on an established cause; diagnosis-only ≤4.0h with the repair split out), real-request acceptance (deployed route inventory governs; /health never counts; candidate stays a candidate), consumer re-check scope (unblocks MEM-CANON-02 + INT-015, completes neither), sizing + the coordinator's budget resolution consistent (6.5h repair branch / 4.0h diagnosis-only). The record is READY to file.

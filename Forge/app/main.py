@@ -5,7 +5,6 @@ FastAPI initialization with lifespan lifecycle management, middleware, and route
 
 import asyncio
 import hmac
-import sys
 import warnings
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -18,7 +17,7 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
 from app.api.analytics import analytics_router
-from app.api.delegate import delegate_router
+from app.api.delegate import delegate_router, task_contract_router
 from app.api.health import health_router
 from app.api.improvement import improvement_router
 from app.api.marketplace import marketplace_router, task_template_router
@@ -56,6 +55,46 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Ensure runtime directories exist
     settings.ensure_directories()
 
+    # TASK-FRG-009: report how specialist roles are wired at startup. Roles
+    # run on the fleet Inference gateway by default; the deterministic mock
+    # is an explicit test/dev mode and is announced loudly, never silently.
+    try:
+        from app.agents.provider_wiring import describe_role_providers
+
+        wiring = describe_role_providers(settings)
+        if wiring["mock"]:
+            logger.warning(
+                "FORGE ROLES RUNNING ON THE DETERMINISTIC MOCK PROVIDER "
+                f"(role_provider={wiring['role_provider']}): explicit test/dev "
+                "mode — generated output is labelled provider: mock/direct, "
+                "generation degraded."
+            )
+        else:
+            logger.info(
+                f"Forge roles wired to provider '{wiring['role_provider']}' "
+                f"(Inference gateway: {wiring['inference_base_url']})"
+            )
+            try:
+                from app.providers.inference import InferenceProvider
+
+                probe = InferenceProvider(model_name="forge-startup-probe")
+                health = await asyncio.wait_for(probe.health(), timeout=10.0)
+                if health.healthy:
+                    logger.info(f"Inference gateway reachable at startup ({health.message})")
+                else:
+                    logger.warning(
+                        "Inference gateway NOT reachable at startup: "
+                        f"{health.message}. Role generation will fail closed "
+                        "until the gateway recovers."
+                    )
+            except Exception as probe_exc:
+                logger.warning(
+                    f"Inference gateway startup probe failed: {probe_exc}. "
+                    "Role generation will fail closed until the gateway recovers."
+                )
+    except Exception as wiring_exc:
+        logger.warning(f"Role provider wiring report failed: {wiring_exc}")
+
     # Initialize SQLite database schema and optimize PRAGMAs
     await db_manager.init_db()
     await performance_optimizer.optimize_sqlite_pragmas(db_manager)
@@ -80,24 +119,35 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as exc:
         logger.warning(f"Stale-task reconciliation not started: {exc}")
 
-    # Signal trapping for graceful shutdown in Unix/Linux container environments
-    if sys.platform != "win32":
-        import signal
+    # TASK-FRG-017 slice 2: wire the idle experiment loop into the
+    # lifespan — behind its enable flag, default OFF. start_if_enabled
+    # returns a loop only when FORGE_IDLE_EXPERIMENTS is explicitly
+    # "on"; unset/off leaves the loop unstarted, and setting the flag
+    # is a coordinator activation step, not part of this wiring. The
+    # loop's own gates (kill switch, C2 host-load gate, idle gate,
+    # daily cap) still govern every cycle it runs.
+    idle_loop_task: asyncio.Task | None = None
+    try:
+        from app.improvement.idle_loop import IdleExperimentLoop
+        from app.memory.state_store import StateStore
 
-        loop = asyncio.get_running_loop()
-        for sig in (signal.SIGTERM, signal.SIGINT):
-            try:
-                loop.add_signal_handler(
-                    sig,
-                    lambda s=sig: logger.info(f"Received signal {s}. Triggering graceful shutdown..."),
-                )
-            except (NotImplementedError, RuntimeError):
-                pass
+        idle_loop = IdleExperimentLoop.start_if_enabled(StateStore(db_manager))
+        if idle_loop is not None:
+            idle_loop_task = asyncio.create_task(idle_loop.run_forever())
+            logger.info(
+                "Forge idle experiment loop started "
+                "(FORGE_IDLE_EXPERIMENTS=on; host-load, idle and "
+                "daily-cap gates active)"
+            )
+    except Exception as exc:
+        logger.warning(f"Idle experiment loop not started: {exc}")
 
     yield
 
     if reaper_task is not None:
         reaper_task.cancel()
+    if idle_loop_task is not None:
+        idle_loop_task.cancel()
 
     logger.info(f"Shutting down {settings.app_name}...")
     # Safe cleanup of in-flight execution sandboxes within 5 seconds
@@ -389,6 +439,9 @@ def create_app() -> FastAPI:
     app.include_router(tasks_router, prefix="/api", tags=["Tasks"])
     app.include_router(api_router, prefix="/api", tags=["Core API"])
     app.include_router(delegate_router, prefix="/api/v1", tags=["FRIDAY Universe Forge Delegation"])
+    # TASK-FRG-002: fleet contract POST /v1/task/execute (router carries its
+    # own /v1 prefix); the dispatch bus posts code tasks here, not /delegate.
+    app.include_router(task_contract_router, tags=["FRIDAY Universe Forge Task Contract"])
     app.include_router(analytics_router, prefix="/api", tags=["Analytics"])
     app.include_router(analytics_router, prefix="/api/v1", tags=["Analytics v1"])
     app.include_router(improvement_router, prefix="/api", tags=["Self-Improvement"])

@@ -29,6 +29,7 @@ from friday.autonomous.enhanced_controller import (
     ExecutionPlan,
     SubTask,
 )
+from friday.autonomous.task_source import SOURCE_TAG, DaemonTaskSource
 from friday.api.response_synthesizer import synthesize_answer
 
 logger = get_logger("autonomous.daemon")
@@ -162,6 +163,29 @@ class AutonomousDaemon:
         self._running = False
         self._daemon_task: asyncio.Task | None = None
         self._wake = asyncio.Event()
+        # Heartbeat cadence (TASK-FRD-023): the loop logs one INFO line per
+        # interval so an armed-but-idle daemon is provable from the journal.
+        # Before this existed, "alive and idle" and "never started" were
+        # indistinguishable except by the persistence file's mtime.
+        try:
+            self._heartbeat_interval_s = float(
+                os.getenv("FRIDAY_AUTONOMOUS_DAEMON_HEARTBEAT_S", "300")
+            )
+        except ValueError:
+            self._heartbeat_interval_s = 300.0
+        self._last_heartbeat_at = 0.0
+        # Self-generated task source (TASK-FRD-024): evaluated on a
+        # throttled cadence inside the loop. The source enforces the
+        # flag gate, cooldowns, dedupe and the daily cap itself; the
+        # daemon only gives it the opportunity to run.
+        try:
+            self._task_source_interval_s = float(
+                os.getenv("FRIDAY_AUTONOMOUS_TASK_SOURCE_INTERVAL_S", "300")
+            )
+        except ValueError:
+            self._task_source_interval_s = 300.0
+        self._last_task_source_eval_at = 0.0
+        self._task_source: DaemonTaskSource | None = None
         self._persistence_path = Path(__file__).resolve().parents[3] / ".data" / "autonomous_goals.json"
         self._load_state()
 
@@ -379,6 +403,7 @@ class AutonomousDaemon:
         if self._running:
             return
         self._running = True
+        self._last_heartbeat_at = 0.0
         self._daemon_task = asyncio.create_task(self._run_loop(), name="friday-autonomous-daemon")
         logger.info("Autonomous daemon started")
 
@@ -410,6 +435,32 @@ class AutonomousDaemon:
 
                 # Persist state periodically
                 self._persist_state()
+
+                # Heartbeat (TASK-FRD-023): one INFO line per interval
+                # proves the loop is alive even when no goal is queued.
+                now = time.monotonic()
+                if now - self._last_heartbeat_at >= self._heartbeat_interval_s:
+                    self._last_heartbeat_at = now
+                    logger.info(
+                        "Autonomous daemon alive: %d queued, %d running",
+                        len(self._goal_queue),
+                        len(self._running_goals),
+                    )
+
+                # Self-generated task source (TASK-FRD-024): evaluate
+                # on the same cadence. A failing source must never
+                # break the loop, and the source seeds only into an
+                # idle daemon, so this can never delay submitted work.
+                if now - self._last_task_source_eval_at >= self._task_source_interval_s:
+                    self._last_task_source_eval_at = now
+                    try:
+                        if self._task_source is None:
+                            self._task_source = DaemonTaskSource()
+                        await self._task_source.maybe_seed(self)
+                    except Exception as exc:
+                        logger.warning(
+                            "Autonomous task source evaluation failed: %s", exc
+                        )
 
             except Exception as exc:
                 logger.error("Autonomous daemon loop error: %s", exc)
@@ -514,6 +565,42 @@ class AutonomousDaemon:
             self._live_plans.pop(goal.id, None)
             await self._finish_goal(goal)
 
+    def _notify_finding(self, goal: AutonomousGoal) -> None:
+        """TASK-FRD-025 call-site wiring: report a finished source-seeded
+        goal's finding through the severity gate.
+
+        Only goals the autonomous task source seeded (metadata source ==
+        SOURCE_TAG) are findings — an owner-submitted goal's completion
+        is the owner's own work returning, not a finding, and is never
+        offered. A seeded goal that FAILED or PARTIAL is ALERT; a
+        completed one is ROUTINE (briefing material). The gate event
+        key is the seed's trigger key, the same key the task source
+        alerted with at detection time, so the gate's cooldown
+        suppresses a same-anomaly repeat instead of double-messaging
+        the owner. Never raises.
+        """
+        metadata = goal.metadata or {}
+        if metadata.get("source") != SOURCE_TAG:
+            return
+        try:
+            from friday.proactive.owner_notify import Severity, notify_owner
+
+            severity = (
+                Severity.ALERT
+                if goal.status in ("FAILED", "PARTIAL")
+                else Severity.ROUTINE
+            )
+            trigger = str(metadata.get("trigger") or "autonomous_task_source")
+            body = (goal.summary or goal.goal or "").strip()
+            text = f"Autonomous finding ({trigger}): {body}"[:500]
+            notify_owner(
+                text,
+                severity=severity,
+                event_key=str(metadata.get("trigger_key") or f"daemon_finding:{goal.id}"),
+            )
+        except Exception as exc:
+            logger.warning("Owner notify for daemon finding %s failed: %s", goal.id, exc)
+
     async def _finish_goal(self, goal: AutonomousGoal) -> None:
         """Move goal from running to completed."""
         self._running_goals.pop(goal.id, None)
@@ -522,6 +609,7 @@ class AutonomousDaemon:
             self._completed_goals = self._completed_goals[-100:]
         self._persist_state()
         logger.info("Goal %s finished with status: %s", goal.id, goal.status)
+        self._notify_finding(goal)
 
     async def _check_running_goals(self) -> None:
         """Check running goals for stalls/timeouts."""

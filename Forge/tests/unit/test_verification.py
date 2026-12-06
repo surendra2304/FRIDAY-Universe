@@ -38,8 +38,13 @@ async def test_build_checker_valid_and_invalid_syntax(verification_context):
     assert evidence_valid.passed is True
     assert evidence_valid.exit_code == 0
 
-    # Invalid Python file (SyntaxError)
-    wm.write_project_file(task_id, "bad_syntax.py", "def broken_func(\n    return 42\n")
+    # Invalid Python file (SyntaxError). Planted directly on disk, not via
+    # write_project_file: the REL-028 guard on that funnel rightly refuses
+    # unparseable .py, and this test's subject is the BuildChecker, not the
+    # write path — the file only has to exist for the checker to indict it.
+    (wm.get_workspace_paths(task_id).project / "bad_syntax.py").write_text(
+        "def broken_func(\n    return 42\n", encoding="utf-8"
+    )
     evidence_invalid = await checker.run_check(task_id, engine)
     assert evidence_invalid.passed is False
     assert evidence_invalid.exit_code == 1

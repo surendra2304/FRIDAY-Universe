@@ -209,7 +209,9 @@ def test_config_registry_lane_entries():
         assert entry["forward_lane"] == "FORWARD_TEST", key
         assert entry["lane_assets"] == CRYPTO30_SYMBOLS, key
         # Judged priors survive the registry's nulling loop (the
-        # daemon's expectancy gate reads them).
+        # daemon's expectancy gate reads them) — this entry is
+        # lane-executable, so the null-out stamp says so.
+        assert entry["runtime_priors_nulled"] is False, key
         assert entry["oos_win_rate_prior"] == pytest.approx(wr), key
         assert entry["expected_net_edge_bps"] > 0, key
         assert entry["rr_ratio"] == pytest.approx(rr), key
@@ -221,13 +223,16 @@ def test_config_registry_lane_entries():
     # the FWD-002 sleeve extension's components (sleeve_shock_breakout
     # with a daemon module; sleeve_tsmom2_dual registry-only, running
     # through the OANDA sleeve runner) — separate judged objects from
-    # this lane's shock_breakout / tsmom2_dual, with separate records.
+    # this lane's shock_breakout / tsmom2_dual, with separate records —
+    # and fx_mr_v4, the OANDA forward entrant registered by
+    # TASK-STR-FWD-004 after this lane landed.
     validated = {
         k for k, e in PRODUCTION_STRATEGY_REGISTRY.items() if e["status"] == "VALIDATED"
     }
     assert validated == {
         "ichimoku_trend",
         "dow_effect",
+        "fx_mr_v4",
         "sleeve_shock_breakout",
         "sleeve_tsmom2_dual",
     }
@@ -244,6 +249,13 @@ def test_tsmom2_registered_but_excluded():
     assert entry["forward_protocol"] is False
     assert entry["lane_assets"] == []
     assert "EXCLUDED" in entry["reason"]
+    # Null-out follow-up (2026-11-16): a registration that cannot trade
+    # carries NO live runtime claims in the registry — its judged
+    # numbers survive only in the TSMOM2_DUAL_STRATEGY config dict and
+    # in the reason text above, and the record is stamped as nulled.
+    assert entry["oos_win_rate_prior"] is None
+    assert entry["expected_net_edge_bps"] is None
+    assert entry["runtime_priors_nulled"] is True
     # No production module exists for it, so discovery finds nothing
     # and nothing can evaluate or execute it.
     reg = UnifiedStrategyRegistry()
@@ -755,7 +767,7 @@ RD3_ADDITIONS = {
 def test_rd3_additions_registered_documentary_only():
     import config_strategy as cs
 
-    for key, (trades, edge_bps, _pf) in RD3_ADDITIONS.items():
+    for key, (trades, edge_bps, pf) in RD3_ADDITIONS.items():
         entry = cs.PRODUCTION_STRATEGY_REGISTRY[key]
         assert entry["status"] == "FORWARD_TEST"
         assert entry["forward_lane"] == "FORWARD_TEST"
@@ -768,7 +780,18 @@ def test_rd3_additions_registered_documentary_only():
             "entered sample-starved; forward evidence is the settler"
         )
         assert str(trades) in entry["reason"]
-        assert entry["expected_net_edge_bps"] == edge_bps
+        # Null-out follow-up (2026-11-16): the registry copy of a
+        # non-tradable registration carries NO live runtime claims —
+        # prior and edge are withdrawn by the null-out block and the
+        # record is stamped. The judged evidence itself is preserved
+        # in the entry's *_STRATEGY config dict (and its reason text),
+        # which is where documentary numbers belong.
+        assert entry["expected_net_edge_bps"] is None
+        assert entry["runtime_priors_nulled"] is True
+        judged = getattr(cs, f"{key.upper()}_STRATEGY")
+        assert judged["OOS_TRADES"] == trades
+        assert judged["OOS_EXPECTANCY_PCT"] * 100 == pytest.approx(edge_bps)
+        assert judged["OOS_PROFIT_FACTOR"] == pytest.approx(pf)
         # No win rate was published for these cells — none is recorded.
         assert entry["oos_win_rate_prior"] is None
         # No production module may exist for an excluded entry.
@@ -786,7 +809,389 @@ def test_rd3_additions_do_not_expand_the_executable_lane():
         if entry.get("status") == "FORWARD_TEST"
         and entry.get("forward_protocol") is True
     }
-    assert protocol == {"bollinger_trend", "shock_breakout", "adx_ema_bare"}
+    # The RD-003 documentary additions remain excluded. The lane's
+    # executable set has since grown by deliberate, separately-tasked
+    # admissions only: TASK-STR-FWD-018's wave-1 bracket variants
+    # (the eight bracket keys below), TASK-STR-FWD-021's 21 RD-014
+    # overlay entries (execution_mode "overlay", executed by the
+    # daemon's overlay manager — see
+    # test_fwd021_overlay_service.py), TASK-STR-FWD-022's
+    # wf_select_tsmom procedure entrant (execution_mode
+    # "wf_select" — see test_fwd022_wf_select_service.py) and
+    # TASK-STR-FWD-030's three ensemble-book gap modules
+    # (tsmom2_dual_crypto_1d, shock_breakout_1wk, zscore_reversion —
+    # see tests/test_fwd030_ensemble_context_passing.py).
+    overlay = {
+        key
+        for key, entry in cs.PRODUCTION_STRATEGY_REGISTRY.items()
+        if entry.get("execution_mode") == "overlay"
+    }
+    assert len(overlay) == 21
+    assert protocol == {
+        "bollinger_trend",
+        "shock_breakout",
+        "adx_ema_bare",
+        # TASK-STR-FWD-018 wave 1 (bollinger variants):
+        "bollinger_trend_4h",
+        "bollinger_trend_p20",
+        # TASK-STR-FWD-018 wave 1 (shock variant):
+        "shock_breakout_k15",
+        # TASK-STR-FWD-018 wave 1 (ichimoku variants):
+        "ichimoku_trend_1d",
+        "ichimoku_trend_raw",
+        # TASK-STR-FWD-022 (wf-select entrant):
+        "wf_select_tsmom",
+        # TASK-STR-FWD-019 Wave-2 (PR #981): vol_regime_trend family:
+        "vol_regime_trend",
+        "vol_regime_trend_don20_gate_lo",
+        "vol_regime_trend_ema12_48_gate_lo",
+        "vol_adaptive_trend",
+        "vol_adaptive_trend_ema20_50_nogate",
+        "vol_adaptive_trend_ema20_50_nogate_4h",
+        "vol_adaptive_trend_ema12_26_nogate_4h",
+        "vol_adaptive_trend_ema20_50_gate_4h",
+        "keltner_breakout",
+        "keltner_breakout_ema50_m2",
+        "keltner_breakout_ema20_m15",
+        "keltner_breakout_ema20_m2_4h",
+        "keltner_breakout_ema20_m15_4h",
+        "keltner_breakout_forex",
+        # TASK-STR-FWD-019 Wave-2 (PR #985): bb_reversion + factory winners + fx28:
+        "factory_winner_4",
+        "factory_winner_3",
+        "bb_reversion",
+        "bollinger_trend_p20_fx28",
+        # TASK-STR-FWD-019 Wave-2 (PR #987): donchian/turtle family:
+        "donchian_turtle",
+        "donchian_turtle_n20_trail",
+        "donchian_turtle_n20_b26",
+        "donchian_turtle_n55_trail",
+        "donchian_turtle_n55_trail_4h",
+        "donchian_turtle_n20_trail_4h",
+        "donchian_turtle_n20_b24",
+        "donchian_turtle_n20_b26_4h",
+        "donchian_turtle_n55_b24",
+        "turtle2",
+        "turtle2_n20_trail_filt",
+        "turtle2_n55_trail_filt_4h",
+        "turtle2_n20_trail_filt_4h",
+        # TASK-STR-FWD-019 Wave-2 (PR #988):
+        "rsi_momentum",
+        "rsi_momentum_rsi7_60_40",
+        "rsi_momentum_forex",
+        # TASK-STR-FWD-019 Wave-2 (PR #989): RD-001 choppiness + volatility breakout:
+        "volatility_breakout",
+        "choppiness_breakout",
+        "psar_trend_af001_max010",
+        "psar_trend_af002_max020",
+        "tsmom2_dual_crypto",
+        "ts_momentum",
+        "ts_momentum_roc42",
+        "ts_momentum_roc168",
+        "ts_momentum_roc42_4h",
+        "ts_momentum_roc168_rd001",
+        "ha_trend",
+        "ha_trend_two_candle_4h",
+        "ha_trend_one_candle",
+        "ha_trend_one_candle_4h",
+        # TASK-STR-FWD-019 Wave-2 (PR #994):
+        "stoch_reversion",
+        "stoch_reversion_k14_filt",
+        "stoch_reversion_crypto",
+        "bar_patterns",
+        "bar_patterns_inside_bar_4h",
+        "macd_trend",
+        # TASK-STR-FWD-019 Wave-2 (PR #999):
+        "vol_compression",
+        "vol_compression_squeeze_raw",
+        # TASK-STR-FWD-019 Wave-2 (PR #1001):
+        "volume_breakout",
+        # TASK-STR-FWD-019 Wave-2 (PR #1002):
+        "mtf_confluence",
+        "mtf_confluence_1d",
+        # TASK-STR-FWD-019 Wave-2 gap-fill (crew G): the two ts_momentum
+        # FOREX cells join the executable protocol set.
+        "ts_momentum_roc72_fx28",
+        "ts_momentum_roc24_fx12",
+        # TASK-STR-EXP-002: the 8 ensemble books are forward-protocol
+        # entries too (registered but inert until their member modules
+        # merge — see each entry's "execution" stamp).
+        "ensemble_book_3905",
+        "ensemble_book_3906",
+        "ensemble_book_3927",
+        "ensemble_book_3928",
+        "ensemble_book_3929",
+        "ensemble_book_3933",
+        "ensemble_book_3978",
+        "ensemble_book_3900",
+        # TASK-STR-EXP-001 slice 2: the decl_0044 book (loop trial 4023).
+        "ensemble_book_4023",
+        "supertrend_bare",
+        # TASK-STR-FWD-024 (panel cross-sectional streams,
+        # execution_mode "panel_xs"):
+        "xs_momentum",
+        "xs_lowvol",
+        # TASK-STR-FWD-030 (ensemble-book gap modules — the DUAL 1d,
+        # SHW 1wk and ZSC members of book 3978):
+        "tsmom2_dual_crypto_1d",
+        "shock_breakout_1wk",
+        "zscore_reversion",
+    } | overlay
+
+
+def test_non_tradable_lane_registrations_are_nulled_not_counted():
+    """Null-out follow-up (2026-11-16): the FORWARD_TEST registry's
+    non-tradable registrations must be visibly nulled on the record
+    itself — no runtime prior, no runtime edge, runtime_priors_nulled
+    stamped True — so no consumer counting registry records can
+    mistake them for live lane entrants. Executable entrants (the
+    original 3 bracket modules, TASK-STR-FWD-018's 5 wave-1 bracket
+    variants and, since TASK-STR-FWD-021, the 21 overlay entries,
+    plus the 8 TASK-STR-EXP-002 ensemble books, registered but inert
+    until their member modules merge)
+    keep their judged priors for the daemon's
+    expectancy gate and are stamped False."""
+    import config_strategy as cs
+
+    non_tradable = {
+        "tsmom2_dual",
+        "vol_regime_switch_a",
+        "vol_regime_switch_b",
+        "trend_pullback_ema100",
+        "trend_pullback_ema200",
+    }
+    forward_test = {
+        key
+        for key, entry in cs.PRODUCTION_STRATEGY_REGISTRY.items()
+        if entry.get("status") == "FORWARD_TEST"
+    }
+    overlay = {
+        key
+        for key, entry in cs.PRODUCTION_STRATEGY_REGISTRY.items()
+        if entry.get("execution_mode") == "overlay"
+    }
+    assert forward_test == non_tradable | {
+        "bollinger_trend",
+        "shock_breakout",
+        "adx_ema_bare",
+        # TASK-STR-FWD-018 wave 1 (bollinger variants):
+        "bollinger_trend_4h",
+        "bollinger_trend_p20",
+        # TASK-STR-FWD-018 wave 1 (shock variant):
+        "shock_breakout_k15",
+        # TASK-STR-FWD-018 wave 1 (ichimoku variants):
+        "ichimoku_trend_1d",
+        "ichimoku_trend_raw",
+        "wf_select_tsmom",
+        # TASK-STR-FWD-019 Wave-2 (PR #981): vol_regime_trend family:
+        "vol_regime_trend",
+        "vol_regime_trend_don20_gate_lo",
+        "vol_regime_trend_ema12_48_gate_lo",
+        # TASK-STR-FWD-019 Wave-2 crew A: vol_adaptive_trend cells.
+        "vol_adaptive_trend",
+        "vol_adaptive_trend_ema20_50_nogate",
+        "vol_adaptive_trend_ema20_50_nogate_4h",
+        "vol_adaptive_trend_ema12_26_nogate_4h",
+        "vol_adaptive_trend_ema20_50_gate_4h",
+        "keltner_breakout",
+        "keltner_breakout_ema50_m2",
+        "keltner_breakout_ema20_m15",
+        "keltner_breakout_ema20_m2_4h",
+        "keltner_breakout_ema20_m15_4h",
+        "keltner_breakout_forex",
+        # TASK-STR-FWD-019 Wave-2 (PR #985): bb_reversion + factory winners + fx28:
+        "factory_winner_4",
+        "factory_winner_3",
+        "bb_reversion",
+        "bollinger_trend_p20_fx28",
+        # TASK-STR-FWD-019 Wave-2 (PR #987): donchian/turtle family:
+        "donchian_turtle",
+        "donchian_turtle_n20_trail",
+        "donchian_turtle_n20_b26",
+        "donchian_turtle_n55_trail",
+        "donchian_turtle_n55_trail_4h",
+        "donchian_turtle_n20_trail_4h",
+        "donchian_turtle_n20_b24",
+        "donchian_turtle_n20_b26_4h",
+        "donchian_turtle_n55_b24",
+        "turtle2",
+        "turtle2_n20_trail_filt",
+        "turtle2_n55_trail_filt_4h",
+        "turtle2_n20_trail_filt_4h",
+        # TASK-STR-FWD-019 Wave-2 (PR #988):
+        "rsi_momentum",
+        "rsi_momentum_rsi7_60_40",
+        "rsi_momentum_forex",
+        # TASK-STR-FWD-019 Wave-2 (PR #989): RD-001 choppiness + volatility breakout:
+        "volatility_breakout",
+        "choppiness_breakout",
+        "psar_trend_af001_max010",
+        "psar_trend_af002_max020",
+        # TASK-STR-FWD-019 Wave-2 crew A: ts_momentum/tsmom2 cells.
+        "ts_momentum",
+        "ts_momentum_roc42",
+        "ts_momentum_roc168",
+        "ts_momentum_roc42_4h",
+        "ts_momentum_roc168_rd001",
+        "tsmom2_dual_crypto",
+        "ha_trend",
+        "ha_trend_two_candle_4h",
+        "ha_trend_one_candle",
+        "ha_trend_one_candle_4h",
+        # TASK-STR-FWD-019 Wave-2 (PR #994):
+        "stoch_reversion",
+        "stoch_reversion_k14_filt",
+        "stoch_reversion_crypto",
+        "bar_patterns",
+        "bar_patterns_inside_bar_4h",
+        # TASK-STR-FWD-019 Wave-2 crew A: macd_trend cell.
+        "macd_trend",
+        # TASK-STR-FWD-019 Wave-2 (PR #999):
+        "vol_compression",
+        "vol_compression_squeeze_raw",
+        # TASK-STR-FWD-019 Wave-2 (PR #1001):
+        "volume_breakout",
+        # TASK-STR-FWD-019 Wave-2 (PR #1002):
+        "mtf_confluence",
+        "mtf_confluence_1d",
+        # TASK-STR-FWD-019 Wave-2 gap-fill (crew G): the two ts_momentum
+        # FOREX cells join the FORWARD_TEST registry population.
+        "ts_momentum_roc72_fx28",
+        "ts_momentum_roc24_fx12",
+        # TASK-STR-EXP-002: the 8 ensemble books join the FORWARD_TEST set.
+        "ensemble_book_3905",
+        "ensemble_book_3906",
+        "ensemble_book_3927",
+        "ensemble_book_3928",
+        "ensemble_book_3929",
+        "ensemble_book_3933",
+        "ensemble_book_3978",
+        "ensemble_book_3900",
+        # TASK-STR-EXP-001 slice 2: the decl_0044 book (loop trial 4023).
+        "ensemble_book_4023",
+        "supertrend_bare",
+        # TASK-STR-FWD-024 (panel cross-sectional streams,
+        # execution_mode "panel_xs"):
+        "xs_momentum",
+        "xs_lowvol",
+        # TASK-STR-FWD-030 (ensemble-book gap modules — the DUAL 1d,
+        # SHW 1wk and ZSC members of book 3978):
+        "tsmom2_dual_crypto_1d",
+        "shock_breakout_1wk",
+        "zscore_reversion",
+    } | overlay
+    for key in non_tradable:
+        entry = cs.PRODUCTION_STRATEGY_REGISTRY[key]
+        assert entry["forward_protocol"] is False, key
+        assert entry["lane_assets"] == [], key
+        assert entry["oos_win_rate_prior"] is None, key
+        assert entry["expected_net_edge_bps"] is None, key
+        assert entry["runtime_priors_nulled"] is True, key
+    for key in (
+        "bollinger_trend",
+        "shock_breakout",
+        "adx_ema_bare",
+        "bollinger_trend_4h",
+        "bollinger_trend_p20",
+        "shock_breakout_k15",
+        "ichimoku_trend_1d",
+        "ichimoku_trend_raw",
+        "wf_select_tsmom",
+        "vol_regime_trend",
+        "vol_regime_trend_don20_gate_lo",
+        "vol_regime_trend_ema12_48_gate_lo",
+        "vol_adaptive_trend",
+        "vol_adaptive_trend_ema20_50_nogate",
+        "vol_adaptive_trend_ema20_50_nogate_4h",
+        "vol_adaptive_trend_ema12_26_nogate_4h",
+        "vol_adaptive_trend_ema20_50_gate_4h",
+        "keltner_breakout",
+        "keltner_breakout_ema50_m2",
+        "keltner_breakout_ema20_m15",
+        "keltner_breakout_ema20_m2_4h",
+        "keltner_breakout_ema20_m15_4h",
+        "keltner_breakout_forex",
+        "factory_winner_4",
+        "factory_winner_3",
+        "bb_reversion",
+        "bollinger_trend_p20_fx28",
+        "donchian_turtle",
+        "donchian_turtle_n20_trail",
+        "donchian_turtle_n20_b26",
+        "donchian_turtle_n55_trail",
+        "donchian_turtle_n55_trail_4h",
+        "donchian_turtle_n20_trail_4h",
+        "donchian_turtle_n20_b24",
+        "donchian_turtle_n20_b26_4h",
+        "donchian_turtle_n55_b24",
+        "turtle2",
+        "turtle2_n20_trail_filt",
+        "turtle2_n55_trail_filt_4h",
+        "turtle2_n20_trail_filt_4h",
+        "rsi_momentum",
+        "rsi_momentum_rsi7_60_40",
+        "rsi_momentum_forex",
+        "volatility_breakout",
+        "choppiness_breakout",
+        "psar_trend_af001_max010",
+        "psar_trend_af002_max020",
+        "tsmom2_dual_crypto",
+        "ts_momentum",
+        "ts_momentum_roc42",
+        "ts_momentum_roc168",
+        "ts_momentum_roc42_4h",
+        "ts_momentum_roc168_rd001",
+        "ha_trend",
+        "ha_trend_two_candle_4h",
+        "ha_trend_one_candle",
+        "ha_trend_one_candle_4h",
+        "stoch_reversion",
+        "stoch_reversion_k14_filt",
+        "stoch_reversion_crypto",
+        "bar_patterns",
+        "bar_patterns_inside_bar_4h",
+        "macd_trend",
+        "vol_compression",
+        "vol_compression_squeeze_raw",
+        "volume_breakout",
+        "mtf_confluence",
+        "mtf_confluence_1d",
+        "ts_momentum_roc72_fx28",
+        "ts_momentum_roc24_fx12",
+        "ensemble_book_3905",
+        "ensemble_book_3906",
+        "ensemble_book_3927",
+        "ensemble_book_3928",
+        "ensemble_book_3929",
+        "ensemble_book_3933",
+        "ensemble_book_3978",
+        "ensemble_book_3900",
+        "ensemble_book_4023",
+        "supertrend_bare",
+        "xs_momentum",
+        "xs_lowvol",
+        # TASK-STR-FWD-030: shock_breakout_1wk carries a published
+        # pooled OOS win rate (0.4679). The other two gap modules
+        # (tsmom2_dual_crypto_1d, zscore_reversion) are lane-executable
+        # without one — no win rate was published for those cells, none
+        # is recorded — so they are NOT in this list; their edges are
+        # pinned in tests/test_fwd030_ensemble_context_passing.py.
+        "shock_breakout_1wk",
+    ):
+        entry = cs.PRODUCTION_STRATEGY_REGISTRY[key]
+        assert entry["runtime_priors_nulled"] is False, key
+        assert entry["oos_win_rate_prior"] is not None, key
+        assert entry["expected_net_edge_bps"] is not None, key
+    # TASK-STR-FWD-021: the 21 overlay entries are lane-executable
+    # (forward_protocol True, lane_assets non-empty), so they too keep
+    # their judged priors and are stamped False.
+    for key in overlay:
+        entry = cs.PRODUCTION_STRATEGY_REGISTRY[key]
+        assert entry["forward_protocol"] is True, key
+        assert entry["lane_assets"], key
+        assert entry["runtime_priors_nulled"] is False, key
+        assert entry["oos_win_rate_prior"] is not None, key
+        assert entry["expected_net_edge_bps"] is not None, key
 
 
 def test_tsmom2_cost_fragile_recorded():

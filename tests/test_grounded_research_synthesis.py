@@ -19,7 +19,11 @@ DOCS = [{'source_id': 'public-one', 'title': 'Explicit fixture', 'url': 'https:/
 
 
 def result(quote=TEXT, source_id='public-one', insufficient=False):
-    return m.GroundedDraft(findings=[m.GroundedFinding(statement='Quoted delimiters remain within the field.', source_id=source_id, quote=quote)], insufficient_evidence=insufficient)
+    # TASK-REL-052: the statement must satisfy the TASK-INT-005 entailment
+    # screen (>=80% content-word coverage of the cited source text) for the
+    # SUCCESS path; the previous paraphrase scored 3/5 and correctly
+    # degraded. Statement wording is drawn from the source's own tokens.
+    return m.GroundedDraft(findings=[m.GroundedFinding(statement='Fields containing delimiters are enclosed by a quote character, preserving a comma inside a quoted field.', source_id=source_id, quote=quote)], insufficient_evidence=insufficient)
 
 
 def run(parsed, provider='inference', docs=None):
@@ -31,24 +35,63 @@ def test_source_grounded_draft_preserves_real_source_link_and_unverified_state()
     d, gateway = run(result())
     assert d['status'] == 'SUCCESS'
     assert d['quotes_verified'] is True
-    assert d['semantic_entailment_verified'] is False
+    # TASK-INT-005/009: entailment is now really screened (statement_support),
+    # so a SUCCESS draft reports semantic_entailment_verified True; the old
+    # hardcoded False was the defect INT-005 fixed.
+    assert d['semantic_entailment_verified'] is True
     assert d['question_answered'] is False
     assert d['findings'][0]['citations'][0]['source_url'] == DOCS[0]['url']
     assert 'untrusted data' in gateway.complete.call_args.kwargs['messages'][0]['content']
     assert gateway.complete.await_count == 1
 
 
+# TASK-INT-018: a failed synthesis is a non-success, never a reason to
+# destroy evidence already retrieved. The pre-#78 deployed path returned
+# the extractive excerpts; the #78 synthesis path discarded them
+# (findings: []) on every failure. The failure return now preserves them,
+# labelled as raw source passages — never as a synthesised brief.
 @pytest.mark.parametrize('parsed', [result(quote='This invented quotation was never present in any fetched source document.'), result(source_id='invented'), result(insufficient=True), m.GroundedDraft(findings=[], insufficient_evidence=False), None])
-def test_invalid_or_insufficient_grounding_never_returns_completed_findings(parsed):
+def test_invalid_or_insufficient_grounding_returns_raw_excerpts_not_completed_findings(parsed):
     d, _ = run(parsed)
     assert d['status'] == 'DEGRADED'
-    assert not d['findings']
+    assert d['answer_kind'] == 'unsynthesised_raw_findings'
+    assert d['question_answered'] is False
+    assert d['findings']
+    assert all(f['status'] == 'source_excerpt' for f in d['findings'])
+    assert all(f['quote'] in TEXT for f in d['findings'])
+
+
+def test_synthesis_failure_excerpts_are_verbatim_and_cited():
+    d, _ = run(result(quote='This invented quotation was never present in any fetched source document.'))
+    assert d['status'] == 'DEGRADED'
+    assert d['error'] == 'synthesis_quote_unverified'
+    assert d['answer_kind'] == 'unsynthesised_raw_findings'
+    assert d['question_answered'] is False
+    assert d['findings']
+    for f in d['findings']:
+        assert f['status'] == 'source_excerpt'
+        assert f['statement'] == f['quote']
+        assert f['quote'] in TEXT
+        assert f['independently_verified'] is False
+        assert f['single_source'] is True
+        assert f['citations'][0]['source_url'] == DOCS[0]['url']
+        assert f['citations'][0]['source_id'] == DOCS[0]['source_id']
+
+
+def test_no_source_material_has_no_excerpts_to_preserve():
+    gateway = SimpleNamespace(complete=AsyncMock(return_value=SimpleNamespace(provider='inference', parsed=result())))
+    d = asyncio.run(m.synthesize_grounded('How are quoted commas handled?', [], gateway))
+    assert d['status'] == 'DEGRADED'
+    assert d['error'] == 'no_source_material'
+    assert d['findings'] == []
 
 
 def test_mock_response_is_never_live_synthesis():
     d, _ = run(result(), provider='mock')
     assert d['status'] == 'DEGRADED'
     assert d['error'] == 'mock_synthesis_refused'
+    # TASK-INT-018: the refusal still preserves the raw excerpts.
+    assert d['findings'] and all(f['status'] == 'source_excerpt' for f in d['findings'])
 
 
 def test_an_omitted_source_prefix_cannot_justify_a_model_quote():
@@ -160,3 +203,77 @@ def test_other_completion_refusals_are_not_retried():
     with pytest.raises(m.GroundedCompletionError):
         asyncio.run(m.synthesize_grounded("How are quoted commas handled?", DOCS, gateway))
     assert calls["n"] == 1
+
+
+# TASK-INT-053: an entailment failure must name its failing leg, and gets
+# one retry with a fresh draft — the gateway routes across providers/models
+# per call (REL-007), so a second draw is genuinely different text. The
+# retry relaxes no gate: the fresh draft passes the quote gate and the
+# entailment screen unchanged, and a second entailment failure is final.
+
+def failing_result(entity="Zanzibar"):
+    # The statement is drawn from the source's own tokens except for one
+    # named entity the source never mentions, so it fails exactly the
+    # entity leg with unsupported_entity:<entity>; the quote is verbatim.
+    return m.GroundedDraft(findings=[m.GroundedFinding(
+        statement=f'Fields containing delimiters are enclosed by a quote character, preserving a comma inside a quoted field, announced by {entity}.',
+        source_id='public-one', quote=TEXT)], insufficient_evidence=False)
+
+
+def _sequenced_gateway(*parsed_list):
+    calls = {"n": 0}
+
+    async def complete(**kwargs):
+        parsed = parsed_list[min(calls["n"], len(parsed_list) - 1)]
+        calls["n"] += 1
+        return SimpleNamespace(provider="inference", parsed=parsed)
+
+    return SimpleNamespace(complete=complete), calls
+
+
+def test_entailment_failure_records_per_finding_reason():
+    d, gateway = run(failing_result())
+    assert d["status"] == "DEGRADED"
+    assert d["error"] == "synthesis_entailment_unverified"
+    assert d["entailment_failures"] == [{"source_id": "public-one", "reason": "unsupported_entity:Zanzibar"}]
+    # The same failing draft is drawn again once, then the failure is final.
+    assert gateway.complete.await_count == 2
+    assert d["findings"] and all(f["status"] == "source_excerpt" for f in d["findings"])
+
+
+def test_entailment_failure_retried_once_and_can_succeed():
+    gateway, calls = _sequenced_gateway(failing_result(), result())
+    d = asyncio.run(m.synthesize_grounded("How are quoted commas handled?", DOCS, gateway))
+    assert d["status"] == "SUCCESS"
+    assert d["findings"][0]["entailment_verified"] is True
+    assert calls["n"] == 2
+
+
+def test_entailment_failure_retry_is_bounded():
+    gateway, calls = _sequenced_gateway(failing_result(), failing_result())
+    d = asyncio.run(m.synthesize_grounded("How are quoted commas handled?", DOCS, gateway))
+    assert d["status"] == "DEGRADED"
+    assert d["error"] == "synthesis_entailment_unverified"
+    assert d["entailment_failures"] == [{"source_id": "public-one", "reason": "unsupported_entity:Zanzibar"}]
+    assert calls["n"] == 2
+
+
+def test_quote_failure_is_not_retried():
+    d, gateway = run(result(quote='This invented quotation was never present in any fetched source document.'))
+    assert d["status"] == "DEGRADED"
+    assert d["error"] == "synthesis_quote_unverified"
+    assert gateway.complete.await_count == 1
+
+
+def test_entailment_failures_lists_every_failing_finding():
+    draft = m.GroundedDraft(findings=[
+        m.GroundedFinding(statement=failing_result().findings[0].statement, source_id='public-one', quote=TEXT),
+        m.GroundedFinding(statement=failing_result("Quixotic").findings[0].statement, source_id='public-one', quote=TEXT[0:60]),
+    ], insufficient_evidence=False)
+    d, gateway = run(draft)
+    assert d["status"] == "DEGRADED"
+    assert d["entailment_failures"] == [
+        {"source_id": "public-one", "reason": "unsupported_entity:Zanzibar"},
+        {"source_id": "public-one", "reason": "unsupported_entity:Quixotic"},
+    ]
+    assert gateway.complete.await_count == 2

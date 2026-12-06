@@ -24,6 +24,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from app.execution.filesystem import guarded_write
+
 
 @dataclass
 class TestRun:
@@ -354,10 +356,29 @@ class GitSelfRepairProposer:
                 ),
             )
 
-        Path(target).write_text(
-            current.replace(candidate.original_snippet, candidate.replacement_snippet, 1),
-            encoding="utf-8",
-        )
+        # Apply the candidate through the REL-028 write boundary
+        # (TASK-P20-12, slice 4): a patch that would leave the file
+        # unparseable, unconditionally raising at import, or faking a
+        # module in sys.modules is refused instead of tested into a
+        # proposal. Non-Python targets pass through guarded_write
+        # unchanged. A refusal is a failed outcome, not an exception:
+        # the branch is cleaned up and no proposal is emitted.
+        try:
+            guarded_write(
+                target,
+                current.replace(candidate.original_snippet, candidate.replacement_snippet, 1),
+            )
+        except ValueError as exc:
+            await self._cleanup(repo, base_commit, branch, original_ref)
+            return ProposalOutcome(
+                fixed=False,
+                before=before,
+                after=None,
+                branch=branch,
+                base_commit=base_commit,
+                candidate=candidate,
+                reason=f"Guard refused the patched file: {exc}",
+            )
         # Purge the module's cached bytecode before running the test.
         #
         # Python validates a .pyc on (source mtime, source size). A repair that

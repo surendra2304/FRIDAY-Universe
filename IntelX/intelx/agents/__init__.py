@@ -13,6 +13,12 @@ from intelx.agents.critic import (
     CritiqueReport,
     OverconfidentClaim,
 )
+from intelx.agents.deep_research_loop import (
+    DeepResearchResult,
+    GradedSource,
+    IterativeDeepResearcher,
+    LoopRound,
+)
 from intelx.agents.extractor import (
     ExtractedClaim,
     ExtractedEntity,
@@ -27,6 +33,11 @@ from intelx.agents.planner import (
     Plan,
     PlannerAgent,
     SourceStrategy,
+)
+from intelx.agents.research_engines import (
+    MultiEngineResult,
+    MultiEngineSearch,
+    build_default_search,
 )
 from intelx.agents.retriever import (
     FetchFailure,
@@ -77,6 +88,13 @@ __all__ = [
     "CriticAgent",
     "CritiqueReport",
     "OverconfidentClaim",
+    "IterativeDeepResearcher",
+    "DeepResearchResult",
+    "GradedSource",
+    "LoopRound",
+    "MultiEngineSearch",
+    "MultiEngineResult",
+    "build_default_search",
     "SynthesizerAgent",
     "SynthesisResult",
     "SynthesizedFinding",

@@ -1,6 +1,6 @@
 # FRIDAY Universe — Master Plan (v3)
 
-Owner: Surendra Varma Jalli. This revision: 2026-11-14, Muse (lead coordinator), under the owner's direction of 2026-11-14 to revise the plan completely after the merge-all batch. v2 (2026-11-10, ZAI, decision D-022) and v1 are preserved in git history. The dated work chronicle that v2 accumulated at the end of this file (TASK-WF-004 → TASK-WF-014 entries) has been moved verbatim to docs/collaboration/ACTIVITY_LOG.md, where execution history belongs (§2: status does not live here).
+Owner: Surendra. This revision: 2026-11-14, Muse (lead coordinator), under the owner's direction of 2026-11-14 to revise the plan completely after the merge-all batch. v2 (2026-11-10, ZAI, decision D-022) and v1 are preserved in git history. The dated work chronicle that v2 accumulated at the end of this file (TASK-WF-004 → TASK-WF-014 entries) has been moved verbatim to docs/collaboration/ACTIVITY_LOG.md, where execution history belongs (§2: status does not live here).
 
 ## 1. North Star — what success means
 
@@ -18,7 +18,7 @@ This plan is value-ordered: every milestone ends with something Surendra can per
   - A box is never ticked because code was written.
 - Who works on what: the claim protocol lives in docs/collaboration/ (TEAM_ROSTER.yaml, WORK_BOARD.yaml, FILE_OWNERSHIP.yaml, ACTIVITY_LOG.md, DECISIONS.md) with visible claims/releases/handoffs on GitHub issue #35. TASK-COLLAB-001 (the collaboration centre itself) is MERGED and maintained there.
 - The work board mirrors this plan; it never silently rewrites acceptance criteria.
-- Coordination (owner decision, 2026-11-14): the owner appointed Muse lead coordinator of the team — owning the merge queue, the verification standard, and the integrity of this plan. Collaborators keep equal engineering standing: work is still claimed on the board, built on isolated branches, and independently reviewed, and reviewed work is never silently overridden. The owner retains final approval for architectural direction, merges, deploys, production restarts and live trading. (This supersedes v2's "no AI is the permanent leader" line; the owner's approval role is unchanged.)
+- Coordination (owner decision, 2026-11-14): the owner appointed Muse lead coordinator of the team — owning the merge queue, the verification standard, and the integrity of this plan. Collaborators keep equal engineering standing: work is still claimed on the board, built on isolated branches, and independently reviewed, and reviewed work is never silently overridden. Merges are flat (Surendra's order, 2026-11-22): every worker merges PEER PRs after a full-diff review and fully green CI, never its own PR; Muse audits every merge and merges coordinator board PRs. The owner retains final approval for architectural direction, deploys, production restarts and live trading. (This supersedes v2's "no AI is the permanent leader" line; the owner's approval role is unchanged.)
 - Before any task: read docs/handoff.md and docs/ARCHITECTURE_AS_BUILT.md, then refresh GitHub state — a prior snapshot is not current truth.
 - Status does NOT live here. This file holds the what/why/order and acceptance criteria; current status and evidence live in WORK_BOARD.yaml and handoff.md. (v1 collapsed under status essays written into the plan — do not repeat that. v2 repeated it anyway: its dated chronicle is removed by this revision.)
 - **Re-verification rule (new in v3):** any VERIFIED or DONE claim older than 7 days must be re-probed before it is relied on. A tick records the day it was earned, not a permanent state. This revision exists because v2's 2026-11-10 snapshot silently aged while its checkboxes stayed ticked — §4 below re-states every milestone item under this rule.
@@ -33,7 +33,7 @@ Probed 2026-11-14 07:06–07:07 UTC (two concordant probe sets, ~30 s apart; sec
 | …but health is liveness only | Every agent's `/health` self-reports `evidence_class: process_liveness`. A 200 proves the process answers, not that the agent can do its job — see the Stratex row |
 | FRIDAY chat completes a real request end-to-end | POST `/friday/api/chat` (07:07:24Z) → HTTP 200 in 3.10 s; deterministic fleet-status fast path (`fast_path=true`, `probe_success=true`, `task_state=COMPLETED`) replied "9/9 specialist agents up" and scoped itself honestly ("peer endpoint reachability, not task-level verification"). This fast path returns no `routed_capability` field; a full LLM-routed task was not probed in this snapshot |
 | Stratex engine is OFFLINE | `/stratex/health`: `engine: "offline"`, `engine_healthy: false`, `STALE_STRATEGY_EVALUATION: last evaluation 1039907s ago` (≈12.0 days), `daemon_balance: null`, `open_positions: null` → TASK-REL-003 |
-| Forge still has no task-execute endpoint | Code check on main 573da9c: no `/v1/task/execute` route exists in Forge (Sentinel has one, `Sentinel/sentinel/apps/api/main.py`). Backlog TASK-API-001 remains open |
+| Forge still has no task-execute endpoint | SUPERSEDED — the route shipped 2026-11-22 in `b8dc480d` (TASK-FRG-002) and was proven live 2026-12-02 by TASK-P22-180 (POST `/v1/task/execute` → 200 SUCCESS, engine ONLINE, on S1 Forge :8006). The 2026-11-14 code check on main `573da9c` predates the commit. Backlog TASK-API-001 is now live-proven; the record below is updated. |
 | Repository: zero open PRs, batch fully merged | Bridge PR list, 2026-11-14: **0 open PRs**. The owner's merge-all batch merged 16 PRs, including the rebased replacements (#92/#93/#96/#97) and dependabot numpy 1.26→2.2.6 (PR #51, merged last). Main = 573da9c |
 | The batch is deployed, not just merged | Fleet CD run 43569163501 on 573da9c: **success** (2026-11-14T07:02:09Z). Secret Scanning and Monorepo CI runs on the same SHA also succeeded |
 | CI is red on main: voice-regressions job failing | FRIDAY Universe CI/CD run 43569163089 on 573da9c: **failure**; the failing component is the `voice-regressions` job (`.github/workflows/friday-universe-ci.yml` — ruff on voice surfaces + pytest over 14 named voice/LiveKit/Gemini/CLI test files), first seen failing on push 37db125. Known issue, root cause not yet established → TASK-REL-002 |
@@ -112,12 +112,34 @@ Rules:
 - Any change that raises FRIDAY's resident memory must name what it displaces; FRIDAY has no headroom.
 - Capacity work (e.g. §9's Redis/Qdrant question) is decided against this table, not against assumed hardware.
 
+Adopted 2026-11-17 (decision D-029, `docs/collaboration/DECISIONS.md`; evidence: the 2026-11-17 S1 load diagnosis; operational restatement in `docs/collaboration/LOCAL_FIRST_PIPELINE.md`):
+
+> **Production hosts are for production only.** S1 and S2 run the live fleet on ~956 MB VMs that deliver roughly one effective core (hypervisor steal plus swap page-in consume the rest; measured 2026-11-17). No non-production execution runs on either host. Prohibited on S1/S2:
+>
+> - test suites (pytest or any other) — including a suite spawned from inside a production service's own process tree or cgroup;
+> - code-generation batteries, benchmarks, and load tests;
+> - experiment workers and harnesses, including throwaway workers under `/tmp`;
+> - backtests, research runs, and data staging;
+> - interactive shells that compile, build, or run project code.
+>
+> All of the above run in the local sandbox / local staging fleet (TASK-REL-046) or in CI. Bridge `run_shell` on a production host is reserved for: (a) live-only read-only probes — health, journal, process, and venue state that exists only on the host; (b) deploys and deploy verification through Fleet CD; (c) production operations that can only execute on the host (service control, config and credential-file maintenance, on-host data repair).
+>
+> **Exceptions — production probes that must run on-host** (these measure something that exists only there; they are operations, not test execution):
+>
+> - health/liveness probes and journal reads (read-only, seconds-long);
+> - venue/account checks executed through a production daemon's own environment and credentials (e.g. Stratex broker position/balance reconciliation) — via the daemon's own surfaces or a minimal read-only check using its env, never a test harness;
+> - the deploy-time gates that are part of Fleet CD itself (health gate, Memora migration and memory-path smoke);
+> - the fleet's own scheduled production jobs (fleet backup, forward scorecard, metrics sync, the OCI capacity allocator) — production services, not auxiliary work;
+> - emergency diagnosis of a live incident: read-only first, time-boxed, stopped when the incident closes.
+>
+> If a task appears to need on-host execution and fits no exception, it goes to the coordinator, who either finds the local route or records a one-off exception in `docs/collaboration/ACTIVITY_LOG.md` **before** it runs.
+
 ## 6. Standing backlog (valid tasks; not milestone-blocking)
 
 | Task | One line |
 |---|---|
 | TASK-CI-003 | `run_workspace_test` has no pytest in the Server 2 venv |
-| TASK-API-001 | `/v1/task/execute` on Forge (Sentinel merged in PR #29; Forge route still absent — code-checked 2026-11-14, §3) |
+| TASK-API-001 | `/v1/task/execute` on Forge — SHIPPED 2026-11-22 (`b8dc480d`, TASK-FRG-002) and LIVE-PROVEN 2026-12-02 by TASK-P22-180 (200 SUCCESS, engine ONLINE on S1 Forge :8006). The 2026-11-14 "still absent" check is superseded. |
 | TASK-API-003 | Authentication matrix test: each agent accepts only its configured keys |
 | TASK-INF-LLM-001 | Inference provider key-pool audit (names and counts only) |
 | TASK-INF-LLM-002 | Provider failover drill under simulated outage |

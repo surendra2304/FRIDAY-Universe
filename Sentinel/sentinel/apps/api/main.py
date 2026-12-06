@@ -5,7 +5,6 @@ import hmac
 import html
 import json
 import os
-import signal
 import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager, suppress
@@ -53,6 +52,10 @@ from sentinel.apps.api.src.sentinel_api.security_incident_timeline import router
 from sentinel.apps.api.middleware import APIKeyAuthMiddleware, RequestCapacityMiddleware
 from sentinel.audit.audit_logger import AuditLogger
 from sentinel.config.settings import EnvironmentType, get_settings
+from sentinel.config.telegram_self_check import (
+    check_telegram_channel,
+    verify_telegram_channel_at_startup,
+)
 from sentinel.config.validator import enforce_startup_configuration
 from sentinel.core.auth.capabilities import CapabilityError, CapabilityIssuer
 from sentinel.core.events.bus import event_bus
@@ -90,6 +93,13 @@ from sentinel.core.security.crypto_gatekeeper import (
 )
 from sentinel.gatekeeper.approval_dispatcher import approval_dispatcher
 from sentinel.modules.operations.alerting import alert_engine as operations_alert_engine
+from sentinel.modules.operations.deploy_watchdog import (
+    DEFAULT_CHECKOUT_PATH,
+    DEFAULT_REPO_URL,
+    configure_deploy_watchdog,
+    deploy_watchdog,
+    run_deploy_watchdog,
+)
 from sentinel.modules.operations.dispatch import operations_dispatcher
 from sentinel.modules.operations.scheduler import assessment_scheduler
 from sentinel.integrations.friday.models import (
@@ -139,6 +149,16 @@ async def lifespan(app: FastAPI):
     # Startup: zero-trust configuration validation
     enforce_startup_configuration(settings, fail_fast=False)
 
+    # TASK-SEN-022: verify the human channel at boot and say so loudly.
+    # The 2026-11-15 class was a Sentinel that booted with no Telegram
+    # credentials and never said so — approval prompts and operations
+    # alerts then reached nobody. The verdict is stashed for /ready; the
+    # check never blocks boot (a Sentinel that cannot page the owner
+    # still has to watch the fleet).
+    telegram_report = verify_telegram_channel_at_startup()
+    app.state.telegram_channel_ready = telegram_report.configured
+    app.state.telegram_channel_missing = list(telegram_report.missing)
+
     # Initialize shared resilient connection-pooled mesh client
     app.state.mesh_client = ResilientMeshClient(timeout=10.0)
 
@@ -157,6 +177,7 @@ async def lifespan(app: FastAPI):
         await seed_sovereign_scope_into_database()
 
     memora_task = None
+    deploy_watchdog_task = None
     enabled = os.getenv("SENTINEL_MEMORA_EVENTS_ENABLED", "false").strip().lower() in {
         "1", "true", "yes", "on"
     }
@@ -201,15 +222,57 @@ async def lifespan(app: FastAPI):
         assessment_scheduler.start()
         logger.info("Operations alerting wired to the shared human channel; scheduler started")
 
-    # Clean signal handling for SIGTERM and SIGINT
-    loop = asyncio.get_running_loop()
-
-    def _sig_handler(sig_name: str) -> None:
-        logger.info(f"Signal {sig_name} trapped: beginning 5-second graceful shutdown budget...")
-
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        with suppress(NotImplementedError, RuntimeError):
-            loop.add_signal_handler(sig, lambda s=sig.name: _sig_handler(s))  # type: ignore[misc]
+    # TASK-OBS-004: deploy watchdog — alert when a server's deployed HEAD
+    # stays diverged from origin/main beyond one Fleet CD cycle (defect
+    # class D9: a cancelled / paths-skipped deploy run silently stranding
+    # merged code). The in-process loop covers THIS server when a server
+    # name + checkout are configured; other servers report their HEAD
+    # via POST /operations/deploy-watchdog/report. Unconfigured = the
+    # watchdog stays dormant (endpoints still answer) rather than
+    # guessing a checkout path.
+    watchdog_enabled = os.getenv("SENTINEL_DEPLOY_WATCHDOG_ENABLED", "true").strip().lower() in {
+        "1", "true", "yes", "on"
+    }
+    watchdog_server = os.getenv("SENTINEL_DEPLOY_WATCHDOG_SERVER_NAME", "").strip()
+    if watchdog_enabled and not is_testing:
+        try:
+            watchdog_grace = max(
+                0, int(os.getenv("SENTINEL_DEPLOY_WATCHDOG_GRACE_SECONDS", "1800"))
+            )
+        except ValueError:
+            watchdog_grace = 1800
+        configure_deploy_watchdog(
+            grace_seconds=watchdog_grace,
+            state_path=os.getenv("SENTINEL_DEPLOY_WATCHDOG_STATE_PATH") or None,
+        )
+        if watchdog_server:
+            try:
+                watchdog_interval = max(
+                    30.0, float(os.getenv("SENTINEL_DEPLOY_WATCHDOG_INTERVAL_SECONDS", "600"))
+                )
+            except ValueError:
+                watchdog_interval = 600.0
+            deploy_watchdog_task = asyncio.create_task(
+                run_deploy_watchdog(
+                    deploy_watchdog,
+                    watchdog_server,
+                    os.getenv("SENTINEL_DEPLOY_WATCHDOG_CHECKOUT", DEFAULT_CHECKOUT_PATH),
+                    os.getenv("SENTINEL_DEPLOY_WATCHDOG_REPO_URL", DEFAULT_REPO_URL),
+                    watchdog_interval,
+                ),
+                name="sentinel_deploy_watchdog",
+            )
+            logger.info(
+                "Deploy watchdog local check started for %s (grace %ds)",
+                watchdog_server,
+                watchdog_grace,
+            )
+        else:
+            logger.info(
+                "Deploy watchdog configured (grace %ds); no local server name set — "
+                "remote servers report via /operations/deploy-watchdog/report",
+                watchdog_grace,
+            )
 
     try:
         yield
@@ -221,6 +284,11 @@ async def lifespan(app: FastAPI):
                 with suppress(asyncio.CancelledError):
                     await memora_task
                 logger.info("Memora security advisory consumer stopped cleanly.")
+            if deploy_watchdog_task:
+                deploy_watchdog_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await deploy_watchdog_task
+                logger.info("Deploy watchdog stopped cleanly.")
             if tls_dns_daemon.is_running:
                 await tls_dns_daemon.stop()
                 logger.info("Continuous TLS Certificate & DNS drift daemon stopped cleanly.")
@@ -406,6 +474,19 @@ def _storage_is_durable() -> bool:
     return settings.storage_backend.strip().lower() in _DURABLE_STORAGE_BACKENDS
 
 
+def _telegram_channel_ready() -> bool:
+    """Telegram readiness (TASK-SEN-022): the boot-time verdict when the
+    lifespan ran, else a live check through the same resolution the
+    dispatcher uses. Never raises: an uncheckable channel reads as down."""
+    boot = getattr(app.state, "telegram_channel_ready", None)
+    if boot is not None:
+        return bool(boot)
+    try:
+        return check_telegram_channel().configured
+    except Exception:
+        return False
+
+
 @app.api_route("/health", methods=["GET", "HEAD"], tags=["System"])
 async def health_check() -> dict[str, Any]:
     """Report process liveness, chain integrity, and whether the record is durable."""
@@ -483,6 +564,11 @@ async def readiness_check() -> dict[str, Any]:
         # production an in-memory backend means the security record does not
         # survive a redeploy, so readiness must say so instead of reporting READY.
         "audit_durable": durable if is_production else True,
+        # TASK-SEN-022: the human channel gates readiness in production —
+        # a Sentinel that cannot page the owner is degraded, not ready.
+        # Outside production it does not gate (CI/dev run without Telegram
+        # variables by design), mirroring audit_durable above.
+        "telegram_channel": _telegram_channel_ready() if is_production else True,
     }
     ready = all(checks.values())
     if is_production and db_backend != "oracle" and ready:

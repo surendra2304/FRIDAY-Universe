@@ -102,6 +102,27 @@ root_api_router.include_router(stratex_root_router, prefix="/v1")
 root_api_router.include_router(cortex_root_router, prefix="/v1")
 
 
+@root_api_router.get("/v1/watches/outbox", tags=["Standing Watches"])
+async def watch_outbox(lane: str = "main", api_key: ApiKey = Depends(get_friday_api_key)):
+    """TASK-INT-060: read-only standing-watch outbox for the FRIDAY drainer.
+
+    Producer and consumer no longer share a filesystem, so envelopes
+    cross over HTTP: FRIDAY's drainer pulls this endpoint (lane=main
+    or lane=instant) and dedupes on ``dedupe_key``. A missing outbox
+    file is the normal watches-not-enabled state, not an error.
+    """
+    from intelx.watches.engine import (
+        default_instant_outbox_path,
+        default_outbox_path,
+        read_outbox_envelopes,
+    )
+
+    main_path = default_outbox_path()
+    path = default_instant_outbox_path(main_path) if lane == "instant" else main_path
+    snapshot = read_outbox_envelopes(path)
+    return {"lane": "instant" if lane == "instant" else "main", **snapshot}
+
+
 @root_api_router.post("/v1/task/execute", tags=["Universal Task Protocol"])
 async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(get_friday_api_key)):
     """Universal Task Protocol endpoint for IntelX."""
@@ -125,6 +146,8 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
     # Keep legacy "research"/query consumers compatible; new chat asks explicitly
     # for research_live and uses the existing real scout/retrieve/synthesis path.
     if action == "research_live":
+        import asyncio
+
         from intelx.api.live_research_task import collect_live_brief, run_live_research
         from intelx.api.grounded_live_research import synthesize_grounded
         from intelx.connectors.search import WebSearchConnector
@@ -140,7 +163,11 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
         captured_documents: list[dict] = []
 
         async def run_pipeline():
-            brief = await collect_live_brief(query, WebSearchConnector(settings=cfg), HttpFetchConnector(settings=cfg), synthesize=synthesize_grounded)
+            # TASK-P22-09: bound synthesis inside run_live_research's 100s
+            # pipeline budget so a slow synthesis draw degrades to labelled
+            # raw findings instead of discarding the whole run.
+            deadline = asyncio.get_running_loop().time() + 95.0
+            brief = await collect_live_brief(query, WebSearchConnector(settings=cfg), HttpFetchConnector(settings=cfg), synthesize=synthesize_grounded, synthesis_deadline=deadline)
             # TASK-INT-011: the brief's source documents are the canonical
             # projection's raw material. Capture them here and keep them
             # OUT of the envelope and the verbatim archive (up to ~90 KB

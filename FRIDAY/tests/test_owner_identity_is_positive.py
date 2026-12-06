@@ -26,8 +26,8 @@ from friday.autonomous.self_repair import (
 )
 from friday.cognition.identity import is_owner_identity
 from friday.cognition.mandate import AutonomyMandate, MandateAuthority
-from tests.test_self_repair_gate import REVIEW_KEY
-from tests.test_self_repair_gate import _sign_review as sign_review
+from FRIDAY.tests.test_self_repair_gate import REVIEW_KEY
+from FRIDAY.tests.test_self_repair_gate import _sign_review as sign_review
 
 MANDATE_KEY = b"identity-test-mandate-key"
 

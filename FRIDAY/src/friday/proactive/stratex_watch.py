@@ -41,7 +41,8 @@ sibling ``Stratex/`` checkout (the ``stratex_portfolio`` tool's rule);
 measurement state dir from ``STRATEX_STATE_DIR`` or ``<root>/state``;
 per-file overrides ``STRATEX_FILL_LEDGER_FILE`` /
 ``STRATEX_POSITION_TAGS_FILE`` / ``STRATEX_MEASUREMENT_ALERTS_FILE`` /
-``STRATEX_STRATEGY_DENYLIST_FILE`` (Stratex's own env names).
+``STRATEX_STRATEGY_DENYLIST_FILE`` / ``STRATEX_FORWARD_SCORECARD_FILE``
+(Stratex's own env names).
 
 Truthfulness: every figure in every message comes from the rows/files
 named above; a source that cannot be read contributes an honest
@@ -49,6 +50,40 @@ named above; a source that cannot be read contributes an honest
 the morning summary) — never an invented number. This module never
 writes to Stratex state and never places, pauses or modifies a trade;
 governance stays with Stratex's daemon and forward guard.
+
+TASK-FRD-025 call-site wiring: every event this watcher posts to the
+NotificationManager is ALSO offered to the severity gate in
+``friday.proactive.owner_notify`` (the result is recorded as
+``owner_notify`` on the alert-log entry). Only ALERT reaches the
+owner's Telegram: the daily loss breaker, a kill-criterion trip and a
+measurement alert are ALERT — the owner wants those the moment they
+happen. Trade opens/closes, the morning self-check and the
+quiet-hours digest are ROUTINE: they keep posting to the in-app
+notification surface exactly as before and the gate holds them from
+Telegram as briefing material. The gate's own cooldown/dedupe/cap
+apply on top of this watcher's dedupe keys (the gate event key is
+``stratex:<dedupe_key>``), and a gate failure never affects the
+NotificationManager post — the two channels are independent.
+
+TASK-FRD-021 adds ``read_status_snapshot`` below: the same source
+files compose the status figures Stratex's /v1/task/execute summary
+serves, gated on the daemon heartbeat's freshness (60 s, Stratex's
+own telemetry bound), so FRIDAY's read-only portfolio answers can
+be served locally when the live round trip is the slow path. It is
+a pure reader — the caller falls back to the live query whenever it
+returns None.
+
+STALE-STATE fix (coupled with the Stratex-side supervision change):
+the snapshot's aggregates and position rows used to come from
+``cloud_portfolio_state.json`` — the retired MT5 engine's state
+file, frozen since 2026-11-08, which reported balance 10792.8 and
+ZERO positions while the multi-venue daemon ran a live book. The
+snapshot now composes exactly as Stratex's supervision status does:
+aggregates (balance, unrealized, open count) from
+``daemon_heartbeat.json`` — the daemon's combined multi-venue
+totals — and position rows from ``forward_scorecard.json``'s
+per-entrant open-position projection. The frozen file is never
+read on this path again.
 """
 
 from __future__ import annotations
@@ -110,6 +145,23 @@ class StratexPaths:
     alerts: Path
     denylist: Path
     heartbeat: Path
+    #: Stratex/state/forward_scorecard.json — the forward protocol's
+    #: per-entrant open-position projection (STALE-STATE fix: the
+    #: TASK-FRD-021 status snapshot's position-row source; the daemon
+    #: heartbeat supplies the aggregates). Replaces the retired
+    #: cloud_portfolio_state.json path. Optional so existing
+    #: constructions keep working; the snapshot reader derives it
+    #: from the heartbeat's directory when unset.
+    forward_scorecard: Path | None = None
+    #: <Stratex root>/panic_state.json + KILL_SWITCH_ACTIVE.lock — the
+    #: halt state (TASK-FRD-021 follow-up). These live at the Stratex
+    #: ROOT, not in the state dir: panic_state.py resolves its default
+    #: relative filenames against the process working directory and
+    #: both Stratex services run with the root as WorkingDirectory.
+    #: Optional like forward_scorecard; the snapshot reader derives
+    #: them from the heartbeat's directory when unset.
+    panic_state: Path | None = None
+    kill_switch_lock: Path | None = None
 
 
 def _stratex_root() -> Path | None:
@@ -138,12 +190,23 @@ def resolve_stratex_paths(root: Path | None = None) -> StratexPaths | None:
         override = (os.getenv(env_var) or "").strip()
         return Path(override) if override else state_dir / filename
 
+    def pick_root(env_var: str, filename: str) -> Path:
+        override = (os.getenv(env_var) or "").strip()
+        return Path(override) if override else root / filename
+
     return StratexPaths(
         fills=pick("STRATEX_FILL_LEDGER_FILE", "fill_ledger.jsonl"),
         tags=pick("STRATEX_POSITION_TAGS_FILE", "position_tags.jsonl"),
         alerts=pick("STRATEX_MEASUREMENT_ALERTS_FILE", "measurement_alerts.json"),
         denylist=pick("STRATEX_STRATEGY_DENYLIST_FILE", "strategy_denylist.json"),
         heartbeat=state_dir / "daemon_heartbeat.json",
+        forward_scorecard=pick(
+            "STRATEX_FORWARD_SCORECARD_FILE", "forward_scorecard.json"
+        ),
+        panic_state=pick_root("STRATEX_PANIC_STATE_FILE", "panic_state.json"),
+        kill_switch_lock=pick_root(
+            "STRATEX_KILL_SWITCH_LOCK_FILE", "KILL_SWITCH_ACTIVE.lock"
+        ),
     )
 
 
@@ -266,6 +329,410 @@ def _fill_key(row: dict[str, Any]) -> str:
 
 
 # ---------------------------------------------------------------------------
+# status snapshot (TASK-FRD-021) — FRIDAY-side serve for read-only
+# portfolio/status questions, from the same state files this watch
+# family already reads. Stratex's /v1/task/execute status path does
+# 0-7 ms of its own work (its FRD-011 keeper snapshot) but the round
+# trip episodically walls 1-10 s on in-process contention in
+# Stratex's swapped Werkzeug process, so the delegation path serves
+# these figures locally and falls back to the live round trip
+# whenever the snapshot cannot be served truthfully.
+# ---------------------------------------------------------------------------
+
+#: Freshness bound for the status snapshot — mirrors Stratex's own
+#: telemetry hard bound (MAX_TELEMETRY_STALENESS_SECONDS = 60 s, the
+#: FRD-011 status cache's max-stale): a local view older than this
+#: is not served; the caller falls back to the live query.
+STATUS_SNAPSHOT_MAX_AGE_S = 60.0
+
+#: Freshness bound for the forward scorecard leg of the snapshot
+#: (STALE-STATE fix). The scorecard regenerates on a ~15 min cadence;
+#: Stratex's own daemon composition reads it with a 30 min bound.
+#: A scorecard older than
+#: this cannot prove the position list, so the snapshot is not
+#: served at all — the caller falls back to the live query rather
+#: than serving a partial or stale list.
+SCORECARD_SNAPSHOT_MAX_AGE_S = 1800.0
+
+
+@dataclass(frozen=True)
+class StatusSnapshot:
+    """FRIDAY's local view of the figures Stratex's status summary serves.
+
+    ``data`` is shaped exactly like the result dict of Stratex's
+    /v1/task/execute status summary that FRIDAY's portfolio formatter
+    consumes (balance, cash_balance, current_positions,
+    unrealized_pnl, ledger_scorecard, panic_active,
+    kill_switch_active) — the same formatter renders both sources,
+    so a snapshot-served answer carries the same figures as a
+    live-served one, including the HALTED line when Stratex is
+    halted. It also carries the composition's source markers
+    (engine_source, positions_source, positions_as_of) so the
+    daemon basis is labelled, never silent. ``age_seconds`` is the
+    age of the freshness pulse (the daemon heartbeat) at read time.
+    """
+
+    data: dict[str, Any]
+    age_seconds: float
+
+
+def _scorecard_block(fills: list[dict[str, Any]]) -> dict[str, Any]:
+    """Fill-ledger scorecard with measurement.scorecard's arithmetic.
+
+    Mirrors Stratex/measurement/scorecard.py ``_stats()`` over ALL
+    fill rows for the fields the portfolio formatter renders
+    (trades, net_pnl, win_rate, profit_factor): trades = row count,
+    net = rounded sum of ``net_pnl or 0``, win_rate = wins/trades,
+    profit factor = gross profit / gross loss (None when no losing
+    trades). ``ledger_stats`` above deliberately differs (it skips
+    net_pnl-None rows) — it words notifications; this block must
+    match the served scorecard, so it follows the scorecard.
+    """
+
+    def stats(rows: list[dict[str, Any]]) -> dict[str, Any]:
+        nets: list[float] = []
+        for r in rows:
+            try:
+                nets.append(float(r.get("net_pnl") or 0.0))
+            except (TypeError, ValueError):
+                nets.append(0.0)
+        wins = [n for n in nets if n > 0]
+        losses = [n for n in nets if n < 0]
+        gross_profit = sum(wins)
+        gross_loss = abs(sum(losses))
+        return {
+            "trades": len(rows),
+            "net_pnl": round(sum(nets), 2),
+            "win_rate": round(len(wins) / len(rows), 4) if rows else 0.0,
+            "profit_factor": (
+                round(gross_profit / gross_loss, 3) if gross_loss > 0 else None
+            ),
+        }
+
+    by_strategy: dict[str, list[dict[str, Any]]] = {}
+    for row in fills:
+        by_strategy.setdefault(str(row.get("strategy") or "UNATTRIBUTED"), []).append(row)
+    return {
+        "totals": stats(fills),
+        "strategies": {
+            name: stats(rows) for name, rows in sorted(by_strategy.items())
+        },
+    }
+
+
+def _panic_flag_active(path: Path) -> bool:
+    """Stratex's panic flag with panic_state.read_panic_state's semantics.
+
+    A missing file means no panic. A file that exists but cannot be
+    read or parsed (or is not a JSON object) FAILS CLOSED — panic
+    assumed — exactly as Stratex's own reader treats it: a corrupt
+    halt flag must never read as "safe" on either side of the wire.
+    Otherwise the flag is set when either schema key is truthy
+    (``active`` / ``panic_active``; every writer emits both).
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return False
+    except UnicodeDecodeError as exc:
+        logger.warning(
+            f"stratex status snapshot: panic flag {path} is not valid "
+            f"UTF-8 ({exc}); failing closed (panic assumed), as Stratex does"
+        )
+        return True
+    except OSError as exc:
+        logger.warning(
+            f"stratex status snapshot: panic flag {path} unreadable "
+            f"({exc}); failing closed (panic assumed), as Stratex does"
+        )
+        return True
+    try:
+        data = json.loads(text)
+    except ValueError:
+        logger.warning(
+            f"stratex status snapshot: panic flag {path} is corrupt; "
+            "failing closed (panic assumed), as Stratex does"
+        )
+        return True
+    if not isinstance(data, dict):
+        logger.warning(
+            f"stratex status snapshot: panic flag {path} is not a JSON "
+            "object; failing closed (panic assumed), as Stratex does"
+        )
+        return True
+    return bool(data.get("active")) or bool(data.get("panic_active"))
+
+
+def _halt_flags(paths: StratexPaths) -> tuple[bool, bool]:
+    """(panic_active, kill_switch_active) as the live summary composes them.
+
+    Mirrors Stratex/api/friday_supervision._compute_engine_status_summary:
+    ``kill_switch_active`` is the lock file's existence
+    (panic_state.is_kill_switch_locked — the file's content is
+    irrelevant), and ``panic_active`` folds the lock in
+    (_real_trading_data computes is_panic_active() OR
+    is_kill_switch_locked()). The files live at the Stratex ROOT —
+    both Stratex services run with that WorkingDirectory and
+    panic_state.py resolves its default relative filenames against
+    it — not in the measurement state dir. Paths derive from the
+    heartbeat's directory when a hand-built StratexPaths leaves
+    them unset (the forward_scorecard pattern).
+    """
+    root = paths.heartbeat.parent.parent
+    panic_path = paths.panic_state or (root / "panic_state.json")
+    lock_path = paths.kill_switch_lock or (root / "KILL_SWITCH_ACTIVE.lock")
+    kill_switch_active = lock_path.exists()
+    panic_active = _panic_flag_active(panic_path) or kill_switch_active
+    return panic_active, kill_switch_active
+
+
+def read_status_snapshot(
+    paths: StratexPaths | None = None,
+    *,
+    now: datetime | None = None,
+) -> StatusSnapshot | None:
+    """Compose the status snapshot, or None when it cannot be served.
+
+    Sources — the files Stratex's own served status summary is
+    computed from, resolved exactly as this watch family resolves
+    them:
+
+    * aggregates (balance, unrealized P&L, open-position count):
+      ``daemon_heartbeat.json`` — the multi-venue daemon's own
+      combined totals (``total_balance`` / ``unrealized_pnl`` /
+      ``open_positions``), rewritten every scan cycle. This is the
+      basis Stratex's supervision status serves since the
+      STALE-STATE fix; the heartbeat is both the freshness pulse
+      (60 s gate, unchanged) and the aggregate source. The balance
+      NEVER comes from the forward scorecard's
+      ``account_equity_usd`` — a different (snapshot-window) basis.
+    * position rows: ``forward_scorecard.json`` — the forward
+      protocol's per-entrant ``open_positions`` projection,
+      flattened across ALL entrant cards (registered, sleeves and
+      discovered/UNREGISTERED alike) and translated to the served
+      row shape (see _scorecard_position_row). The scorecard
+      carries no marks, so rows omit per-row unrealized P&L — the
+      headline unrealized always comes from the heartbeat, never
+      summed from rows — and stop-loss/take-profit are absent,
+      never fabricated.
+    * closed trades + recorded P&L: ``fill_ledger.jsonl``, scored
+      with measurement.scorecard's arithmetic;
+    * the retired ``cloud_portfolio_state.json`` (frozen
+      2026-11-08 MT5 state) is NEVER read on this path.
+    * halt state: ``panic_state.json`` + ``KILL_SWITCH_ACTIVE.lock``
+      at the Stratex root (Stratex/panic_state.py is the single
+      source of truth for the flag; both Stratex services run with
+      the root as WorkingDirectory, so its relative defaults land
+      there). Composed exactly as the live summary composes them
+      (see _halt_flags): kill_switch_active = the lock file
+      exists; panic_active = the panic flag (missing file =
+      inactive; an unreadable/corrupt flag file FAILS CLOSED, as
+      Stratex's reader treats it) or the lock. The portfolio
+      formatter renders the HALTED line from these two flags, so
+      a snapshot-served answer says HALTED when Stratex is halted.
+
+    Returns None (the caller falls back to the live query) when: no
+    Stratex checkout resolves; the heartbeat is missing/corrupt,
+    not RUNNING, or older than STATUS_SNAPSHOT_MAX_AGE_S; the
+    heartbeat's balance, unrealized P&L or open-position count is
+    missing or not numeric; the forward scorecard is
+    missing/corrupt, its ``generated_at`` is missing/unparseable or
+    older than SCORECARD_SNAPSHOT_MAX_AGE_S, or its entrants are
+    not a list; the scorecard's row count DIVERGES from the
+    heartbeat's open-position count (a partial list is never
+    served); or the fill ledger is unreadable. An empty ledger is
+    valid (0 closed trades), as is an empty book (heartbeat count
+    0 with zero scorecard rows). Never raises.
+    """
+    try:
+        return _read_status_snapshot(paths, now=now)
+    except Exception as exc:  # a snapshot failure must never break the answer path
+        logger.warning(f"stratex status snapshot: read failed ({exc}); live fallback")
+        return None
+
+
+def _scorecard_position_row(row: dict[str, Any]) -> dict[str, Any]:
+    """Translate one forward-scorecard open-position row to the served shape.
+
+    Mirrors Stratex supervision's daemon composition row for row:
+    ``position_id`` is ``"{venue}:{symbol}"``; ``quantity`` comes
+    from the scorecard's ``qty``; ``side`` stays LONG/SHORT (the
+    LONG->BUY / SHORT->SELL mapping is /api/positions'
+    presentation, not the status payload's). The scorecard carries
+    no marks, so per-row ``unrealized_pnl`` is OMITTED — never
+    zero-filled: the headline unrealized comes from the daemon
+    heartbeat. Stop-loss / take-profit are likewise absent from
+    the source and are never fabricated.
+    """
+    venue = str(row.get("venue") or "")
+    symbol = str(row.get("symbol") or "")
+    return {
+        "position_id": f"{venue}:{symbol}",
+        "symbol": symbol,
+        "side": str(row.get("side") or ""),
+        "quantity": row.get("qty"),
+        "entry_price": row.get("entry_price"),
+        "opened_at": row.get("opened_at"),
+        "strategy": str(row.get("strategy") or ""),
+        "venue": venue,
+    }
+
+
+def _read_status_snapshot(
+    paths: StratexPaths | None,
+    *,
+    now: datetime | None = None,
+) -> StatusSnapshot | None:
+    paths = paths if paths is not None else resolve_stratex_paths()
+    if paths is None:
+        logger.info("stratex status snapshot: no Stratex checkout resolved")
+        return None
+
+    heartbeat = _read_json(paths.heartbeat)
+    if not isinstance(heartbeat, dict):
+        logger.info("stratex status snapshot: daemon heartbeat missing/unreadable")
+        return None
+    if str(heartbeat.get("status") or "") != "RUNNING":
+        logger.info(
+            "stratex status snapshot: daemon not RUNNING "
+            f"(status={heartbeat.get('status')!r})"
+        )
+        return None
+    ts_raw = heartbeat.get("updated_at")
+    ts: float | None = None
+    if isinstance(ts_raw, (int, float)):
+        ts = float(ts_raw)
+    else:
+        try:
+            ts = datetime.fromisoformat(
+                str(heartbeat.get("timestamp") or "").replace("Z", "+00:00")
+            ).timestamp()
+        except ValueError:
+            ts = None
+    if ts is None:
+        logger.info("stratex status snapshot: heartbeat carries no usable timestamp")
+        return None
+    age = (now or now_owner_tz()).timestamp() - ts
+    if age < 0:  # same-host writer/reader; a negative age is clock noise
+        age = 0.0
+    if age > STATUS_SNAPSHOT_MAX_AGE_S:
+        logger.info(
+            f"stratex status snapshot: heartbeat stale ({age:.1f}s > "
+            f"{STATUS_SNAPSHOT_MAX_AGE_S:.0f}s); live fallback"
+        )
+        return None
+
+    # Aggregates from the daemon heartbeat — the multi-venue
+    # daemon's own combined totals, the basis Stratex's supervision
+    # status serves. The forward scorecard's account_equity_usd is
+    # a DIFFERENT basis (snapshot-window equity) and is never read
+    # here.
+    try:
+        balance = float(heartbeat.get("total_balance"))
+    except (TypeError, ValueError):
+        logger.info(
+            "stratex status snapshot: heartbeat total_balance is not numeric"
+        )
+        return None
+    try:
+        unrealized = float(heartbeat.get("unrealized_pnl"))
+    except (TypeError, ValueError):
+        logger.info(
+            "stratex status snapshot: heartbeat unrealized_pnl is not numeric"
+        )
+        return None
+    open_count_raw = heartbeat.get("open_positions")
+    if isinstance(open_count_raw, bool) or not isinstance(
+        open_count_raw, (int, float)
+    ):
+        logger.info(
+            "stratex status snapshot: heartbeat open_positions is not a count"
+        )
+        return None
+    open_count = int(open_count_raw)
+
+    # Position rows from the forward scorecard's projection.
+    scorecard_path = paths.forward_scorecard or (
+        paths.heartbeat.parent / "forward_scorecard.json"
+    )
+    scorecard = _read_json(scorecard_path)
+    if not isinstance(scorecard, dict):
+        logger.info("stratex status snapshot: forward scorecard missing/unreadable")
+        return None
+    generated_raw = scorecard.get("generated_at")
+    try:
+        generated_ts = datetime.fromisoformat(
+            str(generated_raw or "").replace("Z", "+00:00")
+        ).timestamp()
+    except ValueError:
+        generated_ts = None
+    if generated_ts is None:
+        logger.info(
+            "stratex status snapshot: scorecard carries no usable generated_at"
+        )
+        return None
+    scorecard_age = (now or now_owner_tz()).timestamp() - generated_ts
+    if scorecard_age < 0:  # same-host writer/reader; clock noise
+        scorecard_age = 0.0
+    if scorecard_age > SCORECARD_SNAPSHOT_MAX_AGE_S:
+        logger.info(
+            f"stratex status snapshot: forward scorecard stale "
+            f"({scorecard_age:.1f}s > {SCORECARD_SNAPSHOT_MAX_AGE_S:.0f}s); "
+            "live fallback"
+        )
+        return None
+    entrants = scorecard.get("entrants")
+    if not isinstance(entrants, list):
+        logger.info("stratex status snapshot: scorecard entrants are not a list")
+        return None
+    positions: list[dict[str, Any]] = []
+    for card in entrants:
+        if not isinstance(card, dict):
+            continue
+        for row in card.get("open_positions") or []:
+            if isinstance(row, dict):
+                positions.append(_scorecard_position_row(row))
+    if len(positions) != open_count:
+        # The two sources disagree about the book: never serve a
+        # partial list — the live query is the arbiter.
+        logger.info(
+            "stratex status snapshot: scorecard/heartbeat divergence "
+            f"(scorecard rows={len(positions)}, heartbeat "
+            f"open_positions={open_count}); live fallback"
+        )
+        return None
+
+    fills = _read_jsonl(paths.fills)
+    if fills is None:
+        logger.info("stratex status snapshot: fill ledger unreadable")
+        return None
+
+    panic_active, kill_switch_active = _halt_flags(paths)
+    if panic_active or kill_switch_active:
+        logger.info(
+            "stratex status snapshot: halt state active "
+            f"(panic_active={panic_active}, "
+            f"kill_switch_active={kill_switch_active})"
+        )
+
+    data: dict[str, Any] = {
+        "engine": "Stratex",
+        "engine_source": "multi_venue_daemon",
+        "positions_source": "forward_scorecard",
+        "positions_as_of": str(generated_raw),
+        "balance": round(balance, 2),
+        "cash_balance": round(balance, 2),
+        "current_positions": positions,
+        "position_count": open_count,
+        "unrealized_pnl": round(unrealized, 2),
+        "panic_active": panic_active,
+        "kill_switch_active": kill_switch_active,
+        "ledger_scorecard": _scorecard_block(fills),
+    }
+    return StatusSnapshot(data=data, age_seconds=age)
+
+
+# ---------------------------------------------------------------------------
 # the watcher
 # ---------------------------------------------------------------------------
 
@@ -311,10 +778,15 @@ class StratexWatcher:
         paths: StratexPaths | None = None,
         state_path: Path | None = None,
         enabled_fn: Callable[[], bool] = watch_enabled,
+        notify_fn: Callable[..., Any] | None = None,
     ) -> None:
         self._paths = paths if paths is not None else resolve_stratex_paths()
         self._state_path = state_path if state_path is not None else _default_state_path()
         self._enabled_fn = enabled_fn
+        # FRD-025 gate entry point (owner_notify.notify_owner); injectable
+        # for tests, resolved lazily when None so importing this module
+        # never pulls the gate in.
+        self._notify_fn = notify_fn
         self._lock = threading.Lock()
         self._state: dict[str, Any] | None = None
 
@@ -347,6 +819,46 @@ class StratexWatcher:
             logger.warning(f"proactive watch: could not persist watcher state: {exc}")
 
     # -- delivery ---------------------------------------------------------
+
+    #: Triggers whose events are worth the owner's Telegram the moment
+    #: they happen (FRD-025). Any post with severity "critical" is also
+    #: ALERT regardless of trigger. Everything else is ROUTINE.
+    _GATE_ALERT_TRIGGERS = frozenset(
+        {"daily_breaker_tripped", "kill_criterion_tripped", "measurement_alert"}
+    )
+
+    def _notify_gate(
+        self,
+        *,
+        message: str,
+        severity: str,
+        trigger: str,
+        dedupe_key: str,
+    ) -> str:
+        """Offer one posted event to the FRD-025 severity gate.
+
+        Returns the gate's NotifyResult value for the alert log. Never
+        raises and never affects the NotificationManager post that
+        already happened: Telegram is a second, gated channel.
+        """
+        try:
+            from friday.proactive.owner_notify import Severity, notify_owner
+
+            fn = self._notify_fn or notify_owner
+            gate_severity = (
+                Severity.ALERT
+                if trigger in self._GATE_ALERT_TRIGGERS or severity == "critical"
+                else Severity.ROUTINE
+            )
+            result = fn(
+                message,
+                severity=gate_severity,
+                event_key=f"stratex:{dedupe_key}",
+            )
+            return str(getattr(result, "value", result))
+        except Exception as exc:
+            logger.warning(f"proactive watch: owner-notify gate failed ({trigger}): {exc}")
+            return "failed"
 
     def _post(
         self,
@@ -388,6 +900,11 @@ class StratexWatcher:
             }
         )
         state["alert_log"] = state["alert_log"][-MAX_ALERT_LOG:]
+        # FRD-025: the same event is offered to the Telegram severity
+        # gate; its verdict rides on the alert-log entry just appended.
+        state["alert_log"][-1]["owner_notify"] = self._notify_gate(
+            message=message, severity=severity, trigger=trigger, dedupe_key=dedupe_key
+        )
         logger.info(f"proactive watch [{trigger}] {message}")
         return True
 

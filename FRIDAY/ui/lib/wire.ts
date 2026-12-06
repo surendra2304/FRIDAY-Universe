@@ -20,6 +20,19 @@
      WS   /api/ws/activity                   live activity frames
    ================================================================ */
 
+/* TASK-FRD-038 checkpoint 2: the D-023 credential flow. Chat (and the
+   thread restore) present the fcs1 control session when this browser
+   holds the owner key; without a key they go out unauthenticated, so
+   loopback callers keep working keyless and a remote 401 surfaces as
+   a ControlAuthError the UI answers with the key gate. */
+import {
+  CONTROL_SESSION_HEADER,
+  ControlAuthError,
+  controlAuthHeaders,
+  hasStoredControlKey,
+  refreshControlSession,
+} from "./controlSession.ts";
+
 export interface FleetAgent {
   id: string;
   name: string;
@@ -132,6 +145,10 @@ export interface ActivityFrame {
   agents_involved?: string;
   success?: boolean;
   timestamp?: string;
+  /* Full ISO instant the action was recorded (TASK-FRD-030); the
+     backend ships it on both live frame producers — the broadcast and
+     the connect backlog — exactly as the status seed payload does. */
+  recorded_at?: string;
 }
 
 export interface HistoryEntry {
@@ -189,22 +206,57 @@ export function apiBase(): string {
   return window.location.origin;
 }
 
-export async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${apiBase()}${path}`, {
-    cache: "no-store",
-    ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-  });
-  if (!res.ok) {
-    let detail = "";
-    try {
-      detail = (await res.text()).slice(0, 200);
-    } catch {
-      /* an unreadable body still leaves the status line */
-    }
-    throw new Error(`${res.status} ${res.statusText}${detail ? ` — ${detail}` : ""}`);
+async function throwForBadResponse(res: Response): Promise<never> {
+  let detail = "";
+  try {
+    detail = (await res.text()).slice(0, 200);
+  } catch {
+    /* an unreadable body still leaves the status line */
   }
-  return (await res.json()) as T;
+  throw new Error(`${res.status} ${res.statusText}${detail ? ` — ${detail}` : ""}`);
+}
+
+export async function requestJson<T>(path: string, init?: RequestInit, opts?: { auth?: boolean }): Promise<T> {
+  const baseHeaders: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...((init?.headers as Record<string, string> | undefined) ?? {}),
+  };
+  const call = (headers: Record<string, string>) =>
+    fetch(`${apiBase()}${path}`, {
+      cache: "no-store",
+      ...init,
+      headers,
+    });
+  if (!opts?.auth) {
+    const res = await call(baseHeaders);
+    if (!res.ok) await throwForBadResponse(res);
+    return (await res.json()) as T;
+  }
+  /* Authenticated call (TASK-FRD-038): attach the fcs1 session when
+     this browser holds the owner key; without a key the request goes
+     out bare, exactly as before. */
+  const first = await call({ ...baseHeaders, ...(await controlAuthHeaders()) });
+  if (first.ok) return (await first.json()) as T;
+  if (first.status !== 401) await throwForBadResponse(first);
+  if (!hasStoredControlKey()) {
+    throw new ControlAuthError(
+      "control-auth-required",
+      "FRIDAY needs the owner key in this browser before it can answer — paste it once and the chat reconnects.",
+    );
+  }
+  /* One refresh-and-retry: the cached token may predate a key rotation
+     or a server restart. A second 401 means the stored key itself is
+     refused, not a stale token. */
+  const fresh = await refreshControlSession();
+  const retry = await call({ ...baseHeaders, [CONTROL_SESSION_HEADER]: fresh.token });
+  if (retry.ok) return (await retry.json()) as T;
+  if (retry.status === 401) {
+    throw new ControlAuthError(
+      "control-key-rejected",
+      "The stored owner key was rejected — it may have rotated on the server. Paste the current key.",
+    );
+  }
+  return throwForBadResponse(retry);
 }
 
 /* ---------------------------------------------------------------- calls */
@@ -214,21 +266,27 @@ export const CHAT_CEILING_MS = 300_000;
 
 export async function sendChat(message: string): Promise<ChatReply> {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), CHAT_CEILING_MS);
+  const timer = setTimeout(() => controller.abort(), CHAT_CEILING_MS);
   try {
-    return await requestJson<ChatReply>("/api/chat", {
-      method: "POST",
-      body: JSON.stringify({ message }),
-      signal: controller.signal,
-    });
+    return await requestJson<ChatReply>(
+      "/api/chat",
+      {
+        method: "POST",
+        body: JSON.stringify({ message }),
+        signal: controller.signal,
+      },
+      { auth: true },
+    );
   } finally {
-    window.clearTimeout(timer);
+    clearTimeout(timer);
   }
 }
 
 export async function fetchHistory(limit: number): Promise<HistoryEntry[]> {
   const page = await requestJson<{ entries?: HistoryEntry[] }>(
     `/api/v1/conversation/history?limit=${limit}`,
+    undefined,
+    { auth: true },
   );
   return Array.isArray(page?.entries) ? page.entries : [];
 }
@@ -284,11 +342,16 @@ export function openActivitySocket(onFrame: (frame: ActivityFrame) => void): Web
 
 /* ------------------------------------------------------------- wording */
 
-/** Wall-clock in the fleet's home zone, for timestamps the owner reads. */
-export function clockTime(value?: string | number | Date | null): string {
-  if (value === undefined || value === null || value === "") return "--:--:--";
+/** Parse a timestamp the backend sent; null when there is no real
+    instant to show (missing, empty, or a format Date cannot read —
+    e.g. the autonomous log's old bare "HH:MM:SS" with no date). */
+function parseClockDate(value?: string | number | Date | null): Date | null {
+  if (value === undefined || value === null || value === "") return null;
   const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return "--:--:--";
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatClock(date: Date): string {
   return date.toLocaleTimeString("en-IN", {
     timeZone: "Asia/Kolkata",
     hour12: false,
@@ -296,6 +359,33 @@ export function clockTime(value?: string | number | Date | null): string {
     minute: "2-digit",
     second: "2-digit",
   });
+}
+
+/** Wall-clock in the fleet's home zone, for timestamps the owner reads. */
+export function clockTime(value?: string | number | Date | null): string {
+  const date = parseClockDate(value);
+  return date ? formatClock(date) : "--:--:--";
+}
+
+/** Same clock, but renders nothing instead of the placeholder when
+    the entry genuinely carries no parseable time (TASK-FRD-029:
+    the activity log showed "--:--:--" on every row because the
+    backend's bare time-of-day string never parses). */
+export function clockTimeOrBlank(value?: string | number | Date | null): string {
+  const date = parseClockDate(value);
+  return date ? formatClock(date) : "";
+}
+
+/** The activity socket's live-append clock (TASK-FRD-030): a frame's
+    own recorded_at instant wins — the same preference the seeded log
+    applies — then its timestamp, and for the frame types that carry
+    no time at all, the moment the frame arrived. Before FRD-030 the
+    live handler read only `timestamp`, and the socket's backlog
+    collapsed recorded_at into that one key with a bare time-of-day
+    fallback, so live-appended rows rendered no time even though the
+    entry's instant existed on the seed path. */
+export function activityFrameTime(frame: ActivityFrame): string {
+  return clockTimeOrBlank((frame.recorded_at || frame.timestamp) ?? Date.now());
 }
 
 /** Call timer: seconds as MM:SS. */
@@ -336,4 +426,16 @@ export function toneFor(status?: string | null): Tone {
   if (["DEGRADED", "WARN", "PENDING", "RUNNING", "QUEUED"].includes(s)) return "warn";
   if (["OFFLINE", "UNREACHABLE", "FAILED", "ERROR", "ROUTING_FAILED"].includes(s)) return "bad";
   return "muted";
+}
+
+/** How many agents are answering: the one shared rule for the "N of M
+    answering" count. TASK-WEB-004-FIX-02: the Tour sheet counted
+    `status === "online"` (exact lowercase) while the Fleet sheet counted
+    `toneFor(status) === "good"` — on live data the backend ships
+    UPPERCASE statuses (ONLINE/REACHABLE/DEGRADED), so the Tour chip
+    read 0 of 9 while the Fleet sheet read 6 of 9 in the same session
+    (IG-WEB-06 FAIL). Both sheets now use this helper; a new status
+    string only needs one mapping update in toneFor. */
+export function countAnswering(agents: FleetAgent[]): number {
+  return agents.filter((a) => toneFor(a.status) === "good").length;
 }

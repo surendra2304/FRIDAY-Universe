@@ -37,6 +37,14 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 
+# TASK-COR-012: httpx logs full request URLs at INFO, and the escalation
+# webhook URL (Telegram sendMessage) embeds the bot token — the 2026-11-17
+# breach drill found the token in this process's journal even though
+# persisted delivery records were redacted (PR #820). Redact bot tokens
+# from the httpx/httpcore loggers before anything else can emit through
+# them. The install call sits right after the workspace-path bootstrap
+# below (cortex_core is not importable before it in a source checkout).
+
 # ── Workspace paths (repo-root relative, never CWD relative) ─────────────────
 
 
@@ -63,6 +71,15 @@ if _REPO_ROOT is not None:
     except ImportError:  # pragma: no cover - wheel layout without cortex_upgrade
         pass
 
+# TASK-COR-012: install the secret-URL log redaction now that the path
+# bootstrap has made cortex_core importable (see the note at basicConfig).
+try:
+    from cortex_core.resilience import install_secret_url_log_redaction
+
+    install_secret_url_log_redaction()
+except ImportError:  # pragma: no cover - layout without cortex_core
+    pass
+
 from cortex_api.api_keys import provision_api_key  # noqa: E402
 from cortex_api.auth import Role, require_role, verify_friday_token, verify_jwt_token  # noqa: E402
 from cortex_api.config import (  # noqa: E402 - deliberate late import (avoids an import cycle)
@@ -88,6 +105,7 @@ from cortex_api.understand_router import router as understand_router  # noqa: E4
 from cortex_api.advanced_operations_router import router as advanced_operations_router  # noqa: E402
 from cortex_api.marketing_platform_integrator import router as marketing_platform_router  # noqa: E402
 from cortex_api.predictive_demand_forecaster import router as demand_forecaster_router  # noqa: E402
+from cortex_api.agent_budgets import router as agent_budgets_router  # noqa: E402
 from cortex_api.multi_channel_attribution import router as attribution_router  # noqa: E402
 from cortex_api.ab_experiment_framework import router as ab_experiment_router  # noqa: E402
 from cortex_api.competitive_intelligence import router as competitive_intel_router
@@ -290,6 +308,7 @@ app.include_router(advanced_analytics_router)
 # These routers declare absolute /api/v1/cortex/... paths; mount at root.
 app.include_router(marketing_platform_router, dependencies=[Depends(require_cortex_route_access)])
 app.include_router(demand_forecaster_router, dependencies=[Depends(require_cortex_route_access)])
+app.include_router(agent_budgets_router, dependencies=[Depends(require_cortex_route_access)])
 app.include_router(attribution_router, dependencies=[Depends(require_cortex_route_access)])
 app.include_router(ab_experiment_router, dependencies=[Depends(require_cortex_route_access)])
 app.include_router(competitive_intel_router, dependencies=[Depends(require_cortex_route_access)])

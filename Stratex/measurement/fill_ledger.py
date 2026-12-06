@@ -166,7 +166,18 @@ def append_fill(record: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     missing = [k for k in _FILL_REQUIRED if row.get(k) in (None, "")]
     if missing:
         logger.error(f"[MEASUREMENT] Fill rejected, missing fields {missing}: {row}")
-        raise_alert("unrecorded_close", f"fill rejected, missing {missing}: {row.get('symbol')}")
+        raise_alert(
+            "unrecorded_close",
+            f"fill rejected, missing {missing}: {row.get('symbol')}",
+            stamp={
+                "symbol": str(row.get("symbol") or ""),
+                "order_id": str(row.get("order_id") or ""),
+                "entry_order_id": str(row.get("entry_order_id") or ""),
+                "signal_id": str(row.get("signal_id") or ""),
+                "missing": [str(m) for m in missing],
+                "rejected_at": _iso(time.time()),
+            },
+        )
         return None
     now = time.time()
     row["record_type"] = "FILL"
@@ -193,7 +204,17 @@ def append_fill(record: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         _append(fill_ledger_path(), row)
     except Exception as e:
         logger.error(f"[MEASUREMENT] Fill append FAILED for {row.get('symbol')}: {e}")
-        raise_alert("unrecorded_close", f"fill append failed for {row.get('symbol')}: {e}")
+        raise_alert(
+            "unrecorded_close",
+            f"fill append failed for {row.get('symbol')}: {e}",
+            stamp={
+                "symbol": str(row.get("symbol") or ""),
+                "order_id": str(row.get("order_id") or ""),
+                "entry_order_id": str(row.get("entry_order_id") or ""),
+                "signal_id": str(row.get("signal_id") or ""),
+                "rejected_at": _iso(time.time()),
+            },
+        )
         return None
     logger.info(
         f"[MEASUREMENT] Fill recorded: {row['engine']} {row['strategy']} "
@@ -353,6 +374,169 @@ def read_position_tags() -> List[Dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
+# Position attribution lookup (adoption / untracked-sweep guards)
+# ---------------------------------------------------------------------------
+def _tag_matches_position(
+    tag: Dict[str, Any], side: str = "", qty: float = 0.0, entry_price: float = 0.0
+) -> bool:
+    """Fingerprint check: does this tag describe the broker position
+    identified by (side, qty, entry_price)? Dimensions the caller does
+    not assert (0 / "") are not checked, and a zero recorded in the tag
+    does not fail a dimension either — the tag stream's older rows do
+    not all carry every field."""
+    if side and str(tag.get("side") or "").upper() not in ("", str(side).upper()):
+        return False
+    if qty:
+        tag_qty = abs(_finite(tag.get("qty")))
+        if tag_qty and abs(tag_qty - abs(float(qty))) > max(1e-9, abs(float(qty)) * 0.01):
+            return False
+    if entry_price:
+        tag_px = _finite(tag.get("entry_price"))
+        if tag_px and abs(tag_px - float(entry_price)) > abs(float(entry_price)) * 0.001:
+            return False
+    return True
+
+
+def position_tags_for(venue: str, symbol: str) -> List[Dict[str, Any]]:
+    """All tags for one (venue, symbol), oldest first."""
+    rows = [
+        t
+        for t in read_position_tags()
+        if str(t.get("venue") or "") == str(venue)
+        and str(t.get("symbol") or "") == str(symbol)
+    ]
+    rows.sort(key=lambda t: _finite(t.get("ts"), 0.0))
+    return rows
+
+
+def attributed_position_tag(
+    venue: str,
+    symbol: str,
+    side: str = "",
+    qty: float = 0.0,
+    entry_price: float = 0.0,
+    engine: str = "",
+) -> Optional[Dict[str, Any]]:
+    """The newest tag that attributes this broker position to a real
+    strategy — fingerprint-matched, optionally restricted to one engine
+    (the daemon restores only its OWN opens; another engine's position
+    keeps the TASK-STR-FWD-007 treatment: its owner books its closes).
+    None when the stream never attributed the position."""
+    best: Optional[Dict[str, Any]] = None
+    for tag in position_tags_for(venue, symbol):
+        strat = str(tag.get("strategy") or "")
+        if not strat or strat == "UNATTRIBUTED":
+            continue
+        if engine and str(tag.get("engine") or "") != engine:
+            continue
+        if _tag_matches_position(tag, side, qty, entry_price):
+            best = tag
+    return best
+
+
+def latest_position_tag(
+    venue: str,
+    symbol: str,
+    side: str = "",
+    qty: float = 0.0,
+    entry_price: float = 0.0,
+) -> Optional[Dict[str, Any]]:
+    """Newest fingerprint-matching tag for the position (any strategy,
+    including UNATTRIBUTED) — i.e. the stream already describes it."""
+    best: Optional[Dict[str, Any]] = None
+    for tag in position_tags_for(venue, symbol):
+        if _tag_matches_position(tag, side, qty, entry_price):
+            best = tag
+    return best
+
+
+def earliest_position_tag(
+    venue: str,
+    symbol: str,
+    side: str = "",
+    qty: float = 0.0,
+    entry_price: float = 0.0,
+) -> Optional[Dict[str, Any]]:
+    """Oldest fingerprint-matching tag for the position — the tag
+    stream's record of when THIS position was opened (TASK-STR-FWD-026),
+    close-aware (TASK-STR-FWD-027).
+
+    Adoption restores the time-exit clock (position_opened_at) from this
+    tag's ``ts``. Later tags for the same position are adoption
+    corrections stamped at restart time; anchoring to any of them would
+    re-anchor the clock to a restart, which is the defect being fixed.
+    ``position_tags_for`` is already oldest-first, so the first
+    fingerprint match is the open record.
+
+    Close-awareness: a tag is skipped when the fill ledger already
+    books a close for its position at/after the tag's ``ts``
+    (``position_closed_in_ledger`` with the tag as reference). A
+    position reopened inside the fingerprint tolerances after a booked
+    close still matches its ORIGINAL open tag — anchoring to it would
+    compute the new position's time exit from the first entry and
+    market-close it on the first management pass (PR #1058 review
+    condition C1, probe-confirmed). The anchor must be the reopen
+    tag, not the original entry. A tag with no usable ``ts`` cannot be
+    proven closed, so it is returned as-is (the adoption caller falls
+    back to the adoption instant on ``ts <= 0``). None when every
+    matching tag is closed, or when no tag matches."""
+    for tag in position_tags_for(venue, symbol):
+        if not _tag_matches_position(tag, side, qty, entry_price):
+            continue
+        tag_ts = _finite(tag.get("ts"), 0.0)
+        if tag_ts > 0 and position_closed_in_ledger(
+            venue, symbol, side=side, qty=qty, entry_price=entry_price,
+            since_ts=tag_ts,
+        ):
+            continue
+        return tag
+    return None
+
+
+def position_closed_in_ledger(
+    venue: str,
+    symbol: str,
+    side: str = "",
+    qty: float = 0.0,
+    entry_price: float = 0.0,
+    since_ts: float = 0.0,
+) -> bool:
+    """True when the fill ledger already books a close for this position.
+
+    The open reference is ``since_ts`` when given, else the earliest
+    fingerprint-matching tag (falling back to the earliest tag for the
+    symbol): the tag stream is the only open-time record the tag
+    writers have. A fill for the same (venue, symbol) — side too, when
+    known — exiting at/after that reference means the position the
+    tags describe is closed; a broker read still showing it is stale
+    and must not be re-tagged (live evidence 2026-11-16: the closed
+    trade-470 sleeve position collected 31 re-tags after its close).
+    No tags at all -> False: a fill for the symbol alone does not prove
+    THIS position closed."""
+    ref = _finite(since_ts, 0.0)
+    if ref <= 0:
+        tags = position_tags_for(venue, symbol)
+        if not tags:
+            return False
+        ref = _finite(tags[0].get("ts"), 0.0)
+        for tag in tags:
+            if _tag_matches_position(tag, side, qty, entry_price):
+                ref = _finite(tag.get("ts"), 0.0)
+                break
+    for row in read_fills():
+        if str(row.get("venue") or "") != str(venue):
+            continue
+        if str(row.get("symbol") or "") != str(symbol):
+            continue
+        if side and str(row.get("side") or "").upper() not in ("", str(side).upper()):
+            continue
+        exit_time = _finite(row.get("exit_time"), 0.0)
+        if exit_time > 0 and exit_time >= ref:
+            return True
+    return False
+
+
+# ---------------------------------------------------------------------------
 # Alerts (reconciliation / venue health)
 # ---------------------------------------------------------------------------
 def _load_alerts() -> Dict[str, Any]:
@@ -376,21 +560,36 @@ def _save_alerts(data: Dict[str, Any]) -> None:
         os.replace(tmp, path)
 
 
-def raise_alert(kind: str, detail: str) -> None:
-    """Latch an alert kind active. Logged at ERROR on first raise."""
+def raise_alert(
+    kind: str, detail: str, *, stamp: Optional[Dict[str, Any]] = None
+) -> None:
+    """Latch an alert kind active. Logged at ERROR on first raise.
+
+    ``stamp`` (TASK-STR-FWD-017): when provided, stored on the latch as
+    ``last_rejected`` so the row whose rejection raised the alert stays
+    individually attributable instead of being lost when the next raise
+    overwrites ``detail``. When omitted, an existing stamp is preserved
+    — mirroring how ``since`` is preserved. Latch files written before
+    this change carry no stamp and load unchanged.
+    """
     try:
         with _LOCK:
             data = _load_alerts()
             alerts = data.setdefault("alerts", {})
             current = alerts.get(kind) or {}
             first = not current.get("active")
-            alerts[kind] = {
+            entry = {
                 "active": True,
                 "since": current.get("since") or _iso(time.time()),
                 "updated_at": _iso(time.time()),
                 "detail": str(detail)[:500],
                 "count": int(current.get("count", 0) or 0) + 1,
             }
+            if stamp is not None:
+                entry["last_rejected"] = dict(stamp)
+            elif current.get("last_rejected") is not None:
+                entry["last_rejected"] = current["last_rejected"]
+            alerts[kind] = entry
             _save_alerts(data)
         if first:
             logger.error(f"[MEASUREMENT] ALERT {kind}: {detail}")

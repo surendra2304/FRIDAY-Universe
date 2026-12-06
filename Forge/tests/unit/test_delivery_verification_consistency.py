@@ -49,7 +49,13 @@ async def test_package_delivery_runs_fresh_verification_when_none_exists(temp_di
 
     # Deliberately broken code: a syntax error, guaranteed to fail the Build
     # & Syntax Check (and therefore the overall verification battery).
-    wm.write_project_file(task_id, "main.py", "def broken(:\n    pass\n")
+    # Planted directly on disk, not via write_project_file: the REL-028
+    # guard on that funnel rightly refuses unparseable .py, and this test's
+    # subject is the delivery packager's fresh-verification path — the file
+    # only has to exist for the battery to indict it.
+    (wm.get_workspace_paths(task_id).project / "main.py").write_text(
+        "def broken(:\n    pass\n", encoding="utf-8"
+    )
 
     paths = wm.get_workspace_paths(task_id)
     verification_report_path = paths.artifacts / "verification_report.json"

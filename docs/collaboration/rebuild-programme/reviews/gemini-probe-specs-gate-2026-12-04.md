@@ -1,0 +1,2 @@
+# Gemini 2 — December re-probe specifications gate, 2026-12-04 (filed 2026-12-04; Gemini conversation 6eed60c5376d9ad4)
+ALL FIVE SPECS READY, no REVISE: STR-094, FRG-037, FUT-033, P12-03, P14-10. Standard fidelity, assertion decidability, BLOCKED honesty and consistency with the VER-TTL-001 schema settlement + the coordinator's blocked-fixture resolution all confirmed. The specs are READY to file alongside TASK-PRB-001; their live runs still wait on the retrieval items (P12-03 fixture/outcome, FRG-037 cases, FUT-033 baseline path/values, P14-10 contract).

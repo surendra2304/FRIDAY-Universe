@@ -1,9 +1,7 @@
 import asyncio
 import json
 import os
-import signal
 import uuid
-from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
@@ -36,6 +34,7 @@ from app.providers.base import ProviderMessage, ProviderRequest
 from app.providers.gateway import model_gateway
 from app.providers.http_client import http_client_pool
 from app.routers.admin_analytics import analytics_router
+from app.routers.admin_dashboard import admin_dashboard_router
 from app.routers.multi_model_deliberation import router as deliberation_router
 from app.routers.self_evolving_reasoning import router as evolving_reasoning_router
 from services.reasoning_chain_optimizer import router as reasoning_optimizer_router
@@ -129,22 +128,12 @@ async def lifespan(app: FastAPI):
             interval_seconds=float(getattr(production_config, "MEMORY_TRIM_WATCHDOG_SECONDS", 30.0))
         )
     )
-    loop = asyncio.get_running_loop()
-
-    def _on_signal(sig_name: str) -> None:
-        logger.info("Received %s signal, initiating clean shutdown sequence...", sig_name)
-
-    def _signal_callback(signal_name: str) -> Callable[[], None]:
-        def callback() -> None:
-            _on_signal(signal_name)
-
-        return callback
-
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        try:
-            loop.add_signal_handler(sig, _signal_callback(sig.name))
-        except (NotImplementedError, RuntimeError, AttributeError):
-            pass
+    # Do NOT install signal handlers here. uvicorn installs its own SIGTERM /
+    # SIGINT handlers before the lifespan runs; a loop.add_signal_handler()
+    # registration from the lifespan replaces uvicorn's disposition with a
+    # callback that cannot stop the server, so SIGTERM would never trigger
+    # shutdown and systemd would SIGKILL the process at TimeoutStopSec.
+    # Shutdown belongs to uvicorn; the cleanup below runs on lifespan exit.
 
     yield
 
@@ -359,6 +348,10 @@ app.include_router(providers_router, dependencies=[Depends(require_inference_api
 app.include_router(forge_router, dependencies=[Depends(require_inference_api_key)])
 app.include_router(batch_router, dependencies=[Depends(require_inference_api_key)])
 app.include_router(analytics_router, dependencies=[Depends(require_inference_api_key)])
+# TASK-IG2-INF-03: read-only admin dashboard (provider health, quota burn,
+# per-key usage, recent failovers). It exposes audit data, so it sits behind
+# the same fail-closed API-key boundary as the other audit surfaces.
+app.include_router(admin_dashboard_router, dependencies=[Depends(require_inference_api_key)])
 app.include_router(nexus_router, dependencies=[Depends(require_inference_api_key)])
 app.include_router(debate_router, dependencies=[Depends(require_inference_api_key)])
 app.include_router(governance_router, dependencies=[Depends(require_inference_api_key)])

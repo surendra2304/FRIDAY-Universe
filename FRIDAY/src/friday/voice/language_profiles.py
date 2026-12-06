@@ -17,11 +17,20 @@ What a profile does when configured (FRIDAY_VOICE_LANGUAGE):
    optional-sections aggregator) tells the model the call's primary
    language, so replies start in it rather than waiting to mirror.
 
-What it deliberately does NOT do: with no profile configured the
-worker behaves exactly as before — no language is passed and Gemini
-Live mirrors the caller's language natively (TASK-VOI-009's design).
-The owner's own line is untouched unless he sets the variable.
-
+TASK-VOI-042 (P0, owner live test 2026-11-25 ~15:54 IST): the
+default is no longer "unset means native mirroring". The owner's
+own session ran unset, Gemini auto-detected, and his English was
+transcribed in Hindi and Telugu script ("ए, पड़को।",
+"Stratex స్పష్టంగా తెలుసు.") while she answered the fragments.
+The P0 directive pins the owner's English (en-IN): with no
+explicit FRIDAY_VOICE_LANGUAGE the effective language is en-IN —
+the model language, the input-transcription language_codes, the
+instruction section and the status file all read en-IN. An
+explicit FRIDAY_VOICE_LANGUAGE still wins (business deployments
+keep their pinned profile; a Telugu session is one env var away).
+``configured_language()`` keeps its old meaning (the explicit
+config, or None) so callers that need "was anything configured"
+keep working; ``effective_language()`` is the session default.
 Safety: if the deployed livekit google plugin generation predates
 the ``language`` option, the worker catches the TypeError and builds
 without it (see _build_realtime_model) — a profile can degrade to
@@ -29,7 +38,18 @@ today's mirroring, never to a dead call.
 
 The profile table is data, not code paths: adding a language is one
 row. Codes follow the Gemini Live BCP-47 list.
+
+TASK-P18-01 (owner live test 2026-11-30, bilingual EN+TE
+code-switching): FRIDAY_VOICE_LANGUAGE=bilingual keeps the single
+primary model language en-IN (the Gemini Live ``language`` option
+takes one code) and widens the transcription anchor list to
+[en-IN, te-IN], with a mirror instruction in place of the
+"speak primarily English" line. The en-IN pin is the baseline the
+bilingual mode preserves, not removes: the model language stays
+en-IN, the transcription list is never empty, and a junk value
+still falls back to [en-IN].
 """
+
 from __future__ import annotations
 
 import os
@@ -64,16 +84,35 @@ for _profile in PROFILES.values():
     _BY_NAME[_profile.native_name] = _profile
 
 
+# TASK-P18-01: the bilingual mode is not an eleventh profile row —
+# the model language stays en-IN, so it carries the primary code and
+# lives outside PROFILES (the eleven-row table is pinned by test).
+BILINGUAL_VALUE = "bilingual"
+BILINGUAL_CODES = ("en-IN", "te-IN")
+BILINGUAL_PROFILE = LanguageProfile("en-IN", "English (India) + Telugu", "English + తెలుగు")
+
+
+def is_bilingual(environ=None) -> bool:
+    """True when FRIDAY_VOICE_LANGUAGE selects the bilingual mode."""
+    env = os.environ if environ is None else environ
+    raw = (env.get("FRIDAY_VOICE_LANGUAGE") or "").strip()
+    return raw.replace("_", "-").lower() == BILINGUAL_VALUE
+
+
 def resolve(value: "str | None") -> "LanguageProfile | None":
     """Resolve an env value (code or name, any case) to a profile.
 
-    Accepts "te-IN", "te_in", "TE-IN", "Telugu", "telugu". Unknown or
-    empty values resolve to None — an unrecognised profile must never
-    break session build; it simply means "no profile", i.e. today's
+    Accepts "te-IN", "te_in", "TE-IN", "Telugu", "telugu" — and
+    "bilingual" (TASK-P18-01), which resolves to the bilingual
+    profile whose primary code is en-IN. Unknown or empty values
+    resolve to None — an unrecognised profile must never break
+    session build; it simply means "no profile", i.e. today's
     native language mirroring."""
     raw = (value or "").strip()
     if not raw:
         return None
+    if raw.replace("_", "-").lower() == BILINGUAL_VALUE:
+        return BILINGUAL_PROFILE
     code = raw.replace("_", "-")
     for known, profile in PROFILES.items():
         if code.lower() == known.lower():
@@ -88,14 +127,56 @@ def configured_language(environ=None) -> "str | None":
     return profile.code if profile else None
 
 
+# TASK-VOI-042: the owner's English is the session default. An
+# unrecognised FRIDAY_VOICE_LANGUAGE falls back here too — a typo
+# must never silently re-enable native mirroring (the 2026-11-25
+# failure mode), it lands on the pinned default instead.
+DEFAULT_CODE = "en-IN"
+
+
+def effective_language(environ=None) -> str:
+    """The session language: the configured profile, or en-IN.
+
+    Always a code, never None — this is what the worker pins into
+    the realtime model, the input-transcription language_codes, the
+    instruction section and the status file."""
+    return configured_language(environ) or DEFAULT_CODE
+
+
+def effective_transcription_codes(environ=None) -> "list[str]":
+    """The STT anchor list for the session. Never empty.
+
+    Bilingual mode (TASK-P18-01) anchors [en-IN, te-IN]; any other
+    value anchors the single effective language. An empty list is
+    the VOI-042 failure mode (auto-detect re-scripts English into
+    Hindi/Telugu script) and is unreachable by config: unset, empty
+    and junk values all land on [en-IN]."""
+    if is_bilingual(environ):
+        return list(BILINGUAL_CODES)
+    return [effective_language(environ)]
+
+
 def instruction_section(environ=None) -> str:
-    """The aggregator contract (TASK-IG-VOI-01): empty unless a
-    profile is configured, so the owner's default instructions are
-    byte-identical to before."""
+    """The aggregator contract (TASK-IG-VOI-01): the effective
+    language's section — TASK-VOI-042 pins the default to en-IN, so
+    the section is present on every call and tells the model to
+    speak primarily English (India) from the first word unless the
+    user switches language mid-call. TASK-P18-01: the bilingual
+    mode replaces that line with a mirror instruction — understand
+    and mirror the user's English/Telugu mixing, including inside
+    one sentence."""
     env = os.environ if environ is None else environ
-    profile = resolve(env.get("FRIDAY_VOICE_LANGUAGE"))
-    if profile is None:
-        return ""
+    if is_bilingual(env):
+        return (
+            "LANGUAGE PROFILE: this call is bilingual — English "
+            "(India) (en-IN) + Telugu (te-IN). Understand and mirror "
+            "the user's mixing of English and Telugu, including "
+            "inside one sentence; reply in the language(s) the user "
+            "just used; transcribe Telugu in Telugu script and "
+            "English in Latin script, never force-fit one into the "
+            "other; keep the same brevity and confirmation rules."
+        )
+    profile = resolve(env.get("FRIDAY_VOICE_LANGUAGE")) or PROFILES[DEFAULT_CODE]
     return (
         f"LANGUAGE PROFILE: this call is configured for "
         f"{profile.name} ({profile.code}). Speak primarily in "

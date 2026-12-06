@@ -53,7 +53,7 @@ def test_embedding_circuit_breaker_fails_fast_on_quota():
 @pytest.mark.unit
 def test_hardware_test_marker_isolation():
     """Verify that hardware tests are decorated with the 'hardware' marker so they are excluded by default."""
-    import tests.test_real_live_hardware as hw_module
+    import FRIDAY.tests.test_real_live_hardware as hw_module
     marker = getattr(hw_module, "pytestmark", None)
     assert marker is not None
     assert getattr(marker, "name", "") == "hardware" or "hardware" in str(marker)

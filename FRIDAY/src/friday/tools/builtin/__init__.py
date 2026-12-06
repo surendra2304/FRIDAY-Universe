@@ -37,7 +37,21 @@ from friday.tools.builtin.phone_ui_control import (
     PhoneUiDumpTool,
     PhoneUiTaskTool,
 )
+from friday.tools.builtin.escrcpy_control import (
+    EscrcpyAutomationTool,
+    EscrcpyLaunchPlanTool,
+)
+from friday.tools.builtin.lead_gen_tools import LeadGenerateTool
+from friday.tools.builtin.local_business_tools import LocalBusinessTool
+from friday.tools.builtin.meeting_followup_tools import (
+    MeetingFollowUpCreateTool,
+    MeetingFollowUpDecideTool,
+    MeetingFollowUpListTool,
+)
 from friday.tools.builtin.browser_tool import BrowserAutomationTool
+from friday.tools.builtin.book_translation_tools import BookPageTranslateTool
+from friday.tools.builtin.rsvp_tools import RsvpControlTool, RsvpStartTool, RsvpStatusTool
+from friday.tools.builtin.signal_brief_tools import GenerateSignalBriefTool
 from friday.tools.builtin.fleet_dispatch import FleetDispatchTool
 from friday.tools.builtin.fleet_status import FleetStatusTool
 from friday.tools.builtin.forge_code_task import ForgeCodeTool
@@ -71,6 +85,7 @@ from friday.tools.builtin.dev_tools import (
 from friday.tools.builtin.dictionary_tool import DictionaryTool
 from friday.tools.builtin.email_tools import DraftEmailTool, SendEmailTool
 from friday.tools.builtin.gmail_tools import DraftGmailTool, ReadGmailInboxTool, SendGmailTool
+from friday.tools.builtin.agentic_inbox_tools import InboxDraftsTool, TriageInboxTool
 from friday.tools.builtin.whatsapp_tools import OpenWhatsAppTool, SendWhatsAppMessageTool
 from friday.tools.builtin.execute_computer_action import ExecuteComputerActionTool
 from friday.tools.builtin.face_auth import EnrollFaceIdentityTool, VerifyFaceIdentityTool
@@ -81,6 +96,14 @@ from friday.tools.builtin.followup_tools import (
     FollowUpAddTool,
     FollowUpCompleteTool,
     FollowUpListTool,
+)
+from friday.tools.builtin.crm_tools import (
+    CrmContactAddTool,
+    CrmContactGetTool,
+    CrmContactListTool,
+    CrmDealAddTool,
+    CrmDealStageTool,
+    CrmFollowupsDueTool,
 )
 from friday.tools.builtin.git_tools import GitCommitTool, GitPushTool, GitStatusTool
 from friday.tools.builtin.workflow_template_tools import (
@@ -106,11 +129,14 @@ from friday.tools.builtin.laptop_control import (
     LaptopClickTool,
     LaptopListDevicesTool,
     LaptopLockTool,
+    LaptopMediaKeyTool,
+    LaptopMediaStatusTool,
     LaptopOpenAppTool,
     LaptopOpenUrlTool,
     LaptopRunCommandTool,
     LaptopScreenshotTool,
     LaptopTypeTextTool,
+    SpotifyControlTool,
 )
 from friday.tools.builtin.laptop_dictation import LaptopDictateTool
 from friday.tools.builtin.laptop_pc_care import (
@@ -119,6 +145,7 @@ from friday.tools.builtin.laptop_pc_care import (
     LaptopPcHealthTool,
     LaptopStorageCheckTool,
     LaptopStorageRepairTool,
+    LaptopStorageSequencesTool,
 )
 from friday.tools.builtin.laptop_browser_control import LaptopBrowserTaskTool
 from friday.tools.builtin.laptop_screen_vision import LaptopDescribeScreenTool
@@ -145,6 +172,7 @@ from friday.tools.builtin.self_development import (
     SelfDevelopTool,
     SelfRepairTool,
 )
+from friday.tools.builtin.task_board import TaskBoardTool
 from friday.tools.builtin.screen_ocr import (
     FindOnScreenTool,
     GetActiveAppContextTool,
@@ -202,13 +230,31 @@ __all__ = [
     "PhoneTypeTextTool",
     "PhoneUiDumpTool",
     "PhoneUiTaskTool",
+    "EscrcpyAutomationTool",
+    "EscrcpyLaunchPlanTool",
+    "LeadGenerateTool",
+    "LocalBusinessTool",
+    "MeetingFollowUpCreateTool",
+    "MeetingFollowUpDecideTool",
+    "MeetingFollowUpListTool",
     "SwipeScreenTool",
     "TapScreenTool",
     "BrowserAutomationTool",
+    "BookPageTranslateTool",
+    "RsvpControlTool",
+    "RsvpStartTool",
+    "RsvpStatusTool",
+    "GenerateSignalBriefTool",
     "CalculatorTool",
     "CloseApplicationTool",
     "ControlLightTool",
     "ControlPlugTool",
+    "CrmContactAddTool",
+    "CrmContactGetTool",
+    "CrmContactListTool",
+    "CrmDealAddTool",
+    "CrmDealStageTool",
+    "CrmFollowupsDueTool",
     "CreateGitBranchTool",
     "CreateGitHubIssueTool",
     "DictionaryTool",
@@ -251,6 +297,9 @@ __all__ = [
     "LaptopOpenUrlTool",
     "LaptopRunCommandTool",
     "LaptopLockTool",
+    "LaptopMediaKeyTool",
+    "LaptopMediaStatusTool",
+    "SpotifyControlTool",
     "LaptopDescribeScreenTool",
     "LaptopScreenshotTool",
     "LaptopDictateTool",
@@ -259,6 +308,7 @@ __all__ = [
     "LaptopPcHealthTool",
     "LaptopStorageCheckTool",
     "LaptopStorageRepairTool",
+    "LaptopStorageSequencesTool",
     "LaptopBrowserTaskTool",
     "LaptopTypeTextTool",
     "ListGitHubIssuesTool",
@@ -276,6 +326,8 @@ __all__ = [
     "ProposeComputerActionTool",
     "ReadActiveWindowTextTool",
     "ReadGmailInboxTool",
+    "TriageInboxTool",
+    "InboxDraftsTool",
     "ReadOwnCodebaseTool",
     "ReadScreenTextTool",
     "RememberFactTool",
@@ -292,6 +344,7 @@ __all__ = [
     "SystemControlTool",
     "FleetDispatchTool",
     "FleetStatusTool",
+    "TaskBoardTool",
     "TaskStatusQueryTool",
     "ForgeCodeTool",
     "IntelXResearchTool",
@@ -319,3 +372,4 @@ __all__ = [
     "WriteCodeFileTool",
     "YouTubeTool",
 ]
+

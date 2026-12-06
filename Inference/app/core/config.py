@@ -1,6 +1,6 @@
 """Application configuration settings for Inference."""
 
-from typing import Anyfrom pydantic import Field, field_validatorfrom pydantic_settings import BaseSettings, SettingsConfigDictclass Settings(BaseSettings):
+from typing import Anyfrom pydantic import AliasChoices, Field, field_validatorfrom pydantic_settings import BaseSettings, SettingsConfigDictclass Settings(BaseSettings):
     """Application settings loaded from environment variables and .env file."""
 
     model_config = SettingsConfigDict(
@@ -69,7 +69,13 @@ from typing import Anyfrom pydantic import Field, field_validatorfrom pydanti
     FRIDAY_API_KEY: str | None = Field(default=None)
 
     MEMORA_URL: str = Field(default="http://memora:8000", description="Memora Agent 3 URL")
-    MEMORA_API_KEY: str | None = Field(default=None)
+    # TASK-MEM-005-R1: this field carries Inference's OWN Memora credential.
+    # MEMORA_API_KEY (Memora's own key) is never read here; get_peer_config
+    # presents Inference's dedicated/per-agent key to Memora as "Inference".
+    MEMORA_API_KEY: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("INFERENCE_MEMORA_API_KEY", "INFERENCE_API_KEY"),
+    )
 
     STRATEX_URL: str = Field(default="http://stratex:8000", description="Stratex Agent 7 URL")
     STRATEX_API_KEY: str | None = Field(default=None)
@@ -201,6 +207,16 @@ from typing import Anyfrom pydantic import Field, field_validatorfrom pydanti
     # 7 Active Cloud Provider API Keys (Supports single or comma-separated lists)
     GEMINI_API_KEY: str | None = Field(default=None)
     GEMINI_API_KEYS: str | None = Field(default=None)
+    #: TASK-INF-011: default thinking budget (tokens) for Gemini Flash
+    #: generation models. Measured on S1 (gemini-egress-diag, 2026-11-17):
+    #: gemini-3.6-flash tiny-prompt TTFB was 45.3s with default thinking
+    #: vs 22.6s with thinkingBudget=0, so the measured default is 0
+    #: (thinking disabled). Raise it only deliberately: every budget
+    #: token is latency before the first visible token. Applies to
+    #: Flash models only — the Pro family keeps its own allowance
+    #: (it cannot go below a 128-token budget) and a caller's explicit
+    #: thinking_budget extra_param always wins over this default.
+    GEMINI_FLASH_THINKING_BUDGET: int = Field(default=0, description="Default thinking token budget for Gemini Flash models (0 = thinking disabled, TASK-INF-011)")
 
     GROQ_API_KEY: str | None = Field(default=None)
     GROQ_API_KEYS: str | None = Field(default=None)
@@ -213,6 +229,12 @@ from typing import Anyfrom pydantic import Field, field_validatorfrom pydanti
 
     OPENROUTER_API_KEY: str | None = Field(default=None)
     OPENROUTER_API_KEYS: str | None = Field(default=None)
+
+    # TASK-INF-030: APInex gateway (https://api.apinex.bond/v1), free-tier
+    # fallback rung. Key owner-provided 2026-11-23 (S2 CREDENTIALS.md);
+    # live probe 2026-11-24: free/qwen-3.8-max answers in 1.11s at $0.
+    APINEX_API_KEY: str | None = Field(default=None)
+    APINEX_API_KEYS: str | None = Field(default=None)
 
     COHERE_API_KEY: str | None = Field(default=None)
     COHERE_API_KEYS: str | None = Field(default=None)
@@ -332,6 +354,17 @@ from typing import Anyfrom pydantic import Field, field_validatorfrom pydanti
         default=False,
         description="Whether the locally loaded model supports OpenAI-style tool calling.",
     )
+    INFERENCE_CUSTOM_ENDPOINTS: str = Field(
+        default="",
+        description=(
+            "TASK-IG-INF-02: JSON array of operator-configured OpenAI-compatible endpoints; "
+            "each entry {name, base_url, models, api_key_env?} becomes a gateway provider "
+            "named custom-<name> whose models are addressable by id. Keys are read only "
+            "from each entry's own api_key_env variable - never from the pooled or "
+            "THIRD_PARTY_* key sets. Empty (default) registers nothing. Parsed fail-closed "
+            "by app.providers.custom_endpoints."
+        ),
+    )
     HUMAN_RATE_LIMIT_PER_HOUR: int = Field(
         default=600,
         ge=1,
@@ -426,6 +459,23 @@ from typing import Anyfrom pydantic import Field, field_validatorfrom pydanti
             "when it is needed."
         ),
     )
+    PRIMARY_ATTEMPT_MAX_SECONDS: float = Field(
+        default=15.0,
+        gt=0,
+        description=(
+            "Absolute cap in seconds on a single primary provider attempt, applied on top of "
+            "PRIMARY_ATTEMPT_FRACTION: the primary slice is min(fraction x request budget, this cap). "
+            "TASK-INF-010 measured the failure this prevents \u2014 a degraded provider that HANGS (Gemini "
+            "from Server 1, 2026-11-16: 11/11 gateway attempts timed out, zero 429s, quota buckets "
+            "<=10% used \u2014 not quota) held requests for the full 36s slice (0.6 x 60s) before failover "
+            "even started; callers saw 24.3s-to-503, a 43.9s repro, and 38-67s INF-009 probe "
+            "latencies. A non-streaming primary silent for this long is degraded for this fleet's "
+            "purposes, so the ladder gets the remaining budget instead. Small explicit budgets are "
+            "unaffected (the fraction governs below the cap). Raise this if a deployment's primaries "
+            "legitimately take longer than this to produce one non-streamed completion."
+            "TASK-INF-029 (2026-11-23) measured Gemini completion on the ~13.5k-token INF-019 probe shape at n=5 fresh (median 42.0 s, p95 >=150 s right-censored, 2/5 inside this 15 s slice; combined n=8 with INF-LLM-003: median 54.66 s, 3/8 inside) and kept this cap: no sane primary-slice deadline covers that tail, and the fallback ladder serves the same request end-to-end in 18.34 s." "TASK-INF-047 (2026-11-27) re-measured the same probe shape live on FRIDAY-Server at n=5 fresh (median 113.62 s, p95 >=150.1 s right-censored, 0/5 inside this 15 s slice; combined n=13 with INF-029 + INF-LLM-003: median 67.32 s, 3/13 inside) and kept this cap: the tail persists, and the fallback ladder serves the same request end-to-end in 18.59 s."
+        ),
+    )
 
     def get_peer_config(self, peer: str) -> tuple[str, str | None]:
         """Returns (url, api_key) for a given peer agent with private VCN fallback in production."""
@@ -489,7 +539,7 @@ from typing import Anyfrom pydantic import Field, field_validatorfrom pydanti
     def validate_environment(self) -> dict[str, Any]:
         """Validate startup configuration and return runtime provider readiness summary."""
         configured_providers = []
-        for prov in ("gemini", "groq", "cerebras", "openrouter", "mistral", "openai", "nvidia", "cohere", "huggingface"):
+        for prov in ("gemini", "groq", "cerebras", "openrouter", "apinex", "mistral", "openai", "nvidia", "cohere", "huggingface"):
             if self.get_provider_keys(prov):
                 configured_providers.append(prov)
         if self.LOCAL_ENABLED:

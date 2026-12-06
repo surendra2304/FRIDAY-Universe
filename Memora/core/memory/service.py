@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import logging
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 
 from storage.relational.models import (
     MemoryRecord,
@@ -121,6 +122,14 @@ class MemoryService:
         purpose: Optional[str] = None
     ) -> MemoryRecord:
         from core.memory.pipeline.secret_scanner import SecretScanner
+        # Deferred like the scanner import above: the pipeline package imports
+        # this module, so its helpers cannot be imported at module level.
+        from core.memory.pipeline.deduplication import (
+            compute_content_hash,
+            compute_dedupe_key,
+            extract_subject,
+            find_exact_duplicate,
+        )
 
         SecretScanner.validate_content_safety(memory_in.content_text)
         tenant_id = str(getattr(memory_in, "tenant_id", "default") or "default")
@@ -302,6 +311,31 @@ class MemoryService:
             if memory_in.memory_type == MemoryType.PROCEDURAL:
                 requested_lifecycle = LifecycleState.CANDIDATE
 
+        # Exact-duplicate check (MEM-004 fix), placed after every refusal
+        # above so coalescing only ever applies to a write that would
+        # otherwise succeed. This direct path historically had NO content
+        # dedupe — only the optional idempotency key — and it never populated
+        # content_hash, so re-writing the same fact always inserted a fresh
+        # copy. Same rule as the write pipeline: (tenant, owner, content
+        # hash, provenance subject) identifies the fact; a hit returns the
+        # canonical record. The owner here is already constrained to the
+        # authenticated actor, so the returned record is the caller's own.
+        content_hash = compute_content_hash(memory_in.content_text)
+        dedupe_subject = extract_subject(memory_in.provenance)
+        owner_agent_normalized = normalize_agent_name(owner.name)
+        dedupe_key = compute_dedupe_key(
+            tenant_id, owner_agent_normalized, content_hash, dedupe_subject
+        )
+        existing_exact = find_exact_duplicate(
+            db,
+            tenant_id=tenant_id,
+            owner_agent=owner_agent_normalized,
+            content_hash=content_hash,
+            subject=dedupe_subject,
+        )
+        if existing_exact is not None:
+            return existing_exact
+
         # Create record with the 6-dimension identity scope resolved above.
         record = MemoryRecord(
             tenant_id=tenant_id,
@@ -317,6 +351,8 @@ class MemoryService:
             owner_agent=normalize_agent_name(owner.name),
             memory_type=memory_in.memory_type,
             content_text=memory_in.content_text,
+            content_hash=content_hash,
+            dedupe_key=dedupe_key,
             source=memory_in.source,
             provenance=canonical_provenance,
             confidence=memory_in.confidence,
@@ -333,7 +369,32 @@ class MemoryService:
             entities=memory_in.entities or [],
         )
         db.add(record)
-        db.flush()
+        try:
+            db.flush()
+        except IntegrityError:
+            # A unique index arbitrated a race the pre-insert lookups missed
+            # (the idempotency index, or the dedupe index when a concurrent
+            # identical write won). Adopt the winner when it is one of ours;
+            # anything else is a genuine integrity failure and propagates.
+            db.rollback()
+            winner = None
+            if idemp_key:
+                winner = db.query(MemoryRecord).filter(
+                    MemoryRecord.tenant_id == tenant_id,
+                    MemoryRecord.agent_id == resolved_agent,
+                    MemoryRecord.idempotency_key == idemp_key,
+                ).first()
+            if winner is None:
+                winner = find_exact_duplicate(
+                    db,
+                    tenant_id=tenant_id,
+                    owner_agent=owner_agent_normalized,
+                    content_hash=content_hash,
+                    subject=dedupe_subject,
+                )
+            if winner is None:
+                raise
+            return winner
 
         # SHARED membership rows. A `team-shared` namespace keeps its historical
         # "open to the team" meaning by carrying the `*` sentinel; the namespace
@@ -756,15 +817,37 @@ class MemoryService:
 
         tenant_id = getattr(record, "tenant_id", "default")
         if hard_delete:
-            tombstone = MemoryService._hard_erase_record(db, record)
-
-            PolicyEngine.log_audit_decision(
+            # TASK-SEN-003 fix-2: write the MEMORY_HARD_DELETED audit row
+            # BEFORE the physical erase, inside the same transaction.
+            # audit_logs.memory_id is an FK to memory_records.id (ON
+            # DELETE SET NULL); the original order — erase first, audit
+            # second — inserted the audit row after its parent was
+            # already deleted inside the transaction, so the audit flush
+            # failed with ORA-02291. log_audit_decision swallows that
+            # flush error, leaving the session poisoned, and the commit
+            # below raised PendingRollbackError (hard DELETE -> HTTP
+            # 500; verified in production after PR #633, whose SAVEPOINT
+            # isolation covers the sub-store deletes but not this audit
+            # write). Written first, the audit row commits atomically
+            # with the erase: if the erase fails, the audit row rolls
+            # back with it and never claims a deletion that did not
+            # happen. The erase then nulls the row's memory_id column
+            # via ON DELETE SET NULL (the schema's designed behaviour),
+            # so the erased id is also preserved in the audit details.
+            audit_entry = PolicyEngine.log_audit_decision(
                 db,
                 PolicyDecision(True, "Hard deleted memory and references across relational, vector, graph, and cache stores.", "MEMORY_HARD_DELETED"),
                 actor_id=actor.id if actor else None,
                 memory_id=memory_id,
                 tenant_id=tenant_id
             )
+            if audit_entry is not None:
+                audit_entry.details = {
+                    **(audit_entry.details or {}),
+                    "memory_id": memory_id,
+                }
+
+            tombstone = MemoryService._hard_erase_record(db, record)
             db.commit()
 
             return {
@@ -862,31 +945,117 @@ class MemoryService:
             vec_ok = False
         tombstone.vector_deleted = bool(vec_ok)
 
-        # 2. Graph relationship deletion (Requirement 9: multi-store convergence)
-        try:
-            # TASK-SEN-003: same SAVEPOINT isolation as the vector step —
-            # a DatabaseError from this delete must degrade the
-            # tombstone flag, not poison the caller's transaction.
-            with db.begin_nested():
-                from storage.relational.models import MemoryRelationship
-                db.query(MemoryRelationship).filter(
-                    or_(
-                        MemoryRelationship.source_memory_id == memory_id,
-                        MemoryRelationship.target_memory_id == memory_id
-                    )
-                ).delete(synchronize_session=False)
-            tombstone.graph_deleted = True
-        except Exception:
-            tombstone.graph_deleted = False
+        # 2. Graph relationships — deliberately NOT deleted before the
+        # parent row (TASK-SEN-003 fix-3). Production evidence
+        # (2026-11-16): a hard delete whose transaction first deleted the
+        # record's memory_relationships rows — the bulk DELETE this step
+        # used to run inside a SAVEPOINT — then failed deterministically
+        # at the parent DELETE FROM memory_records with ORA-12860
+        # ("deadlock detected while waiting for a sibling row lock"),
+        # for every record with >= 1 relationship in either direction.
+        # Records with zero relationships erased cleanly on the same
+        # code, and a record with a superseded child (the unindexed
+        # self-FK) but no relationships also erased cleanly, isolating
+        # the in-transaction graph pre-delete as the trigger: the erase
+        # held memory_relationships row locks when the parent DELETE's
+        # FK maintenance re-engaged that table. So no statement in this
+        # transaction touches the child tables before the parent DELETE
+        # (step 3); on an FK-enforcing backend the schema's own actions
+        # remove the children inside the parent statement, and step 4
+        # cleans up whatever a non-enforcing backend leaves behind.
 
-        # 3. Cache eviction — performed, not asserted (TASK-MEM-006).
+        # 3. Relational deletion — a Core DELETE, not db.delete(record).
+        # The ORM unit-of-work would otherwise load the record's
+        # delete-orphan collections (outgoing/incoming relationships,
+        # shared agents) at flush and delete those child rows itself,
+        # ahead of the parent statement — re-introducing exactly the
+        # in-transaction child-row locks fix-3 removes. A Core DELETE
+        # leaves every child to the schema's FK actions, executed inside
+        # the parent statement: relationships and shared-agent rows are
+        # removed by ON DELETE CASCADE; audit_logs.memory_id and
+        # superseded_by_id children are cleared by ON DELETE SET NULL.
+        # Cache eviction first — performed, not asserted (TASK-MEM-006);
+        # it touches no database table.
         tombstone.cache_deleted = MemoryService._evict_memory_from_cache(
             tenant_id, memory_id
         )
+        from sqlalchemy import delete as sa_delete
 
-        # 4. Relational deletion
-        db.delete(record)
-        tombstone.relational_deleted = True
+        result = db.execute(
+            sa_delete(MemoryRecord).where(
+                MemoryRecord.id == memory_id,
+                MemoryRecord.tenant_id == tenant_id,
+            )
+        )
+        tombstone.relational_deleted = result.rowcount == 1
+        # The row is gone inside this transaction but the ORM object was
+        # not deleted through the unit-of-work; expunge it so no caller
+        # can act on its stale state afterwards.
+        db.expunge(record)
+        db.flush()
+
+        # 4. Child cleanup — AFTER the parent delete, so its locks can
+        # never deadlock a parent statement that has already run. On an
+        # FK-enforcing backend (production Oracle) every statement here
+        # matches zero rows: the cascade / SET NULL actions in step 3
+        # already did the work. On a backend that does not enforce FK
+        # actions (the SQLite test harness runs without PRAGMA
+        # foreign_keys) they complete the erasure explicitly, mirroring
+        # the schema's actions one-for-one. SAVEPOINT-isolated per the
+        # original TASK-SEN-003 lesson: a failure here degrades the
+        # tombstone flags instead of poisoning the caller's commit.
+        cleanup_ok = True
+        try:
+            with db.begin_nested():
+                from sqlalchemy import update as sa_update
+
+                from storage.relational.models import (
+                    AuditLog,
+                    MemoryRelationship,
+                    MemorySharedAgent,
+                )
+
+                db.query(MemoryRelationship).filter(
+                    or_(
+                        MemoryRelationship.source_memory_id == memory_id,
+                        MemoryRelationship.target_memory_id == memory_id,
+                    )
+                ).delete(synchronize_session=False)
+                db.query(MemorySharedAgent).filter(
+                    MemorySharedAgent.memory_id == memory_id
+                ).delete(synchronize_session=False)
+                db.execute(
+                    sa_update(AuditLog)
+                    .where(AuditLog.memory_id == memory_id)
+                    .values(memory_id=None)
+                )
+                db.execute(
+                    sa_update(MemoryRecord)
+                    .where(MemoryRecord.superseded_by_id == memory_id)
+                    .values(superseded_by_id=None)
+                )
+        except Exception:
+            cleanup_ok = False
+
+        # 5. Graph convergence check — the proof half: no relationship
+        # row may still reference the erased id, however it was removed.
+        try:
+            from storage.relational.models import MemoryRelationship
+
+            remaining_edges = (
+                db.query(MemoryRelationship)
+                .filter(
+                    or_(
+                        MemoryRelationship.source_memory_id == memory_id,
+                        MemoryRelationship.target_memory_id == memory_id,
+                    )
+                )
+                .count()
+            )
+            tombstone.graph_deleted = cleanup_ok and remaining_edges == 0
+        except Exception:
+            tombstone.graph_deleted = False
+
         tombstone.status = "CONVERGED" if tombstone.is_converged() else "PENDING_RETRY"
         db.flush()
         return tombstone

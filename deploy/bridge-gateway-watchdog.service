@@ -1,0 +1,25 @@
+[Unit]
+Description=FRIDAY Universe bridge/gateway health watchdog (TASK-REL-158)
+# One probe cycle of the public gateway + bridge liveness endpoints;
+# triggered by the timer every 60s. Judge liveness by the TIMER and the
+# state file: scripts/bridge_gateway_watchdog.py --status (exit 0 = fresh).
+Documentation=https://github.com/surendra2304/FRIDAY-Universe
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/friday_universe
+ExecStart=/opt/friday_universe/venv/bin/python scripts/bridge_gateway_watchdog.py --once
+# Alert forwarding (TASK-P9-11): the fleet Telegram alert path. The
+# watchdog invokes this once per NEW down alert and once on recovery,
+# with FLEET_ALERT_TEXT / FLEET_ALERT_JSON in the environment;
+# fleet_alert_notify.py forwards the raw text to the owner through
+# friday.proactive.owner_notify (kill switch, daily cap, per-key
+# cooldown and dedupe all live there). Quoted form is load-bearing:
+# the unquoted form truncates at the space (TASK-OBS-001 evidence).
+# The live Server-1 wiring is the drop-in
+# /etc/systemd/system/bridge-gateway-watchdog.service.d/alert-command.conf
+# carrying this same line; keep the two in sync.
+Environment="FLEET_ALERT_COMMAND=/opt/friday_universe/venv/bin/python /opt/friday_universe/scripts/fleet_alert_notify.py"
+User=ubuntu
+Nice=5
+StateDirectory=friday-universe

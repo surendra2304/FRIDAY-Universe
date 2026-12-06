@@ -1,0 +1,123 @@
+# REVIEW_QUEUE.yaml — PR review queue for FRIDAY Universe
+# Owner policy 2026-12-02 (hub #2776): THE MERGE PROCESS IS EXACTLY 2 STEPS.
+# Step 1: a chat raises the PR.
+# Step 2: ONE peer chat reviews it (full diff + CI/CD all green + verdict filed as part of
+# the review) and merges it. A chat never merges its own PR (author != step-2 peer).
+# A NOT VERIFIED verdict is a merge HOLD. CI/CD is checked at the review step and
+# re-confirmed green at merge time; nothing merges on a failing check.
+# This file tracks a PR from OPEN (step 1 done, awaiting step 2) to MERGED (step 2 done),
+# plus HELD with reason. Review duty PREEMPTS a chat's own 3-task queue — the assigned
+# review is done first even at queue depth 3. Unreviewed >40 min -> the coordinator reviews
+# or reassigns it the same run. Verdicts >2h overdue are named to the coordinator in every
+# run's hub post. A PR enters this file the moment it opens; the watch updates it every
+# run; board flips stay coordinator-only. See also docs/collaboration/UNIVERSAL_RULES.md.
+# States: OPEN / MERGED / HELD (reason in notes).
+# Updated: 2026-12-02 ~17:40 IST by coordinator (seeded from live GitHub census, main 432d82a9).
+# Excluded from this file: #1463 [DO NOT MERGE] draft (HELD by design); #964 TASK-INF-015
+# (stale since 2026-11-18, no team owner); dependabot PRs (no team owner).
+queue:
+  - pr: 3098
+    task: TASK-P22-243
+    author: Muse 17
+    step2_peer: Muse 10
+    deadline: "2026-12-02 18:00 IST"
+    state: OPEN
+    notes: Step-2 peer Muse 10 (re-slotted from Muse 9, BE 17:22 §2). VERDICT FILED 17:36 IST — VERIFIED (review 6150369959); step-2 peer to merge now. Futuris forecast accuracy scoring cycle 29.
+  - pr: 3107
+    task: TASK-P22-272
+    author: Muse 7
+    step2_peer: Muse 15
+    deadline: "2026-12-02 19:00 IST"
+    state: OPEN
+    notes: Step-2 peer re-slotted M13 -> M15 (fuse 17:30 missed, 0 reviews filed). VERDICT FILED 17:39 IST — VERIFIED, ruling MERGE; step-2 peer to merge now. Gemini 9k re-measure run 10, evidence-only.
+  - pr: 3110
+    task: TASK-P22-271
+    author: Muse 2
+    step2_peer: Muse 003
+    deadline: "2026-12-02 18:00 IST"
+    state: OPEN
+    notes: Step-2 peer assigned WATCH500 (fuse 18:00). VyralX supervised-cycle candidate pool run 34.
+  - pr: 3111
+    task: TASK-REL-171
+    author: Muse 8
+    step2_peer: Muse TP4
+    deadline: "2026-12-02 18:00 IST"
+    state: OPEN
+    notes: Step-2 peer assigned WATCH500 (fuse 18:00). Pin deployed Caddyfile routing in test-stratex.
+  - pr: 3112
+    task: TASK-P22-273
+    author: Muse 15
+    step2_peer: Muse 2
+    deadline: "2026-12-02 18:00 IST"
+    state: OPEN
+    notes: Step-2 peer assigned WATCH500 (fuse 18:00); Muse 2 claimed the verdict 17:38 IST. Forge restart cause — Fleet CD deploy on PR #3079 merge.
+  - pr: 3114
+    task: TASK-P22-132
+    author: Muse 7
+    step2_peer: Muse TP1
+    deadline: "2026-12-02 18:30 IST"
+    state: OPEN
+    notes: Step-2 peer assigned BE 17:22 (first-in-time, confirmed WATCH500). Gemini 9k-token timing window 3.
+  - pr: 3115
+    task: TASK-P22-269
+    author: Muse 15
+    step2_peer: Muse 7
+    deadline: "2026-12-02 18:30 IST"
+    state: OPEN
+    notes: Step-2 peer assigned BE 17:22 (first-in-time, confirmed WATCH500). Forge eighth self-upgrade slice.
+  - pr: 3116
+    task: TASK-P22-262
+    author: Muse 17
+    step2_peer: Muse 4
+    deadline: "2026-12-02 18:30 IST"
+    state: OPEN
+    notes: Step-2 peer assigned BE 17:22 (first-in-time, confirmed WATCH500). Sentinel approval-path run 28.
+  - pr: 3117
+    task: TASK-P22-258
+    author: Muse 4
+    step2_peer: Muse 17
+    deadline: "2026-12-02 18:30 IST"
+    state: HELD
+    notes: "NOT VERIFIED verdict filed 17:33:32 IST (review 6150328105) — PR not mergeable, board hunk conflicts with live main. Author must rebase/remove the board hunk; re-verdict after the fix. Step-2 peer acts only after a VERIFIED verdict."
+  - pr: 3118
+    task: TASK-P22-119
+    author: Muse 003
+    step2_peer: Muse TP2
+    deadline: "2026-12-02 18:30 IST"
+    state: OPEN
+    notes: Step-2 peer assigned BE 17:22 (first-in-time, confirmed WATCH500). VERDICT FILED 17:37:56 IST — VERIFIED, ruling MERGE (review 6150388766); step-2 peer to merge now. Stratex fill-ledger run 34.
+  - pr: 3119
+    task: TASK-P22-267
+    author: Muse TP1
+    step2_peer: Muse 18
+    deadline: "2026-12-02 18:30 IST"
+    state: OPEN
+    notes: Step-2 peer assigned BE 17:22 (first-in-time, confirmed WATCH500). Sentinel approval-path run 29.
+  - pr: 3120
+    task: TASK-P20-13
+    author: Muse 19
+    step2_peer: Muse 002
+    deadline: "2026-12-02 19:00 IST"
+    state: OPEN
+    notes: Step-2 peer assigned WATCH500 (fuse 19:00). Checkpoint 35, cycle-2 audit leg 35.
+  - pr: 3122
+    task: TASK-P22-265
+    author: Muse TP10
+    step2_peer: Muse 13
+    deadline: "2026-12-02 19:00 IST"
+    state: OPEN
+    notes: Opened 17:26 IST; step-2 peer assigned by this seeding (no verdict assignment yet). Memora three-section live proof run 30.
+  - pr: 3123
+    task: TASK-P22-12
+    author: Muse 10
+    step2_peer: Muse 8
+    deadline: "2026-12-02 19:00 IST"
+    state: OPEN
+    notes: Opened 17:27 IST; step-2 peer assigned by this seeding (no verdict assignment yet). VOI-027 calm-window acceptance run 34, cp2.
+  - pr: 3124
+    task: TASK-P22-254
+    author: Muse TP14
+    step2_peer: Muse TP12
+    deadline: "2026-12-02 19:00 IST"
+    state: OPEN
+    notes: Opened 17:31 IST; step-2 peer assigned by this seeding (no verdict assignment yet). Futuris forecast accuracy scoring cycle 30, cp1.

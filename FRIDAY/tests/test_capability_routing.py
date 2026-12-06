@@ -144,3 +144,109 @@ def test_capability_metadata_score_calculation():
 
     # Local deterministic score must be strictly lower (better) than external API call
     assert local_meta.compute_selection_score() < external_meta.compute_selection_score()
+
+
+# ============================================================================
+# 7. Lead Generation Routing (TASK-IG2-FRD-03-FIX-01)
+# ============================================================================
+
+def test_lead_generation_routing_for_natural_directory_request():
+    """The live FRD-054 failure: a natural lead request routed DIRECT_REASONING
+    (score -16.5) and lead_generate never executed. It must reach TOOL_EXECUTION
+    with required_tools == ["lead_generate"], as a single deterministic table hit."""
+    router = CapabilityRouter()
+
+    decision = router.route_request(
+        "Generate leads for me from this business directory page "
+        "https://www.findyello.com/jamaica/ category general, max 1 page")
+
+    assert decision.selected_capability == ExecutionCapabilityType.TOOL_EXECUTION
+    tools = [t for c in decision.candidate_evaluations for t in (c.required_tools or [])]
+    assert tools == ["lead_generate"]
+    assert router.deterministic_match_count(
+        "Generate leads for me from this business directory page "
+        "https://www.findyello.com/jamaica/ category general, max 1 page") == 1
+
+
+def test_lead_generation_routing_for_jaranks_request():
+    """The second FRD-054 leg: a JaRanks lead request must reach the tool too."""
+    router = CapabilityRouter()
+
+    decision = router.route_request(
+        "Generate leads from the JaRanks best insurance brokers page, "
+        "category insurance, max 1 page")
+
+    assert decision.selected_capability == ExecutionCapabilityType.TOOL_EXECUTION
+    tools = [t for c in decision.candidate_evaluations for t in (c.required_tools or [])]
+    assert tools == ["lead_generate"]
+
+
+def test_lead_generation_routing_for_explicit_tool_request():
+    """An explicit lead_generate invocation names the tool and must route to it."""
+    router = CapabilityRouter()
+
+    decision = router.route_request(
+        "Execute the lead_generate tool with directory_url "
+        "https://www.findyello.com/jamaica/, category general, max_pages 1")
+
+    assert decision.selected_capability == ExecutionCapabilityType.TOOL_EXECUTION
+    tools = [t for c in decision.candidate_evaluations for t in (c.required_tools or [])]
+    assert tools == ["lead_generate"]
+
+
+def test_lead_keywords_do_not_fire_on_verb_or_own_contacts():
+    """Narrow by design: bare 'leads' (verb) and the owner's own contact list
+    are not lead-generation errands and must stay conversational."""
+    router = CapabilityRouter()
+
+    for utterance in ("He leads the team every morning",
+                      "show me my contact list"):
+        decision = router.route_request(utterance)
+        assert decision.selected_capability == ExecutionCapabilityType.DIRECT_REASONING
+        tools = [t for c in decision.candidate_evaluations for t in (c.required_tools or [])]
+        assert "lead_generate" not in tools
+
+
+# ============================================================================
+# TASK-P22-27 (P22-02 F2): specific intent beats the generic fleet ping
+# ============================================================================
+
+def _winning_tools(decision):
+    chosen = decision.candidate_evaluations[0]
+    return chosen.required_tools or []
+
+
+def test_f2_memora_save_beats_fleet_ping():
+    """P22-02 case 13: 'save this to fleet memory' matched MEMORA_OP (25)
+    and FLEET ('fleet', 5); the cheap fleet ping (-9.0) used to win on
+    cost. Specificity must put memora_memory first."""
+    router = CapabilityRouter()
+    decision = router.route_request(
+        "save this to fleet memory: my favourite colour is blue")
+    assert decision.selected_capability == ExecutionCapabilityType.TOOL_EXECUTION
+    assert _winning_tools(decision) == ["memora_memory"]
+
+
+def test_f2_security_posture_beats_fleet_and_research():
+    """P22-02 case 34: 'research the fleet's security posture' matched
+    SECURITY ('security posture', 16), RESEARCH (8) and FLEET (5);
+    sentinel_security is the specific intent."""
+    router = CapabilityRouter()
+    decision = router.route_request("research the fleet's security posture")
+    assert decision.selected_capability == ExecutionCapabilityType.TOOL_EXECUTION
+    assert _winning_tools(decision) == ["sentinel_security"]
+
+
+def test_f2_plain_fleet_question_still_probes_fleet():
+    """P22-02 case 5 regression guard: a bare fleet question has only the
+    fleet candidate and must keep routing to get_fleet_status."""
+    router = CapabilityRouter()
+    decision = router.route_request("how's the fleet?")
+    assert _winning_tools(decision) == ["get_fleet_status"]
+
+
+def test_f2_memora_search_unchanged():
+    """P22-02 case 14 regression guard: single-table memora search."""
+    router = CapabilityRouter()
+    decision = router.route_request("search memora for my favourite colour")
+    assert _winning_tools(decision) == ["memora_memory"]

@@ -24,8 +24,11 @@ from futuris.core.enums import (
 )
 from futuris.core.hashing import content_hash_of
 from futuris.core.schemas import Driver, EvidenceRef, Forecast
+from futuris.core.series_providers import SeriesProvider, get_series_provider
 from futuris.core.universe_domains import UNIVERSE_TARGETS, DomainTargetSpec, get_target_spec
 from futuris.infra.logging import get_logger
+from futuris.models.registry import model_registry
+from futuris.models.selection import select_best_adapter
 from futuris.storage.repositories import ForecastRepository
 
 logger = get_logger("futuris.core.universe_forecasting")
@@ -41,6 +44,18 @@ REFRESH_BUDGET_SECONDS = 15.0
 #: database write.
 WRITE_GRACE_SECONDS = 2.0
 
+#: TASK-FUT-012 series-provider path: how much stored history a daily series
+#: is built from, and the minimum below which a fit would be numerology.
+PROVIDER_SERIES_DAYS = 28
+MIN_PROVIDER_POINTS = 10
+#: One forecast step on a daily series is the 24h horizon.
+PROVIDER_STEP_MINUTES = 1440
+#: Candidates for short daily series. seasonal_naive's registry default
+#: season (288 steps) is a 5-minute-grid artefact and meaningless at a daily
+#: step; the heavy candidates cost ~4.5s each for no proven gain on series
+#: this short. Naive and drift are honest baselines a surge must beat.
+PROVIDER_CANDIDATES = ["naive", "drift"]
+
 
 async def generate_universe_forecast(
     target: str,
@@ -48,10 +63,12 @@ async def generate_universe_forecast(
     session: AsyncSession | None = None,
     skip_intelx: bool = False,
     model_budget_seconds: float | None = None,
+    selector: Any | None = None,
+    series_fetcher: SeriesProvider | None = None,
 ) -> Forecast:
     """Produce a forecast for any FRIDAY Universe target.
 
-    There are exactly two honest ways to obtain a number here, and each is
+    There are exactly three honest ways to obtain a number here, and each is
     labelled with the provenance the client renders:
 
     * the caller supplies the estimate (``context.point_estimate`` /
@@ -61,6 +78,13 @@ async def generate_universe_forecast(
       series this deployment actually measures) -- the forecasting pipeline
       computes a number and the forecast is marked ``synthetic`` with the
       generator named as the source.
+    * nobody supplies one and the target names a series provider
+      (TASK-FUT-012) -- a daily series is read from Futuris's own stored
+      data, fitted through the same model-selection machinery as the
+      pipeline, and the forecast is marked ``live`` with the provider named
+      as the source. ``selector`` / ``series_fetcher`` are injectable so
+      tests can exercise this path without a statsforecast backend or a
+      database; production callers leave both unset.
 
     Every other target has no telemetry source in this deployment, so without
     caller context the forecast is returned in ``insufficient_data`` status
@@ -86,6 +110,16 @@ async def generate_universe_forecast(
     elif spec.pipeline_target:
         forecast = await _forecast_from_pipeline(
             spec, target, now, intelx_findings, model_budget_seconds=model_budget_seconds
+        )
+    elif spec.series_provider:
+        forecast = await _forecast_from_series_provider(
+            spec,
+            now,
+            intelx_findings,
+            session=session,
+            selector=selector,
+            series_fetcher=series_fetcher,
+            model_budget_seconds=model_budget_seconds,
         )
     else:
         forecast = _insufficient_data_forecast(
@@ -291,6 +325,199 @@ async def _forecast_from_pipeline(
     return forecast
 
 
+async def _forecast_from_series_provider(
+    spec: DomainTargetSpec,
+    now: datetime,
+    intelx_findings: list[str],
+    *,
+    session: AsyncSession | None,
+    selector: Any | None,
+    series_fetcher: SeriesProvider | None,
+    model_budget_seconds: float | None = None,
+) -> Forecast:
+    """Fit a forecast on a measured daily series from Futuris's stored data.
+
+    Refusal is preserved end-to-end: an unreadable provider, a series
+    shorter than ``MIN_PROVIDER_POINTS``, or an unavailable statsforecast
+    backend (``StatsForecastUnavailableError`` from the selector -- the
+    state of every deployment before the py3.12 flip) all land in
+    ``insufficient_data`` with the reason recorded, exactly like the
+    pipeline path.
+    """
+    try:
+        if series_fetcher is not None:
+            series = await series_fetcher(session, days=PROVIDER_SERIES_DAYS, now=now)
+        elif session is None:
+            raise RuntimeError(
+                f"target '{spec.target}' reads its series from stored data "
+                "but no database session was supplied"
+            )
+        else:
+            provider = get_series_provider(spec.series_provider or "")
+            series = await provider(session, days=PROVIDER_SERIES_DAYS, now=now)
+    except Exception as exc:
+        logger.warning("universe_forecast_series_unavailable", target=spec.target, error=str(exc))
+        return _insufficient_data_forecast(spec, now, error=exc, intelx_findings=intelx_findings)
+
+    if len(series) < MIN_PROVIDER_POINTS:
+        return _insufficient_data_forecast(
+            spec,
+            now,
+            error=RuntimeError(
+                f"stored series for target '{spec.target}' has {len(series)} daily "
+                f"points; {MIN_PROVIDER_POINTS} required before a fit is honest"
+            ),
+            intelx_findings=intelx_findings,
+        )
+
+    if all(float(v) == 0.0 for _, v in series):
+        # TASK-FUT-013: the providers zero-fill missing days, so a window in
+        # which the underlying store recorded NOTHING arrives as a full-length
+        # all-zero series and would otherwise fit into an ACTIVE forecast of
+        # 0.0 labelled LIVE -- an absent intake (e.g. the Memora event consumer
+        # never ran, or the IntelX feed was never enabled) presented as a
+        # measured zero volume. A measured series and an unmeasured one are
+        # indistinguishable inside the values alone, so the honest answer for
+        # a window with zero observed events is insufficient_data, exactly as
+        # for a short series. The target recovers on its own as soon as one
+        # event lands in the window.
+        return _insufficient_data_forecast(
+            spec,
+            now,
+            error=RuntimeError(
+                f"stored series for target '{spec.target}' contains no observed "
+                f"events in the {len(series)}-day window (every daily value is "
+                "0); refusing to present an unmeasured intake as a measured "
+                "zero-volume forecast"
+            ),
+            intelx_findings=intelx_findings,
+        )
+
+    try:
+        import pandas as pd
+
+        index = pd.DatetimeIndex(
+            [datetime(d.year, d.month, d.day, tzinfo=UTC) for d, _ in series]
+        )
+        values = pd.Series([float(v) for _, v in series], index=index, dtype=float)
+        features = pd.DataFrame(index=index)
+        val_steps = min(7, max(2, len(series) // 5))
+        select = selector if selector is not None else select_best_adapter
+        outcome = select(
+            PROVIDER_CANDIDATES,
+            x_train=features.iloc[:-val_steps],
+            y_train=values.iloc[:-val_steps],
+            y_val=values.iloc[-val_steps:].to_numpy(),
+            as_of=now,
+            val_steps=val_steps,
+            step_minutes=PROVIDER_STEP_MINUTES,
+            budget_seconds=model_budget_seconds,
+        )
+        adapter = outcome.adapter
+        adapter.fit(features, values, as_of=now)
+        prediction = adapter.predict(
+            horizon=1,
+            capacity_threshold=spec.high_risk_threshold,
+            probability_method="empirical",
+        )
+    except Exception as exc:
+        logger.warning("universe_forecast_series_fit_failed", target=spec.target, error=str(exc))
+        return _insufficient_data_forecast(spec, now, error=exc, intelx_findings=intelx_findings)
+
+    point = (
+        float(prediction.point_forecast[0])
+        if prediction.point_forecast
+        else float(prediction.central_estimate)
+    )
+    lower, upper = float(prediction.range_lower), float(prediction.range_upper)
+    if lower > upper:
+        lower, upper = upper, lower
+    try:
+        model_version = model_registry.get_version_string(adapter)
+    except Exception:
+        model_version = f"{adapter.name}@series-provider"
+    if getattr(outcome, "is_fallback", False):
+        model_version = f"{model_version}:fallback_after_candidate_failures"
+
+    evidence_id = uuid4()
+    evidence = EvidenceRef(
+        evidence_id=evidence_id,
+        source=f"stored_series:{spec.series_provider}",
+        source_trust=SourceTrust.HIGH,
+        signal_class=SignalClass.TELEMETRY,
+        as_of=now,
+        snapshot_path=f"inline://universe/{spec.target}/stored-series.json",
+        content_hash=content_hash_of(
+            {
+                "target": spec.target,
+                "provider": spec.series_provider,
+                "points": [(d.isoformat(), v) for d, v in series],
+            }
+        ),
+        evidence_class=EvidenceClass.LIVE,
+    )
+    drivers = [
+        Driver(
+            name=f"stored_series:{spec.series_provider} last={series[-1][1]:.0f} {spec.unit}",
+            direction="neutral",
+            strength=0.5,
+            leading_or_lagging="leading",
+            evidence_refs=[evidence_id],
+        )
+    ]
+    drivers.extend(
+        Driver(
+            name=finding,
+            direction="neutral",
+            strength=0.5,
+            leading_or_lagging="leading",
+            evidence_refs=[evidence_id],
+        )
+        for finding in intelx_findings[:2]
+    )
+
+    return Forecast(
+        forecast_id=uuid4(),
+        target=spec.target,
+        as_of=now,
+        horizon=timedelta(hours=24),
+        expires_at=now + timedelta(hours=24),
+        review_at=now + timedelta(hours=6),
+        prediction=point,
+        range_lower=lower,
+        range_upper=upper,
+        probability=prediction.exceedance_probability,
+        confidence=ConfidenceLevel.LOW,
+        drivers=drivers,
+        evidence=[evidence],
+        assumptions=[
+            f"fitted on Futuris's own stored daily series (provider "
+            f"'{spec.series_provider}', {len(series)} points); no resolved "
+            "outcomes back this target yet"
+        ],
+        model_version=model_version,
+        status=ForecastStatus.ACTIVE,
+        evidence_class=EvidenceClass.LIVE,
+        evidence_source=f"stored_series:{spec.series_provider}",
+        model_metadata={
+            "source": "stored_series_provider",
+            "provider": spec.series_provider,
+            "series_points": len(series),
+            "series_start": series[0][0].isoformat(),
+            "series_end": series[-1][0].isoformat(),
+            "series_last_value": series[-1][1],
+            **outcome.metadata(),
+            "calibration_notes": (
+                "No resolved outcomes back this target; confidence is reported LOW "
+                "because calibration quality is unmeasured, not because the estimate "
+                "is likely wrong."
+            ),
+            "intelx_context_included": bool(intelx_findings),
+            "prediction_is_not_authorization": True,
+        },
+    )
+
+
 def _insufficient_data_forecast(
     spec: DomainTargetSpec,
     now: datetime,
@@ -399,13 +626,40 @@ async def _recover_session(session: AsyncSession) -> None:
         logger.warning("refresh_session_recovery_failed", error=str(exc))
 
 
+def _spec_has_data_path(spec: DomainTargetSpec) -> bool:
+    """True when a target can produce a number without caller context.
+
+    Only pipeline targets and TASK-FUT-012 series-provider targets have a
+    data path in this deployment; every other target can only ever answer
+    ``insufficient_data`` without caller-supplied context.
+    """
+    return bool(spec.pipeline_target or spec.series_provider)
+
+
+def _prioritized(targets: list[str]) -> list[str]:
+    """Order a refresh pass so data-path targets are attempted first.
+
+    TASK-FUT-013: the registry lists the three series-provider targets
+    last, and a paced pass stops when its budget runs out -- with a slow
+    IntelX peer each earlier target can burn its full research timeout,
+    so the only targets that can produce a real (LIVE) forecast were the
+    ones the budget never reached. Targets without a data path keep
+    their registry order behind them; they can only refuse, so letting
+    them go last costs nothing.
+    """
+    return sorted(
+        targets,
+        key=lambda t: 0 if _spec_has_data_path(UNIVERSE_TARGETS[t]) else 1,
+    )
+
+
 async def refresh_all_within_budget(
     session: AsyncSession,
     *,
     budget_seconds: float = REFRESH_BUDGET_SECONDS,
 ) -> int:
     """Regenerate the forecast for every universe target, within the budget."""
-    return await _paced_pass(session, list(UNIVERSE_TARGETS), budget_seconds)
+    return await _paced_pass(session, _prioritized(list(UNIVERSE_TARGETS)), budget_seconds)
 
 
 async def refresh_missing_within_budget(
@@ -417,6 +671,23 @@ async def refresh_missing_within_budget(
     """Backfill universe targets that have no active forecast yet.
 
     ``present`` is updated in place so a caller can assemble the matrix from it.
+
+    TASK-FUT-013: a data-path target whose latest stored forecast is an
+    ``insufficient_data`` refusal counts as missing too. Before this, a
+    refusal written while the statsforecast backend was absent (every
+    deployment before the py3.12 flip) satisfied the matrix forever: the
+    target was never retried, so the flip alone could not produce its
+    first real forecast through this path. Targets without a data path
+    keep the old rule -- retrying them on every read would spend the
+    budget re-refusing targets that can only answer with caller context.
     """
-    missing = [t for t in UNIVERSE_TARGETS if t not in present]
-    return await _paced_pass(session, missing, budget_seconds, sink=present)
+    missing = [
+        target
+        for target, spec in UNIVERSE_TARGETS.items()
+        if present.get(target) is None
+        or (
+            _spec_has_data_path(spec)
+            and getattr(present[target], "status", None) == ForecastStatus.INSUFFICIENT_DATA
+        )
+    ]
+    return await _paced_pass(session, _prioritized(missing), budget_seconds, sink=present)

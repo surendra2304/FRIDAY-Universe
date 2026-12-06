@@ -6,6 +6,12 @@ UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
 
 from intelx.core.enums import ClaimStatus, ResearchMode, normalize_research_mode
+from intelx.core.owner_briefing import (
+    assess_stored_briefing,
+    render_change_conditions,
+    render_headline_block,
+    stored_headline,
+)
 
 CITATION_PATTERN = re.compile(r"\[([SC]):([a-zA-Z0-9_\-]+)\]")
 __all__ = [
@@ -566,6 +572,13 @@ def render_report_markdown(
             "Non-mock mode was configured, but no synthesis model call was made. This is not "
             "evidence of successful live research."
         )
+    elif mode_label == "SYNTHESIS FAILED / EXTRACTIVE FALLBACK":
+        # TASK-INT-056: the synthesis provider failed; the answer is the
+        # extractive excerpts of the verified claims, not a model synthesis.
+        mode_note = (
+            "The synthesis provider failed, so no model synthesis was produced; "
+            "the answer is the extractive excerpts of the verified claims."
+        )
     else:
         mode_label = "UNSPECIFIED"
         mode_note = "Runtime provenance is unavailable; do not infer that this is live research."
@@ -620,7 +633,16 @@ def export_text_citations(findings: list[Any], sources: list[Any]) -> str:
         for finding in findings
         for claim_id in (_get_val(finding, "claim_ids") or _get_val(finding, "claim_ids_json", []))
     }
-    lines: list[str] = ["### Key Findings with Citations\n"]
+    # TASK-INT-006: owner-briefing frame — headline answer and plain
+    # confidence first, "what would change this conclusion" after the
+    # evidence. The findings block and sources block below (including
+    # every [C:]/[S:] citation token) are unchanged, so CitationValidator
+    # behaviour is preserved.
+    assessment = assess_stored_briefing(findings, sources)
+    lines: list[str] = [
+        render_headline_block(stored_headline(findings), assessment),
+        "\n### Key Findings with Citations\n",
+    ]
     used_sources: set[str] = set()
 
     for idx, f in enumerate(findings, 1):
@@ -643,6 +665,10 @@ def export_text_citations(findings: list[Any], sources: list[Any]) -> str:
         prefix = "[Inference] " if str(status).lower() in ("inference", "unverified") else ""
         cite_str = f" ({' '.join(cites)})" if cites else ""
         lines.append(f"{idx}. {prefix}{statement}{cite_str} *(Confidence: {conf})*")
+
+    conditions_block = render_change_conditions(assessment, markdown=True)
+    if conditions_block:
+        lines.append("\n" + conditions_block)
 
     if used_sources or sources_by_id:
         lines.append("\n### Sources & Evidence References")

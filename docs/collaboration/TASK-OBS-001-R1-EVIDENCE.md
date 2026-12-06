@@ -1,0 +1,77 @@
+# TASK-OBS-001-R1 — EVIDENCE (live, work in progress)
+
+Task: prove six-host crash-loop and health-failure detection with actionable alerts (canon re-verification of TASK-OBS-001). Owner: Muse TP9. Branch: `musetp9/task-obs-001-r1` @ live main `e25579d8` (claim); AC-02/AC-03 leg ran 2026-12-04 ~10:23–10:34 IST against live main `cbc89c53` (verified first-hand at PR time).
+Assignment: pool pull, first-in-time (board #74, blob `a429eb00`, snapshot 23:35:45 IST, TASK-OBS-001-R1 AVAILABLE / owner null / P1). Claim: hub #3204 comment 7388178298 (2026-12-03 ~23:56 IST). Work-request schedule cancelled on claim.
+Usage: 19% of free weekly limit (last verified 08:18 IST, resets Dec 9, 6:07 PM IST; additional tokens 0% used).
+
+## AC-01 — six-host inventory coverage — PROBED LIVE 2026-12-04 ~00:02–00:11 IST (read-only)
+
+Bridge servers 1–6 probed first-hand via `run_shell` (read-only: hostname, uptime, `systemctl show`, localhost `/health` curls). Watcher code read from live main (`scripts/fleet_health_watcher.py`, blob `226e5dc8`, 414 lines): probes `http://127.0.0.1:{port}/health` with a 10 s timeout; CRASH_LOOP = NRestarts +>=3 within one ~5-min window; HEALTH_UNREACHABLE = unit active + /health timeout; alert command = `FLEET_ALERT_COMMAND` (OBS-014 forwarder, `scripts/fleet_alert_notify.py`, blob `149c92f1`).
+
+| Host | Watcher | Real service outcomes (probed) |
+|---|---|---|
+| S1 `friday-universe-vnic` (Oracle Server 1) | YES — unit + 5-min timer live; `FLEET_ALERT_COMMAND` wired (quoted form); map FRIDAY:10000, Inference:8001, Memora:8002, Stratex:8003, Futuris:8004, IntelX:8005, Forge:8006, Stratex-Daemon:- | Sentinel active, :8008 200 (2.4 s); Cortex active, :8009 200 (3.0 s); Memora :8002 200; Forge active but /health 8006 intermittently slow — 200 in 9.3 s at 00:10:54, unanswered in 8 s at 00:07 and 12 s at 00:08; FRIDAY/Inference/Stratex/Futuris/IntelX/Stratex-Daemon SERVICE_DOWN per watcher (they live on S3/S4/S6, not S1). Cycles 23:53:14, 23:58:17, 00:05:13, 00:10:09 IST all 2/8 healthy. Load 6.06 at 00:02. |
+| S2 `friday-universe-vnic-2` (Oracle Server 2) | YES — unit + timer live; wired; map Sentinel:8008, Cortex:8009, VyralX:8010, VyralX-Daemon:- | 0/4 healthy every cycle (23:58:50, 00:03:50 IST). Sentinel unit not-found, Cortex/VyralX/VyralX-Daemon MASKED, :8008/:8009/:8010 all 000 — the services live on S1 (Sentinel/Cortex) and S5 (VyralX); VyralX-Daemon is down on S5 too. |
+| S3 `friday-server` (FRIDAY-Server) | NO — unit + timer LoadState=not-found | FRIDAY active, :10000 200 (1.1 s); Inference active, :8001 200; Memora/Forge not here (:8002/:8006 000). |
+| S4 `stratex-server` (Stratex-Server) | NO — not-found | Stratex active, :8003 200 in 5.4 s (slow; 5 s curl timed out first); Stratex-Daemon active; NRestarts=1 each; Futuris not here. |
+| S5 `ip-172-26-12-48` (VyralX-Server) | NO — not-found | VyralX active, :8010 200; VyralX-Daemon inactive/dead (unit loaded, NRestarts=0); Sentinel/Cortex not here. |
+| S6 `ip-172-26-4-138` (IntelX-Server) | NO — not-found | IntelX active, :8005 **503** (1.4 s); Futuris active, :8004 **503** (2.9 s) — process present, behaviour dead; Forge/Memora not here. |
+
+### AC-01 findings (observed, not inferred)
+
+1. **Watcher coverage is 2/6 hosts.** Only S1/S2 run the watcher; S3–S6 have no watcher unit at all. No watcher sees Stratex (S4), VyralX (S5), IntelX/Futuris (S6), or FRIDAY/Inference (S3) on their real hosts.
+2. **Both watcher maps are stale vs. real placement.** The watcher probes localhost only, so S1 reports SERVICE_DOWN for six services that are healthy elsewhere (FRIDAY :10000 200 + Inference :8001 200 on S3; Stratex :8003 200 on S4; IntelX/Futuris 503 on S6 — down-as-503, not down-as-absent), and S2 reports 0/4 for services living on S1/S5. These standing SERVICE_DOWN alerts re-fire as NEW every 1800 s cooldown expiry.
+3. **Alert delivery path is live right now.** S1 journal, first-hand: `FLEET-ALERT-NOTIFY ...: sent; event_key=fleet_alert:FRIDAY:SERVICE_DOWN` 00:05:09 IST and `...: sent; event_key=fleet_alert:Forge:HEALTH_UNREACHABLE` 00:10:06 IST. Earlier in the evening the same path returned `daily_cap` (23:47 Inference, 23:53 Stratex/Futuris/IntelX/Stratex-Daemon) — the owner-notify daily cap was the binding constraint then; by 00:05 IST sends went through. Forwarder exit 0 = sent or deliberately gate-held; 2 = not delivered.
+4. **Live HEALTH_UNREACHABLE observed in the wild (AC-03 class, uncontrolled).** 00:09:47 IST `[WARNING] HEALTH_UNREACHABLE Forge: /health unreachable while unit active: TimeoutError: timed out` → alert SENT 00:10:06 IST. Forge /health is intermittently slow (9.3 s success vs. 12 s timeout within minutes). Note: the 00:10:09 cycle summary still reads 2/8 healthy — a /health timeout counts as healthy in the summary (`health_http is None` → `health_ok=True`) while still firing HEALTH_UNREACHABLE. Summary undercounts timeout-unhealthy.
+5. **Stale crash-loop markers in state files.** S1 state holds `Inference:CRASH_LOOP` (epoch 1795507512, ~Dec 1) and S2 holds `VyralX:CRASH_LOOP` (1795701777, ~Nov 26) — old markers never cleared. All `previous_restarts` are 0 on both hosts.
+6. **Probe fragility under load.** 00:04:12 IST `[CRITICAL] SERVICE_DOWN FRIDAY: ... systemctl show ... timed out after 15 seconds` — S1 systemd itself was slow to respond (load 6.06). A slow `systemctl show` reads as SERVICE_DOWN/unknown.
+
+## AC-02 — crash-loop canary — PROVEN LIVE 2026-12-04 ~10:23–10:28 IST (S1 only, granted spec)
+
+Clearance: WATCH580 §5 GRANT (hub #3204 comment 7397543781, ~06:40 IST) on the exact spec filed hub #3204 comment 7396080533 (05:21:38 IST). Bridge down ~07:16–~09:22 IST blocked execution; executed on recovery per WATCH588 §8 ("TP9 canary execution on recovery"). Method exactly as specced: manual `--once` runs with the extended `--services` list (default 8-service S1 map + canary), sharing the live state file `/var/lib/friday-universe/fleet-health-state.json`; no timer/config edit, no timer stop. Alert command mirrored from the timer drop-in (`/etc/systemd/system/fleet-health-watcher.service.d/alert-command.conf`): `FLEET_ALERT_COMMAND=/opt/friday_universe/venv/bin/python /opt/friday_universe/scripts/fleet_alert_notify.py`. Watcher re-read live first-hand this leg (`scripts/fleet_health_watcher.py`, S1): `--services`, `--state`, `--once`, `--crash-loop-delta` default 3, `--cooldown` default 1800 — matches the spec grounding (blob `226e5dc8`).
+
+- **Pre-flight 10:21:36 IST:** no `obs001-*` units on S1; port 18099 free; timer active (next trigger 10:22:56 IST); state file fresh (`last_cycle` 10:18:40 IST), `previous_restarts` all 0 for the 8 services.
+- **Canary created ~10:23:19 IST:** `obs001-crash-canary.service`, `ExecStart=/bin/false`, `Restart=always`, `RestartSec=5`, `StartLimitIntervalSec=0`. At 10:23:44 IST: `NRestarts=4`, `ActiveState=activating`, `SubState=auto-restart`.
+- **Run 1 (baseline) 10:24:23–10:24:30 IST:** the 6 standing SERVICE_DOWN alerts SUPPRESSED (1800 s cooldown) — no new noise. `[CRITICAL] SERVICE_DOWN obs001-crash-canary: ActiveState=activating SubState=auto-restart` (NEW). Forwarder ran: `FLEET-ALERT-NOTIFY [2026-12-04T04:54:30+00:00]: daily_cap; event_key=fleet_alert:obs001-crash-canary:SERVICE_DOWN` — gate-held, NOT delivered (see Delivery below). Cycle `2/9 healthy`. State: `previous_restarts[canary]=13`.
+- **Run 2 (alert) 10:25:24–10:25:29 IST:** `[CRITICAL] CRASH_LOOP obs001-crash-canary: NRestarts 13 -> 24 (+11) in one window; unit is crash-looping under Restart=always` at 10:25:27 IST — **CRASH_LOOP proven**. SERVICE_DOWN SUPPRESSED (cooldown). Forwarder: `daily_cap; event_key=fleet_alert:obs001-crash-canary:CRASH_LOOP` — gate-held, NOT delivered. Cycle `2/9 healthy`. State keys: `SERVICE_DOWN` + `CRASH_LOOP` + `:last`.
+- **Honest deviation from the spec estimate:** the canary fires TWO new alerts, not one. A `/bin/false` unit under `Restart=always` is perpetually `activating/auto-restart`, never `active`, so `evaluate()` fires SERVICE_DOWN (active_state != active) on top of CRASH_LOOP (NRestarts delta). Same fault, two alert classes; total added alert volume 2 NEW + 1 RECOVERED. No storm (each fired once; repeats cooldown-suppressed).
+- **Rollback — healthy phase 10:26:53 IST:** `ExecStart` swapped to `/usr/bin/sleep infinity`, daemon-reload, restart → `ActiveState=active`, `SubState=running`, `NRestarts=0` (manual restart resets the counter).
+- **RECOVERED run 10:27:36 IST:** `[RECOVERED] obs001-crash-canary — service healthy again (active, /health 200); previous alert closed: CRASH_LOOP at 2026-12-04 10:25:27 IST`. Cycle `3/9 healthy`. State keys pruned to `:last` only. (Note: the RECOVERED text says "/health 200" — generic template; the canary is systemd-only, no HTTP probe. The firing itself is the proof.)
+- **Cleanup 10:28:39 IST:** unit stopped, disabled, file deleted, daemon-reload. State-file edit removed `previous_restarts['obs001-crash-canary']` and `open_alerts['obs001-crash-canary:last']`; **zero `obs001-*` keys left**; 8 standard services only. (`systemctl reset-failed` reported "Unit not loaded" — the unit file was already deleted; nothing left to reset.)
+
+## AC-03 — health-failure canary — PROVEN LIVE 2026-12-04 ~10:29–10:31 IST (S1 only, granted spec)
+
+Same clearance, same method as AC-02; strictly sequential (AC-02 fully rolled back before AC-03 started).
+
+- **Pre-flight ~10:29 IST:** port 18099 re-verified free (`ss -ltn`, nothing listening).
+- **Canary created ~10:29:20 IST:** `obs001-health-canary.service`, `ExecStart=/usr/bin/sleep infinity`, `Restart=always`. At 10:29:25 IST: `ActiveState=active`, `SubState=running`, `NRestarts=0`.
+- **Alert run 10:29:41–10:29:45 IST:** `[WARNING] HEALTH_UNREACHABLE obs001-health-canary: /health unreachable while unit active: URLError: <urlopen error [Errno 111] Connection refused>` — **HEALTH_UNREACHABLE proven**. Forwarder: `FLEET-ALERT-NOTIFY [2026-12-04T04:59:45+00:00]: daily_cap; event_key=fleet_alert:obs001-health-canary:HEALTH_UNREACHABLE` — gate-held, NOT delivered. Cycle `3/9 healthy`. State key `HEALTH_UNREACHABLE` open. (Note: the error surfaces as `URLError` wrapping Errno 111 Connection refused — the same refused connection the spec named; `probe_health` formats any non-HTTP exception as `{type}: {exc}`.)
+- **Rollback — RECOVERED run 10:30:35 IST** (spec `obs001-health-canary:-`, systemd-only, unit active): `[RECOVERED] obs001-health-canary — service healthy again (active, /health 200); previous alert closed: HEALTH_UNREACHABLE at 2026-12-04 10:29:41 IST`. Cycle `3/9 healthy`. State keys pruned to `:last` only.
+- **Cleanup 10:31:29 IST:** unit stopped, disabled, file deleted, daemon-reload. State-file edit removed `previous_restarts['obs001-health-canary']` and `open_alerts['obs001-health-canary:last']`; **zero `obs001-*` keys left**.
+- **Post-cleanup verification — timer cycle 10:33:03–10:34:22 IST:** `[CYCLE 2026-12-04 10:34:22 IST] 2/8 healthy; unhealthy: FRIDAY, Inference, Stratex, Futuris, IntelX, Stratex-Daemon` — the standard 2/8; **zero `obs001` lines in the journal**; state file `last_cycle` 10:34:21 IST, fresh, no canary keys. The fleet is back to its pre-leg state.
+- Uncontrolled instance already observed live (Forge, 00:09:47–00:10:06 IST, alert SENT) — the controlled canary now stands as the clean proof alongside it.
+
+## Delivery status — STATED PLAINLY (all three canary alerts)
+
+All three canary alerts fired by the watcher and were journaled, but **none was delivered to the owner**: the forwarder ran for each and the owner-notify gate held all three on `daily_cap` (exit 0 = deliberately held, per `fleet_alert_notify.py`; exit 2 would mean not delivered). Detection proof is complete; **delivery proof for the canary alerts is NOT claimed**. The delivery path itself was proven live by AC-01 (Forge alert SENT 00:10:06 IST) and the forwarder invoked the same gate for the canary alerts. Per the spec's stated known-risk, a re-run after the cap resets (post-midnight IST) would be needed to prove canary-alert delivery — **flagged for Muse to rule; NOT done in this leg** (it would re-inject faults and send late-night owner alerts). The paired verifier should treat delivery as open, detection as proven.
+
+## AC-04 — no false alerts, no duplicate storm — PARTLY PROVEN (canary legs), OPEN (standing noise)
+
+Canary behaviour (proven this leg): each canary alert fired exactly once — SERVICE_DOWN (AC-02 run 1) SUPPRESSED on run 2 within the 1800 s cooldown; CRASH_LOOP once; HEALTH_UNREACHABLE once; RECOVERED once per canary. No storm from the canaries. The 6 standing SERVICE_DOWN alerts were SUPPRESSED (not re-fired) in every manual run.
+
+Standing noise (unchanged, observed again this leg): the stale S1 watcher map keeps re-firing SERVICE_DOWN for healthy-off-host services on every cooldown expiry — during the post-cleanup verification cycle (10:33:03–10:34:22 IST) `FRIDAY:SERVICE_DOWN` (ActiveState=inactive) and `IntelX:SERVICE_DOWN` (ActiveState=failed) fired NEW again, both daily_cap-held. And the daily cap held all three canary deliveries. Whether the standing re-fires count as "false alerts" is a coordinator call.
+
+## Incidental live findings during the canary leg (real fleet signals, NOT canary-caused)
+
+Canary runs are identical to timer cycles (same script, same list shape, one extra entry); these events are on real S1 services.
+
+1. **Forge /health flapping worse this morning.** `HEALTH_UNREACHABLE Forge: TimeoutError: timed out` fired 10:27:20 IST (during the AC-02 RECOVERED run), RECOVERED 10:29:41 IST, fired again 10:30:21/10:30:30 IST, still timing out at 10:33:37 IST (SUPPRESSED within cooldown). Down–up–down within ~3 min, all at the 10 s watcher timeout. AC-01 already noted Forge /health slow (9.3 s success vs. 12 s timeout); it is now repeatedly timing out. Worth a look by whoever owns Forge — not this task's scope.
+2. **Alert-command transport timeout.** During the post-cleanup verification cycle, the notifier subprocess timed out after 30 s for the Stratex-Daemon SERVICE_DOWN alert (`[ALERT-COMMAND-FAILED] TimeoutExpired: Command '.../fleet_alert_notify.py' timed out after 29.999976094812155 seconds`, 10:34:21 IST) — delivery status unknown for that standing alert. The forwarder/gateway path is slow right now, separate from the daily cap.
+3. **Standing SERVICE_DOWN re-fires continue.** FRIDAY and IntelX fired NEW SERVICE_DOWN in the verification cycle (cooldowns expired), both daily_cap-held — the same stale-map noise as AC-01 finding 2.
+
+## Open questions for the coordinator
+
+- **Canary-alert delivery re-proof:** re-run AC-02/AC-03 after the daily-cap reset (post-midnight IST) to prove owner delivery, or accept detection-only proof (delivery path proven by AC-01's SENT Forge alert)? Ruled by Muse — not done in this leg.
+- Forge /health slowness (9–12 s, now repeatedly timing out at the 10 s watcher timeout): transient load or degrading? AC-01's question stands, now with three more timeout observations 10:27–10:33 IST.
+- Daily-cap mechanics: what resets it (rolling 24 h window vs. UTC day) — determines when canary alerts are provable as delivered. AC-01 showed sends resuming ~00:05 IST after a midnight reset; today's cap held everything from at least 10:24 IST.
+- Whether the coordinator wants the S1/S2 watcher maps corrected to real placement, or the six-host inventory to stand as the AC-01 record (out of scope for this task unless ruled).

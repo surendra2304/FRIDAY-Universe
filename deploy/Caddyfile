@@ -1,3 +1,8 @@
+# TASK-VAL-006: mirrors the deployed /etc/caddy/Caddyfile on Server 1.
+# Synced by TASK-P22-78 (2026-12-01): live sha256
+# 49e00e8218a739d7eb9eb48c73267fa9a8a7656c8da80e0ac36ad46d4d3515e5.
+# Keep in sync with the deployed file: S1 = FRIDAY/Inference/Memora/Forge/
+# Sentinel, S2 = Futuris/IntelX/Cortex/Bridge, AWS = Stratex/VyralX.
 friday-universe.duckdns.org {
     log {
         output file /var/log/caddy/friday-access.log {
@@ -7,17 +12,24 @@ friday-universe.duckdns.org {
         }
         format json
     }
-    # 1. FRIDAY Orchestrator Command Center
+    handle_path /friday/api/ws/activity {
+        reverse_proxy 15.134.130.145:10000 {
+            transport http {
+                keepalive 180s
+                keepalive_idle_conns 50
+            }
+            header_up Connection "Upgrade"
+            header_up Upgrade "websocket"
+        }
+    }
     handle_path /friday* {
-        reverse_proxy 127.0.0.1:10000 {
+        reverse_proxy 15.134.130.145:10000 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
             }
         }
     }
-
-    # 2. Specialist Agent Dedicated Endpoints
     handle_path /inference* {
         reverse_proxy 127.0.0.1:8001 {
             transport http {
@@ -35,7 +47,7 @@ friday-universe.duckdns.org {
         }
     }
     handle_path /stratex* {
-        reverse_proxy 127.0.0.1:8003 {
+        reverse_proxy 13.211.78.20:8003 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
@@ -43,7 +55,7 @@ friday-universe.duckdns.org {
         }
     }
     handle_path /futuris* {
-        reverse_proxy 127.0.0.1:8004 {
+        reverse_proxy 32.236.185.237:8004 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
@@ -51,7 +63,7 @@ friday-universe.duckdns.org {
         }
     }
     handle_path /intelx* {
-        reverse_proxy 127.0.0.1:8005 {
+        reverse_proxy 32.236.185.237:8005 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
@@ -66,8 +78,32 @@ friday-universe.duckdns.org {
             }
         }
     }
+    handle_path /bridge* {
+        reverse_proxy 10.0.0.120:8011 {
+            transport http {
+                keepalive 180s
+                keepalive_idle_conns 50
+            }
+        }
+    }
+    handle_path /mcp* {
+        reverse_proxy 10.0.0.120:8011 {
+            transport http {
+                keepalive 180s
+                keepalive_idle_conns 50
+            }
+        }
+    }
+    handle_path /messages* {
+        reverse_proxy 10.0.0.120:8011 {
+            transport http {
+                keepalive 180s
+                keepalive_idle_conns 50
+            }
+        }
+    }
     handle_path /vyralx* {
-        reverse_proxy 10.0.0.120:8010 {
+        reverse_proxy 13.211.162.71:8010 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
@@ -75,7 +111,7 @@ friday-universe.duckdns.org {
         }
     }
     handle_path /sentinel* {
-        reverse_proxy 10.0.0.120:8008 {
+        reverse_proxy 127.0.0.1:8008 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
@@ -83,29 +119,101 @@ friday-universe.duckdns.org {
         }
     }
     handle_path /cortex* {
-        reverse_proxy 10.0.0.120:8009 {
+        reverse_proxy 10.0.0.121:8009 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
             }
         }
     }
-
-    # 3. Root URL (Default) -> FRIDAY Command Center
+    handle /privacy-vyralx {
+        root * /srv/friday-static
+        rewrite * /vyralx-privacy-policy.html
+        file_server
+    }
+    handle /pepperstone-auth {
+        root * /srv/friday-static
+        rewrite * /pepperstone-auth.html
+        file_server
+    }
     handle {
-        reverse_proxy 127.0.0.1:10000 {
+        reverse_proxy 15.134.130.145:10000 {
             transport http {
                 keepalive 180s
                 keepalive_idle_conns 50
             }
         }
     }
-
     encode zstd gzip
-
     header {
         X-Content-Type-Options nosniff
         X-Frame-Options SAMEORIGIN
         Referrer-Policy strict-origin-when-cross-origin
+    }
+}
+
+# TASK-P22-78: direct HTTPS :10000 TLS restore (2026-12-01). Root cause of
+# the five-window 000 failure: :10000 was plain-HTTP uvicorn with no TLS
+# terminator (TLS ClientHello -> "Invalid HTTP request received" -> 000).
+# STEP A bound FRIDAY to 127.0.0.1:10000; Caddy now terminates TLS on
+# :10000 (non-loopback bind, so loopback HTTP :10000 still reaches FRIDAY
+# directly) and proxies to FRIDAY on loopback. The duckdns site reuses the
+# existing Let's Encrypt cert managed for :443; the catch-all serves
+# IP-literal / no-SNI direct probes with an internal cert.
+friday-universe.duckdns.org:10000 {
+    bind 10.0.0.121 172.17.0.1 172.18.0.1
+    log {
+        output file /var/log/caddy/friday-10000.log {
+            roll_size 10mb
+            roll_keep 5
+            roll_keep_for 168h
+        }
+        format json
+    }
+    reverse_proxy 127.0.0.1:10000 {
+        transport http {
+            keepalive 180s
+            keepalive_idle_conns 50
+        }
+    }
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options SAMEORIGIN
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+}
+
+:10000 {
+    bind 10.0.0.121 172.17.0.1 172.18.0.1
+    tls internal
+    reverse_proxy 127.0.0.1:10000 {
+        transport http {
+            keepalive 180s
+            keepalive_idle_conns 50
+        }
+    }
+}
+
+
+# TASK-P22-78 (STEP B2): explicit IP-literal sites so direct probes to
+# https://140.245.208.100:10000 / https://10.0.0.121:10000 also terminate
+# TLS (internal CA cert with IP SAN; clients use -k or the local root).
+140.245.208.100:10000, 10.0.0.121:10000 {
+    bind 10.0.0.121 172.17.0.1 172.18.0.1
+    tls internal
+    log {
+        output file /var/log/caddy/friday-10000.log {
+            roll_size 10mb
+            roll_keep 5
+            roll_keep_for 168h
+        }
+        format json
+    }
+    reverse_proxy 127.0.0.1:10000 {
+        transport http {
+            keepalive 180s
+            keepalive_idle_conns 50
+        }
     }
 }

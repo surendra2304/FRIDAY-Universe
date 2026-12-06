@@ -13,7 +13,13 @@ from intelx.core.version import PROJECT_NAME, __version__
 
 @pytest.mark.asyncio
 async def test_healthz_endpoint(client: AsyncClient):
-    """Test /healthz reports operational status, version, mock_mode, and database ok."""
+    """Test /healthz reports liveness status, version, mock_mode, and database not_checked.
+
+    TASK-INT-012: /healthz is process-only liveness — it performs no
+    database query, so `database` reports "not_checked" (the field is
+    retained for FRIDAY's fleet client, which reads it for display).
+    Database readiness is asserted via /readyz, not /healthz.
+    """
     response = await client.get("/healthz")
     assert response.status_code == 200
     data = response.json()
@@ -21,7 +27,7 @@ async def test_healthz_endpoint(client: AsyncClient):
     assert data["service"] == PROJECT_NAME
     assert data["version"] == __version__
     assert data["mock_mode"] is True
-    assert data["database"] == "ok"
+    assert data["database"] == "not_checked"
     assert data["evidence_class"] == "process_liveness"
     assert "observed_at" in data
     assert "timestamp" in data
@@ -134,13 +140,23 @@ async def test_metrics_endpoint(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_health_head_and_alias_endpoints(client: AsyncClient):
-    """Test HEAD and alias routes for healthz and readyz."""
+    """Test HEAD routes for healthz, health and readyz.
+
+    TASK-REL-067: /health is no longer the liveness alias — it is the
+    §2.2 capability report, so in the conftest mock mode it answers
+    503/degraded (research degraded/MOCK_MODE); HEAD mirrors GET.
+    /healthz and /readyz keep their HEAD behaviour.
+    """
     res_head = await client.head("/healthz")
     assert res_head.status_code == 200
 
-    res_alias = await client.get("/health")
-    assert res_alias.status_code == 200
-    assert res_alias.json()["status"] == "ok"
+    res_health = await client.get("/health")
+    assert res_health.status_code == 503
+    assert res_health.json()["status"] == "degraded"
+    assert res_health.json()["evidence_class"] == "capability_report"
+
+    res_health_head = await client.head("/health")
+    assert res_health_head.status_code == 503
 
     res_ready_head = await client.head("/readyz")
     assert res_ready_head.status_code == 200

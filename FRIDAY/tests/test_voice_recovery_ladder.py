@@ -25,6 +25,7 @@ for the two-rung plan. Classification and budget rules are unchanged.
 """
 
 import asyncio
+import inspect
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -298,3 +299,179 @@ def test_env_float_parsing(monkeypatch):
 
 def test_recovery_budgets_have_sane_defaults():
     assert worker._RECOVERY_BUDGET_S > worker._RUNG_PROVE_S > 0
+
+
+# ---------------------------------------------------------------------------
+# TASK-VOI-017 (F1): a rung is proven by a transcript or a completed
+# turn — never by surviving the prove window.
+# ---------------------------------------------------------------------------
+# FRD-005 re-run #11: the ladder declared SUCCEEDED five times on
+# rebuilt sessions that never transcribed a word, because a rung
+# with no pending turn proved itself by surviving a ~20 s grace
+# window. Each false success stopped the rebuilds a still-deaf
+# session needed. These tests pin the new proof contract.
+
+
+def test_rung_proven_pending_turn_requires_completion():
+    assert worker._rung_proven(
+        "what time is it", turn_completed=True, transcript_landed=False
+    ) is True
+    assert worker._rung_proven(
+        "what time is it", turn_completed=False, transcript_landed=True
+    ) is False
+    assert worker._rung_proven(
+        "what time is it", turn_completed=False, transcript_landed=False
+    ) is False
+
+
+def test_rung_proven_no_pending_turn_requires_a_transcript():
+    # The re-run #11 regression pin: no pending turn + no transcript
+    # (the session merely survived) is NOT proof, even when the
+    # owner was audibly speaking (a transcript flag is what counts).
+    assert worker._rung_proven(
+        "", turn_completed=False, transcript_landed=False
+    ) is False
+    assert worker._rung_proven(
+        "", turn_completed=False, transcript_landed=True
+    ) is True
+    # A stray completion timestamp with no pending turn proves
+    # nothing on its own.
+    assert worker._rung_proven(
+        "", turn_completed=True, transcript_landed=False
+    ) is False
+
+
+def test_rung_unproven_reason_names_deaf_vs_silent():
+    deaf = worker._rung_unproven_reason("gemini", energy_seen=True)
+    assert "stayed deaf" in deaf
+    assert "no user transcript" in deaf
+    silent = worker._rung_unproven_reason("gemini", energy_seen=False)
+    assert "unproven" in silent
+    assert "silent room" in silent
+
+
+def test_frames_flowed_reads_the_f2_counters():
+    # TASK-VOI-023: any hop above zero means frames crossed the
+    # forward; a row of zeros — or no registered counters at all —
+    # does not. Unknown is not flowed: the energy-only criteria
+    # then decide, unchanged.
+    counters = worker._new_frame_counters("session build 2")
+    assert worker._frames_flowed(counters) is False
+    assert worker._frames_flowed(None) is False
+    for key in ("activity_push_audio", "plugin_push_audio",
+                "plugin_send_audio_events"):
+        flowed = worker._new_frame_counters("session build 2")
+        flowed[key] = 1
+        assert worker._frames_flowed(flowed) is True
+
+
+def test_rung_unproven_reason_counters_outrank_the_energy_estimate():
+    # TASK-VOI-023, acceptance run #16's exact counters: build 2
+    # received 356 frames and build 3 received 6,796, yet the
+    # ladder declared both rungs failed as "silent room" because
+    # the RMS energy monitor stamped nothing in the prove window.
+    # Counters that flowed must win: the reason is the deaf one,
+    # never silence, and it names the frame evidence.
+    for frames in (356, 6796):
+        counters = worker._new_frame_counters("session build 2")
+        counters["activity_push_audio"] = frames
+        counters["plugin_push_audio"] = frames
+        counters["plugin_send_audio_events"] = frames - 1
+        reason = worker._rung_unproven_reason(
+            "gemini", energy_seen=False,
+            frames_flowed=worker._frames_flowed(counters),
+        )
+        assert "stayed deaf" in reason
+        assert "frames flowed" in reason
+        assert "silent room" not in reason
+    # With the monitor ALSO reporting energy, the counters still
+    # name the evidence.
+    reason = worker._rung_unproven_reason(
+        "gemini", energy_seen=True, frames_flowed=True
+    )
+    assert "stayed deaf" in reason
+    assert "frames flowed" in reason
+
+
+def test_rung_unproven_reason_zero_counters_keep_the_energy_verdicts():
+    # TASK-VOI-023: counters zero + no energy keeps the pre-fix
+    # silent-room verdict, and counters zero + energy keeps the
+    # pre-fix deaf verdict — the criterion changed only where
+    # the counters actually flowed.
+    counters = worker._new_frame_counters("session build 2")
+    flowed = worker._frames_flowed(counters)
+    assert flowed is False
+    silent = worker._rung_unproven_reason(
+        "gemini", energy_seen=False, frames_flowed=flowed
+    )
+    assert "unproven" in silent
+    assert "silent room" in silent
+    deaf = worker._rung_unproven_reason(
+        "gemini", energy_seen=True, frames_flowed=flowed
+    )
+    assert "stayed deaf" in deaf
+    assert "track energy was present" in deaf
+
+
+def test_entrypoint_rungs_consult_the_frame_counters():
+    # TASK-VOI-023 source shape: the rung's failure reason is
+    # computed from the rung session's own counters, not the
+    # energy estimate alone.
+    src = inspect.getsource(worker.entrypoint)
+    assert "_frames_flowed(_frame_counters_for(sess))" in src
+    assert "frames_flowed=frames_flowed" in src
+
+
+def test_entrypoint_rungs_judge_proof_via_rung_proven():
+    src = inspect.getsource(worker.entrypoint)
+    assert "_rung_proven(" in src
+    assert "_rung_unproven_reason(" in src
+    # The false-success sentence is gone from the entrypoint.
+    assert "survived the grace window" not in src
+
+
+# ---------------------------------------------------------------------------
+# TASK-P22-537: caller presence gate (P22-498 ladder never fired)
+# ---------------------------------------------------------------------------
+
+def test_caller_identity_owner_and_harness():
+    # Dashboard callers and the voice acceptance harness caller both
+    # count as the human in the room. In TASK-P22-498 run 2 the
+    # harness identity muse-frd005 was in the room when Gemini died
+    # recoverable=False, but the owner-*-only gate silently skipped
+    # the recovery ladder on every watchdog poll.
+    assert worker._is_caller_identity("owner-123") is True
+    assert worker._is_caller_identity("owner") is True
+    assert worker._is_caller_identity("muse-frd005") is True
+
+
+def test_caller_identity_rejects_agent_and_empty():
+    assert worker._is_caller_identity("agent-AJ_itFTEyeAtAZu") is False
+    assert worker._is_caller_identity("") is False
+    assert worker._is_caller_identity(None) is False
+    assert worker._is_caller_identity("muse-frd005-impostor") is False
+
+
+def test_caller_participants_filters_room():
+    room = [
+        SimpleNamespace(identity="agent-AJ_itFTEyeAtAZu"),
+        SimpleNamespace(identity="muse-frd005"),
+    ]
+    assert [p.identity for p in worker._caller_participants(room)] == [
+        "muse-frd005"
+    ]
+    assert worker._caller_participants([]) == []
+
+
+def test_classify_1008_already_connected_is_provider_failure():
+    # Verbatim TASK-P22-498 run-2 session error (2026-12-03 18:31:22
+    # UTC): the plugin's internal reconnect raced the still-connected
+    # Gemini session and died recoverable=False. This must classify
+    # as a provider failure so the watchdog runs the ladder.
+    text = (
+        "type='realtime_model_error' "
+        "label='livekit.plugins.google.realtime.realtime_api.RealtimeModel' "
+        "error=APIError('1008 None. BidiGenerateContent session is "
+        "already connected to an existing client') recoverable=False"
+    )
+    assert worker._classify_provider_failure(text) is True

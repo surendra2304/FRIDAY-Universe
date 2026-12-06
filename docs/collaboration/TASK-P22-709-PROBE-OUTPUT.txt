@@ -1,0 +1,211 @@
+TASK-P22-709 PROBE OUTPUT — Stratex-Server (server 4), bridge run_shell, read-only
+Probe 1: 2026-12-05 02:44:14Z (08:14:14 IST). Probe 2 (scorecard section omitted: 9,691-line dump, see note): fill-ledger/testnet/daily/equity extracts. Probe 3: 11 new ledger lines. Probe 4: LTC/XLM + ledger sum.
+
+===== PROBE 1 (verbatim) =====
+WROTE=/tmp/p22709_probe_0806.txt
+135 /tmp/p22709_probe_0806.txt
+PROBE TASK-P22-709 run 23 START
+2026-12-05T02:44:14Z
+=== SERVICES ===
+MainPID=276918
+ExecMainStartTimestamp=Thu 2026-12-03 10:42:35 UTC
+MemoryCurrent=204034048
+ActiveState=active
+MainPID=276782
+MemoryCurrent=302780416
+ActiveState=active
+=== HEARTBEAT ===
+{
+  "status": "RUNNING",
+  "pid": 276918,
+  "timestamp": "2026-12-05T02:44:09.118226Z",
+  "updated_at": 1796438649.1182263,
+  "scan_count": 6191,
+  "scan_interval_seconds": 15.0,
+  "last_strategy_evaluation": "2026-12-05T02:44:09.117821Z",
+  "last_cycle": {
+    "scanned": 2340,
+    "signals": 0,
+    "executed": 0,
+    "errors": 0,
+    "symbols": 30,
+    "symbols_1d": 30
+  },
+  "total_balance": 10561.19268597,
+  "total_equity": 10786.68085253,
+  "unrealized_pnl": 225.48816656,
+  "realized_pnl": 165.36157114999997,
+  "open_positions": 30,
+  "daily_loss_limit_hit": false,
+  "daily_start_equity": 10758.83900572,
+  "venue_alerts": [],
+  "measurement_alerts": [
+    "fill_ledger_reconciliation_discrepancy",
+    "fill_ledger_reconciliation_reset"
+  ],
+  "venues": [
+    "binance_futures"
+  ],
+  "market_data_transport": "rest",
+  "binance_connected": true
+}
+=== FILL LEDGER ===
+wc: fill_ledger.jsonl: No such file or directory
+   227 testnet_trade_ledger.jsonl
+   227 total
+-- fill_ledger tail 3 --
+tail: cannot open 'fill_ledger.jsonl' for reading: No such file or directory
+-- testnet ledger tail 2 --
+{"symbol": "DOTUSDT", "strategy": "strategy_ha_trend", "timeframe": "1d", "side": "SHORT", "quantity": 102.7, "entry_price": 0.6728, "exit_price": 0.60953989, "gross_pnl": 0.0, "fees": 0.0, "net_pnl": 0.0, "r_multiple": 0.0, "trades": 0, "exit_reason": "SL_TP_BROKER", "source": "MULTI_VENUE_RECONCILIATION", "entry_timestamp": 1795476726.906, "exit_timestamp": 1796425803.3880198, "timestamp": 1796425803.38802, "lane": "FORWARD_TEST"}
+{"symbol": "ALGOUSDT", "strategy": "strategy_ha_trend_one_candle_4h", "timeframe": "4h", "side": "SHORT", "quantity": 957.6, "entry_price": 0.09267, "exit_price": 0.10397, "gross_pnl": -10.82088, "fees": 0.03982466, "net_pnl": -10.860704660000001, "r_multiple": 0.0, "trades": 1, "exit_reason": "SL_TP_BROKER", "source": "MULTI_VENUE_RECONCILIATION", "entry_timestamp": 1796414470.453, "exit_timestamp": 1796428008.3849216, "timestamp": 1796428008.384922, "lane": "FORWARD_TEST"}
+=== REALIZED PNL ===
+{
+  "realized_pnl": 165.36157115,
+  "daily_realized_pnl": 0.0,
+  "daily_start_date": "2026-12-05",
+  "daily_loss_limit_hit": false,
+  "daily_start_equity": 10758.83900572,
+  "updated_at": 1796429054.9033906
+}
+=== FORWARD HEALTH ===
+{
+    "market_data": "OK",
+    "strategy": "OK",
+    "portfolio": "OK",
+    "persistence": "LOCAL_EPHEMERAL_ONLY",
+    "reconciliation": "OK",
+    "storage_scope": "CONTAINER_LOCAL_EPHEMERAL",
+    "cloud_persistence_status": "NOT_CONFIGURED",
+    "portfolio_file_status": "VALID",
+    "ledger_file_status": "VALID",
+    "signal_log_file_status": "VALID",
+    "local_write_status": "WRITABLE",
+    "experiment_started_at": 1796245993.9909246,
+    "last_update": 1796438576.154508
+}
+=== FORWARD RECON TAIL ===
+{"reconciled_at": 1796294552.0803678, "status": "OK", "detail": "OK"}
+{"reconciled_at": 1796342456.4144194, "status": "OK", "detail": "OK"}
+{"reconciled_at": 1796428816.7890623, "status": "OK", "detail": "OK"}
+=== SCORECARD ===
+=== ACTIVE TRADES ===
+entries: 0
+=== PAPER ===
+{"trade_id": "678b20fd-2021-4dee-bc37-4510d43e67f7", "symbol": "BNBUSDT", "direction": "SHORT", "entry_time": 1796342472.9235187, "exit_time": 1796428832.0460908, "entry_price": 519.66004, "exit_price": 417.63217165125155, "quantity": 1.9349196412996585, "gross_pnl": 197.4157264279291, "exit_fee": 0.8080846917666371, "funding_pnl": 0.0, "net_pnl": 196.60764173616246, "status": "CLOSED", "strategy": "strategy_bollinger_donchian_union", "strategy_version": "1.0.0", "signal_id": "2aa2b9ae-a02c-5df5-b164-825addbe7772", "evidence_status": "UNVALIDATED_PAPER_EXPERIMENT", "margin_released": 1006.0034199045184}
+{"trade_id": "d06b4a88-a6cd-41d4-883c-8aa4baa46df8", "symbol": "NEARUSDT", "direction": "LONG", "entry_time": 1796342473.578924, "exit_time": 1796428832.0500698, "entry_price": 3.4927455, "exit_price": 2.7971628208104877, "quantity": 143.1530083852399, "gross_pnl": -99.57475310664387, "exit_fee": 0.4004222727423651, "funding_pnl": 0.0, "net_pnl": -99.97517537938623, "status": "CLOSED", "strategy": "strategy_bollinger_donchian_union", "strategy_version": "1.0.0", "signal_id": "6645c795-1bc4-5065-a561-1ec3ee467dbf", "evidence_status": "UNVALIDATED_PAPER_EXPERIMENT", "margin_released": 499.7471522728725}
+daily
+monthly
+weekly
+=== DECL_0044 ===
+bot.log:0
+state/account_balance.json:0
+state/cloud_portfolio_state.json:0
+state/daemon_heartbeat.json:0
+state/daily_summary_state.json:0
+state/fix_symbol_map.json:0
+state/forward_scorecard.json:0
+state/legacy_close_records.json:0
+state/measurement_alerts.json:0
+state/realized_pnl.json:0
+state/scorecard.json:0
+=== ALERTS ===
+account_balance.json
+cloud_portfolio_state.json
+daemon_heartbeat.json
+daily_summary_state.json
+equity_snapshots.jsonl
+equity_snapshots.jsonl.lock
+fill_ledger.jsonl
+fill_ledger.jsonl.bak-20261203T141224Z
+fill_ledger.jsonl.lock
+fix_symbol_map.json
+forward_scorecard.json
+legacy_close_records.json
+measurement_alerts.json
+position_tags.jsonl
+position_tags.jsonl.bak-fwdbookkeeping-20261117
+position_tags.jsonl.lock
+realized_pnl.json
+reconciliation
+scorecard.json
+shadow_open.json
+shadow_trades.jsonl
+shadow_trades.jsonl.lock
+snapshots
+startup_pair_state.json
+strategy_denylist.json
+strategy_priors.json
+strategy_priors.json.bak-1794540071
+telegram_sends.jsonl
+PROBE END
+2026-12-05T02:44:14Z
+
+[exit code 0]
+
+===== PROBE 2 EXTRACT (verbatim; full 9,691-line scorecard dump withheld — forward_scorecard.json is a multi-thousand-line per-strategy document; only its existence was confirmed) =====
+9691 /tmp/p22709_probe2_0806.txt
+3:=== STATE FILL LEDGER ===
+12:=== SCORECARD ===
+9677:=== TESTNET LEDGER COUNT + TAIL 4 ===
+9683:=== DAILY SUMMARY ===
+9687:=== EQUITY SNAPSHOTS TAIL ===
+--- FILL LEDGER SECTION ---
+=== STATE FILL LEDGER ===
+116 state/fill_ledger.jsonl
+-- tail 6 --
+{"strategy":"strategy_keltner_breakout","engine":"daemon","venue":"binance_futures","symbol":"MANAUSDT","side":"SHORT","qty":1342.0,"entry_price":0.060599538003,"exit_price":0.05168824,"entry_time":1795082335.005,"exit_time":1796424559.189839,"gross_pnl":0.0,"fees":0.0,"fees_source":"broker","net_pnl":0.0,"exit_reason":"SL_TP_BROKER","order_id":"","lane":"FORWARD_TEST","record_type":"FILL","entry_order_id":"","signal_id":"","recorded_at":"2026-12-04T22:49:19.189847+00:00"}
+{"strategy":"strategy_ha_trend_one_candle_4h","engine":"daemon","venue":"binance_futures","symbol":"ATOMUSDT","side":"SHORT","qty":149.54,"entry_price":1.051,"exit_price":0.915,"entry_time":1796414449.025,"exit_time":1796425664.6125774,"gross_pnl":20.33744,"fees":0.05473164,"fees_source":"broker","net_pnl":20.28270836,"exit_reason":"SL_TP_BROKER","order_id":"","lane":"FORWARD_TEST","record_type":"FILL","entry_order_id":"","signal_id":"","recorded_at":"2026-12-04T23:07:44.612586+00:00"}
+{"strategy":"strategy_bollinger_trend","engine":"daemon","venue":"binance_futures","symbol":"XRPUSDT","side":"SHORT","qty":93.7,"entry_price":0.925,"exit_price":0.8809,"entry_time":1795270252.58,"exit_time":1796425734.3879588,"gross_pnl":0.0,"fees":0.0,"fees_source":"broker","net_pnl":0.0,"exit_reason":"SL_TP_BROKER","order_id":"","lane":"FORWARD_TEST","record_type":"FILL","entry_order_id":"","signal_id":"","recorded_at":"2026-12-04T23:08:54.387968+00:00"}
+{"strategy":"strategy_keltner_breakout","engine":"daemon","venue":"binance_futures","symbol":"ETCUSDT","side":"SHORT","qty":14.63,"entry_price":5.659,"exit_price":5.199,"entry_time":1795151126.117,"exit_time":1796425776.863531,"gross_pnl":0.0,"fees":0.0,"fees_source":"broker","net_pnl":0.0,"exit_reason":"SL_TP_BROKER","order_id":"","lane":"FORWARD_TEST","record_type":"FILL","entry_order_id":"","signal_id":"","recorded_at":"2026-12-04T23:09:36.863540+00:00"}
+{"strategy":"strategy_ha_trend","engine":"daemon","venue":"binance_futures","symbol":"DOTUSDT","side":"SHORT","qty":102.7,"entry_price":0.6728,"exit_price":0.60953989,"entry_time":1795476726.906,"exit_time":1796425803.388209,"gross_pnl":0.0,"fees":0.0,"fees_source":"broker","net_pnl":0.0,"exit_reason":"SL_TP_BROKER","order_id":"","lane":"FORWARD_TEST","record_type":"FILL","entry_order_id":"","signal_id":"","recorded_at":"2026-12-04T23:10:03.388219+00:00"}
+{"strategy":"strategy_ha_trend_one_candle_4h","engine":"daemon","venue":"binance_futures","symbol":"ALGOUSDT","side":"SHORT","qty":957.6,"entry_price":0.09267,"exit_price":0.10397,"entry_time":1796414470.453,"exit_time":1796428008.385007,"gross_pnl":-10.82088,"fees":0.03982466,"fees_source":"broker","net_pnl":-10.860704660000001,"exit_reason":"SL_TP_BROKER","order_id":"","lane":"FORWARD_TEST","record_type":"FILL","entry_order_id":"","signal_id":"","recorded_at":"2026-12-04T23:46:48.385015+00:00"}
+--- TESTNET+DAILY+EQUITY (after scorecard) ---
+=== TESTNET LEDGER COUNT + TAIL 4 ===
+227 testnet_trade_ledger.jsonl
+{"symbol": "XRPUSDT", "strategy": "strategy_bollinger_trend", "timeframe": "1d", "side": "SHORT", "quantity": 93.7, "entry_price": 0.925, "exit_price": 0.8809, "gross_pnl": 0.0, "fees": 0.0, "net_pnl": 0.0, "r_multiple": 0.0, "trades": 0, "exit_reason": "SL_TP_BROKER", "source": "MULTI_VENUE_RECONCILIATION", "entry_timestamp": 1795270252.58, "exit_timestamp": 1796425734.3878717, "timestamp": 1796425734.3878722, "lane": "FORWARD_TEST"}
+{"symbol": "ETCUSDT", "strategy": "strategy_keltner_breakout", "timeframe": "1d", "side": "SHORT", "quantity": 14.63, "entry_price": 5.659, "exit_price": 5.199, "gross_pnl": 0.0, "fees": 0.0, "net_pnl": 0.0, "r_multiple": 0.0, "trades": 0, "exit_reason": "SL_TP_BROKER", "source": "MULTI_VENUE_RECONCILIATION", "entry_timestamp": 1795151126.117, "exit_timestamp": 1796425776.863397, "timestamp": 1796425776.8633974, "lane": "FORWARD_TEST"}
+{"symbol": "DOTUSDT", "strategy": "strategy_ha_trend", "timeframe": "1d", "side": "SHORT", "quantity": 102.7, "entry_price": 0.6728, "exit_price": 0.60953989, "gross_pnl": 0.0, "fees": 0.0, "net_pnl": 0.0, "r_multiple": 0.0, "trades": 0, "exit_reason": "SL_TP_BROKER", "source": "MULTI_VENUE_RECONCILIATION", "entry_timestamp": 1795476726.906, "exit_timestamp": 1796425803.3880198, "timestamp": 1796425803.38802, "lane": "FORWARD_TEST"}
+{"symbol": "ALGOUSDT", "strategy": "strategy_ha_trend_one_candle_4h", "timeframe": "4h", "side": "SHORT", "quantity": 957.6, "entry_price": 0.09267, "exit_price": 0.10397, "gross_pnl": -10.82088, "fees": 0.03982466, "net_pnl": -10.860704660000001, "r_multiple": 0.0, "trades": 1, "exit_reason": "SL_TP_BROKER", "source": "MULTI_VENUE_RECONCILIATION", "entry_timestamp": 1796414470.453, "exit_timestamp": 1796428008.3849216, "timestamp": 1796428008.384922, "lane": "FORWARD_TEST"}
+=== DAILY SUMMARY ===
+{
+  "last_summary_date": "2026-12-05"
+}
+=== EQUITY SNAPSHOTS TAIL ===
+{"record_type":"EQUITY_SNAPSHOT","ts":1796432007.8687449,"timestamp":"2026-12-05T00:53:27.868745+00:00","engine":"daemon","trigger":"hourly","total_equity":5398.47,"venues":{"binance_futures":5398.47},"excluded_venues":[],"faucet_exclusion":"binance demo/testnet equity = USDT futures margin balance only; non-USDT faucet assets (e.g. BTC/USDC grants) excluded","realized_pnl":165.36157114999997,"daily_realized_pnl":0.0}
+{"record_type":"EQUITY_SNAPSHOT","ts":1796435618.491876,"timestamp":"2026-12-05T01:53:38.491876+00:00","engine":"daemon","trigger":"hourly","total_equity":5431.07,"venues":{"binance_futures":5431.07},"excluded_venues":[],"faucet_exclusion":"binance demo/testnet equity = USDT futures margin balance only; non-USDT faucet assets (e.g. BTC/USDC grants) excluded","realized_pnl":165.36157114999997,"daily_realized_pnl":0.0}
+PROBE2 END
+2026-12-05T02:45:12Z
+
+[exit code 0]
+
+===== PROBE 3 (verbatim: 11 new ledger lines, lines 106-116) =====
+lines: 116
+ADAUSDT SHORT exit 2026-12-04T22:25:49.159292+00:00 gross 19.8183 net 19.72296472 SL_TP_BROKER
+INJUSDT SHORT exit 2026-12-04T22:40:56.159931+00:00 gross 0.0 net 0.0 SL_TP_BROKER
+BTCUSDT SHORT exit 2026-12-04T22:45:55.573990+00:00 gross 60.63306 net 60.432266320000004 SL_TP_BROKER
+VETUSDT SHORT exit 2026-12-04T22:47:25.001869+00:00 gross 21.417549 net 21.35810052 SL_TP_BROKER
+SOLUSDT SHORT exit 2026-12-04T22:47:52.802779+00:00 gross 20.9145 net 20.8719452 SL_TP_BROKER
+MANAUSDT SHORT exit 2026-12-04T22:49:19.189847+00:00 gross 0.0 net 0.0 SL_TP_BROKER
+ATOMUSDT SHORT exit 2026-12-04T23:07:44.612586+00:00 gross 20.33744 net 20.28270836 SL_TP_BROKER
+XRPUSDT SHORT exit 2026-12-04T23:08:54.387968+00:00 gross 0.0 net 0.0 SL_TP_BROKER
+ETCUSDT SHORT exit 2026-12-04T23:09:36.863540+00:00 gross 0.0 net 0.0 SL_TP_BROKER
+DOTUSDT SHORT exit 2026-12-04T23:10:03.388219+00:00 gross 0.0 net 0.0 SL_TP_BROKER
+ALGOUSDT SHORT exit 2026-12-04T23:46:48.385015+00:00 gross -10.82088 net -10.860704660000001 SL_TP_BROKER
+2026-12-05T02:46:37Z
+
+[exit code 0]
+
+===== PROBE 4 (verbatim: LTC/XLM records + ledger net sum) =====
+LTCUSDT 2026-11-14T13:01:13.613643+00:00 gross 0.6179999999999978 net 0.5436854999999978
+LTCUSDT 2026-11-19T07:37:00.735322+00:00 gross 0.0 net 0.0
+XLMUSDT 2026-11-19T07:37:31.899588+00:00 gross 0.0 net 0.0
+LTCUSDT 2026-11-27T02:26:41.774697+00:00 gross 0.0 net 0.0
+LTCUSDT 2026-12-02T07:20:38.784312+00:00 gross -10.5248 net -10.62210864
+XLMUSDT 2026-12-03T05:58:33.409595+00:00 gross 31.41376 net 31.33001626
+LTCUSDT 2026-12-04T20:06:10.871313+00:00 gross 30.82850999 net 30.72949533
+XLMUSDT 2026-12-04T20:24:34.750720+00:00 gross 20.74975 net 20.631321699999997
+total lines: 116
+sum net all: 215.17
+2026-12-05T02:47:18Z
+
+[exit code 0]

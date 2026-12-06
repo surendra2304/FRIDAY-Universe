@@ -293,6 +293,36 @@ class OrchestratorCore:
 
         return ready_task, saved_graph
 
+    async def _record_provider_degradation(self, task_id: str, dag) -> None:
+        """Record a task-level event when any node ran on a mock/degraded
+        provider (TASK-FRG-009), so a completed-but-degraded build is
+        labelled in the task's audit trail and delegate output."""
+        degraded_labels: list[str] = []
+        for n in dag.graph.nodes.values():
+            if (
+                n.result
+                and isinstance(n.result, dict)
+                and n.result.get("generation_degraded")
+            ):
+                label = n.result.get("provider") or "mock/direct"
+                if label not in degraded_labels:
+                    degraded_labels.append(label)
+        if degraded_labels:
+            await self.store.record_event(
+                task_id=task_id,
+                event_type="task.provider_degraded",
+                payload={
+                    "provider": degraded_labels[0],
+                    "providers": degraded_labels,
+                    "generation_degraded": True,
+                    "note": (
+                        "One or more roles ran on the deterministic mock "
+                        "provider (explicit test/dev mode or degraded "
+                        "fallback); generated content is not model output."
+                    ),
+                },
+            )
+
     async def step_task(self, task_id: str) -> tuple[TaskEntity, list[str]]:
         """
         Execute the next available batch of ready nodes in the DAG.
@@ -313,6 +343,15 @@ class OrchestratorCore:
         graph = await self.store.get_latest_task_graph_for_project(task_id)
         if not graph:
             raise ValueError(f"Task graph for task '{task_id}' not found")
+        if not graph.nodes:
+            # TASK-FRG-012: an existing graph row with zero nodes is store
+            # corruption, never a finished build — ExecutableTaskDAG
+            # treats an empty node set as completed, which is how the
+            # CLOB-corruption drain fake-completed production builds.
+            raise ValueError(
+                f"Task graph '{graph.id}' for task '{task_id}' contains no "
+                "nodes; refusing to treat an empty graph as a completed build."
+            )
 
         dag = ExecutableTaskDAG(graph)
         ready_nodes = dag.get_ready_nodes()
@@ -355,6 +394,7 @@ class OrchestratorCore:
                     production_monitor.record_task_event("failed")
                     await _finalize_tracker(task_id, success=False)
                 else:
+                    await self._record_provider_degradation(task_id, dag)
                     task = await self.lifecycle.transition(
                         task_id, TaskState.COMPLETED, progress_percentage=100
                     )
@@ -369,6 +409,26 @@ class OrchestratorCore:
         ) -> tuple[str, bool, dict[str, Any] | None, str | None, str]:
             role_name = node.assigned_agent or "developer"
             agent = self.registry.create_agent(role_name)
+            # TASK-FRG-009: stamp the provider this node actually ran on
+            # into its result, so task output can never present a
+            # mock-generated build as a model-generated success.
+            from app.agents.provider_wiring import (
+                is_mock_provider,
+                provider_kind,
+                provider_label,
+            )
+
+            # Defensive: a registry double (or a future agent type) may not
+            # carry a provider — stamping must never break node execution.
+            _agent_provider = getattr(agent, "provider", None)
+            if _agent_provider is not None:
+                node_provider_label = provider_label(_agent_provider)
+                node_provider_kind = provider_kind(_agent_provider)
+                node_provider_mock = is_mock_provider(_agent_provider)
+            else:
+                node_provider_label = "unknown"
+                node_provider_kind = "unknown"
+                node_provider_mock = False
             dag.mark_running(node.id)
 
             # Drive the fine-grained progress tracker. ProgressTracker.start_stage
@@ -404,6 +464,18 @@ class OrchestratorCore:
                     context=context,
                     engine=self.engine,
                 )
+                if isinstance(result, dict):
+                    result.setdefault("provider", node_provider_label)
+                    result.setdefault("provider_kind", node_provider_kind)
+                    _scratchpad = (
+                        getattr(getattr(agent, "state", None), "scratchpad", None)
+                        or {}
+                    )
+                    if node_provider_mock or _scratchpad.get("provider_degraded"):
+                        result["generation_degraded"] = True
+                    served_model = _scratchpad.get("served_by_model")
+                    if served_model:
+                        result.setdefault("served_by_model", served_model)
                 if stage is not None:
                     try:
                         await tracker.complete_stage(stage, details={"node": node.title})
@@ -674,6 +746,7 @@ class OrchestratorCore:
                 )
                 production_monitor.record_task_event("failed")
             else:
+                await self._record_provider_degradation(task_id, dag)
                 task = await self.lifecycle.transition(
                     task_id, TaskState.COMPLETED, progress_percentage=100
                 )
@@ -688,7 +761,9 @@ class OrchestratorCore:
 
         return task, executed_nodes
 
-    async def _module_completeness(self, task_id: str, task: TaskEntity):
+    async def _module_completeness(
+        self, task_id: str, task: TaskEntity, include_test_files: bool = False
+    ):
         """Run the TASK-FRG-010 module completeness gate for a task.
 
         Returns the gate's report, or None when the gate itself could not
@@ -704,6 +779,7 @@ class OrchestratorCore:
                 task_id,
                 goal=task.goal or "",
                 requirements=list(task.requirements or []),
+                include_test_files=include_test_files,
             )
         except Exception as exc:
             logger.error(
@@ -779,29 +855,63 @@ class OrchestratorCore:
         # goal/manifest modules that the create route cannot produce
         # fails here, naming them, instead of being judged on an
         # incomplete file set.
-        if task.state == TaskState.COMPLETED:
-            completeness = await self._module_completeness(task_id, task)
+        #
+        # TASK-FRG-013: the backstop used to run only when the DAG ended
+        # COMPLETED. The FRG-009 battery's G5 is the counterexample: its
+        # DAG ended FAILED (its gates failed over the incomplete set --
+        # taskboard/db.py, api.py and cli.py were never written), so the
+        # backstop never ran, nothing healed or named the missing
+        # modules, and the build settled as a battery PARTIAL_FAILURE
+        # whose only sign of the real defect was a pytest collection
+        # error. The backstop therefore also runs for FAILED tasks: the
+        # gate still heals what it can, and whatever remains missing is
+        # recorded under the completeness name -- without overwriting
+        # the failed task's original error. The backstop also includes
+        # goal/manifest-declared TEST files (include_test_files): the
+        # Tester role has finished by now, so a declared test file that
+        # still does not exist (G5's tests/test_api.py) is a layout
+        # miss like any other.
+        if task.state in (TaskState.COMPLETED, TaskState.FAILED):
+            completeness = await self._module_completeness(
+                task_id, task, include_test_files=True
+            )
             if completeness is not None and completeness.missing:
                 reason = completeness.failure_message()
-                task = await self.lifecycle.transition(
-                    task_id=task_id,
-                    to_state=TaskState.FAILED,
-                    reason=reason,
-                    error_message=reason,
-                    progress_percentage=100,
-                )
-                await self.store.record_event(
-                    task_id=task_id,
-                    event_type="task.failed",
-                    payload={
-                        "reason": reason,
-                        "module_completeness_gate": True,
-                        "missing_modules": completeness.missing,
-                    },
-                )
-                production_monitor.record_task_event("failed")
-                await _finalize_tracker(task_id, success=False)
-                return task
+                if task.state == TaskState.FAILED:
+                    logger.error(
+                        f"[Task {task_id}] Completeness backstop on an "
+                        f"already-failed task: {reason}"
+                    )
+                    await self.store.record_event(
+                        task_id=task_id,
+                        event_type="module_completeness.backstop",
+                        payload={
+                            "reason": reason,
+                            "module_completeness_gate": True,
+                            "missing_modules": completeness.missing,
+                            "task_state": task.state.value,
+                        },
+                    )
+                else:
+                    task = await self.lifecycle.transition(
+                        task_id=task_id,
+                        to_state=TaskState.FAILED,
+                        reason=reason,
+                        error_message=reason,
+                        progress_percentage=100,
+                    )
+                    await self.store.record_event(
+                        task_id=task_id,
+                        event_type="task.failed",
+                        payload={
+                            "reason": reason,
+                            "module_completeness_gate": True,
+                            "missing_modules": completeness.missing,
+                        },
+                    )
+                    production_monitor.record_task_event("failed")
+                    await _finalize_tracker(task_id, success=False)
+                    return task
 
         final_report = await self._verify_and_repair(task_id)
         task = await self.store.get_task(task_id) or task
@@ -884,7 +994,7 @@ class OrchestratorCore:
         battery settles nothing by itself (the state execution left is
         kept; read surfaces derive DEGRADED for an unevidenced
         COMPLETED). Callers that run their own battery after run_task
-        (the delegate execute_now path) call this again with their
+        (the supervised background finalization for execute_now submissions, TASK-FRG-038) call this again with their
         report, so state and manifest are re-settled from the freshest
         run instead of drifting apart.
 

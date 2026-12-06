@@ -415,6 +415,47 @@ class Settings(BaseSettings):
         default=False,
         description="Enable IntelX standing research watches loop in this process (TASK-INT-007)",
     )
+    ENABLE_HEADLINE_WATCH: bool = Field(
+        default=False,
+        description="Enable the standing financial-headline watch loop in this process (TASK-IG-INT-01 wiring)",
+    )
+    HEADLINE_WATCH_INTERVAL_S: float = Field(
+        default=60.0,
+        description="Seconds between headline-watch sweeps when ENABLE_HEADLINE_WATCH is on",
+    )
+    HEADLINE_STRATEX_DELIVERY: bool = Field(
+        default=False,
+        description="Forward market-moving headlines to StrateX via the IntelX signal webhook (opt-in: each delivery also publishes a Memora research notice)",
+    )
+    HEADLINE_STRATEX_MIN_SCORE: int = Field(
+        default=35,
+        description="Minimum deterministic impact score for a headline to be delivered to StrateX",
+    )
+    ENABLE_AI_RADAR: bool = Field(
+        default=False,
+        description="Enable the AI-trending radar polling loop in this process (TASK-IG2-INT-05 wiring)",
+    )
+    AI_RADAR_INTERVAL_S: float = Field(
+        default=900.0,
+        description="Seconds between AI-radar sweeps when ENABLE_AI_RADAR is on",
+    )
+    ENABLE_TELEGRAM_TOPIC_SEARCH: bool = Field(
+        default=False,
+        description=(
+            "Enable the Telegram topic-search route GET /api/v1/osint/telegram-topic-search "
+            "(TASK-INT-046). Discovery is credential-free (web search site:t.me + public "
+            "t.me/s/ preview); the flag stays off until the live leg proves the route."
+        ),
+    )
+    ENABLE_TOR_METRICS: bool = Field(
+        default=False,
+        description=(
+            "Enable the Tor Metrics route GET /api/v1/osint/tor-metrics "
+            "(TASK-INT-047). Tor Metrics data is public and keyless "
+            "(Onionoo API); the flag stays off by default until the live "
+            "leg proves the fetch against the real API."
+        ),
+    )
 
     # Auth & Storage
     SESSION_TTL_SECONDS: int = Field(

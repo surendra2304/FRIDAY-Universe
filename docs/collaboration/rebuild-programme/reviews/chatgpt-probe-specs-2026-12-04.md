@@ -1,0 +1,10 @@
+# ChatGPT 6 — December re-probe specifications (PRB-001 companions), 2026-12-04 (filed 2026-12-04; full text in ChatGPT conversation 6b1268f7-fdc0-83ee-88c9-0348b04ef7b8, canvas "December Staleness Re-Probe Pack")
+Five specs, each with assertions + failure meanings, fixture contract, fingerprint set, BLOCKED_SOURCE register, five-piece evidence mapping, exit behaviour:
+- TASK-STR-094.sh (Stratex-Server, 120s, LEDGER_FINANCIAL 7d TTL): fixture probes/fixtures/STR-094/baseline_83_ids.txt (exactly 83 IDs), runner-computed SHA-256 never null; PASS iff discrepancy_count == 0 over the 83 + ≥10 post-move closes vs the live venue API.
+- TASK-FRG-037.sh (Oracle Server 1, 360s): fresh build ≤6 min + the 3 settled functional cases; no separate fixture — the build-input source snapshot is hashed by the runner; build output confined to the designated build-output directory.
+- TASK-FUT-033.sh (IntelX-Server, 120s): ≥1 matured forecast scored in the last 7 days + golden baselines within 1e-6; scoring machinery only.
+- TASK-P12-03.sh: exact original fixture replay; fixture identity + expected outcome are retrieval items — the probe stays BLOCKED until retrieved (no substitutes).
+- TASK-P14-10.sh: exact payload + status/body match + persisted read-back; A5 scope control (persisted effect exactly the permitted effect — the pack's only deliberate persisted effect).
+VYR-034 EXCLUDED (§8): tombstone audit, no probe, no run-order place.
+COORDINATOR RESOLUTION of the flagged §1.5 contract issue (blocked-fixture JSON): when a required fixture is missing/unreadable, the runner emits fixture_sha256 = null AND verdict BLOCKED (exit 2); the runner NEVER hashes a placeholder or fabricates a hash. At registration time (VER-TTL-001), a fixture-required probe with a null/invalid hash is REJECTED: INVALID_FIXTURE_HASH — consistent with Gemini 6's schema settlement. FRG-037's build-input snapshot hash satisfies its fixture contract (it declares no separate fixture by design).
+Retrieval blockers standing: P12-03 fixture/outcome, FRG-037's 3 functional cases, FUT-033 golden-baseline path/values, P14-10 payload/response/persistence contract. GATE: with Gemini 2 next.

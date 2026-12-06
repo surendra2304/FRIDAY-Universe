@@ -177,6 +177,12 @@ class AutonomousActionLog:
     result: str
     success: bool
     details: dict[str, Any] = field(default_factory=dict)
+    # Full ISO-8601 instant the action was recorded (TASK-FRD-029).
+    # `timestamp` above is a bare "%H:%M:%S" with no date, which the
+    # dashboard's clock renderer cannot parse — it showed "--:--:--"
+    # for every log entry. Entries persisted before this field existed
+    # load with "" and render no time rather than a placeholder.
+    recorded_at: str = ""
 
 
 class AutonomousController:
@@ -230,6 +236,7 @@ class AutonomousController:
                     result=str(raw.get("result", "")),
                     success=bool(raw.get("success", False)),
                     details=raw.get("details") or {},
+                    recorded_at=str(raw.get("recorded_at", "")),
                 )
             except Exception:
                 continue
@@ -303,6 +310,7 @@ class AutonomousController:
             "recent_actions": [
                 {
                     "timestamp": l.timestamp,
+                    "recorded_at": l.recorded_at,
                     "action_type": l.action_type,
                     "target": l.target,
                     "directive": l.directive,
@@ -323,14 +331,16 @@ class AutonomousController:
         details: dict[str, Any] | None = None,
     ) -> None:
         """Record an autonomous event into system trace."""
+        now = datetime.now(timezone.utc)
         entry = AutonomousActionLog(
-            timestamp=datetime.now(timezone.utc).strftime("%H:%M:%S"),
+            timestamp=now.strftime("%H:%M:%S"),
             action_type=action_type,
             target=target,
             directive=directive,
             result=result,
             success=success,
             details=details or {},
+            recorded_at=now.isoformat(),
         )
         self.action_history.append(entry)
         if len(self.action_history) > self._max_history:
@@ -347,6 +357,11 @@ class AutonomousController:
             }
         self._persist_history()
         try:
+            # TASK-FRD-030: the frame carries the entry's recorded_at as
+            # its own field, and `timestamp` is that same captured instant
+            # (not a second clock read) — the live path gets exactly the
+            # instant the seed path (get_status recent_actions) ships, so
+            # a row renders the same time however it was delivered.
             _emit_activity({
                 "type": "activity",
                 "agent": target,
@@ -355,7 +370,8 @@ class AutonomousController:
                 "directive": directive,
                 "result": result,
                 "success": success,
-                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "timestamp": entry.recorded_at,
+                "recorded_at": entry.recorded_at,
             })
         except Exception:
             pass
@@ -688,8 +704,21 @@ class AutonomousController:
                 checks.append({"name": "zombie_processes", "status": "ERROR", "evidence": type(exc).__name__})
 
             try:
-                vm = psutil.virtual_memory()
-                checks.append({"name": "memory", "status": "DEGRADED" if vm.percent >= 90 else "PASS", "evidence": f"{vm.percent:.1f}% used; {vm.available / 1024**3:.2f} GiB available."})
+                # TASK-FRD-068: the kill threshold is the service's own
+                # cgroup cap, not host RAM — a 46%-used host can hide a
+                # 98%-full service cgroup (FRD-067, 0/3). Without a capped
+                # cgroup the host check runs as before.
+                try:
+                    from friday.observability.proactive_engine import service_memory
+
+                    svc = service_memory()
+                except Exception:
+                    svc = None
+                if svc is not None:
+                    checks.append({"name": "memory", "status": "DEGRADED" if svc["percent"] >= 90 else "PASS", "evidence": f"{svc['percent']:.1f}% used; {svc['limit_mb'] - svc['used_mb']:.1f} MB of the {svc['limit_mb']:.0f} MB service limit available."})
+                else:
+                    vm = psutil.virtual_memory()
+                    checks.append({"name": "memory", "status": "DEGRADED" if vm.percent >= 90 else "PASS", "evidence": f"{vm.percent:.1f}% used; {vm.available / 1024**3:.2f} GiB available."})
             except Exception as exc:
                 checks.append({"name": "memory", "status": "ERROR", "evidence": type(exc).__name__})
 
@@ -705,15 +734,25 @@ class AutonomousController:
                 # "responses": 8}: the evidence said the opposite of the truth.
                 responded = [item for item in fleet_statuses if str(item.status).upper() != "UNREACHABLE"]
                 unreachable = [item for item in fleet_statuses if str(item.status).upper() == "UNREACHABLE"]
+                # TASK-REL-067 (REL-004 section 4.5): "responded" must split
+                # into ONLINE / DEGRADED under the contract, not stay a
+                # single bucket. REACHABLE is a pre-contract peer: it
+                # answered, but its capabilities are unknown.
+                online = [item for item in fleet_statuses if str(item.status).upper() == "ONLINE"]
+                degraded = [item for item in fleet_statuses if str(item.status).upper() == "DEGRADED"]
+                reachable = [item for item in fleet_statuses if str(item.status).upper() == "REACHABLE"]
                 checks.append({
                     "name": "peer_health_endpoints",
                     "status": "OBSERVED" if responded else "UNAVAILABLE",
                     "evidence": {
                         "responded": len(responded),
+                        "online": len(online),
+                        "degraded": len(degraded),
+                        "reachable_capability_unknown": len(reachable),
                         "unreachable": len(unreachable),
                         "unreachable_peers": sorted(str(item.id) for item in unreachable),
                         "status_counts": counts,
-                        "scope": "HTTP health/status endpoint responses only; task execution and inter-agent delivery are not verified.",
+                        "scope": "Capability report from each peer's /health where available (pre-contract peers: reachability only); task execution and inter-agent delivery are not verified.",
                     },
                 })
             except Exception as exc:

@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # TASK-REL-154 (WATCH325 §E option (a)): run on PRs only when a
+    # non-docs file changes; docs-only PRs skip this workflow.
+    # Pushes to main stay unfiltered as the safety net.
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!**.md'
   workflow_dispatch:
 
 permissions:
@@ -18,7 +25,7 @@ jobs:
   validate:
     name: Validate monorepo-only policy and workflow syntax
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       FRIDAY_UNIVERSE_TEST_REDIS_URL: redis://localhost:6379/15
     services:
@@ -34,6 +41,10 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # TASK-REL-120: per-job duration reporting.
+      - name: Record job start time
+        run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
@@ -52,11 +63,20 @@ jobs:
           ENVIRONMENT: development
           PYTHONPATH: ${{ github.workspace }}/Futuris:${{ github.workspace }}/VyralX
         run: |
-          python -m pytest -q tests Futuris/tests/infra/test_cpu_process.py Futuris/tests/connectors/test_provenance.py Futuris/tests/models/test_statsforecast_degradation.py --confcutdir=Futuris/tests/infra
-          (cd VyralX && python -m pytest -q tests/test_autonomous_orchestrator.py)
+          python -m pytest -q tests Futuris/tests/infra/test_cpu_process.py Futuris/tests/connectors/test_provenance.py Futuris/tests/models/test_statsforecast_degradation.py Futuris/tests/test_fut012_forecast_registry.py Futuris/tests/test_fut013_first_forecast_readiness.py Futuris/tests/test_fut017_standing_accuracy_scoring.py Futuris/tests/test_forecasting_engine_fitted.py --confcutdir=Futuris/tests/infra
+          (cd VyralX && python -m pytest -q tests/test_autonomous_orchestrator.py tests/test_vyr077_shorts_live_path.py tests/test_vyr080_agenttube.py)
 
       - name: Validate repository and workflow safety
-        run: python scripts/validate_fleet.py
+        # TASK-REL-085: on failure the wrapper prints the failing check +
+        # offending lines into the check-run summary, so the precise
+        # failing step is recoverable without sign-in-gated logs.
+        run: |
+          python scripts/ci_failure_summary.py \
+            --check "monorepo-policy" \
+            --step "Validate repository and workflow safety" \
+            --workflow ".github/workflows/monorepo-validation.yml" \
+            --job "Validate monorepo-only policy and workflow syntax" \
+            -- python scripts/validate_fleet.py
 
       - name: Validate production Compose configuration
         shell: bash
@@ -121,3 +141,12 @@ jobs:
             echo "::error::The mirror workflow must remain manual-only and perform no cross-repository writes."
             exit 1
           fi
+
+      - name: Report job duration
+        if: always()
+        run: |
+          end=$(date +%s)
+          start=${JOB_START_EPOCH:-$end}
+          elapsed=$((end - start))
+          echo "Job duration: ${elapsed}s"
+          echo "- Job duration: ${elapsed}s" >> "$GITHUB_STEP_SUMMARY"

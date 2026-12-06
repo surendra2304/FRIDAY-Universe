@@ -2,22 +2,25 @@
 
 import { Layers } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import SplitText from "../reactbits/SplitText";
 import Magnet from "../reactbits/Magnet";
-import type { VoiceLinkControls, VoicePhase } from "../VoiceCall";
+import type { LiveTurn, VoiceLinkControls, VoicePhase } from "../VoiceCall";
 import { Halo } from "./Halo";
 import { Ambience } from "./Ambience";
 import { Conversation } from "./Conversation";
 import { Veil, type VeilCommand } from "./Veil";
 import { Sheet } from "./Sheet";
 import { fetchFleet, openActivitySocket, toneFor, type FleetSnapshot } from "@/lib/wire";
+import { getWakeArmedSnapshot, setWakeArmedPref, subscribeWakeArmed } from "@/lib/wakeWord";
 
 /* The voice line (LiveKit) and the three sheets are lazy chunks:
    the stage paints and breathes on the small core bundle, and
    the heavy machinery streams in behind it. The sheets only
    exist when summoned, so they only load when summoned. */
 const VoiceCall = dynamic(() => import("../VoiceCall").then((m) => m.VoiceCall), { ssr: false });
+const WakeListener = dynamic(() => import("./WakeListener").then((m) => m.WakeListener), { ssr: false });
 const FleetSheet = dynamic(() => import("./FleetSheet").then((m) => m.FleetSheet), { ssr: false });
 const ChronicleSheet = dynamic(() => import("./ChronicleSheet").then((m) => m.ChronicleSheet), { ssr: false });
 const PulseSheet = dynamic(() => import("./PulseSheet").then((m) => m.PulseSheet), { ssr: false });
@@ -27,6 +30,8 @@ const ShowcaseSheet = dynamic(() => import("./ShowcaseSheet").then((m) => m.Show
 const TourSheet = dynamic(() => import("./TourSheet").then((m) => m.TourSheet), { ssr: false });
 const CitySheet = dynamic(() => import("./CitySheet").then((m) => m.CitySheet), { ssr: false });
 const EditorialSheet = dynamic(() => import("./EditorialSheet").then((m) => m.EditorialSheet), { ssr: false });
+const RankSheet = dynamic(() => import("./RankSheet").then((m) => m.RankSheet), { ssr: false });
+const OrbSheet = dynamic(() => import("./OrbSheet").then((m) => m.OrbSheet), { ssr: false });
 
 /* ================================================================
    The stage (TASK-WEB-002) — the whole app is this one room.
@@ -43,7 +48,18 @@ const EditorialSheet = dynamic(() => import("./EditorialSheet").then((m) => m.Ed
    halo, or Cmd/Ctrl-K all open the same veil.
    ================================================================ */
 
-type SheetKind = "fleet" | "chronicle" | "pulse" | "life" | "galaxy" | "showcase" | "tour" | "city" | "editorial";
+type SheetKind =
+  | "fleet"
+  | "chronicle"
+  | "pulse"
+  | "life"
+  | "galaxy"
+  | "showcase"
+  | "tour"
+  | "city"
+  | "editorial"
+  | "rank"
+  | "orb";
 
 const SHEET_HEADS: Record<SheetKind, { kicker: string; title: string }> = {
   fleet: { kicker: "The crew, in detail", title: "The Fleet" },
@@ -55,11 +71,33 @@ const SHEET_HEADS: Record<SheetKind, { kicker: string; title: string }> = {
   tour: { kicker: "New here? Start with the story", title: "The Guided Tour" },
   city: { kicker: "The universe as a place", title: "The City" },
   editorial: { kicker: "The crew, presented properly", title: "The Editorial Edition" },
+  rank: { kicker: "Measured, never typed", title: "The Response Board" },
+  orb: { kicker: "A second face for the voice", title: "The Orb" },
 };
 
 export function Stage() {
+  const router = useRouter();
   const [voicePhase, setVoicePhase] = useState<VoicePhase>("resting");
+  /* The wake word (FRIDAY/docs/WAKE_WORD.md): ARMED by default (owner
+     decision 2026-11-18) — the preference persists in localStorage and
+     only an explicit disarm turns it off. Read through
+     useSyncExternalStore; the server snapshot stays "off" so the server
+     render and the first client render agree, then the client snapshot
+     (armed unless stored "off") applies. */
+  const wakeArmed = useSyncExternalStore(subscribeWakeArmed, getWakeArmedSnapshot, () => false);
+  const [wakeNote, setWakeNote] = useState<string | null>(null);
   const [chatBusy, setChatBusy] = useState(false);
+  /* TASK-P18-05: live voice turns for the conversation panel.
+     Partials and their final share an id, so an upsert settles the
+     dimmed partial in place; the list keeps the newest 40 turns. */
+  const [liveTurns, setLiveTurns] = useState<LiveTurn[]>([]);
+  const upsertLiveTurn = useCallback((turn: LiveTurn) => {
+    setLiveTurns((current) => {
+      const at = current.findIndex((t) => t.id === turn.id);
+      const next = at >= 0 ? current.map((t, i) => (i === at ? turn : t)) : [...current, turn];
+      return next.slice(-40);
+    });
+  }, []);
   const [fleet, setFleet] = useState<FleetSnapshot | null>(null);
   const [fleetOk, setFleetOk] = useState(false);
   const [flaring, setFlaring] = useState<ReadonlySet<string>>(new Set());
@@ -222,6 +260,27 @@ export function Stage() {
         run: () => openSheet("editorial"),
       },
       {
+        id: "rank",
+        label: "See who answers fastest",
+        hint: "the fleet ranked by measured response time, re-measured as you watch",
+        keys: "rank ranking leaderboard fastest latency response board toprank speed",
+        run: () => openSheet("rank"),
+      },
+      {
+        id: "orb",
+        label: "Look at the orb",
+        hint: "the voice's second face — it breathes with the live call",
+        keys: "orb face visual voice phase ultrons sphere hologram",
+        run: () => openSheet("orb"),
+      },
+      {
+        id: "start",
+        label: "Open the glass start page",
+        hint: "a start-page dashboard — search, weather, to-dos, notes, map",
+        keys: "start page glass dashboard new tab home widgets weather todo notes",
+        run: () => router.push("/start"),
+      },
+      {
         id: "talk",
         label: callLive ? "End the voice line" : "Start the voice line",
         hint: callLive ? "close the call — the stage stays as it is" : "talk to FRIDAY out loud, hands-free",
@@ -232,6 +291,18 @@ export function Stage() {
         },
       },
       {
+        id: "wake",
+        label: wakeArmed ? "Disarm the wake word" : "Arm the wake word",
+        hint: wakeArmed
+          ? "stop listening for “Hey FRIDAY” in this tab"
+          : "start the voice line when you say “Hey FRIDAY” — this tab only",
+        keys: "wake word hey friday hands free always listening",
+        run: () => {
+          setWakeNote(null);
+          setWakeArmedPref(!wakeArmed);
+        },
+      },
+      {
         id: "write",
         label: "Write a message instead",
         hint: "drop the cursor into the composer below the halo",
@@ -239,7 +310,7 @@ export function Stage() {
         run: () => composerRef.current?.focus(),
       },
     ],
-    [callLive, openSheet, ambienceOn, toggleAmbience],
+    [callLive, openSheet, ambienceOn, toggleAmbience, router, wakeArmed],
   );
 
   const agents = fleet?.agents ?? [];
@@ -307,9 +378,32 @@ export function Stage() {
         </div>
       </div>
 
-      <VoiceCall onPhase={setVoicePhase} linkRef={linkRef} />
+      <VoiceCall onPhase={setVoicePhase} linkRef={linkRef} onLiveTurn={upsertLiveTurn} />
 
-      <Conversation onBusyChange={setChatBusy} composerRef={composerRef} />
+      {wakeArmed && !callLive && (
+        <WakeListener
+          enabled
+          onWake={() => linkRef.current?.start()}
+          onBlocked={(reason) => {
+            setWakeArmedPref(false);
+            setWakeNote(
+              reason === "mic-denied"
+                ? "Wake word off — the browser refused microphone access."
+                : "Wake word off — this browser has no speech recognition.",
+            );
+          }}
+        />
+      )}
+      {(wakeArmed || wakeNote) && (
+        <p style={{ textAlign: "center", fontSize: 12, opacity: 0.65, margin: "6px 0 0" }} aria-live="polite">
+          {wakeNote ??
+            (callLive
+              ? "Wake word armed — paused while the line is open."
+              : "Wake word armed — say “Hey FRIDAY” to start the line.")}
+        </p>
+      )}
+
+      <Conversation onBusyChange={setChatBusy} composerRef={composerRef} liveTurns={liveTurns} />
 
       {veilOpen && <Veil commands={commands} onClose={() => setVeilOpen(false)} />}
 
@@ -324,6 +418,8 @@ export function Stage() {
           {sheet === "tour" && <TourSheet onSummon={(kind) => openSheet(kind)} />}
           {sheet === "city" && <CitySheet onSummon={(kind) => openSheet(kind)} />}
           {sheet === "editorial" && <EditorialSheet />}
+          {sheet === "rank" && <RankSheet />}
+          {sheet === "orb" && <OrbSheet phase={stagePhase} />}
         </Sheet>
       )}
     </main>

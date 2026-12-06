@@ -1,0 +1,9 @@
+# Gemini 1 — Batch 1b held-8 recovery plan, 2026-12-04 (conversation 42e60c40512c2f79)
+Full verbatim text: the Gemini conversation. Ranked plan:
+1. VOI-005-R1 (10–15 min, re-gate as-is): pin the key-resolver file path(s) from PR #220 / merge 43367db1 (git show --name-only; legacy evidence names livekit_worker.py + FRIDAY/tests/test_voice_key_resolution.py); deployed SHA is captured at execution, not a pool-entry blocker.
+2. WEB-002-R1 (15–20 min, re-gate as-is): from PR #282 / 56e28e63 — pin the budget file + thresholds verbatim IF a budget file with explicit numeric thresholds exists in FRIDAY/web/; if none exists, DROP the ungrounded performance-budget AC (never invent a threshold) and re-gate on hosts/URL/Caddy/console-errors/session-close.
+3–4. FRD-CERT-B1B-01A/01B (~30 min each, redesign): re-partition the 13 members by shared proof surface/host (not list order) into two ≤6h proof-coherent children; submit verbatim for gating.
+5–6. VOI-CERT-B1B-02A/02B (~25–30 min each, redesign): both 3-member children violate the 5-member BATCH_CERTIFY floor — first try ONE 6-member batch without V1-AC-04 (if ≤6h and one proof route); else convert to standalone S/M tasks. File V1-AC-04 separately as a MANUAL_OWNER_OBSERVATION owner-gate record (never orphaned).
+7. WF-006-R1 (20 min lookup): git log --grep WF-006 + board row + FRIDAY-Server unit list; absent → CLOSE_DEAD; present → reconcile the fresh 5-AC design against it (+45 min).
+8. LAP-001-R1: physically blocked by the closed laptop.
+COORDINATOR RULING on #8 (2026-12-04): do NOT put the yes/no question to the owner — his standing order is laptop closed / hands off until he reopens it, and he is barely available until 17 Dec. LAP-001-R1 stays parked as OWNER_DECISION_REQUIRED with the laptop-closed reason on the record; it reopens only when he reopens the laptop. Items 1, 2 and 7 are retrieval-pass work (git/bridge); 3–6 are redesign work for the design lanes.

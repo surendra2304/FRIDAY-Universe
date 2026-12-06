@@ -37,6 +37,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+import httpx
 
 from friday.core.startup_validator import validate_runtime_environment
 from friday.core.cache import TTLCache, ttl_cached
@@ -51,6 +52,7 @@ from friday.core.config import get_settings
 # failing storage layer turns the probe 503.
 from friday.core.database import connect_sqlite
 from friday.core.logging import get_logger
+from friday.core.tracemalloc_watch import maybe_start_tracemalloc_watch, stop_tracemalloc_watch
 from friday.devices.android_controller import AndroidDeviceController
 from friday.devices.app_launcher import launch_desktop_app
 from friday.ecosystem.fleet_client import fleet_client, CANONICAL_INTERNAL_MESH_URLS
@@ -88,7 +90,7 @@ from friday.autonomous.self_repair import (
     SelfRepairGate,
 )
 from friday_deep.observability.metrics import DEFAULT as default_metrics
-from friday_deep.health import build as build_health_report
+from friday_deep.health import Health, build as build_health_report
 
 # Production observability fix (ZAI Agent 2, 2026-11-12): uvicorn starts
 # this module directly, and setup_logging() was only ever called on the CLI
@@ -175,6 +177,45 @@ except ValueError:
 proactive_watch_state: dict[str, Any] = {
     "running": False,
     "interval_seconds": STRATEX_WATCH_INTERVAL_SECONDS,
+    "last_completed_at": None,
+    "last_report": None,
+}
+
+# TASK-PRO-002: IntelX standing-watch outbox drainer — the PRO-001
+# family's last mile for TASK-INT-007. IntelX appends watch alert
+# envelopes to its outbox (IntelX/docs/STANDING_WATCHES.md §4); this
+# loop drains them through the same NotificationManager. The drainer
+# is inert unless FRIDAY_PROACTIVE_INTELX_WATCH is enabled (kill
+# switch; code default OFF — production enables it only as a separate
+# step after this lands, see board entry TASK-PRO-002). It does NOT
+# enable IntelX's watches: ENABLE_STANDING_WATCHES stays untouched.
+try:
+    INTELX_WATCH_INTERVAL_SECONDS = max(
+        30, int(os.getenv("FRIDAY_PROACTIVE_INTELX_WATCH_INTERVAL_SECONDS", "120"))
+    )
+except ValueError:
+    INTELX_WATCH_INTERVAL_SECONDS = 120
+intelx_watch_state: dict[str, Any] = {
+    "running": False,
+    "interval_seconds": INTELX_WATCH_INTERVAL_SECONDS,
+    "last_completed_at": None,
+    "last_report": None,
+}
+
+# TASK-INT-016: the instant fast lane runs the SAME drainer (same kill
+# switch, same persisted delivered keys) on a short cadence against
+# IntelX's instant_outbox.jsonl, so a big break (TASK-INT-015
+# instant-class) is delivered in seconds instead of waiting for the
+# main lane's cycle. Inert while FRIDAY_PROACTIVE_INTELX_WATCH is off.
+try:
+    INTELX_INSTANT_WATCH_INTERVAL_SECONDS = max(
+        5, int(os.getenv("FRIDAY_PROACTIVE_INTELX_INSTANT_WATCH_INTERVAL_SECONDS", "90"))
+    )
+except ValueError:
+    INTELX_INSTANT_WATCH_INTERVAL_SECONDS = 90
+intelx_instant_watch_state: dict[str, Any] = {
+    "running": False,
+    "interval_seconds": INTELX_INSTANT_WATCH_INTERVAL_SECONDS,
     "last_completed_at": None,
     "last_report": None,
 }
@@ -379,6 +420,64 @@ async def _stratex_watch_loop() -> None:
         proactive_watch_state["running"] = False
 
 
+async def _intelx_watch_loop() -> None:
+    """TASK-PRO-002: IntelX standing-watch outbox drain cycle.
+
+    Every interval, drain new envelopes from IntelX's watch outbox and
+    post them as proactive notifications. The drainer itself enforces
+    the kill switch, dedupe (persisted delivered keys), quiet hours
+    (envelope quiet_hours_exempt flag; 23:00-07:00 IST hold + digest
+    flush) and the silent first-cycle baseline; a cycle failure is
+    logged and never takes the service down.
+    """
+    intelx_watch_state["running"] = True
+    try:
+        while True:
+            await asyncio.sleep(INTELX_WATCH_INTERVAL_SECONDS)
+            try:
+                from friday.proactive.intelx_watch import run_drain_cycle
+
+                report = await asyncio.to_thread(run_drain_cycle, agent.notifications)
+                intelx_watch_state["last_completed_at"] = datetime.now(timezone.utc).isoformat()
+                intelx_watch_state["last_report"] = report
+                if report.get("posted") or report.get("held"):
+                    logger.info("IntelX watch drain: %s", report)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("IntelX watch drain cycle error (continuing)")
+    finally:
+        intelx_watch_state["running"] = False
+
+
+async def _intelx_instant_watch_loop() -> None:
+    """TASK-INT-016: fast-lane drain of IntelX's instant outbox.
+
+    Same drainer, same kill switch and dedupe state as
+    ``_intelx_watch_loop`` — only the file (instant_outbox.jsonl) and
+    the cadence differ. A cycle failure is logged and never takes the
+    service down.
+    """
+    intelx_instant_watch_state["running"] = True
+    try:
+        while True:
+            await asyncio.sleep(INTELX_INSTANT_WATCH_INTERVAL_SECONDS)
+            try:
+                from friday.proactive.intelx_watch import run_instant_drain_cycle
+
+                report = await asyncio.to_thread(run_instant_drain_cycle, agent.notifications)
+                intelx_instant_watch_state["last_completed_at"] = datetime.now(timezone.utc).isoformat()
+                intelx_instant_watch_state["last_report"] = report
+                if report.get("posted") or report.get("held"):
+                    logger.info("IntelX instant watch drain: %s", report)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("IntelX instant watch drain cycle error (continuing)")
+    finally:
+        intelx_instant_watch_state["running"] = False
+
+
 #: The server's main event loop, captured at startup so worker threads (the
 #: Telegram gateway, the mission executor) can schedule coroutines onto the
 #: SAME loop instead of racing a second one (G5/G6).
@@ -467,6 +566,9 @@ async def lifespan(_: FastAPI):
     # Pre-flight environment validation
     is_prod = os.getenv("FRIDAY_ENV", "").lower() == "production"
     validate_runtime_environment(fail_fast=is_prod)
+    # TASK-FRD-064: env-gated tracemalloc observation watch (WATCH230 §C.2).
+    # Inert unless FRIDAY_TRACEMALLOC=1; approved for one observation restart.
+    maybe_start_tracemalloc_watch()
     supervision_task = asyncio.create_task(_fleet_supervision_loop(), name="friday-fleet-supervision")
     memora_task = asyncio.create_task(_memora_event_loop(), name="friday-memora-event-consumer")
     # The unattended repair pass. Until this task existed the trigger had no
@@ -503,6 +605,16 @@ async def lifespan(_: FastAPI):
     telegram_task = asyncio.create_task(
         asyncio.to_thread(telegram_gateway.start), name="friday-telegram-gateway"
     )
+    # TASK-IG2-FRD-02: WhatsApp channel gateway (OpenClaw channel-gateway
+    # pattern — the same brain and the same owner-only gate as Telegram).
+    # The Cloud API is push-only, so there is no polling task: inbound
+    # arrives via POST /whatsapp-webhook below. Inert and silent until the
+    # owner completes the one-time Meta app setup and the WHATSAPP_* lines
+    # land in the root .env (see proactive/whatsapp_gateway.py).
+    from friday.proactive.whatsapp_gateway import whatsapp_gateway
+
+    whatsapp_gateway.set_brain(_run_brain_sync)
+    whatsapp_gateway.start()
     # Checklists G7/G8: daily self-report (21:00 IST) + Sunday weekly summary,
     # delivered through the same owner Telegram channel.
     report_task = asyncio.create_task(_daily_report_loop(), name="friday-daily-self-report")
@@ -518,12 +630,26 @@ async def lifespan(_: FastAPI):
     # TASK-PRO-001: proactive Stratex watch (inert unless the
     # FRIDAY_PROACTIVE_STRATEX_WATCH kill switch is enabled).
     stratex_watch_task = asyncio.create_task(_stratex_watch_loop(), name="friday-stratex-watch")
+    # TASK-PRO-002: IntelX watch outbox drainer (inert unless the
+    # FRIDAY_PROACTIVE_INTELX_WATCH kill switch is enabled).
+    intelx_watch_task = asyncio.create_task(_intelx_watch_loop(), name="friday-intelx-watch")
+    # TASK-INT-016: instant fast lane on the same drainer + kill switch.
+    intelx_instant_watch_task = asyncio.create_task(_intelx_instant_watch_loop(), name="friday-intelx-instant-watch")
+    # TASK-FRD-023: arm the autonomous goal-execution daemon at boot when
+    # the owner has enabled autonomous mode. Until this block existed, the
+    # daemon's only callers were the manual toggle endpoint (runtime-only,
+    # lost at every restart) and goal submission, so
+    # FRIDAY_AUTONOMOUS_MODE=true in the environment armed nothing and the
+    # daemon had not run since 2026-11-10. The toggle endpoint keeps its
+    # semantics; this only makes the standing owner flag effective at boot.
+    if get_settings().autonomous_mode:
+        await autonomous_daemon.start()
     try:
         yield
     finally:
         logger.info("Graceful shutdown initiated: stopping background tasks and listener loops...")
-        background_tasks = [repair_task, supervision_task, memora_task, reflex_task, memory_mirror_task, consolidation_task, followup_task, telegram_task, report_task, mission_task, agent_watch_task, history_task, stratex_watch_task]
-        for task in (repair_task, supervision_task, memora_task, reflex_task, memory_mirror_task, consolidation_task, followup_task, telegram_task, report_task, mission_task, agent_watch_task, history_task, stratex_watch_task):
+        background_tasks = [repair_task, supervision_task, memora_task, reflex_task, memory_mirror_task, consolidation_task, followup_task, telegram_task, report_task, mission_task, agent_watch_task, history_task, stratex_watch_task, intelx_watch_task, intelx_instant_watch_task]
+        for task in (repair_task, supervision_task, memora_task, reflex_task, memory_mirror_task, consolidation_task, followup_task, telegram_task, report_task, mission_task, agent_watch_task, history_task, stratex_watch_task, intelx_watch_task, intelx_instant_watch_task):
             task.cancel()
         try:
             await asyncio.wait_for(
@@ -535,11 +661,20 @@ async def lifespan(_: FastAPI):
         except Exception as e:
             logger.debug(f"Exception during background task cancellation: {e}")
         telegram_gateway.stop()
+        whatsapp_gateway.stop()
+
+        # TASK-FRD-023: stop the goal-execution daemon cleanly (stop()
+        # persists its queue). It is a no-op when the daemon is not
+        # running, so this also covers a daemon armed at runtime through
+        # the toggle endpoint while the boot flag is off.
+        await autonomous_daemon.stop()
 
         try:
             await asyncio.wait_for(fleet_client.aclose(), timeout=3.0)
         except Exception:
             logger.exception("Failed to close the shared fleet HTTP client during shutdown")
+        # TASK-FRD-064: final tracemalloc snapshot (no-op unless the watch ran).
+        stop_tracemalloc_watch()
         logger.info("Graceful shutdown completed.")
 
 app = FastAPI(
@@ -1002,6 +1137,71 @@ async def telegram_webhook(request: Request) -> JSONResponse:
     return JSONResponse(status_code=200, content={"ok": True})
 
 
+@app.get("/whatsapp-webhook")
+async def whatsapp_webhook_verify(request: Request) -> Response:
+    """Meta's one-time webhook subscription handshake (TASK-IG2-FRD-02).
+
+    When the owner registers this URL in the Meta app, Meta GETs it with
+    ``hub.mode`` / ``hub.verify_token`` / ``hub.challenge``; the challenge
+    is echoed as plain text ONLY when the token matches
+    ``WHATSAPP_VERIFY_TOKEN`` (403 otherwise, 404 while unconfigured).
+    """
+    from friday.proactive.whatsapp_gateway import whatsapp_gateway
+
+    if not whatsapp_gateway.is_configured():
+        return JSONResponse(
+            status_code=404, content={"ok": False, "error": "whatsapp gateway not configured"}
+        )
+    params = request.query_params
+    challenge = whatsapp_gateway.verify_subscription(
+        params.get("hub.mode", ""),
+        params.get("hub.verify_token", ""),
+        params.get("hub.challenge", ""),
+    )
+    if challenge is None:
+        return JSONResponse(
+            status_code=403, content={"ok": False, "error": "verify token mismatch"}
+        )
+    return Response(content=challenge, media_type="text/plain")
+
+
+@app.post("/whatsapp-webhook")
+async def whatsapp_webhook(request: Request) -> JSONResponse:
+    """Inbound WhatsApp Cloud API messages (TASK-IG2-FRD-02).
+
+    Like /telegram-webhook this route is deliberately NOT behind the
+    dashboard control gate: Meta's servers cannot hold a control token.
+    The credential is the ``X-Hub-Signature-256`` HMAC over the raw body
+    (verified against WHATSAPP_APP_SECRET; fails closed when no secret is
+    configured — 403 on mismatch, 400 on a malformed body, 404 while the
+    gateway is unconfigured) — and the gateway's owner-number gate still
+    applies to every message. Handling runs through the gateway's own
+    dispatch on its thread, so Meta gets its fast 200.
+    """
+    from friday.proactive.whatsapp_gateway import whatsapp_gateway
+
+    if not whatsapp_gateway.is_configured():
+        return JSONResponse(
+            status_code=404, content={"ok": False, "error": "whatsapp gateway not configured"}
+        )
+    raw_body = await request.body()
+    if not whatsapp_gateway.signature_matches(raw_body, request.headers.get("x-hub-signature-256")):
+        logger.warning("[WA-WEBHOOK] rejected POST with a bad or missing signature")
+        return JSONResponse(
+            status_code=403, content={"ok": False, "error": "signature mismatch"}
+        )
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = None
+    if not isinstance(payload, dict):
+        return JSONResponse(
+            status_code=400, content={"ok": False, "error": "invalid JSON body"}
+        )
+    whatsapp_gateway.process_webhook_payload(payload)
+    return JSONResponse(status_code=200, content={"ok": True})
+
+
 @app.get("/api/control/session")
 async def control_session(request: Request) -> JSONResponse:
     """Mint a short-lived control token for the owner's dashboard.
@@ -1080,6 +1280,88 @@ class AndroidActionRequest(BaseModel):
     params: dict[str, Any] = {}
 
 
+# ---------------------------------------------------------------------------
+# TASK-REL-067 — FRIDAY /health capability contract (REL-004 §2.2/§3).
+#
+# /health answers "what can this agent actually do right now?" as a
+# capability report: capabilities + dependencies in the closed vocabulary
+# ok/degraded/unavailable/unknown, top-level status derived (never a
+# constant), HTTP 200 iff ok else 503. /ready keeps its own routing gate
+# and behaviour; it shares the database + disk probes below instead of
+# re-probing (REL-004 §2.5). No secret or raw exception text ever lands in
+# a payload: failure classes are exception type names only.
+# ---------------------------------------------------------------------------
+
+
+def _capability_entry(state: str, evidence: str, detail: str | None = None) -> dict[str, Any]:
+    """One §2.2 capability/dependency entry (state + evidence + checked_at)."""
+    entry: dict[str, Any] = {
+        "state": state,
+        "evidence": evidence,
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if detail is not None:
+        entry["detail"] = detail
+    return entry
+
+
+def _probe_memory_database() -> tuple[str, str, str | None]:
+    """Probe the configured memory backend exactly as /ready does.
+
+    Returns (db_status, database_backend, database_error_or_None) where
+    db_status is "healthy" (sqlite) / "connected" (oracle) on success and
+    "unavailable" otherwise. database_error is the exception type name
+    only, or "NoOracleDSN" when no DSN is configured — never raw
+    exception text.
+    """
+    settings_obj = get_settings()
+    memory_backend = (getattr(settings_obj, "memory_backend", "oracle") or "oracle").strip().lower()
+    dsn = getattr(settings_obj, "oracle_dsn", None)
+    if memory_backend == "sqlite":
+        try:
+            db_path = getattr(settings_obj, "sqlite_db_path", None) or ":memory:"
+            conn = connect_sqlite(db_path)
+            try:
+                conn.execute("SELECT 1")
+            finally:
+                conn.close()
+            return "healthy", "sqlite", None
+        except Exception as exc:
+            return "unavailable", "sqlite", type(exc).__name__
+    backend = "oracle" if dsn else "unconfigured"
+    if not dsn:
+        return "unavailable", backend, "NoOracleDSN"
+    try:
+        from sqlalchemy import text
+
+        from friday.core.oracle import get_engine
+
+        engine = get_engine(dsn)
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1 FROM DUAL"))
+        return "connected", backend, None
+    except Exception as exc:
+        return "unavailable", backend, type(exc).__name__
+
+
+def _probe_disk() -> tuple[float | None, str, bool]:
+    """Disk probe exactly as /ready does: (free_mb_or_None, label, low).
+
+    label is "healthy", "low_disk_space: N.NMB" or "unknown: <ExcType>".
+    A probe exception never fails readiness on its own (as /ready today).
+    """
+    try:
+        import shutil
+
+        total, used, free = shutil.disk_usage(".")
+        free_mb = free / (1024 * 1024)
+        if free_mb < 50.0:
+            return free_mb, f"low_disk_space: {round(free_mb, 1)}MB", True
+        return free_mb, "healthy", False
+    except Exception as exc:
+        return None, f"unknown: {type(exc).__name__}", False
+
+
 def _peers_mesh_state() -> str:
     """Truthful mesh-connectivity claim for the health payload (TASK-OBS-003).
 
@@ -1104,23 +1386,158 @@ def _peers_mesh_state() -> str:
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])
 @app.api_route("/health", methods=["GET", "HEAD"])
-async def health_check() -> dict[str, Any]:
-    """Expose system health report verified across all subsystems."""
+async def health_check() -> JSONResponse:
+    """Expose FRIDAY's capability report (TASK-REL-067, REL-004 §2.2/§3).
+
+    The report's import checks become capabilities.orchestration (evidence:
+    import/liveness only — that is all they prove); the memory backend,
+    database, disk and environment are probed live, exactly as /ready
+    probes them. peer_mesh is optional: its provenance is the observed
+    in-process mesh outcomes (REL-004 §6 Q1), never a live peer probe.
+    Top-level status is derived per §2.2 rule 1 (ok iff every required
+    capability/dependency is ok, else degraded) and HTTP follows it
+    (200 iff ok, else 503). Existing fields (overall, checks, peers_mesh,
+    service, agent, version) are kept unchanged.
+    """
     rep = build_health_report(["friday", "friday_deep"])
     data = rep.as_dict()
     # TASK-OBS-003: `status` must be the report's own computed verdict. This
     # handler previously overwrote it with the constant "healthy", so a
     # degraded import check still surfaced as healthy to every consumer that
     # reads `status` (including FRIDAY's own fleet classifier vocabulary).
-    data["status"] = rep.overall.value
+    # REL-067: the contract vocabulary is ok/degraded/unavailable, derived
+    # from the capabilities below — never the report's "healthy" string.
+    failed_checks = [c.name for c in rep.checks if c.state is not Health.HEALTHY]
+    if rep.overall is Health.HEALTHY:
+        orchestration = _capability_entry(
+            "ok", "import checks ok: friday, friday_deep"
+        )
+    elif rep.overall is Health.DEGRADED:
+        orchestration = _capability_entry(
+            "degraded",
+            "import check failed: " + ", ".join(failed_checks),
+            "IMPORT_CHECK_FAILED",
+        )
+    else:  # FAILED — unreachable via build() today, but never report ok.
+        orchestration = _capability_entry(
+            "unavailable",
+            "import check failed: " + ", ".join(failed_checks),
+            "IMPORT_CHECK_FAILED",
+        )
+
+    db_status, db_backend, db_error = _probe_memory_database()
+    db_evidence = (
+        "Oracle SELECT 1 FROM DUAL"
+        if db_backend == "oracle"
+        else "SQLite SELECT 1"
+        if db_backend == "sqlite"
+        else "no Oracle DSN configured"
+    )
+    if db_status in ("connected", "healthy"):
+        memory_backend = _capability_entry("ok", db_evidence)
+        database = _capability_entry("ok", db_evidence)
+    elif db_backend == "unconfigured":
+        memory_backend = _capability_entry(
+            "unavailable", db_evidence, "DATABASE_UNCONFIGURED"
+        )
+        database = _capability_entry(
+            "unavailable", db_evidence, "DATABASE_UNCONFIGURED"
+        )
+    else:
+        memory_backend = _capability_entry(
+            "unavailable",
+            f"{db_evidence} failed ({db_error})",
+            "DATABASE_UNREACHABLE",
+        )
+        database = _capability_entry(
+            "unavailable",
+            f"{db_evidence} failed ({db_error})",
+            "DATABASE_UNREACHABLE",
+        )
+
+    mesh_state = _peers_mesh_state()
+    if mesh_state == "connected":
+        peer_mesh = _capability_entry(
+            "ok", "mesh observed COMPLETED/SUCCESS peer outcomes in-process"
+        )
+    elif mesh_state == "configured_unverified":
+        peer_mesh = _capability_entry(
+            "unknown",
+            "mesh configured; no completed peer outcome observed in-process",
+            "CONFIG_UNVERIFIED",
+        )
+    else:  # "unavailable" — the mesh cannot even be inspected.
+        peer_mesh = _capability_entry(
+            "unknown",
+            "mesh status not inspectable in-process",
+            "MESH_UNAVAILABLE",
+        )
+
+    free_mb, disk_label, disk_low = _probe_disk()
+    if disk_low:
+        disk = _capability_entry(
+            "unavailable",
+            f"{round(free_mb, 1)} MB free (< 50 MB required)",
+            "LOW_DISK_SPACE",
+        )
+    elif disk_label == "healthy":
+        disk = _capability_entry("ok", f"{round(free_mb, 1)} MB free")
+    else:  # probe exception — "unknown: <ExcType>".
+        disk = _capability_entry(
+            "unknown", f"disk probe failed ({disk_label})", "DISK_PROBE_FAILED"
+        )
+
+    env_rep = validate_runtime_environment(fail_fast=False)
+    if env_rep["valid"]:
+        environment = _capability_entry("ok", "runtime environment valid")
+    else:
+        environment = _capability_entry(
+            "degraded",
+            f"runtime environment invalid ({len(env_rep['issues'])} issues)",
+            "ENVIRONMENT_INVALID",
+        )
+
+    capabilities = {
+        "orchestration": orchestration,
+        "memory_backend": memory_backend,
+        # Optional: unknown/degraded here never changes the top-level status
+        # (§2.4), but it is always listed with its true state.
+        "peer_mesh": peer_mesh,
+    }
+    dependencies = {
+        "database": database,
+        "disk": disk,
+        # Required so /health never contradicts /ready (§2.5): an invalid
+        # runtime environment makes /ready 503, so it must degrade /health.
+        "environment": environment,
+    }
+    required_not_ok = [
+        entry
+        for entry in (
+            orchestration,
+            memory_backend,
+            database,
+            disk,
+            environment,
+        )
+        if entry["state"] != "ok"
+    ]
+    status = "ok" if not required_not_ok else "degraded"
+    data["status"] = status
+    # The response now carries capability states, so its evidence class is
+    # capability_report (§2.2 rule 3). The friday_deep Report itself is
+    # unchanged: it genuinely proves liveness only and keeps process_liveness.
+    data["evidence_class"] = "capability_report"
+    data["capabilities"] = capabilities
+    data["dependencies"] = dependencies
     # `service` is the TECHNICAL service id the Tier-1 contract tests pin;
     # the owner-facing name lives in `agent`/`canonical_name` ("FRIDAY").
     data["service"] = "friday_core"
     data["agent"] = "FRIDAY"
     data["canonical_name"] = "FRIDAY"
     data["version"] = "2.0.0"
-    data["peers_mesh"] = _peers_mesh_state()
-    return data
+    data["peers_mesh"] = mesh_state
+    return JSONResponse(status_code=200 if status == "ok" else 503, content=data)
 
 
 @app.api_route("/ready", methods=["GET", "HEAD"])
@@ -1150,66 +1567,29 @@ async def readiness_check() -> JSONResponse:
         "mesh": "configured",
     }
 
-    settings_obj = get_settings()
-    memory_backend = (getattr(settings_obj, "memory_backend", "oracle") or "oracle").strip().lower()
-    dsn = getattr(settings_obj, "oracle_dsn", None)
-    if memory_backend == "sqlite":
-        # The configured store IS the SQLite file: prove it answers.
-        status["database_backend"] = "sqlite"
-        db_status = "unavailable"
-        try:
-            db_path = getattr(settings_obj, "sqlite_db_path", None) or ":memory:"
-            conn = connect_sqlite(db_path)
-            try:
-                conn.execute("SELECT 1")
-            finally:
-                conn.close()
-            db_status = "healthy"
-        except Exception as exc:
-            # Contract (tier1 + e2e F7.B2, pinned 2026-11-12): the probe
-            # reports the store as NOT REACHABLE ("unavailable") — the
-            # failure CLASS is recorded separately in database_error for the
-            # operator. Never embed the raw exception string here: k8s/compose
-            # probes and fleet watchers compare this field literally.
-            db_status = "unavailable"
-            status["database_error"] = type(exc).__name__
-    else:
-        backend = "oracle" if dsn else "unconfigured"
-        status["database_backend"] = backend
-
-        db_status = "unavailable"
-        if dsn:
-            try:
-                from sqlalchemy import text
-
-                from friday.core.oracle import get_engine
-
-                engine = get_engine(dsn)
-                with engine.connect() as conn:
-                    conn.execute(text("SELECT 1 FROM DUAL"))
-                db_status = "connected"
-            except Exception as exc:
-                status["database_error"] = type(exc).__name__
-        else:
-            status["database_error"] = "NoOracleDSN"
+    # TASK-REL-067: /ready shares the database probe with /health instead of
+    # re-probing (REL-004 §2.5). Behaviour is unchanged: the probe reports
+    # the store as NOT REACHABLE ("unavailable") and the failure CLASS is
+    # recorded separately in database_error for the operator. Never embed
+    # the raw exception string here: k8s/compose probes and fleet watchers
+    # compare this field literally (tier1 + e2e F7.B2, pinned 2026-11-12).
+    db_status, db_backend, db_error = _probe_memory_database()
+    status["database_backend"] = db_backend
+    if db_error is not None:
+        status["database_error"] = db_error
     status["database"] = db_status
     if db_status not in ("connected", "healthy"):
         status["ready"] = False
         status["status"] = "not_ready"
 
-    try:
-        import shutil
-        total, used, free = shutil.disk_usage(".")
-        free_mb = free / (1024 * 1024)
+    # TASK-REL-067: /ready shares the disk probe with /health (REL-004 §2.5).
+    free_mb, disk_label, disk_low = _probe_disk()
+    if free_mb is not None:
         status["disk_free_mb"] = round(free_mb, 1)
-        if free_mb < 50.0:
-            status["ready"] = False
-            status["status"] = "not_ready"
-            status["disk"] = f"low_disk_space: {round(free_mb, 1)}MB"
-        else:
-            status["disk"] = "healthy"
-    except Exception as exc:
-        status["disk"] = f"unknown: {type(exc).__name__}"
+    status["disk"] = disk_label
+    if disk_low:
+        status["ready"] = False
+        status["status"] = "not_ready"
 
     env_rep = validate_runtime_environment(fail_fast=False)
     if not env_rep["valid"]:
@@ -1245,12 +1625,28 @@ def _sample_telemetry() -> dict[str, Any]:
     try:
         import psutil
         cpu = psutil.cpu_percent(interval=None)
-        mem = psutil.virtual_memory().percent
+        vm = psutil.virtual_memory()
+        mem = vm.percent
         batt = psutil.sensors_battery()
         battery_pct = batt.percent if batt is not None else None
         power_plugged = batt.power_plugged if batt is not None else None
     except Exception as exc:
         return {"status": "unavailable", "error": type(exc).__name__, "timestamp": datetime.now(timezone.utc).isoformat()}
+
+    # TASK-FRD-068: the RAM figure is the service's own memory (its cgroup
+    # cap), not host RAM (FRD-067, 0/3). Without a capped cgroup the host
+    # figures are used as before.
+    try:
+        from friday.observability.proactive_engine import service_memory
+
+        svc = service_memory()
+    except Exception:
+        svc = None
+    if svc is not None:
+        mem = svc["percent"]
+        memory_scope = "cgroup"
+    else:
+        memory_scope = "host"
 
     return {
         "status": "ok",
@@ -1259,6 +1655,8 @@ def _sample_telemetry() -> dict[str, Any]:
         "cpu_percent": cpu,
         "ram_usage": mem,
         "ram_percent": mem,
+        "memory_scope": memory_scope,
+        "host_ram_percent": round(vm.percent, 1),
         "battery_pct": battery_pct,
         "power_plugged": power_plugged,
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -1280,14 +1678,39 @@ def _sample_system_telemetry() -> dict[str, Any]:
         cpu_percent = psutil.cpu_percent(interval=None)
         cpu_cores = psutil.cpu_count(logical=True) or 8
         vm = psutil.virtual_memory()
+        # TASK-FRD-068: the RAM figures are the service's own memory (its
+        # cgroup cap), not host RAM (FRD-067, 0/3). Without a capped cgroup
+        # the host figures are used as before.
+        try:
+            from friday.observability.proactive_engine import service_memory
+
+            svc = service_memory()
+        except Exception:
+            svc = None
+        if svc is not None:
+            ram_percent = svc["percent"]
+            ram_total_gb = round(svc["limit_mb"] / 1024, 1)
+            ram_used_gb = round(svc["used_mb"] / 1024, 1)
+            ram_avail_gb = round((svc["limit_mb"] - svc["used_mb"]) / 1024, 1)
+            memory_scope = "cgroup"
+        else:
+            ram_percent = round(vm.percent, 1)
+            ram_total_gb = round(vm.total / (1024**3), 1)
+            ram_used_gb = round(vm.used / (1024**3), 1)
+            ram_avail_gb = round(vm.available / (1024**3), 1)
+            memory_scope = "host"
         return {
             "status": "ok",
             "cpu_percent": round(cpu_percent, 1),
             "cpu_cores": cpu_cores,
-            "ram_percent": round(vm.percent, 1),
-            "ram_total_gb": round(vm.total / (1024**3), 1),
-            "ram_used_gb": round(vm.used / (1024**3), 1),
-            "ram_avail_gb": round(vm.available / (1024**3), 1),
+            "ram_percent": ram_percent,
+            "ram_total_gb": ram_total_gb,
+            "ram_used_gb": ram_used_gb,
+            "ram_avail_gb": ram_avail_gb,
+            "memory_scope": memory_scope,
+            "host_ram_percent": round(vm.percent, 1),
+            "host_ram_total_gb": round(vm.total / (1024**3), 1),
+            "host_ram_used_gb": round(vm.used / (1024**3), 1),
             "os": f"{platform.system()} {platform.release()} ({platform.machine()})",
             "operator": "Surendra",
             "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -1608,7 +2031,7 @@ async def run_agent_task(
 
 @app.get("/api/agents/status")
 async def get_agents_status() -> dict[str, Any]:
-    """Return a fresh peer endpoint reachability snapshot, not task-level verification."""
+    """Return a fresh peer capability snapshot from each agent's /health (pre-contract peers: reachability only), not task-level verification."""
     # TASK-REL-007D: respect the 4s probe cache (the background supervision
     # loop force-refreshes it continuously) — force-refreshing here made
     # every console poll re-probe all nine agents and flapped the UI's
@@ -1626,13 +2049,94 @@ async def get_agents_status() -> dict[str, Any]:
     overall_ok = all_agents_reported and status_counts["ONLINE"] == expected_agents
     return {
         "status": "ok" if overall_ok else "degraded",
-        "scope": "peer_endpoint_reachability_only",
+        "scope": "health_capability_report",
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "agent_count": len(statuses),
         "status_counts": status_counts,
         "agents": [s.__dict__ for s in statuses],
-        "note": "HTTP health responses do not verify agent task execution, data persistence, or event delivery.",
+        "note": "Capability reports from /health do not verify agent task execution, data persistence, or event delivery.",
     }
+
+
+# TASK-P22-152: per-agent health proxy (gateway route fix). FRIDAY's own
+# /health and /api/health never had a per-agent sibling: /forge/health on
+# :10000 answered 404 (cp1 diagnosis) while direct :8006/health answered
+# 200. These routes proxy GET {agent}/health to the agent's own /health
+# using the same canonical mesh map the supervision loop and
+# /api/agents/status use — known agents only, so the proxy can never be
+# steered at an arbitrary URL. Upstream status + body pass through
+# verbatim; a peer that does not answer gets an honest 502/504, never a
+# synthesized healthy.
+_AGENT_HEALTH_PROXY_TIMEOUT_SECONDS = 10.0
+
+
+@app.api_route("/{agent}/health", methods=["GET", "HEAD"])
+async def get_agent_health(request: Request, agent: str) -> Response:
+    """Proxy one agent's /health through the :10000 gateway (TASK-P22-152).
+
+    Known agents only (CANONICAL_INTERNAL_MESH_URLS) — unknown names 404.
+    The upstream status code and body are returned verbatim: a 200 means
+    the agent itself said healthy, a 503 means the agent itself said
+    degraded. Timeouts surface as 504, unreachable peers as 502.
+    HEAD mirrors GET without a body (same as /health + /api/health).
+    No auth headers are forwarded: the agents' /health endpoints answer
+    200 unauthenticated (cp1 live probes), and a peer that does demand
+    auth answers 401 — which passes through verbatim, honestly.
+    """
+    agent_id = agent.strip().lower()
+    base_url = CANONICAL_INTERNAL_MESH_URLS.get(agent_id)
+    if base_url is None:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"unknown agent '{agent_id}'; known agents: "
+                + ", ".join(sorted(CANONICAL_INTERNAL_MESH_URLS))
+            ),
+        )
+    started = time.monotonic()
+    try:
+        client = fleet_client.get_shared_client()
+        url = f"{base_url}/health"
+        if request.method == "HEAD":
+            upstream = await client.head(
+                url, timeout=_AGENT_HEALTH_PROXY_TIMEOUT_SECONDS
+            )
+        else:
+            upstream = await client.get(
+                url, timeout=_AGENT_HEALTH_PROXY_TIMEOUT_SECONDS
+            )
+    except httpx.TimeoutException:
+        raise HTTPException(
+            status_code=504,
+            detail=(
+                f"agent '{agent_id}' health probe timed out after "
+                f"{_AGENT_HEALTH_PROXY_TIMEOUT_SECONDS:g}s"
+            ),
+        ) from None
+    except httpx.TransportError:
+        raise HTTPException(
+            status_code=502,
+            detail=f"agent '{agent_id}' unreachable: connection failed",
+        ) from None
+    latency_ms = int((time.monotonic() - started) * 1000)
+    logger.debug(
+        "agent health proxy: %s %s -> HTTP %s in %sms",
+        request.method,
+        agent_id,
+        upstream.status_code,
+        latency_ms,
+    )
+    if request.method == "HEAD":
+        return Response(status_code=upstream.status_code)
+    content_type = (
+        upstream.headers.get("content-type", "application/json").split(";")[0].strip()
+        or "application/json"
+    )
+    return Response(
+        content=upstream.content,
+        status_code=upstream.status_code,
+        media_type=content_type,
+    )
 
 
 @app.get("/api/agents/supervision")
@@ -1664,7 +2168,7 @@ async def get_agents_supervision() -> dict[str, Any]:
     )
     return {
         "status": "ok" if overall_ok else "degraded",
-        "scope": "peer_endpoint_reachability_only",
+        "scope": "health_capability_report",
         "checked_at": completed,
         "snapshot_age_seconds": age_seconds,
         "interval_seconds": FLEET_SUPERVISION_INTERVAL_SECONDS,
@@ -1673,12 +2177,12 @@ async def get_agents_supervision() -> dict[str, Any]:
         "status_counts": status_counts,
         "agents": agents,
         "memora_event_consumer": dict(memora_event_state),
-        "note": "HTTP health responses do not verify agent task execution, data persistence, or event delivery.",
+        "note": "Capability reports from /health do not verify agent task execution, data persistence, or event delivery.",
     }
 
 
 @app.get("/api/memory/browser")
-async def get_memory_browser(_: None = Depends(_require_control_access)) -> dict[str, Any]:
+async def get_memory_browser(_: None = Depends(_require_origin_gate)) -> dict[str, Any]:
     """Checklist B12: what-FRIDAY-knows browser — the owner's memory, visible.
 
     Read-only view of the live Memora store for the dashboard: the most
@@ -1884,6 +2388,81 @@ async def update_owner_preferences(
     from friday.core.owner_preferences import owner_preferences
 
     return owner_preferences.update(payload or {})
+
+
+# --- TASK-FRD-058: RSVP speed-reading aid ---------------------------------
+# The reading surface is FRIDAY/src/friday/api/rsvp.html (served as
+# /static/rsvp.html by the /static mount). These routes are its backend:
+# start a session from pasted text or an article URL, control it, and
+# read its state. All three are origin-gated like the owner-preferences
+# routes: sessions are local JSON files with no fleet or system effect,
+# so the control-token tier (fleet/system actions) does not apply.
+
+
+@app.post("/api/rsvp/start")
+async def rsvp_start(
+    payload: dict[str, Any] = Body(default={}),
+    _: None = Depends(_require_origin_gate),
+) -> dict[str, Any]:
+    """Start an RSVP reading session from pasted text or an article URL.
+
+    Body: {text?, url?, wpm?, title?}. Returns the session (id, word
+    count, rate, position) or {"ok": false, "error": ...}.
+    """
+    from friday.workflows import rsvp
+
+    return rsvp.create_session(
+        (payload or {}).get("text"),
+        url=(payload or {}).get("url"),
+        wpm=(payload or {}).get("wpm", rsvp.DEFAULT_WPM),
+        title=(payload or {}).get("title", ""),
+    )
+
+
+@app.post("/api/rsvp/control")
+async def rsvp_control(
+    payload: dict[str, Any] = Body(default={}),
+    _: None = Depends(_require_origin_gate),
+) -> dict[str, Any]:
+    """Pause, resume, change rate, or jump within an RSVP session.
+
+    Body: {session_id, action, wpm?, position?}. Actions: pause, resume,
+    set_rate, jump. Returns the session state or an honest error.
+    """
+    from friday.workflows import rsvp
+
+    payload = payload or {}
+    return rsvp.control_session(
+        str(payload.get("session_id", "")),
+        action=str(payload.get("action", "")),
+        wpm=payload.get("wpm"),
+        position=payload.get("position"),
+    )
+
+
+@app.get("/api/rsvp/status/{session_id}")
+async def rsvp_status(
+    session_id: str, _: None = Depends(_require_origin_gate)
+) -> dict[str, Any]:
+    """Progress of an RSVP session, plus its current word."""
+    from friday.workflows import rsvp
+
+    progress = rsvp.session_progress(session_id)
+    if not progress.get("ok"):
+        return progress
+    word = rsvp.current_word(session_id)
+    progress["current_word"] = word.get("word", "") if word.get("ok") else ""
+    return progress
+
+
+@app.get("/api/rsvp/session/{session_id}")
+async def rsvp_session(
+    session_id: str, _: None = Depends(_require_origin_gate)
+) -> dict[str, Any]:
+    """Full RSVP session, words included, for the reading surface."""
+    from friday.workflows import rsvp
+
+    return rsvp.get_session(session_id)
 
 
 @app.get("/api/voice/diagnostics")
@@ -3044,11 +3623,17 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
             _forget_res = {"status": "error"}
         _st = str(_forget_res.get("status", "error"))
         if _st == "deleted":
-            _gone = str(_forget_res.get("content_text", "")).strip()
+            # Never echo the deleted record's text in the confirmation: a
+            # forget reply that restates the content keeps it alive in the
+            # conversation/audit history the owner just asked to clear it
+            # from (post-deploy proofs A, 2026-11-16 — the live reply read
+            # "I've forgotten test code: FRD001-BETA-9."). Confirm the
+            # action and the storage scope only; the receipt metadata
+            # below still carries the record id and status.
             if _forget_res.get("cloud") is False:
-                _reply = f"Removed {_gone or 'that fact'} from the local memory backend, Boss. Shared Memora deletion is not confirmed."
+                _reply = "Removed that fact from the local memory backend, Boss. Shared Memora deletion is not confirmed."
             else:
-                _reply = f"Done, Boss — I've forgotten {_gone or 'that fact'} from shared active memory. The audit history is retained."
+                _reply = "Done, Boss — I've forgotten that fact from shared active memory. The audit history is retained."
         elif _st == "not_found":
             _reply = "I couldn't identify a matching fact to forget, Boss. Tell me the exact words; I haven't selected another memory instead."
         elif _st == "needs_clarification":
@@ -3087,6 +3672,19 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
             _reply = "I couldn't identify one unique fact to correct, Boss. Tell me the exact earlier memory before I change anything."
         else:
             _reply = "I couldn't confirm the correction outcome, Boss. Check memory history before repeating it; I won't claim it is unsaved or retry automatically."
+        if _st in {"corrected", "stored_new_only"}:
+            # TASK-MEM-029: an applied owner correction is also a standing
+            # rule in the user model — the model's production write path.
+            # Only applied corrections are recorded: a refused or
+            # unconfirmed correction must not become a standing rule.
+            try:
+                _memora.record_owner_correction_async(
+                    field="owner_correction",
+                    value=_CORRECTION_TEXT,
+                    source_ref="owner-correction:memory-fast-path",
+                )
+            except Exception as _e:
+                logger.warning(f"Memora user-model correction skipped: {_e}")
         return {"reply": _reply, "metadata": {
             "fast_path": True, "conversational": True, "memory_correction": True,
             "correction_status": _st, "fact": _CORRECTION_TEXT,
@@ -3527,19 +4125,159 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
         _hits: list[dict[str, Any]] = []
         _mem_error = ""
         _q_personal = any(p in cmd for p in (" me", "my ", "myself", "i "))
+        # The question's content words, computed BEFORE the search: the
+        # ranking below keys on them, and so does the spelling-variant
+        # retry inside the search block. TASK-FRD-014: strip punctuation
+        # from the tokens — the old set kept "color?" verbatim (the
+        # token includes the question mark), so the subject word never
+        # substring-matched any stored line and ranking degenerated to
+        # (personal, length) among every "favorite"-bearing line; the
+        # asked-about fact could fall below the 4-line cap or sort last
+        # (proven live 2026-11-16: "What is my favorite color?" returned
+        # the teal fact LAST and cut its clean duplicate entirely,
+        # which is how the voice answer lost 'teal').
+        _q_words = {
+            _w.strip("?!.,;:'\"()")
+            for _w in _clean_memory_line(cmd).split()
+        }
+        _q_words = {_w for _w in _q_words if len(_w) > 3}
+        _stop = {"remember", "about", "what", "have", "tell", "does", "your", "you", "when", "where", "which"}
+        _q_words -= _stop
+        # TASK-FRD-019 (FRD-005 re-run #8, run 20261117-055507): the
+        # len>3 filter above also dropped 3-letter SUBJECT words, so
+        # "What is my favorite gem?" reduced to {"favorite"}: the
+        # full-match retry block below (needs >= 2 content words)
+        # never ran, ranking tied every favorite-bearing line at
+        # overlap 1 and the length tiebreak put the longest line (the
+        # chai user-model line) on top, and the direct-answer gate's
+        # full-match test passed trivially on "favorite" alone — the
+        # gate fired with the WRONG fact (its settled spoken reply was
+        # the 75-char chai sentence; the voice model declined to speak
+        # it for a gem question and alexandrite was never spoken).
+        # 3-letter words are content words unless they are function
+        # words: keep them, so the subject participates in ranking,
+        # the retry block, and the gate's all-words-must-match test.
+        _SHORT_FUNCTION_WORDS = {
+            "the", "and", "for", "are", "was", "but", "not", "all",
+            "any", "can", "has", "had", "did", "say", "she", "her",
+            "his", "its", "our", "who", "how", "why", "now", "per",
+            "via", "off", "out",
+            # TASK-FRD-022 (PR #865 review follow-up): incidental
+            # 3-letter verbs and pronouns. In a recall question these
+            # only ever ride along ("the gem I saw", "the one I
+            # got"); they are never the asked-about subject, yet as
+            # content words they joined the gate's all-words test and
+            # blocked the direct answer for such phrasings — no
+            # stored line contains them, so nothing could full-match
+            # and the honest list stood where the fact was known.
+            # Subject NOUNS stay content words (gem, tea, car, dog…):
+            # the all-words test over subject-bearing questions is
+            # what keeps the wrong fact out.
+            "saw", "one", "got", "get", "see", "ask", "let", "him",
+        }
+        _q_words |= {
+            _w for _w in {
+                _tok.strip("?!.,;:'\"()")
+                for _tok in _clean_memory_line(cmd).split()
+            }
+            if len(_w) == 3 and _w not in _SHORT_FUNCTION_WORDS
+            and _w not in _stop
+        }
+        # TASK-FRD-014 (drill finding): the store holds the SAME fact in
+        # both spellings ("my favorite color is teal." / "My favourite
+        # colour is teal.") from different sessions, so overlap matching
+        # canonicalizes the owner's spelling variants on both sides.
+        # Matching only — stored text and the spoken form stay verbatim.
+        _SPELLING = {"favourite": "favorite", "colour": "color"}
+
+        def _canon_word(word: str) -> str:
+            return _SPELLING.get(word, word)
+
+        def _canon_line(low: str) -> str:
+            for _uk, _us in _SPELLING.items():
+                low = low.replace(_uk, _us)
+            return low
+
+        _q_words = {_canon_word(_w) for _w in _q_words}
+        # TASK-FRD-016 (2026-11-16): the FRD-014 canonical-spelling variant
+        # of the question, computed here because the search block below
+        # fires it CONCURRENTLY with the primary draw when it differs.
+        _variant = _canon_line(raw_cmd[:200].lower())
+        _want_variant = len(_q_words) >= 2 and _variant != raw_cmd[:200].lower()
+        _variant_drawn = False
         try:
             from friday.memory.memora_client import memora_client as _memora
             from friday.memory.hygiene import is_unpresentable_recall_hit as _is_unpresentable
             # Search with the owner's own words — appending generic terms
             # ("preferences facts…") buried the real subject (live lesson:
             # "do you remember my chai preference" returned research junk).
-            _hits = await asyncio.to_thread(_memora.recall_memories, "friday", raw_cmd[:200], limit=10) or []
-            if not _hits and _q_personal:
+            if _want_variant:
+                # TASK-FRD-016 (2026-11-16): fire the primary draw and the
+                # FRD-014 canonical-spelling variant draw CONCURRENTLY.
+                # They are independent reads of the same store; the old
+                # serial order (primary here, variant later inside the
+                # full-match retry loop) stacked two full Memora searches
+                # on every spelling-variant recall — and on the loaded
+                # host each draw can consume the whole 15s recall budget,
+                # so a UK-spelled question paid ~2x the recall latency of
+                # the US form for the same answer (measured 2026-11-16:
+                # one draw 3.5s calm / 15s+ distressed, local leg 0.1s).
+                # The variant hits merge with the retry loop's exact
+                # dedupe rule and pass through the same unpresentable
+                # filter below; the retry loop still runs as the safety
+                # net and now usually exits on its first full-match check.
+                # A variant failure degrades to the old primary-only set;
+                # a primary failure keeps the old error semantics.
+                _draws = await asyncio.gather(
+                    asyncio.to_thread(_memora.recall_memories, "friday", raw_cmd[:200], limit=10),
+                    asyncio.to_thread(_memora.recall_memories, "friday", _variant, limit=10),
+                    return_exceptions=True,
+                )
+                if isinstance(_draws[0], BaseException):
+                    raise _draws[0]
+                _hits = _draws[0] or []
+                _primary_n = len(_hits)
+                logger.info(
+                    "memory recall: primary draw "
+                    f"{raw_cmd[:200]!r} returned {_primary_n} hits "
+                    f"for {raw_cmd[:60]!r}"
+                )
+                if isinstance(_draws[1], BaseException):
+                    logger.debug(f"Memora variant recall skipped in memory fast-path: {_draws[1]}")
+                else:
+                    _seen_texts = {str(_h.get("content_text", "")) for _h in _hits}
+                    _hits = _hits + [
+                        _h for _h in (_draws[1] or [])
+                        if str(_h.get("content_text", "")) not in _seen_texts
+                    ]
+                    _variant_drawn = True
+                    logger.info(
+                        "memory recall: primary variant draw "
+                        f"{_variant[:200]!r} added {len(_hits) - _primary_n} new hits "
+                        f"(merged {len(_hits)} hits) for {raw_cmd[:60]!r}"
+                    )
+            else:
+                _hits = await asyncio.to_thread(_memora.recall_memories, "friday", raw_cmd[:200], limit=10) or []
+                logger.info(
+                    "memory recall: primary draw "
+                    f"{raw_cmd[:200]!r} returned {len(_hits)} hits "
+                    f"for {raw_cmd[:60]!r}"
+                )
+            if not _hits and _q_personal and not _q_words:
                 # Generic personal question ("what do you remember about me")
                 # has no subject words for search — probe owner facts directly.
+                # TASK-MEM-CANON-04: the probe is for subject-less questions
+                # only. A specific-subject question that drew zero hits
+                # (live 2026-12-03: an absent beacon code) must reach the
+                # honest-absence reply below, not an owner-fact dump.
                 _hits = (
                     await asyncio.to_thread(_memora.recall_memories, "friday", "my favorite preference boss surendra", limit=10)
                     or []
+                )
+                logger.info(
+                    "memory recall: owner-fact probe draw "
+                    f"{'my favorite preference boss surendra'!r} returned {len(_hits)} hits "
+                    f"for {raw_cmd[:60]!r}"
                 )
             # Memory-hygiene fix (2026-11-13): stored monitor-spam lines
             # ("RAM usage is at 9%…", dialogue dumps) never reach a recall
@@ -3556,7 +4294,7 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
         except Exception as _e:
             _mem_error = f"{type(_e).__name__}"
             logger.debug(f"Memora recall skipped in memory fast-path: {_e}")
-        if not _hits and _q_personal and not _mem_error:
+        if not _hits and _q_personal and not _q_words and not _mem_error:
             # TASK-FRD-001 (2026-11-15): the first search DID return hits,
             # but every one was filtered out above as unpresentable
             # (dialogue dumps, agent logs, experience records). The
@@ -3574,28 +4312,156 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
                     _memora.recall_memories, "friday", "my favorite preference boss surendra", limit=10
                 ) or []
                 _hits = [h for h in _probe_hits if not _is_unpresentable(h)]
+                logger.info(
+                    "memory recall: owner-fact probe draw "
+                    f"{'my favorite preference boss surendra'!r} returned {len(_probe_hits)} hits "
+                    f"({len(_hits)} presentable) for {raw_cmd[:60]!r}"
+                )
             except Exception as _e2:
                 logger.debug(f"Memora recall fallback probe skipped in memory fast-path: {_e2}")
-        # Rank client-side so the answer leads with what he actually asked
-        # about: question-word overlap wins, personal facts beat agent logs.
-        _q_words = {w for w in _clean_memory_line(cmd).split() if len(w) > 3}
-        _stop = {"remember", "about", "what", "have", "tell", "does", "your", "you", "when", "where", "which"}
-        _q_words -= _stop
+        if len(_q_words) >= 2 and not _mem_error:
+            # TASK-FRD-014: if NO presentable hit matches every question
+            # content word, the search may have missed the fact
+            # entirely — it is both spelling-sensitive and, under host
+            # load, non-deterministically sparse (live 2026-11-16, the
+            # same questions within minutes: "favourite colour" drew a
+            # set whose hits ALL filtered out as unpresentable, then a
+            # 5-hit set with no teal record; "favorite color" drew 17
+            # hits with teal on top, then a 2-hit set with none).
+            # Retry with the canonicalized spelling variant first (it
+            # changes the draw AND the spelling), then once more with
+            # the original query (a second draw), stopping as soon as
+            # a full match lands; merged hits are deduped and filtered
+            # like the primary set. Runs after the FRD-001 probe so
+            # the filtered-to-empty shape is covered too; the same
+            # fallback idiom as that probe, keyed on the miss shape.
+            # TASK-FRD-017 adds one last draw in the stored fact's own
+            # subject phrasing ("my favorite color") for the re-run #6
+            # shape, where the variant + identical re-draw both landed
+            # the same non-answering set — see the note at the retry
+            # query construction below.
+            def _has_full_match(_hit_list: list[dict[str, Any]]) -> bool:
+                return any(
+                    all(
+                        _w in _canon_line(str(_h.get("content_text", "")).lower())
+                        for _w in _q_words
+                    )
+                    for _h in _hit_list
+                )
 
+            _retry_queries: list[str] = []
+            _variant = _canon_line(raw_cmd[:200].lower())
+            # TASK-FRD-016: when the variant was already drawn
+            # concurrently with the primary (above), don't pay for the
+            # same draw twice — the original-query second draw remains.
+            if _variant != raw_cmd[:200].lower() and not _variant_drawn:
+                _retry_queries.append(_variant)
+            _retry_queries.append(raw_cmd[:200])
+            # TASK-FRD-017 (2026-11-16): a final SUBJECT-SHAPED draw.
+            # FRD-005 re-run #6 (production): the primary draw and the
+            # identical original-query re-draw BOTH returned the same
+            # sparse non-answering set ({chai line, ZQ-marker line} —
+            # the gate's 205-char reply was header + those two bullets
+            # only), so the merged set held no full match, the FRD-014
+            # direct answer never fired, and the voice bridge fell back
+            # to handing the realtime model the bullet list to compose
+            # from. Re-rolling the identical question-shaped query
+            # re-rolls the same dice: the question words consume the
+            # bounded lexical candidate set before the subject is
+            # ranked (memora_client's own note), and the hybrid draw
+            # is non-deterministically sparse under load. A query in
+            # the stored fact's own phrasing — "my " + the question's
+            # canonical content words in question order, e.g. "my
+            # favorite color" — is a materially different draw against
+            # both legs, the same idiom as the FRD-001 owner-fact
+            # probe. It runs LAST, only while no full match has
+            # landed, and merges with the same dedupe + filter; if it
+            # lands the fact, ranking and the FRD-014 composition emit
+            # spoken_summary + fact exactly as on the primary path.
+            # If it also misses, nothing changes — the honest list
+            # stands and no fact is templated from a non-matching
+            # line (FRD-014's pinned semantics).
+            _subject_words: list[str] = []
+            for _w in _clean_memory_line(cmd).split():
+                _cw = _canon_word(_w.strip("?!.,;:'\"()"))
+                if _cw in _q_words and _cw not in _subject_words:
+                    _subject_words.append(_cw)
+            if len(_subject_words) >= 2:
+                _subject_query = "my " + " ".join(_subject_words)
+                if _subject_query not in {q.lower() for q in _retry_queries}:
+                    _retry_queries.append(_subject_query)
+            for _rq in _retry_queries:
+                if _has_full_match(_hits):
+                    break
+                try:
+                    from friday.memory.memora_client import memora_client as _memora_v
+                    from friday.memory.hygiene import is_unpresentable_recall_hit as _is_unpresentable_v
+                    _more = (
+                        await asyncio.to_thread(_memora_v.recall_memories, "friday", _rq, limit=10)
+                        or []
+                    )
+                    _before_retry = len(_hits)
+                    _seen_texts = {
+                        str(_h.get("content_text", "")) for _h in _hits
+                    }
+                    _hits = _hits + [
+                        _h for _h in _more
+                        if str(_h.get("content_text", "")) not in _seen_texts
+                        and not _is_unpresentable_v(_h)
+                    ]
+                    # FRD-017 observability follow-up (2026-11-17): the
+                    # old line logged only the merged total, so the
+                    # journal could not distinguish "the subject draw
+                    # ran and missed" from "it never ran" — FRD-005
+                    # re-run #7 needed a full harness reproduction to
+                    # settle which. The draw's query, its raw return
+                    # count and the NEW hits it added now ride the same
+                    # line; the original wording stays as the prefix so
+                    # existing greps keep matching.
+                    logger.info(
+                        "memory recall: full-match retry merged "
+                        f"{len(_hits)} hits for {raw_cmd[:60]!r} "
+                        f"(draw {_rq[:60]!r} returned {len(_more)} hits, "
+                        f"added {len(_hits) - _before_retry} new)"
+                    )
+                except Exception as _e3:
+                    logger.debug(f"Memora full-match retry skipped: {_e3}")
+                    break
+        # Rank client-side so the answer leads with what he actually asked
+        # about: question-word overlap wins, personal facts beat agent logs
+        # (question words + spelling canonicalization are computed above,
+        # before the search).
         def _is_agent_log(low: str) -> bool:
             return " executed " in low or "[agent task" in low or "bundle id" in low or "http 200" in low or "[memora response" in low
 
         def _mem_rank(item: dict[str, Any]) -> tuple[int, int, int]:
             _line = _clean_memory_line(str(item.get("content_text", "")))
-            _low = _line.lower()
+            _low = _canon_line(_line.lower())
             _overlap = sum(1 for w in _q_words if w in _low)
             _personal = 1 if any(p in _low for p in ("my ", "i ", "i'm", "mine", "favorite", "prefer", "boss")) else 0
             _log_penalty = -4 if _is_agent_log(_low) else 0
             return (_overlap + _personal + _log_penalty, _personal, min(len(_line), 160))
 
+        def _spoken_fact_form(sentence: str) -> str:
+            # TASK-FRD-014: stored facts are first-person ("my favorite
+            # color is teal."); the spoken answer addresses the owner
+            # ("Your favorite color is teal."). Only the leading
+            # possessive is rewritten — the fact itself stays verbatim.
+            _s = sentence.strip()
+            _low_s = _s.lower()
+            if _low_s.startswith("my "):
+                return "Your " + _s[3:]
+            if _low_s.startswith("i'm "):
+                return "You're " + _s[4:]
+            if _low_s.startswith("i "):
+                return "You " + _s[2:]
+            return _s
+
         _ranked = sorted(_hits, key=_mem_rank, reverse=True)
         _lines: list[str] = []
         _seen_mem: set[str] = set()
+        _top_fact_text = ""
+        _top_full_match = False
         for _m in _ranked:
             _text = _clean_memory_line(str(_m.get("content_text", "")))
             _low = _text.lower()
@@ -3608,12 +4474,49 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
             _dedupe_key = _low[:60]
             if _text and len(_text) > 6 and _dedupe_key not in _seen_mem:
                 _seen_mem.add(_dedupe_key)
+                if not _lines:
+                    # TASK-FRD-014: remember the leading line (untruncated)
+                    # and whether it matches EVERY question content word —
+                    # the direct-answer composition below keys on it.
+                    _top_fact_text = _text
+                    _top_full_match = bool(_q_words) and all(
+                        _w in _canon_line(_low) for _w in _q_words
+                    )
                 if len(_text) > 130:
                     _text = _text[:127].rstrip() + "…"
                 _lines.append(f"• {_text}")
             if len(_lines) >= 4:
                 break
-        if _lines:
+        # TASK-MEM-CANON-04: a specific-subject question whose subject no
+        # stored line matches must be reported absent, not answered with a
+        # confident neighbour list (live 2026-12-03: "MEM-CANON-99 beacon
+        # harbor" returned the MEM-CANON-04 line under "Of course I
+        # remember", and an absent beacon code returned owner facts).
+        # Full match = one presentable hit containing every question
+        # content word (the FRD-014 test); anything less leads with the
+        # honest absence and labels neighbours as closest lines only.
+        _hit_texts = [
+            _canon_line(_clean_memory_line(str(_h.get("content_text", ""))).lower())
+            for _h in _hits
+        ]
+        _any_full_match = bool(_q_words) and any(
+            all(_w in _t for _w in _q_words) for _t in _hit_texts
+        )
+        _unmatched_words = sorted(
+            _w for _w in _q_words if not any(_w in _t for _t in _hit_texts)
+        )
+        _absent_subject = bool(_q_words) and not _any_full_match
+        if _absent_subject:
+            _subject = ", ".join(_unmatched_words or sorted(_q_words))
+            _reply = (
+                f"I don't have anything stored matching '{_subject}' yet, Boss — "
+                "nothing in my memory store mentions it."
+            )
+            if _lines:
+                _reply += "\n\nClosest lines I do hold:\n\n" + "\n".join(_lines)
+            else:
+                _reply += " Tell me what matters and I'll keep it: just say 'remember that…'."
+        elif _lines:
             _reply = "Of course I remember, Boss. Here's what I'm holding onto:\n\n" + "\n".join(_lines)
         else:
             _reply = (
@@ -3622,15 +4525,58 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
             )
         if _mem_error:
             _reply = f"My memory service is out of reach right now ({_mem_error}), Boss — I'll be honest: I can't check it this second. Say it again in a moment."
+        # TASK-FRD-014 (D10): a SPECIFIC attribute question ("what is my
+        # favorite color?") whose leading hit matches every question
+        # content word HAS a direct answer — compose it deterministically
+        # and hand it to the voice bridge via spoken_summary (which the
+        # bridge prefers for answered results), instead of leaving the
+        # realtime model to mine the fact out of the bullet list (FRD-005
+        # re-run #4: it spoke "I have your favorite color safely recorded
+        # in my memory" and never said 'teal'). The spoken form becomes
+        # the direct answer; TASK-MEM-CANON-04 leads the text reply with
+        # the same direct answer (below), because 130-char bullet
+        # truncation can cut the answering sentence out of a longer
+        # record on the chat text surface. Browsing
+        # questions ("what do you remember about me") leave no content
+        # words after stopwords, so they never take this branch.
+        _fact_sentence = ""
+        _spoken_summary: str | None = None
+        if _top_fact_text and _top_full_match and not _mem_error:
+            _sents = [
+                _s.strip()
+                for _s in re.split(r"(?<=[.!?])\s+", _top_fact_text)
+                if _s.strip()
+            ]
+            if _sents:
+                _best_sent = max(
+                    _sents,
+                    key=lambda _s: sum(
+                        1 for _w in _q_words if _w in _canon_line(_s.lower())
+                    ),
+                )
+                if all(_w in _canon_line(_best_sent.lower()) for _w in _q_words):
+                    _fact_sentence = _best_sent
+                    _spoken_summary = _spoken_fact_form(_best_sent)
+        if _spoken_summary:
+            # TASK-MEM-CANON-04: lead the text reply with the direct
+            # answer; the supporting list follows. Voice still prefers
+            # metadata.spoken_summary, which is unchanged.
+            _reply = _spoken_summary + "\n\n" + _reply
+        _meta: dict[str, Any] = {
+            "fast_path": True,
+            "conversational": True,
+            "memory_recall": True,
+            "remembered_count": len(_lines),
+            "memory_service_error": _mem_error or None,
+        }
+        if _spoken_summary:
+            _meta["spoken_summary"] = _spoken_summary
+            _meta["fact"] = _fact_sentence
+        if _absent_subject:
+            _meta["absent_subject"] = _unmatched_words
         return {
             "reply": _reply,
-            "metadata": {
-                "fast_path": True,
-                "conversational": True,
-                "memory_recall": True,
-                "remembered_count": len(_lines),
-                "memory_service_error": _mem_error or None,
-            },
+            "metadata": _meta,
         }
 
     if _is_remember:
@@ -3660,7 +4606,11 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
         _payload = _payload.strip().lstrip(":, -–").strip()
         # Command residue that is not part of the fact: "remember this boss:
         # X" / "remember this for me: X".
-        _residue = re.match(r"^(?:boss|for me)[\s,:\-]+", _payload, flags=re.IGNORECASE)
+        # TASK-FRD-014: a sentence-final period is residue too — "remember
+        # this for me. My favorite color is teal." used to store the whole
+        # string verbatim ("for me. My favorite color is teal.") because
+        # '.' was not in the follower class (production store, 2026-11-16).
+        _residue = re.match(r"^(?:boss|for me)(?:[\s,:\-]+|\.\s*)", _payload, flags=re.IGNORECASE)
         if _residue:
             _payload = _payload[_residue.end():]
         # A trailing meta-instruction ("Confirm what you stored.") is part of
@@ -4374,12 +5324,26 @@ def _memory_consolidation_intent(cmd: str) -> bool:
 
 
 @app.post("/api/chat")
-async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_origin_gate)) -> dict[str, Any]:
+async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_access)) -> dict[str, Any]:
     """Compatibility endpoint for chat/command execution.
 
-    Owner decision (2026-11-10 IST): the chat surface is public and keyless —
-    origin-gated only (see ``_require_origin_gate``). Raw control endpoints
-    (``/api/command`` and friends) keep the full key gate.
+    Owner decision (2026-11-10 IST) made the chat surface public and keyless —
+    origin-gated only (see ``_require_origin_gate``). That left the hole VAL-005
+    finding F2 records: any unauthenticated remote client could drive the full
+    command pipeline by sending the gateway's own ``Origin`` (or none at all),
+    because an ``Origin`` header is client-controlled and ``/api/chat`` had no
+    credential rule behind it. TASK-VAL-007 (2026-11-22) restores the D-023
+    gate here: remote callers must present the control API key
+    (``x-friday-api-key`` or ``Authorization: Bearer``) or a valid fcs1 control
+    token, exactly as the other control endpoints do; loopback callers stay
+    keyless (the owner on the box). The origin gate still runs first, inside
+    ``_require_control_access`` — defence in depth, unchanged.
+
+    Deploy consequence (clearance-gated, NOT deployed by this task): the
+    keyless dashboard (D-025) sends no credential, so after deploy its chat
+    answers 401 until a credential flow is restored in the dashboard
+    (paste-once key -> auto-refreshing fcs1 session, the D-023 design).
+    Do not deploy this change without that clearance.
 
     QA-loop upgrade (2026-11-13): when the brain cannot reach its LLM it still
     composes an honest, readable reply — but the command layer mapped that to
@@ -4583,6 +5547,12 @@ async def activity_ws_endpoint(websocket: WebSocket) -> None:
                 "result": entry.result,
                 "success": entry.success,
                 "timestamp": getattr(entry, "recorded_at", None) or entry.timestamp,
+                # TASK-FRD-030: recorded_at rides as its own field, as in
+                # the get_status() seed payload. Collapsing it into
+                # `timestamp` alone left the dashboard's live-append rows
+                # with only the bare "%H:%M:%S" fallback (unparseable)
+                # for every entry whose recorded_at is empty.
+                "recorded_at": getattr(entry, "recorded_at", "") or "",
             })
     except Exception as exc:  # pragma: no cover - best effort
         logger.debug("Activity backlog send failed: %s", exc)
@@ -5576,6 +6546,12 @@ class VoiceSpeakRequest(BaseModel):
     lang: str | None = None
 
 
+class SignalBriefRequest(BaseModel):
+    """Coverage window for one on-demand Daily Signal Brief."""
+
+    hours: int | None = None
+
+
 _VOICE_CATALOGUE = [
     {"id": "en-IN-NeerjaNeural", "language": "en-IN", "label": "English (India) — Neerja", "gender": "Female"},
     {"id": "en-IN-PrabhatNeural", "language": "en-IN", "label": "English (India) — Prabhat", "gender": "Male"},
@@ -5655,6 +6631,27 @@ async def voice_speak(
         media_type="audio/mpeg",
         headers={"Cache-Control": "no-store", "X-FRIDAY-Voice": voice},
     )
+
+
+# --- TASK-FRD-060: Daily Signal Brief (on-demand only) ---
+# No routine cron produces this brief (owner removed routine briefings
+# 2026-11-23). It is generated only when asked, from live IntelX
+# standing-watch data, in the adopted F-40 format.
+
+
+@app.post("/api/signal-brief")
+async def generate_signal_brief(
+    req: SignalBriefRequest,
+    _: None = Depends(_require_control_access),
+) -> Any:
+    """Generate the Daily Signal Brief on demand from live IntelX data."""
+    from friday.workflows import signal_brief as brief_workflow
+
+    hours = req.hours if isinstance(req.hours, int) and req.hours > 0 else brief_workflow.DEFAULT_WINDOW_HOURS
+    result = brief_workflow.generate_brief(hours=hours)
+    if not result.get("ok"):
+        raise HTTPException(status_code=502, detail=result.get("error", "Could not read IntelX watch data"))
+    return result
 
 
 # --- Enhanced Autonomous Controller Integration ---
@@ -5894,6 +6891,22 @@ class _APIAwareStaticFiles(StaticFiles):
         except StarletteHTTPException as exc:
             if exc.status_code != 404:
                 raise
+            # Static-export directory route (TASK-IG2-WEB-07-FIX-01): the
+            # export has one HTML file per route (out/start/index.html) but
+            # this mount runs with html=False, so a directory path never
+            # resolves and the miss fell through to the root shell below --
+            # /start rendered the ULTRON stage instead of GlassStartPage.
+            # Try the route's own index first (path resolution and the
+            # directory-confinement check stay inside StaticFiles); only a
+            # genuinely unknown path reaches the shell/JSON fallback, so
+            # API clients still get the JSON envelope for unknown paths.
+            if path and not path.startswith("/"):
+                index_path = path.rstrip("/") + "/index.html"
+                try:
+                    return await super().get_response(index_path, scope)
+                except StarletteHTTPException as index_exc:
+                    if index_exc.status_code != 404:
+                        raise
             accept = ""
             for key, value in scope.get("headers", []):
                 if key == b"accept":

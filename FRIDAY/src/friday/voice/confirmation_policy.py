@@ -117,10 +117,66 @@ _AMBIGUOUS_CONFIRM_FAMILIES = {
     "follow": re.compile(r"\b(follow|unfollow|block|unblock)\b"),
 }
 
+# Media playback (TASK-FRD-044): voice control of Spotify on the owner's
+# laptop rides the laptop media keys. Pause/skip/next are fully specified
+# and reversible, so they pass. A "play" with no named track ("play",
+# "play something", "play some music") names nothing to start — the
+# gate asks what to play first (the TASK-IG-VOI-01 pattern for an
+# ambiguous request). A named play ("play Bohemian Rhapsody on Spotify")
+# passes. "play chess" is not media: no media noun, no match.
+_MEDIA_VERB = re.compile(r"\b(play|pause|resume|skip|next|previous|stop)\b")
+_MEDIA_NOUN = re.compile(
+    r"\b(spotify|song|track|music|playlist|album|something|anything|whatever)\b"
+)
+_MEDIA_GENERIC_OBJECT = frozenset(
+    {
+        "something",
+        "anything",
+        "whatever",
+        "music",
+        "some music",
+        "a song",
+        "some songs",
+        "something good",
+    }
+)
+
+
+def _media_ambiguous(text: str) -> bool:
+    """True when a play request names no track to start."""
+    lowered = text.strip().lower()
+    if re.search(r"\b(pause|resume|skip|next|previous|stop)\b", lowered):
+        return False
+    match = re.search(r"\bplay\b\s*(.*)$", lowered)
+    if not match:
+        return False
+    rest = match.group(1).strip().rstrip(".!?").strip()
+    rest = re.sub(r"\s+on\s+spotify\s*$", "", rest).strip()
+    rest = re.sub(r"\s+spotify\s*$", "", rest).strip()
+    return not rest or rest in _MEDIA_GENERIC_OBJECT
+
+
 # "share" joins the post family only with a media/demonstrative object —
 # "share price" is a Stratex question, not a publishing action.
 _SHARE_POST = re.compile(
     r"\bshare\b[^.?!]{0,40}\b(this|that|it|the (video|reel|post|photo|clip|link))\b"
+)
+
+# Position-closing verbs join the trade family only with a trading
+# object in scope. Bare "close" / "exit" are desktop homonyms —
+# "close the tab", "exit the app" are laptop control and must stay
+# ungated — so, like _SHARE_POST above, the verb alone is not enough:
+# a position / trade / order / holdings noun (or a position direction —
+# "exit my TRX short") must follow within the same clause. "liquidate"
+# and "flatten" are trading idioms with no desktop sense, so they also
+# take the bare quantifiers ("flatten everything", "liquidate all").
+_TRADE_CLOSE = re.compile(
+    r"\b(close|closes|closing|exit|exits|exiting|liquidate|liquidates|"
+    r"liquidating|flatten|flattens|flattening)\b[^.?!]{0,40}"
+    r"\b(positions?|trades?|orders?|holdings?|portfolio|exposure|"
+    r"shorts?|longs?|short|long)\b"
+    r"|\b(liquidate|liquidates|liquidating|flatten|flattens|flattening)\b"
+    r"[^.?!]{0,20}\b(everything|all)\b"
 )
 
 # Memory writes are reversible and owner-serving: remember/recall are
@@ -226,7 +282,9 @@ def classify_request(text: str) -> Classification:
             pattern.search(lowered)
             for fam, pattern in _ALWAYS_CONFIRM_FAMILIES.items()
             if fam != "delete"
-        ) or bool(re.search(r"\b(delete|erase|wipe)\b", lowered))
+        ) or bool(re.search(r"\b(delete|erase|wipe)\b", lowered)) or bool(
+            _TRADE_CLOSE.search(lowered)
+        )
         if not action_present:
             return Classification(WRITE, "memory", False,
                                   ("reversible memory write",),
@@ -239,7 +297,12 @@ def classify_request(text: str) -> Classification:
     # question ABOUT them stays read-only.
     for family, pattern in _ALWAYS_CONFIRM_FAMILIES.items():
         haystack = _DELETE_EXEMPT.sub("", lowered) if family == "delete" else lowered
-        if pattern.search(haystack):
+        hit = pattern.search(haystack)
+        if family == "trade" and not hit:
+            # Position-closing phrasing ("close the position", "flatten
+            # everything") joins the trade family via its scoped pattern.
+            hit = _TRADE_CLOSE.search(haystack)
+        if hit:
             if question:
                 return Classification(READ_ONLY, family, False,
                                       ("question about an action",),
@@ -267,6 +330,23 @@ def classify_request(text: str) -> Classification:
             return Classification(SENSITIVE, family, ambiguous,
                                   tuple(reasons), _summarize(family, raw))
 
+    # Media playback (TASK-FRD-044): a media verb plus a media noun (or a
+    # bare media verb, or a bare "play"). Pause/skip/next are fully
+    # specified and reversible; only a track-less "play" is ambiguous.
+    if _MEDIA_VERB.search(lowered) and (
+        _MEDIA_NOUN.search(lowered)
+        or re.search(r"\b(pause|resume|skip|next|previous|stop)\b", lowered)
+        or re.fullmatch(r"(?:please\s+)?play\s*[.!?]?", lowered)
+    ):
+        if question:
+            return Classification(READ_ONLY, "media", False,
+                                  ("question about an action",),
+                                  _summarize("media", raw))
+        ambiguous = _media_ambiguous(raw)
+        reasons = ("no track named",) if ambiguous else ()
+        return Classification(SENSITIVE, "media", ambiguous,
+                              reasons, _summarize("media", raw))
+
     if question:
         return Classification(READ_ONLY, "none", False,
                               ("question / recall",), _summarize("ask", raw))
@@ -288,6 +368,9 @@ def decide(text: str) -> Decision:
             "Shall I go ahead?"
         )
         return Decision(CONFIRM, cls, question)
+    if cls.family == "media" and cls.ambiguous:
+        # A track-less "play" asks what to play, not who it goes to.
+        return Decision(CONFIRM, cls, "What would you like me to play on Spotify?")
     if cls.ambiguous:
         question = (
             "I want to make sure I act on the right target — "
@@ -366,5 +449,6 @@ def instruction_section() -> str:
         "if the user said 'message her' or 'send it' and no name is "
         "established in this conversation, ask who they mean first. "
         "Read-only questions never need confirmation; answer them "
-        "immediately."
+        "immediately. If the user says 'play something' or 'play some "
+        "music' without naming a song, ask what they want to hear first."
     )

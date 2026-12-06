@@ -67,6 +67,49 @@ def _format_brief(data: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _has_cited_raw_findings(data: dict[str, Any]) -> bool:
+    """TASK-P22-09: True only for IntelX's labelled unsynthesised payload
+    whose every finding cites a retrieved public source.
+
+    Mirrors IntelX's own envelope gate (public sources + fully cited
+    findings) so the tool renders raw excerpts only when the citations
+    check out here too — never on the payload's say-so alone. Anything
+    else keeps the honest hard-fail.
+    """
+    if str(data.get("answer_kind") or "") != "unsynthesised_raw_findings":
+        return False
+    sources = data.get("sources")
+    findings = data.get("findings")
+    if not isinstance(sources, list) or not sources:
+        return False
+    if not isinstance(findings, list) or not findings:
+        return False
+    source_urls: set[str] = set()
+    for source in sources:
+        if not isinstance(source, dict):
+            return False
+        url = str(source.get("url") or source.get("source_url") or "")
+        try:
+            parsed = urlsplit(url)
+        except ValueError:
+            return False
+        if parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.username or parsed.password:
+            return False
+        source_urls.add(url)
+    for finding in findings:
+        if not isinstance(finding, dict):
+            return False
+        if not str(finding.get("statement") or "").strip():
+            return False
+        citations = finding.get("citations")
+        if not isinstance(citations, list) or not citations:
+            return False
+        for citation in citations:
+            if not isinstance(citation, dict) or citation.get("source_url") not in source_urls:
+                return False
+    return bool(str(data.get("text_response") or "").strip() or str(data.get("spoken_summary") or "").strip())
+
+
 class IntelXResearchTool(BaseTool):
     """Dispatch a research query to IntelX and return its evidence-based brief."""
 
@@ -145,14 +188,29 @@ class IntelXResearchTool(BaseTool):
 
         status_value = getattr(result, "status", "")
         status = str(getattr(status_value, "value", status_value)).lower()
+        data = getattr(result, "result", None) or {}
+        if not isinstance(data, dict):
+            data = {"text_response": str(data)}
+        # FleetClient preserves the remote task envelope. Old test doubles and
+        # integrations may still supply an already-flat result.
+        if isinstance(data.get("result"), dict) and "status" in data:
+            data = data["result"]
+        # TASK-P22-09: a DEGRADED envelope carrying fully cited raw
+        # findings (synthesis failed, evidence retrieved) renders the
+        # labelled unsynthesised brief instead of discarding the payload.
+        # The citation gate is re-checked here; anything else hard-fails
+        # exactly as before.
+        cited_raw = status not in {"success", "completed"} and _has_cited_raw_findings(data)
+        synthesis_error = data.get("synthesis_error") if isinstance(data.get("synthesis_error"), dict) else {}
         record_specialist_dispatch(
             getattr(result, "task_id", "") or "",
             "intelx",
             query,
             status,
-            error="" if status in {"success", "completed"} else str(getattr(result, "error", None) or f"status {status or 'unknown'}"),
+            error="" if status in {"success", "completed"} else str(
+                synthesis_error.get("reason") or getattr(result, "error", None) or f"status {status or 'unknown'}"),
         )
-        if status not in {"success", "completed"}:
+        if status not in {"success", "completed"} and not cited_raw:
             error = getattr(result, "error", None) or f"status {status or 'unknown'}"
             return ToolResult(
                 name=self.name,
@@ -165,14 +223,13 @@ class IntelXResearchTool(BaseTool):
                 metadata={"status": status, "error": error},
             )
 
-        data = getattr(result, "result", None) or {}
-        if not isinstance(data, dict):
-            data = {"text_response": str(data)}
-        # FleetClient preserves the remote task envelope. Old test doubles and
-        # integrations may still supply an already-flat result.
-        if isinstance(data.get("result"), dict) and "status" in data:
-            data = data["result"]
         brief = _format_brief(data)
+        if cited_raw:
+            brief = (
+                "Note: IntelX retrieved cited sources but its synthesis step "
+                "failed, so these are labelled unsynthesised raw findings — "
+                "verbatim source excerpts, not a synthesised brief.\n\n" + brief
+            )
         return ToolResult(
             name=self.name,
             content=brief,
@@ -187,6 +244,12 @@ class IntelXResearchTool(BaseTool):
                 },
                 "spoken_summary": str(data.get("spoken_summary") or ""),
                 "sources": data.get("sources") or [],
+                # TASK-P22-09: degraded cited-raw renders stay labelled in
+                # metadata too, so no consumer can mistake excerpts for a
+                # synthesised brief.
+                "degraded": cited_raw,
+                "answer_kind": str(data.get("answer_kind") or ""),
+                "synthesis_error": synthesis_error.get("reason", "") if cited_raw else "",
                 "raw": json.dumps(data, default=str)[:4000],
             },
         )

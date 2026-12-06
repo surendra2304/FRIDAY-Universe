@@ -100,6 +100,18 @@ class WatchDefinition:
     baseline_max_age_hours: int = 72
     poll_interval_seconds: int = 1800
     enabled: bool = False
+    # Topic domain (TASK-INT-013): every watch declares exactly one domain
+    # from intelx.watches.domains.DOMAINS. The domain is the subscription
+    # unit for the Universe intel feed (TASK-INT-014) and is stamped on
+    # every envelope. "general" is the undeclared fallback, not a home.
+    domain: str = "general"
+    # Alert policy (TASK-INT-015): an alert scoring at or above this bar is
+    # an INSTANT alert (severity "high", quiet-hours exempt, also written
+    # to the instant outbox); below it, alerts ride the digest as before.
+    # None = this watch never alerts instantly. Per-watch derivation: the
+    # watch's heaviest rule plus independent corroboration — a big break,
+    # not a routine pass over min_score.
+    instant_min_score: int | None = None
 
 
 _AI_RELEASE_RULES = (
@@ -160,6 +172,8 @@ WATCH_AI_MODEL_RELEASES = WatchDefinition(
     baseline_max_age_hours=72,
     poll_interval_seconds=1800,
     enabled=True,
+    domain="ai_models",
+    instant_min_score=6,  # release_language(3) + model_name_with_version(3)
 )
 
 WATCH_CRYPTO_MARKET_STRUCTURE = WatchDefinition(
@@ -179,12 +193,13 @@ WATCH_CRYPTO_MARKET_STRUCTURE = WatchDefinition(
     rules=(
         ScoreRule(
             "etf_decision",
-            r"\b(etf|etn)\b.*\b(approv|reject|delay|filing|launch)|\b(approv|reject)s?\b.*\betf\b",
+            r"\b(etf|etn)\b.*\b(approv|reject|delay|filing|launch)|\b(approv|reject).*\betf\b",
             3,
         ),
         ScoreRule(
             "exchange_structure",
             r"\b(delist|delisting|lists?|listing)\b.*\b(binance|coinbase|kraken|exchange)\b|"
+            r"\b(binance|coinbase|kraken|exchange)\b.*\b(delist|delisting|lists?|listing)\b|"
             r"\b(leverage|margin)\b.*\b(change|limit|cap|rule|reduc|increas)",
             3,
         ),
@@ -196,20 +211,46 @@ WATCH_CRYPTO_MARKET_STRUCTURE = WatchDefinition(
         ),
         ScoreRule(
             "venue_incident",
-            r"\b(exchange|binance|coinbase)\b.*\b(halt|insolvency|breach|hack|outage)\b",
+            # Venue set aligned with exchange_structure (kraken included).
+            # Mirrored: event-first wire order ("Hack forces Kraken ...")
+            # fires just as venue-first does. The withdrawal branches are
+            # the D2 fix from the 2026-11-17 shadow proof: a withdrawal
+            # suspension IS a venue incident even when the venue is not a
+            # named one ("Lighter suspends all withdrawals ..." scored 0).
+            # The block stem is closed (block/blocks/blocked/blocking):
+            # block\w* also matched "blockchain" (supervisor F1, PR #876).
+            r"\b(exchange|binance|coinbase|kraken)\b.*\b(halt|insolvency|breach|hack|outage)\b|"
+            r"\b(halt|insolvency|breach|hack|outage)\b.*\b(exchange|binance|coinbase|kraken)\b|"
+            r"\b(suspen\w*|halt\w*|paus\w*|freez\w*|frozen|block(?:s|ed|ing)?)\b[^.]{0,40}\bwithdrawals?\b|"
+            r"\bwithdrawals?\b[^.]{0,40}\b(suspen\w*|halt\w*|paus\w*|freez\w*|frozen|block(?:s|ed|ing)?)\b",
             3,
         ),
     ),
     excludes=(
         r"\bprice (prediction|analysis|target)\b", r"\bcould (reach|hit|soar)\b",
         r"\banalysts? (say|says|predict)\b", r"\bwhale\b", r"\bmemecoin\b",
+        # D1 (shadow proof 2026-11-17): commentary about PAST incidents is
+        # not an incident — the FalconX interview ("Binance hack may push
+        # institutions to outside custody, FalconX exec says") alerted at 3.
+        # Same opinion-guard family as "analysts say" above, plus the AI
+        # watch's interview guard.
+        r"\b(execs?|executives?|ceo|cfo|founders?|co-founders?) (says|say)\b",
+        r"\binterview\b",
+        # D3 (shadow proof 2026-11-17): daily roundups reach score 2 via
+        # summary regulation mentions and sit one keyword from a false
+        # alert; exclude the digest forms outright, as the AI watch
+        # excludes newsletters.
+        r"\b(roundup|recap|newsletter|digest)\b",
+        r"\bwhat happened in crypto today\b",
     ),
     min_score=3,
     max_alerts_per_poll=1,
     max_alerts_per_day=3,
     baseline_max_age_hours=72,
     poll_interval_seconds=1800,
-    enabled=False,  # designed; enables after its own live proof (design doc §5)
+    enabled=True,  # flipped per WATCH350 + BE 01:18 ruling (INT-877 §5.1, behavioral parity); live proof passed
+    domain="markets",
+    instant_min_score=6,  # any two of the three weight-3 structure rules
 )
 
 WATCH_INDIA_TECH_REGULATORY = WatchDefinition(
@@ -223,7 +264,8 @@ WATCH_INDIA_TECH_REGULATORY = WatchDefinition(
     ),
     sources=(
         # Fetch-verified at design time against the ingester's curated set;
-        # each source must be re-verified live before this watch enables.
+        # re-verified live 2026-11-17 before enabling (all three feeds
+        # serving fresh items).
         FeedSource("https://timesofindia.indiatimes.com/rssfeeds/296589292.cms", "Times of India"),
         FeedSource("https://inc42.com/feed/", "Inc42"),
         FeedSource("https://yourstory.com/feed", "YourStory"),
@@ -253,7 +295,186 @@ WATCH_INDIA_TECH_REGULATORY = WatchDefinition(
     max_alerts_per_day=2,
     baseline_max_age_hours=72,
     poll_interval_seconds=3600,
-    enabled=False,  # designed; enables after its own live proof (design doc §5)
+    enabled=True,  # live proof passed 2026-11-15/16: 1 alert + 1 cap-suppressed, dedupe exact, zero false positives (design doc §5)
+    domain="india_regulatory",
+    instant_min_score=6,  # regulator_action(3) + payments_structure(3)
+)
+
+WATCH_PLATFORM_POLICY = WatchDefinition(
+    id="platform_policy",
+    title="Creator-platform policy & monetisation changes",
+    owner_value=(
+        "VyralX publishes on YouTube and the owner's presence runs on "
+        "Meta's platforms; partner-programme, monetisation, recommendation "
+        "and community-guideline changes decide what she may post and "
+        "whether it earns. Product launches and creator marketing do not "
+        "pass — policy only."
+    ),
+    sources=(
+        # Fetch-verified 2026-11-18 for TASK-INT-013 (both feeds serving
+        # fresh items the same day).
+        FeedSource("https://blog.youtube/rss/", "YouTube Official Blog"),
+        FeedSource("https://about.fb.com/news/feed/", "Meta Newsroom"),
+    ),
+    rules=(
+        ScoreRule(
+            "policy_surface",
+            r"\b(partner program(me)?|monetization|monetisation|community "
+            r"guidelines|community standards|recommendation guidelines|"
+            r"content polic\w+|copyright polic\w+|policies)\b",
+            3,
+        ),
+        ScoreRule("recommendation_system", r"\brecommend\w*\b", 2),
+        ScoreRule(
+            "change_language",
+            r"\b(chang(e|es|ing|ed)|updat(e|es|ing|ed)|new (rule|policy|"
+            r"requirement|guideline)s?|eligibility|enforcement|"
+            r"demonetiz\w+|demonetis\w+|takedown)\b",
+            2,
+            where="title_summary",
+        ),
+        ScoreRule(
+            "platform_name",
+            r"\b(youtube|instagram|facebook|meta|shorts|reels)\b",
+            1,
+        ),
+    ),
+    excludes=(
+        r"\bsurvey\w*\b", r"\bpodcast\b", r"\bwebinar\b", r"\brecap\b",
+        r"\bsponsored\b", r"\bcelebrat\w+\b", r"\bawards?\b",
+    ),
+    min_score=4,
+    max_alerts_per_poll=1,
+    max_alerts_per_day=2,
+    baseline_max_age_hours=72,
+    poll_interval_seconds=3600,
+    enabled=False,  # designed (TASK-INT-013); enables after its own live proof
+    domain="platforms_policy",
+    instant_min_score=6,  # policy_surface(3) + change_language(2) + platform_name(1)
+)
+
+WATCH_FLEET_TOOLS = WatchDefinition(
+    id="fleet_tools",
+    title="Fleet tools & infrastructure changes",
+    owner_value=(
+        "Every agent in the Universe is Python on GitHub: CPython security "
+        "releases, end-of-life notices and GitHub platform deprecations land "
+        "directly on the fleet's runtime and CI. Language-summit talks, "
+        "elections and pre-releases do not pass."
+    ),
+    sources=(
+        # Fetch-verified 2026-11-18 for TASK-INT-013 (both feeds serving
+        # fresh items the same day; Python Insider carried the 3.12.16
+        # security release the fleet's cutover depends on).
+        FeedSource("https://blog.python.org/feeds/posts/default", "Python Insider"),
+        FeedSource("https://github.blog/feed/", "GitHub Blog"),
+    ),
+    rules=(
+        ScoreRule(
+            "security_event",
+            r"\b(vulnerabilit\w+|authentication bypass|compromised|"
+            r"security advisory|cve-\d{4})\b",
+            3,
+        ),
+        ScoreRule(
+            "platform_breaking",
+            r"\b(deprecat\w+|sunset|breaking change|end[- ]of[- ]life)\b",
+            3,
+        ),
+        ScoreRule("python_version", r"\bpython 3\.\d+(\.\d+)?\b", 2),
+        ScoreRule(
+            "release_event",
+            r"\b(security (release|update|advisory|fix)|are out|"
+            r"now available|is here|released|final release)\b",
+            2,
+            where="title_summary",
+        ),
+        ScoreRule(
+            "infra_name",
+            r"\b(python\.org|pypi|cpython|github)\b",
+            1,
+            where="title_summary",
+        ),
+    ),
+    excludes=(
+        r"\balpha\b", r"\bbeta\b", r"\bcandidate\b", r"\bpreview\b",
+        r"\bsummit\b", r"\blightning talks\b", r"\belection\b",
+        r"\bnominations?\b", r"\bsponsors?\b",
+    ),
+    min_score=4,
+    max_alerts_per_poll=1,
+    max_alerts_per_day=2,
+    baseline_max_age_hours=72,
+    poll_interval_seconds=3600,
+    enabled=False,  # designed (TASK-INT-013); enables after its own live proof
+    domain="tools_infra",
+    instant_min_score=7,  # security_event(3) + python_version(2) + release_event(2)
+)
+
+WATCH_WORLD_EVENTS = WatchDefinition(
+    id="world_events",
+    title="World events with fleet impact",
+    owner_value=(
+        "Submarine-cable cuts, large Internet or cloud outages, major cyber "
+        "events, disasters and escalations can take fleet infrastructure, "
+        "exchanges or the owner's connectivity down with no warning. Only "
+        "events with that blast radius pass; general world news, opinion "
+        "and sport do not."
+    ),
+    sources=(
+        # Fetch-verified 2026-11-18 for TASK-INT-013 (feed serving fresh
+        # items the same day). BBC World was the first choice but its feed
+        # could not be verified from the build environment, so it is not
+        # shipped on faith.
+        FeedSource("https://www.aljazeera.com/xml/rss/all.xml", "Al Jazeera"),
+    ),
+    rules=(
+        ScoreRule(
+            "infra_outage",
+            r"\b(outage|blackout|internet shutdown|undersea cable|"
+            r"submarine cable|data ?cent(re|er) fire|offline across)\b",
+            3,
+        ),
+        ScoreRule(
+            "cyber_event",
+            r"\b(cyberattack|cyber attack|ransomware|internet disruption|ddos)\b",
+            3,
+        ),
+        ScoreRule(
+            "disaster",
+            r"\b(earthquake|tsunami|hurricane|cyclone|typhoon|wildfire|floods?)\b",
+            2,
+        ),
+        ScoreRule(
+            "escalation",
+            r"\b(missile strike|airstrikes?|blockade|invasion|"
+            r"ceasefire\b[^.]{0,30}\bcollaps\w+)\b",
+            2,
+        ),
+        ScoreRule(
+            "impact_scale",
+            r"\b(millions? (without|lose|left)|power grid|state of "
+            r"emergency|evacuat\w+|death toll|without (power|internet|"
+            r"electricity))\b",
+            2,
+            where="title_summary",
+        ),
+        ScoreRule("sanctions", r"\bsanctions\b", 2, where="title_summary"),
+    ),
+    excludes=(
+        # Denials and commentary about an event are not the event (the
+        # crypto watch's D1 lesson, applied here from day one).
+        r"\brules out\b", r"\bdenies\b", r"\bdenied\b",
+        r"\bopinion\b", r"\bpodcast\b", r"\binterview\b", r"\bexplainer\b",
+    ),
+    min_score=4,
+    max_alerts_per_poll=1,
+    max_alerts_per_day=2,
+    baseline_max_age_hours=72,
+    poll_interval_seconds=1800,
+    enabled=False,  # designed (TASK-INT-013); enables after its own live proof
+    domain="world_events",
+    instant_min_score=5,  # infra_outage(3) + impact_scale(2): an outage WITH impact
 )
 
 WATCHES: dict[str, WatchDefinition] = {
@@ -262,6 +483,9 @@ WATCHES: dict[str, WatchDefinition] = {
         WATCH_AI_MODEL_RELEASES,
         WATCH_CRYPTO_MARKET_STRUCTURE,
         WATCH_INDIA_TECH_REGULATORY,
+        WATCH_PLATFORM_POLICY,
+        WATCH_FLEET_TOOLS,
+        WATCH_WORLD_EVENTS,
     )
 }
 
@@ -507,17 +731,63 @@ class Outbox:
             fh.write(json.dumps(envelope, ensure_ascii=False) + "\n")
 
 
+def read_outbox_envelopes(path: Path) -> dict[str, Any]:
+    """Read-only outbox snapshot for the TASK-INT-060 HTTP handoff.
+
+    The FRIDAY drainer no longer shares a filesystem with this
+    producer (fleet split), so envelopes cross over HTTP instead of
+    a sibling-file tail. Returns every complete, parseable envelope
+    line plus the file size and a malformed count; a missing outbox
+    is the normal watches-not-enabled state (empty, size 0). The
+    consumer dedupes on ``dedupe_key``, so returning the full list
+    every poll is safe.
+    """
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        return {"size": 0, "envelopes": [], "malformed": 0}
+    envelopes: list[dict[str, Any]] = []
+    malformed = 0
+    for raw_line in data.split(b"\n"):
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            row = json.loads(line.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            malformed += 1
+            continue
+        if not isinstance(row, dict) or row.get("schema") != ENVELOPE_SCHEMA:
+            malformed += 1
+            continue
+        envelopes.append(row)
+    return {"size": len(data), "envelopes": envelopes, "malformed": malformed}
+
+
 def build_envelope(
-    watch: WatchDefinition, item: FeedItem, score: int, reasons: list[str], now: datetime
+    watch: WatchDefinition,
+    item: FeedItem,
+    score: int,
+    reasons: list[str],
+    now: datetime,
+    *,
+    alert_class: str = "digest",
 ) -> dict[str, Any]:
+    # TASK-INT-015: two alert classes. "digest" is the historical envelope
+    # (severity info, quiet hours apply). "instant" is a big break:
+    # severity high (the fleet's existing severity vocabulary), exempt
+    # from quiet hours, and additionally written to the instant outbox.
+    instant = alert_class == "instant"
     fp = url_fingerprint(item.url)
     return {
         "schema": ENVELOPE_SCHEMA,
         "envelope_id": hashlib.sha256(f"{watch.id}:{fp}".encode()).hexdigest(),
         "dedupe_key": f"intelx.watch:{watch.id}:{fp[:16]}",
         "watch_id": watch.id,
-        "severity": "info",
-        "quiet_hours_exempt": False,
+        "domain": watch.domain,
+        "alert_class": alert_class,
+        "severity": "high" if instant else "info",
+        "quiet_hours_exempt": instant,
         "title": item.title,
         "summary": item.summary[:300],
         "url": item.url,
@@ -582,6 +852,13 @@ class PollResult:
     suppressed_budget: list[dict[str, Any]] = field(default_factory=list)
     alerted: list[dict[str, Any]] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    # TASK-INT-014: Universe intel feed accounting (0 unless the feed hook
+    # is enabled). feed_errors counts exceptions AND publisher verdicts
+    # that mean "not delivered" — a silent feed is a visible feed here.
+    feed_published: int = 0
+    feed_errors: int = 0
+    # TASK-INT-015: how many of this poll's alerts were instant-class.
+    alerted_instant: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -593,6 +870,9 @@ class PollResult:
             "suppressed_budget": self.suppressed_budget,
             "alerted": self.alerted,
             "errors": self.errors,
+            "feed_published": self.feed_published,
+            "feed_errors": self.feed_errors,
+            "alerted_instant": self.alerted_instant,
         }
 
 
@@ -604,6 +884,15 @@ def default_outbox_path() -> Path:
     return Path(os.environ.get("INTELX_WATCH_OUTBOX_PATH", "./data/watches/outbox.jsonl"))
 
 
+def default_instant_outbox_path(outbox_path: Path) -> Path:
+    """The instant lane (TASK-INT-015): sibling of the main outbox unless
+    INTELX_WATCH_INSTANT_OUTBOX_PATH says otherwise."""
+    override = os.environ.get("INTELX_WATCH_INSTANT_OUTBOX_PATH")
+    if override:
+        return Path(override)
+    return outbox_path.parent / "instant_outbox.jsonl"
+
+
 class WatchService:
     def __init__(
         self,
@@ -611,10 +900,26 @@ class WatchService:
         state_path: Path | None = None,
         outbox_path: Path | None = None,
         fetcher: Fetcher | None = None,
+        feed_publisher: Any = None,
+        feed_enabled: bool | None = None,
+        instant_outbox_path: Path | None = None,
     ) -> None:
         self.store = SeenStore(state_path or default_state_path())
         self.outbox = Outbox(outbox_path or default_outbox_path())
+        # TASK-INT-015: instant-class envelopes are ALSO appended here, so
+        # a fast-lane drainer can deliver big breaks immediately while the
+        # main outbox remains the complete record (consumers dedupe on
+        # dedupe_key, the field's documented purpose).
+        self.instant_outbox = Outbox(
+            instant_outbox_path or default_instant_outbox_path(self.outbox.path)
+        )
         self.fetcher = fetcher or UrllibFetcher()
+        # TASK-INT-014: optional Universe intel feed hook. feed_publisher is
+        # an async callable taking an IntelFeedEntry; feed_enabled=None
+        # defers to INTELX_WATCH_FEED_ENABLED (default off, so deploying
+        # this code changes nothing until the coordinator enables it).
+        self.feed_publisher = feed_publisher
+        self.feed_enabled = feed_enabled
 
     async def poll_once(
         self, watch: WatchDefinition, *, now: datetime | None = None
@@ -659,18 +964,42 @@ class WatchService:
                 continue
             candidates.append((item, score, reasons))
 
+        # TASK-INT-879: suppression order is score-first, recency second.
+        # The INT-876 soak's day-7 anomaly (a score-5 item suppressed by
+        # budget while a newer score-3 item alerted) showed newest-first
+        # lets a lower-value alert take the single per-poll slot. Score is
+        # the watch's judgement of importance, so the highest score takes
+        # the slot; ties still break newest-first (the v1 behaviour). An
+        # instant-class item (score >= instant_min_score) can therefore
+        # never lose its slot to a lower-score digest item in the same poll.
         candidates.sort(
-            key=lambda c: c[0].published_at or datetime.min.replace(tzinfo=UTC),
+            key=lambda c: (
+                c[1],
+                c[0].published_at or datetime.min.replace(tzinfo=UTC),
+            ),
             reverse=True,
         )
         budget_left = watch.max_alerts_per_day - self.store.alerts_today(watch.id, now)
         allowance = max(0, min(watch.max_alerts_per_poll, budget_left))
         for idx, (item, score, reasons) in enumerate(candidates):
             if idx < allowance:
-                envelope = build_envelope(watch, item, score, reasons, now)
+                # TASK-INT-015: classify against the watch's instant bar.
+                alert_class = (
+                    "instant"
+                    if watch.instant_min_score is not None
+                    and score >= watch.instant_min_score
+                    else "digest"
+                )
+                envelope = build_envelope(
+                    watch, item, score, reasons, now, alert_class=alert_class
+                )
                 self.outbox.append(envelope)
+                if alert_class == "instant":
+                    self.instant_outbox.append(envelope)
+                    result.alerted_instant += 1
                 self.store.mark(watch.id, item, "alerted", fired_at=now)
                 result.alerted.append(envelope)
+                await self._publish_to_feed(watch, envelope, result)
             else:
                 self.store.mark(watch.id, item, "suppressed_budget")
                 result.suppressed_budget.append(
@@ -689,17 +1018,101 @@ class WatchService:
         )
         return result
 
+    # -- TASK-INT-014: Universe intel feed --------------------------------
+
+    #: Publisher verdicts that mean the entry did NOT reach the feed.
+    _FEED_NOT_DELIVERED = frozenset(
+        {"disabled", "skipped_mock", "blocked_missing_credential", "error", "failed_upstream"}
+    )
+
+    def _feed_hook_enabled(self) -> bool:
+        if self.feed_enabled is not None:
+            return self.feed_enabled
+        return os.environ.get("INTELX_WATCH_FEED_ENABLED", "").lower() in {
+            "1",
+            "true",
+            "yes",
+        }
+
+    async def _publish_to_feed(
+        self, watch: WatchDefinition, envelope: dict[str, Any], result: PollResult
+    ) -> None:
+        """Broadcast one alerted envelope to the Universe intel feed.
+
+        Failure-isolated by design: the outbox (TASK-PRO-001's channel) is
+        already written when this runs, and a feed failure must never fail
+        the poll — it is counted in the PollResult and logged instead. The
+        feed package is imported lazily so this engine stays importable
+        with the standard library alone (its INT-007 design rule); with
+        the hook off, the import never happens.
+        """
+        if not self._feed_hook_enabled():
+            return
+        try:
+            from intelx.feed.entries import IntelFeedEntry, publish_feed_entry
+
+            entry = IntelFeedEntry(
+                entry_id=envelope["dedupe_key"],
+                headline=envelope["title"],
+                summary=envelope["summary"],
+                domain=watch.domain,
+                category="watch_alert",
+                topics=[watch.domain, watch.id],
+                sources=[
+                    {
+                        "url": envelope["url"],
+                        "title": envelope["title"],
+                        "publisher": envelope["publisher"],
+                    }
+                ],
+            )
+            if self.feed_publisher is not None:
+                outcome = await self.feed_publisher(entry)
+            else:
+                outcome = await publish_feed_entry(entry)
+            status = outcome.get("status") if isinstance(outcome, dict) else None
+            if status in self._FEED_NOT_DELIVERED:
+                result.feed_errors += 1
+                logger.warning(
+                    "[Watch:%s] intel feed did not deliver %s: status=%s",
+                    watch.id,
+                    entry.entry_id,
+                    status,
+                )
+            else:
+                result.feed_published += 1
+        except Exception:  # the feed must never break the watch
+            result.feed_errors += 1
+            logger.exception(
+                "[Watch:%s] intel feed publish failed for %s",
+                watch.id,
+                envelope.get("dedupe_key"),
+            )
+
 
 class WatchRunner:
     """Background loop over enabled watches; mirrors NewsIngester's shape."""
 
-    def __init__(self, service: WatchService | None = None) -> None:
+    def __init__(
+        self,
+        service: WatchService | None = None,
+        *,
+        domains: set[str] | None = None,
+    ) -> None:
         self.service = service or WatchService()
+        # TASK-INT-013: a runner can be scoped to a set of domains (e.g. a
+        # second process that owns only the new domains while they prove
+        # themselves). None = every domain, the historical behaviour.
+        self.domains = domains
         self._task: asyncio.Task | None = None
         self._running = False
 
     async def _loop(self) -> None:
-        enabled = [w for w in WATCHES.values() if w.enabled]
+        enabled = [
+            w
+            for w in WATCHES.values()
+            if w.enabled and (self.domains is None or w.domain in self.domains)
+        ]
         logger.info(
             "[WatchRunner] Standing watches started: %s",
             ", ".join(w.id for w in enabled) or "(none enabled)",

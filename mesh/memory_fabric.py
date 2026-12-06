@@ -126,7 +126,13 @@ class UniversalMemoryFabric:
         timeout: float = 5.0,
     ):
         self.base_url = (base_url or os.getenv("MEMORA_URL", "http://memora:8000")).rstrip("/")
-        self.api_key = api_key or os.getenv("MEMORA_API_KEY", "memora_api")
+        # TASK-MEM-005-R1: no ambient shared-key default. MEMORA_API_KEY is
+        # Memora's own key and the old "memora_api" literal was a placeholder
+        # credential; an explicitly passed key wins, otherwise
+        # _dispatch_to_cloud resolves the presented owner's own credential
+        # (TASK-FRG-042: the per-agent {OWNER}_API_KEY first — the FRG-037
+        # alias order — with {OWNER}_MEMORA_API_KEY only as fallback).
+        self.api_key = api_key
         self.timeout = timeout
 
         # Local storage setup
@@ -292,7 +298,76 @@ class UniversalMemoryFabric:
         source: str = "agent_operation",
         metadata: Optional[Dict[str, Any]] = None,
     ) -> MemoryEntry:
-        """Record an entry into the fabric across the designated scope."""
+        """Record an entry into the fabric across the designated scope.
+
+        Historical contract: the entry is returned whether or not the
+        cloud dispatch to Memora succeeded — record() never raises on
+        cloud failure and its return value says nothing about Memora.
+        Callers that need to know whether Memora accepted the entry
+        must use record_and_confirm_cloud() instead (TASK-FRG-017 C3).
+        """
+        entry, _cloud_confirmed = self._record_impl(
+            owner_agent=owner_agent,
+            content_text=content_text,
+            scope=scope,
+            group_name=group_name,
+            memory_type=memory_type,
+            importance=importance,
+            confidence=confidence,
+            source=source,
+            metadata=metadata,
+        )
+        return entry
+
+    def record_and_confirm_cloud(
+        self,
+        owner_agent: str,
+        content_text: str,
+        scope: MemoryScope = MemoryScope.AGENT,
+        group_name: Optional[str] = None,
+        memory_type: str = "episodic",
+        importance: float = 0.7,
+        confidence: float = 1.0,
+        source: str = "agent_operation",
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> tuple[MemoryEntry, bool]:
+        """Record an entry AND report whether Memora accepted it.
+
+        Returns (entry, cloud_confirmed). cloud_confirmed is True only
+        when the cloud dispatch itself was answered by Memora with
+        HTTP 200/201 (see _dispatch_to_cloud: no resolvable owner key,
+        a connection error, or a non-2xx answer all yield False).
+        Local acceptance — the in-memory cache or the SQLite store —
+        NEVER counts as confirmation. The entry is recorded locally
+        exactly as record() records it, confirmed or not, so an
+        unconfirmed entry is degraded, not lost; retrying the delivery
+        is the caller's job (Memora's POST /v1/memories suppresses
+        duplicate content server-side).
+        """
+        return self._record_impl(
+            owner_agent=owner_agent,
+            content_text=content_text,
+            scope=scope,
+            group_name=group_name,
+            memory_type=memory_type,
+            importance=importance,
+            confidence=confidence,
+            source=source,
+            metadata=metadata,
+        )
+
+    def _record_impl(
+        self,
+        owner_agent: str,
+        content_text: str,
+        scope: MemoryScope = MemoryScope.AGENT,
+        group_name: Optional[str] = None,
+        memory_type: str = "episodic",
+        importance: float = 0.7,
+        confidence: float = 1.0,
+        source: str = "agent_operation",
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> tuple[MemoryEntry, bool]:
         owner = owner_agent.upper().strip()
         namespace = self.build_namespace(owner, scope, group_name)
 
@@ -317,8 +392,11 @@ class UniversalMemoryFabric:
         # Persist locally in SQLite
         self._save_local_record(entry)
 
-        # Asynchronously dispatch to Cloud Memora
-        self._dispatch_to_cloud(entry)
+        # Dispatch to Cloud Memora. The boolean result is Memora's
+        # acceptance verdict (True only on an HTTP 200/201 answer);
+        # record() discards it for backward compatibility, while
+        # record_and_confirm_cloud() surfaces it to the caller.
+        cloud_confirmed = self._dispatch_to_cloud(entry)
 
         # Mirror into the agent's layered viking:// subtree so the same memory
         # can be read as an abstract (L0), an outline (L1) or full text (L2).
@@ -326,7 +404,7 @@ class UniversalMemoryFabric:
         self.record_context(owner, title, content_text,
                             kind=memory_type, tags=[memory_type, scope.value])
 
-        return entry
+        return entry, cloud_confirmed
 
     def _save_local_record(self, entry: MemoryEntry) -> None:
         if not _local_cache_enabled():
@@ -357,22 +435,49 @@ class UniversalMemoryFabric:
             logger.debug(f"Local record save failed: {e}")
 
     def _dispatch_to_cloud(self, entry: MemoryEntry) -> bool:
+        # TASK-FRG-042: Memora's POST /v1/memories takes its own scope
+        # enum (PRIVATE / SHARED / UNIVERSAL); the fabric's values
+        # ("agent" / "group" / "universal") 422. UNIVERSAL posts from an
+        # agent identity stay 403 BY DESIGN — Memora only lets its own
+        # service identity author UNIVERSAL memories; universal writes go
+        # via the Memora promotion path (MEM-018). The fabric still posts
+        # them and lets Memora enforce the 403; record() keeps the local
+        # copy regardless (its contract).
+        memora_scope = {
+            MemoryScope.AGENT: "PRIVATE",
+            MemoryScope.GROUP: "SHARED",
+            MemoryScope.UNIVERSAL: "UNIVERSAL",
+        }[entry.scope]
         url = f"{self.base_url}/v1/memories"
         payload = {
             "id": entry.id,
             "content_text": entry.content_text,
             "memory_type": entry.memory_type,
             "namespace": entry.namespace,
-            "scope": entry.scope.value,
+            "scope": memora_scope,
             "owner": entry.owner_agent,
             "source": entry.source,
             "confidence": entry.confidence,
             "importance": entry.importance,
             "metadata": entry.metadata,
         }
+        # TASK-MEM-005-R1: the credential must belong to the identity being
+        # presented (entry.owner_agent): the fabric's explicitly passed key
+        # wins, otherwise the owner's own {OWNER}_API_KEY ->
+        # {OWNER}_MEMORA_API_KEY chain. TASK-FRG-042: the per-agent key
+        # wins — the FRG-037 alias order (FORGE_API_KEY first). The
+        # dedicated {OWNER}_MEMORA_API_KEY alias stays only as a fallback:
+        # on the live Forge env it holds a stale value Memora rejects,
+        # while {OWNER}_API_KEY is the credential Memora verifies.
+        # No resolvable key -> stay local (the existing graceful-degrade
+        # path).
+        owner = (entry.owner_agent or "").upper()
+        key = self.api_key or os.getenv(f"{owner}_API_KEY") or os.getenv(f"{owner}_MEMORA_API_KEY")
+        if not key:
+            return False
         headers = {
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {self.api_key}",
+            "Authorization": f"Bearer {key}",
             "X-Agent-Name": entry.owner_agent.lower(),
         }
         try:

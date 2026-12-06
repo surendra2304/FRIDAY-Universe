@@ -1,0 +1,323 @@
+{
+ "task": "TASK-P11-13",
+ "runner": "VyralX/scripts/qa_gate_runner.py",
+ "started_at": "2026-11-30T04:29:56.216091+00:00",
+ "finished_at": "2026-11-30T04:31:19.645511+00:00",
+ "candidates": [
+  {
+   "id": "Lq2L3KGVzkY",
+   "title": null,
+   "gates": {
+    "caption_track": {
+     "status": "MEASURED",
+     "rc": 0,
+     "auto_count": 157,
+     "uploaded_count": 0,
+     "auto_present": true,
+     "uploaded_present": false
+    },
+    "bgm": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "watermark": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "loudness": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    }
+   },
+   "download": {
+    "rc": 1,
+    "media_path": null,
+    "stderr_tail": "Deprecated Feature: Support for Python version 3.10 has been deprecated. Please update to Python 3.11 or above\nERROR: [youtube] Lq2L3KGVzkY: Requested format is not available. Use --list-formats for a list of available formats\n",
+    "stdout_tail": "xtracting URL: https://www.youtube.com/watch?v=Lq2L3KGVzkY\n[youtube] Lq2L3KGVzkY: Downloading webpage\n[youtube] Lq2L3KGVzkY: Downloading web embedded client config\n[youtube] Lq2L3KGVzkY: Downloading player b485e332-main\n[youtube] Lq2L3KGVzkY: Downloading web embedded player API JSON\n[youtube] Lq2L3KGVzkY: Downloading tv samsung player API JSON\n[youtube] [jsc:deno] Solving JS challenges using deno\n"
+   }
+  },
+  {
+   "id": "_CpXa8K1BhI",
+   "title": null,
+   "gates": {
+    "caption_track": {
+     "status": "MEASURED",
+     "rc": 0,
+     "auto_count": 157,
+     "uploaded_count": 0,
+     "auto_present": true,
+     "uploaded_present": false
+    },
+    "bgm": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "watermark": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "loudness": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    }
+   },
+   "download": {
+    "rc": 1,
+    "media_path": null,
+    "stderr_tail": "Deprecated Feature: Support for Python version 3.10 has been deprecated. Please update to Python 3.11 or above\nERROR: [youtube] _CpXa8K1BhI: Requested format is not available. Use --list-formats for a list of available formats\n",
+    "stdout_tail": "xtracting URL: https://www.youtube.com/watch?v=_CpXa8K1BhI\n[youtube] _CpXa8K1BhI: Downloading webpage\n[youtube] _CpXa8K1BhI: Downloading web embedded client config\n[youtube] _CpXa8K1BhI: Downloading player b485e332-main\n[youtube] _CpXa8K1BhI: Downloading web embedded player API JSON\n[youtube] _CpXa8K1BhI: Downloading tv samsung player API JSON\n[youtube] [jsc:deno] Solving JS challenges using deno\n"
+   }
+  },
+  {
+   "id": "5xTlNPY3fRM",
+   "title": null,
+   "gates": {
+    "caption_track": {
+     "status": "MEASURED",
+     "rc": 0,
+     "auto_count": 0,
+     "uploaded_count": 0,
+     "auto_present": false,
+     "uploaded_present": false
+    },
+    "bgm": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "watermark": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "loudness": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    }
+   },
+   "download": {
+    "rc": 1,
+    "media_path": null,
+    "stderr_tail": "Deprecated Feature: Support for Python version 3.10 has been deprecated. Please update to Python 3.11 or above\nERROR: [youtube] 5xTlNPY3fRM: Requested format is not available. Use --list-formats for a list of available formats\n",
+    "stdout_tail": "xtracting URL: https://www.youtube.com/watch?v=5xTlNPY3fRM\n[youtube] 5xTlNPY3fRM: Downloading webpage\n[youtube] 5xTlNPY3fRM: Downloading web embedded client config\n[youtube] 5xTlNPY3fRM: Downloading player b485e332-main\n[youtube] 5xTlNPY3fRM: Downloading web embedded player API JSON\n[youtube] 5xTlNPY3fRM: Downloading tv samsung player API JSON\n[youtube] [jsc:deno] Solving JS challenges using deno\n"
+   }
+  },
+  {
+   "id": "8EsjNUIgZVE",
+   "title": null,
+   "gates": {
+    "caption_track": {
+     "status": "MEASURED",
+     "rc": 0,
+     "auto_count": 157,
+     "uploaded_count": 0,
+     "auto_present": true,
+     "uploaded_present": false
+    },
+    "bgm": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "watermark": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "loudness": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    }
+   },
+   "download": {
+    "rc": 1,
+    "media_path": null,
+    "stderr_tail": "Deprecated Feature: Support for Python version 3.10 has been deprecated. Please update to Python 3.11 or above\nERROR: [youtube] 8EsjNUIgZVE: Requested format is not available. Use --list-formats for a list of available formats\n",
+    "stdout_tail": "xtracting URL: https://www.youtube.com/watch?v=8EsjNUIgZVE\n[youtube] 8EsjNUIgZVE: Downloading webpage\n[youtube] 8EsjNUIgZVE: Downloading web embedded client config\n[youtube] 8EsjNUIgZVE: Downloading player b485e332-main\n[youtube] 8EsjNUIgZVE: Downloading web embedded player API JSON\n[youtube] 8EsjNUIgZVE: Downloading tv samsung player API JSON\n[youtube] [jsc:deno] Solving JS challenges using deno\n"
+   }
+  },
+  {
+   "id": "i1w09QKf9GU",
+   "title": null,
+   "gates": {
+    "caption_track": {
+     "status": "MEASURED",
+     "rc": 0,
+     "auto_count": 0,
+     "uploaded_count": 0,
+     "auto_present": false,
+     "uploaded_present": false
+    },
+    "bgm": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "watermark": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "loudness": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    }
+   },
+   "download": {
+    "rc": 1,
+    "media_path": null,
+    "stderr_tail": "Deprecated Feature: Support for Python version 3.10 has been deprecated. Please update to Python 3.11 or above\nERROR: [youtube] i1w09QKf9GU: Requested format is not available. Use --list-formats for a list of available formats\n",
+    "stdout_tail": "xtracting URL: https://www.youtube.com/watch?v=i1w09QKf9GU\n[youtube] i1w09QKf9GU: Downloading webpage\n[youtube] i1w09QKf9GU: Downloading web embedded client config\n[youtube] i1w09QKf9GU: Downloading player b485e332-main\n[youtube] i1w09QKf9GU: Downloading web embedded player API JSON\n[youtube] i1w09QKf9GU: Downloading tv samsung player API JSON\n[youtube] [jsc:deno] Solving JS challenges using deno\n"
+   }
+  },
+  {
+   "id": "NpgxUj2drsc",
+   "title": null,
+   "gates": {
+    "caption_track": {
+     "status": "MEASURED",
+     "rc": 0,
+     "auto_count": 157,
+     "uploaded_count": 0,
+     "auto_present": true,
+     "uploaded_present": false
+    },
+    "bgm": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "watermark": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "loudness": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    }
+   },
+   "download": {
+    "rc": 1,
+    "media_path": null,
+    "stderr_tail": "Deprecated Feature: Support for Python version 3.10 has been deprecated. Please update to Python 3.11 or above\nERROR: [youtube] NpgxUj2drsc: Requested format is not available. Use --list-formats for a list of available formats\n",
+    "stdout_tail": "xtracting URL: https://www.youtube.com/watch?v=NpgxUj2drsc\n[youtube] NpgxUj2drsc: Downloading webpage\n[youtube] NpgxUj2drsc: Downloading web embedded client config\n[youtube] NpgxUj2drsc: Downloading player b485e332-main\n[youtube] NpgxUj2drsc: Downloading web embedded player API JSON\n[youtube] NpgxUj2drsc: Downloading tv samsung player API JSON\n[youtube] [jsc:deno] Solving JS challenges using deno\n"
+   }
+  },
+  {
+   "id": "o41O_iaQk74",
+   "title": null,
+   "gates": {
+    "caption_track": {
+     "status": "MEASURED",
+     "rc": 0,
+     "auto_count": 0,
+     "uploaded_count": 0,
+     "auto_present": false,
+     "uploaded_present": false
+    },
+    "bgm": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "watermark": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "loudness": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    }
+   },
+   "download": {
+    "rc": 1,
+    "media_path": null,
+    "stderr_tail": "Deprecated Feature: Support for Python version 3.10 has been deprecated. Please update to Python 3.11 or above\nERROR: [youtube] o41O_iaQk74: Requested format is not available. Use --list-formats for a list of available formats\n",
+    "stdout_tail": "xtracting URL: https://www.youtube.com/watch?v=o41O_iaQk74\n[youtube] o41O_iaQk74: Downloading webpage\n[youtube] o41O_iaQk74: Downloading web embedded client config\n[youtube] o41O_iaQk74: Downloading player b485e332-main\n[youtube] o41O_iaQk74: Downloading web embedded player API JSON\n[youtube] o41O_iaQk74: Downloading tv samsung player API JSON\n[youtube] [jsc:deno] Solving JS challenges using deno\n"
+   }
+  },
+  {
+   "id": "NgX008qYtdw",
+   "title": null,
+   "gates": {
+    "caption_track": {
+     "status": "MEASURED",
+     "rc": 0,
+     "auto_count": 0,
+     "uploaded_count": 0,
+     "auto_present": false,
+     "uploaded_present": false
+    },
+    "bgm": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "watermark": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "loudness": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    }
+   },
+   "download": {
+    "rc": 1,
+    "media_path": null,
+    "stderr_tail": "Deprecated Feature: Support for Python version 3.10 has been deprecated. Please update to Python 3.11 or above\nERROR: [youtube] NgX008qYtdw: Requested format is not available. Use --list-formats for a list of available formats\n",
+    "stdout_tail": "xtracting URL: https://www.youtube.com/watch?v=NgX008qYtdw\n[youtube] NgX008qYtdw: Downloading webpage\n[youtube] NgX008qYtdw: Downloading web embedded client config\n[youtube] NgX008qYtdw: Downloading player b485e332-main\n[youtube] NgX008qYtdw: Downloading web embedded player API JSON\n[youtube] NgX008qYtdw: Downloading tv samsung player API JSON\n[youtube] [jsc:deno] Solving JS challenges using deno\n"
+   }
+  },
+  {
+   "id": "bRfoNfGBL1o",
+   "title": null,
+   "gates": {
+    "caption_track": {
+     "status": "MEASURED",
+     "rc": 0,
+     "auto_count": 0,
+     "uploaded_count": 0,
+     "auto_present": false,
+     "uploaded_present": false
+    },
+    "bgm": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "watermark": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    },
+    "loudness": {
+     "status": "BLOCKED",
+     "reason": "no media file: TASK-VYR-056 download path failure",
+     "download_rc": 1
+    }
+   },
+   "download": {
+    "rc": 1,
+    "media_path": null,
+    "stderr_tail": "Deprecated Feature: Support for Python version 3.10 has been deprecated. Please update to Python 3.11 or above\nERROR: [youtube] bRfoNfGBL1o: Requested format is not available. Use --list-formats for a list of available formats\n",
+    "stdout_tail": "xtracting URL: https://www.youtube.com/watch?v=bRfoNfGBL1o\n[youtube] bRfoNfGBL1o: Downloading webpage\n[youtube] bRfoNfGBL1o: Downloading web embedded client config\n[youtube] bRfoNfGBL1o: Downloading player b485e332-main\n[youtube] bRfoNfGBL1o: Downloading web embedded player API JSON\n[youtube] bRfoNfGBL1o: Downloading tv samsung player API JSON\n[youtube] [jsc:deno] Solving JS challenges using deno\n"
+   }
+  }
+ ]
+}

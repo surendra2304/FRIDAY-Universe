@@ -12,7 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from intelx.agents.base import BaseAgent
 from intelx.agents.scout import SourceCandidate
+from intelx.connectors.agent_reach import AgentReachReader, AgentReachUnavailable
 from intelx.connectors.files import FileConnector
+from intelx.connectors.social_links import (
+    SocialLinkReader,
+    SocialLinkUnavailable,
+    classify_social_url,
+)
 from intelx.connectors.web import HttpFetchConnector
 from intelx.core.enums import SourceKind, TaskErrorClass
 from intelx.core.errors import (
@@ -97,9 +103,81 @@ class RetrieverAgent(BaseAgent):
     ) -> None:
         super().__init__(role="retriever", name="RetrieverAgent", gateway=gateway)
         self.settings = settings or get_settings()
-        self.http_connector = http_connector or HttpFetchConnector(settings=self.settings)
+        if http_connector is not None:
+            self.http_connector = http_connector
+        else:
+            # TASK-IG2-INT-01: when the operator enabled the camofox sidecar,
+            # bot-walled fetches escalate to it; the wrapper is an inert
+            # pass-through otherwise. An explicitly injected connector is
+            # always used exactly as given.
+            from intelx.connectors.browser_sidecar import maybe_wrap_with_sidecar_fallback
+
+            self.http_connector = maybe_wrap_with_sidecar_fallback(
+                HttpFetchConnector(settings=self.settings)
+            )
         self.file_connector = file_connector or FileConnector(settings=self.settings)
         self._semaphore = asyncio.Semaphore(self.settings.MAX_CONCURRENT_FETCHES)
+
+    async def _social_ingest_plan(
+        self,
+        candidate: SourceCandidate,
+        location: str,
+        domain: str | None,
+    ) -> IngestPlan | None:
+        """Read a social-platform candidate through SocialLinkReader.
+
+        TASK-IG-INT-02 shipped the reader as a library with no caller;
+        this is its production seam in the retriever: YouTube / Reddit /
+        Instagram candidates are extracted verbatim by the reader
+        (oEmbed / old.reddit JSON / JSON-LD) instead of being scraped
+        as generic HTML. TASK-INT-051 adds the Agent Reach no-login
+        channels (GitHub / RSS / V2EX / Bilibili) as the second reader
+        for URLs SocialLinkReader classifies as plain web. Returns None
+        for non-social URLs and whenever the readers cannot extract
+        (blocked, removed, empty) — the caller then falls back to the
+        generic HTTP fetch path with its own snippet/robots fallbacks.
+        Never raises.
+        """
+        if classify_social_url(location) == "web":
+            # TASK-INT-051: Agent Reach no-login channels. The reader is
+            # GET-only and refuses login-gated hosts before any fetch; a
+            # URL it does not cover returns None here, exactly like the
+            # social reader's unavailable path below.
+            try:
+                doc = await AgentReachReader(fetch=self._reach_fetch).read(location)
+            except AgentReachUnavailable as exc:
+                logger.info(f"Agent Reach read unavailable for {location}: {exc.reason}")
+                return None
+            if not doc.text.strip():
+                return None
+            return IngestPlan(
+                location=location,
+                raw_bytes=doc.text.encode("utf-8"),
+                content_type="text/plain; format=agent-reach",
+                kind=SourceKind.WEB,
+                domain=domain,
+                title=doc.title or candidate.title,
+            )
+        try:
+            doc = await SocialLinkReader().read(location)
+        except SocialLinkUnavailable as exc:
+            logger.info(f"Social link read unavailable for {location}: {exc.reason}")
+            return None
+        if not doc.text.strip():
+            return None
+        return IngestPlan(
+            location=location,
+            raw_bytes=doc.text.encode("utf-8"),
+            content_type="text/plain; format=social-link",
+            kind=SourceKind.WEB,
+            domain=domain,
+            title=doc.title or candidate.title,
+        )
+
+    async def _reach_fetch(self, url: str) -> tuple[int, str, bytes]:
+        """Fetch adapter: this retriever's HTTP connector in FetchBytes shape."""
+        result = await self.http_connector.fetch(url)
+        return result.status_code, result.final_url, result.content
 
     async def _fetch_single(
         self,
@@ -163,6 +241,11 @@ class RetrieverAgent(BaseAgent):
                     kind = SourceKind.FILE
                     domain = None
                 else:
+                    social_plan = await self._social_ingest_plan(
+                        candidate, location, parsed.hostname
+                    )
+                    if social_plan is not None:
+                        return social_plan
                     fetch_res = await self.http_connector.fetch(location)
                     if (
                         (not fetch_res.robots_ok or not fetch_res.content)

@@ -5,6 +5,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "No-op run: resolve targets and run the read-only Stratex-Server probe only (no checkout change, no restart)"
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-monorepo-${{ github.ref }}
@@ -17,6 +22,7 @@ jobs:
     outputs:
       server1: ${{ steps.filter.outputs.server1 }}
       server2: ${{ steps.filter.outputs.server2 }}
+      stratex: ${{ steps.filter.outputs.stratex }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -26,13 +32,9 @@ jobs:
         with:
           filters: |
             server1:
-              - 'FRIDAY/**'
-              - 'Inference/**'
               - 'Memora/**'
-              - 'Stratex/**'
-              - 'IntelX/**'
-              - 'Futuris/**'
               - 'Forge/**'
+              - 'Sentinel/**'
               - 'mesh/**'
               - 'deploy/**'
               - 'scripts/**'
@@ -40,8 +42,16 @@ jobs:
               - '.github/workflows/**'
             server2:
               - 'VyralX/**'
-              - 'Sentinel/**'
               - 'Cortex/**'
+              - 'IntelX/**'
+              - 'Futuris/**'
+              - 'mesh/**'
+              - 'deploy/**'
+              - 'scripts/**'
+              - 'tests/**'
+              - '.github/workflows/**'
+            stratex:
+              - 'Stratex/**'
               - 'mesh/**'
               - 'deploy/**'
               - 'scripts/**'
@@ -51,7 +61,7 @@ jobs:
   deploy-server1:
     name: Deploy Core Fleet (Server 1)
     needs: detect-changes
-    if: ${{ needs.detect-changes.outputs.server1 == 'true' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ (needs.detect-changes.outputs.server1 == 'true' || github.event_name == 'workflow_dispatch') && inputs.dry_run != true }}
     runs-on: ubuntu-latest
     steps:
       - name: Update Changed Agents on Server 1
@@ -67,11 +77,62 @@ jobs:
             set -euo pipefail
             DEPLOY_REV="${{ github.sha }}"
             [[ "$DEPLOY_REV" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid deployment revision"; exit 1; }
-            OLD_REV=$(git rev-parse HEAD)
-            if ! git diff --quiet || ! git diff --cached --quiet; then
-              echo "Tracked collaborator changes present; refusing deployment without modifying them."
+            # BEGIN MAIN-BRANCH GUARD (TASK-OBS-005) — Fleet CD fast-forwards
+            # into the CURRENT checkout and never switches branches, so a
+            # checkout parked on a non-main branch can pass every other check
+            # (its HEAD can be an ancestor of the deploy revision) while the
+            # ff advances the WRONG branch and main stays stranded (defect
+            # D9, three recurrences 2026-11-16/17). Assert main BEFORE the
+            # fast-forward and fail loudly, naming the branch. This block is
+            # identical in all three deploy jobs and is executed by
+            # tests/test_fleet_cd_branch_guard.py — keep them in sync.
+            DEPLOY_BRANCH="$(git branch --show-current)"
+            if [ "$DEPLOY_BRANCH" != "main" ]; then
+              echo "::error::TASK-OBS-005 branch guard: /opt/friday_universe is checked out on branch '${DEPLOY_BRANCH:-<detached HEAD>}' instead of 'main' — refusing to fast-forward. Return the checkout to the main branch and re-run this deploy."
               exit 1
             fi
+            echo "Branch guard (TASK-OBS-005): checkout is on 'main'; proceeding."
+            # END MAIN-BRANCH GUARD (TASK-OBS-005)
+            # BEGIN STALE-LOCK RECOVERY (TASK-REL-118) — executed by
+            # tests/test_fleet_cd_rel118_stale_lock.py; keep the markers.
+            # Runs 45969056089 (2026-11-27 14:22 IST) and 46006566115 (18:52 IST)
+            # both failed the ff-only merge on Server 1 with
+            # "Unable to create '/opt/friday_universe/.git/index.lock': File exists"
+            # — a lock left by a crashed/interrupted git process, stranding the
+            # checkout at bf3c76c9 across both attempts 4.5h apart. Remove the
+            # lock ONLY when no git process is working in this checkout
+            # (cwd-scoped pgrep); a live git process means a real concurrent
+            # operation — refuse loudly and re-run the deploy. Never remove
+            # the lock blindly: deleting a live process's lock corrupts the
+            # index it is writing.
+            if [ -e .git/index.lock ]; then
+              if ! command -v pgrep >/dev/null 2>&1; then
+                echo "::error::TASK-REL-118 stale-lock recovery refused: .git/index.lock exists but pgrep is not available, so a live git process cannot be ruled out. Remove the lock manually on the server and re-run this deploy."
+                exit 1
+              fi
+              LIVE_GIT_PID=""
+              for GIT_PID in $(pgrep -x git 2>/dev/null || true); do
+                if [ "$(readlink "/proc/$GIT_PID/cwd" 2>/dev/null)" = "$PWD" ]; then
+                  LIVE_GIT_PID="$GIT_PID"
+                  break
+                fi
+              done
+              if [ -n "$LIVE_GIT_PID" ]; then
+                echo "::error::TASK-REL-118 stale-lock recovery refused: .git/index.lock exists and git process $LIVE_GIT_PID is running in this checkout — a concurrent git operation is in progress. Re-run this deploy."
+                exit 1
+              fi
+              echo "Stale .git/index.lock found with no git process running in this checkout — removing it (left by a crashed/interrupted git process) and proceeding."
+              rm -f .git/index.lock
+            fi
+            # END STALE-LOCK RECOVERY (TASK-REL-118)
+            # BEGIN DIRTY-TREE GUARD (TASK-REL-102) — executed by
+            # tests/test_fleet_cd_rel102_checkout_guards.py; keep the markers.
+            OLD_REV=$(git rev-parse HEAD)
+            if ! git diff --quiet || ! git diff --cached --quiet; then
+              echo "::error::Tracked collaborator changes present; refusing deployment without modifying them."
+              exit 1
+            fi
+            # END DIRTY-TREE GUARD (TASK-REL-102)
             git fetch --no-tags origin "$DEPLOY_REV"
             git cat-file -e "$DEPLOY_REV^{commit}"
             if ! git merge-base --is-ancestor "$OLD_REV" "$DEPLOY_REV"; then
@@ -86,13 +147,77 @@ jobs:
             
             CHANGED_AGENTS=$(git diff --name-only $OLD_REV HEAD 2>/dev/null | awk -F/ '{print $1}' | sort -u)
             echo "Changed folders detected: $CHANGED_AGENTS"
-            
-            SERVER1_AGENTS=("FRIDAY" "Inference" "Memora" "Stratex" "IntelX" "Futuris" "Forge")
+
+            # ── TASK-MEM-009 pre-restart migration gate ─────────────────────
+            # Nothing in the deploy path ran Alembic, so on 2026-11-17 a
+            # merged migration (PR #831) stayed unapplied and every Memora
+            # memory path failed for ~1.5h while /health stayed green. When
+            # this run will restart Memora (the same condition the restart
+            # loop below uses), apply migrations FIRST, from the checkout
+            # this run just pinned: a migration failure aborts the deploy
+            # here, before any service restarts, with the fleet still
+            # running the previous code in memory. The runner is the same
+            # script the unit's ExecStartPre invokes (setup_fleet.sh); it
+            # logs before/after revisions and exits non-zero on failure.
+            if echo "$CHANGED_AGENTS" | grep -qw "Memora" || echo "$CHANGED_AGENTS" | grep -Eqw "mesh|deploy|scripts" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              if [ "$(systemctl show Memora.service --property=LoadState --value)" = loaded ]; then
+                echo "=== Applying Memora database migrations (TASK-MEM-009) ==="
+                MEMORA_PY=$(systemctl cat Memora.service 2>/dev/null | grep -E '^ExecStart=' | head -1 | sed 's/^ExecStart=//' | awk '{print $1}' || true)
+                if [ -z "$MEMORA_PY" ] || [ "${MEMORA_PY:0:1}" = "{" ] || [ ! -x "$MEMORA_PY" ]; then
+                  MEMORA_PY="/opt/friday_universe/venv312/bin/python"
+                fi
+                if ! "$MEMORA_PY" /opt/friday_universe/Memora/scripts/run_migrations.py; then
+                  echo "::error::Memora migration step FAILED — aborting deploy BEFORE any service restart; the fleet keeps running the previous code. Fix the migration and re-deploy."
+                  exit 1
+                fi
+              fi
+            fi
+
+            # Fleet layout since 2026-11-24: FRIDAY + Inference live on
+            # FRIDAY-Server (AWS) and Stratex on Stratex-Server (AWS). Their
+            # Server 1 units are stopped + disabled sleeping backups; this
+            # job must NEVER restart them (systemctl restart overrides the
+            # disabled state and revives the backup copy — it did exactly
+            # that to FRIDAY + FRIDAY-Voice on 2026-11-24 after the move).
+            SERVER1_AGENTS=("Memora" "Forge" "Sentinel")
+            RESTARTED_AGENTS=""
+            # ── TASK-REL-098 failed-deploy recovery guard ──────────────────
+            # A failed S1 deploy on 2026-11-24 left Memora stopped: under
+            # `set -e` a failing `systemctl restart` (or any later step)
+            # aborts the script before the health gate runs, and nothing
+            # ever starts the agent again. If this run fails AFTER it
+            # attempted a restart, make ONE bounded recovery attempt per
+            # attempted agent found inactive (reset-failed + start), then
+            # exit with the ORIGINAL failure code — recovery never masks
+            # the failure. Only agents this run attempted to restart are
+            # touched, so moved/sleeping agents (FRIDAY, Inference,
+            # Stratex on Server 1; VyralX on Server 2) are never revived
+            # by this guard. Executed by
+            # tests/test_fleet_cd_rel098_recovery_guard.py — keep the markers.
+            # BEGIN REL-098 RECOVERY GUARD (TASK-REL-098)
+            RESTART_ATTEMPTED=""
+            rel098_recover() {
+              local rc=$?
+              [ "$rc" -eq 0 ] && return 0
+              [ -n "${RESTART_ATTEMPTED:-}" ] || return 0
+              echo "=== TASK-REL-098 recovery: deploy failed (rc=$rc); starting any attempted agent found stopped ==="
+              for AGENT in $RESTART_ATTEMPTED; do
+                if [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = loaded ] && ! systemctl is-active --quiet "${AGENT}.service"; then
+                  echo "    $AGENT: stopped after failed deploy — attempting start"
+                  sudo systemctl reset-failed "${AGENT}.service" || true
+                  sudo systemctl start "${AGENT}.service" || echo "    ::warning::$AGENT recovery start failed — manual recovery required (systemctl start ${AGENT}.service)"
+                fi
+              done
+            }
+            trap rel098_recover EXIT
+            # END REL-098 RECOVERY GUARD (TASK-REL-098)
             for AGENT in "${SERVER1_AGENTS[@]}"; do
               if echo "$CHANGED_AGENTS" | grep -qw "$AGENT" || echo "$CHANGED_AGENTS" | grep -Eqw "mesh|deploy|scripts" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
                 if [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = loaded ]; then
+                  RESTART_ATTEMPTED="$RESTART_ATTEMPTED $AGENT"
                   echo "=== Restarting ${AGENT}.service ==="
                   sudo systemctl restart "${AGENT}.service"
+                  RESTARTED_AGENTS="$RESTARTED_AGENTS $AGENT"
                   sudo systemctl is-active "${AGENT}.service" || echo "${AGENT} is not running"
                 else
                   echo "=== ${AGENT}.service not registered yet. Code pulled cleanly. ==="
@@ -100,59 +225,50 @@ jobs:
               fi
             done
             
-            # The LiveKit process imports FRIDAY source too; API restart alone
-            # does not load changed voice tools into the running worker.
-            if echo "$CHANGED_AGENTS" | grep -qw "FRIDAY" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-              if [ "$(systemctl show FRIDAY-Voice.service --property=LoadState --value)" = loaded ]; then
-                sudo systemctl restart FRIDAY-Voice.service
-                sudo systemctl is-active --quiet FRIDAY-Voice.service
+            # ── TASK-STR-044 daily fill-ledger reconciliation timer ─────────
+            # The reconciliation job is a read-only daily report (ledger vs
+            # venue); its systemd timer ships with the code and is installed
+            # + enabled here so the schedule lands with the merge. Install
+            # only: never restarts the daemon, never touches trading state.
+            # The unit dir is overridable (STR044_SYSTEMD_DIR) so the block
+            # is executable under test with fake sudo/systemctl — see
+            # tests/test_fleet_cd_str044_timer_install.py.
+            # BEGIN STR-044 TIMER INSTALL (TASK-STR-044)
+            if echo "$CHANGED_AGENTS" | grep -qw "Stratex" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              STR044_UNIT_DIR="${STR044_SYSTEMD_DIR:-/etc/systemd/system}"
+              if [ -f Stratex/deployment/friday-stratex-reconciliation.service ] && [ -f Stratex/deployment/friday-stratex-reconciliation.timer ]; then
+                echo "=== Installing Stratex daily reconciliation timer (TASK-STR-044) ==="
+                sudo cp Stratex/deployment/friday-stratex-reconciliation.service Stratex/deployment/friday-stratex-reconciliation.timer "$STR044_UNIT_DIR/"
+                sudo systemctl daemon-reload
+                sudo systemctl enable --now friday-stratex-reconciliation.timer
+                systemctl list-timers --all friday-stratex-reconciliation.timer || true
               fi
             fi
+            # END STR-044 TIMER INSTALL (TASK-STR-044)
 
-            if echo "$CHANGED_AGENTS" | grep -qw "Stratex" || echo "$CHANGED_AGENTS" | grep -Eqw "mesh|deploy|scripts" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-              if [ "$(systemctl show Stratex-Daemon.service --property=LoadState --value)" = loaded ]; then
-                echo "=== Restarting Stratex-Daemon.service ==="
-                sudo systemctl restart Stratex-Daemon.service
+            # ── TASK-REL-158 bridge/gateway watchdog timer ───────────────────
+            # The watchdog probes the public gateway + bridge endpoints every
+            # 60 s and alerts on sustained failure (alert-only, no service
+            # control; WATCH328 ruling). Its units ship in deploy/ and are
+            # installed + enabled here so the schedule lands with the merge —
+            # no hand-run systemctl enable. Server 1 only: the watchdog must
+            # survive a Server 2 (bridge host) outage, which is the failure
+            # class it exists to detect. The unit dir is overridable
+            # (REL158_SYSTEMD_DIR) so the block is executable under test with
+            # fake sudo/systemctl — see
+            # tests/test_fleet_cd_rel158_timer_install.py.
+            # BEGIN REL-158 TIMER INSTALL (TASK-REL-158)
+            if echo "$CHANGED_AGENTS" | grep -Eqw "deploy|scripts" || echo "$CHANGED_AGENTS" | grep -qxF ".github" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              REL158_UNIT_DIR="${REL158_SYSTEMD_DIR:-/etc/systemd/system}"
+              if [ -f deploy/bridge-gateway-watchdog.service ] && [ -f deploy/bridge-gateway-watchdog.timer ]; then
+                echo "=== Installing bridge/gateway watchdog timer (TASK-REL-158) ==="
+                sudo cp deploy/bridge-gateway-watchdog.service deploy/bridge-gateway-watchdog.timer "$REL158_UNIT_DIR/"
+                sudo systemctl daemon-reload
+                sudo systemctl enable --now bridge-gateway-watchdog.timer
+                systemctl list-timers --all bridge-gateway-watchdog.timer || true
               fi
             fi
-
-            # ── Voice worker (2026-11-13): the LiveKit worker is its own unit
-            # (FRIDAY-Voice.service) that the loop above never restarted, so
-            # worker code changes silently stayed unloaded. It also needs the
-            # livekit-plugins-groq package for the WORKING Groq speech path
-            # (the Gemini key on this host is dead — 400 API_KEY_INVALID —
-            # proven by the live-chain probe 2026-11-13: worker joined and
-            # published a track but produced ZERO audio frames). Install the
-            # plugin into whatever interpreter runs the unit, then restart it.
-            if echo "$CHANGED_AGENTS" | grep -qw "FRIDAY" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-              if [ "$(systemctl show FRIDAY-Voice.service --property=LoadState --value)" = loaded ]; then
-                echo "=== Voice worker: ensuring livekit-plugins-groq ==="
-                # ExecStart is systemd-JSON on systemd 249+ ("{ \"path\": ... }")
-                # and a plain command line on older systems — try the unit file
-                # first, then the JSON, then the plain value.
-                VOICE_PY=$(systemctl cat FRIDAY-Voice.service 2>/dev/null | grep -E '^ExecStart=' | head -1 | sed 's/^ExecStart=//' | awk '{print $1}' || true)
-                if [ -z "$VOICE_PY" ]; then
-                  VOICE_PY=$(systemctl show FRIDAY-Voice.service -p ExecStart --value 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("path",""))' 2>/dev/null || true)
-                fi
-                if [ -z "$VOICE_PY" ]; then
-                  VOICE_PY=$(systemctl show FRIDAY-Voice.service -p ExecStart --value 2>/dev/null | awk '{print $1}' || true)
-                fi
-                if [ -n "$VOICE_PY" ] && [ "${VOICE_PY:0:1}" != "{" ]; then
-                  "$VOICE_PY" -m pip install -q livekit-plugins-groq 2>/dev/null \
-                    || "$VOICE_PY" -m pip install -q --user livekit-plugins-groq 2>/dev/null \
-                    || sudo "$VOICE_PY" -m pip install -q livekit-plugins-groq 2>/dev/null \
-                    || echo "::warning::could not install livekit-plugins-groq into $VOICE_PY — worker will report 'no-provider' honestly"
-                  echo "=== groq plugin check ==="
-                  "$VOICE_PY" -c 'from livekit.plugins import groq; print("livekit-plugins-groq import OK")' 2>&1 || echo "::warning::groq plugin still not importable"
-                else
-                  echo "::warning::FRIDAY-Voice ExecStart not parseable — skipping plugin install"
-                fi
-                echo "=== Restarting FRIDAY-Voice.service ==="
-                sudo systemctl restart FRIDAY-Voice.service
-                sleep 5
-                sudo systemctl is-active FRIDAY-Voice.service || echo "::error::FRIDAY-Voice is not running after restart"
-              fi
-            fi
+            # END REL-158 TIMER INSTALL (TASK-REL-158)
 
             # ── TASK-OBS-001 post-deploy health gate ─────────────────────────────
             # A unit under Restart=always can sit in a crash loop and still read
@@ -166,9 +282,22 @@ jobs:
               case "$AGENT" in
                 FRIDAY) PORT=10000; PROBES=36;;   # FRIDAY boots the full FastAPI graph on 2 cores — measured slower than the old 60s window
                 Inference) PORT=8001;; Memora) PORT=8002;;
-                Stratex) PORT=8003;; Futuris) PORT=8004;; IntelX) PORT=8005;; Forge) PORT=8006;;
+                Stratex) PORT=8003;; Forge) PORT=8006;; Sentinel) PORT=8008;;
               esac
               [ -n "$PORT" ] || continue
+              # BEGIN MASKED/ABSENT UNIT SKIP (TASK-OBS-006) — the restart
+              # loop above only restarts units whose LoadState is loaded,
+              # but this gate probed every port unconditionally, so a unit
+              # that is deliberately masked (or not installed) on this
+              # server failed the deploy although nothing was ever expected
+              # to answer (Server 2's VyralX, masked since it moved to AWS
+              # U2, is the proven case). Mirror the restart loop's check:
+              # skip the probe for masked / not-found units, and log it.
+              if [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = "masked" ] || [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = "not-found" ]; then
+                echo "    $AGENT: skipped — ${AGENT}.service is masked or not-found on this server; not probed"
+                continue
+              fi
+              # END MASKED/ABSENT UNIT SKIP (TASK-OBS-006)
               OK=""
               for i in $(seq 1 $PROBES); do
                 if curl -sf -m 5 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then OK=yes; break; fi
@@ -186,16 +315,73 @@ jobs:
                 FAILED_HEALTH="$FAILED_HEALTH $AGENT"
               fi
             done
+            # ── TASK-OBS-005 second-chance sweep ─────────────────────────────
+            # PR #868's deploy (2026-11-17) landed in full yet the job
+            # concluded FAILURE: the simultaneous restart of every unit on
+            # the 956MB host left FRIDAY/Stratex/Futuris still starting
+            # when their first-pass probe windows expired. Before failing
+            # the job, give the failed agents ONE bounded second pass
+            # after a settle delay. A genuinely dead agent fails both
+            # sweeps and still fails the job — this only widens the
+            # window for slow starters under a full-fleet restart.
+            if [ -n "$FAILED_HEALTH" ]; then
+              echo "=== Health gate: second-chance sweep after 60s settle (TASK-OBS-005) ==="
+              sleep 60
+              STILL_FAILED=""
+              for AGENT in $FAILED_HEALTH; do
+                PORT=""
+                case "$AGENT" in
+                  FRIDAY) PORT=10000;; Inference) PORT=8001;; Memora) PORT=8002;;
+                  Stratex) PORT=8003;; Forge) PORT=8006;; Sentinel) PORT=8008;;
+                esac
+                [ -n "$PORT" ] || continue
+                OK=""
+                for i in $(seq 1 12); do
+                  if curl -sf -m 5 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then OK=yes; break; fi
+                  sleep 5
+                done
+                if [ "$OK" = "yes" ]; then
+                  echo "    $AGENT: healthy on second pass"
+                else
+                  echo "    ::error::$AGENT still UNHEALTHY on second pass"
+                  STILL_FAILED="$STILL_FAILED $AGENT"
+                fi
+              done
+              FAILED_HEALTH="$STILL_FAILED"
+            fi
             if [ -n "$FAILED_HEALTH" ]; then
               echo "::error::Deploy completed but health gate failed for:$FAILED_HEALTH — run scripts/rollback_deploy.sh <last-good-sha> or the 'Fleet Rollback' workflow"
               exit 1
             fi
             echo "=== Health gate passed on Server 1 ==="
 
+            # ── TASK-MEM-009 post-deploy memory-path smoke ──────────────────
+            # /health does not exercise the memory_records ORM: on 2026-11-17
+            # a merged-but-unapplied migration left every Memora memory path
+            # broken for ~1.5h while the health gate above stayed green. When
+            # this run restarted Memora, prove the real path — a capture ->
+            # search round-trip as an authenticated identity, with the probe
+            # record cleaned up — before calling the deploy good. The probe
+            # checks response bodies, not just HTTP status: a schema-behind
+            # Memora answers capture with HTTP 200 and stored:false.
+            if echo " $RESTARTED_AGENTS " | grep -qw "Memora"; then
+              echo "=== Memora memory-path smoke probe ==="
+              MEMORA_PY=$(systemctl cat Memora.service 2>/dev/null | grep -E '^ExecStart=' | head -1 | sed 's/^ExecStart=//' | awk '{print $1}' || true)
+              if [ -z "$MEMORA_PY" ] || [ "${MEMORA_PY:0:1}" = "{" ] || [ ! -x "$MEMORA_PY" ]; then
+                MEMORA_PY="/opt/friday_universe/venv312/bin/python"
+              fi
+              if "$MEMORA_PY" Memora/scripts/smoke_memory_path.py; then
+                echo "    Memora: memory-path smoke PASSED"
+              else
+                echo "::error::Memora memory-path smoke FAILED after deploy — the memory path is broken even though /health passed; run scripts/rollback_deploy.sh <last-good-sha> or the 'Fleet Rollback' workflow"
+                exit 1
+              fi
+            fi
+
   deploy-server2:
     name: Deploy Specialist Fleet (Server 2)
     needs: detect-changes
-    if: ${{ needs.detect-changes.outputs.server2 == 'true' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ (needs.detect-changes.outputs.server2 == 'true' || github.event_name == 'workflow_dispatch') && inputs.dry_run != true }}
     runs-on: ubuntu-latest
     steps:
       - name: Update Changed Agents on Server 2
@@ -211,11 +397,62 @@ jobs:
             set -euo pipefail
             DEPLOY_REV="${{ github.sha }}"
             [[ "$DEPLOY_REV" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid deployment revision"; exit 1; }
-            OLD_REV=$(git rev-parse HEAD)
-            if ! git diff --quiet || ! git diff --cached --quiet; then
-              echo "Tracked collaborator changes present; refusing deployment without modifying them."
+            # BEGIN MAIN-BRANCH GUARD (TASK-OBS-005) — Fleet CD fast-forwards
+            # into the CURRENT checkout and never switches branches, so a
+            # checkout parked on a non-main branch can pass every other check
+            # (its HEAD can be an ancestor of the deploy revision) while the
+            # ff advances the WRONG branch and main stays stranded (defect
+            # D9, three recurrences 2026-11-16/17). Assert main BEFORE the
+            # fast-forward and fail loudly, naming the branch. This block is
+            # identical in all three deploy jobs and is executed by
+            # tests/test_fleet_cd_branch_guard.py — keep them in sync.
+            DEPLOY_BRANCH="$(git branch --show-current)"
+            if [ "$DEPLOY_BRANCH" != "main" ]; then
+              echo "::error::TASK-OBS-005 branch guard: /opt/friday_universe is checked out on branch '${DEPLOY_BRANCH:-<detached HEAD>}' instead of 'main' — refusing to fast-forward. Return the checkout to the main branch and re-run this deploy."
               exit 1
             fi
+            echo "Branch guard (TASK-OBS-005): checkout is on 'main'; proceeding."
+            # END MAIN-BRANCH GUARD (TASK-OBS-005)
+            # BEGIN STALE-LOCK RECOVERY (TASK-REL-118) — executed by
+            # tests/test_fleet_cd_rel118_stale_lock.py; keep the markers.
+            # Runs 45969056089 (2026-11-27 14:22 IST) and 46006566115 (18:52 IST)
+            # both failed the ff-only merge on Server 1 with
+            # "Unable to create '/opt/friday_universe/.git/index.lock': File exists"
+            # — a lock left by a crashed/interrupted git process, stranding the
+            # checkout at bf3c76c9 across both attempts 4.5h apart. Remove the
+            # lock ONLY when no git process is working in this checkout
+            # (cwd-scoped pgrep); a live git process means a real concurrent
+            # operation — refuse loudly and re-run the deploy. Never remove
+            # the lock blindly: deleting a live process's lock corrupts the
+            # index it is writing.
+            if [ -e .git/index.lock ]; then
+              if ! command -v pgrep >/dev/null 2>&1; then
+                echo "::error::TASK-REL-118 stale-lock recovery refused: .git/index.lock exists but pgrep is not available, so a live git process cannot be ruled out. Remove the lock manually on the server and re-run this deploy."
+                exit 1
+              fi
+              LIVE_GIT_PID=""
+              for GIT_PID in $(pgrep -x git 2>/dev/null || true); do
+                if [ "$(readlink "/proc/$GIT_PID/cwd" 2>/dev/null)" = "$PWD" ]; then
+                  LIVE_GIT_PID="$GIT_PID"
+                  break
+                fi
+              done
+              if [ -n "$LIVE_GIT_PID" ]; then
+                echo "::error::TASK-REL-118 stale-lock recovery refused: .git/index.lock exists and git process $LIVE_GIT_PID is running in this checkout — a concurrent git operation is in progress. Re-run this deploy."
+                exit 1
+              fi
+              echo "Stale .git/index.lock found with no git process running in this checkout — removing it (left by a crashed/interrupted git process) and proceeding."
+              rm -f .git/index.lock
+            fi
+            # END STALE-LOCK RECOVERY (TASK-REL-118)
+            # BEGIN DIRTY-TREE GUARD (TASK-REL-102) — executed by
+            # tests/test_fleet_cd_rel102_checkout_guards.py; keep the markers.
+            OLD_REV=$(git rev-parse HEAD)
+            if ! git diff --quiet || ! git diff --cached --quiet; then
+              echo "::error::Tracked collaborator changes present; refusing deployment without modifying them."
+              exit 1
+            fi
+            # END DIRTY-TREE GUARD (TASK-REL-102)
             git fetch --no-tags origin "$DEPLOY_REV"
             git cat-file -e "$DEPLOY_REV^{commit}"
             if ! git merge-base --is-ancestor "$OLD_REV" "$DEPLOY_REV"; then
@@ -231,10 +468,83 @@ jobs:
             CHANGED_AGENTS=$(git diff --name-only $OLD_REV HEAD 2>/dev/null | awk -F/ '{print $1}' | sort -u)
             echo "Changed folders detected: $CHANGED_AGENTS"
             
-            SERVER2_AGENTS=("VyralX" "Sentinel" "Cortex")
+            SERVER2_AGENTS=("VyralX" "Cortex" "IntelX" "Futuris")
+            # ── TASK-REL-098 failed-deploy recovery guard ──────────────────
+            # A failed S1 deploy on 2026-11-24 left Memora stopped: under
+            # `set -e` a failing `systemctl restart` (or any later step)
+            # aborts the script before the health gate runs, and nothing
+            # ever starts the agent again. If this run fails AFTER it
+            # attempted a restart, make ONE bounded recovery attempt per
+            # attempted agent found inactive (reset-failed + start), then
+            # exit with the ORIGINAL failure code — recovery never masks
+            # the failure. Only agents this run attempted to restart are
+            # touched, so moved/sleeping agents (FRIDAY, Inference,
+            # Stratex on Server 1; VyralX on Server 2) are never revived
+            # by this guard. Executed by
+            # tests/test_fleet_cd_rel098_recovery_guard.py — keep the markers.
+            # BEGIN REL-098 RECOVERY GUARD (TASK-REL-098)
+            RESTART_ATTEMPTED=""
+            rel098_recover() {
+              local rc=$?
+              [ "$rc" -eq 0 ] && return 0
+              [ -n "${RESTART_ATTEMPTED:-}" ] || return 0
+              echo "=== TASK-REL-098 recovery: deploy failed (rc=$rc); starting any attempted agent found stopped ==="
+              for AGENT in $RESTART_ATTEMPTED; do
+                if [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = loaded ] && ! systemctl is-active --quiet "${AGENT}.service"; then
+                  echo "    $AGENT: stopped after failed deploy — attempting start"
+                  sudo systemctl reset-failed "${AGENT}.service" || true
+                  sudo systemctl start "${AGENT}.service" || echo "    ::warning::$AGENT recovery start failed — manual recovery required (systemctl start ${AGENT}.service)"
+                fi
+              done
+            }
+            trap rel098_recover EXIT
+            # END REL-098 RECOVERY GUARD (TASK-REL-098)
+            # BEGIN PRE-DEPLOY HEALTH BASELINE (TASK-OBS-019)
+            # The post-deploy health gate below fails the job on any agent whose
+            # /health stays non-2xx. Futuris :8004 / IntelX :8005 were already
+            # 503 BEFORE the deploy (pre-existing, not deploy-caused), so the gate
+            # failed Fleet CD run 45122467146 on a healthy deploy. Measure the
+            # baseline BEFORE any restart: an agent already unhealthy pre-deploy
+            # is warn-not-fail post-deploy; only a healthy->unhealthy regression
+            # fails the job. No hard-coded degraded list: the degraded set is
+            # measured fresh on every run, so the gate fails again the moment a
+            # fixed agent regresses. Executed by
+            # tests/test_fleet_cd_s2_health_gate.py — keep the markers.
+            echo "=== Pre-deploy health baseline (TASK-OBS-019) ==="
+            HEALTHY_BEFORE=""
+            BASELINE_TAKEN=""
+            for AGENT in "${SERVER2_AGENTS[@]}"; do
+              PORT=""
+              case "$AGENT" in
+                Futuris) PORT=8004;; IntelX) PORT=8005;; Cortex) PORT=8009;; VyralX) PORT=8010;;
+              esac
+              [ -n "$PORT" ] || continue
+              if [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = "masked" ] || [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = "not-found" ]; then
+                echo "    $AGENT: skipped — ${AGENT}.service is masked or not-found on this server; no baseline"
+                continue
+              fi
+              # A single probe of a steady-state agent is nearly always right, but a
+              # transient blip must not misclassify a healthy agent as degraded
+              # (that would silently downgrade a real post-deploy regression to a
+              # warning). 3 x 5s bounds the cost at ~20s per agent.
+              OK_BEFORE=""
+              for i in $(seq 1 3); do
+                if curl -sf -m 5 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then OK_BEFORE=yes; break; fi
+                [ "$i" -lt 3 ] && sleep 5
+              done
+              if [ "$OK_BEFORE" = "yes" ]; then
+                HEALTHY_BEFORE="$HEALTHY_BEFORE $AGENT"
+                echo "    $AGENT: healthy before deploy"
+              else
+                echo "    $AGENT: NOT healthy before deploy (pre-existing degraded — warn-not-fail after deploy)"
+              fi
+            done
+            BASELINE_TAKEN=yes
+            # END PRE-DEPLOY HEALTH BASELINE (TASK-OBS-019)
             for AGENT in "${SERVER2_AGENTS[@]}"; do
               if echo "$CHANGED_AGENTS" | grep -qw "$AGENT" || echo "$CHANGED_AGENTS" | grep -Eqw "mesh|deploy|scripts" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
                 if [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = loaded ]; then
+                  RESTART_ATTEMPTED="$RESTART_ATTEMPTED $AGENT"
                   echo "=== Restarting ${AGENT}.service ==="
                   sudo systemctl restart "${AGENT}.service"
                   sudo systemctl is-active "${AGENT}.service" || echo "${AGENT} is not running"
@@ -246,6 +556,7 @@ jobs:
             
             if echo "$CHANGED_AGENTS" | grep -qw "VyralX" || echo "$CHANGED_AGENTS" | grep -Eqw "mesh|deploy|scripts" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
               if [ "$(systemctl show VyralX-Daemon.service --property=LoadState --value)" = loaded ]; then
+                RESTART_ATTEMPTED="$RESTART_ATTEMPTED VyralX-Daemon"
                 echo "=== Restarting VyralX-Daemon.service ==="
                 sudo systemctl restart VyralX-Daemon.service
               fi
@@ -257,9 +568,22 @@ jobs:
             for AGENT in "${SERVER2_AGENTS[@]}"; do
               PORT=""
               case "$AGENT" in
-                Sentinel) PORT=8008;; Cortex) PORT=8009;; VyralX) PORT=8010;;
+                Futuris) PORT=8004;; IntelX) PORT=8005;; Cortex) PORT=8009;; VyralX) PORT=8010;;
               esac
               [ -n "$PORT" ] || continue
+              # BEGIN MASKED/ABSENT UNIT SKIP (TASK-OBS-006) — the restart
+              # loop above only restarts units whose LoadState is loaded,
+              # but this gate probed every port unconditionally, so a unit
+              # that is deliberately masked (or not installed) on this
+              # server failed the deploy although nothing was ever expected
+              # to answer (Server 2's VyralX, masked since it moved to AWS
+              # U2, is the proven case). Mirror the restart loop's check:
+              # skip the probe for masked / not-found units, and log it.
+              if [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = "masked" ] || [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = "not-found" ]; then
+                echo "    $AGENT: skipped — ${AGENT}.service is masked or not-found on this server; not probed"
+                continue
+              fi
+              # END MASKED/ABSENT UNIT SKIP (TASK-OBS-006)
               OK=""
               for i in $(seq 1 12); do
                 if curl -sf -m 5 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then OK=yes; break; fi
@@ -277,8 +601,334 @@ jobs:
                 FAILED_HEALTH="$FAILED_HEALTH $AGENT"
               fi
             done
+            # ── TASK-OBS-005 second-chance sweep (see Server 1 gate) ─────────
+            if [ -n "$FAILED_HEALTH" ]; then
+              echo "=== Health gate: second-chance sweep after 60s settle (TASK-OBS-005) ==="
+              sleep 60
+              STILL_FAILED=""
+              for AGENT in $FAILED_HEALTH; do
+                PORT=""
+                case "$AGENT" in
+                  Futuris) PORT=8004;; IntelX) PORT=8005;; Cortex) PORT=8009;; VyralX) PORT=8010;;
+                esac
+                [ -n "$PORT" ] || continue
+                OK=""
+                for i in $(seq 1 12); do
+                  if curl -sf -m 5 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then OK=yes; break; fi
+                  sleep 5
+                done
+                if [ "$OK" = "yes" ]; then
+                  echo "    $AGENT: healthy on second pass"
+                else
+                  echo "    ::error::$AGENT still UNHEALTHY on second pass"
+                  STILL_FAILED="$STILL_FAILED $AGENT"
+                fi
+              done
+              FAILED_HEALTH="$STILL_FAILED"
+            fi
+            # BEGIN PRE-EXISTING DEGRADATION FILTER (TASK-OBS-019)
+            # FAILED_HEALTH agents that were ALREADY unhealthy before this deploy
+            # did not regress — the deploy did not break them, so failing the job
+            # on them fails Fleet CD on a healthy deploy (run 45122467146:
+            # pre-existing Futuris :8004 / IntelX :8005 /health 503s). Warn loudly
+            # so the degradation stays visible, but only a healthy->unhealthy
+            # REGRESSION fails the job. Fail-closed: if the baseline never ran
+            # (BASELINE_TAKEN empty), nothing is downgraded. Executed by
+            # tests/test_fleet_cd_s2_health_gate.py — keep the markers.
+            if [ -n "$FAILED_HEALTH" ]; then
+              STILL_FAILED=""
+              for AGENT in $FAILED_HEALTH; do
+                if [ -n "${BASELINE_TAKEN:-}" ] && ! echo " ${HEALTHY_BEFORE:-} " | grep -qw "$AGENT"; then
+                  echo "    ::warning::$AGENT UNHEALTHY after deploy but was already unhealthy BEFORE this deploy (pre-existing degradation, TASK-OBS-019) — not failing the job; fixing the 503 itself is out of scope for this deploy"
+                else
+                  echo "    $AGENT: REGRESSION — healthy before deploy, unhealthy after; failing the job"
+                  STILL_FAILED="$STILL_FAILED $AGENT"
+                fi
+              done
+              FAILED_HEALTH="$STILL_FAILED"
+            fi
+            # END PRE-EXISTING DEGRADATION FILTER (TASK-OBS-019)
             if [ -n "$FAILED_HEALTH" ]; then
               echo "::error::Deploy completed but health gate failed for:$FAILED_HEALTH — run scripts/rollback_deploy.sh <last-good-sha> or the 'Fleet Rollback' workflow"
               exit 1
             fi
             echo "=== Health gate passed on Server 2 ==="
+
+  deploy-stratex:
+    name: Deploy Stratex (Stratex-Server)
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.stratex == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    # Secret presence as plain booleans: the `secrets` context is NOT
+    # available in an `if:` conditional (a dispatch with secrets in a
+    # step `if:` fails workflow parsing with 422), so the step gates
+    # below read these env flags instead. Only presence is published
+    # (true/false); no secret value ever reaches a log or a condition.
+    env:
+      STRATEX_HOST_SET: ${{ secrets.STRATEX_HOST != '' }}
+      STRATEX_SSH_KEY_SET: ${{ secrets.STRATEX_SSH_KEY != '' }}
+    steps:
+      - name: Resolve Stratex-Server target (dry-run)
+        if: ${{ inputs.dry_run == true }}
+        run: |
+          echo "Target: Stratex-Server (AWS Sydney)"
+          echo "detect-changes stratex output: ${{ needs.detect-changes.outputs.stratex }}"
+          if [ "${{ secrets.STRATEX_HOST != '' }}" = "true" ]; then echo "STRATEX_HOST: SET"; else echo "STRATEX_HOST: MISSING — owner step: populate from Server 2 /opt/friday_universe/CREDENTIALS.md (values never in the repo)"; fi
+          if [ "${{ secrets.STRATEX_SSH_KEY != '' }}" = "true" ]; then echo "STRATEX_SSH_KEY: SET"; else echo "STRATEX_SSH_KEY: MISSING — owner step: populate from Server 2 /opt/friday_universe/CREDENTIALS.md (values never in the repo)"; fi
+          echo "No-op plan: read-only probe only — branch guard, rev reachability, change set, service states, /health. No checkout change, no restart."
+      - name: Update Changed Agents on Stratex-Server
+        if: ${{ env.STRATEX_HOST_SET == 'true' && env.STRATEX_SSH_KEY_SET == 'true' }}
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        with:
+          host: ${{ secrets.STRATEX_HOST }}
+          username: ubuntu
+          key: ${{ secrets.STRATEX_SSH_KEY }}
+          script: |
+            echo "=== Syncing Stratex on Stratex-Server (AWS Sydney) ==="
+            cd /opt/friday_universe
+            DRY_RUN="${{ inputs.dry_run }}"
+            # BEGIN DRY-RUN NO-OP (TASK-P11-04) — read-only proof of the
+            # Stratex-Server target. Runs when the workflow is dispatched with
+            # dry_run=true. Proves SSH reachability, the main-branch guard, the
+            # deploy revision's availability, the change set, the service states
+            # and the live /health endpoint — and changes NOTHING: no
+            # fast-forward, no restart. The only server-side effect is a git
+            # fetch of the deploy revision's objects (same as the real path's
+            # fetch; the working tree and the services are untouched). A failing
+            # /health is reported as a warning, not a failure: the probe reports
+            # target health; the real deploy's health gate is what fails a deploy.
+            # Executed by tests/test_fleet_cd_p11_04_stratex_target.py — keep the markers.
+            if [ "${DRY_RUN:-}" = "true" ]; then
+              echo "=== DRY RUN (TASK-P11-04): no-op proof for Stratex-Server ==="
+              DEPLOY_REV="${{ github.sha }}"
+              [[ "$DEPLOY_REV" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid deployment revision"; exit 1; }
+              DEPLOY_BRANCH="$(git branch --show-current)"
+              if [ "$DEPLOY_BRANCH" != "main" ]; then
+                echo "::error::TASK-OBS-005 branch guard (dry run): checkout is on branch '${DEPLOY_BRANCH:-<detached HEAD>}' instead of 'main' — refusing."
+                exit 1
+              fi
+              echo "Branch guard (TASK-OBS-005): checkout is on 'main'; proceeding."
+              OLD_REV=$(git rev-parse HEAD)
+              echo "Checkout HEAD (deployed): $OLD_REV"
+              echo "Deploy revision: $DEPLOY_REV"
+              git fetch --no-tags origin "$DEPLOY_REV"
+              git cat-file -e "$DEPLOY_REV^{commit}"
+              if ! git merge-base --is-ancestor "$OLD_REV" "$DEPLOY_REV"; then
+                echo "::error::Checkout diverges from deployment revision; manual reconciliation required."
+                exit 1
+              fi
+              CHANGED_AGENTS=$(git diff --name-only "$OLD_REV" "$DEPLOY_REV" 2>/dev/null | awk -F/ '{print $1}' | sort -u)
+              echo "Changed folders detected: $CHANGED_AGENTS"
+              if [ "$(systemctl show Stratex.service --property=LoadState --value)" = "masked" ] || [ "$(systemctl show Stratex.service --property=LoadState --value)" = "not-found" ]; then
+                echo "    Stratex: skipped — Stratex.service is masked or not-found on this server; not probed"
+              else
+                echo "    Stratex.service: $(systemctl show Stratex.service --property=ActiveState --value)"
+                echo "    Stratex-Daemon.service: $(systemctl show Stratex-Daemon.service --property=ActiveState --value)"
+                OK=""
+                for i in $(seq 1 3); do
+                  if curl -sf -m 5 "http://127.0.0.1:8003/health" >/dev/null 2>&1; then OK=yes; break; fi
+                  sleep 5
+                done
+                if [ "$OK" = "yes" ]; then
+                  echo "    Stratex: healthy"
+                else
+                  echo "    ::warning::Stratex UNHEALTHY on read-only probe (pre-existing state — reported, not failing the dry run)"
+                fi
+              fi
+              echo "DRY RUN: would restart Stratex.service (fast-forward to $DEPLOY_REV)"
+              echo "DRY RUN: would restart Stratex-Daemon.service"
+              echo "DRY RUN: no checkout change, no restart — proof complete."
+              exit 0
+            fi
+            # END DRY-RUN NO-OP (TASK-P11-04)
+            # BEGIN SAFE CHECKOUT — preserve collaborator work, pin this run.
+            set -euo pipefail
+            DEPLOY_REV="${{ github.sha }}"
+            [[ "$DEPLOY_REV" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid deployment revision"; exit 1; }
+            # BEGIN MAIN-BRANCH GUARD (TASK-OBS-005) — Fleet CD fast-forwards
+            # into the CURRENT checkout and never switches branches, so a
+            # checkout parked on a non-main branch can pass every other check
+            # (its HEAD can be an ancestor of the deploy revision) while the
+            # ff advances the WRONG branch and main stays stranded (defect
+            # D9, three recurrences 2026-11-16/17). Assert main BEFORE the
+            # fast-forward and fail loudly, naming the branch. This block is
+            # identical in all three deploy jobs and is executed by
+            # tests/test_fleet_cd_branch_guard.py — keep them in sync.
+            DEPLOY_BRANCH="$(git branch --show-current)"
+            if [ "$DEPLOY_BRANCH" != "main" ]; then
+              echo "::error::TASK-OBS-005 branch guard: /opt/friday_universe is checked out on branch '${DEPLOY_BRANCH:-<detached HEAD>}' instead of 'main' — refusing to fast-forward. Return the checkout to the main branch and re-run this deploy."
+              exit 1
+            fi
+            echo "Branch guard (TASK-OBS-005): checkout is on 'main'; proceeding."
+            # END MAIN-BRANCH GUARD (TASK-OBS-005)
+            # BEGIN STALE-LOCK RECOVERY (TASK-REL-118) — executed by
+            # tests/test_fleet_cd_rel118_stale_lock.py; keep the markers.
+            # Runs 45969056089 (2026-11-27 14:22 IST) and 46006566115 (18:52 IST)
+            # both failed the ff-only merge on Server 1 with
+            # "Unable to create '/opt/friday_universe/.git/index.lock': File exists"
+            # — a lock left by a crashed/interrupted git process, stranding the
+            # checkout at bf3c76c9 across both attempts 4.5h apart. Remove the
+            # lock ONLY when no git process is working in this checkout
+            # (cwd-scoped pgrep); a live git process means a real concurrent
+            # operation — refuse loudly and re-run the deploy. Never remove
+            # the lock blindly: deleting a live process's lock corrupts the
+            # index it is writing.
+            if [ -e .git/index.lock ]; then
+              if ! command -v pgrep >/dev/null 2>&1; then
+                echo "::error::TASK-REL-118 stale-lock recovery refused: .git/index.lock exists but pgrep is not available, so a live git process cannot be ruled out. Remove the lock manually on the server and re-run this deploy."
+                exit 1
+              fi
+              LIVE_GIT_PID=""
+              for GIT_PID in $(pgrep -x git 2>/dev/null || true); do
+                if [ "$(readlink "/proc/$GIT_PID/cwd" 2>/dev/null)" = "$PWD" ]; then
+                  LIVE_GIT_PID="$GIT_PID"
+                  break
+                fi
+              done
+              if [ -n "$LIVE_GIT_PID" ]; then
+                echo "::error::TASK-REL-118 stale-lock recovery refused: .git/index.lock exists and git process $LIVE_GIT_PID is running in this checkout — a concurrent git operation is in progress. Re-run this deploy."
+                exit 1
+              fi
+              echo "Stale .git/index.lock found with no git process running in this checkout — removing it (left by a crashed/interrupted git process) and proceeding."
+              rm -f .git/index.lock
+            fi
+            # END STALE-LOCK RECOVERY (TASK-REL-118)
+            # BEGIN DIRTY-TREE GUARD (TASK-REL-102) — executed by
+            # tests/test_fleet_cd_rel102_checkout_guards.py; keep the markers.
+            OLD_REV=$(git rev-parse HEAD)
+            if ! git diff --quiet || ! git diff --cached --quiet; then
+              echo "::error::Tracked collaborator changes present; refusing deployment without modifying them."
+              exit 1
+            fi
+            # END DIRTY-TREE GUARD (TASK-REL-102)
+            git fetch --no-tags origin "$DEPLOY_REV"
+            git cat-file -e "$DEPLOY_REV^{commit}"
+            if ! git merge-base --is-ancestor "$OLD_REV" "$DEPLOY_REV"; then
+              echo "Checkout diverges from deployment revision; manual reconciliation required."
+              exit 1
+            fi
+            # Git refuses untracked-path collisions. No clean/reset/stash, no
+            # force or branch switch; preserve all local work and ancestry.
+            git -c merge.autoStash=false merge --ff-only "$DEPLOY_REV"
+            [ "$(git rev-parse HEAD)" = "$DEPLOY_REV" ]
+            # END SAFE CHECKOUT
+
+            CHANGED_AGENTS=$(git diff --name-only $OLD_REV HEAD 2>/dev/null | awk -F/ '{print $1}' | sort -u)
+            echo "Changed folders detected: $CHANGED_AGENTS"
+
+            # Fleet layout since 2026-11-24: Stratex lives on Stratex-Server (AWS).
+            # The Server 1 Stratex units are stopped + disabled sleeping backups;
+            # this job never touches Server 1, so it can never revive them.
+            STRATEX_AGENTS=("Stratex")
+            # BEGIN REL-098 RECOVERY GUARD (TASK-REL-098)
+            RESTART_ATTEMPTED=""
+            rel098_recover() {
+              local rc=$?
+              [ "$rc" -eq 0 ] && return 0
+              [ -n "${RESTART_ATTEMPTED:-}" ] || return 0
+              echo "=== TASK-REL-098 recovery: deploy failed (rc=$rc); starting any attempted agent found stopped ==="
+              for AGENT in $RESTART_ATTEMPTED; do
+                if [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = loaded ] && ! systemctl is-active --quiet "${AGENT}.service"; then
+                  echo "    $AGENT: stopped after failed deploy — attempting start"
+                  sudo systemctl reset-failed "${AGENT}.service" || true
+                  sudo systemctl start "${AGENT}.service" || echo "    ::warning::$AGENT recovery start failed — manual recovery required (systemctl start ${AGENT}.service)"
+                fi
+              done
+            }
+            trap rel098_recover EXIT
+            # END REL-098 RECOVERY GUARD (TASK-REL-098)
+            for AGENT in "${STRATEX_AGENTS[@]}"; do
+              if echo "$CHANGED_AGENTS" | grep -qw "$AGENT" || echo "$CHANGED_AGENTS" | grep -Eqw "mesh|deploy|scripts" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+                if [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = loaded ]; then
+                  RESTART_ATTEMPTED="$RESTART_ATTEMPTED $AGENT"
+                  echo "=== Restarting ${AGENT}.service ==="
+                  sudo systemctl restart "${AGENT}.service"
+                  sudo systemctl is-active "${AGENT}.service" || echo "${AGENT} is not running"
+                else
+                  echo "=== ${AGENT}.service not registered yet. Code pulled cleanly. ==="
+                fi
+              fi
+            done
+
+            if echo "$CHANGED_AGENTS" | grep -qw "Stratex" || echo "$CHANGED_AGENTS" | grep -Eqw "mesh|deploy|scripts" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              if [ "$(systemctl show Stratex-Daemon.service --property=LoadState --value)" = loaded ]; then
+                RESTART_ATTEMPTED="$RESTART_ATTEMPTED Stratex-Daemon"
+                echo "=== Restarting Stratex-Daemon.service ==="
+                sudo systemctl restart Stratex-Daemon.service
+              fi
+            fi
+
+            # ── TASK-OBS-001 post-deploy health gate ─────────────────────────────
+            echo "=== Post-deploy health gate ==="
+            FAILED_HEALTH=""
+            for AGENT in "${STRATEX_AGENTS[@]}"; do
+              PORT=""
+              PROBES=12
+              case "$AGENT" in
+                Stratex) PORT=8003;;
+              esac
+              [ -n "$PORT" ] || continue
+              # BEGIN MASKED/ABSENT UNIT SKIP (TASK-OBS-006) — the restart
+              # loop above only restarts units whose LoadState is loaded,
+              # but this gate probed every port unconditionally, so a unit
+              # that is deliberately masked (or not installed) on this
+              # server failed the deploy although nothing was ever expected
+              # to answer (Server 2's VyralX, masked since it moved to AWS
+              # U2, is the proven case). Mirror the restart loop's check:
+              # skip the probe for masked / not-found units, and log it.
+              if [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = "masked" ] || [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = "not-found" ]; then
+                echo "    $AGENT: skipped — ${AGENT}.service is masked or not-found on this server; not probed"
+                continue
+              fi
+              # END MASKED/ABSENT UNIT SKIP (TASK-OBS-006)
+              OK=""
+              for i in $(seq 1 $PROBES); do
+                if curl -sf -m 5 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then OK=yes; break; fi
+                sleep 5
+              done
+              if [ "$OK" = "yes" ]; then
+                RESTARTS=$(systemctl show "$AGENT.service" --property=NRestarts --value)
+                echo "    $AGENT: healthy (NRestarts=$RESTARTS)"
+                if [ "${RESTARTS:-0}" -gt 3 ]; then
+                  echo "    ::warning::$AGENT restarted ${RESTARTS}x since boot — possible crash loop"
+                fi
+              else
+                STATUS=$(systemctl is-active "$AGENT.service" || true)
+                echo "    ::error::$AGENT UNHEALTHY after deploy (systemd: $STATUS)"
+                FAILED_HEALTH="$FAILED_HEALTH $AGENT"
+              fi
+            done
+            # ── TASK-OBS-005 second-chance sweep (see Server 1 gate) ─────────
+            if [ -n "$FAILED_HEALTH" ]; then
+              echo "=== Health gate: second-chance sweep after 60s settle (TASK-OBS-005) ==="
+              sleep 60
+              STILL_FAILED=""
+              for AGENT in $FAILED_HEALTH; do
+                PORT=""
+                case "$AGENT" in
+                  Stratex) PORT=8003;;
+                esac
+                [ -n "$PORT" ] || continue
+                OK=""
+                for i in $(seq 1 12); do
+                  if curl -sf -m 5 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then OK=yes; break; fi
+                  sleep 5
+                done
+                if [ "$OK" = "yes" ]; then
+                  echo "    $AGENT: healthy on second pass"
+                else
+                  echo "    ::error::$AGENT still UNHEALTHY on second pass"
+                  STILL_FAILED="$STILL_FAILED $AGENT"
+                fi
+              done
+              FAILED_HEALTH="$STILL_FAILED"
+            fi
+            if [ -n "$FAILED_HEALTH" ]; then
+              echo "::error::Deploy completed but health gate failed for:$FAILED_HEALTH — run scripts/rollback_deploy.sh <last-good-sha> or the 'Fleet Rollback' workflow"
+              exit 1
+            fi
+            echo "=== Health gate passed on Stratex-Server ==="
+      - name: Stratex-Server target not configured (owner step)
+        if: ${{ inputs.dry_run != true && (env.STRATEX_HOST_SET != 'true' || env.STRATEX_SSH_KEY_SET != 'true') }}
+        run: |
+          echo "::warning::Stratex-Server deploy skipped: STRATEX_HOST / STRATEX_SSH_KEY secrets are not populated. Owner step: add both from Server 2 /opt/friday_universe/CREDENTIALS.md (values never in the repo). The target is wired; deploys start flowing once the secrets exist."

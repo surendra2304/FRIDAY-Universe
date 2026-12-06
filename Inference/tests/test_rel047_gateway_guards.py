@@ -35,6 +35,7 @@ from app.providers.gateway import (
     groq_prompt_over_limit,
     nvidia_rung_enabled,
 )
+from app.providers.model_servability import model_servability_tracker
 
 
 class _Limiter:
@@ -99,7 +100,8 @@ def _request(content="hello", timeout=10.0):
 
 
 def _big_request():
-    # 30,000 chars // 4 = 7,500 estimated tokens > the 7,000 guard.
+    # 30,000 chars = 11,538 estimated tokens (calibrated, TASK-INF-021) >
+    # the 7,000 guard.
     return _request(content="x" * 30_000)
 
 
@@ -134,16 +136,76 @@ def test_estimate_prompt_tokens_counts_messages_and_system():
         system_instruction="b" * 400,
         model="m",
     )
-    assert estimate_prompt_tokens(req) == 200
+    # 800 chars at the calibrated 2.6 chars/token (800 * 5 // 13).
+    assert estimate_prompt_tokens(req) == 307
 
 
 def test_groq_guard_boundary():
-    # Exactly at the limit (28,000 chars -> 7,000 tokens) is allowed; one
-    # token over is not. The decided rule is prompts OVER 7,000 tokens.
+    # Exactly at the limit (18,200 chars -> 7,000 tokens at the calibrated
+    # 2.6 chars/token, TASK-INF-021) is allowed; one token over is not.
+    # The decided rule is prompts OVER 7,000 tokens.
     assert GROQ_PROMPT_TOKEN_LIMIT == 7000
-    assert not groq_prompt_over_limit(_request(content="x" * 28_000))
-    assert groq_prompt_over_limit(_request(content="x" * 28_004))
+    assert not groq_prompt_over_limit(_request(content="x" * 18_202))
+    assert groq_prompt_over_limit(_request(content="x" * 18_203))
     assert not groq_prompt_over_limit(_request(content="short prompt"))
+
+
+# ---------------------------------------------------------------------------
+# TASK-INF-021 calibration: the estimator tracks Gemini counted tokens
+# ---------------------------------------------------------------------------
+
+_INF019_SNIPPET = (
+    "# module utils.py - helper %d\n"
+    "def add(a, b):\n    \"\"\"Return a + b.\"\"\"\n    return a + b\n\n"
+)
+
+_INF019_HEADER = (
+    "Review the following Python module for bugs and style issues. "
+    "List each finding on its own line; if none, say NO FINDINGS.\n\n"
+)
+
+
+def _inf019_prompt() -> str:
+    # Byte-identical rebuild of the INF-019 probe A prompt (35,214 chars),
+    # the same construction TASK-INF-LLM-003 measured.
+    return _INF019_HEADER + "".join(_INF019_SNIPPET % i for i in range(400))
+
+
+def test_estimate_prompt_tokens_calibrated_to_gemini_inf019():
+    # Gemini counts 13,519 prompt tokens for the INF-019 prompt on every
+    # INF-LLM-003 trial (generate usageMetadata; countTokens agrees).
+    # The calibrated estimator must track that within 1% — the old
+    # chars // 4 gave 8,803, 35% low.
+    req = _request(content=_inf019_prompt())
+    assert estimate_prompt_tokens(req) == pytest.approx(13_519, rel=0.01)
+    assert groq_prompt_over_limit(req)
+
+
+_CODE_FN = (
+    "def process_record(record, seen):\n"
+    "    \"\"\"Validate one record and merge it into the running totals.\"\"\"\n"
+    "    if record.get(\"id\") in seen:\n"
+    "        return None\n"
+    "    seen.add(record[\"id\"])\n"
+    "    total = sum(item[\"value\"] for item in record[\"items\"])\n"
+    "    return {\"id\": record[\"id\"], \"total\": total, \"n\": len(record[\"items\"])}\n\n"
+)
+
+
+def test_groq_guard_blocks_dense_code_prompt_the_old_estimator_passed():
+    # A 27,900-char code prompt: the old chars // 4 estimator read 6,975
+    # tokens and let it through, while Gemini counts ~8,270 true tokens —
+    # over Groq's 8,000 TPM cap (the live gap). The calibrated estimator
+    # reads 10,730 and the guard blocks it.
+    code = "".join(
+        _CODE_FN.replace("process_record", "process_record_%d" % i)
+        for i in range(90)
+    )[:27_854]
+    prompt = "Review the following Python module for bugs.\n\n" + code
+    assert len(prompt) == 27_900
+    assert len(prompt) // 4 <= GROQ_PROMPT_TOKEN_LIMIT  # old estimator: passed
+    assert estimate_prompt_tokens(_request(content=prompt)) == 10_730
+    assert groq_prompt_over_limit(_request(content=prompt))
 
 
 # ---------------------------------------------------------------------------
@@ -160,7 +222,7 @@ def test_nvidia_rung_disabled_by_default_and_reversible(monkeypatch):
 
 def test_execute_never_attempts_nvidia_primary_while_disabled(monkeypatch):
     calls = []
-    _wire_providers(monkeypatch, calls, fail={"groq", "openrouter", "gemini"})
+    _wire_providers(monkeypatch, calls, fail={"groq", "openrouter", "gemini", "apinex"})
     gateway = _gateway({"openrouter": KeyPool("openrouter", ["k1"])})
 
     with pytest.raises(ProviderUnconfiguredError, match="disabled by configuration"):
@@ -194,7 +256,7 @@ def test_execute_nvidia_primary_reaches_credential_gate_when_reenabled(monkeypat
 
 def test_execute_routes_oversized_prompt_away_from_groq_primary(monkeypatch):
     calls = []
-    _wire_providers(monkeypatch, calls, fail={"groq", "openrouter", "gemini"})
+    _wire_providers(monkeypatch, calls, fail={"groq", "openrouter", "gemini", "apinex"})
     gateway = _gateway({"openrouter": KeyPool("openrouter", ["k1"])})
 
     with pytest.raises(TemporaryUnavailableError, match="Groq guard"):
@@ -219,22 +281,25 @@ def test_waterfall_skips_groq_rung_for_oversized_prompt(monkeypatch):
     _wire_providers(monkeypatch, calls, fail={"openrouter"})
     gateway = _gateway({"openrouter": KeyPool("openrouter", ["k1"])})
 
-    with pytest.raises(GatewayError, match="primary failed"):
-        asyncio.run(
-            gateway._execute_dynamic_fallback(
-                failed_provider="gemini",
-                request=_big_request(),
-                capability="general",
-                stage_name="test",
-                last_error=GatewayError("primary failed", provider="gemini"),
-                deadline=time.monotonic() + 10,
-            )
+    # TASK-INF-030: the waterfall's first rung for a gemini failure is Groq
+    # (skipped for size), then APInex — the last cloud rung — serves.
+    resp = asyncio.run(
+        gateway._execute_dynamic_fallback(
+            failed_provider="gemini",
+            request=_big_request(),
+            capability="general",
+            stage_name="test",
+            last_error=GatewayError("primary failed", provider="gemini"),
+            deadline=time.monotonic() + 10,
         )
+    )
 
+    assert resp.content == "answer from apinex"
+    assert resp.provider == "apinex"
     # The waterfall's first rung for a gemini failure is Groq — skipped for
-    # size. Only OpenRouter was attempted (dynamic rung + waterfall rung).
+    # size. Only OpenRouter (dynamic rung, failed) and APInex were attempted.
     assert "groq" not in calls
-    assert calls == ["openrouter", "openrouter"]
+    assert calls == ["openrouter", "apinex"]
 
 
 def test_speculative_race_drops_groq_for_oversized_prompt(monkeypatch):
@@ -268,3 +333,51 @@ def test_stream_refuses_guarded_providers(monkeypatch):
 
     with pytest.raises(ProviderUnconfiguredError, match="disabled by configuration"):
         asyncio.run(_first_chunk("nvidia", _request()))
+
+
+# ---------------------------------------------------------------------------
+# TASK-INF-026: ladder-rung outcomes feed the servability tracker
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture()
+def _clean_servability():
+    model_servability_tracker.reset()
+    yield
+    model_servability_tracker.reset()
+
+
+def test_ladder_openrouter_rung_serve_is_recorded(monkeypatch, _clean_servability):
+    """A model that serves as the OpenRouter dynamic rung is recorded as a
+    serve, while the requested model (which the route layer owns) is left
+    untouched — one execution is never counted twice."""
+    calls = []
+    _wire_providers(monkeypatch, calls, fail={"groq"})
+    gateway = _gateway({"groq": KeyPool("groq", ["k1"])})
+
+    resp = asyncio.run(gateway.execute("groq", _request()))
+    assert resp.content == "answer from openrouter"
+    assert calls == ["groq", "openrouter"]
+
+    view = model_servability_tracker.selection_view("test/free-model")
+    assert view["attempts"] == 1
+    assert view["serves"] == 1
+    assert model_servability_tracker.selection_view("some-model")["attempts"] == 0
+
+
+def test_ladder_rung_failures_are_recorded_per_model(monkeypatch, _clean_servability):
+    """When the OpenRouter rung and the waterfall's OpenRouter rung fail and
+    the Gemini waterfall rung serves, each rung model carries its own
+    outcome — the failure that used to be invisible to the tracker
+    (TASK-INF-026: the Gemini-rung 503s behind the 2026-11-23 synthesis
+    failures left no trace)."""
+    calls = []
+    _wire_providers(monkeypatch, calls, fail={"groq", "openrouter"})
+    gateway = _gateway({"groq": KeyPool("groq", ["k1"])})
+
+    resp = asyncio.run(gateway.execute("groq", _request()))
+    assert resp.content == "answer from gemini"
+
+    assert model_servability_tracker.selection_view("test/free-model")["misses"] == 1
+    assert model_servability_tracker.selection_view("gemini-flash-latest")["serves"] == 1
+    assert model_servability_tracker.selection_view("some-model")["attempts"] == 0

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts import register_vyralx_identity as bootstrap
+from Memora.scripts import register_vyralx_identity as bootstrap
 
 
 class _FakeSession:

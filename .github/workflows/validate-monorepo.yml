@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # TASK-REL-154 (WATCH325 §E option (a)): run on PRs only when a
+    # non-docs file changes; docs-only PRs skip this workflow.
+    # Pushes to main stay unfiltered as the safety net.
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!**.md'
   workflow_dispatch:
 
 permissions:
@@ -23,6 +30,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # TASK-REL-120: per-job duration reporting.
+      - name: Record job start time
+        run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
@@ -36,10 +47,49 @@ jobs:
       - name: Run regression tests
         env:
           DATABASE_URL: oracle+oracledb://mock:mock@localhost:1521/FREE
-        run: python -m pytest -q tests
+        # TASK-REL-081: the runner tees pytest output to a log and, on
+        # failure, writes a self-describing summary (run id, failing step,
+        # exit code, log tail; exit 134 gets the REL-070 signature check)
+        # to the step log and $GITHUB_STEP_SUMMARY. The exit code is
+        # preserved, so the gate still fails exactly as before.
+        run: python scripts/ci_gate_test_runner.py
+
+      - name: Run Sentinel SEN-022 /ready unit tests
+        # TASK-SEN-022: the /ready wiring test lives outside tests/, so
+        # it runs as its own invocation (the contracts guard only
+        # credits test files named in a PR-triggered workflow pytest
+        # invocation).
+        run: |
+          python -m pytest -q Sentinel/tests/unit/test_sen022_telegram_self_check.py
+
+      - name: Run REL-096 fleet-backup fleet-state unit tests
+        # TASK-REL-096: named invocation so the contracts guard credits
+        # the new test file (same pattern as the SEN-022 step above).
+        run: |
+          python -m pytest -q tests/test_rel096_backup_fleet_state.py tests/test_backup_fleet_databases.py tests/test_backup_sen009.py tests/test_backup_sen022.py
 
       - name: Compile shared coordinator and its integrated call sites
         run: python -m compileall -q mesh Forge/app/verification/engine.py Futuris/futuris/core/pipeline.py Sentinel/sentinel/core/orchestrator/executor.py
 
       - name: Validate all ten agent roots and workflow syntax
-        run: python scripts/validate_fleet.py
+        # TASK-REL-085: on failure the wrapper prints the failing check +
+        # offending lines into the check-run summary, so the precise
+        # failing step is recoverable without sign-in-gated logs.
+        # (The regression-test step above already has this contract via
+        # the REL-081 runner, scripts/ci_gate_test_runner.py.)
+        run: |
+          python scripts/ci_failure_summary.py \
+            --check "fleet-layout" \
+            --step "Validate all ten agent roots and workflow syntax" \
+            --workflow ".github/workflows/validate-monorepo.yml" \
+            --job "Validate fleet layout and mirror safety" \
+            -- python scripts/validate_fleet.py
+
+      - name: Report job duration
+        if: always()
+        run: |
+          end=$(date +%s)
+          start=${JOB_START_EPOCH:-$end}
+          elapsed=$((end - start))
+          echo "Job duration: ${elapsed}s"
+          echo "- Job duration: ${elapsed}s" >> "$GITHUB_STEP_SUMMARY"

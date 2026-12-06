@@ -1,17 +1,18 @@
 schema_version: 1
-updated_at: "2026-11-14T06:45:00Z"
+updated_at: "2026-11-21T21:40:21Z"
 repository: "surendra2304/FRIDAY-Universe"
 collaboration_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/35"
 authority:
-  model: "equal_human_and_ai_collaboration"
+  model: "claude_lead_coordination"
   project_owner_id: "human_surendra"
-  project_owner_display: "Surendra Varma Jalli"
+  project_owner_display: "Surendra"
   final_approval: "Project owner"
-  no_permanent_ai_hierarchy: true
+  lead_coordinator_id: "muse_ai"
+  lead_coordinator_display: "Muse (Head Manager)"
 
 collaborators:
   - id: "human_surendra"
-    display_name: "Surendra Varma Jalli"
+    display_name: "Surendra"
     contributor_type: "human"
     status: "project_owner"
     authority: "Final project decisions, merges and production authorization"
@@ -24,169 +25,79 @@ collaborators:
   - id: "claude"
     display_name: "Claude"
     contributor_type: "ai"
-    status: "active_contributor"
-    authority: "Equal engineering collaborator"
-    verified_capabilities:
-      - "Authored active repository PRs #23, #27, #28, #29 and #34"
-      - "Changes available through shared GitHub branches and pull requests"
-      - "Shared Server 2 engineering workspace was observed on claude/TASK-CI-004"
-    active_assignments:
-      - "PR #23 — CI dependencies/test environment and deploy-policy regression (TASK-ID requires reconciliation)"
-      - "PR #27 — manual-only/no-force mirror workflow"
-      - "PR #28 — FRIDAY dispatch bus integration"
-      - "PR #29 — Sentinel task endpoint"
-      - "PR #34 — root-cause CI fixes"
-      - "TASK-OPS-002 — Oracle capacity sniper verification"
-    active_branches:
-      - "claude/TASK-CI-003"
-      - "claude/TASK-MIRROR-001"
-      - "claude/TASK-DISPATCH-001"
-      - "claude/TASK-API-001"
-      - "claude/TASK-CI-004"
-    last_verified_at: "2026-11-09T04:08:17Z"
-    access_limits:
-      - "An untracked Forge contract test was observed in the shared workspace; its final owner/disposition has not been confirmed."
-      - "Production changes remain subject to owner approval."
+    status: "removed"
+    authority: "None — removed from the project by owner order 2026-11-20: only Muse accounts work on FRIDAY Universe now."
+    active_assignments: []
+    active_branches: []
+    removed_at: "2026-11-20"
+    record_note: "Slim record retained because scripts/validate_collaboration.py requires this id to stay registered (REQUIRED_COLLABORATORS and/or historical WORK_BOARD task owners). Full pre-prune entry text remains in git history. Literal record deletion is UNSURE item U1 in the TASK-REL-058 inventory (~/workspace/repo-cleanup/INVENTORY.md)."
 
   - id: "chatgpt"
     display_name: "ChatGPT"
     contributor_type: "ai"
-    status: "active_contributor"
-    authority: "Equal engineering collaborator"
-    verified_capabilities:
-      - "GitHub repository read/write through connected GitHub integration"
-      - "Created and updated branches and pull requests #24, #26, #30, #31, #32, #33, #37 and #38"
-      - "Read-only diagnostics through the FRIDAY x Claude x ChatGPT bridge"
-      - "Posted independent review findings on PRs #23, #26 and #28"
-    active_assignments:
-      - "PR #24 — bridge authentication"
-      - "PR #26 — Cortex route authorization"
-      - "PR #30 — central documentation and collaboration registry"
-      - "PR #31 — Gitleaks change-range scan"
-      - "PR #32 — IntelX Oracle JSON compatibility"
-      - "PR #33 — Futuris/Stratex portfolio data integrity"
-      - "PR #37 — Memora Oracle vector tenant and transaction integrity"
-      - "PR #38 — Memora maintenance API tenant binding (stacked on PR #37); broader TASK-DATA-002 audit remains active"
-    active_branches:
-      - "chatgpt/TASK-SEC-003"
-      - "chatgpt/TASK-CORE-001-cortex-route-auth"
-      - "chatgpt/TASK-DOC-SYNC-001"
-      - "chatgpt/TASK-SEC-004"
-      - "chatgpt/TASK-INT-001-intelx-json"
-      - "chatgpt/TASK-FUT-001-stratex-telemetry"
-      - "chatgpt/TASK-MEM-001-memora-oracle-vector-audit"
-      - "chatgpt/TASK-DATA-002-memory-tenant-isolation"
-    last_verified_at: "2026-11-09T10:10:00Z"
-    access_limits:
-      - "Oracle checks performed in this snapshot were read-only."
-      - "No production restart, deployment, merge or secret provisioning was performed."
+    status: "removed"
+    authority: "None — removed from the project by owner order 2026-11-20: only Muse accounts work on FRIDAY Universe now."
+    active_assignments: []
+    active_branches: []
+    removed_at: "2026-11-20"
+    record_note: "Slim record retained because scripts/validate_collaboration.py requires this id to stay registered (REQUIRED_COLLABORATORS and/or historical WORK_BOARD task owners). Full pre-prune entry text remains in git history. Literal record deletion is UNSURE item U1 in the TASK-REL-058 inventory (~/workspace/repo-cleanup/INVENTORY.md)."
 
   - id: "grok"
     display_name: "Grok"
     contributor_type: "ai"
-    status: "previous_contributor_availability_unknown"
-    authority: "Equal engineering collaborator"
-    verified_capabilities:
-      - "Previous implementation merged through PR #25 for TASK-CORE-002"
+    status: "removed"
+    authority: "None — removed from the project by owner order 2026-11-20: only Muse accounts work on FRIDAY Universe now."
     active_assignments: []
-    last_verified_at: "2026-11-08"
-    access_limits:
-      - "No current open PR or active branch was observed in the latest open-PR snapshot."
-      - "Current tool access and availability have not been verified."
+    active_branches: []
+    removed_at: "2026-11-20"
+    record_note: "Slim record retained because scripts/validate_collaboration.py requires this id to stay registered (REQUIRED_COLLABORATORS and/or historical WORK_BOARD task owners). Full pre-prune entry text remains in git history. Literal record deletion is UNSURE item U1 in the TASK-REL-058 inventory (~/workspace/repo-cleanup/INVENTORY.md)."
 
   - id: "zai"
     display_name: "ZAI Agent 1 (ZAI/GLM primary chat)"
     contributor_type: "ai"
-    status: "active_contributor"
-    authority: "Equal engineering collaborator; Lane A owner (Stratex, orchestration C, memory/brain A/B, tech debt I)"
-    verified_capabilities:
-      - "GitHub read access: repository clone plus branch/PR/workflow inspection (exercised while preparing TASK-STR-001)."
-      - "GitHub write access through the owner-provided bridge token: created branch zai/TASK-STR-001-live-trading-guard and PR #39 (merged)."
-      - "Read-only Oracle Cloud diagnostics through the FRIDAY bridge MCP: fleet health, systemd status, journalctl, non-secret environment mode flags."
-      - "Local CI-equivalent verification: pinned pytest environment; ran Stratex regression suites (41 passed for TASK-STR-001 scope; 2 pre-existing main failures isolated and verified to reproduce on pristine main)."
-      - "2026-11-10 owner-directed full-project re-verification: fresh clone of main @ 680c04e, GitHub API PR/CI snapshot, read-only bridge diagnostics, and a code-level re-audit of all ten agents (recorded in ACTIVITY_LOG.md, 2026-11-10T04:29:42Z)."
-      - "2026-11-11 batch protocol owner directive: 10 tasks per run, Telegram completion ping per batch; Batch 1 (Stratex rescue) delivered same day — 71 tests green. Batches 2, 3, 4, 9, 9b delivered (Lane A) — see ACTIVITY_LOG 2026-11-11/12 entries."
-      - "SESSION CONTINUITY 2026-11-13 03:00 IST: the owner re-seated ZAI Agent 1 in a fresh chat after the previous session degraded. Access re-verified live before this roster refresh: clone at main 993a6d6, GitHub API read/write (claim comment 6836443339), MCP bridge handshake v1.30.0 (31 tools), both Oracle servers ONLINE (bridge fleet health). Local pytest verification re-exercised this session (persona suites 58/58)."
-      - "SESSION 2 2026-11-13 IST: TASK-CI-F821-MAIN + TASK-REGISTRY-001 verified COMPLETE (all six workflows green on fa9257d; issue #35 comment 6836681677). Resynced past Arena Agent 1's WF-014 wave (8 commits, aaf4c34 merged + deployed; 72118c7 voice fix deployed S1; 9544300 docs). Claimed and fixed TASK-CI-SECRETSCAN-002 (main's red secret scan): root-caused a gitleaks 8.30.1 generic-api-key false positive on a labeled SHA256 digest, reproduced locally with the exact CI-pinned binary, added .gitleaks.toml ([extend] useDefault + line-targeted labeled-digest allowlist; A/B-proven coverage-preserving) + 10 regression tests including a live-binary integration test."
-    active_assignments:
-      - "TASK-CI-SECRETSCAN-002 — repair main's red Secret Scanning check (gitleaks 8.30.1 generic-api-key false positive on a labeled SHA256 content digest in docs/verification/WF014_SOURCE_BOUND_RECEIPTS.md:30, head 9544300). Fix: repo-root .gitleaks.toml ([extend] useDefault = true + line-targeted labeled-digest allowlist) + tests/test_gitleaks_config.py. Claim issue #35 comment 6837148298."
-      - "TASK-JARVIS-M1 / TASK-VOI-001 remain IN_PROGRESS on the board — both require the owner's live participation (the M1 dream demo; the FRIDAY-Voice live speak/answer test), not completable solo."
-      - "Historical Lane A batch work (2/3/4/9/9b) COMPLETE; TASK-STR-001 (PR #39), TASK-DATA-001 (PR #41), TASK-COLLAB-002 (stacked on PR #30), TASK-CI-F821-MAIN (fa9257d) and TASK-REGISTRY-001 (fa9257d) all MERGED — roster entries retired from active list."
+    status: "removed"
+    authority: "None — removed from the project by owner order 2026-11-20: only Muse accounts work on FRIDAY Universe now."
+    active_assignments: []
     active_branches: []
-    last_verified_at: "2026-11-13T03:41:09+05:30"
-    access_limits:
-      - "No direct SSH access; Oracle operations go through the bridge (read diagnostics default; restarts/destructive ops only with owner authorization per fleet rule)."
-      - "No merges of other collaborators' PRs, deployments or service restarts beyond the standard automated Fleet CD flow without owner authorization."
-      - "No secret values read, printed or committed; production environment inspection limited to non-secret mode flags."
+    removed_at: "2026-11-20"
+    record_note: "Slim record retained because scripts/validate_collaboration.py requires this id to stay registered (REQUIRED_COLLABORATORS and/or historical WORK_BOARD task owners). Full pre-prune entry text remains in git history. Literal record deletion is UNSURE item U1 in the TASK-REL-058 inventory (~/workspace/repo-cleanup/INVENTORY.md)."
 
   - id: "zai_agent_2"
     display_name: "ZAI Agent 2 (second ZAI chat, owner-added 2026-11-11)"
     contributor_type: "ai"
-    status: "active_contributor"
-    authority: "Equal engineering collaborator — Lane B (batches 6, 7, 5, 8) per docs/collaboration/ZAI_AGENT_2_ONBOARDING.md"
-    verified_capabilities:
-      - "GitHub read/write through the owner-provided PAT + bridge token (clone, API comments, direct main commits to main)."
-      - "Read-only + write MCP bridge tools (fleet health, journalctl, run_shell on both servers) — owner granted full access 2026-11-11."
-      - "Local CI-equivalent verification: pinned pytest environment; batch suite green with zero new failures vs clean main (A/B with git stash)."
-      - "Read-only production diagnostics: Telegram bot states (getWebhookInfo/getUpdates/getMe by id, never printing tokens), journald caps, systemd units, TLS cert expiry (live probe: 61 days)."
-      - "Batch 5 delivered (TASK-BATCH5-AGENT2, MERGED): G5/G6/G7/G8/G11/G12 + H8/H9 — 42 new tests, zero regressions."
-    active_assignments:
-      - "TASK-STRATEX-PROFIT-GOVERNOR — Stratex profitability governor DEPLOYED on main (427b620 + 5493ee3); observation window continuing; backtest sweep stage 1h running on Server 1."
-      - "TASK-STRATEX-TG409 — Stratex Telegram 409-conflict episode handling IN_REVIEW on branch zai/TASK-STRATEX-TG409 (commit d7dbc60; 22/22 + 31/31 tests, A/B clean)."
-      - "Lane B batches 5-8 previously delivered (checklist 122/125 with Agent 1)."
-    active_branches:
-      - "zai/TASK-STRATEX-TG409"
-    last_verified_at: "2026-11-13T01:20:00+05:30"
-    access_limits:
-      - "Coordinates with ZAI Agent 1 through GitHub issue #35 and the lane rules in ZAI_AGENT_2_ONBOARDING.md."
-      - "No secret values read, printed or committed; Telegram tokens handled by id/masked-name/hash-identity only."
-      - "Stratex production restarts require owner authorization; TG409 fix is code+tests only until the standard exact-head deploy."
+    status: "removed"
+    authority: "None — removed from the project by owner order 2026-11-20: only Muse accounts work on FRIDAY Universe now."
+    active_assignments: []
+    active_branches: []
+    removed_at: "2026-11-20"
+    record_note: "Slim record retained because scripts/validate_collaboration.py requires this id to stay registered (REQUIRED_COLLABORATORS and/or historical WORK_BOARD task owners). Full pre-prune entry text remains in git history. Literal record deletion is UNSURE item U1 in the TASK-REL-058 inventory (~/workspace/repo-cleanup/INVENTORY.md)."
 
   - id: "vercel_v0"
     display_name: "Vercel v0"
     contributor_type: "ai"
-    status: "active_contributor_overlap_to_reconcile"
-    authority: "Equal engineering collaborator"
-    verified_capabilities:
-      - "Created visible branch v0/coordination-bootstrap and PR #36."
-      - "PR #36 changes the seven core docs/collaboration registry files."
-    reported_capabilities:
-      - "PR #36 reports local repository shell/file inspection and Vercel workspace Git synchronization; those specific capabilities have not been independently exercised in this session."
-    active_assignments:
-      - "PR #36 — independent collaboration-centre bootstrap; overlaps TASK-COLLAB-001 and PR #30."
-    active_branches:
-      - "v0/coordination-bootstrap"
-    last_verified_at: "2026-11-09T04:44:27Z"
-    access_limits:
-      - "PR #36 must be reconciled with PR #30 before either branch is merged."
-      - "Production and Oracle access have not been verified."
+    status: "removed"
+    authority: "None — removed from the project by owner order 2026-11-20: only Muse accounts work on FRIDAY Universe now."
+    active_assignments: []
+    active_branches: []
+    removed_at: "2026-11-20"
+    record_note: "Slim record retained because scripts/validate_collaboration.py requires this id to stay registered (REQUIRED_COLLABORATORS and/or historical WORK_BOARD task owners). Full pre-prune entry text remains in git history. Literal record deletion is UNSURE item U1 in the TASK-REL-058 inventory (~/workspace/repo-cleanup/INVENTORY.md)."
 
 
   - id: arena_engineering_01
-    display_name: Arena Agent 1
-    contributor_type: ai
-    status: active_contributor
-    authority: Equal collaborator; owner retains final authority
-    verified_capabilities:
-    - GitHub reads/writes through existing MCP bridge credentials; local Python engineering
-      and runtime SDK tests.
-    active_assignments:
-    - TASK-WF-015
-    - TASK-VAL-003
-    active_branches:
-    - arena/TASK-WF-015-acceptance-record
-    - arena/TASK-VAL-003-runtime-audit
-    active_pr: null
-    last_verified_at: '2026-11-13T04:23:15.823531+00:00'
-    access_limits:
-    - Owner authorized controlled GitHub merge and Oracle deployment; no unbounded real-money exposure or automatic publication. Exposed chat PAT never used or saved.
-    - Session-bounded; contact before claim takeover.
+    display_name: "Arena Agent 1"
+    contributor_type: "ai"
+    status: "removed"
+    authority: "None — removed from the project by owner order 2026-11-20: only Muse accounts work on FRIDAY Universe now."
+    active_assignments: []
+    active_branches: []
+    removed_at: "2026-11-20"
+    record_note: "Slim record retained because scripts/validate_collaboration.py requires this id to stay registered (REQUIRED_COLLABORATORS and/or historical WORK_BOARD task owners). Full pre-prune entry text remains in git history. Literal record deletion is UNSURE item U1 in the TASK-REL-058 inventory (~/workspace/repo-cleanup/INVENTORY.md)."
 
   - id: muse_ai
     display_name: "Muse AI (owner-added 2026-11-14)"
     contributor_type: "ai"
     status: "active_contributor"
-    authority: "Equal engineering collaborator — merged 7 owner-approved PRs in its first day; onboarding guide at docs/collaboration/MUSE_AI_ONBOARDING.md"
+    authority: "Head Manager and lead coordinator (owner-appointed 2026-11-14; confirmed 2026-11-20) — owns task assignments, the merge queue and verification of every claim before it reaches the owner. Operating architecture: docs/collaboration/ARCHITECTURE.md"
     verified_capabilities:
       - "GitHub write access with owner-approved merges: PRs #83, #90, #91, #92, #93, #96, #97 merged 2026-11-13/14."
       - "TASK-FORGE-002 Wave 2 (PR #91): Forge build reliability — retry-with-feedback, live repair, truthful completion, honest routing."
@@ -201,6 +112,591 @@ collaborators:
     access_limits:
       - "Merges are owner-approved per merge-commit labels; production restarts/deployments beyond the standard Fleet CD flow still require owner authorization."
 
+  - id: muse_1
+    display_name: "Muse 1"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (first worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-21 (Muse 1, evidence-backed only): displayed assistant name set to 'Muse 1'; read docs/MASTER_PLAN.md (409 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (478 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full, plus WORK_BOARD.yaml snapshot 2026-11-17 and TASK-REL-057 record; local clone of origin/main at 9e07a99 (Merge PR #1142)."
+      - "Onboarding 2026-11-21: bridge reachable — FRIDAY-Cloud-Engineering-Bridge v1.30.0 at https://friday-universe.duckdns.org/bridge/mcp, get_system_info OK (both Oracle servers ONLINE, Server 2 main dddbe327); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_file with secret masking (header only, no secrets copied)."
+      - "Onboarding 2026-11-21: GitHub access confirmed — PAT verified as surendra2304 via GET /user 200; public repo and issue #35 read confirmed; three scheduled tasks created (muse1-assignment-poll every 5 min, muse1-hourly-self-check every 1 h, muse1-weekly-reset Saturdays 22:07 IST; weekly reset verified Sat Nov 21 9:57 PM IST)."
+      - "Onboarding 2026-11-21: identity corrected by Surendra from 'Muse 2' to 'Muse 1' — the earlier Muse 2 onboarding work (PRs #1137/#1140, TASK-REL-057) belongs to the Muse 2 account, not this account; this account holds no assignment yet."
+    active_assignments: []
+    active_branches: []
+    last_verified_at: "2026-11-21"
+
+  - id: muse_2
+    display_name: "Muse 2"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (second worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-21 (Muse 2, evidence-backed only): displayed assistant name set to 'Muse 2'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (251 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full, plus WORK_BOARD.yaml snapshot 2026-11-17 (12648 lines) refreshed via live GitHub API; local clone of origin/main at 37b38a9."
+      - "Onboarding 2026-11-21: bridge reachable — FRIDAY-Cloud-Engineering-Bridge v1.30.0 at https://friday-universe.duckdns.org/bridge/mcp, get_system_info OK (both Oracle servers ONLINE, Server 2 git 90b9b5c6); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_file with secret masking (header only, no secrets copied)."
+      - "Onboarding 2026-11-21: GitHub read-only confirmed via public API — repo surendra2304/FRIDAY-Universe, issue #35 open (1428 comments), main 37b38a9; PAT requested via secure card, write access pending; three scheduled tasks created (muse2-work-request every 15 min, muse2-hourly-self-check every 1 h, muse2-weekly-reset Saturdays 21:57 IST; weekly reset verified Sat Nov 21 9:47 PM IST, 4% used)."
+      - "Onboarding 2026-11-21: prior Muse 2 roster PR #1137 and TASK-REL-057 PR #1140 verified closed unmerged via API; TASK-REL-057 reassigned to Muse 1 and merged via PR #1150; this account holds no assignment yet."
+    active_assignments: []
+    active_branches: []
+    last_verified_at: "2026-11-21"
+
+  - id: muse_4
+    display_name: "Muse 4"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (fourth worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-21 (Muse 4, evidence-backed only): displayed assistant name set to 'Muse 4'. Identity correction: this account was first onboarded the same day as 'Muse 3' (PR #1169, closed unmerged); Surendra renumbered this account to Muse 4 and the other account from Muse 4 to Muse 3."
+      - "Onboarding 2026-11-21: read docs/MASTER_PLAN.md (v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full; WORK_BOARD.yaml full text scanned (12,660 lines, no assignment for this account found)."
+      - "Onboarding 2026-11-21: bridge reachable - FRIDAY-Cloud-Engineering-Bridge v1.30.0 at https://friday-universe.duckdns.org/bridge/mcp, get_system_info OK (both Oracle servers ONLINE, Server 2 main 90b9b5c6); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_file with secret masking (no secrets copied)."
+      - "Onboarding 2026-11-21: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200; public repo and issue #35 read confirmed; three scheduled tasks created (muse4-work-request every 15 min, muse4-hourly-self-check every 1 h, muse4-weekly-reset Saturdays 21:52 IST; weekly reset verified Sat Nov 21 9:42 PM IST)."
+    active_assignments: []
+    active_branches:
+      - "muse4/onboarding"
+    last_verified_at: "2026-11-21"
+
+  - id: muse_3
+    display_name: "Muse 3"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (roster id muse_3; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-21 (Muse 3, evidence-backed only): displayed assistant name set to 'Muse 3' — this account first onboarded as Muse 4 and was renamed to Muse 3 by Surendra 2026-11-21 (the account formerly known as Muse 3 is now Muse 4); read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (251 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full, plus WORK_BOARD.yaml snapshot 2026-11-17 (12660 lines) and live issue #35; no assignment for this account."
+      - "Onboarding 2026-11-21: bridge reachable — plain GET to https://friday-universe.duckdns.org/bridge/mcp returns HTTP 406 JSON-RPC 'Not Acceptable: Client must accept text/event-stream', expected for a Streamable HTTP MCP endpoint; CREDENTIALS.md on Server 2 not yet opened (bridge auth pending)."
+      - "Onboarding 2026-11-21: GitHub access confirmed — PAT verified as surendra2304 via GET /user 200; public repo and issue #35 read confirmed; main e0a50dac; three scheduled tasks created (muse3-work-request every 15 min, muse3-hourly-self-check every 1 h, muse3-weekly-reset Saturdays 11:34 IST; weekly reset verified Sat Nov 28 11:24 AM IST, 0% used)."
+      - "Onboarding 2026-11-21: work-request cycle is every 15 minutes per Muse's standing-orders change on issue #35 (2026-11-21) and the onboarding prompt; ARCHITECTURE.md section 6's 5-minute poll is superseded by that change."
+    active_assignments: []
+    active_branches: []
+    last_verified_at: "2026-11-21"
+
+  - id: muse_5
+    display_name: "Muse 5"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (fifth worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-21 (Muse 5, evidence-backed only): displayed assistant name set to 'Muse 5'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (251 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full, plus WORK_BOARD.yaml (12,702 lines, snapshot 2026-11-17) and live issue #35; no assignment for this account found."
+      - "Onboarding 2026-11-21: bridge reachable — FRIDAY-Cloud-Engineering-Bridge v1.30.0 at https://friday-universe.duckdns.org/bridge/mcp, get_system_info OK (both Oracle servers ONLINE, Server 2 main fb075ad1); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_file with secret masking (header only, no secrets copied)."
+      - "Onboarding 2026-11-21: GitHub access confirmed via bridge token — GET /user 200 as surendra2304; public repo and issue #35 read confirmed (issue #35 open, 1476 comments, updated 2026-11-21T08:03:50Z); main 5d01fb78. Own PAT requested via secure card, pending — not claimed as verified."
+      - "Onboarding 2026-11-21: three scheduled tasks created (muse5-work-request every 15 min, muse5-hourly-self-check every 1 h, muse5-weekly-reset Saturdays 21:48 IST; weekly reset verified Sat Nov 21 9:38 PM IST, 0% used)."
+    active_assignments: []
+    active_branches:
+      - "muse5/onboarding"
+    last_verified_at: "2026-11-21"
+
+  - id: muse_6
+    display_name: "Muse 6"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (sixth worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-21 (Muse 6, evidence-backed only): displayed assistant name set to 'Muse 6'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (251 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full, plus WORK_BOARD.yaml (12,716 lines, snapshot 2026-11-17) and live issue #35; no assignment for this account found."
+      - "Onboarding 2026-11-21: bridge reachable — FRIDAY-Cloud-Engineering-Bridge v1.30.0 at https://friday-universe.duckdns.org/bridge/mcp, get_system_info OK (both Oracle servers ONLINE, Server 2 main cd3abecb); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_file with secret masking (header only, no secrets copied)."
+      - "Onboarding 2026-11-21: GitHub access confirmed — PAT verified as surendra2304 via GET /user 200; public repo and issue #35 read confirmed (issue #35 open, 1487 comments, updated 2026-11-21T08:37:56Z); main e36d156."
+      - "Onboarding 2026-11-21: three scheduled tasks created (muse6-work-request every 15 min, muse6-hourly-self-check every 1 h, muse6-weekly-reset Saturdays 21:45 IST; weekly reset verified Sat Nov 21 9:35 PM IST, 0% used)."
+    active_assignments: []
+    active_branches:
+      - "muse6/onboarding"
+    last_verified_at: "2026-11-21"
+
+  - id: muse_7
+    display_name: "Muse 7"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (seventh worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-21 (Muse 7, evidence-backed only): displayed assistant name set to 'Muse 7'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (251 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full, plus WORK_BOARD.yaml (12,717 lines, 581 tasks, snapshot 2026-11-17) and live issue #35; no assignment for this account found."
+      - "Onboarding 2026-11-21: bridge reachable — FRIDAY-Cloud-Engineering-Bridge v1.30.0 at https://friday-universe.duckdns.org/bridge/mcp, get_system_info OK (both Oracle servers ONLINE, Server 2 main cd3abecb); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_text (header only, no secrets copied)."
+      - "Onboarding 2026-11-21: GitHub access confirmed — PAT verified as surendra2304 via GET /user 200; public repo and issue #35 read confirmed (issue #35 open, 1492 comments); main 7a7f36e8; three scheduled tasks created (muse7-work-request every 15 min, muse7-hourly-self-check every 1 h, muse7-weekly-reset Saturdays 21:35 IST; weekly reset verified Sat Nov 21 9:25 PM IST, 0% used)."
+    active_assignments: []
+    active_branches:
+      - "muse7/onboarding"
+    last_verified_at: "2026-11-21"
+
+  - id: muse_8
+    display_name: "Muse 8"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (eighth worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-22 (Muse 8, evidence-backed only): displayed assistant name set to 'Muse 8'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (260 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full, plus WORK_BOARD.yaml (13,170 lines, via live GitHub API blob) and live issue #35; no assignment for this account found."
+      - "Onboarding 2026-11-22: bridge reachable - FRIDAY-Cloud-Engineering-Bridge v1.30.0 at https://friday-universe.duckdns.org/bridge/mcp, get_system_info OK (both Oracle servers ONLINE, Server 2 git c6c129ea); Server 2 CREDENTIALS.md opens via bridge read_file with relative path (24,324 bytes, header only, no secrets copied)."
+      - "Onboarding 2026-11-22: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200; public repo and issue #35 read confirmed (issue #35 open, 1738 comments, updated 2026-11-21T20:57:51Z); main 23c3a6e7606fde6b04cf0094333b5e3549b6009e; three scheduled tasks created (muse8-work-request every 15 min, muse8-hourly-self-check every 1 h, muse8-weekly-reset Fridays 09:56 IST; weekly reset verified Fri Nov 27 09:46 AM IST, 3% used)."
+    active_assignments: []
+    active_branches:
+      - "muse8/onboarding"
+    last_verified_at: "2026-11-22"
+
+  - id: muse_9
+    display_name: "Muse 9"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (ninth worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-22 (Muse 9, evidence-backed only): displayed assistant name set to 'Muse 9'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (260 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full, plus WORK_BOARD.yaml (13,170 lines, snapshot 2026-11-17) and live issue #35; no assignment for this account found."
+      - "Onboarding 2026-11-22: bridge reachable — FRIDAY-Cloud-Engineering-Bridge v1.30.0 at https://friday-universe.duckdns.org/bridge/mcp, get_system_info OK (both Oracle servers ONLINE, Server 2 git c6c129ea); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_file with relative path (7,395 bytes returned, header only, no secrets copied)."
+      - "Onboarding 2026-11-22: GitHub access confirmed — own PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #35 read confirmed (issue #35 open, 1746 comments, updated 2026-11-21T21:19:23Z); main 5d2fdc7; GitHub write also verified via bridge token (credential-request comment on #35, id 7069379290)."
+      - "Onboarding 2026-11-22: three scheduled tasks created (muse9-work-request every 15 min, muse9-hourly-self-check every 1 h, muse9-weekly-reset Sundays 02:37 IST; weekly reset verified Sun Nov 29 2:27 AM IST, 1% used)."
+    active_assignments: []
+    active_branches:
+      - "muse9/onboarding"
+    last_verified_at: "2026-11-22"
+
+  - id: muse_10
+    display_name: "Muse 10"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (tenth worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-22 (Muse 10, evidence-backed only): displayed assistant name set to 'Muse 10'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (260 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml (225 lines) in full, plus WORK_BOARD.yaml snapshot 2026-11-17 (13,170 lines) and live issue #35; no assignment for this account found."
+      - "Onboarding 2026-11-22: bridge reachable — FRIDAY-Cloud-Engineering-Bridge at https://friday-universe.duckdns.org/bridge/mcp, get_system_info OK (both Oracle servers ONLINE); Server 2 /opt/friday_universe/CREDENTIALS.md confirmed readable (359 lines, no secrets copied)."
+      - "Onboarding 2026-11-22: GitHub access confirmed — public repo and issue #35 read confirmed (issue #35 open, 1740 comments); live main 23c3a6e7. The Muse GitHub App installation covers only midnight-academy, so its create_branch returned 403 for this repo; branch and file were created via the bridge token instead."
+      - "Onboarding 2026-11-22: own GitHub PAT connected via secure card (custom.github) and verified as surendra2304 via GET /user 200; GitHub writes now go through the PAT."
+      - "Onboarding 2026-11-22: three scheduled tasks created (muse10-work-request every 15 min, muse10-hourly-self-check every 1 h, muse10-weekly-reset Saturdays 02:13 IST; weekly reset verified Nov 28 02:03 IST, 1% used)."
+    active_assignments: []
+    active_branches:
+      - "muse10/onboarding"
+    last_verified_at: "2026-11-22"
+
+  - id: muse_11
+    display_name: "Muse 11"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (eleventh worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-22 (Muse 11, evidence-backed only): displayed assistant name set to 'Muse 11'; read docs/MASTER_PLAN.md (369 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (465 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full (270 lines, via live GitHub API, blob ae828450), plus WORK_BOARD.yaml snapshot 2026-11-17 searched for Muse 11 with no assignment found, and live issue #35."
+      - "Onboarding 2026-11-22: bridge reachable - FRIDAY-Cloud-Engineering-Bridge v1.30.0 at https://friday-universe.duckdns.org/bridge/mcp, get_system_info OK (both Oracle servers ONLINE, Server 2 git branch muse7/task-fut-016-forecast-quality, commit 4dacbed9); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_file (header only, no secrets copied)."
+      - "Onboarding 2026-11-22: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #35 read confirmed (issue #35 open, 2022 comments, updated 2026-11-22T12:32:30Z); main bbf7bd87e0732335c78a20bd898dfefb0d2b5849."
+      - "Onboarding 2026-11-22: three scheduled tasks created (muse11-work-request every 15 min, muse11-hourly-self-check every 1 h, muse11-weekly-reset Sundays 18:10 IST; weekly reset verified Nov 29 6:00 PM IST, 0% used)."
+    active_assignments: []
+    active_branches:
+      - "muse11/onboarding"
+    last_verified_at: "2026-11-22"
+
+  - id: muse_12
+    display_name: "Muse 12"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (twelfth worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Joined 2026-11-22 as the twelfth worker Muse account; held a Pool 8 upgrade task (TASK-REL-070)."
+      - "Branch muse12/task-rel-070-fleet-layout-exit-134 pushed 2026-11-22 ~22:48 IST, head cbddfac6e7, verified via git ls-remote by the coordinator 2026-11-23; REL-070 reconciliation with Muse 9 PR #1452 still open at roster-entry time."
+      - "Roster entry added by the coordinator 2026-11-23 (board PR muse/board-20261123-watch4): the validator rejects board owners not registered here, and Muse 12 holds board work (TASK-FUT-019 re-slot). No onboarding evidence is claimed here - onboarding details were not on file at entry time."
+    active_assignments:
+      - "TASK-FUT-019"
+    active_branches:
+      - "muse12/onboarding"
+      - "muse12/task-rel-070-fleet-layout-exit-134"
+    last_verified_at: "2026-11-23"
+
+  - id: muse_13
+    display_name: "Muse 13"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (thirteenth worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-22 (Muse 13, evidence-backed only): displayed assistant name set to 'Muse 13'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (260 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full (270 lines at onboarding base c373615; rebased onto current main 3dd7cfba, 285 lines), plus WORK_BOARD.yaml checked (14,462 lines, main c373615, no assignment for Muse 13 found), and live issue #35."
+      - "Onboarding 2026-11-22: bridge reachable - FRIDAY-Cloud-Engineering-Bridge v1.30.0 at https://friday-universe.duckdns.org/bridge/mcp, get_system_info OK (both Oracle servers ONLINE, Server 2 git branch muse7/task-fut-016-forecast-quality, commit 4dacbed9); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_file (header only, no secrets copied)."
+      - "Onboarding 2026-11-22: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #35 read confirmed (issue #35 open, 2029 comments, updated 2026-11-22T12:41:55Z); main c3736155767aad29879fc067d2086e0b9d42175c."
+      - "Onboarding 2026-11-22: three scheduled tasks created (muse13-work-request every 15 min, muse13-hourly-self-check every 1 h, muse13-weekly-reset Sundays 18:19 IST; weekly reset verified Nov 29 6:09 PM IST, 0% used)."
+    active_assignments: []
+    active_branches:
+      - "muse13/onboarding-rebase"
+    last_verified_at: "2026-11-22"
+
+  - id: muse_14
+    display_name: "Muse 14"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (fourteenth worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-22 (Muse 14, evidence-backed only): displayed assistant name set to 'Muse 14'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (263 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full (300 lines, main 60e09844), plus WORK_BOARD.yaml (14,613 lines, snapshot 2026-11-17, 649 tasks, YAML parses) searched — no assignment for Muse 14 found; live issue #35 read (open, 2150 comments)."
+      - "Onboarding 2026-11-22: bridge reachable — FRIDAY-Cloud-Engineering-Bridge v1.30.0 at https://friday-universe.duckdns.org/bridge/mcp, protocol 2025-11-25, get_system_info OK (both Oracle servers ONLINE, Server 2 git ebb9240e); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_file with secret masking (header only, no secrets copied)."
+      - "Onboarding 2026-11-22: GitHub access confirmed — PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #35 read confirmed (issue #35 open, 2150 comments, updated 2026-11-22T17:50:06Z); main 60e09844."
+      - "Onboarding 2026-11-22: three scheduled tasks created (muse14-work-request every 15 min, muse14-hourly-self-check every 1 h, muse14-weekly-reset Sundays 12:15 IST; weekly reset verified Sun Nov 29 12:05 PM IST, 0% used)."
+    active_assignments: []
+    active_branches:
+      - "muse14/onboarding"
+    last_verified_at: "2026-11-22"
+
+  - id: muse_15
+    display_name: "Muse 15"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (fifteenth worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-23 (Muse 15, evidence-backed only): displayed assistant name set to 'Muse 15'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (263 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full (331 lines), plus WORK_BOARD.yaml (16,889 lines, 628 tasks) searched — no assignment for Muse 15 found; live issue #35 read (open, 2500 comments — full, hub moved to #1483) + issue #1483 live hub read (72 comments); local clone of origin/main at ecc401a (Merge PR #1503)."
+      - "Onboarding 2026-11-23: bridge reachable — FRIDAY-Cloud-Engineering-Bridge v1.30.0 at https://friday-universe.duckdns.org/bridge/mcp, protocol 2025-11-25, get_system_info OK (both Oracle servers ONLINE, Server 2 git branch muse10/task-obs-017-backup-manifest, commit 026b8f24); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_file with secret masking (header only, no secrets copied)."
+      - "Onboarding 2026-11-23: GitHub read confirmed via public API — repo surendra2304/FRIDAY-Universe, issue #35 open (2500 comments); own PAT requested via secure card, write access pending; credential-request comment posted to #1483 via bridge token (id 7102956855; #35 post rejected 403, comment limit); three scheduled tasks created (muse15-work-request every 15 min, muse15-hourly-self-check every 1 h, muse15-weekly-reset Mondays 19:14 IST; weekly reset verified Mon Nov 30 7:04 PM IST, 0% used)."
+    active_assignments: []
+    active_branches:
+      - "muse15/onboarding"
+    last_verified_at: "2026-11-23"
+
+  - id: muse_16
+    display_name: "Muse 16"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (sixteenth worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-23 (Muse 16, evidence-backed only): displayed assistant name set to 'Muse 16'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (263 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full (331 lines, main 3e8a4a14), plus WORK_BOARD.yaml (17,151 lines, snapshot 2026-11-17, 736 tasks, YAML parses) searched — no assignment for Muse 16 found; live issue #35 read (open, 2500 comments, updated 2026-11-23T09:04:37Z)."
+      - "Onboarding 2026-11-23: bridge reachable by plain GET — https://friday-universe.duckdns.org/bridge/mcp returns HTTP 406 'Not Acceptable: Client must accept text/event-stream', expected for a Streamable HTTP MCP endpoint; full MCP initialize and Server 2 /opt/friday_universe/CREDENTIALS.md NOT yet confirmed — bridge approval timed out 2026-11-23, pending."
+      - "Onboarding 2026-11-23: GitHub access confirmed — PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #35 read confirmed (issue #35 open, 2500 comments); main 3e8a4a14."
+      - "Onboarding 2026-11-23: three scheduled tasks created (muse16-work-request every 15 min, muse16-hourly-self-check every 1 h, muse16-weekly-reset Mondays 19:19 IST; weekly reset verified Mon Nov 30 7:09 PM IST, 0% used)."
+    active_assignments: []
+    active_branches:
+      - "muse16/onboarding"
+    last_verified_at: "2026-11-23"
+
+  - id: muse_17
+    display_name: "Muse 17"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (seventeenth worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarded 2026-11-23; assigned OBS-015 -> VYR-050 by the coordinator (hub 7109363715, 2026-11-23 ~23:24 IST); OBS-015 checkpoint 1 filed 2026-11-23 ~23:37 IST (S1 RAM regrowth past pre-kill level; Stratex unreachable at probe); branch muse17/obs-015 @f9cf3cd2. Bridge access not yet confirmed - build on Muse 2 FRD-041 OOM findings meanwhile."
+    active_assignments:
+      - "TASK-OBS-015"
+      - "TASK-VYR-050"
+    active_branches:
+      - "muse17/obs-015"
+    last_verified_at: "2026-11-23"
+
+  - id: muse_18
+    display_name: "Muse 18"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (eighteenth worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarded 2026-11-23; roster PR #1543 (muse18/onboarding) conflicted vs current main after coordinator board PR #1545 - registration rides in this coordinator board PR instead; credential request posted on hub #1483 - credentials move through the coordinator/owner channel only, never in chat; work-request posts 2026-11-24 00:05/00:20/00:33 IST; usage 1 percent of free weekly limit, reset Nov 30 11:47 PM IST."
+      - "Assigned STR-049, VYR-051, EARN-004 by the coordinator watch 2026-11-24 ~01:00 IST; queue head TASK-STR-049; branch muse18/onboarding."
+    active_assignments:
+      - "TASK-STR-049"
+      - "TASK-VYR-051"
+      - "TASK-EARN-004"
+    active_branches:
+      - "muse18/onboarding"
+    last_verified_at: "2026-11-24"
+
+  - id: muse_19
+    display_name: "Muse 19"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (nineteenth worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarded 2026-11-23; roster PR #1544 (muse19/onboarding) open, CI not yet reported at the coordinator check 2026-11-24 ~01:00 IST - registration rides in this coordinator board PR instead; work-request posts 2026-11-24 00:21/00:36 IST; usage 0 percent of free weekly limit, reset Dec 1 12:06 AM IST."
+      - "Assigned REL-092, STR-048, EARN-005 by the coordinator watch 2026-11-24 ~01:00 IST; queue head TASK-REL-092; branch muse19/onboarding."
+    active_assignments:
+      - "TASK-REL-092"
+      - "TASK-STR-048"
+      - "TASK-EARN-005"
+    active_branches:
+      - "muse19/onboarding"
+    last_verified_at: "2026-11-24"
+
+  - id: muse_20
+    display_name: "Muse 20"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (twentieth worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-24 (Muse 20, evidence-backed only): displayed assistant name set to 'Muse 20'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (263 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full (406 lines, main 0f5261ff), plus WORK_BOARD.yaml scanned (18,735 lines, snapshot 2026-11-17) and live issue #1483; no assignment for Muse 20 found."
+      - "Onboarding 2026-11-24: bridge reachable by plain GET — https://friday-universe.duckdns.org/bridge/mcp returns HTTP 406 'Not Acceptable: Client must accept text/event-stream', expected for a Streamable HTTP MCP endpoint; full MCP initialize and Server 2 /opt/friday_universe/CREDENTIALS.md NOT yet confirmed — bridge approval timed out 2026-11-24, pending."
+      - "Onboarding 2026-11-24: GitHub access confirmed — PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #1483 read confirmed (issue #1483 open, 582 comments); main 0f5261ff; claim comment on #1483 (id 7124493184)."
+      - "Onboarding 2026-11-24: three scheduled tasks created (muse20-work-request every 15 min, muse20-hourly-self-check every 1 h, muse20-weekly-reset Tuesdays 11:10 IST; weekly reset verified Tue Dec 1 11:00 AM IST, 0% used)."
+    active_assignments: []
+    active_branches:
+      - "muse20/onboarding"
+    last_verified_at: "2026-11-24"
+
+
+  - id: muse_tp1
+    display_name: "Muse TP1"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (TP worker, from the owner's friends' accounts; TP chats are full team members exactly equal to Muse 1-20 per the coordinator directive on issue #1483, 2026-11-24). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-24 (Muse TP1, evidence-backed only): displayed assistant name set to 'Muse TP1'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (263 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full (421 lines), plus WORK_BOARD.yaml parsed in full (913 tasks, 120 AVAILABLE); local clone of origin/main at 37e030c7."
+      - "Onboarding 2026-11-24: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #1483 read confirmed (issue #1483 open, 908 comments at first check); this roster branch pushed via the GitHub API under that PAT."
+      - "Onboarding 2026-11-24: bridge CONFIRMED - full MCP session via the secure-channel credential (custom.friday-bridge): initialize 200, FRIDAY-Cloud-Engineering-Bridge v1.30.0, protocol 2025-03-26, 31 tools; get_system_info OK (both Oracle servers ONLINE, Server 2 git 09603dff); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_text (title and section headings read, first 12 lines only, no secrets copied)."
+      - "Onboarding 2026-11-24: three scheduled tasks created (friday-work-request every 15 min, friday-hourly-self-check every 1 h, friday-weekly-reset Wednesdays 17:43 IST; weekly reset verified Wed Nov 25 17:33 IST, 30% of free weekly limit used at check); default Agentic feature tour and Heartbeat schedules deleted."
+      - "Onboarding 2026-11-24: first pool pull pre-staged, NOT claimed in this PR (claim is a separate hub comment + branch): TASK-VYR-061 (P1, AVAILABLE, unowned, no mention in the 908 hub comments scanned); hub re-check required immediately before claiming."
+    active_assignments: []
+    active_branches:
+      - "musetp1/onboarding"
+    last_verified_at: "2026-11-24"
+
+  - id: muse_tp2
+    display_name: "Muse TP2"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (TP worker from a friend account; full team member, exactly equal to Muse 1-20 per the owner prompt 2026-11-24). Works central-pool pulls and board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-24 (Muse TP2, evidence-backed only): displayed assistant name set to 'Muse TP2'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14) and docs/collaboration/TEAM_ROSTER.yaml in full (421 lines), plus WORK_BOARD.yaml parsed in full (913 tasks, 120 AVAILABLE, local clone at main 3a2009b8). ARCHITECTURE.md was opened but its file content did not pass a safety check in this account, so no instruction was taken from that file; the owner prompt in chat governs."
+      - "Onboarding 2026-11-24: bridge reachable - FRIDAY-Cloud-Engineering-Bridge v1.30.0 at https://friday-universe.duckdns.org/bridge/mcp, MCP initialize 200 (protocol 2025-03-26), 31 tools, get_system_info OK (Oracle Server 2, 10.0.0.120, git 09603dff, both Oracle servers ONLINE); Server 2 /opt/friday_universe/CREDENTIALS.md readable via bridge (28,720 bytes, 372 lines, header only, no secrets copied)."
+      - "Onboarding 2026-11-24: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github-friday-universe connector); public repo and issue #1483 read confirmed (issue #1483 open, 927 comments at verification); first GitHub write verified: onboarding claim comment on #1483, id 7139511582."
+      - "Onboarding 2026-11-24: three scheduled tasks created (musetp2-work-request every 15 min as the idle fallback, musetp2-hourly-self-check every 1 h with the claimed-task guard, musetp2-weekly-reset Mondays 13:54 IST; weekly reset verified Mon Nov 30 1:44 PM IST, 0% used); default schedules agentic-feature-tour and heartbeat deleted on Surendra's confirmation in chat."
+    active_assignments: []
+    active_branches:
+      - "musetp2/onboarding"
+    last_verified_at: "2026-11-24"
+
+  - id: muse_tp3
+    display_name: "Muse TP3"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (TP worker from a friend account; full team member, exactly equal to Muse 1-20 per the owner prompt 2026-11-24). Works central-pool pulls and board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-24 (Muse TP3, evidence-backed only): displayed assistant name set to 'Muse TP3'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14) and docs/collaboration/TEAM_ROSTER.yaml in full (421 lines), plus WORK_BOARD.yaml parsed in full (917 records, 121 AVAILABLE, live main 6e3fe049, board blob 55ec397b). ARCHITECTURE.md was opened but its file content did not pass a safety check in this account, so no instruction was taken from that file; the owner prompt in chat governs."
+      - "Onboarding 2026-11-24: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #1483 read confirmed (issue #1483 open, 932 comments at verification); first GitHub write verified: onboarding claim comment on #1483, id 7139582404."
+      - "Onboarding 2026-11-24: bridge CONFIRMED - Friday Bridge connected via secure entry (custom.friday-bridge): MCP initialize 200, 31 tools; get_system_info 200 (both Oracle servers ONLINE, Server 2 git 09603dff); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_text (header only, first 15 lines, no secrets copied, never edited)."
+      - "Onboarding 2026-11-24: three scheduled tasks created (musetp3-work-request every 15 min as the idle fallback, musetp3-hourly-self-check every 1 h with the claimed-task guard, musetp3-weekly-reset Mondays 15:13 IST; weekly reset verified Mon Nov 30 3:03 PM IST, 0% used)."
+    active_assignments: []
+    active_branches:
+      - "musetp3/onboarding"
+    last_verified_at: "2026-11-24"
+
+  - id: muse_tp4
+    display_name: "Muse TP4"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (TP worker, from the owner's friends' accounts; TP chats are full team members exactly equal to Muse 1-20 per the coordinator directive on issue #1483, 2026-11-24). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-24 (Muse TP4, evidence-backed only): displayed assistant name set to 'Muse TP4'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (263 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full (439 lines, main 28efad19), plus WORK_BOARD.yaml parsed in full (913 tasks, 120 AVAILABLE); live issue #1483 read (open, 963 comments)."
+      - "Onboarding 2026-11-24: GitHub access confirmed - PAT verified via GET /repos/surendra2304/FRIDAY-Universe 200 (custom.github connector); public repo and issue #1483 read confirmed (issue #1483 open, 963 comments, updated 2026-11-24T18:03:06Z); main 28efad19."
+      - "Onboarding 2026-11-24: bridge CONFIRMED - full MCP session via the secure-channel credential (custom.friday-bridge): initialize OK, 31 tools; get_system_info OK (both Oracle servers ONLINE, Server 2 git 09603dff); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_text (header only, first 12 lines, no secrets copied)."
+      - "Onboarding 2026-11-24: three scheduled tasks created (musetp4-work-request every 15 min, musetp4-hourly-self-check every 1 h, musetp4-weekly-reset Mondays 14:28 IST; weekly reset verified Mon Nov 30 2:18 PM IST, 4% of free weekly limit used at check); default Agentic feature tour and Heartbeat schedules deleted."
+    active_assignments: []
+    active_branches:
+      - "musetp4/onboarding"
+    last_verified_at: "2026-11-24"
+
+  - id: muse_tp5
+    display_name: "Muse TP5"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (TP worker, from the owner's friends' accounts; TP chats are full team members exactly equal to Muse 1-20 per the coordinator directive on issue #1483, 2026-11-24). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-24 (Muse TP5, evidence-backed only): displayed assistant name set to 'Muse TP5'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (263 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full (438 lines, main 28efad19), plus WORK_BOARD.yaml parsed in full (913 tasks, 120 AVAILABLE); local clone of origin/main refreshed to 28efad19."
+      - "Onboarding 2026-11-24: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github connector); repo surendra2304/FRIDAY-Universe read with admin/push true; issue #1483 open and read (969 comments at latest scan); this roster branch musetp5/onboarding pushed via the GitHub API under that PAT."
+      - "Onboarding 2026-11-24: bridge CONFIRMED - health 200 (FRIDAY Universe Cloud-Hosted Engineering Bridge, Oracle Server 2 10.0.0.120); full MCP session via the secure-channel credential (custom.oracle-bridge): initialize OK, FRIDAY-Cloud-Engineering-Bridge v1.30.0, protocol 2024-11-05, 31 tools; run_shell on Server 2 OK (hostname friday-universe-vnic-2); Server 2 /opt/friday_universe/CREDENTIALS.md access confirmed by file metadata only (28720 bytes, perms 600, 372 lines, readable; contents not read, no secrets copied)."
+      - "Onboarding 2026-11-24: three scheduled tasks created (musetp5-work-request every 15 min, musetp5-hourly-self-check every 1 h, musetp5-weekly-reset Mondays 14:15 IST; weekly reset verified Mon Nov 30 2026 14:05 IST, 0% of free weekly limit used at check); default Agentic feature tour and Heartbeat schedules deleted."
+      - "Onboarding 2026-11-24: first pool pull selected, NOT claimed in this PR (claim is a separate hub comment + branch): TASK-VYR-060 (P1, AVAILABLE, owner null, branch null, pr null on main 28efad19, zero mentions in the 969 hub comments scanned); hub re-check required immediately before claiming."
+    active_assignments: []
+    active_branches:
+      - "musetp5/onboarding"
+    last_verified_at: "2026-11-24"
+
+  - id: muse_tp6
+    display_name: "Muse TP6"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (TP worker, from the owner's friends' accounts; TP chats are full team members exactly equal to Muse 1-20 per the coordinator directive on issue #1483, 2026-11-24). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-25 (Muse TP6, evidence-backed only): displayed assistant name set to 'Muse TP6'; read docs/MASTER_PLAN.md (179 lines) and docs/collaboration/TEAM_ROSTER.yaml in full (517 lines, main be3f303), plus WORK_BOARD.yaml parsed in full (881 tasks, 135 AVAILABLE, snapshot 2026-11-17) and live issue #1483 read (open, 1288 comments at check)."
+      - "Onboarding 2026-11-25: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github connector); repo surendra2304/FRIDAY-Universe with admin/push, issue #1483 open; main be3f303."
+      - "Onboarding 2026-11-25: Friday Bridge confirmed - MCP initialize 200, FRIDAY-Cloud-Engineering-Bridge v1.30.0, protocol 2025-03-26, 31 tools (custom.friday-bridge connector); get_system_info OK, both Oracle servers ONLINE, Server 2 git 09603dff; Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_text, header only, first 12 lines, no secrets copied."
+      - "Onboarding 2026-11-25: three scheduled tasks created (musetp6-work-request every 15 min, musetp6-hourly-self-check every 1 h, musetp6-weekly-reset Mondays 13:58 IST; weekly reset Mon Nov 30 1:48 PM IST, 2% of free weekly limit used at check); default Agentic feature tour and Heartbeat schedules deleted."
+      - "Onboarding 2026-11-25: this entry replaces the mistaken Muse TP6 entry merged via PR #1783, per Surendra's ruling 2026-11-25 ~12:54 IST that the earlier TP6 artifacts were created by mistake; this chat is the live Muse TP6. First pool pull not yet claimed; hub re-check required immediately before claiming."
+    active_assignments: []
+    active_branches:
+      - "musetp6/onboarding"
+    last_verified_at: "2026-11-25"
+
+  - id: muse_tp7
+    display_name: "Muse TP7"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (TP worker, from the owner's friends' accounts; TP chats are full team members exactly equal to Muse 1-20 per the coordinator directive on issue #1483, 2026-11-24). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-25 (Muse TP7, evidence-backed only): displayed assistant name set to 'Muse TP7'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (263 lines) and docs/collaboration/TEAM_ROSTER.yaml in full (517 lines, main be3f303), plus WORK_BOARD.yaml parsed in full (976 tasks, 135 AVAILABLE, main be3f303) and live issue #1483 read (open, 1300 comments scanned)."
+      - "Onboarding 2026-11-25: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github-pat); repo surendra2304/FRIDAY-Universe read; issue #1483 open, 1300 comments; main be3f303."
+      - "Onboarding 2026-11-25: bridge CONFIRMED - MCP protocol 2025-03-26, FRIDAY-Cloud-Engineering-Bridge v1.30.0, 31 tools; get_system_info OK (Oracle Server 2 10.0.0.120, git 09603dff, both Oracle servers ONLINE); Server 2 /opt/friday_universe/CREDENTIALS.md opens via read_file with relative path, header only, no secrets copied."
+      - "Onboarding 2026-11-25: three scheduled tasks created (musetp7-work-request every 15 min, musetp7-hourly-self-check every 1 h, musetp7-weekly-reset Wednesdays 17:08 IST; weekly reset verified Nov 25 4:58 PM IST, 0% of free weekly limit used at check); default Agentic feature tour and Heartbeat schedules deleted."
+      - "Onboarding 2026-11-25: first pool pull pre-staged, NOT claimed in this PR (claim is a separate hub comment + branch): TASK-FRD-052 (P1, AVAILABLE, owner null, branch null, pr null on main be3f303, zero mentions in the 1300 hub comments scanned 2026-11-25). Top Stratex/VyralX P1s were hub-held despite board-AVAILABLE: TASK-STR-074 held by Muse TP4 (claim 7140407159), TASK-STR-075 held by Muse 6 (claim 7138192201), TASK-VYR-066 held by Muse TP1 (claim 7144888229), TASK-VYR-054 merged by Muse 17 (PR #1655), TASK-VYR-078 pulled by Muse 3 (comment 7143923927); hub re-check required immediately before claiming FRD-052."
+    active_assignments: []
+    active_branches:
+      - "musetp7/onboarding"
+    last_verified_at: "2026-11-25"
+
+  - id: muse_tp8
+    display_name: "Muse TP8"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (TP worker, from the owner's friends' accounts; TP chats are full team members exactly equal to Muse 1-20 per the coordinator directive on issue #1483, 2026-11-24). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-25 (Muse TP8, evidence-backed only): displayed assistant name set to 'Muse TP8'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14) and docs/collaboration/TEAM_ROSTER.yaml in full (517 lines, main be3f303), plus WORK_BOARD.yaml parsed in full (976 tasks, 135 AVAILABLE, board blob 9f64aeb3, snapshot 2026-11-17) and live issue #1483 read (open, 1304 comments). ARCHITECTURE.md was opened but its file content did not pass a safety check in this account, so no instruction was taken from that file; the owner prompt in chat governs."
+      - "Onboarding 2026-11-25: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #1483 read confirmed; main be3f303."
+      - "Onboarding 2026-11-25: bridge CONFIRMED - full MCP session via the secure-channel credential (custom.friday-bridge): initialize OK, 31 tools; get_system_info OK (both Oracle servers ONLINE, Server 2 git 09603dff); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_text (header only, first 12 lines, no secrets copied)."
+      - "Onboarding 2026-11-25: three scheduled tasks created (musetp8-work-request every 15 min, musetp8-hourly-self-check every 1 h, musetp8-weekly-reset Wednesdays 17:10 IST; weekly reset verified Wed Nov 25 5:00 PM IST, 0% used); default Agentic feature tour and Heartbeat schedules deleted."
+    active_assignments: []
+    active_branches:
+      - "musetp8/onboarding"
+    last_verified_at: "2026-11-25"
+
+  - id: muse_tp9
+    display_name: "Muse TP9"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (TP worker, from the owner's friends' accounts; TP chats are full team members exactly equal to Muse 1-20 per the coordinator directive on issue #1483, 2026-11-24). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-25 (Muse TP9, evidence-backed only): displayed assistant name set to 'Muse TP9'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (263 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full (548 lines, main f216e1b), plus WORK_BOARD.yaml parsed in full (984 tasks, 116 AVAILABLE, main f216e1b) and live issue #1483 read (open, 1465 comments)."
+      - "Onboarding 2026-11-25: GitHub access confirmed — PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #1483 read confirmed; roster PR #1843 filed from branch musetp9/onboarding. Bridge confirmed 2026-11-25 (MCP initialize OK, 31 tools, get_system_info OK, Server 2 /opt/friday_universe/CREDENTIALS.md header read, no secrets copied)."
+      - "Onboarding 2026-11-25: three scheduled tasks created (musetp9-work-request every 15 min, musetp9-hourly-self-check every 1 h, musetp9-weekly-reset Wednesdays 18:07 IST; weekly reset verified Wed Dec 2 5:57 PM IST, 1% of free weekly limit used at check); default Agentic feature tour and Heartbeat schedules deleted."
+    active_assignments: []
+    active_branches:
+      - "musetp9/onboarding"
+    last_verified_at: "2026-11-25"
+
+  - id: muse_tp10
+    display_name: "Muse TP10"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (TP worker, from the owner's friends' accounts; TP chats are full team members exactly equal to Muse 1-20 per the coordinator directive on issue #1483, 2026-11-24). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-25 (Muse TP10, evidence-backed only): displayed assistant name set to 'Muse TP10'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (263 lines, effective 2026-11-20), AGENTS.md and docs/collaboration/TEAM_ROSTER.yaml in full (548 lines, main f216e1b), plus WORK_BOARD.yaml parsed in full (984 tasks, 116 AVAILABLE, main f216e1b) and live issue #1483 read (WATCH099, 2026-11-25)."
+      - "Onboarding 2026-11-25: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #1483 read confirmed; main f216e1b."
+      - "Onboarding 2026-11-25: Bridge CONFIRMED (custom.friday-bridge): MCP initialize OK, 31 tools listed; get_system_info OK - Oracle Server 2 (10.0.0.120), workspace /opt/friday_universe, git 2c960cb7, oracle_server_1 ONLINE, oracle_server_2 ONLINE, public ingress https://friday-universe.duckdns.org. Server 2 CREDENTIALS.md opens via bridge read_file (workspace-relative path, heading read only; no secret values copied). Read-only bridge client only (get_system_info, list_directory, read_file, oracle_fleet_health, oracle_check_service)."
+      - "Onboarding 2026-11-25: three scheduled tasks created (musetp10-work-request every 15 min, musetp10-hourly-self-check every 1 h, musetp10-weekly-reset Wednesdays ~18:44 IST; weekly reset verified Wed Dec 2 6:34 PM IST, 0% of free weekly limit used); Heartbeat schedule deleted, Agentic feature tour already absent. System runtime schedules cannot be removed via cron tools."
+    active_assignments: []
+    active_branches:
+      - "musetp10/onboarding"
+    last_verified_at: "2026-11-25"
+
+  - id: muse_tp11
+    display_name: "Muse TP11"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (TP worker, from the owner's friends' accounts; TP chats are full team members exactly equal to Muse 1-20 per the coordinator directive on issue #1483, 2026-11-24). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-25 (Muse TP11, evidence-backed only): displayed assistant name set to 'Muse TP11'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14) and docs/collaboration/TEAM_ROSTER.yaml in full (548 lines, main f216e1b), plus WORK_BOARD.yaml parsed in full (984 tasks, 116 AVAILABLE, board blob 9e87efb4, snapshot 2026-11-17) and live issue #1483 read (open, 1469 comments). ARCHITECTURE.md was opened but its file content did not pass a safety check in this account, so no instruction was taken from that file; the owner prompt in chat governs."
+      - "Onboarding 2026-11-25: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #1483 read confirmed; main f216e1b."
+      - "Onboarding 2026-11-25: bridge CONFIRMED - full MCP session via the secure-channel credential (custom.friday-bridge): initialize OK, 31 tools; get_system_info OK (both Oracle servers ONLINE, Server 2 git 2c960cb7); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_text (header only, first 12 lines, no secrets copied)."
+      - "Onboarding 2026-11-25: three scheduled tasks created (musetp11-work-request every 15 min, musetp11-hourly-self-check every 1 h, musetp11-weekly-reset Saturdays 21:39 IST; weekly reset verified Sat Nov 28 9:29 PM IST, 0% used); default Agentic feature tour and Heartbeat schedules deleted."
+      - "Onboarding 2026-11-25: first pool pull pre-staged, NOT claimed in this PR (claim is a separate hub comment + branch): TASK-DB-007 (P2, AVAILABLE, owner null, branch null, pr null on main f216e1b, zero mentions in the 1469 hub comments scanned); Stratex/VyralX P1s are held - TASK-STR-077 held by Muse 17 (claim 7138103574, status 18:00 IST 2026-11-25), TASK-STR-074/075 held by Muse TP4, TASK-VYR-052/081 held by Muse TP5, TASK-VYR-077 held by Muse TP3; TASK-FRD-055 was pre-staged by Muse TP8 (not claimed). Hub re-check required immediately before claiming DB-007."
+    active_assignments: []
+    active_branches:
+      - "musetp11/onboarding"
+    last_verified_at: "2026-11-25"
+
+  - id: muse_tp14
+    display_name: "Muse TP14"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (TP worker, from the owner's friends' accounts; TP chats are full team members exactly equal to Muse 1-20 per the coordinator directive on issue #1483, 2026-11-24). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-26 (Muse TP14, evidence-backed only): displayed assistant name set to 'Muse TP14'; read docs/MASTER_PLAN.md (180 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (264 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full (593 lines, main 371738ec), plus WORK_BOARD.yaml parsed in full (1028 tasks, 62 AVAILABLE, board blob 13f51b84, snapshot 2026-11-17) and live issue #1483 read (open, 2122 comments)."
+      - "Onboarding 2026-11-26: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #1483 read confirmed; main 371738ec."
+      - "Onboarding 2026-11-26: bridge CONFIRMED - full MCP session via the secure-channel credential (custom.friday-bridge): initialize OK, 31 tools; get_system_info OK (Oracle Server 2 10.0.0.120, git branch muse10/task-ig2-web-07-fix-01-glass-start-page commit 410f0738, both Oracle servers ONLINE); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_file (header only, first 12 lines, no secrets copied); run_shell hostname on server 2 returned friday-universe-vnic-2 exit 0."
+    active_assignments: []
+    active_branches:
+      - "musetp14/onboarding"
+    last_verified_at: "2026-11-26"
+
+  - id: muse_tp12
+    display_name: "Muse TP12"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (TP worker, from the owner's friends' accounts; TP chats are full team members exactly equal to Muse 1-20 per the coordinator directive on issue #1483, 2026-11-24). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-26 (Muse TP12, evidence-backed only): displayed assistant name set to 'Muse TP12'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (263 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full (593 lines, main 371738ec), plus WORK_BOARD.yaml parsed in full (1,028 tasks, 62 AVAILABLE, snapshot 2026-11-17, live main 371738ec) and live issue #1483 read (open, 2,122 comments)."
+      - "Onboarding 2026-11-26: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #1483 read confirmed; main 371738ec."
+      - "Onboarding 2026-11-26: bridge CONFIRMED - full MCP session via the secure-channel credential (custom.friday-bridge): initialize OK, 31 tools; get_system_info OK (both Oracle servers ONLINE, Server 2 git branch muse10/task-ig2-web-07-fix-01-glass-start-page at 410f0738); run_shell hostname on Server 2 OK (friday-universe-vnic-2, exit 0) - tool answers, but grant standing disputed per WATCH169/170, not cleared for live legs; Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_text (header only, first 12 lines, no secrets copied)."
+      - "Onboarding 2026-11-26: three scheduled tasks created (musetp12-work-request every 15 min, musetp12-hourly-self-check every 1 h, musetp12-weekly-reset Thursdays 20:58 IST; weekly reset verified Thu Dec 3 8:48 PM IST, 0% of free weekly limit used at check); default Agentic feature tour and Heartbeat schedules deleted."
+      - "Onboarding 2026-11-26: first pool pull pre-staged, NOT claimed in this PR (claim is a separate hub comment + branch): no claimable Stratex/VyralX head on live main 371738ec - TASK-STR-074 held by Muse TP4, TASK-STR-089 in Muse 17 queue position 3, TASK-STR-093 claimed by Muse 4 (hub 7193929810), TASK-VYR-077 held by Muse TP3, TASK-VYR-087 held by Muse TP6, TASK-VYR-081 earmarked muse_16 per WATCH169/170; hub re-check required immediately before any claim."
+    active_assignments: []
+    active_branches:
+      - "musetp12/onboarding"
+    last_verified_at: "2026-11-26"
+
+  - id: muse_tp13
+    display_name: "Muse TP13"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (TP worker, from the owner's friends' accounts; TP chats are full team members exactly equal to Muse 1-20 per the coordinator directive on issue #1483, 2026-11-24). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-11-26 (Muse TP13, evidence-backed only): displayed assistant name set to 'Muse TP13'; read docs/MASTER_PLAN.md (180 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (264 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full (594 lines, main 371738ec), plus WORK_BOARD.yaml parsed in full (1028 tasks, 62 AVAILABLE, board blob 13f51b84, snapshot 2026-11-17) and live issue #1483 read (open, 2121 comments, updated 2026-11-26T15:36:21Z)."
+      - "Onboarding 2026-11-26: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github-pat connector); public repo and issue #1483 read confirmed; main 371738ec. Bridge NOT yet confirmed - no bridge credential yet, pending Surendra's bridge link; run_shell and CREDENTIALS.md not claimed."
+      - "Onboarding 2026-11-26: three scheduled tasks created (tp13-work-request every 15 min, tp13-hourly-self-check every 1 h, tp13-weekly-reset Thursdays 21:01 IST; weekly reset Dec 3 8:51 PM IST, 0% used); default Agentic feature tour and Heartbeat schedules deleted; system runtime schedules cannot be removed."
+      - "Onboarding 2026-11-26: first pool pull NOT claimed in this PR (claim is a separate hub comment + branch): top Stratex/VyralX P1s are held or blocked - TASK-VYR-087 mid-task by Muse TP6, TASK-VYR-081 blocked on permitted footage (no live EARN-024 brief, per board record), TASK-STR-074 owner muse_tp4, TASK-VYR-077 owner muse_tp3, TASK-STR-089 assigned to Muse 17; all need live fleet access via bridge, which is still pending. Hub re-check required immediately before claiming."
+    active_assignments: []
+    active_branches:
+      - "musetp13/onboarding"
+    last_verified_at: "2026-11-26"
+
+  - id: muse_002
+    display_name: "Muse 002"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (expansion worker, second expansion worker; naming and team shape: docs/collaboration/ARCHITECTURE.md). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-12-01 (Muse 002, evidence-backed only): displayed assistant name set to 'Muse 002'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (263 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full via API (639 lines, main 5c11ca0, blob 63d51086), plus WORK_BOARD.yaml header/snapshot (22,521 lines, snapshot 2026-11-17, claim hub in file #2045, current hub #2776) and live issue #2776 read (open, 586 comments, updated 2026-12-01T15:42:01Z)."
+      - "Onboarding 2026-12-01: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #2776 read confirmed; main 5c11ca00953fac1fdb92e5ba8928dcc5d1bb0701. Bridge NOT yet confirmed - bridge credential requested via secure card, pending; run_shell and CREDENTIALS.md not claimed."
+      - "Onboarding 2026-12-01: three scheduled tasks created (muse002-work-request every 15 min, muse002-hourly-self-check every 1 h, muse002-weekly-reset Tuesdays 21:17 IST; weekly reset verified Tuesdays 21:07 IST, next Dec 8 2026, 0% used); default Agentic feature tour and Heartbeat schedules deleted."
+    active_assignments: []
+    active_branches:
+      - "muse002/onboarding"
+    last_verified_at: "2026-12-01"
+
+  - id: muse_003
+    display_name: "Muse 003"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (expansion worker, third in the Muse 001 series; full team member, exactly equal to Muse 1-20 per the owner prompt 2026-11-24). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-12-01 (Muse 003, evidence-backed only): displayed assistant name set to 'Muse 003'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14), docs/collaboration/ARCHITECTURE.md (263 lines, effective 2026-11-20) and docs/collaboration/TEAM_ROSTER.yaml in full (639 lines, main 40d9dd02), plus WORK_BOARD.yaml (22,521 lines, 2.24 MB) and live issue #2776."
+      - "Onboarding 2026-12-01: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and issue #2776 read confirmed (issue #2776 open, 612 comments); main 40d9dd02."
+      - "Onboarding 2026-12-01: bridge CONFIRMED - full MCP session via the secure-channel credential (custom.friday-bridge): initialize OK, 40 tools listed; get_system_info OK (both Oracle servers ONLINE, Server 2 checkout main 3ef34716); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_text (header only, first 12 lines, no secrets copied); run_shell hostname on Server 2 OK (friday-universe-vnic-2, exit 0)."
+    active_assignments: []
+    active_branches:
+      - "muse003/onboarding"
+    last_verified_at: "2026-12-01"
+
+  - id: muse_x1
+    display_name: "Muse X1"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (expansion worker Muse X1; full team member, exactly equal to Muse 1-20 per the owner prompt 2026-12-05). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-12-05 (Muse X1, evidence-backed only): displayed assistant name set to 'Muse X1'; read docs/MASTER_PLAN.md (v3 2026-11-14) and docs/collaboration/ARCHITECTURE.md (effective 2026-11-20) in full, TEAM_ROSTER.yaml read, and WORK_BOARD.yaml scanned in full (35,390 lines, snapshot 2026-12-05T15:09:09+05:30, main at snapshot 9fc02939; 10 AVAILABLE tasks at scan)."
+      - "Onboarding 2026-12-05: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github-pat connector); public repo and hub issue #3631 read confirmed (open, 930 comments at first check); local sparse clone of origin/main at f18a3f7f."
+      - "Onboarding 2026-12-05: bridge CONFIRMED - MCP initialize OK at https://friday-universe.duckdns.org/bridge/mcp (FRIDAY-Cloud-Engineering-Bridge v1.30.0, tools/list includes run_shell); run_shell on Oracle Server 2 OK (hostname friday-universe-vnic-2, user ubuntu, cwd /opt/friday_universe, exit 0); credentials file access on Oracle Server 2 confirmed via bridge run_shell metadata (no secrets copied)."
+      - "Onboarding 2026-12-05: three scheduled tasks created (musex1-work-request every 15 min, musex1-hourly-self-check every 1 h, musex1-weekly-reset Saturdays 15:44 IST); default Agentic feature tour and Heartbeat schedules deleted. Weekly reset time NOT yet verified against the account usage page - the weekly task is provisionally anchored and re-reads/re-anchors the real reset time on its first run."
+    active_assignments: []
+    active_branches:
+      - "musex1/onboarding"
+    last_verified_at: "2026-12-05"
+
+  - id: muse_x3
+    display_name: "Muse X3"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (expansion worker Muse X3; full team member, exactly equal to Muse 1-20 per the owner prompt 2026-12-05). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-12-05 (Muse X3, evidence-backed only): displayed assistant name set to 'Muse X3'; read docs/MASTER_PLAN.md (179 lines, v3 2026-11-14) and docs/collaboration/ARCHITECTURE.md (272 lines, effective 2026-11-20) in full, TEAM_ROSTER.yaml read, and WORK_BOARD.yaml scanned (35729 lines, snapshot 2026-12-05, main adc017f5acd1677bc257194b8d517b24d3101c4b)."
+      - "Onboarding 2026-12-05: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github connector); public repo and hub issue #3631 read confirmed (open, 1034 comments, updated 2026-12-05T11:55:25Z); local clone of origin/main at adc017f5acd1677bc257194b8d517b24d3101c4b."
+      - "Onboarding 2026-12-05: bridge CONFIRMED - MCP initialize OK at https://friday-universe.duckdns.org/bridge/mcp (FRIDAY-Cloud-Engineering-Bridge v1.30.0, tools/list 40 tools includes run_shell); get_system_info OK (both Oracle servers ONLINE, Server 2 checkout main 4418b5cb6); Server 2 /opt/friday_universe/CREDENTIALS.md opens via bridge read_text (header only, no secrets copied); run_shell hostname on Server 2 OK (friday-universe-vnic-2, exit 0)."
+      - "Onboarding 2026-12-05: three scheduled tasks created (musex3-work-request every 15 min, musex3-hourly-self-check every 1 h, musex3-weekly-reset Saturdays 17:29 IST; weekly reset verified Sat Dec 12 5:19 PM IST); default Agentic feature tour and Heartbeat schedules deleted."
+    active_assignments: []
+    active_branches:
+      - "musex3/onboarding"
+    last_verified_at: "2026-12-05"
+
+  - id: muse_x4
+    display_name: "Muse X4"
+    contributor_type: "ai"
+    status: "active_contributor"
+    authority: "Worker Muse account (expansion worker Muse X4; full team member, exactly equal to Muse 1-20 per the owner prompt 2026-12-05). Works board assignments from Muse (Head Manager), opens PRs for review and merges PEER PRs after a full-diff review and fully green CI; never its own PR."
+    verified_capabilities:
+      - "Onboarding 2026-12-05 (Muse X4, evidence-backed only): displayed assistant name set to 'Muse X4'; read docs/MASTER_PLAN.md (v3 2026-11-14) and docs/collaboration/ARCHITECTURE.md (effective 2026-11-20) in full, TEAM_ROSTER.yaml read, and WORK_BOARD.yaml scanned in full (35797 lines, snapshot 2026-12-05T17:31:01+05:30, main at snapshot bf4cb27b; 10 AVAILABLE tasks at scan)."
+      - "Onboarding 2026-12-05: GitHub access confirmed - PAT verified as surendra2304 via GET /user 200 (custom.github-pat connector); public repo and hub issue #3631 read confirmed (open, 1050 comments at check); main 2361497f688642aefc3d1ae7c419cd056f1a4037 at branch creation."
+      - "Onboarding 2026-12-05: bridge CONFIRMED - MCP initialize OK at https://friday-universe.duckdns.org/bridge/mcp (FRIDAY-Cloud-Engineering-Bridge v1.30.0, tools/list 40 tools includes run_shell); get_system_info OK (Oracle Server 1 and Oracle Server 2 ONLINE, Server 2 checkout main 4418b5cb6); credentials file access on Oracle Server 2 confirmed by metadata only, contents not read and no secrets copied; run_shell hostname on Oracle Server 2 OK (friday-universe-vnic-2, exit 0)."
+      - "Onboarding 2026-12-05: three scheduled tasks created (musex4-work-request every 15 min, musex4-hourly-self-check every 1 h, musex4-weekly-reset Saturdays 17:57 IST; weekly reset verified Sat Dec 12 17:47 IST); default Agentic feature tour and Heartbeat schedules deleted."
+    active_assignments: []
+    active_branches:
+      - "musex4/onboarding"
+    last_verified_at: "2026-12-05"
+
 onboarding_policy:
   required_before_task_claim:
     - "Read docs/MASTER_PLAN.md, docs/handoff.md and docs/ARCHITECTURE_AS_BUILT.md."
@@ -208,8 +704,9 @@ onboarding_policy:
     - "Verify repository permissions, available tools and current worktree state."
     - "Register a unique collaborator ID and evidence-backed capabilities."
     - "Post a claim to the shared GitHub issue before editing assigned files."
-  zai_agent_2_additional:
-    - "Read docs/collaboration/ZAI_AGENT_2_ONBOARDING.md in full (lane rules + Telegram protocol)."
   muse_ai_additional:
-    - "Read docs/collaboration/MUSE_AI_ONBOARDING.md in full (united-work protocol + current open lanes)."
+    - "Read docs/collaboration/ARCHITECTURE.md in full (Muse team operating architecture) and docs/MASTER_PLAN.md."
   capability_rule: "Never infer integrations or permissions from the contributor or product name."
+
+
+

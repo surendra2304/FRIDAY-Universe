@@ -30,11 +30,24 @@ class GeminiProvider(BaseLLMProvider):
     # ("no longer available to new users") with this deployment's keys.
     # gemini-3.6-flash (verified generating) and gemini-3.8-flash (verified
     # listed; demand-limited on the free tier) added.
+    # TASK-INF-015: gemini-3.5-flash-lite added — the current Flash-Lite
+    # id (free tier 15 RPM / 500 RPD, verified from two independent
+    # free-project readings, Sep + Oct 2026). NOTE: listing here is the
+    # provider-adapter catalogue only; live generation with this
+    # deployment's keys is a post-merge probe, not claimed by INF-015.
+    # TASK-INF-017: gemini-2.5-flash-lite REMOVED. INF-015 kept the
+    # legacy access-limited id only because existing callers still
+    # named it (TASK-VOI-020's voice key-probe pin among them);
+    # TASK-VOI-021 moved that pin to the explicit gemini-3.5-flash-lite
+    # id, leaving the legacy entry with no production caller. Owner
+    # order 2026-11-19: the fleet pins gemini-3.5-flash-lite — the
+    # legacy id (which Google would silently route to 3.5 from
+    # 2026-12-01 anyway) no longer spends this deployment's keys.
     SUPPORTED_MODELS = [
         "gemini-flash-latest",
         "gemini-3.8-flash",
         "gemini-3.6-flash",
-        "gemini-2.5-flash-lite",
+        "gemini-3.5-flash-lite",
         "gemini-2.5-pro",
         "gemini-pro-latest",
     ]
@@ -105,6 +118,17 @@ class GeminiProvider(BaseLLMProvider):
     # hard-capped via thinkingConfig.thinkingBudget.
     DEFAULT_THINKING_TOKEN_ALLOWANCE = 1024
     MAX_OUTPUT_TOKENS_CEILING = 65536  # documented per-response output cap
+
+    # TASK-INF-011: measured on S1 (gemini-egress-diag, 2026-11-17), a
+    # tiny prompt to gemini-3.6-flash took 45.3s to first byte with
+    # default thinking and 22.6s with thinkingBudget=0 — the model's
+    # default reasoning adds ~13-23s of latency before any visible
+    # token, which is most of why Gemini blew the gateway's primary
+    # slice and failed over. Flash models therefore default to the
+    # GEMINI_FLASH_THINKING_BUDGET setting (0 = thinking off) instead
+    # of the allowance above. The allowance still governs the Pro
+    # family: Gemini 2.5 Pro cannot think below a 128-token budget,
+    # so sending it 0 would be an unsupported value.
     _THINKING_FAMILIES = ("gemini-3", "gemini-2.5")
     _THINKING_ALIASES = {"gemini-flash-latest", "gemini-pro-latest"}
 
@@ -119,6 +143,26 @@ class GeminiProvider(BaseLLMProvider):
         if "lite" in name:
             return False
         return name in self._THINKING_ALIASES or any(f in name for f in self._THINKING_FAMILIES)
+
+    @staticmethod
+    def _is_flash_model(model: str) -> bool:
+        """True for the Flash generation family (incl. the
+        gemini-flash-latest alias). Flash-Lite also matches this test
+        but never reaches the default plan: _thinks_by_default already
+        excludes it, and its payload stays thinkingConfig-free."""
+        return "flash" in (model or "").lower()
+
+    def _flash_thinking_budget(self) -> int:
+        """The configured default thinking budget for Flash models.
+
+        Settings field GEMINI_FLASH_THINKING_BUDGET (env-tunable),
+        measured default 0 = thinking disabled (TASK-INF-011).
+        Negative or unreadable values clamp to 0 — never guess a
+        positive budget the operator did not set."""
+        try:
+            return max(0, int(settings.GEMINI_FLASH_THINKING_BUDGET))
+        except (TypeError, ValueError):
+            return 0
 
     def _thinking_plan(self, request: ProviderRequest, model: str) -> dict[str, Any] | None:
         """Resolve how this request's thinking is budgeted.
@@ -157,6 +201,20 @@ class GeminiProvider(BaseLLMProvider):
             }
         if not self._thinks_by_default(model):
             return None
+        if self._is_flash_model(model):
+            # TASK-INF-011: Flash defaults to the configured budget
+            # (0 = thinking off; see the measurement note above). The
+            # plan is flagged default_minimal so _build_payload sends
+            # the thinkingConfig even when the caller declared no
+            # max_tokens — otherwise the disable would silently not
+            # apply to exactly the unbounded requests.
+            budget = self._flash_thinking_budget()
+            return {
+                "allowance": budget,
+                "thinking_config": {"thinkingBudget": budget},
+                "explicit": False,
+                "default_minimal": True,
+            }
         return {
             "allowance": self.DEFAULT_THINKING_TOKEN_ALLOWANCE,
             "thinking_config": {"thinkingBudget": self.DEFAULT_THINKING_TOKEN_ALLOWANCE},
@@ -198,9 +256,15 @@ class GeminiProvider(BaseLLMProvider):
                 )
                 if plan["thinking_config"] is not None:
                     payload["generationConfig"]["thinkingConfig"] = plan["thinking_config"]
-        elif plan is not None and plan["explicit"] and plan["thinking_config"] is not None:
+        elif (
+            plan is not None
+            and plan["thinking_config"] is not None
+            and (plan["explicit"] or plan.get("default_minimal"))
+        ):
             # No declared budget to protect, but honour a caller's
-            # explicit thinking configuration.
+            # explicit thinking configuration — and, for Flash models,
+            # the default thinking budget (TASK-INF-011), which must
+            # reach the wire even on unbounded requests.
             payload["generationConfig"]["thinkingConfig"] = plan["thinking_config"]
 
         if request.response_schema:
@@ -244,7 +308,31 @@ class GeminiProvider(BaseLLMProvider):
                         response_schema=request.response_schema,
                         extra_params=request.extra_params,
                     )
-                    return await self.generate(fallback_req)
+                    # TASK-INF-026: the failover is a substitution the caller
+                    # must be told about. Before this, the 3.6 response
+                    # carried no provenance at all, so the gateway reported
+                    # fallback_reason null while the selected flagship had
+                    # not served (measured live 2026-11-23: requested
+                    # gemini-3.8-flash, served gemini-3.6-flash, reason
+                    # null). Attach the adapter-level provenance the unified
+                    # manager reads, so the honest 503/substitution
+                    # disclosure names the cause. The streaming path cannot
+                    # carry this (it yields bare text chunks), so it stays
+                    # log-only there.
+                    fallback_resp = await self.generate(fallback_req)
+                    raw = fallback_resp.raw_response or {}
+                    raw["fallback_provenance"] = {
+                        "requested_provider": "gemini",
+                        "requested_model": model,
+                        "actual_provider": "gemini",
+                        "actual_model": "gemini-3.6-flash",
+                        "fallback_reason": (
+                            f"Gemini model {model} experienced 503 high demand; "
+                            "failing over to gemini-3.6-flash"
+                        ),
+                    }
+                    fallback_resp.raw_response = raw
+                    return fallback_resp
 
                 if response.status_code in (429, 503):
                     if attempt < max_attempts - 1:

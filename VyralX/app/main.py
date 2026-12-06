@@ -829,6 +829,29 @@ def analytics_summary_route(db: Session = Depends(get_db)):
         cohorts[tier] = cohorts.get(tier, 0) + 1
 
     avg_engagement = calculate_engagement_rate(total_views, total_likes, total_comments)
+
+    titles = {
+        job.youtube_video_id: job.title
+        for job in db.scalars(
+            select(PublishJob).where(
+                PublishJob.youtube_video_id.in_([m.youtube_video_id for m in metrics])
+            )
+        ).all()
+    }
+
+    def _performer(m: VideoMetric) -> dict:
+        return {
+            "youtube_video_id": m.youtube_video_id,
+            "publish_job_id": m.publish_job_id,
+            "title": titles.get(m.youtube_video_id, ""),
+            "view_count": m.view_count,
+            "like_count": m.like_count,
+            "comment_count": m.comment_count,
+            "engagement_rate": calculate_engagement_rate(m.view_count, m.like_count, m.comment_count),
+            "performance_tier": classify_performance_tier(m.view_count, m.like_count, m.comment_count),
+        }
+
+    # metrics is already ordered by views desc: head = top, tail = bottom.
     return {
         "total_videos_tracked": len(metrics),
         "total_views": total_views,
@@ -836,6 +859,8 @@ def analytics_summary_route(db: Session = Depends(get_db)):
         "total_comments": total_comments,
         "aggregate_engagement_rate": avg_engagement,
         "cohorts": cohorts,
+        "top_performers": [_performer(m) for m in metrics[:5]],
+        "bottom_performers": [_performer(m) for m in reversed(metrics[5:][-5:])],
     }
 
 
@@ -2408,3 +2433,31 @@ app.include_router(retention_router, prefix="/api/v1")
 # --- Real Media & Growth Engines (ClaudeAds, TopRank, OpenHiggsfield, Hyperframes) ---
 from app.services.real_media_routes import router as real_media_router
 app.include_router(real_media_router, prefix="/api/v1/vyralx")
+
+# --- IG Corpus Channel Strategy Integration (TASK-IG3-VYR-01) ---
+from app.services.channel_strategy import router as channel_strategy_router
+app.include_router(channel_strategy_router, prefix="/api/v1", tags=["IG Corpus Strategy"])
+# --- IG Corpus Stick-Figure Explainer Integration (TASK-IG3-VYR-02) ---
+from app.services.stick_figure import router as stick_figure_router
+app.include_router(stick_figure_router, prefix="/api/v1", tags=["IG Corpus Stick Figure"])
+# --- What-If Narrated Story Integration (TASK-VYR-069) ---
+from app.services.what_if import router as what_if_router
+app.include_router(what_if_router, prefix="/api/v1", tags=["What-If Narrated Story"])
+# --- IG Corpus Reddit Story Sourcing Integration (TASK-IG3-VYR-03) ---
+from app.services.reddit_trends import router as reddit_trends_router
+app.include_router(reddit_trends_router, prefix="/api/v1", tags=["IG Corpus Reddit Trends"])
+# --- IG Corpus Competitor-Ad Intelligence Integration (TASK-IG3-VYR-04) ---
+from app.services.competitor_ads import router as competitor_ads_router
+app.include_router(competitor_ads_router, prefix="/api/v1", tags=["IG Corpus Competitor Ads"])
+# --- IG Corpus Take Verification Integration (TASK-IG3-VYR-05) ---
+from app.services.take_verification import router as take_verification_router
+app.include_router(take_verification_router, prefix="/api/v1", tags=["IG Corpus Take Verification"])
+# --- IG Corpus Motion Templates Integration (TASK-IG3-VYR-07) ---
+from app.services.motion_templates import router as motion_templates_router
+app.include_router(motion_templates_router, prefix="/api/v1", tags=["IG Corpus Motion Templates"])
+# --- IG Corpus Idea Generator Integration (TASK-IG3-VYR-08) ---
+from app.services.idea_generator import router as idea_generator_router
+app.include_router(idea_generator_router, prefix="/api/v1", tags=["IG Corpus Idea Generator"])
+# --- IG Corpus Production Rules Integration (TASK-IG3-VYR-09) ---
+from app.services.production_rules import router as production_rules_router
+app.include_router(production_rules_router, prefix="/api/v1", tags=["IG Corpus Production Rules"])

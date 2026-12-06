@@ -6,7 +6,7 @@ import pytest
 from cortex_api.main import app
 from fastapi.testclient import TestClient
 
-from tests.conftest import friday_headers
+from Cortex.tests.conftest import friday_headers
 
 
 @pytest.fixture

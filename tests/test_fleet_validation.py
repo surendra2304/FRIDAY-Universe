@@ -1,7 +1,15 @@
 from pathlib import Path
+import sys
 import unittest
 
-from scripts.validate_fleet import AGENTS, mirror_workflow_violations, validate_repository
+# TASK-REL-161 follow-up: bare `scripts` binds to FRIDAY/scripts in
+# whole-repo collection (regular package wins the name), so the
+# repo-root scripts/ module is imported by path, not by package name.
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent.parent / "scripts")
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from validate_fleet import AGENTS, mirror_workflow_violations, validate_repository
 
 
 class FleetValidationTests(unittest.TestCase):

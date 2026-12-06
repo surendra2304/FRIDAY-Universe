@@ -1,0 +1,75 @@
+# TASK-P22-797 live probe — analysis output (S1 Cortex journal, bridge run_shell, read-only)
+# Probe window: 2026-12-05 ~15:50-15:55 IST. Analysis executed on S1 over /tmp/tp1_p22_797_journal.txt (4,782 lines, 756,143 B, sha256 65de1e6197d28d05191b81a7c85827129fea53c3cc50f392f700fafcf1cc8fa0).
+# Companion script: docs/collaboration/TASK-P22-797-PROBE.py
+
+{
+  "journal_path": "/tmp/tp1_p22_797_journal.txt",
+  "journal_lines": 4782,
+  "window": [
+    "2026-12-03T15:50:00+05:30",
+    "2026-12-05T15:50:00+05:30"
+  ],
+  "first_line": "2026-12-03T15:50:06+0530 friday-universe-vnic python[1330430]: [2026-12-03 15:50:05] [INFO] [cortex]: HTTP Request: GET http://10.0.0.121:8001/ready \"HTTP/1.1 2",
+  "last_line": "2026-12-05T15:50:05+0530 friday-universe-vnic python[2565506]: [2026-12-05 15:50:05] [INFO] [cortex]: HTTP Request: GET http://10.0.0.121:8001/ready \"HTTP/1.1 2",
+  "in_window_lines": 4780,
+  "in_window_first": "2026-12-03T15:50:06+0530 friday-universe-vnic python[1330430]: [2026-12-03 15:50:05] [INFO] [cortex]: HTTP Request: GET http://10.0.0.121:8001/ready \"HTTP/1.1 2",
+  "in_window_last": "2026-12-05T15:49:21+0530 friday-universe-vnic python[2565506]: [2026-12-05 15:49:21] [INFO] [cortex]: HTTP Request: GET http://10.0.0.121:8001/ready \"HTTP/1.1 2",
+  "ready_lines": 3627,
+  "ready_200_ok": 3627,
+  "ready_non200": 0,
+  "ready_non200_sample": [],
+  "probe_cadence_mean_s": 47.6,
+  "probe_gap_max_s": 1566.0,
+  "probe_gaps_top3": [
+    {
+      "gap_s": 1566.0,
+      "from": "2026-12-04T14:59:28",
+      "to": "2026-12-04T15:25:34"
+    },
+    {
+      "gap_s": 1220.0,
+      "from": "2026-12-05T11:59:16",
+      "to": "2026-12-05T12:19:36"
+    },
+    {
+      "gap_s": 1056.0,
+      "from": "2026-12-04T16:00:43",
+      "to": "2026-12-04T16:18:19"
+    }
+  ],
+  "sends_total": 7,
+  "sends_200_ok": 7,
+  "sends_failed": 0,
+  "sends": [
+    "2026-12-04T00:05:32+0530 friday-universe-vnic python[1330430]: [2026-12-04 00:05:31] [INFO] [cortex]: HTTP Request: POST https://api.telegram.org/bot***/sendMessage \"HTTP/1.1 200 OK\"",
+    "2026-12-04T06:36:17+0530 friday-universe-vnic python[1330430]: [2026-12-04 06:36:17] [INFO] [cortex]: HTTP Request: POST https://api.telegram.org/bot***/sendMessage \"HTTP/1.1 200 OK\"",
+    "2026-12-04T13:28:21+0530 friday-universe-vnic python[1330430]: [2026-12-04 13:28:21] [INFO] [cortex]: HTTP Request: POST https://api.telegram.org/bot***/sendMessage \"HTTP/1.1 200 OK\"",
+    "2026-12-04T16:25:16+0530 friday-universe-vnic python[2565506]: [2026-12-04 16:25:16] [INFO] [cortex]: HTTP Request: POST https://api.telegram.org/bot***/sendMessage \"HTTP/1.1 200 OK\"",
+    "2026-12-05T00:33:51+0530 friday-universe-vnic python[2565506]: [2026-12-05 00:33:50] [INFO] [cortex]: HTTP Request: POST https://api.telegram.org/bot***/sendMessage \"HTTP/1.1 200 OK\"",
+    "2026-12-05T06:36:07+0530 friday-universe-vnic python[2565506]: [2026-12-05 06:36:06] [INFO] [cortex]: HTTP Request: POST https://api.telegram.org/bot***/sendMessage \"HTTP/1.1 200 OK\"",
+    "2026-12-05T13:01:21+0530 friday-universe-vnic python[2565506]: [2026-12-05 13:01:21] [INFO] [cortex]: HTTP Request: POST https://api.telegram.org/bot***/sendMessage \"HTTP/1.1 200 OK\""
+  ],
+  "sends_by_pid": {
+    "1330430": 3,
+    "2565506": 4
+  },
+  "keyword_lines": 8,
+  "keyword_sample": [
+    "2026-12-04T14:50:03+0530 friday-universe-vnic python[1330430]: [2026-12-04 14:50:01] [WARNING] [cortex]: circuit[ai_universe] CLOSED -> OPEN (3 consecutive failures)",
+    "2026-12-04T14:52:21+0530 friday-universe-vnic python[1330430]: [2026-12-04 14:52:21] [WARNING] [cortex]: circuit[ai_universe] OPEN -> CLOSED (probe succeeded)",
+    "2026-12-04T15:24:44+0530 friday-universe-vnic python[2565506]: [2026-12-04 15:24:44] [INFO] [cortex]: Background self-healing started (enabled=True, interval=30s)",
+    "2026-12-04T15:38:57+0530 friday-universe-vnic python[2565506]: [2026-12-04 15:38:56] [WARNING] [cortex]: self-healing: ensuring the AI Universe client runs in deterministic fallback",
+    "2026-12-04T15:57:24+0530 friday-universe-vnic python[2565506]: [2026-12-04 15:57:23] [WARNING] [cortex]: self-healing: ensuring the AI Universe client runs in deterministic fallback",
+    "2026-12-04T15:58:48+0530 friday-universe-vnic python[2565506]: [2026-12-04 15:58:47] [WARNING] [cortex]: self-healing: ensuring the AI Universe client runs in deterministic fallback",
+    "2026-12-05T12:10:33+0530 friday-universe-vnic python[2565506]: [2026-12-05 12:10:33] [WARNING] [cortex]: circuit[ai_universe] CLOSED -> OPEN (3 consecutive failures)",
+    "2026-12-05T12:19:37+0530 friday-universe-vnic python[2565506]: [2026-12-05 12:19:37] [WARNING] [cortex]: circuit[ai_universe] OPEN -> CLOSED (probe succeeded)"
+  ],
+  "health_get_lines": 577,
+  "risk_report_lines": 0,
+  "ratio_check_lines": 0,
+  "ratio": {
+    "messages_sent": 7,
+    "ai_universe_fires": 0,
+    "failed_sends": 0
+  }
+}

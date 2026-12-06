@@ -11,15 +11,27 @@ on:
       - 'Inference/app/services/**'
       - 'Inference/tests/test_forge_goal_and_test_generation.py'
       - 'Inference/tests/test_python_fence_boundaries.py'
+      - 'Inference/tests/test_inf015_flash_lite_catalogue.py'
+      - 'Inference/tests/test_test_generation_reliability_rel026.py'
+      - 'Inference/tests/test_unified_manager_cache_scope.py'
+      - 'Inference/tests/test_forge_code_review_is_evidence_based.py'
+      - 'Inference/tests/test_forge_output_is_verified.py'
+      - 'Inference/tests/test_source_repair_context.py'
       - 'Memora/core/memory/search_service.py'
       - 'Memora/tests/test_direct_evidence_ranking.py'
       - 'IntelX/intelx/api/**'
+      - 'IntelX/tests/**'
       - 'VyralX/app/**'
       - 'VyralX/tests/**'
       - 'tests/test_live_research_task_contract.py'
       - 'tests/test_safe_fleet_deploy.py'
+      - 'tests/**'
+      - 'Inference/tests/**'
+      - 'Memora/tests/**'
+      - 'scripts/ci_test_collection_audit.py'
       - '.github/workflows/deploy-monorepo.yml'
       - '.github/workflows/owner-workflows.yml'
+      - 'Stratex/**'
   push:
     branches: [main, 'arena/TASK-WF-004-*']
     paths:
@@ -30,39 +42,187 @@ on:
       - 'Inference/app/services/**'
       - 'Inference/tests/test_forge_goal_and_test_generation.py'
       - 'Inference/tests/test_python_fence_boundaries.py'
+      - 'Inference/tests/test_inf015_flash_lite_catalogue.py'
+      - 'Inference/tests/test_test_generation_reliability_rel026.py'
+      - 'Inference/tests/test_unified_manager_cache_scope.py'
+      - 'Inference/tests/test_forge_code_review_is_evidence_based.py'
+      - 'Inference/tests/test_forge_output_is_verified.py'
+      - 'Inference/tests/test_source_repair_context.py'
       - 'Memora/core/memory/search_service.py'
       - 'Memora/tests/test_direct_evidence_ranking.py'
       - 'IntelX/intelx/api/**'
+      - 'IntelX/tests/**'
       - 'VyralX/app/**'
       - 'VyralX/tests/**'
       - 'tests/test_live_research_task_contract.py'
       - 'tests/test_safe_fleet_deploy.py'
+      - 'tests/**'
+      - 'Inference/tests/**'
+      - 'Memora/tests/**'
+      - 'scripts/ci_test_collection_audit.py'
       - '.github/workflows/deploy-monorepo.yml'
       - '.github/workflows/owner-workflows.yml'
+      - 'Stratex/**'
 
 permissions:
   contents: read
 
 jobs:
-  contracts:
+  detect-changes:
+    # TASK-REL-120: per-agent-subtree path filters for the contracts
+    # job (REL-106 did friday-universe-ci.yml only). Same dorny
+    # filter, same `shared` semantics: any shared hit runs the full
+    # contracts suite. Non-PR events (push = merge to main) force
+    # every output true via the force-full step, so the merge run is
+    # always the full suite.
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      shared: ${{ steps.filter.outputs.shared || steps.force-full.outputs.shared }}
+      any_code: ${{ steps.filter.outputs.any_code || steps.force-full.outputs.any_code }}
+      friday: ${{ steps.filter.outputs.friday || steps.force-full.outputs.friday }}
+      forge: ${{ steps.filter.outputs.forge || steps.force-full.outputs.forge }}
+      memora: ${{ steps.filter.outputs.memora || steps.force-full.outputs.memora }}
+      inference: ${{ steps.filter.outputs.inference || steps.force-full.outputs.inference }}
+      futuris: ${{ steps.filter.outputs.futuris || steps.force-full.outputs.futuris }}
+      intelx: ${{ steps.filter.outputs.intelx || steps.force-full.outputs.intelx }}
+      stratex: ${{ steps.filter.outputs.stratex || steps.force-full.outputs.stratex }}
+      vyralx: ${{ steps.filter.outputs.vyralx || steps.force-full.outputs.vyralx }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Record job start time
+        run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
+        id: filter
+        # TASK-REL-120: the filter only evaluates on pull_request.
+        # Every other event takes the force-full step below instead.
+        if: github.event_name == 'pull_request'
+        with:
+          base: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.ref }}
+          filters: |
+            # `shared` mirrors REL-106: CI config, shared scripts/tests
+            # and root config — any hit runs the full contracts suite.
+            shared:
+              - '.github/workflows/owner-workflows.yml'
+              - '.github/workflows/deploy-monorepo.yml'
+              - 'scripts/**'
+              - 'tests/**'
+              - 'pyproject.toml'
+              - 'setup.cfg'
+              - 'requirements*.txt'
+              - 'Dockerfile'
+              - 'docker-compose*.yml'
+              - 'docker-compose*.yaml'
+            any_code:
+              - '.github/workflows/owner-workflows.yml'
+              - '.github/workflows/deploy-monorepo.yml'
+              - 'scripts/**'
+              - 'tests/**'
+              - 'pyproject.toml'
+              - 'setup.cfg'
+              - 'requirements*.txt'
+              - 'Dockerfile'
+              - 'docker-compose*.yml'
+              - 'docker-compose*.yaml'
+              - 'FRIDAY/**'
+              - 'Forge/**'
+              - 'Memora/**'
+              - 'Inference/**'
+              - 'Futuris/**'
+              - 'IntelX/**'
+              - 'Stratex/**'
+              - 'VyralX/**'
+            friday:
+              - 'FRIDAY/**'
+            forge:
+              - 'Forge/**'
+            memora:
+              - 'Memora/**'
+            inference:
+              - 'Inference/**'
+            futuris:
+              - 'Futuris/**'
+            intelx:
+              - 'IntelX/**'
+            stratex:
+              - 'Stratex/**'
+            vyralx:
+              - 'VyralX/**'
+      # TASK-REL-120: full suite on merge to main. The dorny filter
+      # only runs on pull_request; every other event forces all
+      # outputs true so no contracts step is skipped. The `||`
+      # fallback in the job outputs above picks the force-full value
+      # only when the filter step was skipped (its outputs are then
+      # empty); 'false' is a non-empty string, so a real filter
+      # result is never overridden.
+      - name: Force full suite on non-PR events
+        id: force-full
+        if: github.event_name != 'pull_request'
+        run: |
+          for output in shared any_code friday forge memora inference futuris intelx stratex vyralx; do
+            echo "$output=true" >> "$GITHUB_OUTPUT"
+          done
+      - name: Report job duration
+        if: always()
+        run: |
+          end=$(date +%s)
+          start=${JOB_START_EPOCH:-$end}
+          elapsed=$((end - start))
+          echo "Job duration: ${elapsed}s"
+          echo "- Job duration: ${elapsed}s" >> "$GITHUB_STEP_SUMMARY"
+  contracts:
+    runs-on: ubuntu-latest
+    needs: detect-changes
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Record job start time
+        run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
+      - name: Guard — every test file shipped in this PR is collected (TASK-REL-068)
+        # TASK-REL-120: unconditional — the guard validates the PR
+        # diff itself, so it must run even when every agent step is
+        # path-skipped (same rule as the REL-088 tier-1 gate in
+        # friday-universe-ci.yml).
+        env:
+          GUARD_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/ci_test_collection_audit.py
       - name: Install workflow contract dependencies
+        # TASK-STR-113 follow-up: gate on any_code, not shared/friday.
+        # Every agent contracts step needs these deps (e.g. httpx);
+        # on an agent-only PR shared/friday are false, so the install
+        # was skipped and the agent step failed at collection.
+        # any_code covers every path any step gate can match.
+        if: needs.detect-changes.outputs.any_code == 'true'
         run: >-
           python -m pip install pytest pytest-asyncio fastapi uvicorn httpx
           pydantic-settings 'sqlalchemy[asyncio]' rich python-dotenv psutil beautifulsoup4
           google-genai 'livekit-agents>=1,<2' mcp icalendar recurring-ical-events
           pillow pyperclip openai numpy PyYAML google-api-python-client anthropic aiosqlite
       - name: Exercise four workflow and authority contracts (no external calls)
+        if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.friday == 'true'
         run: |
           python -m pytest -q \
             tests/test_live_research_task_contract.py \
             tests/test_safe_fleet_deploy.py \
+            tests/test_fleet_cd_rel098_recovery_guard.py \
+            tests/test_fleet_cd_p11_04_stratex_target.py \
+            tests/test_rel068_collection_canary.py \
+            tests/test_rel068_canary_base_proof.py \
+            tests/test_rel109_canary_run3.py \
+            tests/test_rel068_canary_run4.py \
+            tests/test_rel081_gate_failure_summary.py \
+            tests/test_rel086_test_failure_summary.py \
+            tests/test_sen032_live_probes.py \
+            tests/test_worker_run_dispatch.py \
             FRIDAY/tests/test_four_owner_workflows.py \
             FRIDAY/tests/test_persona_clock_annotations.py \
             FRIDAY/tests/test_intelx_research_dispatch.py \
@@ -72,16 +232,41 @@ jobs:
             FRIDAY/tests/test_batch4_memory_brain.py \
             FRIDAY/tests/test_memory_commands.py \
             FRIDAY/tests/test_voice_tool_security.py \
+            FRIDAY/tests/test_voice_livekit_health_route.py \
             FRIDAY/tests/test_api_origin_enforcement.py \
+            FRIDAY/tests/test_val007_chat_auth_gate.py \
             FRIDAY/tests/test_batch3_delegations.py \
             FRIDAY/tests/test_batch3_part2.py \
             FRIDAY/tests/test_memora_hardening.py \
+            FRIDAY/tests/test_orch_012_fallback_fix.py \
             FRIDAY/tests/test_intent_classifier_tier.py \
             FRIDAY/tests/test_gemini_tool_schema_validity.py \
             FRIDAY/tests/test_rel_010_pool_exhaustion.py \
             FRIDAY/tests/test_telegram_webhook.py \
-            FRIDAY/tests/test_rel018_scrubber_prose.py
+            FRIDAY/tests/test_telegram_gateway_escape.py \
+            FRIDAY/tests/test_owner_notify.py \
+            FRIDAY/tests/test_frd025_callsite_wiring.py \
+            FRIDAY/tests/test_frd028_self_report_gate.py \
+            FRIDAY/tests/test_rel018_scrubber_prose.py \
+            FRIDAY/tests/test_autonomous_daemon_task_source.py \
+            FRIDAY/tests/test_pro002_intelx_watch.py \
+            FRIDAY/tests/test_int016_instant_lane.py \
+            FRIDAY/tests/test_frd029_activity_timestamps.py \
+            FRIDAY/tests/test_frd030_live_activity_timestamp.py \
+            FRIDAY/tests/test_frd064_tracemalloc_watch.py \
+            FRIDAY/tests/test_codex_invariants_and_mesh.py \
+            FRIDAY/tests/test_friday_health_contract.py \
+            FRIDAY/tests/test_agent_health_proxy.py \
+            FRIDAY/tests/test_fleet_probe_labelling.py \
+            FRIDAY/tests/test_fleet_status_truth.py \
+            FRIDAY/tests/test_obs003_health_honesty.py \
+            FRIDAY/tests/test_tier1_resilience_and_contracts.py \
+            FRIDAY/tests/test_container_compatibility.py \
+            FRIDAY/tests/test_frd041_memory_guard.py \
+            FRIDAY/tests/test_reflex_scan_imports_guard.py \
+            FRIDAY/tests/e2e/test_tier1_features.py
       - name: Generated-code ingestion and saved verification status
+        if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.forge == 'true'
         env:
           PYTHONPATH: Forge
         run: |
@@ -92,9 +277,13 @@ jobs:
             Forge/tests/unit/test_gate_blocked_rel026.py \
             Forge/tests/unit/test_tester_synthesis_note_rel023.py \
             Forge/tests/unit/test_delegate_verification_status.py \
+            Forge/tests/unit/test_delegate_mode_truthfulness.py \
+            Forge/tests/unit/test_delegate_schedules_execution.py \
+            Forge/tests/unit/test_task_execute_contract.py \
             Forge/tests/unit/test_missing_test_truthfulness.py \
             Forge/tests/unit/test_verification.py \
             Forge/tests/unit/test_goal_fidelity_contract.py \
+            Forge/tests/unit/test_self_improve.py \
             Forge/tests/unit/test_context_manager.py \
             Forge/tests/unit/test_repair_preservation_and_embedded_tests.py \
             Forge/tests/unit/test_generation_boundary_regressions.py \
@@ -103,6 +292,7 @@ jobs:
             Forge/tests/unit/test_execution_security_gates.py \
             Forge/tests/unit/test_delivery_verification_consistency.py \
             Forge/tests/unit/test_source_backed_repair.py \
+            Forge/tests/unit/test_repair_dispatch_tool.py \
             Forge/tests/unit/test_artifact_receipts.py \
             Forge/tests/unit/test_portable_fixture_repair.py \
             Forge/tests/unit/test_source_bound_receipts.py \
@@ -110,8 +300,29 @@ jobs:
             Forge/tests/unit/test_task_forge_002_recovery_escalation.py \
             Forge/tests/unit/test_task_forge_002_routing.py \
             Forge/tests/unit/test_task_forge_002_truthful_completion.py \
-            Forge/tests/unit/test_developer_ai_universe.py
+            Forge/tests/unit/test_developer_ai_universe.py \
+            Forge/tests/test_frg001_cage.py \
+            Forge/tests/test_frg017_idle_experiments.py \
+            Forge/tests/test_frg017_wiring_gates.py \
+            Forge/tests/test_frg019_idle_stale.py \
+            Forge/tests/test_p22118_idle_promote_tiebreak.py \
+            Forge/tests/test_frg022_workflow_passes.py \
+            Forge/tests/test_ig2_frg02_code_graph.py \
+            Forge/tests/test_ig2_frg03_ocr_review.py \
+            Forge/tests/test_frg028_build_run.py \
+            Forge/tests/test_frg030_gradio_layer.py \
+            Forge/tests/test_frg011_verdict_consistency.py \
+            Forge/tests/test_frg009_provider_wiring.py \
+            Forge/tests/test_p22_109_routes_provider_stamp.py \
+            Forge/tests/test_frg035_test_dependency_provisioning.py \
+            Forge/tests/test_frg040_checker_deadlines.py \
+            Forge/tests/unit/test_orchestrator_task_lesson.py \
+            Forge/tests/unit/test_orchestrator_lesson_recall.py \
+            Forge/tests/unit/test_unguarded_writers_guard.py \
+            Forge/tests/unit/test_repair_refactor_guard.py \
+            Forge/tests/unit/test_generic_funnel_guard.py
       - name: Direct memory evidence outranks graph-only context
+        if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.memora == 'true'
         env:
           PYTHONPATH: Memora
           MEMORA_ENV: testing
@@ -123,8 +334,11 @@ jobs:
             Memora/tests/test_hybrid_search.py \
             Memora/tests/test_oracle_vector_tenant_isolation.py \
             Memora/tests/test_cross_tenant_context_isolation.py \
-            Memora/tests/test_memory_access_controller_auth.py
+            Memora/tests/test_memory_access_controller_auth.py \
+            Memora/tests/test_health_observation_metadata.py \
+            Memora/tests/test_health_readiness_truth.py
       - name: Goal-specific code and honest generated-test contracts
+        if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.inference == 'true'
         env:
           PYTHONPATH: Inference
         run: |
@@ -135,8 +349,105 @@ jobs:
             Inference/tests/test_forge_code_review_is_evidence_based.py \
             Inference/tests/test_python_fence_boundaries.py \
             Inference/tests/test_forge_output_is_verified.py \
-            Inference/tests/test_source_repair_context.py
+            Inference/tests/test_source_repair_context.py \
+            Inference/tests/test_inf015_flash_lite_catalogue.py \
+            Inference/tests/test_rel047_gateway_guards.py \
+            Inference/tests/test_gemini_token_accounting.py \
+            Inference/tests/test_inf030_apinex_fallback.py \
+            Inference/tests/test_inf008_failover_drill.py \
+            Inference/tests/test_key_inventory_report.py \
+            Inference/tests/test_universal_task_and_waterfall.py \
+            Inference/tests/test_inf042_free_tier_routes.py \
+            Inference/tests/test_inf038_needle_router.py \
+            Inference/tests/test_inf039_bytez_guard.py
+      - name: Futuris health-capability contracts (TASK-REL-067)
+        if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.futuris == 'true'
+        env:
+          PYTHONPATH: Futuris
+          # Mock Oracle DSN: futuris.infra.config validates DATABASE_URL at
+          # import time (fail-closed, Oracle-only), so the conftest import
+          # raises RuntimeError and pytest exits 4 without it. The tests
+          # themselves run against throwaway SQLite engines; nothing here
+          # connects to Oracle. Same mock value as validate-monorepo.yml.
+          DATABASE_URL: oracle+oracledb://mock:mock@localhost:1521/FREE
+        run: |
+          python -m pip install -r Futuris/requirements.txt aiosqlite
+          python -m pytest -q \
+            Futuris/tests/test_futuris_health_contract.py \
+            Futuris/tests/api/test_health.py \
+            Futuris/tests/api/test_hostile_inputs.py \
+            Futuris/tests/test_fut030_calendar_context.py \
+            Futuris/tests/api/test_market_calendar_context.py \
+            Futuris/tests/test_fut031_reference_only_guardrail.py \
+            Futuris/tests/market_data/test_backbone.py \
+            Futuris/tests/market_data/test_providers.py \
+            Futuris/tests/market_data/test_api.py \
+            Futuris/tests/features/test_event_context.py \
+            Futuris/tests/api/test_market_event_context.py
+      - name: IntelX health-capability contracts (TASK-REL-067)
+        if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.intelx == 'true'
+        env:
+          PYTHONPATH: IntelX
+        run: |
+          python -m pip install -r IntelX/requirements.txt aiosqlite
+          python -m pytest -q \
+            IntelX/tests/test_intelx_health_contract.py \
+            IntelX/tests/test_health.py \
+            IntelX/tests/test_healthz_liveness.py \
+            IntelX/tests/test_int040_outbox_shipper.py
+      - name: IntelX synthesis verification contracts
+        if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.intelx == 'true'
+        env:
+          PYTHONPATH: IntelX
+        run: |
+          python -m pip install -r IntelX/requirements.txt
+          python -m pytest -q IntelX/tests/test_int005_verification_pass.py
+      - name: Stratex forward-test and self-experiment contracts
+        if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.stratex == 'true'
+        run: |
+          python -m pip install 'pandas>=2.2,<4' requests flask flask-cors python-binance
+          python -m pytest -q \
+            Stratex/tests/test_fwd018_bollinger_variants.py \
+            Stratex/tests/test_fwd018_ichimoku_variants.py \
+            Stratex/tests/test_fwd018_lane_visibility.py \
+            Stratex/tests/test_fwd018_shock_variants.py \
+            Stratex/tests/test_fwd021_overlay_service.py \
+            Stratex/tests/test_fwd028_overlay_allowlist_gate.py \
+            Stratex/tests/test_fwd024_panel_xs.py \
+            Stratex/tests/test_exp001_self_experiments.py \
+            Stratex/tests/test_exp002_ensemble_book.py \
+            Stratex/tests/test_str047_scope_admission.py \
+            Stratex/tests/test_exp004_daemon_wiring.py \
+            Stratex/tests/test_str_exp_006_starvation_breaker.py \
+            Stratex/tests/test_str_exp_007_probe_poll.py \
+            Stratex/tests/test_pep001_pepperstone_ctrader_adapter.py \
+            Stratex/tests/test_fwd026_adoption_opened_at.py \
+            Stratex/tests/test_fwd020_supertrend_bare_lane.py \
+            Stratex/tests/test_str_daemon_002_daily_summary_throttle.py \
+            Stratex/tests/test_str_daemon_003_startup_pair_throttle.py \
+            Stratex/tests/test_str_daemon_004_send_log.py \
+            Stratex/tests/test_engine_capability_truthfulness.py \
+            Stratex/tests/test_str_fwd_032_classic_testnet_excision.py \
+            Stratex/tests/test_live_trading_guard.py \
+            Stratex/tests/test_binance_futures_agent.py \
+            Stratex/tests/test_binance_futures_live_gate.py \
+            Stratex/tests/test_binance_futures_oms_adapter.py \
+            Stratex/tests/test_data_client.py \
+            Stratex/tests/test_emergency_halt_endpoint.py \
+            Stratex/tests/test_quant_agent.py \
+            Stratex/tests/test_telegram_bot.py \
+            Stratex/tests/test_daemon_heartbeat_health.py \
+            Stratex/tests/test_rel_071_stratex_health_path.py \
+            Stratex/tests/test_str076_repo_implement_wave1.py \
+            Stratex/tests/test_daily_fill_ledger_reconciliation.py \
+            Stratex/tests/test_str081_emotion_journal.py \
+            Stratex/tests/test_pairs_trading_str068.py \
+            Stratex/tests/test_g1_reconcile.py
+      - name: Install ffmpeg for VyralX real-render contracts
+        if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.vyralx == 'true'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Review-required project persistence and worker boundaries
+        if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.vyralx == 'true'
         env:
           APP_ENV: development
           DATA_DIR: /tmp/vyralx-contract-data
@@ -144,9 +455,49 @@ jobs:
           RENDER_DIR: /tmp/vyralx-contract-renders
           PYTHONPATH: VyralX
         run: |
+          python -m pip install 'edge-tts>=6.1,<8.0' 'yt-dlp>=2025.1'
           python -m pytest -q VyralX/tests/test_review_required_project.py \
-            VyralX/tests/test_project_pipeline_e2e.py VyralX/tests/test_project_review.py
+            VyralX/tests/test_project_pipeline_e2e.py VyralX/tests/test_project_review.py \
+            VyralX/tests/test_viral_framing.py VyralX/tests/test_vyr014_quality_gates.py \
+            VyralX/tests/test_vyr031_script_stage_yield.py VyralX/tests/test_vyr032_doubled_caption.py \
+            VyralX/tests/test_viral_loop.py \
+            VyralX/tests/test_vyr001_autopilot_cycle_budget.py \
+            VyralX/tests/test_vyr035_mpt_cycle_deadline.py \
+            VyralX/tests/test_vyr036_autonomous_loop_budget.py \
+            VyralX/tests/test_path_c_lane_retired.py VyralX/tests/test_ig3_vyr10_scene_assembly_eval.py VyralX/tests/test_vyr037_discovery_helpers.py VyralX/tests/test_vyr039_remix_music_bed.py \
+            VyralX/tests/test_viral_bgm.py VyralX/tests/test_vyr045_caption_dedup.py \
+            VyralX/tests/test_vyr045_caption_wiring.py \
+            VyralX/tests/test_vyr055_discovery_helpers.py \
+            VyralX/tests/test_vyr053_pool.py \
+            VyralX/tests/test_vyr057_pool.py \
+            VyralX/tests/test_vyr055_refresh3_pool.py \
+            VyralX/tests/test_vyr061_best_take_gate.py \
+            VyralX/tests/test_vyr060_bad_take_detection.py \
+            VyralX/tests/test_vyr064_pd_whitelist.py \
+            VyralX/tests/test_vyr044_held_render_qa.py \
+            VyralX/tests/test_vyr074_mapping.py \
+            VyralX/tests/test_vyr065_niche_guard.py \
+            VyralX/tests/test_vyr062_stick_figure_series.py \
+            VyralX/tests/test_vyr069_what_if_story.py \
+            VyralX/tests/test_ig_vyr09_format_tooling.py \
+            VyralX/tests/test_vyr083_format_registry.py \
+            VyralX/tests/test_vyr081_gta6_series.py \
+            VyralX/tests/test_vyr079_openfilm_adapter.py \
+            VyralX/tests/test_vyr079_nextwork_style.py
       - name: Compile fresh research and deployed voice wiring
+        # TASK-REL-120: compileall over the IntelX router and the
+        # FRIDAY voice tree — runs when either subtree (or shared)
+        # changed.
+        if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.friday == 'true' || needs.detect-changes.outputs.intelx == 'true'
         run: >-
           python -m compileall -q IntelX/intelx/api/router.py
           IntelX/intelx/api/live_research_task.py FRIDAY/src/friday/voice
+      - name: Report job duration
+        if: always()
+        run: |
+          end=$(date +%s)
+          start=${JOB_START_EPOCH:-$end}
+          elapsed=$((end - start))
+          echo "Job duration: ${elapsed}s"
+          echo "- Job duration: ${elapsed}s" >> "$GITHUB_STEP_SUMMARY"
+

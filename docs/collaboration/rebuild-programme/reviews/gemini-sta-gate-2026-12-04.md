@@ -1,0 +1,2 @@
+# Gemini 2 — STA records gate, 2026-12-04 (filed 2026-12-04; Gemini conversation 6eed60c5376d9ad4)
+ALL FIVE RECORDS READY, no REVISE: STA-002 (stall trigger + provisional anomaly clock + replay-only Phase B), STA-001A (venue-reconciled ages, OVERDUE-only, read-only), STA-001B (deps STA-001A PASS + STR-126 VERIFIED; owner sign-off execution-time; UNKNOWN exclusion), STA-003A (UNKNOWN register, signed verdict + snapshot, stay-frozen abort), STA-003B (execution-time owner gates, venue-reconciled closes only). Release order confirmed. The STA family is READY to file.

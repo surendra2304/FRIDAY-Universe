@@ -97,6 +97,7 @@ class AgentDispatchConfig:
     api_key: str = ""
     auth_header: str = "x-api-key"
     action_path: str = ""
+    extra_headers: dict[str, str] = field(default_factory=dict)
 
 
 class UniverseDispatchBus:
@@ -148,14 +149,19 @@ class UniverseDispatchBus:
     def _register_default_agents(self) -> None:
         """Register default agent dispatch configurations."""
         # Real fleet endpoints from AGENTS.yaml (single source of truth for ports).
-        # Server 1 = 10.0.0.121 hosts the core agents; Server 2 = 10.0.0.120 hosts the rest.
+        # Deployed layout (TASK-VAL-006, 2026-11-22; TASK-P15-04 F1 fix,
+        # 2026-11-30): S1 = 10.0.0.121 (Inference, Memora, Forge) + loopback
+        # Sentinel and Cortex (127.0.0.1:8009); server 6 = 32.236.185.237
+        # (IntelX :8005, Futuris :8004) — IntelX/Futuris moved off S2
+        # (10.0.0.120, nothing listens there); Stratex on AWS U1 via the S1
+        # SSH tunnel 127.0.0.1:18003; VyralX on AWS 16.176.9.247:8010.
         # Every value is overridable with FRIDAY_DISPATCH_<NAME>_URL.
         agents = [
             ("Inference", "http://10.0.0.121:8001"), ("Memora", "http://10.0.0.121:8002"),
-            ("Stratex", "http://10.0.0.121:8003"), ("Futuris", "http://10.0.0.121:8004"),
-            ("IntelX", "http://10.0.0.121:8005"), ("Forge", "http://10.0.0.121:8006"),
-            ("Sentinel", "http://10.0.0.120:8008"), ("Cortex", "http://10.0.0.120:8009"),
-            ("VyralX", "http://10.0.0.120:8010"),
+            ("Stratex", "http://127.0.0.1:18003"), ("Futuris", "http://32.236.185.237:8004"),
+            ("IntelX", "http://32.236.185.237:8005"), ("Forge", "http://10.0.0.121:8006"),
+            ("Sentinel", "http://127.0.0.1:8008"), ("Cortex", "http://127.0.0.1:8009"),
+            ("VyralX", "http://16.176.9.247:8010"),
         ]
         for name, default_base in agents:
             service = name.lower()
@@ -166,12 +172,27 @@ class UniverseDispatchBus:
                 or os.getenv(f"{key}_URL")
                 or default_base
             ).rstrip("/")
-            api_key = (
-                os.getenv(f"FRIDAY_DISPATCH_{key}_API_KEY")
-                or os.getenv(f"FRIDAY_{key}_API_KEY")
-                or os.getenv(f"{key}_API_KEY")
-                or ""
-            )
+            if service == "memora":
+                # TASK-P19-22 (F2): Memora authenticates the CALLER identity
+                # (X-Agent-Name + that agent's per-agent key, see
+                # Memora/apps/api/dependencies.py AGENT_API_KEY_ENV_VARS).
+                # The bus calls as FRIDAY, so resolve FRIDAY's key only.
+                # The generic {KEY}_API_KEY fallback would pick
+                # MEMORA_API_KEY -- Memora's own identity key -- which
+                # Memora rightly rejects as "Invalid agent credentials"
+                # for the friday identity. Fail closed (no key) instead.
+                api_key = (
+                    os.getenv("FRIDAY_DISPATCH_MEMORA_API_KEY")
+                    or os.getenv("FRIDAY_API_KEY")
+                    or ""
+                )
+            else:
+                api_key = (
+                    os.getenv(f"FRIDAY_DISPATCH_{key}_API_KEY")
+                    or os.getenv(f"FRIDAY_{key}_API_KEY")
+                    or os.getenv(f"{key}_API_KEY")
+                    or ""
+                )
             auth_header = os.getenv(
                 f"FRIDAY_DISPATCH_{key}_AUTH_HEADER", "x-api-key"
             ).strip() or "x-api-key"
@@ -180,26 +201,36 @@ class UniverseDispatchBus:
             action_path = os.getenv(
                 f"FRIDAY_DISPATCH_{key}_ACTION_PATH", default_action_path,
             )
-            self.register_agent(
-                name, base, f"{base}/health", api_key=api_key,
-                auth_header=auth_header, action_path=action_path,
+            # TASK-P19-22 (F2): Memora resolves the expected key by
+            # X-Agent-Name, so the bus must name its caller identity by
+            # default instead of depending on an optional env header.
+            extra_headers: dict[str, str] = (
+                {"X-Agent-Name": "FRIDAY"} if service == "memora" else {}
             )
-            # Optional extra header, e.g. FRIDAY_DISPATCH_MEMORA_EXTRA_HEADER="X-Agent-Name: FRIDAY"
+            # Optional extra header override, e.g.
+            # FRIDAY_DISPATCH_MEMORA_EXTRA_HEADER="X-Agent-Name: FRIDAY"
             extra = os.getenv(f"FRIDAY_DISPATCH_{key}_EXTRA_HEADER", "").strip()
             if extra and ":" in extra:
                 hn, hv = extra.split(":", 1)
-                self._configs[name].extra_headers = {hn.strip(): hv.strip()}
+                extra_headers[hn.strip()] = hv.strip()
+            self.register_agent(
+                name, base, f"{base}/health", api_key=api_key,
+                auth_header=auth_header, action_path=action_path,
+                extra_headers=extra_headers,
+            )
 
     def register_agent(self, agent_name: str, base_url: str,
                        health_url: str = "", timeout_sec: float = 30.0,
                        max_retries: int = 3, api_key: str = "",
                        auth_header: str = "x-api-key",
-                       action_path: str = "") -> AgentDispatchConfig:
+                       action_path: str = "",
+                       extra_headers: dict[str, str] | None = None) -> AgentDispatchConfig:
         """Register an agent with its endpoint and optional credential."""
         config = AgentDispatchConfig(
             agent_name=agent_name, base_url=base_url,
             health_url=health_url, timeout_sec=timeout_sec, max_retries=max_retries,
             api_key=api_key, auth_header=auth_header, action_path=action_path,
+            extra_headers=dict(extra_headers or {}),
         )
         self._configs[agent_name] = config
         return config
@@ -215,7 +246,7 @@ class UniverseDispatchBus:
     def _headers(config: AgentDispatchConfig) -> dict[str, str]:
         """Attach a configured service credential when present."""
         headers = {config.auth_header: config.api_key} if config.api_key else {}
-        headers.update(getattr(config, "extra_headers", None) or {})
+        headers.update(config.extra_headers or {})
         return headers
 
     @staticmethod
@@ -292,10 +323,14 @@ class UniverseDispatchBus:
         """TASK-CORE-003: create + dispatch the task record, when a store is wired."""
         if self._task_records is None:
             return
-        self._task_records.create(
-            task_id, description=f"Dispatch {action} to {agent}",
-            owner_agent=agent,
-        )
+        # TASK-CORE-003-R1: when the caller threads a router task_id, the
+        # router already created the record at submission; creating again
+        # would raise ValueError. Create only when absent, then dispatch.
+        if self._task_records.get(task_id) is None:
+            self._task_records.create(
+                task_id, description=f"Dispatch {action} to {agent}",
+                owner_agent=agent,
+            )
         self._task_records.record_dispatch(task_id)
 
     @staticmethod
@@ -374,8 +409,24 @@ class UniverseDispatchBus:
             error=last_error,
         )
 
+    @staticmethod
+    def _resolve_task_id(task_id: str | None) -> str:
+        """TASK-CORE-003-R1: honor a caller-threaded (router) task_id.
+
+        One production task ID must survive router -> dispatch -> peer ->
+        receipt/status, so when the caller supplies the router's ID the bus
+        must not mint its own ``disp_`` ID. Without one, behavior is exactly
+        as before. A blank ID fails loud instead of silently re-minting.
+        """
+        if task_id is None:
+            return f"disp_{uuid.uuid4().hex[:12]}"
+        if not str(task_id).strip():
+            raise HTTPException(status_code=422, detail="task_id must be non-empty when provided")
+        return str(task_id)
+
     async def dispatch_async(self, agent: str, action: str, payload: dict[str, Any],
-                              priority: int = 100, timeout_sec: float = 0.0) -> TaskReceipt:
+                              priority: int = 100, timeout_sec: float = 0.0,
+                              task_id: str | None = None) -> TaskReceipt:
         """Dispatch a task to an agent via real HTTP with retry logic."""
         config = self._configs.get(agent)
         if not config:
@@ -383,7 +434,7 @@ class UniverseDispatchBus:
         if config.circuit_open:
             raise HTTPException(status_code=503, detail=f"Circuit open for {agent}")
 
-        task_id = f"disp_{uuid.uuid4().hex[:12]}"
+        task_id = self._resolve_task_id(task_id)
         envelope = TaskEnvelope(
             task_id=task_id, agent=agent, action=action, payload=payload,
             priority=priority,
@@ -405,7 +456,8 @@ class UniverseDispatchBus:
         return receipt
 
     def dispatch(self, agent: str, action: str, payload: dict[str, Any],
-                 priority: int = 100, timeout_sec: float = 0.0) -> TaskReceipt:
+                 priority: int = 100, timeout_sec: float = 0.0,
+                 task_id: str | None = None) -> TaskReceipt:
         """Dispatch a task to an agent (synchronous wrapper)."""
         config = self._configs.get(agent)
         if not config:
@@ -413,7 +465,7 @@ class UniverseDispatchBus:
         if config.circuit_open:
             raise HTTPException(status_code=503, detail=f"Circuit open for {agent}")
 
-        task_id = f"disp_{uuid.uuid4().hex[:12]}"
+        task_id = self._resolve_task_id(task_id)
         envelope = TaskEnvelope(
             task_id=task_id, agent=agent, action=action, payload=payload,
             priority=priority,
@@ -471,6 +523,7 @@ class UniverseDispatchBus:
             receipt = self.dispatch(
                 task["agent"], task["action"], task.get("payload", {}),
                 task.get("priority", 100), task.get("timeout_sec", 0),
+                task_id=task.get("task_id"),
             )
             receipts.append(receipt)
         return receipts
@@ -630,9 +683,16 @@ engine = UniverseDispatchBus(task_records=get_shared_task_records())
 
 @router.post("/dispatch/send")
 async def dispatch_task(agent: str, action: str, payload: dict[str, Any],
-                         priority: int = 100, timeout_sec: float = 0.0):
-    """Dispatch a task to a specialist agent via real HTTP."""
-    receipt = await engine.dispatch_async(agent, action, payload, priority, timeout_sec)
+                         priority: int = 100, timeout_sec: float = 0.0,
+                         task_id: str | None = None):
+    """Dispatch a task to a specialist agent via real HTTP.
+
+    TASK-CORE-003-R1: pass the router task_id through so the dispatch,
+    peer envelope, receipt and status all carry the one production ID.
+    """
+    receipt = await engine.dispatch_async(
+        agent, action, payload, priority, timeout_sec, task_id=task_id,
+    )
     return {
         "task_id": receipt.task_id,
         "agent": receipt.agent,
@@ -651,6 +711,7 @@ async def dispatch_batch(tasks: list[dict[str, Any]]):
         receipt = await engine.dispatch_async(
             task["agent"], task["action"], task.get("payload", {}),
             task.get("priority", 100), task.get("timeout_sec", 0),
+            task_id=task.get("task_id"),
         )
         receipts.append(receipt)
     return {

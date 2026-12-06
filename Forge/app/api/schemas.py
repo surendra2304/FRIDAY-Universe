@@ -84,6 +84,10 @@ class TaskSummaryResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     archived: bool = False
+    # TASK-P22-401 (slice 2): FRG-009 provider stamp on the list view —
+    # which provider generated the build (mock/degraded disclosure);
+    # None for a clean build or a task that has not completed.
+    provider_stamp: dict[str, Any] | None = None
 
 
 class TaskResponse(BaseModel):
@@ -110,6 +114,9 @@ class TaskDetailResponse(TaskResponse):
     provenance_summary: str | None = None
     latest_checkpoint_id: str | None = None
     checkpoints_count: int = 0
+    # TASK-P22-379: FRG-009 provider stamp — which provider generated the
+    # build (mock/degraded disclosure); None for a clean build.
+    provider_stamp: dict[str, Any] | None = None
 
 
 class TaskActionResponse(BaseModel):

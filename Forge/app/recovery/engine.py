@@ -120,6 +120,16 @@ class RecoveryEngine:
             f"({diagnosis.error_message[:80]})"
         )
 
+        # TASK-FRG-013: a TEST_DEFECT diagnosis has exactly one sound
+        # repair -- the deterministic golden correction below. Every
+        # ladder route would aim at the (corroborated-correct)
+        # implementation or ask a model to invent a replacement
+        # constant, which is the failure mode being fixed.
+        if diagnosis.failure_class == FailureClass.TEST_DEFECT:
+            return await self._correct_golden_values(
+                task_id, failed_evidence, diagnosis
+            )
+
         target_file = self._resolve_target_file(task_id, diagnosis)
 
         last_message = ""
@@ -325,6 +335,167 @@ class RecoveryEngine:
                 f"{type(exc).__name__}: {exc}"
             )
 
+    async def _correct_golden_values(
+        self,
+        task_id: str,
+        failed_evidence: VerificationEvidence,
+        diagnosis: FailureDiagnosis,
+    ) -> tuple[bool, str, RepairPatch | None]:
+        """TASK-FRG-013: deterministic correction of fabricated goldens.
+
+        The golden-value checker proved -- by executing the
+        implementation -- that specific expected literals in the
+        generated tests are invented, and recorded the computed values
+        in the evidence issues. This route replaces exactly those
+        literals with the computed values: no model is consulted, so
+        the correction cannot hallucinate a new constant. Discipline
+        mirrors the ladder: fail-closed segment verification (a file
+        that changed since the battery ran is never written), the
+        compile gate, the anti-loop guard, audit events, and a full
+        re-verification whose result is the route's verdict.
+        """
+        from app.verification.golden_values import apply_golden_corrections
+
+        records = [
+            issue
+            for issue in (failed_evidence.issues or [])
+            if isinstance(issue, dict)
+            and issue.get("kind") == "golden_value_test_defect"
+            and issue.get("file")
+            and issue.get("actual_repr")
+        ]
+        if not records:
+            return (
+                False,
+                "Golden correction: the evidence carries no correction "
+                "records; nothing deterministic to apply.",
+                None,
+            )
+        if len(records) > 64:
+            return (
+                False,
+                f"Golden correction: {len(records)} fabricated values is "
+                "beyond the deterministic route's bound (64); leaving the "
+                "failure to the standard paths.",
+                None,
+            )
+
+        by_file: dict[str, list[dict]] = {}
+        for record in records:
+            by_file.setdefault(str(record["file"]), []).append(record)
+
+        last_patch: RepairPatch | None = None
+        for target_file, file_records in by_file.items():
+            try:
+                content = self.exec_engine.fs.read_file(
+                    task_id, target_file, role="debugger"
+                )
+            except Exception as exc:
+                return (
+                    False,
+                    f"Golden correction: could not read '{target_file}' "
+                    f"({type(exc).__name__}: {exc}); no file was corrected.",
+                    last_patch,
+                )
+            corrected = apply_golden_corrections(content, file_records)
+            if corrected is None:
+                return (
+                    False,
+                    f"Golden correction: '{target_file}' changed since "
+                    "verification (a recorded segment no longer matches); "
+                    "refusing to write on stale positions.",
+                    last_patch,
+                )
+            if corrected == content:
+                continue
+            patch = RepairPatch(
+                target_file=target_file,
+                original_snippet=None,
+                replacement_snippet=corrected,
+                explanation=(
+                    "TASK-FRG-013 golden correction: replaced "
+                    f"{len(file_records)} fabricated expected literal(s) "
+                    "with the values computed by executing the "
+                    "implementation (see Golden Value Verification)."
+                ),
+                patch_type="rewrite",
+            )
+            if not self._patch_is_sound(task_id, patch):
+                return (
+                    False,
+                    f"Golden correction: corrected '{target_file}' would "
+                    "not compile; nothing written for that file.",
+                    last_patch,
+                )
+            allowed, reason = self.loop_guard.can_attempt_repair(
+                task_id=task_id,
+                failure_class=diagnosis.failure_class,
+                patch_content=patch.replacement_snippet,
+            )
+            if not allowed:
+                await self._audit(
+                    task_id,
+                    "recovery.escalated",
+                    {"reason": reason, "diagnosis": diagnosis.model_dump(mode="json")},
+                )
+                return False, f"Recovery Escalation: {reason}", last_patch
+            self.loop_guard.record_repair_attempt(
+                task_id=task_id,
+                failure_class=diagnosis.failure_class,
+                patch_content=patch.replacement_snippet,
+            )
+            await self._audit(
+                task_id,
+                "recovery.attempted",
+                {
+                    "failure_class": diagnosis.failure_class.value,
+                    "target_file": target_file,
+                    "explanation": patch.explanation,
+                    "route": "golden_correction",
+                },
+            )
+            self._remember_repair(task_id, diagnosis, patch, "golden_correction", "attempted")
+            if not self.applicator.apply_patch(task_id, patch, role="debugger"):
+                return (
+                    False,
+                    f"Golden correction: failed to write '{target_file}'.",
+                    last_patch,
+                )
+            last_patch = patch
+            logger.info(
+                f"[Task {task_id}] Golden correction applied to "
+                f"'{target_file}' ({len(file_records)} literal(s))"
+            )
+
+        if last_patch is None:
+            return False, "Golden correction: no file needed correction.", None
+
+        new_report = await self.verifier.verify_task(task_id)
+        if new_report.all_passed:
+            logger.info(
+                f"[Task {task_id}] Recovery succeeded via route "
+                "'golden_correction'! All verification checks passed."
+            )
+            self._record_repair_lesson(task_id, diagnosis, last_patch, True, "golden_correction")
+            await self._audit(
+                task_id,
+                "recovery.succeeded",
+                {"target_file": last_patch.target_file, "route": "golden_correction"},
+            )
+            return (
+                True,
+                "Recovery succeeded via route 'golden_correction'. "
+                "All checks passing.",
+                last_patch,
+            )
+        self._record_repair_lesson(task_id, diagnosis, last_patch, False, "golden_correction")
+        return (
+            False,
+            "Golden correction applied but re-verification failed: "
+            f"{new_report.failure_reasons}",
+            last_patch,
+        )
+
     async def _create_missing_module_patch(
         self, task_id: str, diagnosis: FailureDiagnosis
     ) -> RepairPatch | None:
@@ -337,7 +508,8 @@ class RecoveryEngine:
         agent route's repair intake skips anything not already in the
         project), and the Debugger escalation kept targeting main.py. This
         route fires only when ALL of these hold: the diagnosis is
-        dependency_missing; the evidence names a bare top-level module; the
+        dependency_missing; the evidence names a bare top-level module or
+        (the completeness gate's shape) a relative code-file path; the
         module is not a stdlib name (a missing stdlib module is an
         environment problem, not a project file); ``<module>.py`` is absent
         from the workspace; and the task goal, the architecture spec or
@@ -347,34 +519,94 @@ class RecoveryEngine:
         and the ladder's compile gate still applies before anything is
         written, so a bad generation changes nothing.
         """
-        if diagnosis.failure_class != FailureClass.DEPENDENCY_MISSING:
+        self._last_create_rejection = None
+
+        def reject(reason: str) -> None:
+            self._last_create_rejection = reason
             return None
+
+        if diagnosis.failure_class != FailureClass.DEPENDENCY_MISSING:
+            return reject(
+                f"diagnosis class is {diagnosis.failure_class.value}, "
+                "not dependency_missing"
+            )
         # The classifier names the missing module in failing_file; fall back
         # to the interpreter's own phrasing in the evidence text.
         module = None
-        named = re.fullmatch(
-            r"([A-Za-z_][A-Za-z0-9_]*)\.py", diagnosis.failing_file or ""
-        )
-        if named:
-            module = named.group(1)
-        else:
-            text = f"{diagnosis.error_message}\n{diagnosis.stack_trace or ''}"
-            match = re.search(r"No module named '([A-Za-z_][A-Za-z0-9_]*)'", text)
-            if match:
-                module = match.group(1)
-        if not module:
-            return None
-        if module in sys.stdlib_module_names:
-            return None
-        target_file = f"{module}.py"
+        target_file = None
+        path_shaped = False
+        # The completeness gate speaks paths: it passes the full relative
+        # path of the missing file (e.g. "taskboard/db.py"). Accept that
+        # shape directly -- the naming check below validates the full path
+        # against the goal, spec and manifest, which is exactly the
+        # provenance the gate computed its expected set from. (Before this,
+        # a path-shaped target matched neither extraction below and the
+        # route returned None before the naming check and before any
+        # provider call, so no file inside a directory could ever heal.)
+        raw_target = (diagnosis.failing_file or "").strip().replace("\\", "/")
+        while raw_target.startswith("./"):
+            raw_target = raw_target[2:]
+        raw_target = raw_target.lstrip("/")
+        parts = raw_target.split("/")
+        if (
+            len(parts) > 1
+            and all(part not in ("", ".", "..") for part in parts)
+            and "." in parts[-1]
+            and parts[-1].rsplit(".", 1)[0]
+            and "." + parts[-1].rsplit(".", 1)[-1].lower()
+            in {
+                ".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java",
+                ".c", ".h", ".cpp", ".hpp", ".cc", ".sh", ".rb", ".php",
+                ".swift", ".kt",
+            }
+        ):
+            target_file = raw_target
+            module = parts[-1].rsplit(".", 1)[0]
+            path_shaped = True
+            if (
+                parts[0] in sys.stdlib_module_names
+                or module in sys.stdlib_module_names
+            ):
+                return reject(
+                    f"'{target_file}' resolves to a standard-library name "
+                    f"('{parts[0]}'/'{module}'); a missing standard-library "
+                    "module is an environment problem, not a project file"
+                )
+        if target_file is None:
+            named = re.fullmatch(
+                r"([A-Za-z_][A-Za-z0-9_]*)\.py", diagnosis.failing_file or ""
+            )
+            if named:
+                module = named.group(1)
+            else:
+                text = f"{diagnosis.error_message}\n{diagnosis.stack_trace or ''}"
+                match = re.search(r"No module named '([A-Za-z_][A-Za-z0-9_]*)'", text)
+                if match:
+                    module = match.group(1)
+            if not module:
+                return reject(
+                    f"failing_file '{diagnosis.failing_file}' is neither a "
+                    "bare module name nor a relative code-file path, and "
+                    "the evidence names no missing module"
+                )
+            if module in sys.stdlib_module_names:
+                return reject(
+                    f"'{module}' is a standard-library name; a missing "
+                    "standard-library module is an environment problem, "
+                    "not a project file"
+                )
+            target_file = f"{module}.py"
         try:
             existing = self.exec_engine.fs.search_files(
                 task_id, pattern="*.py", role="debugger"
             )
         except Exception:
-            return None
+            return reject(
+                "workspace listing failed while checking whether "
+                f"'{target_file}' already exists"
+            )
         if any(p == target_file or p.endswith("/" + target_file) for p in existing):
-            return None
+            return reject(f"'{target_file}' already exists in the workspace")
 
         goal, requirements = await self._load_task_objective(task_id)
         spec_text = ""
@@ -401,7 +633,9 @@ class RecoveryEngine:
             and target_file not in spec_text
             and target_file not in manifest_text
         ):
-            return None
+            return reject(
+                f"'{target_file}' is not named by the goal, spec or manifest"
+            )
 
         try:
             from app.agents.parser import LLMResponseParser
@@ -429,29 +663,42 @@ class RecoveryEngine:
                 f"[Task {task_id}] Missing-module creation for '{target_file}' "
                 f"failed at the provider call: {type(exc).__name__}"
             )
-            return None
+            return reject(f"provider call failed: {type(exc).__name__}")
         if not reply or reply.confidence < 0.70 or not reply.answer:
-            return None
+            return reject(
+                "provider reply was empty or below the 0.70 confidence bar"
+            )
         files = LLMResponseParser.extract_files(reply.answer, default_filename=target_file)
         if len(files) != 1 or files[0].relative_path != target_file:
-            return None
+            return reject(
+                "provider reply did not contain exactly the requested "
+                f"file '{target_file}'"
+            )
         content = files[0].content
         try:
             compile(content, target_file, "exec")
         except (SyntaxError, ValueError):
-            return None
+            return reject(f"generated content for '{target_file}' did not compile")
         logger.info(
             f"[Task {task_id}] Recovery creating missing project module '{target_file}'"
         )
+        if path_shaped:
+            explanation = (
+                f"Created missing project module {target_file}: the "
+                "completeness gate named it in the goal, spec or file "
+                "manifest and the file was absent from the workspace."
+            )
+        else:
+            explanation = (
+                f"Created missing project module {target_file}: verification "
+                f"reported \"No module named '{module}'\" and the file was "
+                "absent from the workspace."
+            )
         return RepairPatch(
             target_file=target_file,
             original_snippet=None,
             replacement_snippet=content,
-            explanation=(
-                f"Created missing project module {target_file}: verification "
-                f"reported \"No module named '{module}'\" and the file was "
-                "absent from the workspace."
-            ),
+            explanation=explanation,
             patch_type="create",
         )
 
@@ -488,10 +735,13 @@ class RecoveryEngine:
         )
         patch = await self._create_missing_module_patch(task_id, diagnosis)
         if not patch:
+            reason = (
+                getattr(self, "_last_create_rejection", None)
+                or "unspecified rejection"
+            )
             return False, (
-                f"Create route produced no module for '{target_file}' "
-                "(provider unavailable, below the confidence bar, or "
-                "the file is not named by the goal, spec or manifest)."
+                f"Create route produced no module for '{target_file}': "
+                f"{reason}."
             )
         if not self._patch_is_sound(task_id, patch):
             return False, (

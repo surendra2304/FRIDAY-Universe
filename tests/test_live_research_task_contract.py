@@ -217,3 +217,101 @@ def test_collector_passes_fetched_prose_not_hidden_script_or_search_snippets():
     assert 'HIDDEN' not in documents[0]['text']
     assert 'INVENTED' not in documents[0]['text']
     assert 'Battery capacity' in documents[0]['text']
+
+
+def test_entailment_failure_reasons_reach_the_stored_run():
+    # TASK-INT-053: when synthesis degrades on entailment, the per-finding
+    # reasons must reach the stored run (synthesis_error + source_failures),
+    # not just the generic code — otherwise the next failure cannot name
+    # its failing leg without a live reproduction.
+    search = SimpleNamespace(fetch=AsyncMock(return_value=[SimpleNamespace(title='Fixture', url='https://example.org/doc')]))
+    fetch = SimpleNamespace(fetch=AsyncMock(return_value=SimpleNamespace(status_code=200, content_type='text/plain', final_url='https://example.org/doc', content=b'Battery capacity is measured and reported in this synthetic source document. It is a sufficiently long passage for the fixture.')))
+    failures = [{"source_id": "public-one", "reason": "unsupported_entity:Zanzibar"}]
+    synthesis = AsyncMock(return_value={'status': 'DEGRADED', 'error': 'synthesis_entailment_unverified', 'entailment_failures': failures, 'findings': []})
+    result = asyncio.run(m.collect_live_brief('battery capacity', search, fetch, synthesize=synthesis))
+    assert result['status'] == 'DEGRADED'
+    assert result['synthesis_error']['reason'] == 'synthesis_entailment_unverified'
+    assert result['synthesis_error']['entailment_failures'] == failures
+    assert any(f.get('entailment_failures') == failures for f in result['source_failures'])
+
+
+def test_cited_raw_findings_get_distinct_envelope_error_without_receipt():
+    # TASK-P22-09: fully cited raw findings (synthesis failed) are not
+    # "unverified" — the envelope names the synthesis failure distinctly,
+    # stays DEGRADED and still issues no receipt. Genuinely unverified
+    # payloads keep sourced_findings_unverified.
+    cited = valid_result()
+    cited["status"] = "DEGRADED"
+    cited["answer_kind"] = "unsynthesised_raw_findings"
+    cited["synthesis_error"] = {"reason": "synthesis_ReadTimeout"}
+    result = asyncio.run(m.run_live_research("fixture", "batteries", AsyncMock(return_value=cited)))
+    assert result["status"] == "DEGRADED"
+    assert result["error"] == "synthesis_failed_cited_findings"
+    assert "receipt" not in result
+    assert result["result"]["findings"] == cited["findings"]
+
+    uncited = valid_result()
+    uncited["status"] = "DEGRADED"
+    uncited["answer_kind"] = "unsynthesised_raw_findings"
+    uncited["findings"] = [{"statement": "uncited claim", "citations": []}]
+    result = asyncio.run(m.run_live_research("fixture", "batteries", AsyncMock(return_value=uncited)))
+    assert result["status"] == "DEGRADED"
+    assert result["error"] == "sourced_findings_unverified"
+    assert "receipt" not in result
+
+
+def test_synthesis_timeout_retries_once_inside_budget():
+    # TASK-P22-09: one timeout retry inside the remaining budget; a draft
+    # that succeeds on the retry keeps the exact SUCCESS contract.
+    search = SimpleNamespace(fetch=AsyncMock(return_value=[SimpleNamespace(title='Fixture', url='https://example.org/doc')]))
+    fetch = SimpleNamespace(fetch=AsyncMock(return_value=SimpleNamespace(status_code=200, content_type='text/plain', final_url='https://example.org/doc', content=b'Battery capacity is measured and reported in this synthetic source document.')))
+    calls = {"n": 0}
+
+    async def synthesis(query, documents):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise TimeoutError("fixture gateway timeout")
+        sid = documents[0]['source_id']
+        return {'status': 'SUCCESS', 'answer_kind': 'source_attributed_model_draft',
+                'quotes_verified': True, 'semantic_entailment_verified': False, 'synthesis_provider': 'fixture',
+                'findings': [{'statement': 'Battery capacity is measured and reported by the fixture source.',
+                              'quote': 'Battery capacity is measured and reported in this synthetic source document.',
+                              'status': 'source_attributed_model_draft',
+                              'citations': [{'source_id': sid, 'source_title': 'Fixture', 'source_url': 'https://example.org/doc'}]}]}
+
+    async def run():
+        deadline = asyncio.get_running_loop().time() + 30.0
+        return await m.collect_live_brief('battery capacity', search, fetch, synthesize=synthesis,
+                                          synthesis_deadline=deadline, synthesis_reserve=1.0)
+
+    result = asyncio.run(run())
+    assert calls["n"] == 2
+    assert result['status'] == 'SUCCESS'
+    assert result['answer_kind'] == 'source_attributed_model_draft'
+
+
+def test_synthesis_bounded_by_deadline_degrades_to_raw_findings():
+    # TASK-P22-09: a synthesis draw that would overrun the pipeline budget
+    # is cut at the deadline and degrades to labelled raw findings instead
+    # of discarding the run at the outer 100s wait_for.
+    import time
+
+    search = SimpleNamespace(fetch=AsyncMock(return_value=[SimpleNamespace(title='Fixture', url='https://example.org/doc')]))
+    fetch = SimpleNamespace(fetch=AsyncMock(return_value=SimpleNamespace(status_code=200, content_type='text/plain', final_url='https://example.org/doc', content=b'Battery capacity is measured and reported in this synthetic source document.')))
+
+    async def synthesis(query, documents):
+        await asyncio.sleep(30)
+        raise AssertionError("must be cut by the synthesis budget")
+
+    async def run():
+        deadline = asyncio.get_running_loop().time() + 1.0
+        return await m.collect_live_brief('battery capacity', search, fetch, synthesize=synthesis,
+                                          synthesis_deadline=deadline, synthesis_reserve=0.2)
+
+    started = time.monotonic()
+    result = asyncio.run(run())
+    assert time.monotonic() - started < 10
+    assert result['status'] == 'DEGRADED'
+    assert result['answer_kind'] == 'unsynthesised_raw_findings'
+    assert result['synthesis_error']['reason'] == 'synthesis_TimeoutError'
+    assert result['findings'], 'extractive findings must survive a bounded synthesis timeout'

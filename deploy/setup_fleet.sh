@@ -17,21 +17,56 @@ if [[ "$SERVER_ROLE" != "1" && "$SERVER_ROLE" != "2" ]]; then
 fi
 
 REPO_DIR="/opt/friday_universe"
-VENV_DIR="/opt/friday_universe/venv"
+# Fleet Python 3.12 upgrade (work item W4): the fleet interpreter is
+# CPython 3.12 and the shared venv lives beside the retired 3.10 one
+# (/opt/friday_universe/venv, kept untouched for rollback). Both are
+# overridable for a deliberate, explicit rollback rebuild only:
+#   FLEET_PYTHON=python3.10 VENV_DIR=/opt/friday_universe/venv \
+#     FLEET_LOCK_FILE=<3.10-era lock> bash deploy/setup_fleet.sh [1|2]
+# Never rely on the host's bare `python3` here: on the Ubuntu 22.04
+# hosts that is still 3.10, and creating the fleet venv from it was
+# exactly how a rebuild would silently regress the fleet.
+FLEET_PYTHON="${FLEET_PYTHON:-python3.12}"
+VENV_DIR="${VENV_DIR:-/opt/friday_universe/venv312}"
+# Packages install from this server's union lock (work item W5) — the
+# single source of package truth for the shared venv. If the lock is
+# missing the setup FAILS: the pre-upgrade behaviour (unpinned package
+# subsets installed with `|| true`) let the live venvs drift ahead of
+# every manifest, and a silent fallback would recreate that drift.
+LOCK_FILE="${FLEET_LOCK_FILE:-$REPO_DIR/deploy/requirements-server${SERVER_ROLE}.lock}"
 
-echo "=== [1/4] Ensuring Python Virtual Environment ==="
+if [ ! -f "$LOCK_FILE" ]; then
+    echo "ERROR: union lock not found: $LOCK_FILE" >&2
+    echo "Fleet packages install from the per-server union locks" >&2
+    echo "(deploy/requirements-server1.lock / requirements-server2.lock)." >&2
+    echo "Commit the lock (work item W5) or set FLEET_LOCK_FILE explicitly." >&2
+    exit 1
+fi
+
+echo "=== [1/4] Ensuring Python Virtual Environment ($FLEET_PYTHON -> $VENV_DIR) ==="
 if [ ! -d "$VENV_DIR" ]; then
-    python3 -m venv "$VENV_DIR"
+    "$FLEET_PYTHON" -m venv "$VENV_DIR"
+fi
+
+# Guard: never install a lock into a venv built by another interpreter
+# line (e.g. VENV_DIR pointed at the retired 3.10 venv during the
+# cutover) — pip would happily place pure-Python wheels there and the
+# fleet would boot a mixed, unplanned environment.
+VENV_PY_VER="$("$VENV_DIR/bin/python" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+WANT_PY_VER="$("$FLEET_PYTHON" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+if [ "$VENV_PY_VER" != "$WANT_PY_VER" ]; then
+    echo "ERROR: $VENV_DIR runs Python $VENV_PY_VER but FLEET_PYTHON is $WANT_PY_VER." >&2
+    echo "Refusing to install $LOCK_FILE into a mismatched venv." >&2
+    exit 1
 fi
 
 "$VENV_DIR/bin/pip" install --upgrade --no-cache-dir pip setuptools wheel
-"$VENV_DIR/bin/pip" install --no-cache-dir \
-    fastapi uvicorn pydantic pydantic-settings oracledb sqlalchemy httpx requests python-dotenv \
-    cryptography rich psutil aiohttp aiosqlite asyncpg jinja2 python-multipart aiofiles
+"$VENV_DIR/bin/pip" install --no-cache-dir -r "$LOCK_FILE"
 
-# Compatibility patch for Python 3.10
-echo "UTC = timezone.utc" | sudo tee -a /usr/lib/python3.10/datetime.py 2>/dev/null || true
-echo "class StrEnum(str, Enum): pass" | sudo tee -a /usr/lib/python3.10/enum.py 2>/dev/null || true
+# The Python 3.10 stdlib compatibility patch that used to be appended
+# here (UTC/StrEnum backports into /usr/lib/python3.10) is retired:
+# REL-050's code-level shims made it redundant, and on 3.11+ the native
+# names exist. It must never run again.
 
 echo "=== [2/4] Configuring Canonical Databases (Oracle Autonomous 23ai) ==="
 # TASK-DATA-001 remediation (2026-11-10): this section previously constructed
@@ -51,9 +86,13 @@ sudo rm -f /etc/default/friday_universe.env
 find "$REPO_DIR" -maxdepth 3 \( -name "*.db" -o -name "*.sqlite" -o -name "*.sqlite3" \) -delete 2>/dev/null || true
 
 if [ "$SERVER_ROLE" = "1" ]; then
-    echo "=== [3/4] Installing Server 1 Packages & Registering Isolated Services ==="
-    "$VENV_DIR/bin/pip" install --no-cache-dir structlog flask flask-cors alembic apscheduler prometheus-client websockets beautifulsoup4 pypdf python-docx pandas numpy scipy python-binance ccxt openai anthropic google-genai || true
-    "$VENV_DIR/bin/pip" install -e "$REPO_DIR/FRIDAY" --no-deps 2>/dev/null || true
+    echo "=== [3/4] Registering Server 1 Isolated Services ==="
+    # Server packages were installed from the union lock in step [1/4].
+    # FRIDAY's editable install is interpreter-scoped (its .pth/egg-link
+    # lives in the venv), so it is (re)done here for this venv — and it
+    # is strict: a failed editable install means FRIDAY cannot boot
+    # from this venv, which setup must surface, not swallow.
+    "$VENV_DIR/bin/pip" install -e "$REPO_DIR/FRIDAY" --no-deps
 
     # 1. FRIDAY (Port 10000)
     sudo tee /etc/systemd/system/FRIDAY.service > /dev/null << EOF
@@ -72,7 +111,13 @@ ExecStart=$VENV_DIR/bin/python -m uvicorn friday.api.server:app --host 0.0.0.0 -
 Restart=always
 RestartSec=5
 TimeoutStopSec=10
-MemoryMax=200M
+# TASK-P22-667 (2026-12-05): 200M -> 512M. Live FRIDAY-Server unit is already
+# effective 512M via drop-in memory-max-512.conf (the approved P22-270 raise);
+# this file still wrote 200M, so a re-provision would regress the base unit.
+# Allocator named: reflex-brain scan_imports sweep (P22-270) — capped by the
+# P22-277 guard (288M RSS watchdog + headroom skip, live and firing).
+# No live change in this PR; deploy/restart rides coordinator clearance.
+MemoryMax=512M
 
 [Install]
 WantedBy=multi-user.target
@@ -114,10 +159,18 @@ WorkingDirectory=$REPO_DIR/Memora
 Environment="PYTHONPATH=$REPO_DIR/Memora:$REPO_DIR"
 Environment="PORT=8002"
 EnvironmentFile=$REPO_DIR/Memora/.env
+# TASK-MEM-009: apply Alembic migrations before EVERY start. On
+# 2026-11-17 a merged migration never ran because nothing in the
+# deploy/start path ran Alembic, and every memory query failed while
+# /health stayed green. The runner logs before/after revisions, is
+# idempotent at head, holds an flock against concurrent runs, and
+# exits non-zero on failure — systemd then fails the start loudly
+# instead of booting on a stale schema.
+ExecStartPre=$VENV_DIR/bin/python $REPO_DIR/Memora/scripts/run_migrations.py
 ExecStart=$VENV_DIR/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8002 --workers 1
 Restart=always
 RestartSec=5
-TimeoutStopSec=10
+TimeoutStopSec=60
 MemoryMax=180M
 
 [Install]
@@ -164,7 +217,12 @@ ExecStart=$VENV_DIR/bin/python -m uvicorn futuris.api.app:app --host 0.0.0.0 --p
 Restart=always
 RestartSec=5
 TimeoutStopSec=10
-MemoryMax=180M
+# TASK-FUT-015 (2026-11-21): 180M -> 512M. Live S2 unit is 256M today (drift
+# from this file); chronic OOM kills forecast_refresh_job mid-fit (idle
+# ~202M, killed at ~232MB anon-rss, 19:08 IST cycle). S2 budget checked
+# 2026-11-21 20:07 IST: 956M total, 382M available; IntelX 123M/180M,
+# Cortex 25M/200M. Coordinator review required before any live change.
+MemoryMax=512M
 
 [Install]
 WantedBy=multi-user.target
@@ -216,6 +274,25 @@ MemoryMax=180M
 WantedBy=multi-user.target
 EOF
 
+    # Swap-cap drop-ins (board PR #2 drift fix, 2026-11-17): production
+    # carries MemorySwapMax=192M drop-ins on the three S1 services that
+    # page heavily under memory pressure — FRIDAY (TASK-FRD-005 swap-cap
+    # lane), Stratex-Daemon and IntelX (both 2026-11-17). They were
+    # applied by hand on the live host and existed in NO repo asset, so
+    # a rebuild would silently lose them; they are installed here so a
+    # rebuild reproduces production. Contents are byte-identical to the
+    # live /etc/systemd/system/<unit>.service.d/swapmax.conf files
+    # (read back on Server 1, 2026-11-17; MemorySwapMax=201326592 in
+    # force on all three units). Stratex-Daemon's unit file itself is
+    # not written by this script — only its drop-in is installed here.
+    for swap_unit in FRIDAY Stratex-Daemon IntelX; do
+        sudo install -d "/etc/systemd/system/${swap_unit}.service.d"
+        sudo tee "/etc/systemd/system/${swap_unit}.service.d/swapmax.conf" > /dev/null << EOF
+[Service]
+MemorySwapMax=192M
+EOF
+    done
+
     sudo systemctl daemon-reload
     SERVICES=("FRIDAY" "Inference" "Memora" "Stratex" "Futuris" "IntelX" "Forge")
     for svc in "${SERVICES[@]}"; do
@@ -224,8 +301,8 @@ EOF
     done
 
 elif [ "$SERVER_ROLE" = "2" ]; then
-    echo "=== [3/4] Installing Server 2 Packages & Registering Isolated Services ==="
-    "$VENV_DIR/bin/pip" install --no-cache-dir pyjwt google-api-python-client google-auth google-auth-oauthlib google-auth-httplib2 redis sse-starlette structlog pyyaml || true
+    echo "=== [3/4] Registering Server 2 Isolated Services ==="
+    # Server packages were installed from the union lock in step [1/4].
 
     # 1. VyralX (Port 8010)
     sudo tee /etc/systemd/system/VyralX.service > /dev/null << EOF
@@ -296,6 +373,28 @@ MemoryMax=200M
 [Install]
 WantedBy=multi-user.target
 EOF
+
+    # Swap-cap drop-ins (S2 follow-up to the board PR #2 drift fix,
+    # 2026-11-17): the Sentinel swap census of 2026-11-17 found that
+    # NO unit on Server 2 carries a swap cap — every unit reads
+    # MemorySwapMax=infinity — while Server 1 caps its heavy pagers
+    # at 192M. S2 residency at census time (VmSwap): friday-bridge
+    # ~103 MiB, VyralX ~61 MiB, Sentinel ~60 MiB, VyralX-Daemon
+    # ~42 MiB, Cortex ~28 MiB — all under 192M, so the cap binds
+    # nothing today; it bounds worst-case page-in during restarts
+    # (e.g. the Python 3.12 cutover), the same rationale as Server 1.
+    # Contents mirror the Server 1 drop-ins byte-for-byte
+    # (MemorySwapMax=192M; systemctl show reports the in-force value
+    # as 201326592). friday-bridge's and VyralX-Daemon's unit files
+    # are not written by this script — only their drop-ins are
+    # installed here, as with Stratex-Daemon on Server 1.
+    for swap_unit in friday-bridge VyralX Sentinel VyralX-Daemon Cortex; do
+        sudo install -d "/etc/systemd/system/${swap_unit}.service.d"
+        sudo tee "/etc/systemd/system/${swap_unit}.service.d/swapmax.conf" > /dev/null << EOF
+[Service]
+MemorySwapMax=192M
+EOF
+    done
 
     sudo systemctl daemon-reload
     SERVICES=("VyralX" "Sentinel" "Cortex")

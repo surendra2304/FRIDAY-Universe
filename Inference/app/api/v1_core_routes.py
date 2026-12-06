@@ -20,6 +20,7 @@ Strict Guarantees:
 from __future__ import annotations
 
 import json
+import re
 import time
 import uuid
 from datetime import datetime, timezone
@@ -33,14 +34,27 @@ from app.agents.base import Agent
 from app.agents.debate import AgentPanelUnavailable, debate_engine
 from app.agents.registry import agent_registry
 from app.core.astra_profile import astra_profile
+from app.core.config import settings
 from app.core.dag import TaskComplexity
 from app.core.orchestrator import orchestrator
 from app.memory.base import TaskRecord
 from app.providers.base import ProviderMessage, ProviderRequest
+from app.providers.custom_endpoints import custom_catalog_entries, custom_provider_for_model
 from app.providers.errors import TimeoutError as ProviderTimeoutError
-from app.providers.gateway import model_gateway
+from app.providers.gateway import (
+    GROQ_PROMPT_TOKEN_LIMIT,
+    TOKEN_ESTIMATE_DEN,
+    TOKEN_ESTIMATE_NUM,
+    model_gateway,
+)
+from app.providers.model_servability import model_servability_tracker
 from app.providers.quota_ledger import quota_ledger
-from app.providers.unified_manager import UnifiedExecutionRequest, unified_provider_manager
+from app.providers.unified_manager import (
+    UnifiedExecutionRequest,
+    UnifiedExecutionResponse,
+    unified_provider_manager,
+)
+
 from app.schemas.v1_models import (
     DebateRequest,
     InferenceAskRequest,
@@ -877,6 +891,14 @@ class ChatCompletionRequest(BaseModel):
 MODEL_CATALOG: list[dict[str, str]] = [
     {"id": "gemini-3.8-flash", "owned_by": "google", "provider": "gemini"},
     {"id": "gemini-3.6-flash", "owned_by": "google", "provider": "gemini"},
+    # TASK-INF-016: the fast tier, admitted for adaptive routing (the
+    # owner's per-task choice: simple -> speed). GeminiProvider's
+    # adapter catalogue gained the same id in TASK-INF-015. Admission
+    # here is what lets a NAMED fast request serve under its own name:
+    # a non-catalogue id would be substituted by REL-043 selection and
+    # a serve of it contained as a policy breach. Live generation with
+    # this deployment's keys is a post-merge probe (see INF-015).
+    {"id": "gemini-3.5-flash-lite", "owned_by": "google", "provider": "gemini"},
     {"id": "openai/gpt-oss-120b", "owned_by": "groq", "provider": "groq"},
     {"id": "qwen/qwen3.8-27b", "owned_by": "groq", "provider": "groq"},
     {"id": "meta-llama/llama-3.3-70b-instruct", "owned_by": "openrouter", "provider": "openrouter"},
@@ -901,6 +923,12 @@ def _provider_for_model(model: str) -> str:
     norm_model = (model or "").lower().strip()
     if norm_model in _CATALOG_PROVIDERS:
         return _CATALOG_PROVIDERS[norm_model]
+    # TASK-IG-INF-02: a model owned by an operator-configured custom
+    # endpoint resolves to that endpoint's provider, ahead of the
+    # substring fallbacks (a custom id could contain any substring).
+    custom_provider = custom_provider_for_model(norm_model)
+    if custom_provider:
+        return custom_provider
     if "gemini" in norm_model:
         return "gemini"
     if norm_model.startswith("openai/gpt-oss"):
@@ -921,6 +949,18 @@ def _provider_for_model(model: str) -> str:
     if "cerebras" in norm_model:
         return "cerebras"
     return "groq"
+
+
+def _is_custom_model(model: str) -> bool:
+    """Whether a model id is owned by an enabled TASK-IG-INF-02 custom endpoint.
+
+    Custom models are addressable exactly like catalogue models (the
+    caller named a real, configured route), so best-suitable
+    substitution must not replace them; unlike catalogue models they
+    were never benchmark-admitted, so selection never picks one
+    unasked either.
+    """
+    return custom_provider_for_model((model or "").lower().strip()) is not None
 
 
 # ---------------------------------------------------------------------------
@@ -955,6 +995,7 @@ MODEL_CLASSES: dict[str, str] = {
     "gemini-3.8-flash": "flagship",
     "openai/gpt-oss-120b": "flagship",
     "gemini-3.6-flash": "standard",
+    "gemini-3.5-flash-lite": "economy",
     "meta-llama/llama-3.3-70b-instruct": "standard",
     "qwen/qwen3.8-27b": "standard",
     "nvidia/nemotron-3.5-lightning:free": "economy",
@@ -977,7 +1018,23 @@ MODEL_SUITABILITY: dict[str, list[str]] = {
         "meta-llama/llama-3.3-70b-instruct",
         "gemini-3.6-flash",
         "qwen/qwen3.8-27b",
+        "gemini-3.5-flash-lite",
         "nvidia/nemotron-3.5-lightning:free",
+    ],
+    # TASK-INF-016: the adaptive-routing task type for provably small
+    # tasks (arithmetic, short lookups, short rewrites — classified by
+    # _infer_task_type with the same heuristics FRIDAY's escalation
+    # classifier uses). The fast Flash-Lite tier leads; the rest of
+    # the ranking is the catalogue's economy-to-flagship ladder so a
+    # health-filtered fast pick degrades upward, never off-catalogue.
+    "simple": [
+        "gemini-3.5-flash-lite",
+        "nvidia/nemotron-3.5-lightning:free",
+        "gemini-3.6-flash",
+        "qwen/qwen3.8-27b",
+        "meta-llama/llama-3.3-70b-instruct",
+        "gemini-3.8-flash",
+        "openai/gpt-oss-120b",
     ],
     "reasoning": [
         "openai/gpt-oss-120b",
@@ -985,6 +1042,7 @@ MODEL_SUITABILITY: dict[str, list[str]] = {
         "qwen/qwen3.8-27b",
         "meta-llama/llama-3.3-70b-instruct",
         "gemini-3.6-flash",
+        "gemini-3.5-flash-lite",
         "nvidia/nemotron-3.5-lightning:free",
     ],
     "code": [
@@ -993,6 +1051,7 @@ MODEL_SUITABILITY: dict[str, list[str]] = {
         "gemini-3.8-flash",
         "meta-llama/llama-3.3-70b-instruct",
         "gemini-3.6-flash",
+        "gemini-3.5-flash-lite",
         "nvidia/nemotron-3.5-lightning:free",
     ],
     "long_context": [
@@ -1001,6 +1060,7 @@ MODEL_SUITABILITY: dict[str, list[str]] = {
         "openai/gpt-oss-120b",
         "meta-llama/llama-3.3-70b-instruct",
         "qwen/qwen3.8-27b",
+        "gemini-3.5-flash-lite",
         "nvidia/nemotron-3.5-lightning:free",
     ],
     "vision": [
@@ -1009,9 +1069,86 @@ MODEL_SUITABILITY: dict[str, list[str]] = {
         "openai/gpt-oss-120b",
         "meta-llama/llama-3.3-70b-instruct",
         "qwen/qwen3.8-27b",
+        "gemini-3.5-flash-lite",
         "nvidia/nemotron-3.5-lightning:free",
     ],
 }
+
+#: TASK-IG-INF-01 — declared context windows (tokens) for every
+#: verified-catalogue model, matching the provider-verified catalogue
+#: in app/routers/operational.py. REL-043's long_context ranking orders
+#: candidates, but ranking alone cannot promise a fit: a 500k-token
+#: request ranked onto a 131k-window model fails at the provider, or
+#: worse, is silently truncated by it. Selection therefore also
+#: FILTERS by fit (see _ranked_suitable_models) and discloses overflow
+#: when no catalogue window can hold the request (see
+#: _select_best_suitable). A catalogue id missing here is treated as
+#: window 0 — unknown capacity is never assumed to fit.
+MODEL_CONTEXT_WINDOWS: dict[str, int] = {
+    "gemini-3.8-flash": 2097152,
+    "gemini-3.6-flash": 2097152,
+    "gemini-3.5-flash-lite": 1048576,
+    "openai/gpt-oss-120b": 131072,
+    "qwen/qwen3.8-27b": 131072,
+    "meta-llama/llama-3.3-70b-instruct": 131072,
+    "nvidia/nemotron-3.5-lightning:free": 131072,
+}
+
+#: TASK-INF-CANON-03 — catalogue models declared vision-capable in the
+#: provider-verified catalogue (app/routers/operational.py /models:
+#: only the two Gemini flashes carry the "vision" capability).
+#: gemini-3.5-flash-lite is NOT declared vision-capable there, so it
+#: is not eligible for vision selection until that catalogue verifies
+#: it — capability is never assumed from a model family name.
+VISION_CAPABLE_MODELS: frozenset[str] = frozenset(
+    {"gemini-3.8-flash", "gemini-3.6-flash"}
+)
+
+#: Request-size estimation uses the gateway's calibrated estimator
+#: constants (TASK-INF-021: 2.6 chars/token, exact form 5/13), imported
+#: from app.providers.gateway so selection and the guard can never drift
+#: apart (TASK-INF-012). It drives routing fit only, never billing.
+
+#: Fit-filter floor: the context window shared by the catalogue's whole
+#: standard tier. A request estimated at or below this fits every
+#: catalogue model, so fit filtering cannot change the pick and stays
+#: off; above it, only the long-window models can hold the request.
+_CONTEXT_FIT_FLOOR_TOKENS = 131072
+
+#: TASK-IG-INF-01-FIX-01: fit-routed oversized requests get a longer
+#: end-to-end route deadline. The TASK-INF-035 live probes showed a
+#: fit-routed Gemini first attempt needs more than the standard 60 s
+#: budget (L3A hit the 60 s budget; L4 served in 60.03 s). The
+#: multiplier applies ONLY when best-suitable selection actually ran
+#: with fit accounting — the "auto" path keeps the standard budget,
+#: because the gateway ladder, not this route, chooses there.
+_FIT_ROUTED_TIMEOUT_MULTIPLIER = 2.0
+
+
+def _estimate_context_tokens(req: ChatCompletionRequest) -> int:
+    """Estimated total context a request needs: prompt plus reserved output.
+
+    The reserved output counts against the window because providers
+    enforce the window over prompt + completion together.
+    """
+    chars = sum(len(msg.content or "") for msg in req.messages)
+    return chars * TOKEN_ESTIMATE_NUM // TOKEN_ESTIMATE_DEN + max(0, int(req.max_tokens or 0))
+
+
+def _estimate_prompt_tokens(req: ChatCompletionRequest) -> int:
+    """Estimated PROMPT tokens, mirroring the gateway's own estimator.
+
+    TASK-INF-012: the gateway's TASK-REL-047 guard estimates prompt
+    tokens at the calibrated 2.6 chars/token (TASK-INF-021;
+    app.providers.gateway.estimate_prompt_tokens) and refuses to run an
+    over-limit prompt on
+    Groq. Selection must estimate identically so it can see the same
+    boundary; any drift between the two estimators reopens the gap
+    where selection picks a Groq model the gateway will not execute.
+    """
+    chars = sum(len(msg.content or "") for msg in req.messages)
+    return chars * TOKEN_ESTIMATE_NUM // TOKEN_ESTIMATE_DEN
+
 
 #: Task-type inference hints. Deliberately small and deterministic: the
 #: inference reads only the request's shape (model-id hints, prompt text,
@@ -1038,6 +1175,39 @@ _REASONING_HINTS = (
 )
 _LONG_CONTEXT_MIN_CHARS = 24000
 
+#: TASK-INF-016 — simple-task hints for adaptive routing. These mirror
+#: the heuristics FRIDAY's escalation classifier uses (a math
+#: expression, a short lookup, a short rewrite): a request of this
+#: shape is provably small, so suitability selection may lead with the
+#: fast tier instead of a flagship. Complex markers are checked FIRST
+#: in _infer_task_type (code fences/markers, long context, reasoning
+#: markers) and always win — simple is a narrow, late verdict.
+_SIMPLE_MATH_RES = (
+    re.compile(r"\b(?:what is|calculate|compute|evaluate)\b[^.?!]{0,60}?\d"),
+    re.compile(r"\d+\s*(?:\+|-|\*|/|×|÷)\s*\d+"),
+    re.compile(r"\b\d+(?:\.\d+)?\s*(?:percent|%)\b"),
+    re.compile(r"\b(?:sum|total|average|mean|product|difference|quotient)\s+of\b[^.?!]{0,40}?\d"),
+)
+_SIMPLE_LOOKUP_RES = (
+    re.compile(r"^(?:what|who|when|where|which|how many|how much)\b[^.?!]{0,80}\??$"),
+    re.compile(r"\b(?:capital of|meaning of|definition of|translate)\b"),
+)
+_SIMPLE_REWRITE_RES = (
+    re.compile(r"\b(?:rewrite|rephrase|reword|paraphrase|shorten)\b"),
+    re.compile(r"\bfix\s+(?:the\s+)?(?:grammar|spelling)\b"),
+)
+
+
+def _looks_simple(text: str) -> bool:
+    """Whether a (lowercased) prompt is a provably small task."""
+    if any(p.search(text) for p in _SIMPLE_MATH_RES):
+        return True
+    if len(text) <= 600 and any(p.search(text) for p in _SIMPLE_REWRITE_RES):
+        return True
+    if len(text) <= 200 and any(p.search(text) for p in _SIMPLE_LOOKUP_RES):
+        return True
+    return False
+
 #: Requested-class inference for ids the catalogue does not know (the
 #: class of a catalogue id is declared in MODEL_CLASSES and always wins).
 #: Heuristic by design — it only drives the downgrade DISCLOSURE, and it
@@ -1053,7 +1223,9 @@ def _infer_task_type(req: ChatCompletionRequest) -> str:
 
     Deterministic and documented: a vision hint in the requested model
     id wins; then code markers in the prompt; then prompt size (long
-    context); then reasoning markers; otherwise plain chat.
+    context); then reasoning markers; then (TASK-INF-016) the simple
+    shapes — arithmetic, short lookups, short rewrites; otherwise
+    plain chat.
     """
     model_hint = (req.model or "").lower()
     if "vision" in model_hint or "-vl" in model_hint:
@@ -1065,6 +1237,10 @@ def _infer_task_type(req: ChatCompletionRequest) -> str:
         return "long_context"
     if any(hint in text for hint in _REASONING_HINTS):
         return "reasoning"
+    # TASK-INF-016: simple is checked LAST, after every complex marker,
+    # so a short-but-structural request never falls to the fast tier.
+    if _looks_simple(text):
+        return "simple"
     return "chat"
 
 
@@ -1101,15 +1277,63 @@ def _provider_available(provider: str) -> bool:
     return bool(getattr(report, "is_healthy", True))
 
 
-def _ranked_suitable_models(task_type: str, exclude: set[str] | None = None) -> list[str]:
+def _ranked_suitable_models(
+    task_type: str,
+    exclude: set[str] | None = None,
+    required_tokens: int = 0,
+    groq_over_limit: bool = False,
+) -> list[str]:
     """Ranked verified-catalogue candidates for a task type, best first.
 
-    Exclusions (already-tried models) are dropped first; models whose
-    provider is currently unhealthy are dropped next. If health filtering
-    would empty the list, the unfiltered ranking is returned instead —
-    health is advisory, the gateway's own ladder remains the backstop,
-    and a half-open probe may still succeed. Selection never returns a
-    model outside the verified catalogue.
+    Exclusions (already-tried models) are dropped first. TASK-IG-INF-01's
+    context-window fit filter runs next: when ``required_tokens`` is
+    positive, candidates whose declared context window cannot hold the
+    request are dropped; if NO candidate can hold it, the pool is
+    returned ordered by window size, largest first — the caller gets the
+    best possible holder, and _select_best_suitable discloses the
+    overflow instead of letting the provider truncate in silence.
+
+    TASK-IG-INF-01-FIX-01: fit runs BEFORE the availability overlays.
+    Before this fix it ran last, so a provider-health verdict could
+    drop every long-window model before fit ever saw them (TASK-INF-035
+    L4: route-level health judged Gemini unhealthy, the fit filter then
+    ran over 131k-window models only, and the request was served by
+    ladder luck, not by the fit choice). The availability overlays now
+    filter within the fitting set instead: models whose provider is
+    currently unhealthy are dropped, and if health filtering would
+    empty the list, the fitting ranking is returned instead — health is
+    advisory, the gateway's own ladder remains the backstop, and a
+    half-open probe may still succeed. Selection never returns a model
+    outside the verified catalogue.
+
+    TASK-REL-049 adds the model-level counterpart of the provider
+    filter: servability quarantine (see
+    app.providers.model_servability) drops a model that has stopped
+    serving even while its provider stays healthy, under the same
+    never-empty fallback discipline.
+
+    TASK-INF-012 adds the Groq size-guard overlay: when
+    ``groq_over_limit`` is set, the request's estimated prompt exceeds
+    the gateway's TASK-REL-047 Groq prompt guard, so Groq-routed
+    candidates are dropped — the gateway would divert them to its
+    catalogue-blind dynamic fallback ladder, whose free-model serve
+    the TASK-REL-043 containment then rejects, turning a servable
+    request into a 503. Under the same never-empty discipline as the
+    other overlays, if dropping Groq empties the pool the unfiltered
+    pool is kept.
+
+    TASK-INF-CANON-03 adds capability eligibility for vision: a
+    vision task may only select a model declared vision-capable
+    (VISION_CAPABLE_MODELS). Unlike the availability overlays this
+    is a hard eligibility constraint, not a preference signal — a
+    text-only model cannot serve a vision request at all, and the
+    class-tier downgrade disclosure cannot express the loss (a
+    flagship text model reads as "no downgrade"). The filter runs
+    before fit and the availability overlays, which then operate
+    within the capable set under their usual never-empty discipline;
+    if exclusions empty the capable set the pool is empty and the
+    caller takes the honest no-selection path instead of a
+    capability-blind serve.
     """
     ranked = MODEL_SUITABILITY.get(task_type) or MODEL_SUITABILITY["chat"]
     excluded = {(item or "").lower() for item in (exclude or set())}
@@ -1118,12 +1342,66 @@ def _ranked_suitable_models(task_type: str, exclude: set[str] | None = None) -> 
         for model_id in ranked
         if model_id.lower() not in excluded and model_id.lower() in _CATALOG_PROVIDERS
     ]
+    # TASK-INF-CANON-03: vision capability eligibility (see docstring).
+    if task_type == "vision":
+        pool = [model_id for model_id in pool if model_id.lower() in VISION_CAPABLE_MODELS]
+    # TASK-IG-INF-01-FIX-01: context-window fit filter FIRST, before
+    # the availability overlays — a long-window model must not be
+    # removed before fit runs (see the docstring; TASK-INF-035 L4).
+    # When nothing fits, the overflow fallback returns the pool ordered
+    # by window size, largest first, and the availability overlays are
+    # skipped: with nothing fitting, the choice is the largest holder
+    # either way, and the overflow is disclosed by the caller.
+    if required_tokens > 0 and pool:
+        fitting = [
+            model_id
+            for model_id in pool
+            if MODEL_CONTEXT_WINDOWS.get(model_id.lower(), 0) >= required_tokens
+        ]
+        if fitting:
+            pool = fitting
+        else:
+            return sorted(
+                pool,
+                key=lambda model_id: MODEL_CONTEXT_WINDOWS.get(model_id.lower(), 0),
+                reverse=True,
+            )
     healthy = [
         model_id
         for model_id in pool
         if _provider_available(_CATALOG_PROVIDERS[model_id.lower()])
     ]
-    return healthy or pool
+    pool = healthy or pool
+    # TASK-REL-049: model-level servability overlay. A model quarantined
+    # by the servability tracker (10+ consecutive non-serves — the
+    # gemini-3.8-flash failure shape TASK-INF-005 measured) is dropped
+    # even when its provider is healthy; a quarantined model whose
+    # probe is due keeps its rank position as a half-open trial. If the
+    # overlay would empty the list, the unfiltered pool is kept —
+    # servability, like provider health, is a selection signal, never
+    # by itself a reason to refuse service.
+    visible = [m for m in pool if not model_servability_tracker.is_quarantined(m)]
+    probes = [
+        m
+        for m in pool
+        if model_servability_tracker.is_quarantined(m) and model_servability_tracker.probe_due(m)
+    ]
+    if visible or probes:
+        keep = set(visible) | set(probes)
+        pool = [m for m in pool if m in keep]
+    # TASK-INF-012: Groq size-guard overlay. Runs after the
+    # availability overlays, within the fitting set, so the fit
+    # filter's overflow fallback still orders the surviving pool.
+    if groq_over_limit and pool:
+        non_groq = [
+            model_id
+            for model_id in pool
+            if _CATALOG_PROVIDERS[model_id.lower()] != "groq"
+        ]
+        if non_groq:
+            pool = non_groq
+    return pool
+
 
 
 def _select_best_suitable(
@@ -1137,14 +1415,54 @@ def _select_best_suitable(
     excluded (nothing suitable remains to try).
     """
     task_type = _infer_task_type(req)
-    candidates = _ranked_suitable_models(task_type, exclude=exclude)
+    # TASK-IG-INF-01: fit-check the selection against declared context
+    # windows whenever the estimated request size exceeds the window of
+    # the catalogue's standard tier (131,072 — every non-Gemini model).
+    # Below that floor every catalogue model can hold the request, so
+    # fit cannot change the pick and REL-043 behaviour is untouched.
+    # The check applies across task types on purpose: a 500k-token
+    # codebase request classifies as "code", and it needs a window
+    # that fits exactly as much as a long document does.
+    required_tokens = _estimate_context_tokens(req)
+    fit_applied = required_tokens > _CONTEXT_FIT_FLOOR_TOKENS
+    # TASK-INF-012: mirror the gateway's TASK-REL-047 Groq prompt-size
+    # guard at selection time. An over-limit prompt whose ranking is
+    # Groq-topped cannot be executed by its pick: the gateway diverts
+    # it to the catalogue-blind dynamic ladder and TASK-REL-043
+    # containment rejects that serve, so the request 503s even though
+    # verified non-Groq models could serve it. Drop Groq candidates
+    # for over-limit prompts (never-empty: see _ranked_suitable_models).
+    prompt_tokens_estimate = _estimate_prompt_tokens(req)
+    groq_over_limit = prompt_tokens_estimate > GROQ_PROMPT_TOKEN_LIMIT
+    candidates = _ranked_suitable_models(
+        task_type,
+        exclude=exclude,
+        required_tokens=required_tokens if fit_applied else 0,
+        groq_over_limit=groq_over_limit,
+    )
     if not candidates:
         return None
     chosen = candidates[0]
     requested_class = _requested_class(req.model)
     served_class = MODEL_CLASSES.get(chosen.lower(), "standard")
     downgrade = MODEL_CLASS_TIERS[served_class] < MODEL_CLASS_TIERS[requested_class]
-    return {
+
+    # TASK-REL-049: surface the servability state behind this choice —
+    # the chosen model's own state, whether it is a half-open probe,
+    # and the ranked alternates that were skipped under quarantine
+    # (probe-due quarantined models are candidates, not alternates).
+    ranked = MODEL_SUITABILITY.get(task_type) or MODEL_SUITABILITY["chat"]
+    excluded = {(item or "").lower() for item in (exclude or set())}
+    quarantined_alternates = [
+        model_servability_tracker.selection_view(model_id)
+        for model_id in ranked
+        if model_id.lower() in _CATALOG_PROVIDERS
+        and model_id.lower() != chosen.lower()
+        and model_id.lower() not in excluded
+        and model_servability_tracker.is_quarantined(model_id)
+        and not model_servability_tracker.probe_due(model_id)
+    ]
+    record: dict[str, Any] = {
         "model": chosen,
         "provider": _provider_for_model(chosen),
         "task_type": task_type,
@@ -1152,13 +1470,43 @@ def _select_best_suitable(
         "requested_class": requested_class,
         "served_class": served_class,
         "downgrade": downgrade,
+        "servability": model_servability_tracker.selection_view(chosen),
+        "quarantined_alternates": quarantined_alternates,
+        "probe": model_servability_tracker.is_quarantined(chosen),
         "downgrade_reason": (
             f"requested a {requested_class}-class model; the best available suitable "
             f"model is {chosen} ({served_class}-class)"
             if downgrade
             else None
         ),
+        # TASK-INF-012: disclose when the Groq size guard shaped this
+        # selection, so provenance shows why a Groq-topped ranking did
+        # not serve its top pick.
+        "groq_size_guard": (
+            {
+                "prompt_tokens_estimate": prompt_tokens_estimate,
+                "limit": GROQ_PROMPT_TOKEN_LIMIT,
+            }
+            if groq_over_limit
+            else None
+        ),
     }
+    if task_type == "vision":
+        # TASK-INF-CANON-03: disclose the capability constraint that
+        # shaped this selection, so provenance shows the pick was
+        # restricted to vision-capable catalogue models.
+        record["capability_requirement"] = "vision"
+    if fit_applied:
+        window = MODEL_CONTEXT_WINDOWS.get(chosen.lower(), 0)
+        record["estimated_context_tokens"] = required_tokens
+        record["context_window"] = window
+        # Honest disclosure: the request is larger than every window in
+        # the catalogue. The largest holder was still chosen (see
+        # _ranked_suitable_models), but the caller must be told the
+        # context may not fit — never serve a truncated read as a
+        # whole-document answer in silence.
+        record["context_overflow"] = required_tokens > window
+    return record
 
 
 @v1_router.get("/models", status_code=status.HTTP_200_OK)
@@ -1168,6 +1516,13 @@ async def list_models() -> dict[str, Any]:
         {"id": entry["id"], "object": "model", "owned_by": entry["owned_by"], "permission": []}
         for entry in MODEL_CATALOG
     ]
+    # TASK-IG-INF-02: operator-configured custom endpoint models are
+    # listed too (owned_by "custom:<name>") so clients can discover the
+    # routes this deployment actually offers.
+    for entry in custom_catalog_entries():
+        configured_models.append(
+            {"id": entry["id"], "object": "model", "owned_by": entry["owned_by"], "permission": []}
+        )
     configured_models.append({"id": "auto", "object": "model", "owned_by": "inference", "permission": []})
     return {"object": "list", "data": configured_models}
 
@@ -1188,7 +1543,11 @@ async def chat_completions(req: ChatCompletionRequest):
 
     if req.stream:
         stream_model = req.model if req.model != "auto" else "openai/gpt-oss-120b"
-        if req.model != "auto" and req.model.lower() not in _CATALOG_PROVIDERS:
+        if (
+            req.model != "auto"
+            and req.model.lower() not in _CATALOG_PROVIDERS
+            and not _is_custom_model(req.model)
+        ):
             # TASK-REL-043: the same best-suitable selection as the
             # non-stream path — a named model the gateway does not have
             # is not forwarded to the streaming gateway either.
@@ -1259,13 +1618,101 @@ async def chat_completions(req: ChatCompletionRequest):
     selection: dict[str, Any] | None = None
     attempt_model = req.model
     attempt_provider = exec_provider
-    if req.model != "auto" and req.model.lower() not in _CATALOG_PROVIDERS:
+    # TASK-REL-049: a catalogue model under servability quarantine is
+    # redirected through the same best-suitable selection instead of
+    # being executed into the substitution cascade TASK-INF-005
+    # measured — unless its probe is due, in which case this request
+    # IS the probe and it executes under its own name.
+    named_quarantined = (
+        req.model != "auto"
+        and req.model.lower() in _CATALOG_PROVIDERS
+        and model_servability_tracker.is_quarantined(req.model)
+        and not model_servability_tracker.probe_due(req.model)
+    )
+    if (
+        req.model != "auto"
+        and not _is_custom_model(req.model)
+        and (req.model.lower() not in _CATALOG_PROVIDERS or named_quarantined)
+    ):
         selection = _select_best_suitable(req)
         if selection is not None:
             attempt_model = selection["model"]
             attempt_provider = selection["provider"]
+            if named_quarantined:
+                selection["redirected_from_quarantined"] = model_servability_tracker.selection_view(
+                    req.model
+                )
 
-    async def _execute_once(model: str, provider: str):
+    # TASK-IG-INF-01-FIX-01: fit accounting for "auto" too. The default
+    # path never runs best-suitable selection, so an oversized "auto"
+    # request was served with no fit fields in provenance at all
+    # (TASK-INF-035 L2: a 400k-char doc served with no fit accounting).
+    # The fit record is computed for disclosure ONLY — the serve path is
+    # untouched: "auto" still delegates the model choice to the gateway
+    # ladder (that is its contract), and this record never selects a
+    # model. It is attached to provenance below when fit accounting
+    # applies (estimated size above the standard-tier floor); below the
+    # floor it stays None and the "auto" path is byte-identical.
+    auto_fit: dict[str, Any] | None = None
+    if req.model == "auto" and _estimate_context_tokens(req) > _CONTEXT_FIT_FLOOR_TOKENS:
+        auto_fit = _select_best_suitable(req)
+
+    async def _execute_custom_once(model: str, provider: str, timeout_s: float | None = None) -> UnifiedExecutionResponse:
+        """TASK-IG-INF-02: serve a custom-endpoint model via the gateway.
+
+        UnifiedExecutionRequest.provider is a fixed Literal of built-in
+        providers, so custom providers cannot ride the unified manager;
+        they execute through model_gateway directly (which owns their
+        key pools, rate limiters and health tracking) and the gateway's
+        ProviderResponse is adapted to the unified shape. A gateway
+        failure becomes a degraded result so the caller's bounded
+        REL-043 retry and honest-503 logic apply unchanged.
+        """
+        started = time.perf_counter()
+        try:
+            resp = await model_gateway.execute(
+                provider,
+                ProviderRequest(
+                    messages=[ProviderMessage(role=m.role, content=m.content) for m in req.messages],
+                    system_instruction=system_instruction,
+                    model=model,
+                    temperature=exec_temp,
+                    max_tokens=exec_tokens,
+                    extra_params={"timeout": timeout_s} if timeout_s is not None else {},
+                ),
+                stage_name="chat_custom_endpoint",
+            )
+        except Exception as exc:
+            return UnifiedExecutionResponse(
+                provider_used=provider,
+                model_used=model,
+                agent_role="system_architect",
+                content="",
+                latency_ms=(time.perf_counter() - started) * 1000.0,
+                timestamp=time.time(),
+                status="degraded",
+                degraded=True,
+                error=f"{provider}: {exc.__class__.__name__}",
+            )
+        return UnifiedExecutionResponse(
+            provider_used=provider,
+            model_used=resp.model or model,
+            agent_role="system_architect",
+            content=resp.content,
+            latency_ms=(time.perf_counter() - started) * 1000.0,
+            timestamp=time.time(),
+            token_usage={
+                "prompt_tokens": resp.prompt_tokens or 0,
+                "completion_tokens": resp.completion_tokens or 0,
+                "total_tokens": resp.total_tokens or 0,
+            },
+            finish_reason=resp.finish_reason,
+            served_by_provider=provider,
+        )
+
+    async def _execute_once(model: str, provider: str, timeout_s: float | None = None):
+        if provider.startswith("custom-"):
+            return await _execute_custom_once(model, provider, timeout_s=timeout_s)
         return await unified_provider_manager.execute(
             UnifiedExecutionRequest(
                 provider=provider,  # type: ignore[arg-type]  # pydantic validates the Literal at runtime
@@ -1274,27 +1721,146 @@ async def chat_completions(req: ChatCompletionRequest):
                 prompt=f"{system_instruction}\n\n{prompt}",
                 temperature=exec_temp,
                 max_tokens=exec_tokens,
-                fast_lane=True if model == "auto" else False,
+                # Never fast_lane on this surface. "auto" delegates the
+                # CHOICE of model; it is not a request for the 60-token
+                # fast lane. Passing fast_lane=True for every "auto"
+                # caller made the unified manager silently clamp
+                # max_tokens to 60, force groq/openai/gpt-oss-20b and
+                # replace the system prompt with a 40-word instruction:
+                # a caller asking for 2,500 tokens received a 60-token
+                # stub with finish_reason="length" and no disclosure
+                # (measured live 2026-11-17: 4/4 auto probes at
+                # max_tokens=800 stopped at exactly 60). The fast lane
+                # stays available only where it is the explicit
+                # contract: /v1/ask with mode="fast" and the FRIDAY /ask
+                # fast lane, both of which ask for it by name.
+                fast_lane=False,
+                timeout=timeout_s,
             )
         )
 
-    res = await _execute_once(attempt_model, attempt_provider)
-    if res.degraded and req.model != "auto":
+    def _attempt_failed(result) -> bool:
+        # TASK-REL-043 containment: an attempt failed the owner's policy
+        # when the provider stack reports it degraded — OR when it
+        # "succeeded" only by serving a model OUTSIDE the verified
+        # catalogue. The gateway's fallback ladder still contains a
+        # best-free-model rung (observed live 2026-11-15, minutes after
+        # this policy first deployed: the selected gemini-3.8-flash hit
+        # the gateway's request deadline and the ladder served
+        # nvidia/nemotron-3.5-super-vl:free behind HTTP 200 — the exact
+        # substitution the owner banned). Selection at this layer is
+        # therefore paired with containment at this layer: a
+        # non-catalogue serve counts as a failed attempt, is retried
+        # once with the next-best suitable model, and otherwise gets the
+        # honest 503 below — never passed through silently. The 'auto'
+        # policy path is exempt: delegating the choice is its contract.
+        if result.degraded:
+            return True
+        if req.model == "auto":
+            return False
+        served = (result.model_used or "").lower()
+        if served in _CATALOG_PROVIDERS:
+            return False
+        # TASK-IG-INF-02 composition: a custom-endpoint model serving
+        # under its own explicitly requested name is a legitimate
+        # serve, not a ladder breach — containment targets unasked
+        # substitutions, and custom models are addressable only when a
+        # caller names them explicitly.
+        return not (_is_custom_model(req.model) and served == req.model.lower())
+
+    def _record_attempt_outcome(attempted_model: str, result) -> None:
+        # TASK-REL-049: feed the servability tracker from the outcomes
+        # this layer can actually observe (the unified result's
+        # model_used / degraded). Tracking must never break routing, so
+        # failures here are swallowed — fail-open, the same philosophy
+        # as _provider_available.
+        try:
+            usage = result.token_usage or {}
+            if (
+                not result.degraded
+                and usage.get("prompt_tokens", 0) == 0
+                and usage.get("completion_tokens", 0) == 0
+            ):
+                # TASK-INF-005 finding 4's signature: an L1 cache
+                # replay — no live attempt happened, so no outcome is
+                # attributable to any model.
+                return
+            served_model = (result.model_used or "").lower()
+            if attempted_model == "auto":
+                if not result.degraded and served_model in _CATALOG_PROVIDERS:
+                    model_servability_tracker.record_serve(served_model)
+                return
+            if result.degraded:
+                model_servability_tracker.record_outcome(attempted_model, "failed")
+            elif served_model == attempted_model.lower():
+                model_servability_tracker.record_outcome(attempted_model, "served")
+            else:
+                model_servability_tracker.record_outcome(attempted_model, "substituted")
+                if served_model in _CATALOG_PROVIDERS:
+                    model_servability_tracker.record_serve(served_model)
+        except Exception:  # noqa: BLE001 - tracking must never break routing
+            pass
+
+    # TASK-INF-010: ONE end-to-end deadline spans the first attempt and the
+    # bounded policy retry below. Before this, every _execute_once ran a
+    # full gateway execution under its own fresh REQUEST_TIMEOUT budget, so
+    # a degraded provider could hold a single HTTP request for ~2x the
+    # gateway budget — measured live 2026-11-16: a 24.3s request ending in
+    # this 503 (FRD-005 re-run evidence), and a 43.9s repro in which the
+    # retry's fresh primary slice alone burned 36.1s on a hanging provider.
+    # Each attempt now receives only the budget that remains.
+    # TASK-IG-INF-01-FIX-01: a fit-routed oversized request gets a
+    # longer end-to-end budget. TASK-INF-035 measured a fit-routed
+    # Gemini first attempt at 60.03 s against this 60 s budget — the
+    # route cut off a servable request. The extension applies only when
+    # best-suitable selection ran with fit accounting (the "auto" path
+    # keeps the standard budget; see above). The bounded policy retry
+    # shares the same deadline, so the extension covers it too.
+    fit_routed = selection is not None and "estimated_context_tokens" in selection
+    route_timeout = float(settings.REQUEST_TIMEOUT or 60.0)
+    if fit_routed:
+        route_timeout *= _FIT_ROUTED_TIMEOUT_MULTIPLIER
+    route_deadline = time.monotonic() + route_timeout
+
+    def _remaining_budget() -> float:
+        return route_deadline - time.monotonic()
+
+    res = await _execute_once(
+        attempt_model, attempt_provider, timeout_s=max(_remaining_budget(), 0.1)
+    )
+    _record_attempt_outcome(attempt_model, res)
+    if _attempt_failed(res) and req.model != "auto":
         # One bounded policy retry: the best suitable catalogue model
         # that has not been tried yet (for a catalogue request, the
-        # requested model itself is excluded). Only a successful retry
-        # is served; otherwise the first degraded result stands and the
-        # honest 503 below reports it — best-suitable service first,
-        # refusal only when nothing suitable could answer.
+        # requested model itself is excluded). Only a retry that passes
+        # the policy is served; otherwise the first failed result stands
+        # and the honest 503 below reports it — best-suitable service
+        # first, refusal only when nothing suitable could answer.
         retry = _select_best_suitable(
             req, exclude={req.model.lower(), attempt_model.lower()}
         )
         if retry is not None:
-            retry_res = await _execute_once(retry["model"], retry["provider"])
-            if not retry_res.degraded:
-                res = retry_res
-                selection = retry
-    if res.degraded:
+            remaining = _remaining_budget()
+            if remaining < 2.0:
+                # TASK-INF-010: no useful gateway pass fits in what is left
+                # of the shared budget. Starting the retry anyway would
+                # either be cut off mid-ladder or (pre-fix) silently open a
+                # second full budget; the first failed result stands.
+                logger.info(
+                    "CHAT: Skipping the policy retry for model '%s': only %.2fs of the "
+                    "shared request budget remains (TASK-INF-010).",
+                    req.model,
+                    remaining,
+                )
+            else:
+                retry_res = await _execute_once(
+                    retry["model"], retry["provider"], timeout_s=remaining
+                )
+                _record_attempt_outcome(retry["model"], retry_res)
+                if not _attempt_failed(retry_res):
+                    res = retry_res
+                    selection = retry
+    if _attempt_failed(res):
         # TASK-REL-030: a degraded unified result means NO model answered.
         # The pre-fix handler returned it as HTTP 200 with an empty
         # completion, presenting an infrastructure failure as a successful
@@ -1304,7 +1870,12 @@ async def chat_completions(req: ChatCompletionRequest):
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={
                 "error": {
-                    "message": res.error or "No provider could answer this request.",
+                    "message": res.error
+                    or (
+                        "No provider could answer this request."
+                        if res.degraded
+                        else "The request could only be served by a model outside the verified catalogue, which the model-selection policy does not allow."
+                    ),
                     "type": "gateway_error",
                     "code": "provider_degraded",
                 },
@@ -1378,6 +1949,64 @@ async def chat_completions(req: ChatCompletionRequest):
             body["provenance"]["selected_model"] = selection["model"]
             body["provenance"]["downgrade"] = selection["downgrade"]
             body["provenance"]["downgrade_reason"] = selection["downgrade_reason"]
+            if "capability_requirement" in selection:
+                # TASK-INF-CANON-03: the capability constraint behind
+                # this pick (vision picks come only from the declared
+                # vision-capable catalogue set).
+                body["provenance"]["capability_requirement"] = selection[
+                    "capability_requirement"
+                ]
+
+            if "context_overflow" in selection:
+                # TASK-IG-INF-01: surface the fit accounting — the
+                # estimated request size, the chosen model's declared
+                # window, and whether the request overflows every
+                # window in the catalogue.
+                body["provenance"]["estimated_context_tokens"] = selection[
+                    "estimated_context_tokens"
+                ]
+                body["provenance"]["context_window"] = selection["context_window"]
+                body["provenance"]["context_overflow"] = selection["context_overflow"]
+                if fit_routed:
+                    # TASK-IG-INF-01-FIX-01: the extended route budget
+                    # this fit-routed request ran under, so the live
+                    # re-probe can see the extension applied.
+                    body["provenance"]["route_timeout_seconds"] = route_timeout
+
+            # TASK-REL-049: the servability state behind the choice —
+            # the chosen model's own state, whether it is a half-open
+            # probe, the ranked alternates skipped under quarantine,
+            # and (when the caller's named model was redirected) the
+            # quarantined state it was redirected away from.
+            body["provenance"]["servability"] = {
+                "chosen": selection["servability"],
+                "quarantined_alternates": selection["quarantined_alternates"],
+                "probe": selection["probe"],
+            }
+            if selection.get("redirected_from_quarantined") is not None:
+                body["provenance"]["servability"]["redirected_from_quarantined"] = selection[
+                    "redirected_from_quarantined"
+                ]
+    # TASK-IG-INF-01-FIX-01: "auto" fit disclosure. The ladder chose
+    # the model (that is the "auto" contract), but the provenance still
+    # says whether the request fit the window of the model the policy
+    # would have picked. Runs whether or not a substitution was
+    # recorded — the fit accounting is about the request size, not
+    # about which provider answered. "fit_selected_model" names the
+    # model whose window the accounting describes; unlike
+    # "selected_model" above, nothing was selected for execution here.
+    if auto_fit is not None and "estimated_context_tokens" in auto_fit:
+        provenance = body.setdefault(
+            "provenance",
+            {
+                "requested_model": req.model,
+                "requested_provider": exec_provider,
+            },
+        )
+        provenance["estimated_context_tokens"] = auto_fit["estimated_context_tokens"]
+        provenance["context_window"] = auto_fit["context_window"]
+        provenance["context_overflow"] = auto_fit["context_overflow"]
+        provenance["fit_selected_model"] = auto_fit["model"]
     return body
 
 

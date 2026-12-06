@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.core.logging import get_logger
+from app.execution.filesystem import guarded_write
 
 logger = get_logger("agents.autonomous_synthesizer")
 
@@ -207,7 +208,7 @@ class AutonomousSynthesizer:
                 "main();\n"
             )
 
-        output_file.write_text(code, encoding="utf-8")
+        guarded_write(output_file, code)
         return code
 
     async def _verify_build(self, output_path: Path, language: str) -> tuple[bool, str]:
@@ -275,7 +276,7 @@ def test_main_runs():
     main()
 '''
         test_file = output_path / "test_synthesized.py"
-        test_file.write_text(test_code, encoding="utf-8")
+        guarded_write(test_file, test_code)
         return [str(test_file)]
 
     async def _run_security_check(self, output_path: Path) -> tuple[bool, list[str]]:

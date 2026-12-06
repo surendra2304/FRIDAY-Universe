@@ -36,14 +36,30 @@ export interface VoiceLinkControls {
   toggleMute: () => void;
 }
 
+/* TASK-P18-05: one live-transcript turn for the conversation panel.
+   FRIDAY's side arrives as SDK transcription segments; the owner's
+   side arrives on the worker's data-channel topic. Partials and
+   their final share an id, so the panel settles a dimmed partial
+   in place instead of stacking duplicates. */
+export interface LiveTurn {
+  id: string;
+  role: "owner" | "friday";
+  text: string;
+  final: boolean;
+}
+
+const USER_TRANSCRIPT_TOPIC = "friday.user_transcript";
+
 type LineStatus = "idle" | "connecting" | "connected" | "error";
 
 export function VoiceCall({
   onPhase,
   linkRef,
+  onLiveTurn,
 }: {
   onPhase?: (phase: VoicePhase) => void;
   linkRef?: MutableRefObject<VoiceLinkControls | null>;
+  onLiveTurn?: (turn: LiveTurn) => void;
 }) {
   const [status, setStatus] = useState<LineStatus>("idle");
   const [message, setMessage] = useState("Quiet for now. Start the line and speak whenever you're ready.");
@@ -179,6 +195,25 @@ export function VoiceCall({
   }, [linkRef, endCall, toggleMute, status, message]);
 
   async function startCall() {
+    /* TASK-VOI-032: the microphone's browser-side audio processing,
+       pinned explicitly at every enable site instead of left to SDK
+       defaults. Steady room noise (a fan) reaches Gemini's
+       server-side activity detection, which — at the worker's start
+       sensitivity — decides barge-in; the browser's noise
+       suppression is the first filter in that chain, so it is
+       stated here as a contract, not assumed. These are
+       best-effort browser preferences, not guarantees: the
+       worker-side sensitivity is the gate that decides, this only
+       attenuates what reaches it. The mute toggle needs no options
+       — it toggles the track these settings created. This const
+       lives inside startCall on purpose: the startup-regression
+       harness executes this function standalone from source, so
+       anything it references must be defined in here. */
+    const MIC_CAPTURE_OPTIONS = {
+      noiseSuppression: true,
+      echoCancellation: true,
+      autoGainControl: true,
+    };
     if (status === "connecting" || status === "connected") return;
     setStatus("connecting");
     setMessage("Reaching FRIDAY…");
@@ -230,6 +265,35 @@ export function VoiceCall({
 
       room.on(RoomEvent.TrackSubscribed, (track) => {
         if (track.kind === Track.Kind.Audio) attachAudio(track);
+      });
+
+      /* TASK-P18-05: the live transcript feed. FRIDAY's segments
+         come from the worker's transcription forwarding; the
+         owner's turns come on the data channel (the SDK forwards
+         agent-side transcription only). Both land in the
+         conversation panel through onLiveTurn. */
+      room.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
+        const role = participant?.identity?.startsWith("owner-") ? "owner" : "friday";
+        for (const segment of segments) {
+          if (!segment.text) continue;
+          onLiveTurn?.({ id: segment.id, role, text: segment.text, final: segment.final });
+        }
+      });
+
+      room.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
+        if (topic !== USER_TRANSCRIPT_TOPIC) return;
+        try {
+          const turn = JSON.parse(new TextDecoder().decode(payload)) as {
+            id?: unknown;
+            text?: unknown;
+            final?: unknown;
+          };
+          if (typeof turn.id === "string" && typeof turn.text === "string" && turn.text) {
+            onLiveTurn?.({ id: turn.id, role: "owner", text: turn.text, final: turn.final === true });
+          }
+        } catch {
+          /* a malformed transcript payload is dropped, never fatal */
+        }
       });
 
       room.on(RoomEvent.TrackUnsubscribed, (track) => {
@@ -325,7 +389,7 @@ export function VoiceCall({
             if (!roomRef.current) {
               const fresh = new Room({ adaptiveStream: true, dynacast: true });
               await fresh.connect(body.server_url, body.token);
-              await fresh.localParticipant.setMicrophoneEnabled(true);
+              await fresh.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
               roomRef.current = fresh;
               connectedAtRef.current = Date.now();
               lastActivityRef.current = Date.now();
@@ -341,7 +405,7 @@ export function VoiceCall({
       });
 
       await room.connect(body.server_url, body.token);
-      await room.localParticipant.setMicrophoneEnabled(true);
+      await room.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
       if (startupDisconnected) throw new Error("The line dropped while it was opening. Try again.");
 
       startupComplete = true;

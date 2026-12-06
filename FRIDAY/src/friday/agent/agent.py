@@ -214,6 +214,22 @@ def user_facing_tool_failure(tool_name: str, raw_error: str) -> str:
     )
 
 
+def _terminal_reply(result: "ToolResult | None") -> str | None:
+    """Content of a tool result that is itself the turn's whole answer.
+
+    A tool marks its result terminal by setting
+    ``metadata["terminal_reply"] = True`` (today: ``start_goal_loop``
+    when the loop reached a terminal status and returned its completion
+    report). Returns the content, or None when the result is not a
+    terminal reply — errors and non-marked results never qualify.
+    """
+    if result is None or result.is_error:
+        return None
+    metadata = getattr(result, "metadata", None) or {}
+    if not metadata.get("terminal_reply"):
+        return None
+    content = (result.content or "").strip()
+    return content or None
 
 
 from friday.agent.mixins import MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
@@ -502,15 +518,16 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
         recalled_messages: list[Message] = []
 
         # Recall persistent long-term memories and self-upgraded operational guidelines from Memora
-        # TASK-FRD-003 (2026-11-15): the two Memora context legs are
+        # TASK-FRD-003 (2026-11-15): the Memora context legs are
         # independent reads (memory recall, 15s timeout; experience recall,
-        # 3.5s timeout) but ran SERIALLY before the first LLM call, so every
-        # cognitive turn paid both round trips end to end. They now run
+        # 3.5s timeout; user-model render, 3.5s timeout — TASK-MEM-029)
+        # but ran SERIALLY before the first LLM call, so every
+        # cognitive turn paid every round trip end to end. They now run
         # concurrently; block content and prompt ordering are unchanged
-        # (context block first, self-upgrade block second), each leg stays
-        # fail-open exactly as before, and per-leg timings ride out in the
-        # response metadata ("latency") so the saving is measurable in
-        # production, not just in tests.
+        # (context block first, self-upgrade block second, user-model
+        # block last), each leg stays fail-open exactly as before, and
+        # per-leg timings ride out in the response metadata ("latency")
+        # so the saving is measurable in production, not just in tests.
         memora_latency: dict[str, float] = {}
         try:
             from friday.memory.memora_client import memora_client
@@ -527,7 +544,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                 finally:
                     _leg_seconds[name] = round(time.perf_counter() - _leg_t0, 3)
 
-            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="frd003-memora") as _pool:
+            with ThreadPoolExecutor(max_workers=3, thread_name_prefix="frd003-memora") as _pool:
                 _ctx_future = _pool.submit(
                     _timed_leg, "context",
                     lambda: memora_client.build_context_block("friday", goal),
@@ -536,17 +553,29 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                     _timed_leg, "self_upgrade",
                     lambda: memora_client.build_self_upgrade_context("friday", goal, domain="tool_execution"),
                 )
+                # TASK-MEM-029: the user-model consult — the model's
+                # production read path. Standing rules render here on
+                # every turn, so a recorded correction reaches the next
+                # prompt without a separate fetch.
+                _model_future = _pool.submit(
+                    _timed_leg, "user_model",
+                    lambda: memora_client.fetch_user_model_render("friday"),
+                )
                 memora_context = _ctx_future.result()
                 self_upgrade_context = _upgrade_future.result()
+                user_model_render = _model_future.result()
             memora_latency = {
                 "memora_context_wall_seconds": round(time.perf_counter() - _memora_t0, 3),
                 "memora_context_leg_seconds": _leg_seconds.get("context", 0.0),
                 "memora_self_upgrade_leg_seconds": _leg_seconds.get("self_upgrade", 0.0),
+                "memora_user_model_leg_seconds": _leg_seconds.get("user_model", 0.0),
             }
             if memora_context:
                 recalled_blocks.append(memora_context)
             if self_upgrade_context:
                 recalled_blocks.append(self_upgrade_context)
+            if user_model_render:
+                recalled_blocks.append(user_model_render)
             local_memories = (context or {}).get("recalled_memories", [])
             if isinstance(local_memories, list) and local_memories:
                 memory_limit = max(1, min(20, int(getattr(self.settings, "max_recalled_memories", 3))))
@@ -583,13 +612,70 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
         except Exception as e:
             logger.debug(f"Memora context injection skipped: {e}")
 
+        # TASK-P22-538 (MEM-CANON-04 finding 3): a work-request drafting
+        # turn must recall Memora BEFORE the LLM loop routes it to email
+        # (draft_email / send_email). The generic context block above
+        # carries no memory IDs, no subject grounding, and no
+        # incorporation requirement, so a drafting turn could ignore a
+        # recalled universal fact entirely (live 2026-12-03 C3: the
+        # drafted status update never named the recalled harbor). The
+        # drafting gate recalls on the request's subject words, grounds
+        # hits by full subject match, injects the grounded facts with
+        # their memory IDs ahead of the request, and records the
+        # outcome in every response's metadata. Fail-open with a trace:
+        # a recall error never drops the work request.
+        drafting_recall: dict = {}
+        try:
+            from friday.memory.drafting_recall import (
+                drafting_memora_recall,
+                drafting_recall_block,
+            )
+
+            _draft_text = str((context or {}).get("current_user_request") or goal)
+            drafting_recall = drafting_memora_recall(_draft_text)
+            _draft_block = drafting_recall_block(drafting_recall)
+            if _draft_block:
+                recalled_messages.append(Message(role=Role.USER, content=_draft_block))
+        except Exception as _draft_exc:
+            drafting_recall = {"performed": False, "error": type(_draft_exc).__name__}
+            logger.debug(f"drafting Memora recall skipped: {_draft_exc}")
+        _draft_meta = (
+            {"memora_drafting_recall": drafting_recall}
+            if drafting_recall.get("performed") or drafting_recall.get("error")
+            else {}
+        )
+
+        def _with_drafting_fact(text: str) -> str:
+            # Deterministic incorporation: a draft that omits the
+            # grounded fact gets it appended with its memory-ID trace.
+            try:
+                from friday.memory.drafting_recall import ensure_fact_incorporated
+
+                return ensure_fact_incorporated(text, drafting_recall)
+            except Exception:
+                return text
+
         # The configured context limit covers every non-system prompt message,
         # including recalled context and the current request. Reserve those slots
         # first, then fill the remaining space with the newest conversation turns.
         current_request_messages = [*recalled_messages, Message(role=Role.USER, content=goal)]
         history_slots = max(0, context_limit - len(current_request_messages))
         if history_slots:
-            messages.extend(self.memory.get_messages()[-history_slots:])
+            _history = self.memory.get_messages()[-history_slots:]
+            # TASK-FRD-069: the stored conversation holds tool turns as
+            # USER -> ASSISTANT(tool_calls) -> TOOL(result) -> ASSISTANT.
+            # A raw count slice can open the window mid-turn — on an
+            # assistant tool-call turn or a tool-result turn — orphaning
+            # the call/response pair. Gemini then rejects the whole
+            # request with 400 INVALID_ARGUMENT (live 2026-11-28 R2:
+            # first generate() of the turn failed; the same class also
+            # produced the 2026-11-26/27 "function response turn"
+            # 400s). Drop leading non-user messages so the window
+            # opens on a user turn (or is empty); a partial turn is
+            # worse than no turn.
+            while _history and _history[0].role != Role.USER:
+                _history.pop(0)
+            messages.extend(_history)
         messages.extend(current_request_messages)
         tool_results: list[ToolResult] = []
         tool_calls: list[ToolCall] = []
@@ -618,6 +704,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                     "duration_seconds": time.perf_counter() - start_time,
                     "is_successful": True,
                     "iterations": 0,
+                    **_draft_meta,
                 },
             )
 
@@ -695,6 +782,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                             "duration_seconds": time.perf_counter() - start_time,
                             "is_successful": True,
                             "iterations": max(iterations, 1),
+                            **_draft_meta,
                         },
                     )
                 # TASK-REL-022: the provider exception is operator detail,
@@ -724,6 +812,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                         "duration_seconds": time.perf_counter() - start_time,
                         "is_successful": False,
                         "iterations": max(iterations, 1),
+                        **_draft_meta,
                     },
                 )
             if not response.tool_calls and response.content:
@@ -765,21 +854,39 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                         )
                     ):
                         phantom_redirects += 1
-                        messages.append(Message(role=Role.ASSISTANT, content=response.content))
+                        # TASK-FRD-069: the redirect must be a USER turn.
+                        # Appending the model's phantom output as an
+                        # ASSISTANT turn (plus a SYSTEM note, which the
+                        # Gemini provider folds into system_instruction
+                        # and never emits as a turn) leaves the next
+                        # model turn — a tool call — following a model
+                        # turn, which Gemini rejects with 400
+                        # INVALID_ARGUMENT ("function call turn comes
+                        # immediately after a user turn or after a
+                        # function response turn"). Quoting the phantom
+                        # output inside a user turn shows the model its
+                        # own words and keeps the alternation valid
+                        # whatever it does next.
                         messages.append(
                             Message(
-                                role=Role.SYSTEM,
+                                role=Role.USER,
                                 content=(
-                                    "That XML protocol does not exist and dispatched nothing. "
-                                    "You have a real fleet_dispatch tool (agent, task) registered "
-                                    "this turn — call it now, or answer the user in plain text. "
-                                    "Never emit task-assignment markup as text."
+                                    "Your previous turn emitted invented "
+                                    "task-assignment markup instead of "
+                                    "calling a tool:\n"
+                                    f"{response.content}\n"
+                                    "That XML protocol does not exist and "
+                                    "dispatched nothing. You have a real "
+                                    "fleet_dispatch tool (agent, task) "
+                                    "registered this turn — call it now, or "
+                                    "answer the user in plain text. Never "
+                                    "emit task-assignment markup as text."
                                 ),
                             )
                         )
                         continue
                     return AgentResponse(
-                        content=content,
+                        content=_with_drafting_fact(content),
                         tool_calls=tool_calls or None,
                         tool_results=tool_results or None,
                         is_done=True,
@@ -795,6 +902,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                                 else {}
                             ),
                             "latency": memora_latency,
+                            **_draft_meta,
                         },
                     )
                 empty_turns += 1
@@ -857,6 +965,17 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                 # cannot be entered by two threads at once ("cannot enter
                 # context: ... is already entered"), while separate copies
                 # of the same snapshot share the bound guard objects.
+                # TASK-IG-FRD-006-FIX-01: the wait must cover the slowest
+                # tool in the batch, not just the agent default — a batch
+                # containing intelx_research (125s declared) was capped at
+                # tool_timeout + 1 (31s) here even though the registry
+                # would have allowed longer.
+                batch_timeout = self.tool_timeout
+                for index in safe_indices:
+                    batch_timeout = max(
+                        batch_timeout,
+                        self._effective_tool_timeout(self.tools.get(calls[index].name)),
+                    )
                 with ThreadPoolExecutor(
                     max_workers=min(8, len(safe_indices)),
                     thread_name_prefix="friday-safe-tool",
@@ -867,7 +986,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                     }
                     for index, future in futures.items():
                         try:
-                            call_results[index] = future.result(timeout=self.tool_timeout + 1)
+                            call_results[index] = future.result(timeout=batch_timeout + 1)
                         except Exception as exc:
                             call = calls[index]
                             call_results[index] = ToolResult(
@@ -915,6 +1034,32 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                     if non_retryable or retries_exhausted:
                         stop_after_failure = True
                         break
+            # TASK-IG-FRD-001-FIX-01: a tool result that IS the complete
+            # answer ends the turn here. The goal-loop tool returns a
+            # terminal completion report; sending it back through another
+            # unbounded LLM generate (Gemini 60s x retries + Groq
+            # failover, no overall bound) is what held the FRD-051 leg-1
+            # turn for the full 300s chat budget after the loop itself
+            # finished in <1s. Only a single-call batch qualifies, so no
+            # sibling result is ever dropped from the reply.
+            if len(calls) == 1 and not stop_after_failure:
+                _terminal = _terminal_reply(call_results[0])
+                if _terminal is not None:
+                    return AgentResponse(
+                        content=_with_drafting_fact(_terminal),
+                        tool_calls=tool_calls or None,
+                        tool_results=tool_results or None,
+                        is_done=True,
+                        metadata={
+                            "goal_orchestration": False,
+                            "duration_seconds": time.perf_counter() - start_time,
+                            "is_successful": True,
+                            "iterations": iterations,
+                            "terminal_tool_reply": calls[0].name,
+                            "latency": memora_latency,
+                            **_draft_meta,
+                        },
+                    )
             if stop_after_failure:
                 break
 
@@ -933,7 +1078,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                     except Exception:
                         pass
                     return AgentResponse(
-                        content=content,
+                        content=_with_drafting_fact(content),
                         tool_calls=tool_calls or None,
                         tool_results=tool_results or None,
                         is_done=True,
@@ -949,6 +1094,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                                 else {}
                             ),
                             "latency": memora_latency,
+                            **_draft_meta,
                         },
                     )
             except Exception as exc:
@@ -990,6 +1136,7 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
                     if _route_ctx is not None and _route_ctx.events
                     else {}
                 ),
+                **_draft_meta,
             },
         )
 
@@ -1098,6 +1245,16 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
     )
     _MUTE_PATTERN = re.compile(
         r"^\s*(?:please\s+)?(?P<action>mute|unmute)(?:\s+the\s+volume)?[\.\!]?\s*$",
+        re.IGNORECASE,
+    )
+    # TASK-FRD-044: Spotify playback control by voice. The pattern is
+    # deliberately broad — the handler (_parse_spotify_media_command in
+    # fast_paths.py) is what decides whether the utterance is fully
+    # specified; a track-less "play" never fast-paths, it falls through
+    # to the model + confirmation gate instead.
+    _SPOTIFY_MEDIA_PATTERN = re.compile(
+        r"^\s*(?:please\s+)?(?P<action>play|pause|resume|skip|next|previous|stop)"
+        r"(?:\s+(?P<object>.+?))?\s*[\.\!]?\s*$",
         re.IGNORECASE,
     )
     _BATTERY_PATTERN = re.compile(
@@ -1341,11 +1498,37 @@ class FridayAgent(MemoryMixin, FastPathMixin, ToolExecutionMixin, CognitiveMixin
     def get_system_diagnostics(self) -> dict[str, Any]:
         """Return live system telemetry for the HUD / UI."""
         snap = self.proactive.last_snapshot or capture_snapshot()
+        # TASK-FRD-068: the RAM figures are the service's own memory (its
+        # cgroup cap), not host RAM — the HUD must show what the kernel
+        # will enforce (FRD-067, 0/3). Host RAM stays available under
+        # explicit host_* keys. Without a cgroup the host figures are used
+        # as before.
+        if snap.cgroup_mem_percent is not None and snap.cgroup_mem_limit_mb:
+            ram_percent = snap.cgroup_mem_percent
+            ram_used_gb = round(snap.cgroup_mem_used_mb / 1024, 2) if snap.cgroup_mem_used_mb is not None else None
+            ram_total_gb = round(snap.cgroup_mem_limit_mb / 1024, 2)
+            memory_scope = "cgroup"
+        else:
+            ram_percent = snap.ram_percent
+            ram_used_gb = snap.ram_used_gb
+            ram_total_gb = snap.ram_total_gb
+            memory_scope = "host"
         return {
             "cpu_percent": snap.cpu_percent,
-            "ram_percent": snap.ram_percent,
-            "ram_used_gb": snap.ram_used_gb,
-            "ram_total_gb": snap.ram_total_gb,
+            "ram_percent": ram_percent,
+            "ram_used_gb": ram_used_gb,
+            "ram_total_gb": ram_total_gb,
+            "memory_scope": memory_scope,
+            "host_ram_percent": snap.ram_percent,
+            "host_ram_used_gb": snap.ram_used_gb,
+            "host_ram_total_gb": snap.ram_total_gb,
+            # Memory guard (TASK-FRD-041): the service's own cgroup cap is
+            # the real kill threshold — surface it so the HUD shows what
+            # the kernel will enforce, not just system RAM.
+            "cgroup_mem_percent": snap.cgroup_mem_percent,
+            "cgroup_mem_used_mb": snap.cgroup_mem_used_mb,
+            "cgroup_mem_limit_mb": snap.cgroup_mem_limit_mb,
+            "cgroup_swap_percent": snap.cgroup_swap_percent,
             "battery_percent": snap.battery_percent,
             "battery_plugged": snap.battery_plugged,
             "disk_percent": snap.disk_percent,

@@ -51,7 +51,11 @@ def check_env() -> bool:
 
 
 def check_gemini() -> bool:
-    for var in ("GOOGLE_API_KEY", "GEMINI_API_KEY", "GOOGLE_GENAI_API_KEY"):
+    # FRIDAY_GEMINI_API_KEY first: the live worker reads it first
+    # (livekit_worker.py:643) and the live processes carry it; the
+    # bare GEMINI_/GOOGLE_ names are the fallback. (TASK-VOI-001: the
+    # preflight used to FAIL gemini.key on a healthy live system.)
+    for var in ("FRIDAY_GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY", "GOOGLE_GENAI_API_KEY"):
         if os.getenv(var, "").strip():
             record("gemini.key", "PASS", f"{var} present")
             return True

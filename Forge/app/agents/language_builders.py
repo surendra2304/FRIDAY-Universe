@@ -4,12 +4,14 @@ Implements PythonBuilder, JavaScriptBuilder, TypeScriptBuilder, and FullStackBui
 """
 
 from abc import ABC, abstractmethod
+from json import dumps
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 from app.core.logging import get_logger
+from app.execution.filesystem import guarded_write
 from app.templates.frameworks.express import (
     EXPRESS_ERROR_HANDLER_JS,
     EXPRESS_PACKAGE_JSON,
@@ -32,6 +34,47 @@ from app.templates.frameworks.react import (
 )
 
 logger = get_logger("agents.language_builders")
+
+
+def _json_string_body(value: str) -> str:
+    """Body of a JSON string literal (without the surrounding quotes).
+
+    The Express package.json template holds the goal inside double
+    quotes; the raw goal used to be interpolated verbatim, so a quote,
+    backslash or newline in the goal produced invalid JSON.
+    """
+    return dumps(value)[1:-1]
+
+
+def _escape_js_string(value: str) -> str:
+    """Escape free text for a single-quoted TypeScript string literal.
+
+    The Next.js layout template holds the goal in
+    ``description: '{{description}}'``; an unescaped quote, backslash
+    or newline in the goal broke the file.
+    """
+    return (
+        value.replace("\\", "\\\\")
+        .replace("'", "\\'")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+        .replace("\t", "\\t")
+    )
+
+
+def _escape_jsx_text(value: str) -> str:
+    """Escape free text for a JSX text node (``<p>{{description}}</p>``).
+
+    ``<``, ``>``, ``{`` and ``}`` in the goal would otherwise be read
+    as markup or an expression container.
+    """
+    return (
+        value.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("{", "&#123;")
+        .replace("}", "&#125;")
+    )
 
 
 class BuilderManifest(BaseModel):
@@ -89,7 +132,7 @@ class PythonBuilder(BaseLanguageBuilder):
         for rel_path, content in files.items():
             p = workspace_path / rel_path
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(content, encoding="utf-8")
+            guarded_write(p, content)
             created_files.append(p)
 
         return created_files
@@ -120,7 +163,7 @@ class JavaScriptBuilder(BaseLanguageBuilder):
         files = {
             "package.json": EXPRESS_PACKAGE_JSON.replace(
                 "{{app_name}}", "forge-express-app"
-            ).replace("{{description}}", goal),
+            ).replace("{{description}}", _json_string_body(goal)),
             "src/server.js": EXPRESS_SERVER_JS,
             "src/routes/api.js": EXPRESS_ROUTES_API_JS,
             "src/middleware/errorHandler.js": EXPRESS_ERROR_HANDLER_JS,
@@ -132,7 +175,7 @@ class JavaScriptBuilder(BaseLanguageBuilder):
         for rel_path, content in files.items():
             p = workspace_path / rel_path
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(content, encoding="utf-8")
+            guarded_write(p, content)
             created_files.append(p)
 
         return created_files
@@ -164,10 +207,10 @@ class TypeScriptBuilder(BaseLanguageBuilder):
             "package.json": NEXTJS_PACKAGE_JSON.replace("{{app_name}}", "forge-nextjs-app"),
             "tsconfig.json": NEXTJS_TSCONFIG_JSON,
             "app/layout.tsx": NEXTJS_LAYOUT_TSX.replace("{{app_title}}", "FORGE Next App").replace(
-                "{{description}}", goal
+                "{{description}}", _escape_js_string(goal)
             ),
             "app/page.tsx": NEXTJS_PAGE_TSX.replace("{{app_title}}", "FORGE Next App").replace(
-                "{{description}}", goal
+                "{{description}}", _escape_jsx_text(goal)
             ),
             "app/globals.css": "body { margin: 0; font-family: sans-serif; }\n",
             "app/api/health/route.ts": NEXTJS_API_ROUTE_TS.replace("{{app_name}}", "forge-app"),
@@ -177,7 +220,7 @@ class TypeScriptBuilder(BaseLanguageBuilder):
         for rel_path, content in files.items():
             p = workspace_path / rel_path
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(content, encoding="utf-8")
+            guarded_write(p, content)
             created_files.append(p)
 
         return created_files
@@ -219,7 +262,7 @@ class FullStackBuilder(BaseLanguageBuilder):
         contract_json = '{\n  "version": "1.0.0",\n  "endpoints": [\n    {"path": "/api/items", "method": "GET", "response": "Item[]"}\n  ]\n}\n'
         contract_path = workspace_path / "contracts" / "api_contract.json"
         contract_path.parent.mkdir(parents=True, exist_ok=True)
-        contract_path.write_text(contract_json, encoding="utf-8")
+        guarded_write(contract_path, contract_json)
         created_files.append(contract_path)
 
         react_files = {
@@ -236,7 +279,7 @@ class FullStackBuilder(BaseLanguageBuilder):
         for rel_path, content in react_files.items():
             p = frontend_dir / rel_path
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(content, encoding="utf-8")
+            guarded_write(p, content)
             created_files.append(p)
 
         return created_files
@@ -275,6 +318,6 @@ class Web3DBuilder(BaseLanguageBuilder):
         for rel_path, content in studio_files.items():
             p = workspace_path / rel_path
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(content, encoding="utf-8")
+            guarded_write(p, content)
             created_files.append(p)
         return created_files

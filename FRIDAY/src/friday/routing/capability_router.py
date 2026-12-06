@@ -57,6 +57,11 @@ class CapabilityMetadata:
     # TASK-API-002: names the concrete tool a candidate needs (e.g.
     # "get_fleet_status"); telemetry only, the executor still picks tools.
     required_tools: "list[str] | None" = None
+    # TASK-P22-27 (P22-02 F2): total length of this candidate's matched
+    # keywords. Specific intent ("save this to fleet memory", 25) must
+    # outrank a generic single-word hit ("fleet", 5) before cost scoring
+    # runs — evaluation order never decided anything (final sort did).
+    match_specificity: int = 0
 
     def compute_selection_score(self) -> float:
         """Lower score is better (cheapest, fastest, safest, highest confidence)."""
@@ -303,6 +308,27 @@ class CapabilityRouter:
         "send a whatsapp message", "whatsapp message to",
         "message on whatsapp", "open the whatsapp chat",
     }
+    # TASK-IG2-FRD-03-FIX-01 (2026-11-25): keywords signaling a delegated
+    # lead-generation errand. The live failure (FRD-054, 2026-11-25): "Generate
+    # leads for me from this business directory page ..." routed to
+    # DIRECT_REASONING (score -16.5) and the LLM answered with a how-to-scrape
+    # guide — lead_generate NEVER EXECUTED. A lead request is a factual
+    # fetch-and-extract errand over a public directory: it must reach
+    # lead_generate (fetch -> parse -> dedupe -> contact table), never a
+    # conversational guess about the directory. Deliberately NARROW: bare
+    # "leads" (verb — "he leads the team") and bare "directory" / "scrape" /
+    # "contact list" (owner's own contacts, code tasks) do NOT fire it; the
+    # phrases below name the errand or its directory artifact. Source names
+    # (findyello, jaranks) are included: a request naming one of the
+    # directories IS a lead errand by construction of this tool's domain.
+    LEAD_KEYWORDS = {
+        "generate leads", "generate lead", "lead generation",
+        "lead_generate", "find leads", "find me leads", "get leads",
+        "get me leads", "leads for", "leads from", "lead list",
+        "business directory", "directory listing", "directory page",
+        "business contacts", "find businesses", "list businesses",
+        "scrape the directory", "scrape leads", "findyello", "jaranks",
+    }
 
     # TASK-ORCH-001 (2026-11-10): keyword checks use whole-word/phrase boundaries.
     # The previous substring matching misrouted live traffic: "run a quick research
@@ -327,6 +353,25 @@ class CapabilityRouter:
             if pattern.search(text):
                 return True
         return False
+
+    @classmethod
+    def _match_specificity(cls, text: str, keywords: "set[str] | frozenset[str]") -> int:
+        """Sum of matched keyword lengths (TASK-P22-27, P22-02 F2).
+
+        A multi-word specific phrase is stronger evidence of intent than a
+        generic single word: "save this to fleet memory" (25) beats the
+        fleet probe's bare "fleet" (5); "security posture" (16) beats
+        "research" (8). Same word-boundary semantics as _matches.
+        """
+        total = 0
+        for kw in keywords:
+            pattern = cls._WORD_BOUNDARY_CACHE.get(kw)
+            if pattern is None:
+                pattern = re.compile(r"(?<![\w])" + re.escape(kw) + r"(?![\w])")
+                cls._WORD_BOUNDARY_CACHE[kw] = pattern
+            if pattern.search(text):
+                total += len(kw)
+        return total
 
     def __init__(
         self,
@@ -360,6 +405,7 @@ class CapabilityRouter:
         "DICTIONARY_KEYWORDS",
         "GMAIL_DRAFT_KEYWORDS",
         "WHATSAPP_OPEN_KEYWORDS",
+        "LEAD_KEYWORDS",
     )
 
     def deterministic_match_count(self, text: str) -> int:
@@ -417,6 +463,7 @@ class CapabilityRouter:
             or self._matches(clean_input, self.DICTIONARY_KEYWORDS)
             or self._matches(clean_input, self.GMAIL_DRAFT_KEYWORDS)
             or self._matches(clean_input, self.WHATSAPP_OPEN_KEYWORDS)
+            or self._matches(clean_input, self.LEAD_KEYWORDS)
         )
         # Checklist C12 (batch 3): chained instructions ("research X, then
         # draft the script about it") are multi-stage dispatches, never plain
@@ -429,7 +476,7 @@ class CapabilityRouter:
         except Exception:
             chained = False
         is_conversational = is_conversational and not chained
-        if is_conversational and not (self._matches(clean_input, self.SCREEN_KEYWORDS) or self._matches(clean_input, self.MEMORY_KEYWORDS) or self._matches(clean_input, self.LOCAL_CALC_KEYWORDS) or self._matches(clean_input, self.FLEET_KEYWORDS) or self._matches(clean_input, self.RESEARCH_KEYWORDS) or self._matches(clean_input, self.PORTFOLIO_KEYWORDS) or self._matches(clean_input, self.CODE_TASK_KEYWORDS) or self._matches(clean_input, self.SECURITY_SCAN_KEYWORDS) or self._matches(clean_input, self.FORECAST_KEYWORDS) or self._matches(clean_input, self.SCRIPT_KEYWORDS) or self._matches(clean_input, self.WEB_OPS_KEYWORDS) or self._matches(clean_input, self.MEMORA_OP_KEYWORDS) or self._matches(clean_input, self.FETCH_SUMMARIZE_KEYWORDS) or (self._matches(clean_input, self.RENDER_KEYWORDS) or self._matches(clean_input, self.PROJECT_KEYWORDS)) or self._matches(clean_input, self.PUBLISH_KEYWORDS) or self._matches(clean_input, self.ALERT_KEYWORDS) or self._matches(clean_input, self.DICTIONARY_KEYWORDS) or self._matches(clean_input, self.GMAIL_DRAFT_KEYWORDS) or self._matches(clean_input, self.WHATSAPP_OPEN_KEYWORDS)):
+        if is_conversational and not (self._matches(clean_input, self.SCREEN_KEYWORDS) or self._matches(clean_input, self.MEMORY_KEYWORDS) or self._matches(clean_input, self.LOCAL_CALC_KEYWORDS) or self._matches(clean_input, self.FLEET_KEYWORDS) or self._matches(clean_input, self.RESEARCH_KEYWORDS) or self._matches(clean_input, self.PORTFOLIO_KEYWORDS) or self._matches(clean_input, self.CODE_TASK_KEYWORDS) or self._matches(clean_input, self.SECURITY_SCAN_KEYWORDS) or self._matches(clean_input, self.FORECAST_KEYWORDS) or self._matches(clean_input, self.SCRIPT_KEYWORDS) or self._matches(clean_input, self.WEB_OPS_KEYWORDS) or self._matches(clean_input, self.MEMORA_OP_KEYWORDS) or self._matches(clean_input, self.FETCH_SUMMARIZE_KEYWORDS) or (self._matches(clean_input, self.RENDER_KEYWORDS) or self._matches(clean_input, self.PROJECT_KEYWORDS)) or self._matches(clean_input, self.PUBLISH_KEYWORDS) or self._matches(clean_input, self.ALERT_KEYWORDS) or self._matches(clean_input, self.DICTIONARY_KEYWORDS) or self._matches(clean_input, self.GMAIL_DRAFT_KEYWORDS) or self._matches(clean_input, self.WHATSAPP_OPEN_KEYWORDS) or self._matches(clean_input, self.LEAD_KEYWORDS)):
             candidates.append(CapabilityMetadata(
                 capability_type=ExecutionCapabilityType.DIRECT_REASONING,
                 estimated_cost_usd=0.0,
@@ -443,6 +490,7 @@ class CapabilityRouter:
         # 2. Evaluate Memory Retrieval
         if self._matches(clean_input, self.MEMORY_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.MEMORY_KEYWORDS),
                 capability_type=ExecutionCapabilityType.MEMORY_RETRIEVAL,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=5.0,
@@ -457,6 +505,7 @@ class CapabilityRouter:
         # from get_fleet_status (a real probe), never from the LLM's imagination.
         if self._matches(clean_input, self.FLEET_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.FLEET_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=800.0,
@@ -474,6 +523,7 @@ class CapabilityRouter:
         # to VISION_MODEL; intelx_research is the correct tool.
         if self._matches(clean_input, self.RESEARCH_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.RESEARCH_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=5000.0,
@@ -490,6 +540,7 @@ class CapabilityRouter:
         # read-only; live trading stays fail-closed per D-015).
         if self._matches(clean_input, self.PORTFOLIO_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.PORTFOLIO_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=4000.0,
@@ -506,6 +557,7 @@ class CapabilityRouter:
         # result with a verification manifest.
         if self._matches(clean_input, self.CODE_TASK_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.CODE_TASK_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=30000.0,
@@ -523,6 +575,7 @@ class CapabilityRouter:
         # assessments are NOT performed (owner-authorized scope gate by design).
         if self._matches(clean_input, self.SECURITY_SCAN_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.SECURITY_SCAN_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=3000.0,
@@ -539,6 +592,7 @@ class CapabilityRouter:
         # failure class this prevents. A prediction is never an authorization.
         if self._matches(clean_input, self.FORECAST_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.FORECAST_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=8000.0,
@@ -553,6 +607,7 @@ class CapabilityRouter:
         # vyralx_script — VyralX's real Hyperframes engine, draft-only.
         if self._matches(clean_input, self.SCRIPT_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.SCRIPT_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=10000.0,
@@ -568,6 +623,7 @@ class CapabilityRouter:
         # properties roster, read-only.
         if self._matches(clean_input, self.WEB_OPS_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.WEB_OPS_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=6000.0,
@@ -582,10 +638,12 @@ class CapabilityRouter:
         # run as first-class tasks on Memora's real context database.
         # Confidence 0.97 (not 0.9): "save this to fleet memory" also matches
         # the generic fleet-status probe (0.97) — the SPECIFIC memory-op
-        # intent must win over the generic fleet ping, and this block is
-        # evaluated before the fleet probe.
+        # intent must win over the generic fleet ping. TASK-P22-27: that
+        # precedence now comes from match_specificity in the final sort
+        # (25 vs 5), not from evaluation order, which never decided it.
         if self._matches(clean_input, self.MEMORA_OP_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.MEMORA_OP_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=5000.0,
@@ -602,6 +660,7 @@ class CapabilityRouter:
         # DIRECT_REASONING guess about page content.
         if self._matches(clean_input, self.FETCH_SUMMARIZE_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.FETCH_SUMMARIZE_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=8000.0,
@@ -614,6 +673,7 @@ class CapabilityRouter:
 
         if self._matches(clean_input, self.PROJECT_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.PROJECT_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0, estimated_latency_ms=30000.0,
                 confidence=0.98, risk_level=SafetyLevel.SAFE,
@@ -627,6 +687,7 @@ class CapabilityRouter:
         # a DIRECT_REASONING "ok I rendered it".
         if self._matches(clean_input, self.RENDER_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.RENDER_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=30000.0,
@@ -643,6 +704,7 @@ class CapabilityRouter:
         # flag, D-015 shape).
         if self._matches(clean_input, self.PUBLISH_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.PUBLISH_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=30000.0,
@@ -658,6 +720,7 @@ class CapabilityRouter:
         # never a conversational "ok" that never records the rule.
         if self._matches(clean_input, self.ALERT_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.ALERT_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=200.0,
@@ -672,6 +735,7 @@ class CapabilityRouter:
         # tools so the owner's phrasing reaches them deterministically.
         if self._matches(clean_input, self.DICTIONARY_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.DICTIONARY_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=500.0,
@@ -684,6 +748,7 @@ class CapabilityRouter:
 
         if self._matches(clean_input, self.GMAIL_DRAFT_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.GMAIL_DRAFT_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=2000.0,
@@ -696,6 +761,7 @@ class CapabilityRouter:
 
         if self._matches(clean_input, self.WHATSAPP_OPEN_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.WHATSAPP_OPEN_KEYWORDS),
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=1500.0,
@@ -706,9 +772,30 @@ class CapabilityRouter:
                 rationale="WhatsApp open: launch the chat via the whatsapp tool (was registered but unrouted — I6 wired it).",
             ))
 
+        # TASK-IG2-FRD-03-FIX-01: Evaluate Lead Generation — "generate leads
+        # from this business directory page ..." is a delegated fetch-and-
+        # extract errand over a public directory, not a conversation. The
+        # live FRD-054 failure routed exactly this class to DIRECT_REASONING
+        # (score -16.5) and the LLM answered with a how-to-scrape guide while
+        # lead_generate never executed. It must reach lead_generate (fetch ->
+        # parse -> dedupe -> contact table, no outreach).
+        if self._matches(clean_input, self.LEAD_KEYWORDS):
+            candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.LEAD_KEYWORDS),
+                capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
+                estimated_cost_usd=0.0,
+                estimated_latency_ms=5000.0,
+                confidence=0.92,
+                risk_level=SafetyLevel.SAFE,
+                is_local_deterministic=False,
+                required_tools=["lead_generate"],
+                rationale="Lead-generation errand: fetch the named business directory, extract structured contacts, deliver the table (no outreach).",
+            ))
+
         # 3. Evaluate Local Computation (e.g. system time or simple arithmetic)
         if self._matches(clean_input, self.LOCAL_CALC_KEYWORDS) or re.match(r"^\d+\s*[\+\-\*\/]\s*\d+$", clean_input):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.LOCAL_CALC_KEYWORDS),
                 capability_type=ExecutionCapabilityType.LOCAL_COMPUTATION,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=1.0,
@@ -745,6 +832,7 @@ class CapabilityRouter:
         # 5. Evaluate Background Task Execution
         if self._matches(clean_input, self.BACKGROUND_KEYWORDS):
             candidates.append(CapabilityMetadata(
+                match_specificity=self._match_specificity(clean_input, self.BACKGROUND_KEYWORDS),
                 capability_type=ExecutionCapabilityType.BACKGROUND_TASK,
                 estimated_cost_usd=0.0,
                 estimated_latency_ms=20.0,
@@ -755,7 +843,19 @@ class CapabilityRouter:
             ))
 
         # 6. Fallback Tool Execution Candidate
-        if self._matches(clean_input, {"write", "read", "delete", "create", "list", "system", "file", "process", "move", "click", "type", "scroll"}):
+        # TASK-ORCH-012 (ORCH-010 F1): the tool-less generic fallback scored
+        # -9.9 and beat every specific tool candidate (all score higher), so
+        # any utterance matching a specific table AND a generic verb ("read
+        # this page", "write me a script", "create a video about") routed to
+        # a TOOL_EXECUTION with no tool — proven live by ORCH-010 probe P7
+        # ("read this page https://example.com" -> -9.9 instead of
+        # web_fetch_summarize 106.0). The fallback is only offered when no
+        # candidate names a concrete tool; utterances with a generic verb and
+        # no specific table match ("click the button") still reach it exactly
+        # as before.
+        if self._matches(clean_input, {"write", "read", "delete", "create", "list", "system", "file", "process", "move", "click", "type", "scroll"}) and not any(
+            c.required_tools for c in candidates
+        ):
             candidates.append(CapabilityMetadata(
                 capability_type=ExecutionCapabilityType.TOOL_EXECUTION,
                 estimated_cost_usd=0.0,
@@ -778,8 +878,44 @@ class CapabilityRouter:
                 rationale="Defaulting to local direct reasoning.",
             ))
 
-        # Sort candidates by cost/safety/latency score
-        candidates.sort(key=lambda c: c.compute_selection_score())
+        # TASK-P22-14 (M1, revised per WATCH419 R1): bare script phrasing
+        # ("write a script", "create a script") sits in BOTH SCRIPT_KEYWORDS
+        # and CODE_TASK_KEYWORDS, so the two candidates tie on
+        # match_specificity and the cheaper vyralx_script (130.0) beat
+        # forge_code_task (330.0) -- P22-02 case 33. A bare "write a script"
+        # with no video/topic qualifier is a code task: video-script intent
+        # is carried by topic-qualified keywords ("script about/on",
+        # "video script", "draft a script", "write a video"), which give
+        # vyralx strictly higher specificity when present. So on an exact
+        # specificity tie between vyralx_script and forge_code_task, drop
+        # the vyralx candidate and let Forge win. The keyword overlap stays
+        # (the weak-signal test still sees two tables); only the winner
+        # changes. Checkpoint 1 removed the keyword instead; that broke the
+        # pinned weak-signal test (TP4 NOT VERIFIED 6126350653), so the
+        # removal is revised into this tie-break.
+        script_candidates = [
+            c for c in candidates if c.required_tools == ["vyralx_script"]
+        ]
+        code_candidates = [
+            c for c in candidates if c.required_tools == ["forge_code_task"]
+        ]
+        if (
+            script_candidates
+            and code_candidates
+            and script_candidates[0].match_specificity
+            == code_candidates[0].match_specificity
+        ):
+            candidates = [
+                c for c in candidates if c.required_tools != ["vyralx_script"]
+            ]
+
+        # TASK-P22-27 (P22-02 F2): specificity first, then cost/safety/
+        # latency score. The cheap local fleet ping (-9.0) used to beat
+        # specific tool candidates (memora 73.0, sentinel 57.0) on every
+        # multi-table match because the final sort saw only cost. A
+        # candidate whose table matched a longer, specific phrase is the
+        # stronger intent signal; score still decides among equals.
+        candidates.sort(key=lambda c: (-c.match_specificity, c.compute_selection_score()))
         chosen = candidates[0]
 
         avoided_external = chosen.is_local_deterministic and chosen.capability_type not in (
