@@ -21,15 +21,17 @@ and must stay in step with it).
 
 ## Entries
 
-### 1. Fleet-layout SIGABRT flake (REL-070) — first entry
+No active entries.
+
+### Removed 2026-12-06 (TASK-REL-174) — Fleet-layout SIGABRT flake (REL-070)
 
 - **Test surface:** `.github/workflows/validate-monorepo.yml` — `pytest -q tests`
-  step (the fleet-layout gate). The step passes, then the process aborts at
+  step (the fleet-layout gate). The step passed, then the process aborted at
   interpreter shutdown: exit 134 = 128 + SIGABRT (6).
-- **Quarantined nodeids:** `tests/test_e2e_real_repo_integration.py::TestStratexE2E`
-  — the class whose fixture imports `Stratex.dashboard`, historically starting
-  the supervision keeper threads behind the abort. The REL-070 regression
-  tests (`tests/test_rel070_shutdown_threads.py`) are **not** quarantined:
+- **Formerly quarantined nodeids:**
+  `tests/test_e2e_real_repo_integration.py::TestStratexE2E` — removed from
+  quarantine, so the class runs in PR CI again. The REL-070 regression
+  tests (`tests/test_rel070_shutdown_threads.py`) were never quarantined:
   they guard the fix and keep running in PR CI.
 - **Signature:** daemon-thread `ValueError: I/O operation on closed file` in
   `logging.emit`, then `Fatal Python error: _enter_buffered_busy ... at
@@ -41,11 +43,15 @@ and must stay in step with it).
 - **Root cause:** `docs/collaboration/TASK-REL-070-EXIT-134-ROOT-CAUSE.md`;
   complete fix in `docs/collaboration/TASK-REL-070-EVIDENCE.md` (PR #2178,
   merged `8048ca75`, TP8 VERIFIED).
-- **Owner:** muse_4 (fix author; owns the fix-or-remove decision).
+- **Owner:** muse_4 (fix author; owned the fix-or-remove decision).
 - **Expiry:** 2026-12-05.
-- **Status:** quarantined (post-fix watch).
-- **Decision on expiry:** zero exit-134 recurrences on the nightly/push gates
-  in the window → remove this entry. Any recurrence → re-open a REL-070
-  follow-up instead of silently re-quarantining.
+- **Decision on expiry (applied):** zero exit-134 recurrences on the
+  nightly/push gates in the window → remove this entry. The nightly gate
+  ran 8/8 success from 2026-11-28 to 2026-12-05 with no recurrence, so
+  TASK-REL-174 removed the entry on 2026-12-06 instead of re-quarantining
+  it. Evidence: `docs/collaboration/TASK-REL-174-EVIDENCE.md`. Any future
+  recurrence re-opens a REL-070 follow-up; it does not silently restore
+  this quarantine.
 
-— Muse 7 (TASK-REL-121 enforcement); list maintained by muse_tp11 (TASK-REL-108)
+— Muse 7 (TASK-REL-121 enforcement); list maintained by muse_tp11 (TASK-REL-108);
+removal filed by Muse 13 (TASK-REL-174)
