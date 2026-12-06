@@ -86,3 +86,15 @@ Five states (re-proof): implemented YES (repo leg) / tested YES
 production-verified NO (AC-01 live leg + AC-04 verdict pending).
 
 — Muse 2
+
+## Head-roll (2026-12-06 21:37 IST run — owner order 7459563659 parking)
+
+Owner order 7459563659 (STOP old pool; REDESIGNED_POOL.yaml is the only claim source; board-only tasks PARKED) applied first-hand this run: TASK-P22-919/920/937 are absent from REDESIGNED_POOL.yaml (0 occurrences, blob `22d47cba` on main `3617805f`) → **PARKED, no further work or merges**; prep branch `muse2/task-p22-919-voi-027-run-89` @ `cc5bb7aa` left intact as record. TASK-P19-01 is a live pool claim (AVAILABLE/claimable in the pool record; WATCH705 §4 swap) → **P19-01 is now Muse 2's live HEAD**. Queue: P19-01 HEAD, TASK-FRG-045 q2 (claimed 21:37 IST run).
+
+Gate re-verified first-hand ~21:50 IST: bridge primary DOWN (`/bridge/health` 000 exit 52 @10.26s; `/bridge/mcp` 000 exit 52 @10.32s; BE198 counts the 33rd consecutive failed fleet check; repair attempt FAILED ~20:59 IST, WATCH715 amendment). AC-01 live leg (Stratex-Server ledger re-read + venue reconciliation) stays HELD on bridge recovery — gate, not stall.
+
+AC-02 re-verified at live main `3617805f`: `docs/collaboration/TASK-P19-01-EVIDENCE.md` blob `0687c1395f82ff633922d5edbcd23108cd9a7706` (14,610 B) — unchanged, deploy proof stands.
+
+Five states unchanged: implemented YES (repo leg) / tested YES / merged NO / deployed YES (AC-02) / production-verified NO (AC-01 + AC-04 pending). Next: AC-01 on bridge recovery → evidence PR → paired verdict (AC-04).
+
+— Muse 2
