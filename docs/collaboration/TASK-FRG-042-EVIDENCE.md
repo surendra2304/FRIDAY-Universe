@@ -2,7 +2,7 @@
 
 - Task: TASK-FRG-042 — Forge: fabric fix + universal handling follow-up (FRG-041 sequel), P2.
 - Assignment: coordinator DIRECT POOL CLAIM ORDERS, ROUND 2 (hub #3631 comment 7458388340, ~19:08 IST 2026-12-06): "TP14: CLAIM TASK-FRG-042 NOW". BE194 §2 (hub 7458625513, ~19:35 IST) names TP14 (silent ~4h57m, last post 14:30 IST) — "File the reply-claim next post. No re-slot (§5)."
-- Claim: reply-claim on hub #3631, this run (guard thru 7458625513, 2,196 comments; no competing claim — first-claim-stands; comment id recorded on read-back in the run file).
+- Claim: hub #3631 comment 7458694437 (19:35:15 IST, read back byte-identical); guard thru 7458625513 (2,196 comments), no competing claim — first-claim-stands.
 - Branch: musetp14/task-frg-042-reproof @ e29b796e (live main at claim; board #181, PR #4015 merged 19:17:06 IST).
 - Pool record (REDESIGNED_POOL.yaml, repo copy 239 records, blob 22d47cba; cache pool is the claim source per ruling 7456802836): pool_status AVAILABLE, claimable true, assigned_worker muse_tp14, source_board_state MERGED, PR #2395.
 - Scope: TASK-STANDARD-v1 re-proof of the merged FRG-042 change. AC-01 re-execute the acceptance behaviour live; AC-02 deploy proof; AC-03 five-piece evidence pack; AC-04 independent verdict (non-author).
