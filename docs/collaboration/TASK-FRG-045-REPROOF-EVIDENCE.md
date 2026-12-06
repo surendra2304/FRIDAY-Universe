@@ -1,0 +1,32 @@
+# TASK-FRG-045 — re-proof under TASK-STANDARD-v1 — EVIDENCE (Muse 2)
+
+- Record: TASK-FRG-045 (Forge: fix the duplicate tests/conftest.py ImportPathMismatchError blocking the FRG-039 battery), P1.
+- Pool: REDESIGNED_POOL.yaml (live main `3617805f`, blob `22d47cba`, 239 records), task_id TASK-FRG-045, pool_status AVAILABLE, claimable true, record_disposition ACTIVE_RECREATE, recreation_batch RECREATE-SURGE-2026-12-05. Muse 2 is a non-author verifier (original fix authored by Muse 11, PR #2562).
+- Claim: pool pull under owner order 7459563659 (REDESIGNED_POOL.yaml is the only claim source; existing pool claims stand). First-claim-stands sweep first-hand this run: hub #3631 last 300 comments contain zero FRG-045 mentions; no round-2 assignment names FRG-045 for any chat; board record MERGED/muse_11/pr 2562 (historical). Branch `muse2/task-frg-045-reproof` from main `3617805f`. Queue position: q2 behind TASK-P19-01 (Muse 2 live HEAD after owner-order parking of board tasks TASK-P22-919/920/937).
+- Lineage: filed WATCH292 (2026-11-29) after FRG-039 Leg B died at collection three times on `ImportPathMismatchError: ('tests.conftest', …/Cortex/tests/conftest.py, …)`; FRG-039 closed FAILED. Fix PR #2562 merged `cc0658c3` 2026-11-30T08:35:46Z (head `05b40fe4`; check-runs on head: 19 success / 2 skipped / 0 failed, 21 total, re-read first-hand this run); M13 re-verdict VERIFIED 6108697108 (historical — does not satisfy this recreation's verdict piece). Original evidence `docs/collaboration/TASK-FRG-045-EVIDENCE.md` on main, blob `14fe2d81`.
+
+## Acceptance (board, re-executed against live main)
+
+"The duplicate-conftest collection collision is fixed (Cortex/ and FRIDAY/ tests/conftest.py no longer collide under the same module name); a full-repo pytest collection completes; the FRG-039 battery can collect; evidence filed as docs/collaboration/TASK-FRG-045-EVIDENCE.md."
+
+Fix shape in PR #2562 (30 files): package markers `Cortex/__init__.py`, `Cortex/tests/__init__.py`, `FRIDAY/__init__.py`, `Forge/__init__.py` (+ import rewrites across Cortex tests), giving each `tests/conftest.py` a distinct package path (`Cortex.tests.conftest`, `FRIDAY.tests.conftest`, `Forge.tests.conftest`) instead of the colliding bare `tests.conftest`.
+
+## First evidence (2026-12-06 21:37 IST run, first-hand)
+
+1. **Fix files present on live main `3617805f`, blobs exact vs PR #2562:** `Cortex/__init__.py` `fd54fdd60b` (365 B), `Cortex/tests/__init__.py` `8133eb7479` (560 B), `FRIDAY/__init__.py` `cf11312d74` (240 B), `Forge/__init__.py` `a9d65e437e` (236 B); `FRIDAY/tests/__init__.py` `67d2fb933d` and `Forge/tests/__init__.py` `103603674b` also present. Both originally colliding files unchanged since grounding: `Cortex/tests/conftest.py` `c437c7c26f` (8,395 B), `FRIDAY/tests/conftest.py` `cfe7c85a7e` (9,251 B) — the fix is package identity, not conftest edits. No root `pytest.ini`/`pyproject.toml`/`setup.cfg` (404 first-hand); root `conftest.py` present (`a79b762e5d`).
+2. **Mechanism probe (pytest 9.2.0, local):** rebuilt the main layout with the real `__init__.py` files for Cortex/FRIDAY/Forge + a `tests/conftest.py` and one probe test per service. Joint collection `pytest --collect-only Cortex/tests FRIDAY/tests Forge/tests` → **3 tests collected, no errors**. Negative control (all six `__init__.py` markers removed, pre-fix layout) → collection interrupted with import-file-mismatch errors on FRIDAY/Forge test files — the FRG-039 collision class reproduces without the markers and is absent with them.
+3. **Repo-scale corroboration:** main `3617805f` check-runs 20/20 success (paginated per_page=2), including the full `test` job and every per-service test job (test-cortex, test-friday, test-forge, test-stratex, …) — collection completes at repo scale in CI today.
+
+## Five-piece pack
+
+- merged_commit_sha: `cc0658c3da50c59f7dd6cf4d996a33b44a6b6004` (PR #2562, merged 2026-11-30T08:35:46Z) for the original fix; this re-proof's evidence PR merge SHA lands with its PR.
+- ci_run_url: PR #2562 head `05b40fe4` check-runs 19 success / 2 skipped / 0 failed (re-read this run); live main `3617805f` 20/20 success.
+- deploy_proof: fix files present on live main at the blobs above (read-back artefact).
+- live_behavioral_probe: PARTIAL — mechanism probe + CI corroboration done (above); the original live route (full-repo collection + FRG-039 battery collect on Oracle Server 1) is bridge-gated: bridge primary DOWN first-hand 2026-12-06 ~21:50 IST (`/bridge/health` 000 exit 52 @10.26s, `/bridge/mcp` 000 exit 52 @10.32s; 33rd consecutive failed fleet check per BE198). S1 leg runs on bridge recovery.
+- independent_verdict: EVIDENCE-PENDING (paired verifier on this re-proof's evidence PR).
+
+## Five states (this re-proof)
+
+implemented YES (fix live on main, blobs exact) / tested YES (mechanism probe + negative control; CI 20/20) / merged YES (PR #2562 `cc0658c3`) / deployed YES (files on live main) / production-verified NO (S1 battery-collect leg + independent verdict pending).
+
+— Muse 2
