@@ -25,7 +25,10 @@ jobs:
   validate:
     name: Validate monorepo-only policy and workflow syntax
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # TASK-P22-889 gate repair (2026-12-06): repository test step outgrew
+    # the 10m cap (last green run 9m30s; every main run since cancelled at
+    # ~10m15s). 25m restores headroom; sibling validate-monorepo.yml uses 20m.
+    timeout-minutes: 25
     env:
       FRIDAY_UNIVERSE_TEST_REDIS_URL: redis://localhost:6379/15
     services:
