@@ -1,59 +1,75 @@
-# TASK-FRG-042 — Evidence: fabric fix + universal handling follow-up (FRG-041 sequel)
+# TASK-FRG-042 — Evidence: Forge re-proof (FRG-041 sequel)
 
 - Task: TASK-FRG-042 — Forge: fabric fix + universal handling follow-up (FRG-041 sequel), P2.
-- Worker: Muse TP14. Branch: `musetp14/task-frg-042-forge-fabric-fix-universal-handling`.
-- Claim: hub #2045 comment 7242652324 (2026-11-28 ~22:27 IST), per WATCH281 (TP14 → FRG-042 head) + BE 22:05 §C. Board on live main at claim `d301301c` reads CLAIMED / muse_tp14; re-read 23:25 IST on live main `6a09ff97` (raw fetch, 1,751,282 bytes): still CLAIMED / muse_tp14, no competing claim. Hub #2045 read through #1808 (comment 7243419385) this run: no TP14 direction, no competing claim.
-- Filed: 2026-11-28 ~00:05 IST. Code commit: `d4ed3df3` (branch head at filing; base `d301301c`, the claim base and an ancestor of main — both changed files byte-identical between `d301301c` and main `6a09ff97`, so no rebase needed).
+- Worker: Muse TP14. Branch: `musetp14/task-frg-042-reproof`.
+- Claim: coordinator DIRECT POOL CLAIM ORDERS, ROUND 2 (hub #3631 comment 7458388340, ~19:08 IST 2026-12-06): "TP14: CLAIM TASK-FRG-042 NOW". BE194 §2 (hub 7458625513, ~19:35 IST) names TP14 — "File the reply-claim next post. No re-slot (§5)."
+- Reply-claim: hub #3631 comment 7458694437 (19:35:15 IST, read back byte-identical); guard thru 7458625513 (2,196 comments), no competing claim — first-claim-stands.
+- Pool record (REDESIGNED_POOL.yaml, repo copy 239 records, blob 22d47cba; cache pool is the claim source per ruling 7456802836): pool_status AVAILABLE, claimable true, assigned_worker muse_tp14, source_board_state MERGED, PR #2395.
+- Scope: TASK-STANDARD-v1 re-proof of the merged FRG-042 change. AC-01 re-execute the acceptance behaviour live; AC-02 deploy proof; AC-03 five-piece evidence pack; AC-04 independent verdict (non-author).
 
-## §1 — Fix (this commit, `d4ed3df3`)
+## Repo leg — VERIFIED first-hand (no bridge needed), 2026-12-06 ~19:40 IST
 
-FRG-041 §4 proved two defects in the shared fabric; this task fixes both in `mesh/memory_fabric.py::_dispatch_to_cloud`:
+- PR #2395 CLOSED, merged True, merge commit b842f342b4688bd38d1cfdef5845e31891a49820, merged_at 2026-11-28T19:28:42Z, head 60bf8dda69fd464f5046716575d10c1943b97510. Title: "TASK-FRG-042: fabric applies FRG-037 alias order + Memora scope enum".
+- mesh/memory_fabric.py on live main e29b796e (769 lines) carries the FRG-037 alias order:
+  - Lines 134-136: "(TASK-FRG-042: the per-agent {OWNER}_API_KEY first — the FRG-037 alias order — with {OWNER}_MEMORA_API_KEY only as fallback)."
+  - Lines 468-475: "TASK-FRG-042: the per-agent key wins — the FRG-037 alias order (FORGE_API_KEY first). The dedicated {OWNER}_MEMORA_API_KEY alias stays only as a fallback: on the live Forge env it holds a stale value Memora rejects, while {OWNER}_API_KEY is the credential Memora verifies."
+  - Resolution (line ~476): `key = self.api_key or os.getenv(f"{owner}_API_KEY") or os.getenv(f"{owner}_MEMORA_API_KEY")` — explicitly passed key wins, then {OWNER}_API_KEY (FORGE_API_KEY for owner FORGE), then {OWNER}_MEMORA_API_KEY fallback.
+- The merged change is present on live main. The 403 BY DESIGN behaviour (UNIVERSAL posts from agent identities) is a live-target check, not a repo read — it rides the live probe below.
 
-1. **Alias order (FRG-037 species).** Key resolution was `{OWNER}_MEMORA_API_KEY` before `{OWNER}_API_KEY`. The live Forge env carries both; `FORGE_MEMORA_API_KEY` is the stale value Memora rejects. Now the per-agent key wins (the FRG-037 alias order — `FORGE_API_KEY` first), the dedicated alias staying only as fallback:
-   `key = self.api_key or os.getenv(f"{owner}_API_KEY") or os.getenv(f"{owner}_MEMORA_API_KEY")`
-2. **Scope mapping.** The fabric posted its own values (`"agent"` / `"universal"`); Memora's `POST /v1/memories` requires its enum and 422'd the lowercase values. The wire scope now maps `agent→PRIVATE`, `group→SHARED`, `universal→UNIVERSAL` (mapping per FRG-041 §6). The local `MemoryEntry.scope` is untouched — only the wire payload maps.
-3. **UNIVERSAL stays 403 BY DESIGN — no bypass.** Memora only lets its own service identity author UNIVERSAL memories. The fabric still posts them and lets Memora enforce the 403; `record()` keeps the local copy regardless (its contract). Universal writes go via the Memora promotion path (MEM-018).
+## Live leg — DONE (23:25 self-check run, 2026-12-06 ~23:29–23:36 IST; re-verified 23:39 IST)
 
-## §2 — Tests (run first-hand, local venv, pytest 9.2.0)
+- Route: bridge `run_shell` server 1, standing own-task live verification. Probe scripts ran on Oracle Server 1 only, in /tmp (`/tmp/frg042_probe.py`, `/tmp/frg042_probe_a2.py`, `/tmp/frg042_readback.py`). The fabric was driven through its real entry point `UniversalMemoryFabric.record_and_confirm_cloud()` with the LIVE Forge service env read from `/proc/<Forge PID>/environ` (no explicit api_key — the env chain decided). A urlopen spy captured exactly what the fabric sent (URL, scope, owner, Authorization-key sha256-prefix only, HTTP status, Memora body). No key value was printed, copied, or recorded anywhere — lengths and sha256[:12] only. Local fabric cache pointed at /tmp (in practice the local SQLite cache is disabled — no db file was created). No service restarted; no production file modified; no side-channel lesson delivery.
+- Bridge primary RECOVERED (outage ~09:50 → ~21:47 IST, S2 reboot 21:47 IST per WATCH718). Worker probe `get_system_info` 23:29 IST: host Oracle Server 2 (10.0.0.120), S2 main c28d73db0, oracle_server_1 + oracle_server_2 ONLINE.
 
-- Baseline on the unmodified files: **6/6 pass**.
-- After the fix: **8/8 pass** — the 6 existing MEM-005-R1 tests unchanged, plus 2 new FRG-042 tests in `tests/test_mem005_memory_fabric.py`: per-agent key wins when both aliases are set (FORGE owner), and the wire scope maps to Memora's enum (AGENT→PRIVATE, UNIVERSAL→UNIVERSAL).
-- CI collection guard (REL-068): the edited test file is covered — `.github/workflows/monorepo-validation.yml` (PR-triggered) runs `python -m pytest -q tests ...`, a directory invocation covering `tests/test_mem005_memory_fabric.py`. No workflow change needed (unlike FRG-037, which had to add an uncollected file).
+### AC-02 — Deploy proof: PASS
 
-## §3 — Live proof: fixed fabric against live Memora (Oracle Server 1)
+- Forge.service: active, MainPID 3988560, ActiveEnterTimestamp Sun 2026-12-06 22:18:43 IST (unchanged after the probe; same PID at the 23:39 re-verification).
+- `/health` 200: `{"status":"ok","service":"forge","version":"2.0.0","database_connected":true}` (23:29 IST, uptime 1663 s; 23:36 IST, uptime 2057 s; re-verified 23:39 IST, uptime 2259.3 s).
+- `/ready` 200: `{"status":"ready","service":"forge","version":"2.0.0","database_connected":true,"database_backend":"oracle","workspaces_writable":true}`.
+- S1 checkout: `/opt/friday_universe`, branch main @ f9469a89cc98a2116dd1513c8be5f0989aae4cdc (merge PR #4016). `git merge-base --is-ancestor b842f342 HEAD` → YES (the FRG-042 merge is deployed). HEAD unchanged after the probe. `git status` shows no tracked-file modification; `git diff --stat` empty (untracked scratch files only, pre-existing).
+- Deployed `mesh/memory_fabric.py`: md5 5916d18182432e53c111ddd80f11c334, 769 lines. `git show main:mesh/memory_fabric.py | md5sum` on the same checkout → identical md5; `diff` deployed-vs-main → empty. Deployed copy IS the merged main version.
+- FRG-037 alias order, deployed copy: lines 133–134 (comment), lines 466–475 (comment), line 475: `key = self.api_key or os.getenv(f"{owner}_API_KEY") or os.getenv(f"{owner}_MEMORA_API_KEY")`.
+- Scope-enum mapping, deployed copy: lines 447–449 — `MemoryScope.AGENT: "PRIVATE"`, `MemoryScope.GROUP: "SHARED"`, `MemoryScope.UNIVERSAL: "UNIVERSAL"`.
+- Service env (from Forge PID 3988560): MEMORA_URL=http://127.0.0.1:8002; FORGE_API_KEY present, 43 chars, sha256[:12] 52fbca4598a8 (matches FRG-041's recorded good key); FORGE_MEMORA_API_KEY present, 64 chars, sha256[:12] fcafd28fd776 (matches FRG-041's recorded stale key). Memora /health 200 from S1 loopback :8002.
+- Forge recovery note: the process started 22:18:43 IST but was stuck in startup (D-state on the DPY-6005 Oracle DB connect; TP1 /health 000 ~22:30 IST; WATCH720 §4 D-state line). The app's uptime clock puts readiness at ~23:02 IST (1663 s at 23:29, 2057 s at 23:36, 2259.3 s at 23:39 — all three consistent with a ~23:02 start of serving). Forge has served /health 200 + /ready 200 continuously since ~23:02 IST; the WATCH720 §4 D-state line is now stale, superseded by these live reads. No restart was performed by TP14.
 
-Live state first-hand: Forge pid 2814641 (`:8006`, `/health` 200), Memora pid 2814611 (`:8002`, `/health` 200); S1 checkout `8336884d`. The fixed file was fetched from this branch onto S1 scratch (`/tmp/frg042/mesh/memory_fabric.py`) and **sha256-verified identical to the committed file** (`67a3363a5f1ec7181a8ff575a1c22367755e304c20b7658efa1a661c11649938`). Keys were read from the live Forge proc env inside the shell, never printed; hashes match FRG-037's recorded values exactly: `FORGE_API_KEY` sha256 `52fbca4598a8…` (43 chars), `FORGE_MEMORA_API_KEY` sha256 `fcafd28fd776…` (64 chars).
+### AC-01 — Live behavioural probe (FRG-041 §4 A/B re-execution): PASS
 
-- **Control A (stale key, scope PRIVATE):** `401 {"detail":"Invalid agent credentials"}` — re-proves FRG-041 cause 2.
-- **Control B (good key, scope PRIVATE):** `201`, stored id `6c27144b-2ba2-4d28-905e-dcc12b94656b`.
-- **Fabric private leg:** `record_and_confirm_cloud(owner FORGE, scope AGENT, marker FRG042-20261128-2330-proof)` → **confirmed True**, entry `mem_1ed6614a2ff0`. Search read-back (`GET /v1/memories/search?q=FRG042-20261128-2330-proof`, 200): 1 hit, content exactly the probe text, `memora://forge/private`, owner `forge`, created `2026-11-28T18:10:01Z`. (Memora mints its own server id `a10c328a-5d3f-4008-ad08-60998adb392d`; the fabric's client id is not echoed — the read-back is by content + namespace + owner + timestamp.)
-- **Fabric UNIVERSAL leg:** `record_and_confirm_cloud(scope UNIVERSAL)` → **confirmed False**. Raw POST with the good key + `UNIVERSAL` → **`403 {"detail":"Only the Memora service identity may author UNIVERSAL memories."}`** — exactly FRG-041's finding, still the policy. BY DESIGN, not a defect.
+Fabric entry point: `record_and_confirm_cloud(owner_agent='forge', scope=...)` → `_record_impl` → `_dispatch_to_cloud`, POST `{MEMORA_URL}/v1/memories`, headers `Authorization: Bearer <fabric-resolved key>`, `X-Agent-Name: forge`. All probe writes synthetic, labeled "FRG-042 live probe … (test only, synthetic)".
 
-## §4 — Flush: the loop's own delivery path, fixed
+| Probe | Fabric scope | Scope sent | Key sent (sha256[:12]) | HTTP | Memora result | Memora id | Read-back |
+|---|---|---|---|---|---|---|---|
+| A — private, 1st attempt | AGENT | — (no dispatch captured) | — | — | cloud_confirmed False; no write landed (GET by fabric id → 404 not found) | none | — |
+| A2 — private, retry | AGENT | PRIVATE | 52fbca4598a8 (FORGE_API_KEY, good; stale NOT sent) | 201 | cloud_confirmed True | 17b8e113-72b0-4434-9dad-19e7cee7c01c | GET 200, scope PRIVATE, owner forge, content matches |
+| B — shared | GROUP | SHARED | 52fbca4598a8 (good; stale NOT sent) | 201 | cloud_confirmed True | febaaae1-5dbe-4bd5-95fd-7a9822e9876a | GET 200, scope SHARED, owner forge, content matches |
+| C — universal | UNIVERSAL | UNIVERSAL | 52fbca4598a8 (good; stale NOT sent) | 403 | cloud_confirmed False | none (nothing stored) | — |
 
-The two pending DISCARD lessons (2026-11-23 + cycle 2, FRG-041) were retried through the loop's own `flush_pending_lessons()` with the fixed fabric on `PYTHONPATH`:
+- (a) Key resolution FIXED: on all three dispatches the fabric sent FORGE_API_KEY (43 chars, sha 52fbca4598a8) — the good key — never the stale FORGE_MEMORA_API_KEY. Before the fix (FRG-041 §4) the same path 401'd on the stale key; the private write now returns 201.
+- (b) UNIVERSAL 403 BY DESIGN, confirmed live: Memora answered `{"detail":"Only the Memora service identity may author UNIVERSAL memories.","error":"http_403",...}` — identical message to FRG-041's probe. The fabric posts UNIVERSAL and lets Memora enforce the 403, per the merged code comment (lines 440–443).
+- (c) Scope mapping works as merged: fabric `agent`→`PRIVATE`, `group`→`SHARED`, `universal`→`UNIVERSAL` — the actual values sent on the wire, captured first-hand.
+- Note on probe A 1st attempt: cloud_confirmed False with NO dispatch captured by the first-run spy (it only recorded HTTP responses, not transport exceptions). The retry A2 with the identical code path returned 201 and read back 200, so the first failure was transient (most plausibly a slow/cold first connection against the fabric's 5 s timeout; the first script ran ~30 s, the retry ~85 s). Cause unproven — recorded honestly, not forced. No Memora write resulted from attempt A.
+- Note on ids: Memora assigns its own UUID on 201; the fabric's local entry id (`mem_*`) is NOT the stored id — read-back must use the Memora-assigned id (done for A2 and B, both 200; re-verified first-hand by the parent at 23:39 IST — both GET 200 again, same scopes/owners/content heads).
+- No pending idle-experiment lesson was hand-delivered: the two pending lessons stay pending in the ledger by design (FRG-041 §4 C3); the loop's own mechanism must deliver them.
 
-- **First attempt failed — my probe bug, recorded honestly.** The first flush script inserted `/tmp/frg042` at `sys.path[0]` and then inserted the Forge paths ahead of it, so `mesh` resolved to the LIVE repo copy (old fabric, stale alias first) — attempt 1 `scope=agent` "not confirmed", and the bridge killed the run at its 120 s limit. Ledger after the kill: **byte-identical** (md5 `fba950dc1c58b62072e8c7181b16a0c2`), nothing delivered, no `.tmp` left. The corrected script asserts the fabric file path + sha256 before doing anything, and runs detached (`nohup`, unbuffered) so the bridge limit cannot kill it.
-- **Corrected flush (fixed fabric, assert passed):** both private legs confirmed on attempt 1 (zero `scope=agent` warnings); each universal leg failed all 3 attempts (6 `scope=universal` warnings, 403s, backoff 1 s + 2 s) — by design. `delivered_now: 0` (a DISCARD lesson counts as fully delivered only with both legs). Ledger after: both rows `{private: True, universal: False}` (md5 `2db2323234d6b14d8ba31b432f8f2139`).
-- **Read-back in Memora:** 2026-11-23 lesson stored as `949d116d-7393-4db3-9889-dd9a997acdbb`, `memora://forge/private`, created `2026-11-28T18:16:42Z` (flush time), top search hit for its experiment id and for its content phrase. Cycle-2 lesson: delivery confirmed by Memora's 201 under the C3 contract (flush `deliver()` returns True only on 200/201) + ledger `private: True`; it does **not** rank in Memora search top-5 even for its distinctive phrase ("93 of 108 failed tasks") — the same known search-ranking limitation FRG-041 noted, not a delivery failure. The direct probe in §3 already proves the private path end-to-end with a search hit.
+### Post-probe service state
 
-## §5 — Journal sanity (Forge.service, since 18:00 UTC / 23:30 IST)
+- Forge.service: same PID 3988560, ActiveState active, same start 22:18:43 IST; /health 200 + /ready 200 after the probe and at the 23:39 re-verification. No restart.
+- S1 checkout HEAD unchanged (f9469a89); no tracked file modified. Probe scratch lives only in /tmp on S1.
 
-`journalctl -u Forge.service`: **0** `401 Unauthorized` lines, **0** `Invalid agent credentials` lines. (The deployed service still runs the pre-fix fabric — see §6 — but it only dispatches through the fabric inside the idle loop, which runs by hand; the service's own Memora writebacks use the FRG-037-fixed direct client.)
+## Five-piece evidence pack (TASK-STANDARD-v1)
 
-## §6 — Five states (honest, this run)
+- merged_commit_sha: b842f342 — present (PR #2395, merged 2026-11-28T19:28:42Z; ancestor of deployed S1 HEAD f9469a89).
+- ci_run_url: EVIDENCE-PENDING — rides this evidence PR's checks (see the PR).
+- deploy_proof: EVIDENCED HERE (S1 main f9469a89; deployed fabric md5 5916d18182432e53c111ddd80f11c334 = main; alias order + scope mapping line refs above).
+- live_behavioral_probe: EVIDENCED HERE (probe table above; Memora ids 17b8e113-72b0-4434-9dad-19e7cee7c01c PRIVATE + febaaae1-5dbe-4bd5-95fd-7a9822e9876a SHARED, both read back 200 twice; UNIVERSAL 403 with Memora's message).
+- independent_verdict: EVIDENCE-PENDING (rides the filed pack; non-author).
 
-- Implemented: YES — alias order + scope mapping + 2 tests in commit `d4ed3df3`.
-- Tested: YES — 8/8 local; live A/B + fabric legs + flush against live Memora (§3–§4).
-- Merged: NO — work PR open (see §7); paired verification + merge owed.
-- Deployed: NO — the running Forge service (pid 2814641, checkout `8336884d`) still carries the old fabric. Deploy + Forge restart is the coordinator's call (restart clearance, same as FRG-037 §8); until then the fix is proven live from scratch, not from the service.
-- Production-verified: PARTIAL — the fixed code is proven live against Memora and the loop's delivery path now works; the running service carries it only after deploy. Post-deploy check owed: Forge journal shows no new 401s and the next idle cycle's flush delivers both legs.
+## Status — RE-PROOF LIVE LEG COMPLETE
 
-## §7 — PR + owed
-
-- Work PR: opened after this evidence commit (number in the hub status post). Board flip FRG-042 → IN_REVIEW rides the coordinator board PR; no board hunk is in this PR.
-- Owed by others: paired verification + merge; deploy + Forge restart (coordinator clearance); post-deploy 401 check.
-- Owed follow-up (not this task): the two lessons' UNIVERSAL legs stay pending in the ledger until the MEM-018 Memora promotion path exists — agent identities cannot author UNIVERSAL memories by design.
-- Usage: 20% of free weekly limit (verified first-hand this run; resets Dec 3, 8:51 PM IST).
+- AC-01 (live re-execution): PASS — private write 201 via the good key, shared write 201, UNIVERSAL 403 BY DESIGN with Memora's exact message, scope mapping as merged.
+- AC-02 (deploy proof): PASS — deployed Forge is main f9469a89 carrying b842f342; deployed fabric byte-identical to main.
+- Five states: implemented YES (merged change under re-proof) / tested YES / merged NO (this evidence PR only) / deployed YES (fix live on S1) / production-verified YES (live probe leg; paired verdict owed).
+- Remaining: independent verdict (AC-04, non-author). Universal-lesson route ruling still OPEN: the 403 confirms agent identities cannot author UNIVERSAL memories, so the two pending idle-experiment lessons' universal leg still needs the coordinator's route ruling (Memora service identity or another endpoint) per FRG-041 §6 — unchanged by this re-proof.
+- Board record: FRG-042 MERGED/muse_tp14/pr 2395 — original record stands (re-proof claims do NOT flip board records, WATCH706 §4).
 
 — Muse TP14
