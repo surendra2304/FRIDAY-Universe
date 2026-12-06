@@ -385,7 +385,12 @@ MYSQL_ENV_KEYS = ("MYSQL_HOST", "MYSQL_PORT", "MYSQL_STRATEX_USER",
 
 def fleet_state_rsync_argv(host: str, path: str, dest_dir: Path, *, sudo: bool = False) -> list:
     """Build the rsync argv for one fleet-state source path (pure, testable)."""
-    argv = ["rsync", "-az", "--relative", "-e", FLEET_STATE_SSH]
+    # --timeout is rsync's I/O timeout: abort when no data moves for that
+    # long, so a stalled transfer fails into the retry path instead of
+    # hanging to the subprocess cap (run 47605124316: Forge/workspaces
+    # stalled the full 3600s subprocess timeout and starved the bundle).
+    argv = ["rsync", "-az", "--relative", f"--timeout={RSYNC_IO_TIMEOUT_SECS}",
+            "-e", FLEET_STATE_SSH]
     if sudo:
         argv.append("--rsync-path=sudo -n rsync")
     argv += [f"ubuntu@{host}:{path}", str(dest_dir)]
@@ -408,6 +413,19 @@ def fleet_state_rsync_argv(host: str, path: str, dest_dir: Path, *, sudo: bool =
 RSYNC_PARTIAL_RCS = (23, 24)
 RSYNC_ATTEMPTS = 3
 RSYNC_RETRY_DELAYS = (5, 15)
+# TASK-P22-889 fix leg 2 (run 47605124316, 2026-12-06): the churn retries
+# above worked (rc 23 sources retried and probed), but one stalled source
+# (Forge/workspaces) hung to the old 3600s subprocess timeout, and the
+# whole collection then died on the workflow's 90m SSH cap before the
+# server5/server6 sources and the MySQL dump ran. A stall is the same
+# live-churn class as rc 23/24, so timeouts join the retry/probe path:
+# rsync's own I/O timeout aborts a no-progress transfer early, each
+# attempt is capped well below the old hour, and an exhausted timeout
+# classifies partial-vs-missing by the same existence probe. Retries
+# resume incrementally into the same destination, so captured files are
+# never re-copied from zero.
+RSYNC_IO_TIMEOUT_SECS = 300
+RSYNC_TIMEOUT_SECS = 1200
 
 
 def fleet_state_exists_argv(host: str, path: str, *, sudo: bool = False) -> list:
@@ -540,11 +558,27 @@ def collect_fleet_state(bundle_dir: Path, *, runner=None, log=print,
             dest.mkdir(parents=True, exist_ok=True)
             rc = None
             attempts = 0
+            timed_out = False
             try:
                 for attempt in range(1, RSYNC_ATTEMPTS + 1):
                     attempts = attempt
-                    res = runner(fleet_state_rsync_argv(host, path, dest, sudo=sudo),
-                                 capture_output=True, text=True, timeout=3600)
+                    timed_out = False
+                    try:
+                        res = runner(fleet_state_rsync_argv(host, path, dest, sudo=sudo),
+                                     capture_output=True, text=True,
+                                     timeout=RSYNC_TIMEOUT_SECS)
+                    except subprocess.TimeoutExpired:
+                        # TASK-P22-889 fix leg 2: a stalled transfer is the
+                        # churn class, not a hard error — retry (rsync
+                        # resumes into the same destination), then classify
+                        # by probe below.
+                        timed_out = True
+                        if attempt == RSYNC_ATTEMPTS:
+                            break
+                        log(f"[FLEET-STATE] {label}:{path} -> rsync timeout "
+                            f"(attempt {attempt}/{RSYNC_ATTEMPTS}); retrying")
+                        sleeper(RSYNC_RETRY_DELAYS[attempt - 1])
+                        continue
                     rc = res.returncode
                     if rc not in RSYNC_PARTIAL_RCS or attempt == RSYNC_ATTEMPTS:
                         break
@@ -559,22 +593,24 @@ def collect_fleet_state(bundle_dir: Path, *, runner=None, log=print,
                     failed_required.append(f"{label}:{path} (error)")
                 log(f"[FLEET-STATE] {label}:{path} -> error ({type(exc).__name__})")
                 continue
-            if rc == 0:
+            if not timed_out and rc == 0:
                 status = "ok"
-            elif rc in RSYNC_PARTIAL_RCS:
-                # TASK-P22-889: retries exhausted on the churn signature.
-                # A present source is a partial capture, never "missing";
-                # an absent (or unprobeable) source keeps the old verdict.
+            elif timed_out or rc in RSYNC_PARTIAL_RCS:
+                # TASK-P22-889: retries exhausted on the churn signature
+                # (rc 23/24 or a stalled transfer). A present source is a
+                # partial capture, never "missing"; an absent (or
+                # unprobeable) source keeps the old verdict.
                 status = "partial" if source_exists(host, path, sudo) else "missing"
             else:
                 status = "failed"
             entry = {"label": label, "path": path, "status": status,
-                     "attempts": attempts, "rc": rc}
+                     "attempts": attempts, "rc": "timeout" if timed_out else rc}
             source_results.append(entry)
             if status == "partial":
-                partial_sources.append(f"{label}:{path} (rsync rc {rc} after "
+                cause = "rsync timeout" if timed_out else f"rsync rc {rc}"
+                partial_sources.append(f"{label}:{path} ({cause} after "
                                        f"{attempts} attempts; source present)")
-                log(f"[FLEET-STATE] {label}:{path} -> partial (rsync rc {rc} after "
+                log(f"[FLEET-STATE] {label}:{path} -> partial ({cause} after "
                     f"{attempts} attempts; source exists — live-churn vanished "
                     f"files; captured files hashed, next run re-collects)")
             else:
