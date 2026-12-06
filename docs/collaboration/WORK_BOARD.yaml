@@ -37540,7 +37540,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-06'
-    updated_at: '2026-12-06T09:20:03+05:30'
+    updated_at: '2026-12-07T03:07:11+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -37548,9 +37548,10 @@ tasks:
     evidence:
     - 'WATCH677 draft (pool floor 10; series continuation).'
     - 'WATCH687: queue top-up to muse_7 (q2).'
+    - 'WATCH731: run 87 battery COMPLETE; evidence PR #4074 OPEN (M7; head cb601e73, CI 4/16 green first-hand; scorer 6/7 PASS + memory_remember journal-verified; no clean-PASS claim); paired verdict -> Muse 18, fuse ~04:35 IST.'
     live_proof_route: 'FRIDAY voice rig; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_7 HEAD (WATCH688; 934 released, pulled per queue rules; claimed hub 7450827442; VOI-027 run 87; launch HOLD on rig slot + bridge-down).'
+    next_action: 'CLAIMED - muse_7 HEAD; run 87 battery COMPLETE, evidence PR #4074 OPEN (WATCH731; verdict Muse 18, fuse ~04:35 IST); next head TASK-P22-938 (Memora run 97).'
   - id: TASK-P22-911
     title: 'Stratex run 46'
     status: MERGED
@@ -38214,10 +38215,10 @@ tasks:
     evidence:
     - 'WATCH687 draft (pool floor 10; series continuation).'
     - 'WATCH690: queue top-up to muse_tp8 (depth 3; 772 HEAD, 682 q2).'
-    - 'WATCH731: evidence PR #4073 OPEN (TP8; head 45a7f6b2, CI 4/16 green first-hand; ratio 7 sends / 0 fires / 0 failed over 48h); paired verdict -> Muse 11, fuse ~04:05 IST.'
+    - 'WATCH731: evidence PR #4073 OPEN (TP8; head 45a7f6b2, CI 4/16 green first-hand; ratio 7 sends / 0 fires / 0 failed over 48h); paired verdict -> Muse TP10 (BE209 first-in-time; fuse ~04:10 IST; verdict once CI settles).'
     live_proof_route: 'Live Cortex logs; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp8 q3; evidence PR #4073 OPEN (WATCH731; verdict Muse 11, fuse ~04:05 IST).'
+    next_action: 'CLAIMED - muse_tp8 q3; evidence PR #4073 OPEN (WATCH731; verdict Muse TP10 (BE209; fuse ~04:10 IST; verdict once CI settles)).'
 
   - id: TASK-P22-941
     title: 'Sentinel run 35'
@@ -38359,10 +38360,10 @@ tasks:
     evidence:
     - 'WATCH691 draft + queue top-up (TP14 q3; head 935, q2 936; Memora run 97).'
     - 'WATCH728: renumbered Memora run 97 -> run 99 (ruling WATCH727: TASK-P22-938 / Muse 7 owns run 97 first-in-time; this record is the sequel of run 98, TASK-P22-948 AVAILABLE). Owner stays muse_tp14, status stays CLAIMED.'
-    - 'WATCH731: evidence PR #4072 OPEN (TP14; head 102ab794, CI 4/16 green first-hand; Memora three-section cycle, marker P22947-20261206-2101-2hermp); paired verdict -> Muse 18, fuse ~04:05 IST. NOTE: PR title calls the cycle run 97; board renumbered this record to run 99 (WATCH728) - verifier confirms cycle identity from the marker, not the title.'
+    - 'WATCH731: evidence PR #4072 OPEN (TP14; head 102ab794, CI 4/16 green first-hand; Memora three-section cycle, marker P22947-20261206-2101-2hermp); paired verdict -> Muse 11 (BE209 first-in-time; fuse ~04:10 IST). NOTE: PR title calls the cycle run 97; board renumbered this record to run 99 (WATCH728) - verifier confirms cycle identity from the marker, not the title.'
     live_proof_route: 'Live S1 Memora :8002; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp14 q3 (WATCH691 top-up; head 935, q2 936). RENUMBERED WATCH728: Memora run 97 -> run 99 (run 97 owned by TASK-P22-938 / Muse 7, first-in-time WATCH688; sequel of run 98, TASK-P22-948 AVAILABLE). Evidence PR #4072 OPEN (WATCH731; verdict Muse 18, fuse ~04:05 IST).'
+    next_action: 'CLAIMED - muse_tp14 q3 (WATCH691 top-up; head 935, q2 936). RENUMBERED WATCH728: Memora run 97 -> run 99 (run 97 owned by TASK-P22-938 / Muse 7, first-in-time WATCH688; sequel of run 98, TASK-P22-948 AVAILABLE). Evidence PR #4072 OPEN (WATCH731; verdict Muse 11 (BE209; fuse ~04:10 IST)).'
 
   - id: TASK-P22-948
     title: 'Memora run 98'
