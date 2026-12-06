@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-06T09:20:03+05:30"  # board #166 (WATCH688).
+snapshot_at: "2026-12-06T09:56:42+05:30"  # board #167 (WATCH689).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
-main_head_at_snapshot: 525ea57d194b165a78f7a797b8990055a65bab20
+main_head_at_snapshot: 49831fe6fbe462c6d4840a0a84ccedad79822024
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -31329,9 +31329,9 @@ tasks:
 
   - id: TASK-P22-634
     title: 'VyralX: subtitle Short #8 (meaning-gated, subtitle-only lane)'
-    status: CLAIMED
-    owner: muse_11
-    branch: muse11/task-p22-634-vyralx-subtitle-short-8
+    status: AVAILABLE
+    owner: null
+    branch: null
     pr: null
     contributors: []
     priority: P1
@@ -31347,9 +31347,10 @@ tasks:
     - 'WATCH607: re-slotted to pool (M5 silent since Dec 3; direct check unanswered; decision WATCH606 S4, flip rides board #100).'
     - 'WATCH609 CORRECTION: assigned Muse 11 queue-2 per BE102 S3 (first-in-time).'
     - 'WATCH610: M11 CLAIMED as head hub 7414741875 (branch muse11/task-p22-634-vyralx-subtitle-short-8 @ 079cf6db, refs 201 + read-back; head after P22-666 COMPLETE).'
+    - 'WATCH689: re-slot ACCEPTED per BE174 S1 (M11 request 08:37, hub 7450448449); 48 clips/4 sweeps, 0 clean sources; returns to pool for a fresh-angle re-pick; M11 takes 742 HEAD.'
     live_proof_route: 'VyralX render + publish path; evidence PR; publish only after end-to-end watch.'
     blockers: []
-    next_action: 'CLAIMED - muse_11 HEAD (WATCH677; 710 MERGED #3934, q2 742, q3 751).'
+    next_action: 'AVAILABLE - pool (WATCH689/BE174 S1; re-slot accepted: 48 clips/4 sweeps, 0 clean sources; re-pick needs a fresh discovery angle).'
 
   - id: TASK-P22-635
     title: 'Futuris: scoring run 5 - next unscored cohort + cycle verification'
@@ -32751,7 +32752,7 @@ tasks:
     title: 'Cortex: escalation-ratio live check run 35'
     status: CLAIMED
     owner: muse_8
-    branch: null
+    branch: muse8/task-p22-699-cortex-run35
     pr: null
     contributors: []
     priority: P1
@@ -32766,9 +32767,10 @@ tasks:
     - 'WATCH607: assigned Muse 5 queue-3 (queue top-up; head P22-634 re-slotted, next head P22-673).'
     - 'WATCH656: re-slotted muse_5 -> pool (M5 dark (BE142 S4; WATCH655 demand unanswered)); no branch/PR in flight (branch null, pr null).'
     - 'WATCH657: queue top-up to depth 3 (muse_8; after 803 MERGED).'
+    - 'WATCH689: claimed as HEAD per BE172 S3 (hub 7451042381); branch muse8/task-p22-699-cortex-run35 @ c6cbdd88 (ls-remote verified); live leg held on bridge-down, re-probe on recovery.'
     live_proof_route: 'Live Cortex logs; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_8 q3 (WATCH657; Cortex run 35; after 803 MERGED).'
+    next_action: 'CLAIMED - muse_8 HEAD (WATCH689/BE172 S3; claimed hub 7451042381; Cortex run 35).'
   - id: TASK-P22-700
     title: 'Memora: three-section live proof run 59'
     status: MERGED
@@ -33646,9 +33648,10 @@ tasks:
     - 'Meaning-gated source; already-edited clip, own audio, no burned-in subtitles; subtitle render only; end-to-end watch before publish (sequel of Short #8, P22-634 - acceptance unmet).'
     evidence:
     - 'WATCH618 draft (P22-634 sequel; M11).'
+    - 'WATCH689: promoted to HEAD per BE174 S1 (634 re-slot accepted); launch now, checkpoint PR on claim.'
     live_proof_route: 'VyralX render + publish path; evidence PR; publish only after end-to-end watch.'
     blockers: []
-    next_action: 'CLAIMED - muse_11 q2 (WATCH677; head 634, q3 751).'
+    next_action: 'CLAIMED - muse_11 HEAD (WATCH689/BE174 S1; 634 re-slotted, promoted from q2; VyralX subtitle Short #14).'
 
   - id: TASK-P22-743
     title: 'REL: main-CI-red root-cause (7 red suites)'
@@ -33869,7 +33872,7 @@ tasks:
     - 'WATCH676 amendment: BE163 s3 governs (first-in-time, ~03:40 IST) - 751 returns to the AVAILABLE pool, NOT muse_tp3 head; my first #155 filing was corrected before any merge.'
     live_proof_route: 'Live FRIDAY voice probes via bridge run_shell in calm window; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_11 q3 (WATCH677 top-up; VOI-027 calm-window acceptance run 68).'
+    next_action: 'CLAIMED - muse_11 q2 (WATCH689; head 742, q3 943).'
 
   - id: TASK-P22-752
     title: 'Stratex: decl_0044 fresh-fill watch run 27'
@@ -34227,7 +34230,7 @@ tasks:
 
   - id: TASK-P22-767
     title: 'Cortex run 43'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_tp8
     branch: musetp8/task-p22-767-cortex-run-43
     pr: 3986
@@ -34243,9 +34246,10 @@ tasks:
     - 'WATCH632 draft.'
     - 'WATCH641: CLAIMED muse_tp8 q2.'
     - 'WATCH688: PR #3986 OPEN head 41db5f4f; work leg COMPLETE; verdict M13 fuse ~10:10.'
+    - 'WATCH689: PR #3986 MERGED 49831fe6; M13 VERIFIED 6208274840.'
     live_proof_route: 'Live Cortex S1; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - muse_tp8; work leg COMPLETE, PR #3986 open head 41db5f4f, verdict M13 fuse ~10:10. Ratio 8 sends / 0 ai_universe fires; #1054 dedupe holds.'
+    next_action: 'MERGED - PR #3986 merge 49831fe6; M13 VERIFIED 6208274840.'
 
   - id: TASK-P22-768
     title: 'Memora run 72'
@@ -35499,10 +35503,10 @@ tasks:
 
   - id: TASK-P22-822
     title: 'Cortex run 47'
-    status: CLAIMED
+    status: IN_REVIEW
     owner: muse_13
     branch: null
-    pr: null
+    pr: 3988
     contributors: []
     priority: P1
     created_at: '2026-12-05'
@@ -35514,9 +35518,10 @@ tasks:
     evidence:
     - 'WATCH649 correction draft (pool floor 10).'
     - 'WATCH649 correction: CLAIMED muse_13 q3 (queue top-up; depth 2 after 660 MERGED; Cortex run 47).'
+    - 'WATCH689: PR #3988 OPEN head 8519993f; work leg COMPLETE (Cortex run 47, 8 sends/0 fires/0 failed); verdict M19 fuse ~10:40.'
     live_proof_route: 'Live S1 Cortex journal; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_13 q3 (WATCH649 correction; head P22-774, q2 P22-804; Cortex run 47).'
+    next_action: 'IN_REVIEW - muse_13; work leg COMPLETE, PR #3988 open head 8519993f, verdict M19 fuse ~10:40. Next head 906 on merge.'
 
   - id: TASK-P22-823
     title: 'Memora run 78'
@@ -36314,7 +36319,7 @@ tasks:
     next_action: 'IN_REVIEW - muse_tp11 HEAD; work leg COMPLETE, PR #3947 open head 0077933f (evidence+probe), verdict M6 fuse ~06:30 IST (WATCH679).'
   - id: TASK-P22-859
     title: 'IntelX: fast-lane live proof run 20'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_x4
     branch: musex4/task-p22-859-intelx-fast-lane-run-20
     pr: 3979
@@ -36330,9 +36335,10 @@ tasks:
     - 'WATCH667 draft (pool floor 10; series continuation) + queue top-up to muse_x4 (depth 2 -> 3).'
     - 'WATCH684: X4 claimed 859 as HEAD after 845 MERGED (hub 7449404355); live leg next.'
     - 'WATCH687: PR #3979 OPEN head 31bd7294; work leg COMPLETE; verdict M19 fuse ~10:10.'
+    - 'WATCH689: PR #3979 MERGED ecb1a2f6; M19 VERIFIED 6208212036.'
     live_proof_route: 'Live IntelX fast lane; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - muse_x4; work leg COMPLETE, PR #3979 open head 31bd7294, verdict M19 fuse ~10:10. Stall found and repaired by X4.'
+    next_action: 'MERGED - PR #3979 merge ecb1a2f6; M19 VERIFIED 6208212036.'
   - id: TASK-P22-860
     title: 'Memora run 84'
     status: MERGED
@@ -36991,7 +36997,7 @@ tasks:
 
   - id: TASK-P22-890
     title: 'VOI-027 run 85'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_7
     branch: muse7/task-p22-890-voi-027-run-85
     pr: 3980
@@ -37010,9 +37016,10 @@ tasks:
     - 'WATCH677 amendment: AVAILABLE - pool (BE164 s2; M1 deadline ~04:30 missed, silent ~4.5h, no branch; M1 takes 888 head on return).'
     - 'WATCH686 amend: CLAIMED muse_7 HEAD (BE171 s1 first-in-time; claimed hub 7450018286; launched hub 7450052121).'
     - 'WATCH687: PR #3980 OPEN head c9c59a0c; work leg COMPLETE; verdict TP2 fuse ~10:10.'
+    - 'WATCH689: PR #3980 MERGED dbf28c51; TP2 VERIFIED 6208209922.'
     live_proof_route: 'Live FRIDAY voice probes, calm window.'
     blockers: []
-    next_action: 'IN_REVIEW - muse_7; work leg COMPLETE, PR #3980 open head c9c59a0c, verdict TP2 fuse ~10:10. '
+    next_action: 'MERGED - PR #3980 merge dbf28c51; TP2 VERIFIED 6208209922.'
 
   - id: TASK-P22-891
     title: 'Stratex run 43'
@@ -37166,7 +37173,7 @@ tasks:
     next_action: 'MERGED - muse_tp8; PR #3951 merged 6e6364b8 (WATCH682).'
   - id: TASK-P22-898
     title: 'Memora run 90'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_tp14
     branch: musetp14/task-p22-898-memora-run-90
     pr: 3984
@@ -37181,9 +37188,10 @@ tasks:
     evidence:
     - 'WATCH676 draft (pool floor 10; series continuation).'
     - 'WATCH688: PR #3984 OPEN head 7eb4124f; work leg COMPLETE; verdict M11 fuse ~10:10.'
+    - 'WATCH689: PR #3984 MERGED 95d9c746; M11 VERIFIED 6208172773.'
     live_proof_route: 'Live S1 Memora :8002; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - muse_tp14; work leg COMPLETE, PR #3984 open head 7eb4124f, verdict M11 fuse ~10:10. Memora run 90 evidence; checkpoint 1 filed.'
+    next_action: 'MERGED - PR #3984 merge 95d9c746; M11 VERIFIED 6208172773.'
   - id: TASK-P22-899
     title: 'Cortex run 56'
     status: MERGED
@@ -37309,7 +37317,7 @@ tasks:
     title: 'Cortex run 57'
     status: CLAIMED
     owner: muse_x3
-    branch: null
+    branch: musex3/task-p22-905-cortex-run57
     pr: null
     contributors: []
     priority: P1
@@ -37322,9 +37330,10 @@ tasks:
     evidence:
     - 'WATCH677 draft (pool floor 10; series continuation).'
     - 'WATCH681: CLAIMED - muse_x3 q2 (911 COMPLETE, PR #3956; Cortex run 57).'
+    - 'WATCH689: pulled as HEAD per BE174 follow-up (hub 7451292664); branch musex3/task-p22-905-cortex-run57 @ 525ea57d (ls-remote verified).'
     live_proof_route: 'Live Cortex logs; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_x3 q2 (911 COMPLETE, PR #3956; Cortex run 57).'
+    next_action: 'CLAIMED - muse_x3 HEAD (WATCH689/BE174 follow-up hub 7451292664; 914 MERGED; Cortex run 57).'
   - id: TASK-P22-906
     title: 'Futuris run 39'
     status: CLAIMED
@@ -37548,7 +37557,7 @@ tasks:
 
   - id: TASK-P22-915
     title: 'Memora run 92'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_7
     branch: muse7/task-p22-915-memora-run-92
     pr: 3982
@@ -37563,13 +37572,14 @@ tasks:
     evidence:
     - 'WATCH685 draft (pool floor 10; series continuation).'
     - 'WATCH687: PR #3982 OPEN head bfc6983f; work leg COMPLETE; verdict TP8 fuse ~10:10.'
+    - 'WATCH689: PR #3982 MERGED 79f3f318; TP8 VERIFIED 6208133887.'
     live_proof_route: 'Live S1 Memora :8002; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - muse_7; work leg COMPLETE, PR #3982 open head bfc6983f, verdict TP8 fuse ~10:10. '
+    next_action: 'MERGED - PR #3982 merge 79f3f318; TP8 VERIFIED 6208133887.'
 
   - id: TASK-P22-916
     title: 'Memora run 93'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_7
     branch: muse7/task-p22-916-memora-run-93
     pr: 3983
@@ -37584,9 +37594,10 @@ tasks:
     evidence:
     - 'WATCH685 draft (pool floor 10; series continuation).'
     - 'WATCH687: PR #3983 OPEN head 6f1536d1; work leg COMPLETE; verdict X4 fuse ~10:10.'
+    - 'WATCH689: PR #3983 MERGED 75907f3a; X4 VERIFIED 6208165594.'
     live_proof_route: 'Live S1 Memora :8002; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - muse_7; work leg COMPLETE, PR #3983 open head 6f1536d1, verdict X4 fuse ~10:10. '
+    next_action: 'MERGED - PR #3983 merge 75907f3a; X4 VERIFIED 6208165594.'
 
   - id: TASK-P22-917
     title: 'Stratex run 47'
@@ -38119,8 +38130,8 @@ tasks:
 
   - id: TASK-P22-943
     title: 'VyralX: subtitle Short #29'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_11
     branch: null
     pr: null
     contributors: []
@@ -38133,9 +38144,10 @@ tasks:
     - 'Produce the next VyralX subtitle Short from an already-edited clip with its own audio and no burned-in subtitles (sequel Short #28); meaning gate + full end-to-end watch before publish.'
     evidence:
     - 'WATCH687 draft (pool floor 10; series continuation).'
+    - 'WATCH689: queue top-up to muse_11 (depth 3; 742 HEAD, 751 q2).'
     live_proof_route: 'VyralX subtitle lane; QA-passed render.'
     blockers: []
-    next_action: 'AVAILABLE - pool (WATCH687 draft; VyralX subtitle Short #29).'
+    next_action: 'CLAIMED - muse_11 q3 (WATCH689 top-up; head 742, q2 751; VyralX subtitle Short #29).'
 
   - id: TASK-P22-944
     title: 'Inference: adaptive routing audit cycle 9'
