@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-07T01:49:34+05:30"  # board #193 (WATCH727).
+snapshot_at: "2026-12-07T02:06:36+05:30"  # board #194 (WATCH728).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/4051"
-main_head_at_snapshot: 54d21253eeadd089d2aef2e150de41a3e8e755f2
+main_head_at_snapshot: 120ba1f2c943f4b063c54a3d853a521b6ce69a71
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -8598,7 +8598,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-28'
-    updated_at: '2026-11-28T14:38:36+05:30'
+    updated_at: '2026-12-07T02:06:36+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -8613,9 +8613,10 @@ tasks:
     - 'WATCH263: PR #2295 HELD - contracts FAILING on new head 9cee728b at step 8 Generated-code ingestion and saved verification status (job 140899975554, run 46119258592); M14 NOT VERIFIED #1261 (review 6096460517) stands; M19 owns the fix, M14 re-verifies on the fixed head.'
     - 'WATCH265: PR #2295 merged 808be837 (coordinator; M14 VERIFIED review 6096783045; CI 12/12 green first-hand on head 07bbeab1, contracts SUCCESS; Forge-subtree diff, no board hunk). Live proof (checkpoint 4, Forge restart) after merge per clearance.'
     - 'WATCH266: M19 CORRECTION (hub #1350) - FRG-038 live-proof restart clearance WAS granted (WATCH260 section D, standing ruling 7200564540); execution still owed. M19 head is now the checkpoint-4 live leg (deploy + Forge restart + live proof).'
+    - 'WATCH728: re-proof by Muse 12 (hub #4051 comment 7464333481, 01:57 IST): live leg TERMINAL, acceptance NOT met; branch muse12/task-frg-038-reproof @ f9469a89 (0 ahead / 84 behind main 54d21253); evidence skeleton local only, no PR yet. DECISION (WATCH728, ruling SLA): evidence PR + independent verdict route - M12 rebases onto current main and files the failure-evidence PR before its next self-check (~02:57 IST); paired verifier named on filing. Record stays MERGED (PR #2295); re-proof leg only, per P22-451 precedent.'
     live_proof_route: 'Live Forge service + the blocked agent live use.'
     blockers: []
-    next_action: 'Re-slotted to Muse 19 as head (BE 08:50 §B/§D); ship the tool another agent is blocked on, with live proof.'
+    next_action: 'MERGED via PR #2295 (808be837). Re-proof by Muse 12 (WATCH728): live leg TERMINAL, acceptance NOT met - evidence PR + independent verdict route decided; M12 files failure evidence, verifier named on filing.'
   - id: TASK-STR-106
     title: 'Stratex: self-experiment judgement support - verify trial counter 3980 if landed, else file load-gate evidence + smallest safe fix'
     status: MERGED
@@ -14276,7 +14277,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-12-01T00:23:29+05:30'
+    updated_at: '2026-12-07T02:06:36+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P15-16-EVIDENCE.md
@@ -14288,9 +14289,10 @@ tasks:
     - 'WATCH389: RE-ASSIGNED muse_tp7 -> muse_12 (TP7 silent ~2h, no branch/PR).'
     - 'WATCH395: PR #2664 open (cp1 evidence, CI 15/15); HELD per WATCH394 ruling — paired verifier performs the journal + keyed-endpoint re-probe; verdict assignment rides WATCH395.'
     - 'WATCH396: PR #2664 merged c0e06bd8 (coordinator train; Muse 17 VERIFIED review 6118189755); board flip.'
+    - 'WATCH728: re-proof claimed by Muse 13 (hub #3631 comment 7464053849, 01:40:44 IST; posted on the old hub after the move to #4051 - claim valid). Record stays MERGED (PR #2664); re-proof leg only, per P22-451 precedent.'
     live_proof_route: 'Live Cortex logs; self-healing endpoint + escalation ledger.'
     blockers: []
-    next_action: 'MERGED #2664 (c0e06bd8) — WATCH396. Production verification via coordinator live probes.'
+    next_action: 'MERGED #2664 (c0e06bd8) - WATCH396. Re-proof claimed by Muse 13 (hub #3631 comment 7464053849, 01:40 IST; posted on the old hub after the move - claim valid).'
   - id: TASK-P15-17
     title: 'Stratex forward-window fill-ledger reconciliation run 9'
     status: MERGED
@@ -38325,7 +38327,7 @@ tasks:
     next_action: 'CLAIMED - muse_tp4 q4 (WATCH694 re-slot; 099 takes q2; was q3).'
 
   - id: TASK-P22-947
-    title: 'Memora run 97'
+    title: 'Memora run 99'
     status: CLAIMED
     owner: muse_tp14
     branch: null
@@ -38333,16 +38335,17 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-06'
-    updated_at: '2026-12-06T10:39:35+05:30'
+    updated_at: '2026-12-07T02:06:36+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
-    - 'Run the next Memora three-section live proof cycle (private / inter-agent / universal write-read-promotion) against the live service; file evidence PR (sequel run 96).'
+    - 'Run the next Memora three-section live proof cycle (private / inter-agent / universal write-read-promotion) against the live service; file evidence PR (sequel run 98).'
     evidence:
     - 'WATCH691 draft + queue top-up (TP14 q3; head 935, q2 936; Memora run 97).'
+    - 'WATCH728: renumbered Memora run 97 -> run 99 (ruling WATCH727: TASK-P22-938 / Muse 7 owns run 97 first-in-time; this record is the sequel of run 98, TASK-P22-948 AVAILABLE). Owner stays muse_tp14, status stays CLAIMED.'
     live_proof_route: 'Live S1 Memora :8002; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp14 q3 (WATCH691 top-up; head 935, q2 936; Memora run 97).'
+    next_action: 'CLAIMED - muse_tp14 q3 (WATCH691 top-up; head 935, q2 936). RENUMBERED WATCH728: Memora run 97 -> run 99 (run 97 owned by TASK-P22-938 / Muse 7, first-in-time WATCH688; sequel of run 98, TASK-P22-948 AVAILABLE; no run-99 record existed).'
 
   - id: TASK-P22-948
     title: 'Memora run 98'
