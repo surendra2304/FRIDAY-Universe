@@ -36,6 +36,20 @@ name: Fleet Backup
 #   * retention on Server 2 is --keep 2 (its disk is the smaller one);
 #     Server 1 keeps 4.
 
+# TASK-P22-889 fix leg 3 (2026-12-06): runner-enforced timeouts on every
+# job and ssh step. Evidence: run 187's Server 2 media step hung 140m38s
+# in the SSH handshake (drone-ssh INPUT_TIMEOUT 30s does not bound the
+# handshake read) until manually cancelled; run 188's same step hung
+# 54m06s then died "ssh: handshake failed ... connection reset by peer"
+# without the script ever starting. Successful media steps take <=5m.
+# Step timeout-minutes (enforced by the runner, independent of the SSH
+# client) now bounds every hang; job timeouts sit above the step sums so
+# a step timeout fires first and the failure() alert steps still run.
+# Sizes: step = command_timeout + 15m slack, except media (10m/15m from
+# the <=5m success record) and encrypt (45m/60m; successes reached 27m
+# against the old 30m command cap). Fleet-state keeps its deliberate
+# 180m command cap (run 47605124316 note below).
+
 on:
   workflow_dispatch:
     inputs:
@@ -99,8 +113,10 @@ jobs:
   backup:
     name: Backup fleet databases on Server 1
     runs-on: ubuntu-latest
+    timeout-minutes: 150
     steps:
       - name: Run backup
+        timeout-minutes: 105
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         with:
           host: ${{ secrets.SERVER1_HOST }}
@@ -127,6 +143,7 @@ jobs:
             sudo ls -lt /var/backups/friday-universe | head -5
 
       - name: Verify newest backup manifest is complete (TASK-SEN-022)
+        timeout-minutes: 35
         uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.SERVER1_HOST }}
@@ -159,14 +176,18 @@ jobs:
   backup-media:
     name: Backup VyralX media schema on Server 2
     runs-on: ubuntu-latest
+    timeout-minutes: 55
     steps:
       - name: Run media backup
+        # 15m step bound: successful media steps take <=5m (runs 121-141);
+        # runs 187/188 hung 140m/54m in the SSH handshake instead.
+        timeout-minutes: 15
         uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.SERVER2_HOST }}
           username: ubuntu
           key: ${{ secrets.ORACLE_SSH_KEY }}
-          command_timeout: 30m
+          command_timeout: 10m
           script: |
             set -e
             cd /opt/friday_universe
@@ -184,6 +205,7 @@ jobs:
             sudo ls -lt /var/backups/friday-universe | head -5
 
       - name: Verify newest media manifest is complete (TASK-SEN-022)
+        timeout-minutes: 35
         uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.SERVER2_HOST }}
@@ -223,8 +245,10 @@ jobs:
     # strictly media -> fleet-state -> unify.
     needs: backup-media
     runs-on: ubuntu-latest
+    timeout-minutes: 210
     steps:
       - name: Collect fleet-state bundle
+        timeout-minutes: 195
         uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.SERVER2_HOST }}
@@ -275,8 +299,10 @@ jobs:
     name: Unify the set on both Oracle servers (TASK-REL-096)
     needs: [backup, backup-media, fleet-state]
     runs-on: ubuntu-latest
+    timeout-minutes: 260
     steps:
       - name: Assemble + finalize the unified set on Server 1
+        timeout-minutes: 75
         uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.SERVER1_HOST }}
@@ -306,6 +332,7 @@ jobs:
               --merge-from /tmp/rel096-media-set
 
       - name: Mirror the unified set to Server 2 + finalize there
+        timeout-minutes: 75
         uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.SERVER2_HOST }}
@@ -350,15 +377,16 @@ jobs:
             sudo ls -lt $ROOT | head -8
 
       - name: Verify both Oracle copies are identical
+        timeout-minutes: 20
         run: |
           mkdir -p ~/.ssh
           printf '%s' "${{ secrets.ORACLE_SSH_KEY }}" > ~/.ssh/unify_key
           chmod 600 ~/.ssh/unify_key
           ROOT=/var/backups/friday-universe
-          SET_NAME=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new ubuntu@${{ secrets.SERVER1_HOST }} "sudo ls -1d $ROOT/[0-9]*/ | sort | tail -1 | xargs -n1 basename")
+          SET_NAME=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo ls -1d $ROOT/[0-9]*/ | sort | tail -1 | xargs -n1 basename")
           echo "Comparing unified set $SET_NAME on both Oracle servers"
-          H1=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new ubuntu@${{ secrets.SERVER1_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f ! -name manifest.json -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
-          H2=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new ubuntu@${{ secrets.SERVER2_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f ! -name manifest.json -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
+          H1=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f ! -name manifest.json -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
+          H2=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER2_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f ! -name manifest.json -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
           echo "Server 1 tree hash: $H1"
           echo "Server 2 tree hash: $H2"
           if [ "$H1" != "$H2" ]; then
@@ -369,6 +397,7 @@ jobs:
 
       - name: Encrypt newest unified backup for the offsite copy (G3)
         if: success()
+        timeout-minutes: 60
         uses: appleboy/ssh-action@v1.2.5
         env:
           BACKUP_ARTIFACT_PASSPHRASE: ${{ secrets.BACKUP_ARTIFACT_PASSPHRASE }}
@@ -376,7 +405,9 @@ jobs:
           host: ${{ secrets.SERVER1_HOST }}
           username: ubuntu
           key: ${{ secrets.ORACLE_SSH_KEY }}
-          command_timeout: 30m
+          # 45m: successful encrypt steps reached 27m against the old
+          # 30m cap (runs 121-141) — too tight for volume growth.
+          command_timeout: 45m
           envs: BACKUP_ARTIFACT_PASSPHRASE
           script: |
             set -e
@@ -394,11 +425,12 @@ jobs:
 
       - name: Download the encrypted offsite copy
         if: success()
+        timeout-minutes: 15
         run: |
           mkdir -p ~/.ssh
           printf '%s' "${{ secrets.ORACLE_SSH_KEY }}" > ~/.ssh/offsite_key
           chmod 600 ~/.ssh/offsite_key
-          scp -i ~/.ssh/offsite_key -o StrictHostKeyChecking=accept-new \
+          scp -i ~/.ssh/offsite_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
             "ubuntu@${{ secrets.SERVER1_HOST }}:~/friday-backup-offsite.tar.gz.enc" ./ \
             || echo "::warning::offsite copy not downloaded (encryption step skipped?)"
 
