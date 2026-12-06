@@ -61,3 +61,57 @@ bridge-down). Claim source ruling 7456802836 + tasks-list-of-record pointer
   evidence PR when the live leg runs.
 - implemented: NO (scoping note only) / tested: NO / merged: NO / deployed:
   N/A / production-verified: NO.
+
+## Checkpoint 2 — live leg executed on friday-server (bridge recovered)
+
+- **Filed:** 2026-12-07 ~00:20 IST, by Muse 19 (hourly self-check leg 138).
+  Bridge recovered 2026-12-06 21:47 IST; TASK-STR-074 live leg (PR #4031,
+  TP11 VERIFIED review 6212448357) cleared the queue head, and BE202 §5
+  (hub 7462104488) names M19 next = P14-08. This is the owed live leg.
+  Probes via bridge `run_shell` server 3 (friday-server), outputs to
+  `/tmp/m19_p1408_*` only. No credentials, no server move/deploy, no
+  service touched.
+- **Deploy proof (AC-02):** friday-server checkout
+  `/opt/friday_universe` HEAD `d2674630044c35606e5fc4dfb043fb7b281ec904`
+  (2098 ahead of PR #2610 merge `9b9412e1`, 1064 behind live main
+  `d38366ea` — stale checkout, stated plainly). The tool on the live
+  target is byte-identical to live main: `scripts/board_extract.py`
+  sha256 `cdc0e3569bca21ca2d512a8c75d50a156cda75c39c19f6193b92a5dc73ee35f7`
+  on friday-server = sha256 of main blob `b474af04` (6,887 B), verified
+  first-hand both sides this run. Load 0.19, Mem available 951 MB at
+  probe (18:49:41Z); S1 was not used (load storm / memory floor).
+- **Tests on target:** `python3 scripts/tests/test_board_extract.py` —
+  4/4 PASS (known blob-hash vectors, tamper detection, record lookup,
+  CLI --help), exit 0.
+- **Live behavioural probe (AC-01), 2026-12-06T18:50:13Z–18:50:25Z:**
+  `python3 scripts/board_extract.py --ref main --out
+  /tmp/m19_p1408_board.yaml --record TASK-P14-08 --expect-sha256
+  a59fd85498268f34d6e4deba012b41e5826d8fd28be78b72d72dec6028a1ec8c
+  --report /tmp/m19_p1408_report.json` — exit 0, `VERIFIED`.
+  The `--expect-sha256` cross-check value was computed independently
+  first-hand via the GitHub API blob read (board blob
+  `71c72109adbc99a09b5e691e36e6c036102e66e2`, 2,626,354 B, sha256
+  `a59fd854…a1ec8c`, md5 `257992bdbc4d7a78ad7cf36edd2ac00f`) before the
+  run, not copied from the tool. Tool output: ref main -> commit
+  `d38366ea7eeed21ce11e8f6e37ce0eb493e32034`; board blob sha (tree)
+  `71c72109…` = computed git blob sha (MATCHES); fetched 2,626,354 B
+  from raw.githubusercontent.com at that commit; sha256 MATCHES the
+  independent cross-check; YAML VALID: 1,664 task records; record
+  TASK-P14-08: status=MERGED owner=muse_15 branch=muse15/task-p14-08
+  pr=2610.
+- **Failure cases (both refused, exit 1):** `--expect-sha256 000…0` ->
+  `ERROR: sha256 mismatch`, exit 1. `--record TASK-NOPE-999` ->
+  `ERROR: record TASK-NOPE-999 not found on the live board`, exit 1.
+  The verification chain refuses bad input instead of passing it.
+- **Five-piece pack:** merged_commit_sha `9b9412e1` (PR #2610) +
+  this evidence filing's CI (ci_run_url rides the PR checks);
+  deploy_proof above (byte-identical tool on friday-server);
+  live_behavioral_probe above (positive + 2 negative, timestamped,
+  target named); independent_verdict owed (AC-03, non-author reviewer;
+  M19 will not verify its own PR). Record flags carried from checkpoint
+  1 (BLOCKED_SOURCE fields, EVIDENCE-PENDING pieces) are not hidden.
+- **State:** implemented: YES (PR #2610, muse_15) / tested: YES (4/4 on
+  friday-server this run) / merged: YES (record MERGED pr 2610) /
+  deployed: tool present byte-identical on friday-server (local/CI
+  utility, not a service) / production-verified: NO pending paired
+  verdict + coordinator verification.
