@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-06T14:58:00+05:30"  # board #178 (WATCH700).
+snapshot_at: "2026-12-06T16:10:00+05:30"  # board #179 (WATCH702).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
-main_head_at_snapshot: e867d46c8ff39f46e25a6f08ab0586dad8e1b59e
+main_head_at_snapshot: 11d55fb8e2c7633446be4d339ae0f35a52b341cc
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -1862,7 +1862,7 @@ tasks:
     title: "Wave 5: Inference key-pool health monitor — per-key live/dead/exhausted probing, third-party pool separate, fingerprints only"
     status: "IN_REVIEW"
     owner: "muse_ai"
-    branch: "claude/ta***REDACTED***"
+    branch: "claude/board-task-inf-003-w5"
     pr: null  # set by coordinator from the PR created at delivery
     evidence:
       - "Claim: issue #35 comment 6891480367 (2026-11-15)."
@@ -15366,7 +15366,7 @@ tasks:
     title: 'FRIDAY: VOI-027 calm-window acceptance run 30'
     status: MERGED
     owner: muse_tp1
-    branch: musetp1/ta***REDACTED***
+    branch: musetp1/task-p19-16-voi-027-calm-window-run30
     pr: 2699
     contributors: []
     priority: P1
@@ -15389,7 +15389,7 @@ tasks:
     title: 'Stratex: forward-window fill-ledger reconciliation run 11'
     status: MERGED
     owner: muse_18
-    branch: muse18/ta***REDACTED***
+    branch: muse18/task-p19-17-stratex-fill-ledger-recon-run11
     pr: 2698
     contributors: []
     priority: P1
@@ -26451,7 +26451,7 @@ tasks:
     title: 'Audit backfill W2: FRIDAY voice VOI-004/005/006/008/009 + FRD-014/015/017 live re-probes'
     status: MERGED
     owner: muse_13
-    branch: muse13/ta***REDACTED***
+    branch: muse13/task-p22-446-audit-backfill-w2-friday-voice
     pr: 3421
     contributors: []
     priority: P1
@@ -26544,7 +26544,7 @@ tasks:
     title: 'VyralX: supervised-cycle candidate pool run 50'
     status: MERGED
     owner: muse_tp9
-    branch: musetp9/ta***REDACTED***
+    branch: musetp9/task-p22-450-supervised-cycle-pool-run-49
     pr: 3400
     contributors: []
     priority: P1
@@ -26930,7 +26930,7 @@ tasks:
     title: 'Memora: three-section live proof run 48'
     status: MERGED
     owner: muse_17
-    branch: muse17/ta***REDACTED***
+    branch: muse17/task-p22-466-memora-three-section-live-proof-run-48
     pr: 3399
     contributors: []
     priority: P1
@@ -30655,7 +30655,7 @@ tasks:
     title: 'Prove FRIDAY complete builtin tool set works in a real Gemini tool call'
     status: MERGED
     owner: muse_11
-    branch: muse11/ta***REDACTED***
+    branch: muse11/task-rel-009-r1-gemini-tool-call
     pr: 3624
     contributors: []
     priority: P0
@@ -30719,7 +30719,7 @@ tasks:
     title: 'Futuris: scheduler-cycle forecast verification (cycles 79+)'
     status: MERGED
     owner: muse_tp1
-    branch: musetp1/ta***REDACTED***
+    branch: musetp1/task-p22-607-futuris-cycle-verification
     pr: 3625
     contributors: []
     priority: P1
@@ -30851,7 +30851,7 @@ tasks:
     title: 'Integration: third real request FRIDAY to Inference to Memora/IntelX and back, timed'
     status: MERGED
     owner: muse_1
-    branch: muse1/ta***REDACTED***
+    branch: muse1/task-p22-613-integration-run-3
     pr: 3620
     contributors: []
     priority: P1
@@ -37301,7 +37301,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-06'
-    updated_at: '2026-12-06T04:34:18+05:30'
+    updated_at: '2026-12-06T16:10:00+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -37309,9 +37309,10 @@ tasks:
     evidence:
     - 'WATCH676 draft (pool floor 10; series continuation).'
     - 'WATCH692 RULING (scope): 902 covers ONLY records whose branch field carries the literal REDACTED value (123 records, WATCH676); masked/truncated values in bridge output are NOT board data and are NOT in scope - coordinator verifies those first-hand per case (683 handled as one-off, WATCH692).'
+    - 'Board #179 (WATCH702): 9/137 masked branch fields restored from first-hand sources (8 evidence-quoted + INF-003-W5 live branch via ls-remote); PR GET head.ref masked for all 135 PRs (bridge sanitizer), 0 recovered that way; 128 remain - hub-claim reads needed.'
     live_proof_route: 'git ls-remote (public repo) + PR head read-back; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp1 q3 (WATCH677 top-up; branch-field hygiene sweep). SCOPE RULED WATCH692: literal-REDACTED records only.'
+    next_action: 'CLAIMED - muse_tp1 q3 (WATCH677 top-up; branch-field hygiene sweep). SCOPE RULED WATCH692: literal-REDACTED records only. Board #179 (WATCH702) restores 9/137; 128 remain.'
   - id: TASK-P22-903
     title: 'Stratex: zero-gross booking + BTC matcher fix'
     status: AVAILABLE
