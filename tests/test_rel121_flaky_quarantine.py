@@ -4,6 +4,12 @@ The list (docs/collaboration/FLAKY_TEST_QUARANTINE.md + .yaml) names each
 flaky test with owner + expiry; quarantined nodeids are skipped in PR CI
 and run on the nightly gate. These tests pin the loader, the expiry
 rule, the PR-skip matching, and the list/workflow wiring.
+
+TASK-REL-174 (2026-12-06) removed the sole entry (fleet-layout SIGABRT
+flake, REL-070; owner muse_4; expiry 2026-12-05) under its own
+decision-on-expiry rule after zero exit-134 recurrences in the window,
+so the live list is empty and the rule tests below run on a synthetic
+entry instead of the removed one.
 """
 
 import datetime
@@ -24,26 +30,35 @@ def _load_module():
 fq = _load_module()
 
 
-def test_list_validates_with_owner_and_expiry():
+def _synthetic_entry(**overrides):
+    entry = {
+        "test": ".github/workflows/validate-monorepo.yml — pytest -q tests step",
+        "nodeids": ["tests/test_e2e_real_repo_integration.py::TestStratexE2E"],
+        "signature": "exit 134 (SIGABRT) at interpreter shutdown",
+        "owner": "muse_4",
+        "expiry": "2026-12-05",
+        "status": "quarantined",
+    }
+    entry.update(overrides)
+    return entry
+
+
+def test_list_validates_and_is_empty_after_rel174_removal():
     entries = fq.load_entries()
-    assert entries, "quarantine list must not be empty"
+    assert entries == [], "REL-174 removed the sole entry; list must be empty"
     assert fq.validate_entries(entries) == []
-    for entry in entries:
-        assert entry["owner"]
-        assert entry["expiry"]
-        assert entry["nodeids"]
+    assert fq.quarantined_nodeids(entries) == []
 
 
-def test_first_entry_is_fleet_layout_sigabrt():
+def test_rel070_nodeid_no_longer_quarantined():
     entries = fq.load_entries()
-    first = entries[0]
-    assert "validate-monorepo" in first["test"]
-    assert "SIGABRT" in first["signature"]
-    assert first["owner"] == "muse_4"
-    assert first["expiry"] == "2026-12-05"
-    assert first["nodeids"] == [
-        "tests/test_e2e_real_repo_integration.py::TestStratexE2E"
-    ]
+    assert (
+        fq.matching_entry(
+            "tests/test_e2e_real_repo_integration.py::TestStratexE2E::test_vibe_alphas",
+            entries,
+        )
+        is None
+    )
 
 
 def test_fallback_parser_matches_yaml():
@@ -51,19 +66,21 @@ def test_fallback_parser_matches_yaml():
 
 
 def test_expired_quarantine_fails_validation():
-    entries = fq.load_entries()
+    entries = [_synthetic_entry()]
     errors = fq.validate_entries(entries, today=datetime.date(2026, 12, 6))
     assert any("expired" in e for e in errors)
+    # On the expiry date itself the entry is still valid.
+    assert fq.validate_entries(entries, today=datetime.date(2026, 12, 5)) == []
 
 
 def test_missing_owner_fails_validation():
-    entries = [dict(fq.load_entries()[0], owner="")]
-    errors = fq.validate_entries(entries)
+    entries = [_synthetic_entry(owner="")]
+    errors = fq.validate_entries(entries, today=datetime.date(2026, 12, 1))
     assert any("owner" in e for e in errors)
 
 
 def test_matching_covers_class_nodeids_only():
-    entries = fq.load_entries()
+    entries = [_synthetic_entry()]
     hit = fq.matching_entry(
         "tests/test_e2e_real_repo_integration.py::TestStratexE2E::test_vibe_alphas",
         entries,
@@ -92,10 +109,11 @@ def test_mode_pr_only_for_pull_request():
     )
 
 
-def test_markdown_list_first_entry_and_rules():
+def test_markdown_list_records_removal_and_rules():
     path = os.path.join(ROOT, "docs", "collaboration", "FLAKY_TEST_QUARANTINE.md")
     text = open(path, encoding="utf-8").read()
-    assert "Fleet-layout SIGABRT flake (REL-070) — first entry" in text
+    assert "No active entries." in text
+    assert "Removed 2026-12-06 (TASK-REL-174)" in text
     assert "**Owner:** muse_4" in text
     assert "**Expiry:** 2026-12-05" in text
     assert "skipped in PR CI" in text
