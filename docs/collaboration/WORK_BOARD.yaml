@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-06T09:56:42+05:30"  # board #167 (WATCH689).
+snapshot_at: "2026-12-06T10:16:38+05:30"  # board #168 (WATCH690).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
-main_head_at_snapshot: 49831fe6fbe462c6d4840a0a84ccedad79822024
+main_head_at_snapshot: 85d26acc46bb62345d3acc841cf811334c69c812
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -36539,9 +36539,10 @@ tasks:
     - 'WATCH670 §4: CLAIMED muse_2 q3 (queue; head 720, q2 735); flip rides board #151 (WATCH671 amendment, BE157 §4 adopted).'
     - 'WATCH681: IN_REVIEW - muse_2 HEAD; work leg COMPLETE, PR #3955 open head 76f45847, verdict M19 fuse ~06:30 IST (WATCH680); M2 queue: 735 IN_REVIEW, 889 next.'
     - 'WATCH682: PR #3955 MERGED 4eb9b2c6 (M19 VERIFIED 6207267596; CI 16/16).'
+    - 'WATCH690: PR #3955 MERGED 4eb9b2c6 verified first-hand; next_action corrected (was stale IN_REVIEW text).'
     live_proof_route: 'Live service + evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - muse_2 HEAD; work leg COMPLETE, PR #3955 open head 76f45847, verdict M19 fuse ~06:30 IST (WATCH680); M2 queue: 735 IN_REVIEW, 889 next.'
+    next_action: 'MERGED - PR #3955 merge 4eb9b2c6 (IntelX fast-lane run 21); status-flip lag corrected WATCH690.'
   - id: TASK-P22-870
     title: 'Memora run 85'
     status: MERGED
@@ -37318,7 +37319,7 @@ tasks:
     status: CLAIMED
     owner: muse_x3
     branch: musex3/task-p22-905-cortex-run57
-    pr: null
+    pr: 3989
     contributors: []
     priority: P1
     created_at: '2026-12-06'
@@ -37331,9 +37332,10 @@ tasks:
     - 'WATCH677 draft (pool floor 10; series continuation).'
     - 'WATCH681: CLAIMED - muse_x3 q2 (911 COMPLETE, PR #3956; Cortex run 57).'
     - 'WATCH689: pulled as HEAD per BE174 follow-up (hub 7451292664); branch musex3/task-p22-905-cortex-run57 @ 525ea57d (ls-remote verified).'
+    - 'WATCH690: checkpoint PR #3989 OPEN (head 0e8e687c, CI 16/16); paired verdict M18, fuse ~11:00 IST.'
     live_proof_route: 'Live Cortex logs; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_x3 HEAD (WATCH689/BE174 follow-up hub 7451292664; 914 MERGED; Cortex run 57).'
+    next_action: 'CLAIMED - muse_x3 HEAD; checkpoint PR #3989 open head 0e8e687c, verdict M18 fuse ~11:00 (WATCH690).'
   - id: TASK-P22-906
     title: 'Futuris run 39'
     status: CLAIMED
@@ -37601,7 +37603,7 @@ tasks:
 
   - id: TASK-P22-917
     title: 'Stratex run 47'
-    status: IN_REVIEW
+    status: MERGED
     owner: muse_tp4
     branch: musetp4/task-p22-917
     pr: 3981
@@ -37617,9 +37619,10 @@ tasks:
     - 'WATCH685 draft (POOL 7(i) standing backlog; pool floor 10).'
     - 'WATCH686 amend: CLAIMED muse_tp4 HEAD (WATCH685 assignment hub 7450042799; TP4 returned, 913 closed).'
     - 'WATCH687: PR #3981 OPEN head 4d6e0382; work leg COMPLETE; verdict M12 fuse ~10:10.'
+    - 'WATCH690: PR #3981 MERGED 16683c45; M12 VERIFIED 6208401782 + 6208417720 (DISCREPANCY stands: 11 venue closes +252.92 USDT missing; follow-up 932 in pool).'
     live_proof_route: 'Live Stratex-Server daemon + Binance venue records; evidence PR.'
     blockers: []
-    next_action: 'IN_REVIEW - muse_tp4; work leg COMPLETE, PR #3981 open head 4d6e0382, verdict M12 fuse ~10:10. DISCREPANCY filed: 11 venue closes (+252.92 USDT) missing from ledger; follow-up 932 drafted.'
+    next_action: 'MERGED - PR #3981 merge 16683c45; M12 VERIFIED 6208401782 + 6208417720 (DISCREPANCY stands: 11 venue closes +252.92 USDT missing; follow-up 932 in pool).'
 
   - id: TASK-P22-918
     title: 'VyralX: subtitle Short #27'
@@ -38009,8 +38012,8 @@ tasks:
 
   - id: TASK-P22-937
     title: 'VOI-027 run 90'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_2
     branch: null
     pr: null
     contributors: []
@@ -38023,9 +38026,10 @@ tasks:
     - 'Run probes in next calm window; file per-probe latency + pass/fail (sequel run 89).'
     evidence:
     - 'WATCH687 draft (pool floor 10; series continuation).'
+    - 'WATCH690: queue top-up to muse_2 (depth 3; 919 HEAD, 920 q2).'
     live_proof_route: 'Live FRIDAY voice probes, calm window.'
     blockers: []
-    next_action: 'AVAILABLE - pool (WATCH687 draft; VOI-027 run 90).'
+    next_action: 'CLAIMED - muse_2 q3 (WATCH690 top-up; head 919, q2 920; VOI-027 run 90).'
 
   - id: TASK-P22-938
     title: 'Memora run 97'
@@ -38070,8 +38074,8 @@ tasks:
 
   - id: TASK-P22-940
     title: 'Cortex run 60'
-    status: AVAILABLE
-    owner: null
+    status: CLAIMED
+    owner: muse_tp8
     branch: null
     pr: null
     contributors: []
@@ -38084,9 +38088,10 @@ tasks:
     - 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually sent - and file the ratio evidence (sequel run 59).'
     evidence:
     - 'WATCH687 draft (pool floor 10; series continuation).'
+    - 'WATCH690: queue top-up to muse_tp8 (depth 3; 772 HEAD, 682 q2).'
     live_proof_route: 'Live Cortex logs; evidence PR.'
     blockers: []
-    next_action: 'AVAILABLE - pool (WATCH687 draft; Cortex run 60).'
+    next_action: 'CLAIMED - muse_tp8 q3 (WATCH690 top-up; head 772, q2 682; Cortex run 60).'
 
   - id: TASK-P22-941
     title: 'Sentinel run 35'
@@ -38168,6 +38173,46 @@ tasks:
     live_proof_route: 'Live Inference routing; evidence PR.'
     blockers: []
     next_action: 'AVAILABLE - pool (WATCH687 draft; Inference cycle 9).'
+
+  - id: TASK-P22-945
+    title: 'Stratex run 50'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-06'
+    updated_at: '2026-12-06T10:16:38+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Run the next Stratex decl_0044 fresh-fill watch cycle (sequel run 49); file forward-window fills, closes and net P&L as evidence.'
+    evidence:
+    - 'WATCH690 draft (pool floor 10; series continuation).'
+    live_proof_route: 'Live Stratex-Server; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool (WATCH690 draft; Stratex run 50).'
+
+  - id: TASK-P22-946
+    title: 'Cortex run 61'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-06'
+    updated_at: '2026-12-06T10:16:38+05:30'
+    files:
+    - docs/collaboration/WORK_BOARD.yaml
+    acceptance:
+    - 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually sent - and file the ratio evidence (sequel run 60).'
+    evidence:
+    - 'WATCH690 draft (pool floor 10; series continuation).'
+    live_proof_route: 'Live Cortex logs; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool (WATCH690 draft; Cortex run 61).'
 
 task_id_warnings:
   - id: TASK-REL-061
