@@ -44,8 +44,10 @@ import gzip
 import hashlib
 import json
 import os
+import shlex
 import shutil
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -390,6 +392,34 @@ def fleet_state_rsync_argv(host: str, path: str, dest_dir: Path, *, sudo: bool =
     return argv
 
 
+# TASK-P22-889 (REL-096 restore leg): rsync exit codes 23 (partial transfer
+# due to error) and 24 (source files vanished during transfer) are the
+# live-churn signature, not proof of absence. The VyralX data tree holds
+# ~78k files that the live service rewrites continuously, so a file can
+# vanish between rsync's scan and its copy on every run; the old mapping
+# (23/24 -> "missing" -> required source fails the bundle) therefore
+# failed every Fleet Backup run from 2026-12-03 onward (runs 47301886030,
+# 47348548980, 47579318924, ...), skipping unify and the protected-bundle
+# re-pin each time. Retries converge because rsync is incremental into the
+# same destination; when retries still end 23/24, an existence probe
+# separates a genuinely absent source (still "missing", still blocking)
+# from a present-but-churning one ("partial": captured files are hashed
+# into the manifest and the next run re-collects the tree).
+RSYNC_PARTIAL_RCS = (23, 24)
+RSYNC_ATTEMPTS = 3
+RSYNC_RETRY_DELAYS = (5, 15)
+
+
+def fleet_state_exists_argv(host: str, path: str, *, sudo: bool = False) -> list:
+    """Build the ssh existence-probe argv for one source path (pure, testable)."""
+    remote = f"test -e {shlex.quote(path)}"
+    if sudo:
+        remote = f"sudo -n {remote}"
+    return ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new",
+            "-o", "ConnectTimeout=15", "-i", UNIVERSAL_KEY_PATH,
+            f"ubuntu@{host}", remote]
+
+
 def parse_mysql_env(text: str) -> dict:
     """Extract the MYSQL_* connection keys from fleet-record text.
 
@@ -478,36 +508,79 @@ def dump_mysql_stratex(bundle_dir: Path, *, creds_text: str | None = None, log=p
             "sha256": sha256_file(dest), "bytes": dest.stat().st_size}
 
 
-def collect_fleet_state(bundle_dir: Path, *, runner=None, log=print) -> dict:
+def collect_fleet_state(bundle_dir: Path, *, runner=None, log=print,
+                        sleeper=None) -> dict:
     """Collect the fleet-state bundle into bundle_dir; returns its manifest."""
     import subprocess
 
     runner = runner or subprocess.run
+    sleeper = sleeper or time.sleep
     files_root = bundle_dir / "files"
     files_root.mkdir(parents=True, exist_ok=True)
     source_results: list = []
     failed_required: list = []
+    partial_sources: list = []
+
+    def source_exists(host, path, sudo):
+        """True/False from the ssh probe; None when the probe itself fails."""
+        try:
+            res = runner(fleet_state_exists_argv(host, path, sudo=sudo),
+                         capture_output=True, text=True, timeout=60)
+        except Exception:  # noqa: BLE001 — probe failure stays fail-closed
+            return None
+        if res.returncode == 0:
+            return True
+        if res.returncode == 1:
+            return False
+        return None
 
     def do_source(label, host, paths, required, sudo=False):
         for path in paths:
             dest = files_root / label
             dest.mkdir(parents=True, exist_ok=True)
+            rc = None
+            attempts = 0
             try:
-                res = runner(fleet_state_rsync_argv(host, path, dest, sudo=sudo),
-                             capture_output=True, text=True, timeout=3600)
-                rc = res.returncode
+                for attempt in range(1, RSYNC_ATTEMPTS + 1):
+                    attempts = attempt
+                    res = runner(fleet_state_rsync_argv(host, path, dest, sudo=sudo),
+                                 capture_output=True, text=True, timeout=3600)
+                    rc = res.returncode
+                    if rc not in RSYNC_PARTIAL_RCS or attempt == RSYNC_ATTEMPTS:
+                        break
+                    log(f"[FLEET-STATE] {label}:{path} -> rsync rc {rc} "
+                        f"(attempt {attempt}/{RSYNC_ATTEMPTS}); retrying")
+                    sleeper(RSYNC_RETRY_DELAYS[attempt - 1])
             except Exception as exc:  # noqa: BLE001 — recorded, never silent
                 source_results.append({"label": label, "path": path, "status": "failed",
-                                       "error": type(exc).__name__})
+                                       "error": type(exc).__name__,
+                                       "attempts": attempts})
                 if required:
                     failed_required.append(f"{label}:{path} (error)")
                 log(f"[FLEET-STATE] {label}:{path} -> error ({type(exc).__name__})")
                 continue
-            status = "ok" if rc == 0 else ("missing" if rc in (23, 24) else "failed")
-            source_results.append({"label": label, "path": path, "status": status})
+            if rc == 0:
+                status = "ok"
+            elif rc in RSYNC_PARTIAL_RCS:
+                # TASK-P22-889: retries exhausted on the churn signature.
+                # A present source is a partial capture, never "missing";
+                # an absent (or unprobeable) source keeps the old verdict.
+                status = "partial" if source_exists(host, path, sudo) else "missing"
+            else:
+                status = "failed"
+            entry = {"label": label, "path": path, "status": status,
+                     "attempts": attempts, "rc": rc}
+            source_results.append(entry)
+            if status == "partial":
+                partial_sources.append(f"{label}:{path} (rsync rc {rc} after "
+                                       f"{attempts} attempts; source present)")
+                log(f"[FLEET-STATE] {label}:{path} -> partial (rsync rc {rc} after "
+                    f"{attempts} attempts; source exists — live-churn vanished "
+                    f"files; captured files hashed, next run re-collects)")
+            else:
+                log(f"[FLEET-STATE] {label}:{path} -> {status}")
             if status == "failed" or (status == "missing" and required):
                 failed_required.append(f"{label}:{path} ({status})")
-            log(f"[FLEET-STATE] {label}:{path} -> {status}")
 
     for label, host, paths, required in FLEET_STATE_SOURCES:
         do_source(label, host, paths, required)
@@ -540,7 +613,8 @@ def collect_fleet_state(bundle_dir: Path, *, runner=None, log=print) -> dict:
     manifest = {"task": "TASK-REL-096", "created_at": utcnow(), "files": entries,
                 "sources": source_results, "mysql": mysql,
                 "excluded": list(FLEET_STATE_EXCLUDED), "complete": complete,
-                "failed_required": failed_required}
+                "failed_required": failed_required,
+                "partial_sources": partial_sources}
     (bundle_dir / "bundle_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     os.chmod(bundle_dir / "bundle_manifest.json", 0o600)
     log(f"[FLEET-STATE] bundle {'complete' if complete else 'INCOMPLETE'}: "
@@ -652,6 +726,59 @@ def backup_agent(agent: str, out_dir: Path, *, env_file: str | None, media: bool
                 "tables": entries, "dumped_at": utcnow()}
     finally:
         conn.close()
+
+
+# TASK-P22-889 (REL-096 restore leg): the Oracle layer intermittently drops
+# a live connection mid-dump (DPY-4011 "the database or network closed the
+# connection", corroborated across Futuris and IntelX on 2026-12-04). The
+# drop is transient — later runs dump the same schema cleanly — but the old
+# single-attempt loop failed the whole agent (and therefore the set) on
+# any one drop. Retry transient drops on a fresh connection; every other
+# error (config, auth, wrong schema) still fails immediately.
+TRANSIENT_ORACLE_DROP_CODES = ("DPY-4011", "DPY-4024")
+AGENT_DUMP_ATTEMPTS = 3
+AGENT_DUMP_RETRY_DELAYS = (15, 45)
+
+
+def is_transient_oracle_drop(exc: BaseException) -> bool:
+    """True when exc is a transient Oracle connection drop worth retrying."""
+    code = str(getattr(exc, "full_code", "") or "")
+    if code in TRANSIENT_ORACLE_DROP_CODES:
+        return True
+    text = str(exc)
+    if any(c in text for c in TRANSIENT_ORACLE_DROP_CODES):
+        return True
+    return "closed the connection" in text.lower()
+
+
+def backup_agent_with_retry(agent: str, out_dir: Path, *, env_file: str | None,
+                            media: bool, dry_run: bool, log=print,
+                            sleeper=None, agent_fn=None) -> dict:
+    """backup_agent with bounded retries on transient Oracle drops.
+
+    Each retry re-dumps the agent from scratch on a fresh connection; the
+    partial per-agent directory from a dropped attempt is removed first so
+    no stale table file can leak into the manifest. The returned entry
+    records ``attempts``. Non-transient errors propagate immediately.
+    """
+    sleeper = sleeper or time.sleep
+    agent_fn = agent_fn or backup_agent
+    for attempt in range(1, AGENT_DUMP_ATTEMPTS + 1):
+        try:
+            entry = agent_fn(agent, out_dir, env_file=env_file, media=media,
+                             dry_run=dry_run, log=log)
+            entry["attempts"] = attempt
+            return entry
+        except Exception as exc:
+            if dry_run or attempt == AGENT_DUMP_ATTEMPTS \
+                    or not is_transient_oracle_drop(exc):
+                raise
+            log(f"[{agent}] transient Oracle drop on attempt "
+                f"{attempt}/{AGENT_DUMP_ATTEMPTS}: {exc} — retrying on a "
+                f"fresh connection")
+            shutil.rmtree(out_dir / agent, ignore_errors=True)
+            sleeper(AGENT_DUMP_RETRY_DELAYS[attempt - 1])
+    raise AssertionError("unreachable: retry loop exhausted without raising")
 
 
 def verify_backup(out_dir: Path, manifest: dict, log=print) -> tuple[int, int]:
@@ -828,16 +955,17 @@ def run(args, log=print) -> int:
     for agent in requested:
         try:
             manifest["agents"].append(
-                backup_agent(agent, out_dir, env_file=args.env_file, media=False,
-                             dry_run=False, log=log))
+                backup_agent_with_retry(agent, out_dir, env_file=args.env_file,
+                                        media=False, dry_run=False, log=log))
         except Exception as exc:  # noqa: BLE001 — keep going per agent
             log(f"[{agent}] FAILED: {exc}")
             failed_agents.append(agent)
     if media:
         try:
             manifest["agents"].append(
-                backup_agent(MEDIA_SCHEMA, out_dir, env_file=args.env_file, media=True,
-                             dry_run=False, log=log))
+                backup_agent_with_retry(MEDIA_SCHEMA, out_dir,
+                                        env_file=args.env_file, media=True,
+                                        dry_run=False, log=log))
         except Exception as exc:  # noqa: BLE001 — TASK-SEN-009: a requested media
             # backup that fails is a FAILURE (counted, exit 1), never a silent
             # skip, and it must not take the whole manifest down with it.
