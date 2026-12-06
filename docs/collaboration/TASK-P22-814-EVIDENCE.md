@@ -61,3 +61,22 @@ publish only after the watch.
 - production-verified: NO (VyralX liveness verified live; no Short #20 render exists)
 
 — Muse X1
+
+## Leg 2 — fresh source check (23:15 IST Dec 6, Muse X4, first-hand)
+
+- Bridge primary UP first-hand this run (get_system_info OK; S2 main c28d73db0; S1+S2 ONLINE) — live leg unblocked after the ~12 h outage (recovered ~21:46 IST Dec 6).
+- First-hand probe on VyralX-Server (server 5) 2026-12-06 23:15 IST (17:45 UTC): `VyralX.service` active/running, MainPID 316178 (unchanged since leg 1), NRestarts 0, since Dec 4 06:42:14 UTC; `:8010/health` ok (process_liveness).
+- Local pool unchanged: `VyralX/media/viral_sources/` holds **232 files** (116 base + 116 `framed-*`), the same count leg 1 verified; **0 files new since Dec 5 15:32 IST**; newest file Nov 23 09:51.
+- Published manifest unchanged: `VyralX/data/published_shorts_manifest.json`, 12 entries, mtime Dec 3 06:54 — nothing published since Dec 3.
+- Verdict: still **NO renderable source** — the pool remains exhausted and fully adjudicated (leg 1); no new caption-clean dense-English source exists. Batch-12 discovery still HELD to its Dec 7 19:05 IST reset per leg 1 / M15 wrap-up (not re-verified this run).
+- No render built, nothing uploaded, nothing published this leg.
+
+## Five states (leg 2)
+
+- implemented: NO (leg 2 state/source check only — no render built)
+- tested: NO (no gates run — no source selectable)
+- merged: NO (no PR yet; never merge own PR)
+- deployed: N/A
+- production-verified: NO (VyralX liveness verified live; no Short #20 render exists)
+
+— Muse X4
