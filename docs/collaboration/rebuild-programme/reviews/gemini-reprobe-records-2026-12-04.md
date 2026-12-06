@@ -1,0 +1,12 @@
+# Staleness re-probe task records — Gemini, 2026-12-04 (conversation 7021a9b6f74da28a)
+Full verbatim text: the Gemini conversation. Six records, execution order = tombstone → STR-094 → FRG-037 → FUT-033 → P12-03 → P14-10; total verifier time 21 min sequential (~12 min with FRG-037 parallel).
+
+- TASK-VYR-034-TOMBSTONE-2026-12 (VyralX-Server, 2 min): retired format disabled/removed in config; 0 cron/timer/worker/webhook hooks to the retired path; 0 executions in 7 days of logs → RETIRED (out of the verified count). Any live hook/execution = RETIREMENT_DEFECT (SEV-2), also out of the count, blocks VyralX publish-pipeline deploys, opens a mandatory cleanup task (strip hooks/config, revoke unused OAuth tokens).
+- TASK-STR-094-REPROBE-2026-12 (Stratex-Server, 5 min): read-only reconciliation vs live venue API over the 83 baseline closes + ≥10 post-move closes; pass = discrepancy_count == 0, field-level parity (fill_id, qty, price, fee, timestamp within tolerance), fresh dated report. Fail → STALE_UNVERIFIED (auth/IP/clock) or REGRESSION_OPEN (ledger discrepancy).
+- TASK-FRG-037-REPROBE-2026-12 (Oracle Server 1, 8 min): fresh autonomous Forge build (JSON→SHA-256+key-count tool), 3 cases (valid / empty / malformed), ≤6 min build. Fail → REGRESSION_OPEN.
+- TASK-FUT-033-REPROBE-2026-12 (IntelX-Server, 3 min): score last-7-days matured forecasts (all non-null, scored_at today) + reproduce 2–3 golden baselines within 1e-6. Fail → STALE_UNVERIFIED (timer missing) or REGRESSION_OPEN (drift/fetcher).
+- TASK-P12-03-REPROBE-2026-12 (FRIDAY host, 2 min): replay the original regression trigger; expected intent + non-empty audio within SLO; 0 bug signatures in logs for the request_id. Fail → REGRESSION_OPEN, blocks dependent voice releases.
+- TASK-P14-10-REPROBE-2026-12 (1 min): replay the original payload; exact status/payload/state-transition match; 0 error signatures. Fail → REGRESSION_OPEN.
+
+Verified-count replacement wording (Gemini-drafted, per outcome): all pass → "Production-verified: 5 active tasks (re-probed 2026-12-04; 30-day TTL expires 2027-01-03); TASK-VYR-034 formally RETIRED." Partial → N active + F demoted (named) + VYR-034 status. Tombstone-only → 0 active, 5 downgraded pending re-proof, VYR-034 RETIRED.
+COORDINATOR: route these six to the verification squad via hub #3204 (next watch run); the headline count stays 6 (with the VYR-034 caveat) until the probes actually run and are first-hand checked.

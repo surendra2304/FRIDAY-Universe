@@ -1,0 +1,8 @@
+# Gemini 2 — Stratex stack cross-record integration audit, 2026-12-04 (filed 2026-12-04; full text in Gemini conversation 6eed60c5376d9ad4)
+Verdict: INCONSISTENCIES-FOUND (5), each with a resolving rule:
+1. Stop anchor — unified rule: all callers pass stop_price into authorize_entry(); the FINAL stop is anchored exclusively to the actual average entry fill reported by the execution adapter on fill confirmation. (Coordinator note: TASK B's final standalone record already anchors to the average fill in its §9.4 house convention — the audit's "earlier drafts" wording refers to pre-standalone drafts; the filer confirms the final wording binds the anchor at filing.)
+2. Config-hash definition — ADOPTED programme-wide for the Stratex stack: config_hash = SHA-256(canonicalized parameter JSON + git commit SHA); any code change invalidates the hash.
+3. B0 synthetic heat — synthetic injection routes through authorize_entry() identically to natural signals, carrying synthetic: true; TASK A reserves heat and enforces reservations for synthetic trades exactly as for natural ones. (Extends the B0 gate's "synthetic passes through TASK A" position with the explicit heat statement.)
+4. HALTED semantics — HALTED latches entries only; open positions, reduce-only exits and Algo-Service stops remain fully active until verified flat and reconciled. The explicit statement is added to TASK B and TASK E2 at filing (TASK A and FTA-003 already carry it).
+5. Symbol contention — first-authorized wins; a second caller's authorization on a reserved symbol is rejected immediately with reason code ERR_SYMBOL_ALREADY_RESERVED. Filer: verify/add this code in TASK A's reason-code enum at filing.
+All five resolving rules are COORDINATOR-ADOPTED for the Stratex filing batch.

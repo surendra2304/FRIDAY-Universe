@@ -1,0 +1,3 @@
+# Gemini 2 — NEXT4 (VyralX + Forge) records gate, 2026-12-04 (filed 2026-12-04; Gemini conversation 6eed60c5376d9ad4)
+ALL SIX RECORDS READY, no REVISE: VYR-NEXT-001/002/003/004 (format law + GATE-003-only publishing + NO_DATA honesty) and FRG-NEXT-001/002 (requester-validated delivery; product choice quarantined BLOCKED_SOURCE). Fidelity, route executability, sizing (4/6/5/5 + 5/5) and BLOCKED_SOURCE honesty all READY.
+With this gate, the FULL outcome-upgrade programme is designed + gated: TOP3 (13) + NEXT3 (8) + NEXT4 new (6) records, plus the NEXT4 in-place revisions (REL-172, INT-007, FUT-017, FUT-002, FRG-035) and STR-126 A–D as filer work. Remaining programme-wide: the filing batches into the universal file + the retrieval passes.

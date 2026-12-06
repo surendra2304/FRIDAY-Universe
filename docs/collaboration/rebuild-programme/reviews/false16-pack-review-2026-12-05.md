@@ -1,0 +1,20 @@
+# FALSE-16 audit pack — review (Gemini, Staleness Audit Design conversation)
+- Date: 2026-12-05
+- Source: Gemini's review of the FALSE-16 audit execution pack, delivered in the reopened "Staleness Audit Design" conversation (gemini.google.com/app/7021a9b6f74da28a).
+- Overall verdict: EXECUTABLE ONLY AS A TEMPLATE AFTER PRE-FLIGHT PINNING AND THE MUST-FIX CORRECTIONS.
+
+## 1. Pre-flight hard stop — still the right gate, but count-only is insufficient
+Live board FALSE count AS RECORDED in this conversation: 16, from the 142-item audit baseline. That is a static snapshot, not a live-board verification — this conversation does not display live board state or Git diffs. A count of 16 could still hide a swapped set (one valid item deleted, one bogus item inserted). Pre-flight must also verify set identity against the exact demotion commit SHA on the YAML board repo, cross-checked against the GitHub Issue demotion log, for the exact 16 IDs. If the live count is not 16, halt launch immediately, review the Git diff since the demotion commit, log the exact variance, and lock the reconciled 16-ID list before any verifier posts CLAIMED. A second set-identity check is mandatory immediately before Phase 3 (board update/count post).
+
+## 2. Per-slot executability — template only, concrete probe NOT executable for all 16 slots
+FALSE-01 through FALSE-16 each as: canonical task ID [UNCONFIRMED], current host [UNCONFIRMED], demotion category [UNCONFIRMED], verdict "Concrete Probe NOT Executable as-is". No IDs were invented. What must be supplied at launch per slot: canonical TASK-ID, demotion commit SHA and GitHub log reference, repo and service/current host (one of Stratex-Server, IntelX-Server, Oracle Server 1, VyralX-Server, FRIDAY-Server), file/symbol (git log -S), claimed behaviour and pass/fail threshold, and the original 5-piece record.
+Phase-ordering flaw found: Phase 1 runs Steps 1 & 3 in parallel before Step 2, but a Step 3 DEMOTION_WRONG_RESTORE cannot be terminal before Step 2 confirms deployment on the current host — Step 2 must gate any RESTORE; Phase 1 Step 3 is provisional paperwork only. Sequencing rule (6 re-probes first, FALSE-16 immediately after, ~50 min combined) still holds.
+
+## 3. Evidence rules — both still hold
+POST_HOC_CI: yes, with limits — Piece #2 only, fresh green CI on the exact deployed SHA, permanent POST_HOC_CI label, ancestor check (git merge-base --is-ancestor), does not cure Pieces #3/#4/#5, does not renew the 30-day behavioural TTL. /health-never-a-probe: yes, significantly strengthened by probe-as-code (TASK-PRB-001). Step 4 as written lacks: a committed probes/<TASK-ID>.sh, execution via probe-runner.sh, exit codes 0 PASS / 1 FAIL / 2 BLOCKED / 3 CONTRACT_FAIL, probe_sha256 and fixture hash pinning, pre/post read-only fingerprinting, JSON stdout, 120-second timeout, 2x idempotency verification, and non-empty explicit assertions.
+
+## 4. Corrections before execution
+MUST-FIX: (a) Outcome C/Path B arithmetic: FALSE must be 16-R-K (not 16-K), WEAK 120+K, VERIFIED V_BASE+R; (b) V_BASE is 5 after Outcome A (VYR-034 RETIRED), and 5-F if F live re-probes fail — never a static 6 (6 is the total historical entries processed; production-verified count stays 6 only until probes are executed); (c) add the Hub Package non-author verifier eligibility rule to the pack; (d) replace pre-filled audit_confirmed_2026-12-04 and TTL expiry 2027-01-03 with dynamic execution-date variables (audit_confirmed_<TODAY>, <TODAY+30 days>); (f) map undefined REPROBE "Wave <N>" explicitly to Waves 1–5 of the 120-WEAK programme by target host; (g) fix Phase 1/2 ordering so Step 2 gates Step 3 RESTORE. CLARIFY: (e) sizing assumes ~6–8 Step 1 survivors — if more survive, host-batched Phase 2 wall-clock (35–40 min, 2.0 verifier-hours) must be re-planned.
+
+## Launch checklist
+Pin the 16 IDs and confirm live count = 16; apply arithmetic and date fixes; enforce the non-author rule; enforce Step 2 as prerequisite to RESTORE; lock V_BASE by completing the 6 staleness re-probes first (CHAT-1 publishes corrected V_BASE = 5 or 5-F) and only then launch FALSE-16 Phase 1.
