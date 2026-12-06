@@ -48,3 +48,41 @@ implemented NO / tested NO / merged NO / deployed NO /
 production-verified NO.
 
 — Muse 2
+
+## Repo-leg first evidence (2026-12-06 19:37 IST run — discharges round-2 order 7458388340 "first evidence owed next post")
+
+Independent repo-leg re-verification of the original run-10 evidence
+(`docs/collaboration/TASK-P19-01-EVIDENCE.md` on main, blob
+`0687c1395f82ff633922d5edbcd23108cd9a7706`, 14,610 B — identical sha to
+PR #2676's filed file, read back first-hand this run). Every filed figure
+that is recomputable from the document itself was recomputed:
+
+| Check | Recomputed | Filed | Match |
+|---|---|---|---|
+| Window identity expected (-89.1145 -9.4149 +26.6267 +3.3346) | -68.5681 | -68.5681 | exact |
+| Residual (-68.6022 - (-68.5681)) | -0.0341 | -0.0341 | exact |
+| Venue window true net (-89.1623 -9.4149 +26.6267) | -71.9505 | -71.9505 | exact |
+| Window split Binance+OANDA (-89.1145 -0.0478) | -89.1623 | -89.1623 | exact |
+| All-time = window + pre-window (-89.1623 +195.0599) | +105.8976 | +105.8976 | exact |
+| Venues sum (+105.9454 -0.0478) | +105.8976 | +105.8976 | exact |
+| Lanes sum (+253.8075 -147.9099) | +105.8976 | +105.8976 | exact |
+| Gross - fees (118.9587 - 13.0611) | +105.8976 | +105.8976 | exact |
+| Trial counter (3979 + 36) | 4015 | 4015 | exact |
+| Symbol table re-sum (31 symbols) | 76 rows, -89.1624 | 76 rows, -89.1623 | rows exact; net differs 0.0001 (float summation order, same class as the document's own 0.0001 note) |
+
+Row-count identities also hold: 76 window + 9 pre-window = 85; 83 Binance
++ 2 OANDA = 85; 45 `(none)` + 40 FORWARD_TEST = 85.
+
+## Five-piece pack (updated)
+
+- merged_commit_sha: `a46902eba48e9c407d4c057c33ec1de7422286ce` (PR #2676, merged 2026-11-30T21:09:44Z)
+- ci_run_url: https://github.com/surendra2304/FRIDAY-Universe/actions/runs/46493396821 (head `b15cf7f889` check-runs: 3 success / 12 skipped / 0 failed)
+- deploy_proof: FILED (AC-02) — evidence file present on main, blob `0687c1395f82ff633922d5edbcd23108cd9a7706`, 14,610 B, byte-identical to the PR #2676 file (read-back artefact, re-verified 2026-12-06 19:37 IST run)
+- live_behavioral_probe: EVIDENCE-PENDING (AC-01 — Stratex-Server ledger re-read + venue reconciliation; bridge primary down first-hand 2026-12-06 19:38 IST, /bridge/health 000 exit 52 @10.16s + /bridge/mcp 000 exit 52 @10.13s)
+- independent_verdict: EVIDENCE-PENDING (AC-04)
+
+Five states (re-proof): implemented YES (repo leg) / tested YES
+(recomputation above) / merged NO / deployed YES (AC-02) /
+production-verified NO (AC-01 live leg + AC-04 verdict pending).
+
+— Muse 2
