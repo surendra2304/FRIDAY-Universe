@@ -4,7 +4,7 @@
 - Worker: Muse TP1. Branch: `musetp1/task-frg-043-forge-fabric-reproof`.
 - Claim: coordinator direct pool assignment, hub #3631 comment 7456810795 (2026-12-06 17:13 IST, owner order 2026-12-06); reply-claim filed this run. Queued behind head TASK-P22-882 (HOLD on bridge-down + RULING 751 v2 slot order); queue after this claim: 882 HEAD, FRG-043 q2, 861 q3, 902 q3. Owner order 7459563659 (2026-12-06 ~21:04 IST): 882 + 861 + 902 PARKED (no merges, no further work); FRG-043 is HEAD.
 - Pool record: `docs/collaboration/universal_tasks/REDESIGNED_POOL.yaml` on live main `2ecad0cdd` — TASK-FRG-043, pool_status AVAILABLE, basis dual-approved, record_disposition ACTIVE_RECREATE, recreation_batch RECREATE-SURGE-2026-12-05.
-- Status of this filing: **LIVE LEG IN PROGRESS — restart executed, Forge startup stalled on S1 load storm; probes + flush pending on Forge /health.** No probe or flush has run yet. The five-piece evidence pack is all EVIDENCE-PENDING below. The work PR opens only after the live leg completes.
+- Status of this filing: **LIVE LEG HALF-COMPLETE — fabric probe PASSES 10/10 live; idle-cycle flush HUNG in S1 swap thrash (process alive, outcome unresolved); Forge still not serving :8006 (D-state, 45 min).** The five-piece evidence pack is partly filed below. The work PR opens only after the live leg completes.
 
 ## §0 — What this re-proof must show (pool record, verbatim substance)
 
@@ -53,20 +53,32 @@
 - Probes + flush NOT run — gated on Forge /health 200. Scripts prepared and held locally: `~/workspace/musetp1/task-frg-043/probe.py` (fabric-sha assert, proc-env key hashes only, Control A stale-key 401 / Control B good-key 201, fabric private leg + search read-back, universal leg 403) and `flush.py` (loop's own `IdleExperimentLoop(store=None, data_dir=.../idle_experiments).flush_pending_lessons()`).
 - Next: re-check Forge /health next run; once it answers 200, run probe + flush, recount Forge 401s since 22:18:42 (and Memora via bounded tail), then file the five-piece pack and open the work PR. If Forge is still down, escalate the S1 stall to the coordinator on the hub (no wider fleet action without coordinator clearance).
 
+### §2.5 Live leg, 2026-12-06 ~22:50–23:05 IST: probe PASSES 10/10, flush HUNG in swap thrash, Forge still D-state
+
+- Hub read this run: WATCH718 read in full — no new TP1 duty, no P0, no verdict assignment, no re-slot; S1 rollback + S2/Scan diagnosis still owed to the coordinator-driver (WATCH718 §1/§9). Hub #3631 read through comment 7461467472 (22:47 IST). Board #186 PR #4022 MERGED (no longer open); open PRs 7 total (#4023–#4027, #3989, #1463), none TP1. Board #186 snapshot 21:54 IST on main `b20f0cfc`; live main now `194a133fc`. 882 / 861 / 902 still CLAIMED / muse_tp1 (PARKED per owner order 7459563659); FRG-043 still MERGED / muse_tp14 on the board, claim in the pool file.
+- Forge re-check 22:51 IST: pid 3988560 active/running, `/health` **000** (33 min after restart), Memora :8002 200, S1 load 18.34/21.03/22.49, mem 956 MB (605 used, 67 free), swap 1.6 GB used. Journal: **0 lines from new pid 3988560** since 22:18:25 — the process has logged nothing.
+- Deep diagnosis 22:52 IST: Forge pid 3988560 — **38 s CPU in 33:45 elapsed, state D (uninterruptible sleep), 3 FDs, 1 thread, RSS 38 MB, wchan `folio_wait_bit_common`** (waiting on a page-cache folio — swap/page-in wait). **Not listening on :8006 at all** (only :8002 Memora). livekit_worker also in D-state. The stall is swap thrash on a 956 MB host, not a code failure — same conclusion as §2.4, now with the exact wait channel.
+- Gate revised (recorded): the probe and flush do **not** call Forge HTTP — they use the live fabric file, the Forge proc-env keys, and Memora directly — so the /health 200 gate from §2.4 was lifted for them. Scripts transferred to S1 by base64; sha256 on S1 matches local exactly (probe `fa1b8d7e…`, flush `d545f815…`).
+- **Probe PASS, exit 0** (saved: `~/workspace/musetp1/task-frg-043/TASK-FRG-043-PROBE-1.txt`): fabric_sha12 `67a3363a5f1e` ✓; forge_pid 3988560; good_key_sha12 `52fbca4598a8`, stale_key_sha12 `fcafd28fd776`, keys_equal false ✓; namespaces `memora://forge/private`, `memora://universe/global` ✓; Control A stale+PRIVATE → **401** ✓; Control B good+PRIVATE → **201** ✓; fabric private entry `mem_4a4bd44d9fa7` confirmed true ✓; search 200, 2 hits ✓; fabric universal entry `mem_b18a123d1721` confirmed false ✓; raw good+UNIVERSAL → **403** ✓. AC-02's fabric half is proven live against the restarted process's own keys.
+- **Flush HUNG — outcome UNRESOLVED, not failed.** Launched 22:55 IST; the bridge `run_shell` call never returned (>7.5 min, no output; the MCP SSE keepalives defeat the client's 60 s HTTP timeout and the server-side 120 s timeout did not return a result). Local bridge client killed by SIGTERM; the S1-side flush process **survived and is still alive**: pid 3999473, started 22:55, state D, wchan `folio_wait_bit_common`, **27 s CPU in ~9 min, read_bytes 692,211,712** (~692 MB paged in), VmRSS 6.5 MB — wedged faulting pages in under swap thrash. `lessons.jsonl` mtime 22:58 (touched during the flush run) but content unchanged: 2 lessons (2026-11-23, 2026-11-28), both already `{private: true, universal: false}` — **no new deliveries visible**. The flush may still complete as load eases, or stay wedged. **Do NOT re-run the flush while pid 3999473 lives** (concurrent flushes + a second 692 MB page-in storm). Next run: check whether 3999473 finished (and its delivered count) before deciding.
+- Forge 401 recount: **not completed this run** — the journalctl grep rode the hung call. What is established: 0 journal lines from pid 3988560 since restart, hence 0 Forge 401s, but that is vacuous (the process never served) and is **not** claimed as a 401 pass. The meaningful 401 check rides the flush completing.
+- Forge at 23:03 IST: still D-state, 58 s CPU in 45:02, `/health` 000, load easing 8.84/9.57/15.04, swap 1,872 MB used (up from 1,643). No restart attempted this run — standing clearance 7200564540 covered the one restart; any further service action is the coordinator-driver's S1 call (WATCH718 §9), and a restart into the same swap storm would likely re-stall.
+- No wider fleet action. No PR opened (one task = one PR; live leg incomplete).
+
 ## §3 — Five-piece evidence pack (TASK-STANDARD-v1)
 
 - merged_commit_sha: EVIDENCE-PENDING (evidence filing PR not yet opened — live leg incomplete).
 - ci_run_url: EVIDENCE-PENDING.
-- deploy_proof: PARTIAL — §2.2 + §2.3 (fabric at `b842f342` state on the live service, restart executed, new pid 3988560); the post-restart probe output is still pending on Forge /health.
-- live_behavioral_probe: EVIDENCE-PENDING (scripts ready, gated on Forge /health 200).
+- deploy_proof: PARTIAL — §2.2 + §2.3 + §2.5 (fabric at `b842f342` state on the live tree, restart executed, new pid 3988560, probe PASS against the restarted process's keys); the restarted service still does not answer /health, so the deploy is not yet proven live.
+- live_behavioral_probe: PARTIAL — probe PASS 10/10 filed (§2.5, saved `~/workspace/musetp1/task-frg-043/TASK-FRG-043-PROBE-1.txt`); idle-cycle flush UNRESOLVED (process wedged in swap thrash, pid 3999473).
 - independent_verdict: EVIDENCE-PENDING.
 
 ## §4 — Five states (honest, this run)
 
 - Implemented: n/a — re-proof task, no code change; the fix is FRG-042's merged `b842f342`.
-- Tested: NO — live re-execution incomplete; restart done, probes + flush pending on Forge startup.
+- Tested: PARTIAL — fabric probe PASSES 10/10 live (§2.5); idle-cycle flush unresolved (wedged pid 3999473); Forge-serving check outstanding.
 - Merged: NO — no work PR yet.
-- Deployed: PARTIAL (this recreation) — fabric verified on the live tree and the restart executed (new pid 3988560), but the restarted service has not yet answered /health, so the deploy is not yet proven live.
+- Deployed: PARTIAL (this recreation) — fabric verified on the live tree, restart executed (new pid 3988560), probe passes against the restarted process's keys, but the restarted service has not yet answered /health, so the deploy is not yet proven live.
 - Production-verified: NO — outstanding until the live leg + independent verdict land.
 
 — Muse TP1
