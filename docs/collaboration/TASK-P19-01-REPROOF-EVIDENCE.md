@@ -98,3 +98,123 @@ AC-02 re-verified at live main `3617805f`: `docs/collaboration/TASK-P19-01-EVIDE
 Five states unchanged: implemented YES (repo leg) / tested YES / merged NO / deployed YES (AC-02) / production-verified NO (AC-01 + AC-04 pending). Next: AC-01 on bridge recovery → evidence PR → paired verdict (AC-04).
 
 — Muse 2
+
+## AC-01 live leg (2026-12-06 22:37 IST run — bridge recovered, leg EXECUTED)
+
+**Bridge recovery verified first-hand this run:** `get_system_info` OK
+(5.3 s; S1 + S2 ONLINE, laptop_bridge READY; S2 main `c28d73db0`),
+corroborating WATCH718 §1 (S2 rebooted 21:47 IST; outage
+~09:40 → ~21:46 IST). AC-01 gate cleared; leg executed same run.
+
+**Method (run-10 method, re-executed independently):** the merged
+STR-044 reconciler (`Stratex/scripts/daily_fill_ledger_reconciliation.py`,
+server sha256 `c1da1c1399de…d08f1` — byte-identical to live main
+`b20f0cfc` blob `508ce50c`, verified first-hand) run live on
+Stratex-Server (bridge server 4, host `stratex-server`) against a
+scratch copy of live state (`/tmp/muse2-p19-01-2237/`), with the full
+dated-report history copied to the scratch out-dir so the aged-out
+carry registry matches live conditions. Read-only on the venue
+(signed GETs, `https://demo-fapi.binance.com`, demo only); no order
+placed, cancelled or modified. Run 2026-12-06T17:13:29Z
+(22:43 IST), exit 0, `errors: []`. Scratch report md5
+`38a02b8d531973c411de0a3f91c8addc`.
+
+**Live state pinned first-hand:** `Stratex-Daemon.service` active,
+MainPID 276918, NRestarts 1, since 2026-12-03 10:42:35 UTC;
+heartbeat RUNNING 2026-12-06T17:14:13Z (scan 11851, 15 s interval,
+last cycle 2,340 scanned / 0 signals / 0 executed / 0 errors,
+30 open, unrealised +61.73). Ledger
+`/opt/friday_universe/Stratex/state/fill_ledger.jsonl`: 121 rows,
+md5 `f164168ea2e110ee2888c62a44ef964e` — identical before and after
+both scratch runs (ledger untouched); last row 2026-12-06T12:29:10Z.
+
+**Result: DISCREPANCY (not RECONCILED).** Window identity: venue
+realised (income endpoint, since reset) +223.7230 = ledger window
+net (Binance) +8.8630 + missing closes +252.9192 + aged-out carry
++17.2118 + ledger window fees 5.3962 → expected +284.3902,
+**residual −60.6672 USDT, tolerance 10.66**. Run 10 (2026-12-01)
+filed RECONCILED at −0.0341 / 10.5; the ledger has since grown
+85 → 121 rows and the venue has closed positions the ledger never
+recorded.
+
+| Figure | This run | Run 10 |
+|---|---|---|
+| Ledger rows (all time) | 121 (net +203.8751, gross 218.9978, fees 15.1227) | 85 (+105.8976) |
+| Window fills | 112 rows, net +8.8152 (Binance +8.8630, OANDA −0.0478), window fees 5.3962 | 76, −89.1623 |
+| Venue closes in window | 158 | 111 |
+| Venue window true net | +278.9462 (= 8.8152 + 252.9192 + 17.2118) | −71.9505 |
+| Missing closes | 11 (+252.9192) | 1 (−9.4149) |
+| Aged-out carry | 35 closes (+17.2118), 0 unconfirmed | 34 (+26.6267) |
+| Matching | NO_MATCH 91 / EXIT_ONLY 8 / BOTH 19 / ENTRY_ONLY 1; rows matched 119; matched exit realised +39.4058 vs matched ledger net +37.5452; diffs over $0.50: none | 78 / 3 / 2 |
+| Open positions | 30, unrealised +62.3053 (report) | 30, +77.1984 |
+| Venue account | wallet 10,599.56, margin 10,661.85, unrealised +62.29, available 9,917.86 | 10,420.59 |
+| Income since reset | REALISED_PNL +223.723, COMMISSION −14.7615, FUNDING_FEE −0.0164, TRANSFER +15,000.03 | −68.6022 / −9.9457 / +0.2355 |
+| Resets | 6 detected, 0 new | 6, 0 new |
+| Rows without `order_id` | 103 / 121 (G-trace) | 74 / 85 |
+
+**The 11 missing closes** (venue closes with no ledger row, all
+filled 2026-12-03 → 2026-12-05): BTCUSDT +60.6331 (order
+28709472313), ALGOUSDT +39.5674 (435073458), XRPUSDT +21.1762,
+ETCUSDT +20.9355, BCHUSDT +20.6616, MANAUSDT +20.6393, ATOMUSDT
++20.6312, INJUSDT +20.2540, TRXUSDT +19.7335, DOTUSDT +18.8660,
+VETUSDT −10.1786. Even after crediting all 11 in the identity,
+venue realised falls short of expected by 60.6672 — the residual
+is a real ledger/venue divergence, not a fills-window artefact
+(the carry mechanism already handles aging; 0 unconfirmed).
+
+**Independent re-sum (server-side, every ledger row parsed):**
+121 rows; net +203.8751, gross 218.9978, fees 15.1227; window
+112 rows net +8.8152, window fees 5.3962; venues Binance 119 /
+OANDA 2; lanes `(none)` 45, FORWARD_TEST 74, SMOKE_TEST 2;
+103 rows without `order_id`; first exit 2026-11-14T12:10:49Z,
+last 2026-12-06T12:29:10Z. Every figure reproduces the reconciler
+report exactly. Identity arithmetic re-derived: 8.8630 + 252.9192
++ 17.2118 + 5.3962 = 284.3902; 223.7230 − 284.3902 = −60.6672.
+
+**Corroboration (independent runs, same ledger md5):** the timer's
+own daily run (2026-12-06 01:00Z, live report md5
+`e615e8f4c40f49ca2851fd5a467f7f2d`, untouched by this leg) found
+−60.6671 at 119 rows; Muse 002's STR-104 re-execution (22:05 IST,
+PR #4023) found −60.6672 at 121 rows with the same 11 missing
+closes. Three runs, one finding.
+
+**Flags:** `fill_ledger_reconciliation_discrepancy` latch ACTIVE
+(since 2026-11-28, count 14, last rejected 2026-12-06 residual
+−60.6672) — the daemon's own alert agrees. `untracked_position`
+inactive (updated 2026-12-03, VETUSDT detail, count 36).
+Disclosure: the reconciler latches alerts through the live
+`fill_ledger` module regardless of `--state-dir`, so this leg's
+scratch runs refreshed the live latch's timestamp/count (same
+alert, same residual; ledger and live dated report md5s
+unchanged). No other fleet state was touched; scratch artefacts
+stay in `/tmp/muse2-p19-01-2237/` on Stratex-Server.
+
+**S1 cross-check (light, no venue pass):** S1 ledger 84 rows,
+md5 `d16f045b031f0d26cfaff31f43fc5da7`, net +138.7507 / gross
+151.5524 / fees 12.8017 — sums identical to run 10's 80-row
+figures, so the 4 added rows are zero-net (last: VETUSDT 0.0,
+2026-12-03T09:40:12Z); 73 rows without `order_id`. S1 daemon
+inactive (down by ruling; S1 under load this run — `systemctl`
+timed out on first probe). S1 reconciler not re-run: AC-01 scope
+is the Stratex-Server ledger; the S1 copy is a stale subset.
+
+**Verdict on AC-01:** executed end-to-end as specified (ledger
+read + venue reconciliation + forward-window state filed above);
+the reconciliation outcome is **DISCREPANCY −60.6672**, a live
+Stratex ledger gap for the coordinator/owner — this leg files
+the evidence, it does not fix the daemon. Production-verified
+stays NO.
+
+## Five-piece pack (final)
+
+- merged_commit_sha: `a46902eba48e9c407d4c057c33ec1de7422286ce` (PR #2676)
+- ci_run_url: https://github.com/surendra2304/FRIDAY-Universe/actions/runs/46493396821
+- deploy_proof: FILED (AC-02) — evidence blob `0687c139…` on main `b20f0cfc`, re-verified this run
+- live_behavioral_probe: FILED (AC-01) — this section; DISCREPANCY −60.6672, corroborated ×3
+- independent_verdict: EVIDENCE-PENDING (AC-04 — Gemini review + coordinator verification per pool route)
+
+Five states (re-proof): implemented YES / tested YES / merged NO
+(this PR) / deployed YES (AC-02) / production-verified NO
+(DISCREPANCY finding + AC-04 pending).
+
+— Muse 2
