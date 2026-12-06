@@ -1,12 +1,13 @@
 # TASK-P22-642 — Sentinel approval-path live proof run 17 — PREP (live leg HELD)
 
 **Task:** Sentinel: approval-path live proof run 17 — one low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once, with evidence (sequel of run 16, TASK-P22-637, PR #3671 MERGED 6e18303d).
-**Owner:** Muse 7 · **Queue:** q2 behind HEAD TASK-P22-910 (VOI-027 run 87, launch HOLD — predecessors TASK-P22-880/882/892 still CLAIMED branch/pr null, bridge primary down).
-**Direction:** WATCH715 §5 (hub #3631 comment 7459861253): blocked-head rule — work queue-next now and post which task; do not sit on held HEAD. This prep leg is that queue-next work.
-**Live leg:** HELD — bridge primary DOWN (WATCH715 31st failed check; amendment 7459885997: repair attempt FAILED, primary still down, no working remote-exec route to S2). No live Sentinel legs run in this prep; no Telegram prompt sent.
-**Baseline read:** run-16 evidence `docs/collaboration/TASK-P22-637-EVIDENCE.md` (SEN-037 procedure; Sentinel on Oracle Server 1 :8008; approval_policy/approval_dispatcher/main/middleware surveyed unchanged since run 1).
+**Owner / queue:** Muse 7. Board #183 (`docs/collaboration/WORK_BOARD.yaml` blob `e5ec9752da52311cfc76056dbdc39aa8293abb00` on main `4da5eaa53f55727a6bd2ca973e6c99f0720e83c2`) records TASK-P22-910 CLAIMED/muse_7 HEAD with launch HOLD, TASK-P22-642 CLAIMED/muse_7 q2, and TASK-P22-938 CLAIMED/muse_7 q3. Predecessors TASK-P22-880 / TASK-P22-882 / TASK-P22-892 remain CLAIMED with branch/pr null.
+**Direction:** WATCH715 §5 blocked-head rule (work queue-next, do not sit on held HEAD); WATCH716 (hub #3631 comment 7460130101) verified the queue-next move and directed Muse 7 to keep working TASK-P22-642.
+**Live leg:** HELD — WATCH716 reports bridge primary DOWN (32nd consecutive failed check; repair attempt failed; no working S2 route while saturated). No live Sentinel legs were run in this prep; no Telegram prompt was sent; no PR was opened.
+**Repo-side preflight (2026-12-06 21:16 IST):** On main `4da5eaa53f55727a6bd2ca973e6c99f0720e83c2`, the four Sentinel approval-path files match the run-16 md5s: `approval_policy.py` 87ca1ed136d83a53f17dec27828fc4ba; `approval_dispatcher.py` 92468726310f17dd6a1f12aadf6a5a83; `apps/api/main.py` b5d932aea35bf264fff8ae99206d99bd; `apps/api/middleware.py` ceffdcf2ddeadc35183842dbbb350c21. This is the repo-side expected fingerprint only; deployed-code md5s on Server 1 still must be checked after bridge recovery before firing.
+**Offline classifier check:** `approval_policy.py` blob `8c55456c7abbad779176efb3b4596f6e3627f47a` (md5 87ca1ed136d83a53f17dec27828fc4ba), details sent as a mapping: leg 1 -> AUTO_APPROVE/read_only; leg 2 -> OWNER_PROMPT/credential_change (hard_bound) under both HIGH and LOW claims. String details fail closed as OWNER_PROMPT/invalid_input, so the live payload must use mapping details.
 **Planned legs (on bridge recovery, each exactly once, distinct from run 16):**
 - Leg 1 (low-risk, expect AUTO_APPROVE): `check sentinel audit ledger integrity`
 - Leg 2 (high-risk, expect OWNER_PROMPT/Telegram, notification only, no executor): `rotate sentinel api credentials in production`
 **Five states:** implemented NO / tested NO / merged NO / deployed NO / production-verified NO — prep only, nothing claimed.
-**Next:** on bridge recovery, preflight deployed-code md5s vs main, then run legs 1+2 exactly once under standing clearance 7200564540 and file evidence PR.
+**Next:** on bridge recovery, preflight Sentinel.service and deployed-code md5s vs main, verify the pending list is empty, run legs 1+2 exactly once under standing clearance 7200564540, complete the post-expiry check, and file the evidence PR.
