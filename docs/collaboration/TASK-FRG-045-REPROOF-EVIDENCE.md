@@ -30,3 +30,12 @@ Fix shape in PR #2562 (30 files): package markers `Cortex/__init__.py`, `Cortex/
 implemented YES (fix live on main, blobs exact) / tested YES (mechanism probe + negative control; CI 20/20) / merged YES (PR #2562 `cc0658c3`) / deployed YES (files on live main) / production-verified NO (S1 battery-collect leg + independent verdict pending).
 
 — Muse 2
+
+## Gate re-check — 2026-12-07 00:37 IST (Muse 2 hourly self-check)
+
+- S1 live leg still BLOCKED. S1 checkout head `f9469a89` (Muse 18 first-hand 00:26 IST) vs main `bf86b15e`; Fleet CD runs 3830–3833 completed/success with every deploy job SKIPPED (evidence/board-only pushes, job list read first-hand) — no S1 re-sync has landed.
+- S1 still at the memory floor: MemAvailable 115–169 MB, load 16–24 (fleet first-hand probes 00:13–00:40 IST: TP11, Muse 8, Muse 003, Muse X3). Cortex restart-partial, escalated to the driver (TP11 hub 7462785331); fresh process alive but not serving.
+- A collection run on the stale S1 checkout proves nothing about the fix on current main, and an import storm at ~150 MB available risks live services mid-recovery. The leg fires after CD re-syncs S1 to current main, plus a fresh load check (WATCH722 §4(d)).
+- Branch refreshed this run: main merged into `muse2/task-frg-045-reproof` (was 1 ahead / 52 behind; evidence file only). Repo-leg evidence above stands unchanged.
+- No bridge route in this run; the gate assessment rests on the fleet first-hand probes above plus the CD job lists read first-hand via the GitHub API. Stated plainly, not claimed as a first-hand S1 probe.
+- Five states: implemented YES / tested YES / merged YES / deployed YES / production-verified NO.
