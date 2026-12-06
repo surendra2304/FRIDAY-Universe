@@ -112,14 +112,27 @@ class _Result:
         self.returncode = returncode
 
 
-def _fake_runner_factory(fail_paths=(), missing_paths=()):
+def _fake_runner_factory(fail_paths=(), missing_paths=(), exists_paths=(),
+                         flaky_paths=None):
+    # flaky_paths: {path: [rc, ...]} consumed one per rsync attempt before
+    # falling through to the success behaviour (TASK-P22-889 retries).
+    flaky = {k: list(v) for k, v in (flaky_paths or {}).items()}
+
     def runner(argv, **_kwargs):
+        if argv[0] == "ssh":
+            # TASK-P22-889 existence probe: "test -e <path>" (sudo variant
+            # prefixes "sudo -n "). rc 0 = present, rc 1 = absent.
+            remote = argv[-1]
+            path = remote.rsplit("test -e ", 1)[1].strip("'")
+            return _Result(0 if path in exists_paths else 1)
         source = argv[-2].split(":", 1)[1]
         dest = Path(argv[-1])
         if source in fail_paths:
             return _Result(12)
         if source in missing_paths:
             return _Result(23)
+        if flaky.get(source):
+            return _Result(flaky[source].pop(0))
         # Simulate rsync --relative: dest/<source path>/payload.txt
         target = dest / source.lstrip("/")
         target.mkdir(parents=True, exist_ok=True)
@@ -140,7 +153,8 @@ def _collect(tmp_path, monkeypatch, runner):
     bundle.mkdir()
     (bundle / "mysql").mkdir()
     (bundle / "mysql" / "STRATEX_MYSQL.sql.gz").write_bytes(b"sql")
-    return backup_mod.collect_fleet_state(bundle, runner=runner, log=lambda *a: None)
+    return backup_mod.collect_fleet_state(bundle, runner=runner, log=lambda *a: None,
+                                          sleeper=lambda _s: None)
 
 
 def test_collect_fleet_state_happy_path(tmp_path, monkeypatch):
@@ -202,6 +216,133 @@ def test_collect_fleet_state_optional_missing_is_recorded_not_fatal(tmp_path, mo
     assert manifest["complete"] is True
     statuses = {(s["label"], s["path"]): s["status"] for s in manifest["sources"]}
     assert statuses[("server1", "/opt/friday_universe/Memora/data")] == "missing"
+
+
+# ---------------------------------------------------------------------------
+# TASK-P22-889 — rsync churn retries + partial-vs-missing; Oracle-drop retry
+# ---------------------------------------------------------------------------
+
+def test_exists_argv_shape_and_sudo_variant():
+    argv = backup_mod.fleet_state_exists_argv("13.211.162.71",
+                                              "/opt/friday_universe/VyralX/data")
+    assert argv[0] == "ssh" and "BatchMode=yes" in argv
+    assert argv[-2] == "ubuntu@13.211.162.71"
+    assert argv[-1] == "test -e /opt/friday_universe/VyralX/data"
+    sudo_argv = backup_mod.fleet_state_exists_argv("32.236.185.237", "/var/lib/x",
+                                                   sudo=True)
+    assert sudo_argv[-1] == "sudo -n test -e /var/lib/x"
+
+
+def test_collect_rsync_churn_retries_then_succeeds(tmp_path, monkeypatch):
+    # rc 24 (vanished files) twice, then a clean copy: the retry converges
+    # and the source is a plain "ok" with its attempt count recorded.
+    runner = _fake_runner_factory(
+        flaky_paths={"/opt/friday_universe/VyralX/data": [24, 24]})
+    manifest = _collect(tmp_path, monkeypatch, runner)
+    assert manifest["complete"] is True
+    assert manifest["failed_required"] == []
+    assert manifest["partial_sources"] == []
+    entry = next(s for s in manifest["sources"]
+                 if s["path"] == "/opt/friday_universe/VyralX/data")
+    assert entry["status"] == "ok" and entry["attempts"] == 3 and entry["rc"] == 0
+    assert any("VyralX/data" in e["path"] for e in manifest["files"])
+
+
+def test_collect_rsync_churn_exhausted_but_present_is_partial(tmp_path, monkeypatch):
+    # The production signature (runs 47348548980 / 47579318924): rc 23 on
+    # every attempt while the source directory exists. That is a partial
+    # live-churn capture — recorded loudly, never "missing", and the
+    # bundle stays complete so unify + re-pin can proceed.
+    runner = _fake_runner_factory(
+        missing_paths=("/opt/friday_universe/VyralX/data",),
+        exists_paths=("/opt/friday_universe/VyralX/data",))
+    manifest = _collect(tmp_path, monkeypatch, runner)
+    assert manifest["complete"] is True
+    assert manifest["failed_required"] == []
+    entry = next(s for s in manifest["sources"]
+                 if s["path"] == "/opt/friday_universe/VyralX/data")
+    assert entry["status"] == "partial" and entry["attempts"] == 3
+    assert entry["rc"] == 23
+    assert any("VyralX/data" in p for p in manifest["partial_sources"])
+
+
+def test_collect_rsync_absent_source_stays_missing_and_fails(tmp_path, monkeypatch):
+    # Fail-closed: rc 23 with the existence probe reporting absence keeps
+    # the pre-fix verdict — a required source fails the bundle.
+    runner = _fake_runner_factory(
+        missing_paths=("/opt/friday_universe/VyralX/data",))
+    manifest = _collect(tmp_path, monkeypatch, runner)
+    assert manifest["complete"] is False
+    assert any("VyralX/data" in f for f in manifest["failed_required"])
+    entry = next(s for s in manifest["sources"]
+                 if s["path"] == "/opt/friday_universe/VyralX/data")
+    assert entry["status"] == "missing" and entry["attempts"] == 3
+
+
+def test_is_transient_oracle_drop_classification():
+    drop = Exception("DPY-4011: the database or network closed the connection")
+    assert backup_mod.is_transient_oracle_drop(drop) is True
+    assert backup_mod.is_transient_oracle_drop(Exception("DPY-4024: timeout")) is True
+    assert backup_mod.is_transient_oracle_drop(
+        Exception("ORA-01017: invalid username/password")) is False
+    assert backup_mod.is_transient_oracle_drop(
+        backup_mod.OracleConfigError("no Oracle credentials found")) is False
+
+
+def test_backup_agent_retry_recovers_from_transient_drop(tmp_path):
+    calls = []
+    sleeps = []
+
+    def flaky_agent(agent, out_dir, **_kw):
+        calls.append(agent)
+        agent_dir = out_dir / agent
+        agent_dir.mkdir(parents=True, exist_ok=True)
+        if len(calls) < 3:
+            (agent_dir / "STALE.jsonl.gz").write_bytes(b"partial")
+            raise Exception("DPY-4011: the database or network closed the connection")
+        # The retry wrapper removed the dropped attempt's partial files.
+        assert not (agent_dir / "STALE.jsonl.gz").exists()
+        return {"agent": agent, "tables": [{"table": "T1"}]}
+
+    entry = backup_mod.backup_agent_with_retry(
+        "FUTURIS", tmp_path, env_file=None, media=False, dry_run=False,
+        log=lambda *a: None, sleeper=sleeps.append, agent_fn=flaky_agent)
+    assert entry["attempts"] == 3
+    assert sleeps == [15, 45]
+
+
+def test_backup_agent_retry_fails_fast_on_config_error(tmp_path):
+    calls = []
+
+    def bad_agent(agent, out_dir, **_kw):
+        calls.append(agent)
+        raise backup_mod.OracleConfigError("no Oracle credentials found")
+
+    try:
+        backup_mod.backup_agent_with_retry(
+            "FUTURIS", tmp_path, env_file=None, media=False, dry_run=False,
+            log=lambda *a: None, sleeper=lambda _s: None, agent_fn=bad_agent)
+        raise AssertionError("expected OracleConfigError to propagate")
+    except backup_mod.OracleConfigError:
+        pass
+    assert len(calls) == 1
+
+
+def test_backup_agent_retry_exhaustion_raises_last_drop(tmp_path):
+    calls = []
+
+    def dropping_agent(agent, out_dir, **_kw):
+        calls.append(agent)
+        raise Exception("DPY-4011: the database or network closed the connection")
+
+    try:
+        backup_mod.backup_agent_with_retry(
+            "FUTURIS", tmp_path, env_file=None, media=False, dry_run=False,
+            log=lambda *a: None, sleeper=lambda _s: None, agent_fn=dropping_agent)
+        raise AssertionError("expected the drop to propagate after retries")
+    except Exception as exc:
+        assert "DPY-4011" in str(exc)
+    assert len(calls) == 3
 
 
 # ---------------------------------------------------------------------------
