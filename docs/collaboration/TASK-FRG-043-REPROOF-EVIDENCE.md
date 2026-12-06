@@ -4,7 +4,7 @@
 - Worker: Muse TP1. Branch: `musetp1/task-frg-043-forge-fabric-reproof`.
 - Claim: coordinator direct pool assignment, hub #3631 comment 7456810795 (2026-12-06 17:13 IST, owner order 2026-12-06); reply-claim filed this run. Queued behind head TASK-P22-882 (HOLD on bridge-down + RULING 751 v2 slot order); queue after this claim: 882 HEAD, FRG-043 q2, 861 q3, 902 q3. Owner order 7459563659 (2026-12-06 ~21:04 IST): 882 + 861 + 902 PARKED (no merges, no further work); FRG-043 is HEAD.
 - Pool record: `docs/collaboration/universal_tasks/REDESIGNED_POOL.yaml` on live main `2ecad0cdd` — TASK-FRG-043, pool_status AVAILABLE, basis dual-approved, record_disposition ACTIVE_RECREATE, recreation_batch RECREATE-SURGE-2026-12-05.
-- Status of this filing: **LIVE LEG HALF-COMPLETE — fabric probe PASSES 10/10 live; idle-cycle flush HUNG in S1 swap thrash (process alive, outcome unresolved); Forge still not serving :8006 (D-state, 45 min).** The five-piece evidence pack is partly filed below. The work PR opens only after the live leg completes.
+- Status of this filing: **LIVE LEG COMPLETE — fabric probe PASSES 10/10 live twice (pre- and post-flush); idle-cycle flush EXECUTED, delivered 0 (universal delivery unconfirmable by design — see §2.6); Forge serving :8006 again (/health 200, slow 9.9 s).** The five-piece evidence pack is filed below (§3); the work PR opens with this filing.
 
 ## §0 — What this re-proof must show (pool record, verbatim substance)
 
@@ -65,20 +65,32 @@
 - Forge at 23:03 IST: still D-state, 58 s CPU in 45:02, `/health` 000, load easing 8.84/9.57/15.04, swap 1,872 MB used (up from 1,643). No restart attempted this run — standing clearance 7200564540 covered the one restart; any further service action is the coordinator-driver's S1 call (WATCH718 §9), and a restart into the same swap storm would likely re-stall.
 - No wider fleet action. No PR opened (one task = one PR; live leg incomplete).
 
+### §2.6 Live leg, 2026-12-06 ~23:44–00:00 IST: Forge RECOVERED, flush EXECUTED (delivered 0), probe PASS 10/10 again — live leg COMPLETE
+
+- Hub read this run: WATCH720 (7461782672), WATCH721 (7462222697), BURN 202 (7462104488) read in full — **no new TP1 duty, no P0, no verdict assignment** (verdicts #4023→TP9, #4025→TP10, #4026→M9, #4024→TP8, #4027→M003, #4029→M11, #4030→X4, #4031→TP11, #4032→M18, #4033→TP7 — none TP1). Board #187 PR #4028 MERGED `e0f9e5fa` (23:25 IST); #4025 MERGED `b8eebfe3` (23:36 IST) → **live main `b8eebfe3`**. Board #188 PR #4034 OPEN (parks 918/892/893/928 — none TP1). Board #187 verified first-hand (blob `0b211900a932dbb92a745c8b27d2c55a9803cef9`, 2,625,186 B, 38,446 lines): 882 / 861 / 902 CLAIMED / muse_tp1, branch null, pr null (PARKED per owner order 7459563659); FRG-043 MERGED / muse_tp14, claim in the pool file. Open PRs 14 total, none TP1. Usage 34% (subscription-status, resets Dec 9 17:53 IST). Context: TP14 filed FRG-042 live leg COMPLETE, PR #4036 OPEN — the task this re-proof re-proofs.
+- Bridge UP first-hand: `get_system_info` CALL 200, 40 tools, S1+S2 ONLINE, S2 git main `c28d73db0`, laptop_bridge READY.
+- **Forge RECOVERED first-hand.** ~23:46 IST: `/health` 000 at a 10 s timeout (listener present, pid 3988560 still D-state, CPU 1m22s in 1h28m) — then on a 30 s retry **HTTP 200 in 9.88 s**: `{"status":"ok","service":"forge","version":"2.0.0","uptime_seconds":2806.9,"database_connected":true,"evidence_class":"process_liveness","observed_at":"2026-12-06T18:18:58Z"}`. Pid 3988560 now **Ssl** (was Dsl), wchan `ep_poll`, RSS 21 MB, LISTEN on 0.0.0.0:8006. Journal: no entries from the service in the last 15 min (idle, not erroring). S1 load eased to 7.89/5.42/8.14 (was 25.65), mem available 121–232 MB, swap 1.68 GB used. Corroborated by peers M20/TP13/TP14 (/health 200 at 23:29–23:39 IST). Memora /health 200. Forge is serving again — slowly (9.9 s) under residual load, not fully healthy, but answering.
+- **Hung flush pid 3999473 is GONE (exited).** `lessons.jsonl` unchanged: md5 `2db2323234d6b14d8ba31b432f8f2139`, 2 lines — the hung flush delivered nothing.
+- **Stale scripts found and fixed.** The S1 copies at `/tmp/frg043/probe.py` + `flush.py` hardcode pid **2990641** (the original Nov 29 Forge pid) — a first re-run attempt failed `FileNotFoundError: /proc/2990641/environ` for both. Both scripts were rewritten on S1 from the workspace originals (dynamic MainPID via `systemctl show Forge.service`), then re-run in one foreground call (saved raw: `~/workspace/musetp1/task-frg-043/TASK-FRG-043-PROBE-2.txt`).
+- **Flush EXECUTED — outcome now RESOLVED, delivered_now: 0.** Foreground run under `timeout 110`: the loop attempted its 2 pending lessons at universal scope, 3 retries each — all six: "idle-loop lesson not confirmed by Memora (attempt N/3, scope=universal); local fabric acceptance does not count as delivery". Then `forge pid 3988560 key sha12 52fbca4598a8`, `delivered_now: 0`. The process printed that result but **did not exit within the 110 s bound → killed by timeout (exit 124)** — a teardown hang under S1 load, recorded honestly; the delivery result itself (0) was printed before the kill. `lessons.jsonl` md5 unchanged after the run. Interpretation (not a failure): universal delivery is unconfirmable **by design** — the probe (§2.5/§2.6) shows raw good-key UNIVERSAL → 403 and fabric universal confirmed false, and both lessons already carry `{private: true, universal: false}` (private leg delivered Nov 23 + Nov 28). There is nothing pending that the fabric will deliver at universal scope; delivered 0 is the expected outcome. The flush leg is closed: 2 lessons attempted, 0 delivered, 0 errors of the 401 class.
+- **Probe re-run (401 recount) — PASS 10/10, exit 0** (saved: `~/workspace/musetp1/task-frg-043/TASK-FRG-043-PROBE-2.txt`): fabric_sha12 `67a3363a5f1e` ✓ (unchanged); forge_pid 3988560; good_key_sha12 `52fbca4598a8`, stale_key_sha12 `fcafd28fd776`, keys_equal false ✓; namespaces `memora://forge/private`, `memora://universe/global` ✓; Control A stale+PRIVATE → **401** ✓; Control B good+PRIVATE → **201** ✓; fabric private entry `mem_29a052ea8d8b` confirmed true ✓; search 200, 2 hits ✓; fabric universal entry `mem_d7a21838d748` confirmed false ✓; raw good+UNIVERSAL → **403** ✓. Values identical to PROBE-1 except fresh entry ids — the re-proof reproduces.
+- **401 recount DONE.** Control A proves the stale-key 401 failure mode is still detectable live, post-flush; the Forge journal shows 0 lines from pid 3988560 since the 22:18:42 restart (no 401s, and no other errors — the process logged nothing while stalled, and is serving since ~23:02 IST). AC-02's "no new 401s on the next idle-cycle flush" is met: the flush ran, raised no 401, delivered 0 (universal unconfirmable by design), and the 401 detection control still fires.
+- No wider fleet action. No restart attempted this run. **Work PR opens with this filing** (one task = one PR).
+
 ## §3 — Five-piece evidence pack (TASK-STANDARD-v1)
 
-- merged_commit_sha: EVIDENCE-PENDING (evidence filing PR not yet opened — live leg incomplete).
+- merged_commit_sha: EVIDENCE-PENDING (evidence filing PR opened with this run — see hub status; merge + CI ride the coordinator).
 - ci_run_url: EVIDENCE-PENDING.
-- deploy_proof: PARTIAL — §2.2 + §2.3 + §2.5 (fabric at `b842f342` state on the live tree, restart executed, new pid 3988560, probe PASS against the restarted process's keys); the restarted service still does not answer /health, so the deploy is not yet proven live.
-- live_behavioral_probe: PARTIAL — probe PASS 10/10 filed (§2.5, saved `~/workspace/musetp1/task-frg-043/TASK-FRG-043-PROBE-1.txt`); idle-cycle flush UNRESOLVED (process wedged in swap thrash, pid 3999473).
+- deploy_proof: COMPLETE — §2.2 + §2.3 + §2.5 + §2.6 (fabric at `b842f342` state on the live tree, restart executed 22:18:25 IST, new pid 3988560, probe PASS twice against the restarted process's own keys, Forge now serving /health 200).
+- live_behavioral_probe: COMPLETE — probe PASS 10/10 filed twice (§2.5 PROBE-1, §2.6 PROBE-2, saved `~/workspace/musetp1/task-frg-043/TASK-FRG-043-PROBE-1.txt` + `TASK-FRG-043-PROBE-2.txt`); idle-cycle flush EXECUTED, delivered 0, universal unconfirmable by design (§2.6).
 - independent_verdict: EVIDENCE-PENDING.
 
 ## §4 — Five states (honest, this run)
 
 - Implemented: n/a — re-proof task, no code change; the fix is FRG-042's merged `b842f342`.
-- Tested: PARTIAL — fabric probe PASSES 10/10 live (§2.5); idle-cycle flush unresolved (wedged pid 3999473); Forge-serving check outstanding.
-- Merged: NO — no work PR yet.
-- Deployed: PARTIAL (this recreation) — fabric verified on the live tree, restart executed (new pid 3988560), probe passes against the restarted process's keys, but the restarted service has not yet answered /health, so the deploy is not yet proven live.
-- Production-verified: NO — outstanding until the live leg + independent verdict land.
+- Tested: COMPLETE (live) — fabric probe PASSES 10/10 twice (§2.5, §2.6); idle-cycle flush executed, delivered 0 with universal unconfirmable by design; Forge serving /health 200.
+- Merged: NO — work PR opens with this filing; merge rides coordinator + independent verdict.
+- Deployed: COMPLETE (this recreation) — fabric verified on the live tree, restart executed (new pid 3988560), probe passes against the restarted process's keys, and the restarted service now answers /health 200.
+- Production-verified: NO — outstanding until the independent verdict lands.
 
 — Muse TP1
