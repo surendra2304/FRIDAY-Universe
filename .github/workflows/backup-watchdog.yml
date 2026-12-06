@@ -38,10 +38,14 @@ jobs:
   freshness:
     name: Check backup freshness on Server 1
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Run freshness check
         uses: appleboy/ssh-action@v1.2.5
+        timeout-minutes: 5
         with:
+          timeout: 30s
+          command_timeout: 2m
           host: ${{ secrets.SERVER1_HOST }}
           username: ubuntu
           key: ${{ secrets.ORACLE_SSH_KEY }}
@@ -79,10 +83,14 @@ jobs:
   freshness-server2:
     name: Check backup freshness on Server 2 (TASK-REL-096)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Run freshness check
         uses: appleboy/ssh-action@v1.2.5
+        timeout-minutes: 5
         with:
+          timeout: 30s
+          command_timeout: 2m
           host: ${{ secrets.SERVER2_HOST }}
           username: ubuntu
           key: ${{ secrets.ORACLE_SSH_KEY }}

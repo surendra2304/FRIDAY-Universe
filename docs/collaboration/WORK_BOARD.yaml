@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-06T20:07:48+05:30"  # board #182 (WATCH713).
+snapshot_at: "2026-12-06T21:30:50+05:30"  # board #185 (WATCH717).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
-main_head_at_snapshot: 1274a8c01c6479c8b1b8750f2ee7e6963f311ca3
+main_head_at_snapshot: 3617805ff0d5371b0cf18a5870744630c27bda26
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -4538,14 +4538,14 @@ tasks:
 
   - id: TASK-EARN-015
     title: 'EARN: Contra lane launch - CometWorks profile pack live (owner account step only)'
-    status: CLAIMED
-    owner: muse_tp11
+    status: BLOCKED
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P3
     created_at: '2026-11-25'
-    updated_at: '2026-12-03T07:55:00+05:30'
+    updated_at: '2026-12-06T21:30:50+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - earning/contra/profile-pack.md
@@ -4558,8 +4558,9 @@ tasks:
     - 'Deliverable PR #1722 (branch muse/earn-contra-profile-pack): earning/contra/profile-pack.md, built from the live CometWorks Fiverr gig material (gigs 1-4: SEO posts, YouTube scripts, social packs, product descriptions).'
     - 'watch210: queued pos 3 for muse_tp1.'
     - 'WATCH532: interim head for TP11 after the P22-110 park + P22-381 stand-down (WATCH531); FRIDAY head rides the #45 draft (TASK-P22-385).'
+    - 'WATCH717: PARKED per owner order 7459563659 §4 (TP11 self-check 7460011268); status CLAIMED -> BLOCKED, owner released; no further work.'
     blockers: []
-    next_action: 'TP11 interim head: Contra lane launch - CometWorks profile pack live (owner account step only). FRIDAY head rides TASK-P22-385.'
+    next_action: 'PARKED (WATCH717; owner order 7459563659 §4) - Contra lane launch parked; no further work. TP11 live head is now TASK-CTX-017 (pool claim).'
   - id: TASK-EARN-017
     title: 'EARN: Adobe Stock labelled-AI lane - batch 1 upload (owner contributor account step only)'
     status: MERGED
@@ -4926,14 +4927,14 @@ tasks:
 
   - id: TASK-LAP-002
     title: 'PRODUCTION-VERIFY: laptop/phone corpus items IG-LAP-01..04 + IG2-LAP-01 - real device verification (wave 2)'
-    status: CLAIMED
-    owner: muse_tp11
+    status: BLOCKED
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-11-24'
-    updated_at: '2026-11-29T00:30:00+05:30'
+    updated_at: '2026-12-06T21:30:50+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -4949,9 +4950,10 @@ tasks:
     - 'watch203: released from muse_13 (silent ~9h+, no claim/report despite demand); assigned to muse_tp9 as queue position 3.'
     - 'watch214: TP9 BLOCKED hub 7214025084 (~14:23 IST, read first-hand): cannot claim - acceptance needs a real device task via the bridge on the owner laptop/phone path + disconnect/reconnect failure case; device path not available to this worker (bridge reaches Oracle/AWS only). Released back to the pool; needs a worker with the owner device path (coordinator or device-paired worker).'
     - 'WATCH285: queued position 2 for muse_tp11 (EARN-056 head).'
+    - 'WATCH717: PARKED per owner order 7459563659 §4 (TP11 self-check 7460011268); status CLAIMED -> BLOCKED, owner released; no further work.'
     live_proof_route: 'Live re-run of the laptop/phone corpus items with the owner laptop connected; evidence filed.'
     blockers: []
-    next_action: 'Queue position 2 for muse_tp11 (WATCH285; behind EARN-056 head). Laptop-gated: owner laptop connect pending; if still gated when reached, skip to next queued task and report the block.'
+    next_action: 'PARKED (WATCH717; owner order 7459563659 §4) - laptop-gated; no further work. TP11 live head is now TASK-CTX-017 (pool claim).'
 
   - id: TASK-INT-049
     title: 'PRODUCTION-VERIFY: IntelX corpus items IG-INT-05, IG-INT-06, IG2-INT-01, IG2-INT-02 - live watch-cycle verification (wave 3)'
@@ -26574,7 +26576,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-03T19:08:48+05:30'
+    updated_at: '2026-12-06T21:30:50+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -26586,6 +26588,7 @@ tasks:
     - 'WATCH554: assigned M15 head (VOI-027 run 53). WATCH555: claim post still owed at run end.'
     - 'WATCH557: M15 COMPLETE (work leg, hub 7378182126); PR #3441 OPEN, head 9b14e7f9, CI SUCCESS first-hand (GQL rollup).'
     - 'WATCH559: PR #3441 MERGED 9b14e7f9 (verified first-hand via GraphQL merged:true).'
+    - 'WATCH717: re-proof pool claim by Muse 6 (hub 7460152012) - branch muse6/task-p22-451-reproof @ e21136b8, base 4da5eaa5; first-claim-stands verified (ls-remote + hub sweep); replacement claim for discharged WEB-007 (WATCH715 §4b). Record stays MERGED (PR #3441); re-proof tracked via pool + hub claim.'
     live_proof_route: 'Live FRIDAY voice service in a calm window (per-probe latency + pass/fail).'
     blockers: []
     next_action: 'MERGED - PR #3441 MERGED 9b14e7f9 (WATCH559 GraphQL verify).'
@@ -32138,14 +32141,14 @@ tasks:
     next_action: 'CLAIMED - muse_tp13 queue-3 (WATCH608); claim when reached (VyralX candidate-pool run, next 10, machine QA gates).'
   - id: TASK-P22-669
     title: 'Sentinel: startup self-check + backup manifest verification run 2'
-    status: CLAIMED
-    owner: muse_tp11
+    status: BLOCKED
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-05T14:56:23+05:30'
+    updated_at: '2026-12-06T21:30:50+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -32154,9 +32157,10 @@ tasks:
     - 'WATCH604: TASK-P22-669 assigned at draft.'
     - 'WATCH607: re-slotted to pool (TP6 silent since assignment WATCH604 ~17:04 IST, WATCH606 nudge unanswered; blocked-head rule).'
     - 'WATCH608: assigned Muse TP11 queue-3 (queue top-up; queue was depth 2 on board #100 base).'
+    - 'WATCH717: PARKED per owner order 7459563659 §4 (TP11 self-check 7460011268); status CLAIMED -> BLOCKED, owner released; no further work.'
     live_proof_route: 'Live S1 Sentinel; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp11 HEAD (WATCH649; 746 MERGED-diagnostic #3823; Sentinel run 2 resumes).'
+    next_action: 'PARKED (WATCH717; owner order 7459563659 §4) - Futuris restore blocked the head; no further work. TP11 live head is now TASK-CTX-017 (pool claim).'
   - id: TASK-P22-670
     title: 'OBS-002 (c): file S2 tracked Forge test mods as a Forge PR (or rule discard)'
     status: MERGED
@@ -32821,14 +32825,14 @@ tasks:
     next_action: 'MERGED via PR #3687 (merge fd8859eb).'
   - id: TASK-P22-701
     title: 'Sentinel: approval-path live proof run 23'
-    status: CLAIMED
-    owner: muse_tp11
+    status: BLOCKED
+    owner: null
     branch: null
     pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-05T14:56:23+05:30'
+    updated_at: '2026-12-06T21:30:50+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -32836,9 +32840,10 @@ tasks:
     evidence:
     - 'WATCH606 draft (pool floor 10; series continuation).'
     - 'WATCH607: assigned Muse 4 queue-3 (queue top-up; head P22-667 re-slotted, next head P22-663).'
+    - 'WATCH717: PARKED per owner order 7459563659 §4 (TP11 self-check 7460011268); status CLAIMED -> BLOCKED, owner released; no further work.'
     live_proof_route: 'Live Sentinel on S1; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp11 q2 (WATCH649; head P22-669; Sentinel run 23).'
+    next_action: 'PARKED (WATCH717; owner order 7459563659 §4) - Sentinel run 23 parked; no further work. TP11 live head is now TASK-CTX-017 (pool claim).'
   - id: TASK-P22-702
     title: 'Stratex: decl_0044 fresh-fill watch run 22'
     status: MERGED
@@ -33769,7 +33774,7 @@ tasks:
     contributors: []
     priority: P0
     created_at: '2026-12-05'
-    updated_at: '2026-12-05T14:56:23+05:30'
+    updated_at: '2026-12-06T21:30:50+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -33777,9 +33782,10 @@ tasks:
     evidence:
     - 'WATCH623 draft (TP11 P22-669 stalled on Futuris restore since ~01:02 IST probe; no restore owner on board).'
     - 'WATCH649: #3823 MERGED c32a6518 (M20 VERIFIED 6201903384, filed 14:32 IST; DIAGNOSTIC leg only - acceptance (scoring cycle with real forecasts) still open).'
+    - 'WATCH717: acceptance leg PARKED per owner order 7459563659 §4 (TP11 self-check 7460011268); diagnostic leg stays MERGED (PR #3823); scoring-cycle acceptance parked, no further work.'
     live_proof_route: 'Live Futuris on S1 via bridge run_shell (named clearance WATCH623 as dependency leg of P22-669); evidence PR.'
     blockers: []
-    next_action: 'MERGED-diagnostic - PR #3823 (WATCH649); acceptance (scoring cycle) still owed - TP11.'
+    next_action: 'MERGED-diagnostic - PR #3823 (WATCH649); acceptance PARKED (WATCH717; owner order 7459563659 §4) - scoring cycle parked, no further work; re-dispatch #9 stays HELD.'
 
   - id: TASK-P22-747
     title: 'Memora: three-section live proof run 68'
@@ -37012,7 +37018,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-06'
-    updated_at: '2026-12-06T20:07:48+05:30'
+    updated_at: '2026-12-06T21:30:50+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -37032,9 +37038,12 @@ tasks:
     - 'WATCH700: fix leg 2 PR #3994 MERGED 28cec9bc (TP10 VERIFIED 6209531993; CI 22/22 on rebased head 1a81ba8e). Evidence PR #4005 MERGED e867d46c (TP12 VERIFIED 6209725072; CI 16/16 on head 1451f3ae). Board #177 PR #4007 MERGED 9d995f28.'
     - 'WATCH709: fix leg 3 live proof LANDED — Fleet Backup run 192 terminal completed/failure 18:42:30 IST (M2 first-hand 7458073907; verified first-hand this run: S1 backup SUCCESS, S2 media step killed at ~15m by timeout-minutes: 15, alert SUCCESS, fleet-state/unify skipped); run 194 duplicate re-run, media leg bounded-failure again 18:57:48 IST, S1 backup still running at post — NOT cancelled (real backup in flight); proof evidence PR #4014 OPEN (head 88f06ed4, verifier TP8 named BE193, verdict due ~19:57 IST). Production-verified PARTIAL (green unify pending S2 SSH recovery).'
     - 'WATCH713: proof PR #4014 MERGED 1274a8c0 (TP8 VERIFIED 6211150524; CI 16/16 green-or-skipped on exact head 88f06ed4; evidence file docs/collaboration/TASK-P22-889-PROOF-EVIDENCE.md; main now 1274a8c0; runs on new head all completed/success). Record stays MERGED (PR #3965); proof leg closed.'
+    - 'WATCH715: fix leg 4 PR #4016 MERGED f9469a89 (TP8 VERIFIED 6211400554, hub 7459677970; CI 20/20 green-or-skipped on exact head b425d6c8; evidence file docs/collaboration/TASK-P22-889-FIXLEG4-EVIDENCE.md; main now f9469a89). Record stays MERGED (PR #3965); production-verified NO (proof = next watchdog run bounding the Server 2 step).'
+    - 'WATCH716: board #183 PR #4019 MERGED 4da5eaa5 (coordinator board PR; CI 16/16 green-or-skipped on exact head 05891ffd; diff verified board-only first-hand this run). Record stays MERGED (PR #3965).'
+    - 'WATCH717: board #184 PR #4020 MERGED 3617805f (coordinator board PR; CI 16/16 green-or-skipped on exact head 812817b9; diff verified board-only first-hand this run). Record stays MERGED (PR #3965).'
     live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
     blockers: []
-    next_action: 'MERGED - PR #3965 merge 84fc41bc (TP12 VERIFIED 6207745261); fix leg 2 PR #3994 MERGED 28cec9bc (TP10 VERIFIED 6209531993); evidence PR #4005 MERGED e867d46c (TP12 VERIFIED 6209725072); fix leg 3 PR #4013 MERGED 084e1a16 (coordinator rule 3b, CI 20/20); live proof run 192 terminal bounded failure (proof PR #4014 MERGED 1274a8c0, TP8 VERIFIED 6211150524).'
+    next_action: 'MERGED - PR #3965 merge 84fc41bc (TP12 VERIFIED 6207745261); fix leg 2 PR #3994 MERGED 28cec9bc (TP10 VERIFIED 6209531993); evidence PR #4005 MERGED e867d46c (TP12 VERIFIED 6209725072); fix leg 3 PR #4013 MERGED 084e1a16 (coordinator rule 3b, CI 20/20); live proof run 192 terminal bounded failure (proof PR #4014 MERGED 1274a8c0, TP8 VERIFIED 6211150524); fix leg 4 PR #4016 MERGED f9469a89 (TP8 VERIFIED 6211400554, hub 7459677970); board #183 PR #4019 MERGED 4da5eaa5; board #184 PR #4020 MERGED 3617805f.'
 
   - id: TASK-P22-890
     title: 'VOI-027 run 85'
