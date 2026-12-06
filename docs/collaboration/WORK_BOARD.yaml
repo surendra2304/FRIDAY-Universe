@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-06T17:10:00+05:30"  # board #180 (WATCH704).
+snapshot_at: "2026-12-06T19:00:48+05:30"  # board #181 (WATCH709).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
-main_head_at_snapshot: a22e9df69cc1dd311fcfe9e2de42d5c81ea895df
+main_head_at_snapshot: 084e1a16aede6a7566634ec58f7b67255ef39f41
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -37012,7 +37012,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-06'
-    updated_at: '2026-12-06T14:58:00+05:30'
+    updated_at: '2026-12-06T19:00:48+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -37030,9 +37030,10 @@ tasks:
     - 'WATCH698: fix PR #4001 MERGED 9fe15de2 (coordinator; CI 18/18 green first-hand on exact head 4350d0a3 - the validator job itself passed under the new 20-min timeout, first live proof the fix works; mstate clean). #3994 merge still HELD (TP10 NOT VERIFIED/HOLD). Next: M2 rebases #3994 onto new main so CI re-runs under the fixed workflow (a re-run of the old run would reuse the old 10-min file); TP10 re-files VERIFIED on green.'
     - 'WATCH699: M2 rebased #3994 (hub 7454352454, 13:54 IST) - new head 1a81ba8e, base 9fe15de2; CI 22/22 GREEN first-hand (all success/skipped, 0 failed) on the rebased head; validator gate now passes under the fixed 20-min timeout. Evidence re-filed as PR #4005 (head 1451f3ae, CI 16/16 green first-hand, 0 reviews - paired verdict owed). #3994 merge still HELD: TP10 re-file VERIFIED on the new head owed. #4005 merge waits on its paired verdict. Record stays MERGED (PR #3965).'
     - 'WATCH700: fix leg 2 PR #3994 MERGED 28cec9bc (TP10 VERIFIED 6209531993; CI 22/22 on rebased head 1a81ba8e). Evidence PR #4005 MERGED e867d46c (TP12 VERIFIED 6209725072; CI 16/16 on head 1451f3ae). Board #177 PR #4007 MERGED 9d995f28.'
+    - 'WATCH709: fix leg 3 live proof LANDED — Fleet Backup run 192 terminal completed/failure 18:42:30 IST (M2 first-hand 7458073907; verified first-hand this run: S1 backup SUCCESS, S2 media step killed at ~15m by timeout-minutes: 15, alert SUCCESS, fleet-state/unify skipped); run 194 duplicate re-run, media leg bounded-failure again 18:57:48 IST, S1 backup still running at post — NOT cancelled (real backup in flight); proof evidence PR #4014 OPEN (head 88f06ed4, verifier TP8 named BE193, verdict due ~19:57 IST). Production-verified PARTIAL (green unify pending S2 SSH recovery).'
     live_proof_route: 'Live Stratex-Server daemon; evidence PR.'
     blockers: []
-    next_action: 'MERGED - PR #3965 merge 84fc41bc (TP12 VERIFIED 6207745261); fix leg 2 PR #3994 MERGED 28cec9bc (TP10 VERIFIED 6209531993); evidence PR #4005 MERGED e867d46c (TP12 VERIFIED 6209725072).'
+    next_action: 'MERGED - PR #3965 merge 84fc41bc (TP12 VERIFIED 6207745261); fix leg 2 PR #3994 MERGED 28cec9bc (TP10 VERIFIED 6209531993); evidence PR #4005 MERGED e867d46c (TP12 VERIFIED 6209725072); fix leg 3 PR #4013 MERGED 084e1a16 (coordinator rule 3b, CI 20/20); live proof run 192 terminal bounded failure (proof PR #4014 OPEN).'
 
   - id: TASK-P22-890
     title: 'VOI-027 run 85'
