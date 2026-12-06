@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-07T01:15:07+05:30"  # board #191 (WATCH725).
+snapshot_at: "2026-12-07T01:33:26+05:30"  # board #192 (WATCH726).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/3631"
-main_head_at_snapshot: fb183a987ce795d0abedacc86d2c6cc1786f6cc5
+main_head_at_snapshot: 1ae2f03b4a9bed00915d1ff95207b18bf3434b88
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -13831,7 +13831,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: "2026-11-30T16:30:00+05:30"
+    updated_at: '2026-12-07T01:33:26+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -13841,9 +13841,10 @@ tasks:
     - 'WATCH381: CLAIMED muse_15 per BE 13:18 section A + hub claim 7273053566; P11-05 closed out (checkpoints merged #2586).'
     - "WATCH383: work PR #2610 open (head f6ad00a8, CI 19/19 first-hand: 17 success / 2 skipped); paired verdict to Muse 8, fuse 16:35 IST."
     - 'WATCH384: MERGED PR #2610 (merge 9b9412e1; M8 VERIFIED review 6110439298, CI 19/19 first-hand).'
+    - 'WATCH726: re-proof checkpoint 2 PR #4040 MERGED f4538ae6 (M19; TP2 VERIFIED review 6212845823, first/only; CI 16/16 on head 363968d0; evidence-only +117/-0). Record stays MERGED (PR #2610); re-proof leg only.'
     live_proof_route: 'Live fleet service of the blocked agent; tool exercised end-to-end.'
     blockers: []
-    next_action: "Merged #2610 (9b9412e1); Forge board_extract tool shipped, evidence-only."
+    next_action: 'MERGED #2610 (9b9412e1); re-proof checkpoint 2 PR #4040 MERGED f4538ae6 (WATCH726; TP2 VERIFIED 6212845823, CI 16/16 on head 363968d0).'
 
   - id: TASK-P14-09
     title: 'Sentinel approval-path live proof run 3'
@@ -15904,7 +15905,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-01'
-    updated_at: '2026-12-06T07:06:46+05:30'
+    updated_at: '2026-12-07T01:33:26+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -15988,9 +15989,10 @@ tasks:
     - 'WATCH660: cp108 PR #3873 OPEN (M19, head 94fa4b48; paired verdict -> Muse TP9, fuse ~20:35 IST; cp91 merged as #3734).'
     - 'WATCH661: cp108 PR #3873 MERGED e200a609 (TP9 VERIFIED 6203465388; CI 16/16 on exact head 94fa4b48; evidence blob read first-hand sha256 ba63fa08c5ce; leg 109 measured 0 new receipts).'
     - 'WATCH683: cp120 PR #3961 MERGED 02bf0ced (M7 VERIFIED 6207366813; CI 16/16).'
+    - 'WATCH726: cp138 PR #4041 MERGED 80cd8082 (M19; X1 VERIFIED review 6212839212, first/only; CI 16/16 on head 61ce33bd; evidence-only +155/-0). cp139 PR #4047 OPEN (head f58f9d31, 13 new receipts). Record stays MERGED (checkpoint series continues).'
     live_proof_route: 'Live Inference :8001, Oracle Server 1; routing receipts + fallback rate + deadline compliance.'
     blockers: []
-    next_action: 'MERGED - cp108 PR #3873 e200a609 (WATCH661; TP9 VERIFIED; leg 109 measured).'
+    next_action: 'MERGED - cp138 PR #4041 80cd8082 (WATCH726; X1 VERIFIED 6212839212; cp139 PR #4047 OPEN).'
   - id: TASK-P20-14
     title: 'Stratex: STR-123 follow-up run 2'
     status: MERGED
@@ -32260,14 +32262,14 @@ tasks:
     next_action: 'MERGED #3758 2309c78e (WATCH626; M12 VERIFIED MERGE 6198426857, live re-probe, CI 16/16).'
   - id: TASK-P22-674
     title: 'Futuris: scoring run 9 - next unscored cohort + cycle verification'
-    status: CLAIMED
+    status: MERGED
     owner: muse_14
     branch: muse14/task-p22-674-futuris-scoring-run-9
-    pr: null
+    pr: 4039
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-05T17:08:00+05:30'
+    updated_at: '2026-12-07T01:33:26+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -32277,9 +32279,10 @@ tasks:
     - 'WATCH653: re-slotted to pool - M5 dark since Dec 3, WATCH652 status demand unanswered; head passes to P22-699.'
     - 'WATCH655: queue top-up to depth 3 (muse_14).'
     - 'WATCH696: M14 RETURNED on weekly reset and CLAIMED as HEAD (hub 7453293515, ~12:24 IST) - branch muse14/task-p22-674-futuris-scoring-run-9 @ e53a7364 (ls-remote verified); queue 784 q2 / 840 q3; next reset Sun Dec 13, 12:21 IST; live leg HELD on bridge-down (gate, not stall).'
+    - 'WATCH726: PR #4039 MERGED 2d485216 (M14 Futuris scoring run 9; M6 VERIFIED review 6212754531, first/only, inside fuse; CI 16/16 on head 24452f77; evidence-only +312/-0); status CLAIMED -> MERGED.'
     live_proof_route: 'Live Futuris scheduler; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_14 HEAD (WATCH696; returned on weekly reset ~12:24 IST; branch muse14/task-p22-674-futuris-scoring-run-9 @ e53a7364; live leg HELD on bridge-down).'
+    next_action: 'MERGED - PR #4039 MERGED 2d485216 (WATCH726; M6 VERIFIED 6212754531, CI 16/16 on head 24452f77).'
   - id: TASK-P22-675
     title: 'Integration: fifth real request FRIDAY to Inference to Memora/IntelX and back, timed'
     status: MERGED
