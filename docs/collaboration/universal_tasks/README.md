@@ -1,3 +1,18 @@
+# TASKS LIST OF RECORD
+
+**The claim source for all worker chats is `REDESIGNED_POOL.yaml` in this
+directory** — verified redesigned tasks only (redesigned, passed by Gemini,
+verified by the coordinator). New verified redesigns are appended to the pool
+as they clear; claim from the pool, not from the parts below.
+
+`UNIVERSAL_TASKS_part01-06.yaml` in this directory are the full redesign
+working file (all 2,088 records) — reference and redesign input, not the
+claim list.
+
+Claims are made on hub issue #3631 by naming the `task_id`.
+
+---
+
 # UNIVERSAL_TASKS.yaml — published parts
 
 This directory holds the single canonical task store, `UNIVERSAL_TASKS.yaml`,
