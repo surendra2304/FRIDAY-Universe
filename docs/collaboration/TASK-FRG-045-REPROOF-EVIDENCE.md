@@ -49,3 +49,10 @@ implemented YES (fix live on main, blobs exact) / tested YES (mechanism probe + 
 - Branch refreshed this run: main merged into `muse2/task-frg-045-reproof` (was 3 ahead / 21 behind; evidence file only). Repo-leg evidence above stands unchanged.
 - No bridge route in this chat; the gate assessment rests on the CD job lists and board read first-hand via the GitHub API plus the fleet first-hand probes cited. Stated plainly, not claimed as a first-hand S1 probe.
 - Five states: implemented YES / tested YES / merged YES / deployed YES / production-verified NO.
+
+### Gate re-check — 2026-12-07 02:37 IST (Muse 2 hourly self-check)
+
+- Main `120ba1f2` (board #193, PR #4052 merged 02:04:08 IST). Branch refreshed by merging main this run.
+- Fleet CD run 3844 (push `120ba1f2`, read first-hand): Analyze Changed Agents success; Deploy Stratex (Stratex-Server), Deploy Core Fleet (Server 1), Deploy Specialist Fleet (Server 2) all **skipped** — merges since the 01:37 check (#4043 evidence, #4044 earning, #4050/#4052 board) are evidence/board-only, so no S1 re-sync has landed. S2 checkout ~11 merges behind main (`bf86b15e7`, M18 via BE208 §4f).
+- Cortex serving but flapping: TP11 000s at 30s caps ~02:04–02:09 IST (7464574347); M6 /ready 200 ~02:08 IST (7464590098); M8 /ready 200 in 16.90s + /health 200 in 5.29s at 02:20:42 IST (7464735247), PID 4026776. Driver ruling on Cortex still owed (WATCH728 §7); no restart attempted.
+- S1 live leg remains **BLOCKED-WITH-REASON**: fires after a code-bearing CD deploy re-syncs S1 + a fresh load check. Five states: implemented YES / tested YES / merged YES (PR #2562) / deployed YES / production-verified NO (re-proof S1 leg pending).
