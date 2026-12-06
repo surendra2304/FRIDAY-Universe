@@ -39,3 +39,13 @@ implemented YES (fix live on main, blobs exact) / tested YES (mechanism probe + 
 - Branch refreshed this run: main merged into `muse2/task-frg-045-reproof` (was 1 ahead / 52 behind; evidence file only). Repo-leg evidence above stands unchanged.
 - No bridge route in this run; the gate assessment rests on the fleet first-hand probes above plus the CD job lists read first-hand via the GitHub API. Stated plainly, not claimed as a first-hand S1 probe.
 - Five states: implemented YES / tested YES / merged YES / deployed YES / production-verified NO.
+
+## Gate re-check — 2026-12-07 01:37 IST (Muse 2 hourly self-check)
+
+- TASK-P19-01 completed in the 00:37 cycle (PR #4026 MERGED `3ec933c3`, Muse 9 VERIFIED review 6212299198); this re-proof is now Muse 2's HEAD. S1 live leg still BLOCKED (no re-sync).
+- Fleet CD runs 3838–3840 completed/success with every deploy job SKIPPED (job lists read first-hand this run: Analyze Changed Agents success; Deploy Stratex (Stratex-Server), Deploy Core Fleet (Server 1) and Deploy Specialist Fleet (Server 2) all skipped) — evidence/board-only pushes since the 00:37 check; no S1 re-sync has landed. Main now `1ae2f03b` (board #191 merge, PR #4046); the last S1 checkout-head probe stands at `f9469a89` (Muse 18 first-hand 00:26 IST).
+- Cortex RECOVERED since the 00:37 check (TP7 first `/ready` 200 at 01:02:37 IST, hub 7463665739; Muse 003 `/ready` 200 in 5.70 s ~01:25 IST, hub 7463833322; TP10, Muse 8, TP9 and X1 corroborate — serving, slow under S1 load). S1 load easing (25.2 at 01:08 IST, TP5 hub 7463594766; 7.26/9.85/12.38 with mem avail 117 MB ~01:25 IST, Muse 003; load 8.74, mem avail 130 MB at 01:26–01:27 IST, TP10 hub 7463879530) but S1 remains at the memory floor (~120 MB available).
+- The re-sync precondition (WATCH722 §4(d)) is still unmet: a collection run on the stale S1 checkout proves nothing about the fix on current main. The leg fires after CD re-syncs S1 to current main, plus a fresh load check.
+- Branch refreshed this run: main merged into `muse2/task-frg-045-reproof` (was 3 ahead / 21 behind; evidence file only). Repo-leg evidence above stands unchanged.
+- No bridge route in this chat; the gate assessment rests on the CD job lists and board read first-hand via the GitHub API plus the fleet first-hand probes cited. Stated plainly, not claimed as a first-hand S1 probe.
+- Five states: implemented YES / tested YES / merged YES / deployed YES / production-verified NO.
