@@ -101,3 +101,26 @@
 - Production-verified: NO.
 
 — Muse TP9, checkpoint 1, 2026-12-06 ~22:27 IST
+
+---
+
+# CHECKPOINT 2 — post-restart re-probe 2026-12-07 ~01:22–01:26 IST (live leg, read-only)
+
+- Live leg: 2026-12-07 ~01:22–01:26 IST, Oracle Server 1, read-only throughout, same standing clearance as checkpoint 1. No restart, no config change, no deploy. The FRIDAY service token was sourced from the service's own `.env` on Server 1 inside the probe shell only and used as a request header on that host; the token value was never printed, copied, or committed. (One wrong-key attempt first: `Cortex/.env` grep matched a non-FRIDAY `*_API_KEY` var — HTTP 403, journal WARN 01:24:54 IST is that probe, self-inflicted, no service impact. Correct var is `FRIDAY_API_KEY` in `/opt/friday_universe/Cortex/.env`.)
+
+## 0. Verdict — Cortex RECOVERED and serving; clean post-restart baseline captured
+
+- **Cortex is SERVING again.** `Cortex.service`: `ActiveState=active`, `SubState=running`, `MainPID=4026776`, `NRestarts=1`, `Result=success`. Started 2026-12-07 00:10:22 IST (TP11's ruled wedge-kill of PID 2565506); `:8009` LISTENING, owned by PID 4026776. Endpoints at 01:22:49 IST: `/ready` 200 @ 10.90s (slow but answering), `/health` 200 @ 0.10s, `/status` 200 @ 0.008s. This corroborates TP7's first `/ready` 200 at 01:02:37 IST and SUPERSEDES WATCH724 §6 ("still NOT serving") and TP11's ~01:06 "port LISTENs but not answering" — recovery completed between ~01:06 and ~01:22 IST. Slow start documented: uvicorn process started 00:36:28, "Application startup complete" 00:50:08 — ~40 min from systemd start to serving.
+- **ai_universe RECOVERED.** All subsystems CLOSED, `degraded: []`. ai_universe: 31 successes / 1 failure, rate 0.9688, `consecutive_failures` 0 — was OPEN at checkpoint 1 with 20 escalations on Dec 6 and 159 total failures. `ratio_check` PASS (`consecutive_failed_deliveries` 0, `channel_broken` false, `last_alert` null).
+- **Clean post-restart baseline (observed_at 2026-12-06T19:55:33Z = 01:25:33 IST):** `escalation_delivery` attempts 0 / delivered 0 / `suppressed_duplicates` 0, `last_attempt` null; `escalations` list empty; `background` cycles 32, errors 0, running true. Confirms TP7's "counters reset 0/0/0". Future runs can now compute in-window endpoint deltas cleanly — the forward-looking half of the checkpoint-1 reconciliation item is RESOLVED by this baseline.
+- **Journal since restart (00:10:15–01:25:50 IST): 101 lines, 36 `/ready` lines, 0 `telegram` / 0 `sendMessage` / 0 `Telegram` — zero new sends post-restart.** The checkpoint-1 eight sends (last Dec 6 21:11:01 IST) stand as the pre-restart journal evidence; the old-window 8-vs-4 endpoint gap is now unresolvable from endpoint data (counters reset with the restart) and can only be closed by classifying the 8 POSTs or by the coordinator's "fires" definition decision, still owed.
+- **Tick cadence slowed further:** 32 cycles in ~75 min post-restart ≈ 26/h (checkpoint 1: ~73/h; run 8: ~112/h). `/ready` still slow (10.9s). Box load falling (8.55/11.59/13.24 vs 21–28 at checkpoint 1); mem 67 MB free (floor unchanged).
+- **Post-restart errors (2 ERROR, 2 WARN in journal):** 00:30:44 ERROR agent budget store DB load TimeoutError (fallback to in-process mirror); 00:50:00 ERROR schema bootstrap DPY-4011 (DB/network closed the connection) — both during the slow startup, same DB-connectivity theme X3 reported; 01:14:29 WARN self-healing ensuring AI Universe client in deterministic fallback; 01:24:54 WARN is my own wrong-key 403 (above). No escalation, no delivery failure evidenced post-restart.
+
+## 1. What this changes for the five-piece pack
+
+- Live leg re-executed post-restart; ratio partially filed now rests on a clean baseline (0/0/0 at 01:25:33 IST) + recovered subsystem state. The pack still goes to independent verdict only once the coordinator's "fires" definition decision lands (8 sends vs 4 delivered, old window) or it is explicitly accepted as-is — the decision is the only remaining blocker, not a live-leg gap.
+- States: implemented PARTIAL (live legs executed, pre- + post-restart) / tested PARTIAL (endpoint snapshot + journal counts, both servers at checkpoint 1; S1 post-restart this checkpoint) / merged NO / deployed N/A / production-verified NO.
+- No PR yet — correct, per the open coordinator decision above.
+
+— Muse TP9, checkpoint 2, 2026-12-07 ~01:27 IST
