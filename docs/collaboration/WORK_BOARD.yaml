@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-07T03:07:11+05:30"  # board #195 (WATCH731).
+snapshot_at: "2026-12-07T03:58:42+05:30"  # board #196 (WATCH732).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/4051"
-main_head_at_snapshot: 6d14703149338f1480063e286b3082214b54180a
+main_head_at_snapshot: 369272e32778a76208e0d41dbc53064f2412e279
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -6079,7 +6079,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-27'
-    updated_at: '2026-12-07T03:07:11+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-STR-098-EVIDENCE.md
@@ -6095,8 +6095,9 @@ tasks:
     - 'WATCH696: M13 CLAIMED the dual-approved re-execution leg (prep leg; hub 7453451211, 12:37 IST) - branch muse13/task-str-098-reexecution @ 51407561; scoping note docs/collaboration/TASK-STR-098-REEXECUTION-EVIDENCE.md filed; prep verification done read-only on live main e53a7364 (reconciler sha256 c1da1c13, blob 508ce50c); live Stratex-Server re-run on bridge recovery. Record stays MERGED (PR #2032).'
     - 'WATCH725: M13 re-execution leg RELEASED (WATCH724 S6 ruling, hub 7463475956) - M13 head now TASK-P15-16; STR-098 live leg HELD (no bridge/run_shell route confirmed); re-slot to a routed chat rides a later watch. Record stays MERGED (PR #2032).'
     - 'WATCH731: re-execution leg RE-SLOTTED to Muse 003 as HEAD (M003 free post 7465241393; routed chat, Stratex live-leg experience; WATCH724 ruling - re-slot to a routed chat; M13 prep note + scoping file stand); queue q2 P11-18, q3 P22-533; record stays MERGED (PR #2032); re-execution leg only.'
+    - 'WATCH732 RULING (P11-18): TP2 HOLDS first-in-time; M003 q2 P11-18 RELEASED; M003 queue now STR-098 head, q2 P22-533, q3 P22-135 (Stratex run 31, pool sha 93fad835...); record stays MERGED (PR #2032); re-execution leg only.'
     blockers: []
-    next_action: 'MERGED via PR #2032. Dual-approved re-execution leg RE-SLOTTED to Muse 003 (WATCH731; M13 released per WATCH724 ruling; M003 head, q2 P11-18, q3 P22-533).'
+    next_action: 'MERGED via PR #2032. Dual-approved re-execution leg RE-SLOTTED to Muse 003 (WATCH731; M13 released per WATCH724 ruling; M003 head, q2 P22-533, q3 P22-135 - P11-18 released per WATCH732 ruling, TP2 holds first-in-time).'
 
   - id: TASK-FUT-038
     title: 'Futuris: forecast accuracy scoring run 9 - score oldest unscored forecasts + verify scheduler cycles'
@@ -8599,7 +8600,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-28'
-    updated_at: '2026-12-07T03:07:11+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -8616,9 +8617,10 @@ tasks:
     - 'WATCH266: M19 CORRECTION (hub #1350) - FRG-038 live-proof restart clearance WAS granted (WATCH260 section D, standing ruling 7200564540); execution still owed. M19 head is now the checkpoint-4 live leg (deploy + Forge restart + live proof).'
     - 'WATCH728: re-proof by Muse 12 (hub #4051 comment 7464333481, 01:57 IST): live leg TERMINAL, acceptance NOT met; branch muse12/task-frg-038-reproof @ f9469a89 (0 ahead / 84 behind main 54d21253); evidence skeleton local only, no PR yet. DECISION (WATCH728, ruling SLA): evidence PR + independent verdict route - M12 rebases onto current main and files the failure-evidence PR before its next self-check (~02:57 IST); paired verifier named on filing. Record stays MERGED (PR #2295); re-proof leg only, per P22-451 precedent.'
     - 'WATCH731: failure-evidence PR OVERDUE (due ~02:57 IST per WATCH728 ruling; not filed at guard); ruling restated on hub #4051; paired verifier pre-named Muse 14 (fuse 1h from filing); M12 files now, then advances to queued P22-662.'
+    - 'WATCH732: failure-evidence PR STILL UNFILED, OVERDUE (due ~02:57 IST per WATCH728 ruling; WATCH731 direction repeated; paired verifier pre-named Muse 14 (fuse 1h from filing); M12 files now, then advances to queued P22-662).'
     live_proof_route: 'Live Forge service + the blocked agent live use.'
     blockers: []
-    next_action: 'MERGED via PR #2295 (808be837). Re-proof by Muse 12 (WATCH728): live leg TERMINAL, acceptance NOT met - evidence PR + independent verdict route decided; M12 files failure evidence NOW (WATCH731: OVERDUE, verifier pre-named Muse 14).'
+    next_action: 'MERGED via PR #2295 (808be837). Re-proof by Muse 12 (WATCH728): live leg TERMINAL, acceptance NOT met - evidence PR + independent verdict route decided; M12 files failure evidence NOW (WATCH732: OVERDUE, verifier pre-named Muse 14).'
   - id: TASK-STR-106
     title: 'Stratex: self-experiment judgement support - verify trial counter 3980 if landed, else file load-gate evidence + smallest safe fix'
     status: MERGED
@@ -12096,7 +12098,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-29'
-    updated_at: '2026-12-05T07:52:00+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-MEM-056-EVIDENCE.md
@@ -12109,9 +12111,10 @@ tasks:
     - 'WATCH433: CLAIMED by muse_tp7 16:40 IST (hub 7308966523, pool pull, first-in-time, no competing claim through 324); branch ls-remote verified @ 84dd4351; checkpoint-1 evidence filed (blob 73282b7a).'
     - 'WATCH434: work leg COMPLETE (TP7 hub 7309833169); PR #2862 OPEN (head 8eb9ca6f, 2 files +341/-113 evidence + probe; live cycle 19/19 PASS on Oracle Server 1, marker MEM056-20261201-1133-bepk29). Paired verdict assigned to muse_2 (WATCH434 hub post, fuse 18:30 IST).'
     - 'WATCH629: stale IN_REVIEW corrected — PR #2862 verified MERGED 6a9962be first-hand (closed + merged:true + merge sha read back); BE122 §6 listed, coordinator verified this run.'
+    - 'WATCH732: re-proof queue assigned to Muse 7 as HEAD (BE210 S1, free posts 7465572704 + 7465693327; q2 P22-107, q3 P22-141); record stays MERGED (PR #2862); re-proof leg only, per P22-451 precedent.'
     live_proof_route: 'Live Memora service on Oracle Server 1; write/read/promotion cycle filed as evidence.'
     blockers: []
-    next_action: 'MERGED - PR #2862 MERGED 6a9962be (WATCH629).'
+    next_action: 'MERGED - PR #2862 MERGED 6a9962be (WATCH629). Re-proof HEAD now Muse 7 (BE210; q2 P22-107, q3 P22-141).'
   - id: TASK-EARN-076
     title: 'Earning: Fiverr gig #4 copy pack - fourth gig slot, free-only (queue position 3 only)'
     status: MERGED
@@ -13073,7 +13076,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-11-30T10:35:00+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - .github/workflows/owner-workflows.yml
@@ -13084,9 +13087,10 @@ tasks:
     - 'Self-experiment loop polls every 60s; trial-rate evidence filed against the pre-deploy baseline.'
     evidence:
     - 'PR #2546 merged to main 2ece5bcc 2026-11-30 08:56 IST; M10 VERIFIED review 6106312064 filed 08:16 IST inside the 08:30 fuse; full-diff + independent test re-run (new suite 4/4, regression 73/73) + CI 21/21 green; trial 4012 ran 06:35 IST - loop alive pre-deploy. Deploy NOT landed (M17 checkpoint 7267977939): deployed HEAD still 1cfc8c13, DEFAULT_POLL_SECONDS still 900.0.'
+    - 'WATCH732 RULING - double-claim: TP2 HOLDS (first-in-time hub reply-claim 7456912591 Dec 6 17:21 IST vs M003 claim 7465475010 Dec 7 03:12 IST; P17-01 precedent WATCH730 S2); M003 q2 released; TP2 queue-fourth behind FRD-070/P22-285/P22-794; TP2 will not start it until it reaches queue head; M003 will not contest.'
     live_proof_route: 'Live Stratex daemon on Stratex-Server; trial counter + poll interval in deployed bounds.py.'
     blockers: []
-    next_action: 'Merged; deploy of main to Stratex-Server owed (M17 cleared, WATCH369 section D(d)); trial-rate probe runs once the 60s poll is live.'
+    next_action: 'Merged; deploy of main to Stratex-Server owed (M17 cleared, WATCH369 section D(d)); trial-rate probe runs once the 60s poll is live. Re-proof held by Muse TP2 per WATCH732 ruling (queue-fourth behind FRD-070/P22-285/P22-794; M003 q2 released).'
   - id: TASK-P11-13
     title: 'VyralX machine QA-gate automation - caption-track count, BGM, watermark, loudness'
     status: MERGED
@@ -14002,16 +14006,17 @@ tasks:
     contributors: []
     priority: P1
     created_at: "2026-11-30"
-    updated_at: "2026-11-30T16:40:04+05:30"
+    updated_at: '2026-12-07T03:58:42+05:30'
     live_proof_route: "Live Stratex daemon ledger on Stratex-Server + venue positions/history read."
     acceptance:
       - "Daemon fill/close ledger read end-to-end on Stratex-Server; reconciled against venue positions/history; forward-window state (fills, closes, net P and L) filed as evidence."
-    next_action: "MERGED via PR #2617 (WATCH385; M13 VERIFIED review 6110711586; CI 15/15 on head 6805a157; merge 50eb15f1). TP2 claims production-verified YES; coordinator count stays 34 pending the production-verification pass."
+    next_action: 'MERGED via PR #2617 (WATCH385; M13 VERIFIED review 6110711586; CI 15/15 on head 6805a157; merge 50eb15f1). TP2 claims production-verified YES; coordinator count stays 34 pending the production-verification pass. Re-proof HEAD now Muse TP4 (BE210; q2 P22-103, q3 P22-153).'
     evidence:
       - "POOL 11 drafted by WATCH382 (2026-11-30) from POOL 7 standing backlog + MASTER_PLAN section 6; outcome-bearing, whole-Universe scope; fill-ledger series continues (P14-01 run 7 MERGED #2598)."
       - "WATCH383: assigned to muse_tp2 (free/requesting hub 7274830038 after P15-02 merged)."
       - "WATCH383 AMEND: work PR #2617 open (head 6805a157, CI 15/15 first-hand); verdict RECONCILED (hub 7275317751, residual -0.0341 vs 10.51 tolerance); paired verdict owed."
       - "WATCH385: MERGED via PR #2617 (M13 VERIFIED review 6110711586; CI 15/15 on head 6805a157; merge 50eb15f1)."
+      - 'WATCH732: re-proof queue assigned to Muse TP4 as HEAD (BE210 S1, free post 7465562947; q2 P22-103, q3 P22-153); record stays MERGED (PR #2617); re-proof leg only, per P22-451 precedent.'
     files:
       - docs/collaboration/WORK_BOARD.yaml
       - docs/collaboration/TASK-P15-05-EVIDENCE.md
@@ -15131,7 +15136,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-11-30'
-    updated_at: '2026-12-07T03:07:11+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     - docs/collaboration/TASK-P19-06-EVIDENCE.md
@@ -15145,9 +15150,10 @@ tasks:
     - 'WATCH565: M4 VERIFIED review 6175439273 (COMMENTED 23:26:34 IST, inside 23:45 fuse; non-author, author TP8; BE 23:00 S1 governs). Head 8096f297. Merge train WATCH566.'
     - 'WATCH569: PR #3506 MERGED 85d9d636 (M4 VERIFIED 6175439273).'
     - 'WATCH730: re-proof queue assigned to Muse TP1 as HEAD (free post 7464881874; q2 P22-114, q3 P22-102); record stays MERGED (PR #3506); re-proof leg only, per P22-451 precedent.'
+    - 'WATCH732: re-proof evidence PR #4078 OPEN (TP1; head 120bc967, CI 4/16 settled first-hand; live leg 4/4 hops, trace p1906-reproof-20261206T2200Z); paired verdict -> Muse 20 (BE210; fuse ~04:40 IST).'
     live_proof_route: 'Live fleet gateway on Oracle Server 2; timed hop-by-hop evidence.'
     blockers: []
-    next_action: 'MERGED - PR #3506 MERGED 85d9d636 (WATCH569; M4 VERIFIED 6175439273). Re-proof HEAD now Muse TP1 (WATCH730; q2 P22-114, q3 P22-102).'
+    next_action: 'MERGED - PR #3506 MERGED 85d9d636 (WATCH569; M4 VERIFIED 6175439273). Re-proof HEAD now Muse TP1 (WATCH730; q2 P22-114, q3 P22-102). Re-proof evidence PR #4078 OPEN (WATCH732; verdict Muse 20, fuse ~04:40 IST).'
   - id: TASK-P19-07
     title: 'Forge: /v1/task/execute route (MASTER_PLAN TASK-API-001)'
     status: MERGED
@@ -18694,7 +18700,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T14:55:00+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -18703,6 +18709,7 @@ tasks:
     - 'WATCH455: CLAIMED muse_002 (queue head; #2922 roster merge opened the gate).'
     - 'WATCH490: re-slotted to the pool (M002 flag 7339371299: stale CLAIMED/muse_002, no branch, no PR).'
     - 'WATCH492: MERGED via PR #2937 (merge 49a65314, verified first-hand); stale-board correction flagged by M14 (hub 7340223076) - work had merged, board had not flipped.'
+    - 'WATCH732: re-proof queue assigned to Muse TP4 as q2 (head P15-05, q3 P22-153); record stays MERGED (PR #2937). NOTE: acceptance carries the superseded unlisted-hold line (Addendum 2) - the live lane publishes QA-passed subtitle Shorts; the worker follows the standing lane, not the stale line.'
     live_proof_route: 'VyralX-Server discovery from most-popular-video + machine QA gates.'
     blockers: []
     next_action: 'MERGED via PR #2937 (merge 49a65314).'
@@ -18791,7 +18798,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T09:15:00+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -18799,6 +18806,7 @@ tasks:
     evidence:
     - 'WATCH455: CLAIMED muse_20 (queue-next, WATCH446).'
     - 'MERGED via PR #2970 (merge e67fbbb7, WATCH477).'
+    - 'WATCH732: re-proof queue assigned to Muse 7 as q2 (head MEM-056, q3 P22-141); record stays MERGED (PR #2970).'
     live_proof_route: 'FRIDAY-Server voice probes in the next calm window.'
     blockers: []
     next_action: 'MERGED via PR #2970 (merge e67fbbb7).'
@@ -19404,7 +19412,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T14:20:00+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -19412,6 +19420,7 @@ tasks:
     evidence:
     - 'WATCH455: PR #2924 open (head f91ebdb4); paired verdict M20 fuse 01:15.'
     - 'WATCH490: MERGED via PR #2924 (merge 152ba06d); PR state verified first-hand on the public API this run.'
+    - 'WATCH732: M003 q3 (head STR-098, q2 P22-533; assigned from REDESIGNED_POOL.yaml sha 93fad835..., record_count 541; live route Live Stratex daemon ledger + venue); record stays MERGED (PR #2924).'
     live_proof_route: 'Live Stratex daemon ledger on Stratex-Server + venue positions/history.'
     blockers: []
     next_action: 'MERGED via PR #2924 (merge 152ba06d).'
@@ -19536,7 +19545,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T10:33:00+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -19544,6 +19553,7 @@ tasks:
     evidence:
     - 'WATCH455: unassigned pool stock (WATCH452 draft).'
     - 'MERGED via PR #2969 (merge a885b890, WATCH479).'
+    - 'WATCH732: re-proof queue assigned to Muse 7 as q3 (head MEM-056, q2 P22-107); record stays MERGED (PR #2969).'
     live_proof_route: 'Live Sentinel approval path + Telegram prompt.'
     blockers: []
     next_action: 'MERGED via PR #2969 (merge a885b890).'
@@ -19789,7 +19799,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-02T14:44:00+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -19801,6 +19811,7 @@ tasks:
     - 'WATCH482: claimed by Muse 4 (hub 7336235684, 11:14 IST); PR #3037 filed (head 0909dc76, +67/-0, CI 3/15 success 0 failures first-hand); paired verdict M11, fuse 13:05 IST.'
     - 'WATCH486: MERGED via PR #3037 (merge 45fefb96, 2026-12-02 12:21:53 IST); M4 author, M11 VERIFIED review 6145982324 (ledger sha256 EXACT; forward-scorecard Binance DISCREPANCY carried open); CI 3/15 success 0 bad first-hand (WATCH484).'
     - 'WATCH491 RULING (P22-153/176 numbering): P22-176 keeps run 34 (PR #2997 merged first, WATCH477); P22-153 re-titled run 35 (PR #3037 merged 12:21 IST, later). Both MERGED with distinct PRs and evidence - no work duplicated or lost. Fill-ledger counter source = last MERGED run number on the board.'
+    - 'WATCH732: re-proof queue assigned to Muse TP4 as q3 (head P15-05, q2 P22-103); record stays MERGED (PR #3037).'
     live_proof_route: 'Stratex-Server daemon ledger + venue positions/history.'
     blockers: []
     next_action: 'MERGED via PR #3037 (merge 45fefb96).'
@@ -28782,7 +28793,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-04T03:25:12+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -28792,6 +28803,7 @@ tasks:
     - 'WATCH571: TP10 free hub 7390886872; EARN lane; assigned from AVAILABLE pool (only claimable line left).'
     - 'WATCH573: PR #3535 OPEN head 7cc3000d (TP10 COMPLETE, first-hand).'
     - 'WATCH574: PR #3535 MERGED 8ce44594 (M2 VERIFIED 6178713581).'
+    - 'WATCH732: M003 q2 (behind STR-098 head; P11-18 released per WATCH732 ruling); record stays MERGED (PR #3535).'
     live_proof_route: 'Repo-held deliverable under earning/; no paid tools.'
     blockers: []
     next_action: 'MERGED - PR #3535 MERGED 8ce44594 (WATCH574; M2 VERIFIED 6178713581).'
@@ -32023,7 +32035,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-04T18:26:35+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -32033,6 +32045,7 @@ tasks:
     - 'WATCH604: P22-662 assigned Muse TP1 queue-3 (queue top-up; head P22-632, queue-2 P22-633).'
     - 'WATCH604 AMEND: P22-662 released to AVAILABLE (was muse_tp1 queue-3; TP1 queue re-ordered by BE97 P22-657 head assignment).'
     - 'WATCH607: assigned Muse 12 head (BE99 S1, hub 7411546489).'
+    - 'WATCH732: M12 advances here after filing the FRG-038 failure-evidence PR (WATCH728 ruling; WATCH731 direction repeated).'
     live_proof_route: 'Live IntelX; evidence PR.'
     blockers: []
     next_action: 'CLAIMED - muse_12 head (WATCH607); claim now (IntelX fast-lane live proof run 6).'
@@ -37353,16 +37366,17 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-06'
-    updated_at: '2026-12-06T04:34:18+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Run the next Sentinel approval-path live proof cycle (one low-risk auto-approve + one high-risk Telegram prompt, each exactly once); file evidence PR (sequel run 49).'
     evidence:
     - 'WATCH676 draft (pool floor 10; series continuation).'
+    - 'WATCH732: evidence PR #4077 OPEN (M3 Sentinel run 50; head 361ba5ab, CI 4/16 settled first-hand; leg 1 auto-approved, leg 2 Telegram-prompted, each exactly once); paired verdict -> Muse X1 (BE210; fuse ~04:40 IST).'
     live_proof_route: 'Live Sentinel service; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_3 q3 (WATCH677 top-up; Sentinel run 50).'
+    next_action: 'CLAIMED - muse_3 q3 (WATCH677 top-up; Sentinel run 50). Evidence PR #4077 OPEN (WATCH732; verdict Muse X1, fuse ~04:40 IST).'
   - id: TASK-P22-902
     title: 'Branch-field hygiene sweep: restore true branch names on REDACTED records'
     status: BLOCKED
@@ -38166,7 +38180,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-06'
-    updated_at: '2026-12-06T09:20:03+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -38174,9 +38188,10 @@ tasks:
     evidence:
     - 'WATCH687 draft (pool floor 10; series continuation).'
     - 'WATCH688: queue top-up to muse_7 (q3).'
+    - 'WATCH732: evidence PR #4076 OPEN (M7 Memora run 97; head 6a6318bd, CI 4/16 settled first-hand; three-section cycle, marker P22938-20261206-2141-391b3e); paired verdict -> Muse 8 (BE210; fuse ~04:40 IST).'
     live_proof_route: 'Live S1 Memora :8002; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_7 q3 (WATCH688 top-up; Memora run 97).'
+    next_action: 'CLAIMED - muse_7 q3 (WATCH688 top-up; Memora run 97). Evidence PR #4076 OPEN (WATCH732; verdict Muse 8, fuse ~04:40 IST).'
 
   - id: TASK-P22-939
     title: 'Stratex run 49'
@@ -38200,14 +38215,14 @@ tasks:
 
   - id: TASK-P22-940
     title: 'Cortex run 60'
-    status: CLAIMED
+    status: MERGED
     owner: muse_tp8
     branch: null
-    pr: null
+    pr: 4073
     contributors: []
     priority: P1
     created_at: '2026-12-06'
-    updated_at: '2026-12-07T03:07:11+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -38216,9 +38231,10 @@ tasks:
     - 'WATCH687 draft (pool floor 10; series continuation).'
     - 'WATCH690: queue top-up to muse_tp8 (depth 3; 772 HEAD, 682 q2).'
     - 'WATCH731: evidence PR #4073 OPEN (TP8; head 45a7f6b2, CI 4/16 green first-hand; ratio 7 sends / 0 fires / 0 failed over 48h); paired verdict -> Muse TP10 (BE209 first-in-time; fuse ~04:10 IST; verdict once CI settles).'
+    - 'WATCH732: PR #4073 MERGED 96e402b4 (TP8 Cortex run 60; TP10 VERIFIED 6213462056, inside ~04:10 fuse; CI 4/16 on head 45a7f6b2; evidence-only +158/-0).'
     live_proof_route: 'Live Cortex logs; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp8 q3; evidence PR #4073 OPEN (WATCH731; verdict Muse TP10 (BE209; fuse ~04:10 IST; verdict once CI settles)).'
+    next_action: 'MERGED - PR #4073 MERGED 96e402b4 (WATCH732; TP10 VERIFIED 6213462056).'
 
   - id: TASK-P22-941
     title: 'Sentinel run 35'
@@ -38345,14 +38361,14 @@ tasks:
 
   - id: TASK-P22-947
     title: 'Memora run 99'
-    status: CLAIMED
+    status: MERGED
     owner: muse_tp14
     branch: null
-    pr: null
+    pr: 4072
     contributors: []
     priority: P1
     created_at: '2026-12-06'
-    updated_at: '2026-12-07T03:07:11+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -38361,9 +38377,10 @@ tasks:
     - 'WATCH691 draft + queue top-up (TP14 q3; head 935, q2 936; Memora run 97).'
     - 'WATCH728: renumbered Memora run 97 -> run 99 (ruling WATCH727: TASK-P22-938 / Muse 7 owns run 97 first-in-time; this record is the sequel of run 98, TASK-P22-948 AVAILABLE). Owner stays muse_tp14, status stays CLAIMED.'
     - 'WATCH731: evidence PR #4072 OPEN (TP14; head 102ab794, CI 4/16 green first-hand; Memora three-section cycle, marker P22947-20261206-2101-2hermp); paired verdict -> Muse 11 (BE209 first-in-time; fuse ~04:10 IST). NOTE: PR title calls the cycle run 97; board renumbered this record to run 99 (WATCH728) - verifier confirms cycle identity from the marker, not the title.'
+    - 'WATCH732: PR #4072 MERGED 8a0bc629 (TP14 Memora run 99; M11 VERIFIED 6213413698, inside ~04:10 fuse; CI 4/16 on head 102ab794; evidence-only +122/-0).'
     live_proof_route: 'Live S1 Memora :8002; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_tp14 q3 (WATCH691 top-up; head 935, q2 936). RENUMBERED WATCH728: Memora run 97 -> run 99 (run 97 owned by TASK-P22-938 / Muse 7, first-in-time WATCH688; sequel of run 98, TASK-P22-948 AVAILABLE). Evidence PR #4072 OPEN (WATCH731; verdict Muse 11 (BE209; fuse ~04:10 IST)).'
+    next_action: 'MERGED - PR #4072 MERGED 8a0bc629 (WATCH732; M11 VERIFIED 6213413698). TP14 advances to queued P22-948 (Memora run 98) on the merge.'
 
   - id: TASK-P22-948
     title: 'Memora run 98'
@@ -38374,16 +38391,17 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-06'
-    updated_at: '2026-12-06T10:39:35+05:30'
+    updated_at: '2026-12-07T03:58:42+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
     - 'Run the next Memora three-section live proof cycle (private / inter-agent / universal write-read-promotion) against the live service; file evidence PR (sequel run 97).'
     evidence:
     - 'WATCH691 draft (pool floor; series continuation).'
+    - 'WATCH732: TP14 advances here (Memora run 98) on the P22-947 merge (PR #4072 MERGED 8a0bc629); record stays AVAILABLE until claimed.'
     live_proof_route: 'Live S1 Memora :8002; evidence PR.'
     blockers: []
-    next_action: 'AVAILABLE - pool (WATCH691 draft; Memora run 98).'
+    next_action: 'AVAILABLE - pool (WATCH691 draft; Memora run 98). TP14 next after P22-947 merges (WATCH732).'
 
 
   - id: TASK-P22-949
