@@ -1,0 +1,36 @@
+# COMPLETION VERIFICATION — Traffic Wave 85 filing (Gemini, independent verifier)
+Filed: 2026-12-06 (IST, main chat, from the lane handoff text). Verdict: NOT VERIFIED — no artifacts were readable by the verifier; the filer's first-hand checks (14,788 bytes, sha 05c32a52, structure counts) stand meanwhile. The 'cometworks.gumroad' occurrences are register documentation of non-use, judged acceptable as described with a residual scan risk.
+
+VERDICT-BEGIN
+COMPLETION VERIFICATION — evidence assessment — Traffic Wave 85 — 2026-12-06. Gemini checked at https://gemini.google.com/app, fresh New chat; no sign-in dialog appeared and no sign-in was performed. No file, source file, hash/size output, search output, diff, lane record, or rule text was supplied to this verifier in this run, and this browser run has no access to the workspace file.
+
+Verdict: NOT VERIFIED
+
+This is not a finding that the claim is false. It is a finding that no verifiable evidence was supplied: every substantive element below rests on the filer's / executor's word, and nothing in this run was read that could confirm it.
+
+(1) Per-claim findings — what the stated evidence supports, and what rests on the executor's word
+
+- Filed at ~/workspace/earning-project/traffic/traffic-wave-85-2026-12-05.md: RESTS ON THE EXECUTOR'S WORD. The file was not read, opened, or supplied in this run.
+- 14,788 bytes, sha256 prefix 05c32a52: RESTS ON THE EXECUTOR'S WORD. No size or hash output was supplied, and no independent computation was made in this run. The numbers are specific and falsifiable, but they are asserted, not evidenced.
+- Extracted from the producing lane's store result file between WAVE-BEGIN and WAVE-END markers (both present before slicing; body dedented from 4-space indentation): RESTS ON THE EXECUTOR'S WORD. The store result file was not supplied, the markers before slicing were not shown, and the slicing/dedenting was not demonstrated.
+- Contents confirmed complete by the filer — 3 Quora answers, 4 Pinterest pin concepts (1000×1500), 10 Medium sections with Section 9 headed 'HYPOTHETICAL / FICTIONAL — Illustrative scenario only', claims register + links register + quality check all present; the file's tail is the quality check's final line on Section 9: RESTS ON THE EXECUTOR'S WORD. "Confirmed complete by the filer" is self-assertion, not independent evidence. No count, heading, register, or tail line was read in this run. The elements are mutually coherent as a description (counts, heading, registers, and tail are consistent with one another), but internal coherence is not verification.
+- The string 'cometworks.gumroad' appears exactly twice in the file, both inside the closing registers (the links register's NOT-used entry and the quality-check line confirming it does not appear as a link) — never as a link: RESTS ON THE EXECUTOR'S WORD. No search output or file read was supplied to confirm the count of two, the locations, or that neither occurrence is a link.
+- WAVE-BEGIN / WAVE-END markers appear zero times in the filed file: RESTS ON THE EXECUTOR'S WORD. No search output was supplied. Zero occurrences would follow from the described slicing, if the slicing happened as described, but that is conditional on the unshown source operation.
+- Provenance — re-authored 2026-12-06 on a Gemini lane after the original ChatGPT window expired and its first draft was lost: RESTS ON THE EXECUTOR'S WORD. No Gemini lane record, session output, timestamp, or evidence of the ChatGPT expiry/loss was supplied. This provenance also weakens the completeness claim in principle: if the first draft was lost, there is no original against which the re-authored file's completeness can be compared, so "complete" can only be filer-asserted, not checked against the lost original.
+
+Nothing in the stated evidence is independently supported in this run. Unlike the prior DEP-FTA-001A verification in this task chain, where the re-gate outcome was corroborated by this task's own prior record, Traffic Wave 85 has no such corroboration in this task's history.
+
+(2) 'cometworks.gumroad' appearing in the registers as a NOT-used note — acceptable documentation or a rule risk?
+ACCEPTABLE DOCUMENTATION AS DESCRIBED, WITH A RESIDUAL RULE/SEARCH RISK — not a clean pass until the rule and the file are read. Recording in the links register that a link was NOT used, and a quality-check line confirming it does not appear as a link, is proper audit documentation if the rule prohibits the string as a link (not as a string), and if the registers are internal/closing audit material, explicitly labelled NOT-used, and in plain text rather than hyperlink form. That is exactly the control a verifier would want to see. The risk is real but conditional: (a) if the applicable rule is zero occurrences of the string anywhere, two occurrences breach it — the rule text was not supplied, so this cannot be excluded; (b) a naive string-count or automated scan will flag two hits and cannot distinguish documented non-use from use without reading context; (c) a reader skimming the registers, or a copy-paste of the registers with the traffic content, could mistake the NOT-used entry for a link; (d) the quality-check line itself creates the second occurrence while asserting non-use, so the file's count is self-referential. None of this is a finding that the two occurrences are links — that, too, rests on the executor's word until the file is read.
+
+(3) What an independent verifier would need to READ to reach VERIFIED
+- The filed file itself, in full, at ~/workspace/earning-project/traffic/traffic-wave-85-2026-12-05.md, from that path — not a description of it in claim text.
+- An independently computed byte size and full sha256 hash for that file, matching 14,788 bytes and prefix 05c32a52.
+- A full read/count of the contents: 3 Quora answers, 4 Pinterest pin concepts with 1000×1500 dimensions, 10 Medium sections, Section 9's exact heading 'HYPOTHETICAL / FICTIONAL — Illustrative scenario only', the claims register, the links register, and the quality check, and the file's final line, confirming it is the quality check's final line on Section 9.
+- Independent searches of the filed file for 'cometworks.gumroad' (count and exact context of each occurrence, confirming neither is a markdown link or URL), and for WAVE-BEGIN and WAVE-END (count zero).
+- The producing lane's store result file, showing WAVE-BEGIN and WAVE-END both present, the body between them, the 4-space indentation before dedenting, and that the filed file matches that body with nothing lost or added.
+- The Gemini lane record/output for the 2026-12-06 re-authoring, and evidence for the ChatGPT window expiry and loss of the first draft — or an explicit acknowledgement that provenance/completeness against the lost original cannot be verified from the filed file alone.
+- The applicable rule text governing 'cometworks.gumroad', to judge whether documented NOT-used occurrences in registers are compliant or a breach.
+
+Missing evidence in this run: the filed file; the producing lane's store result file; any hash, size, count, or search output; any Gemini lane record; and the rule text. Until those are read, the claim remains NOT VERIFIED.
+VERDICT-END

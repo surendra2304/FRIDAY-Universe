@@ -1,0 +1,2 @@
+# Gemini 2 — TASK-REL-159-SPEED gate, 2026-12-04 (filed 2026-12-04; Gemini conversation 6eed60c5376d9ad4)
+READY on all four points, no REVISE: measurement validity (30 calls/transport + per-stage timing + NOT_OBSERVABLE honesty), fix binding (Phase 2 cannot drift to an unmeasured stage), proof soundness (the C_t − T_t threshold is decidable by median comparison — T_t = 250ms at C_t ≈ 3,000ms; the ≥200-call workload exercises failover + the prefix/truncation quirks), sizing 10h credible. The record is READY to file.

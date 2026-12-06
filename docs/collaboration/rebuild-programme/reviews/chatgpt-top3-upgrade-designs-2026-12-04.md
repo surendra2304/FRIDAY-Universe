@@ -1,0 +1,13 @@
+# ChatGPT top-3 upgrade designs — 2026-12-04 (conversation 6b1268fa-2488-83ee-958a-5e7f15cec92b)
+Full verbatim text: the ChatGPT conversation (the browser report carried it in full; ~45KB). This file is the structured extract for programme use.
+
+## The 13 tasks (56h total, all BLOCKED_SOURCE / READY_FOR_POOL: NO as delivered)
+FRIDAY (P0_SCOREBOARD, 18h): TASK-FRI-VOICE-SESSION-001 session continuity (S 3h); TASK-FRI-VOICE-RECALL-002 recall correctness (S 3h); TASK-FRI-DELEGATION-003 delegation round-trip (M 4h); TASK-FRI-APPROVAL-004 approval handling — exact-action Telegram binding, zero execution before approval, denial/expiry/modification all block (M 5h); TASK-FRI-SPOKEN-RESULT-005 spoken-result fidelity incl. "no invented success" AC (S 3h).
+Inference (P1, 18h): TASK-INF-CONTRACT-001 versioned task contracts (M 4h); TASK-INF-EVALUATION-002 per-class evaluation harness, no unapproved winner declaration (L 6h); TASK-INF-FALLBACK-003 provider fallback with contract validation + explicit terminal failure (M 5h); TASK-INF-EXPLANATION-004 deterministic route explanations, zero secret exposure (S 3h).
+Memora (P1, 20h): TASK-MEM-SCHEMA-001 visibility/provenance/versioning (M 5h); TASK-MEM-RETRIEVAL-002 retrieval-boundary enforcement, 10/10 identity matrix (M 5h); TASK-MEM-PROMOTION-003 private→inter-agent→universal with lineage (M 5h); TASK-MEM-REVOCATION-004 revocation cascading to descendants, idempotent (M 5h).
+Dependency chains: FRIDAY SESSION→RECALL (also needs MEM-SCHEMA+MEM-RETRIEVAL), SESSION+INF-CONTRACT→DELEGATION→APPROVAL, SESSION+DELEGATION→SPOKEN-RESULT. Inference CONTRACT→EVALUATION/FALLBACK/EXPLANATION. Memora SCHEMA→RETRIEVAL→PROMOTION→REVOCATION.
+Blocker register (Part G): HOST-001/SERVICE-001/PATH-001/ENTRY-001/EVIDENCE-001 (all 13) + FRI-001..004, INF-001..003, MEM-001..004 — all source-recovery items, none inventable.
+Admission rules (Part H): deduplicate against the live board behaviourally; source recovery by Muse; Gemini gate per record; only APPROVE enters READY_POOL; tasks release independently.
+
+## Coordinator source note (2026-12-04, from verified fleet records)
+HOST-001 is partially resolvable from standing verified facts: FRIDAY voice runs on FRIDAY-Server (port 10000, POST /api/chat; LiveKit voice server voice/server.py); Inference runs on FRIDAY-Server (port 8001); Memora runs on Oracle Server 1 (port 8002, Oracle ADB). The remaining blockers (contracts, registries, policies, entrypoint details) are genuine team source-recovery work. These 13 enter the programme as a new design set ("TOP3-OUTCOME-2026-12-04") for Gemini gating after source recovery — they do NOT bypass the queue.

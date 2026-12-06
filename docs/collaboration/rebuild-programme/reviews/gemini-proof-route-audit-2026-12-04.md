@@ -1,0 +1,13 @@
+# Gemini proof-route audit — 2026-12-04 (Gemini conversation 9a2b4508b4754f3d, Comet account)
+
+Verdicts on the released pool's live proof routes:
+
+- TASK-VOI-001 (FRIDAY voice, mid-call provider-key failure) — WILL-FAIL. Cannot inject a key failure mid-call on live LiveKit without revoking a shared key / restarting (drops the room). Fix: scoped test-token-gated room metadata flag (fault_inject=provider_key_401_turn_1) simulating the failure mid-turn + headless LiveKit client streaming a fixture WAV and recording fallback audio.
+- TASK-VYR-061-R1 (VyralX captions+BGM, no watermark) — EXECUTABLE-WITH-FIXES. Fix: lock probe to 3 artifact checks on a known fixture — ffprobe subtitle-stream (or OCR if burned-in), ffmpeg volumedetect over a known silent-speech window (BGM energy), pixel/template match on the known watermark bounding box.
+- TASK-SEN-014-R1 (Sentinel Telegram 1-vs-0) — EXECUTABLE-WITH-FIXES. Fix: canary/dry-run high-risk action to a dedicated test Telegram chat, 30s settle window, assert counts from Telegram API correlated by action_id (not Sentinel's own logs).
+- TASK-COR-009-R1 (Cortex escalation exactly-once) — WILL-FAIL. No canary customer = spam risk; single fire proves at-least-once only; no correlation ID between Cortex logs and provider sent records. Fix: canary customer to a verifier-controlled inbox, fire the same escalation_id twice, reconcile logs vs provider sent-message API by escalation_id. NOTE: COR-009-R1 is in review via PR #3614 — amendment must land before its verdict is attempted.
+- TASK-CORE-003-R1 (scheduled fleet backup + manifest) — WILL-FAIL. On-demand verification can't wait for the timer; "manifest verifies" degrades to file-exists. Fix: two-part probe — confirm timer registration + manually invoke the same backup unit, verify manifest checksums against stored blobs + single-file restore dry-run. NOTE: claimed by M13 — amendment before verdict.
+- TASK-REL-009-R1 (no raw provider error on tool failure) — EXECUTABLE-WITH-FIXES. Prompt-elicited failure is non-deterministic = false-positive risk. Fix: deterministic canary tool failure with a unique sentinel string in the raw error; assert server logs show the failure AND /api/chat reply is clean of the sentinel.
+- 11 canonical re-proof tasks — WILL-FAIL as a class. No new code → no fresh commit/CI/deploy pieces; risk of degrading to health checks. Fix: remap pieces 1–3 for re-proof class to deployed commit SHA + historical CI URL + live host build/version attestation; each task declares one concrete fixture + one non-health behavioural assertion before execution.
+
+Most distrusted: VOI-001 > the 11 re-proofs > COR-009-R1.
