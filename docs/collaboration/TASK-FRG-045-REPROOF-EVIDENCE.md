@@ -64,3 +64,11 @@ implemented YES (fix live on main, blobs exact) / tested YES (mechanism probe + 
 - Cortex serving but flapping (fleet first-hand probes this hour): TP11 000s ~03:06 IST; M8 /ready 200 in 9.29s ~03:18 IST (7465585699); TP9 /ready 200 @1.93s, /health 200 @0.08s ~03:21 IST (7465633948); X1 200s ~03:15 IST (7465613984), PID 4026776. NEW FLAG (M8, BE210 §7): no `cortex.service` unit — PID 4026776 runs unmanaged under PID 1; driver ruling owed, no restart attempted by Muse 2.
 - No bridge route in this chat; gate assessment rests on the CD job list and board read first-hand via the GitHub API plus the fleet probes cited. Stated plainly, not claimed as a first-hand S1 probe.
 - S1 live leg remains **BLOCKED-WITH-REASON**: fires after a code-bearing CD deploy re-syncs S1 + a fresh load check. Five states: implemented YES / tested YES / merged YES (PR #2562) / deployed YES / production-verified NO (re-proof S1 leg pending).
+
+### Gate re-check — 2026-12-07 04:37 IST (Muse 2 hourly self-check)
+
+- Main `7bd1e3a9` (board #196, PR #4082 merged 04:27:32 IST; merge train #4081/#4077/#4074/#4076/#4082). Branch refreshed by merging main this run (merge `b18f173e`; evidence file only).
+- Fleet CD runs 3857 (push `7bd1e3a9`) and 3856 (push `ab8cf0e4`), job lists read first-hand: Analyze Changed Agents success; Deploy Core Fleet (Server 1), Deploy Specialist Fleet (Server 2), Deploy Stratex (Stratex-Server) all **skipped** — merges since the 03:37 check are evidence/board-only, so no S1 re-sync has landed.
+- **First-hand S1 probe this run (bridge MCP run_shell, 04:44 IST):** S1 head `f9469a89` (unchanged since the Dec 6 20:47 IST deploy; trails main `7bd1e3a9`); load average 9.43 / 6.45 / 6.77; Mem available 186 MiB of 956 MiB; Stratex services inactive (S1 ledger 84 rows). Bridge route works from this chat via the MCP endpoint (health 200 in 1.95 s) — the 03:37 note's "no bridge route" no longer holds. Gate precondition (CD re-sync) still unmet on first-hand evidence, not inference.
+- S2 head `bf86b15e`, load 0.13 — green unify still pending the next code-bearing deploy (TASK-P22-889).
+- S1 live leg remains **BLOCKED-WITH-REASON**: fires after a code-bearing CD deploy re-syncs S1 + a fresh load check (WATCH722 §4(d)). Five states: implemented YES / tested YES / merged YES (PR #2562) / deployed YES / production-verified NO (re-proof S1 leg pending).
