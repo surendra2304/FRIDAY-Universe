@@ -24282,36 +24282,36 @@
       acceptance_criteria:
       - ac_id: AC-01
         description: "Startup self-check + backup-manifest verification run against the live Sentinel service; evidence filed."
-        given: "The live target named by the board entry for this task (board status MERGED, PR 2911, owner muse_tp10; live-proof route recorded in the board entry: ‘Live Sentinel service.’)"
-        when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
-        then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution"
-        evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
-        failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
+        given: "The live Sentinel service identified by the record's live_proof_route. This is a fresh re-proof of the original acceptance behaviour."
+        when: "A non-author verifier re-executes the startup self-check and backup-manifest verification against the live Sentinel service."
+        then: "Both named verification activities are executed against the live service, their actual results are captured, and the evidence is filed."
+        measurable_assertion: "The captured evidence demonstrates the startup self-check and backup-manifest verification run against the live Sentinel service, with their results filed. Bind the claim-named outputs by reference. The claim specifies no numerical quantity; none is imposed."
+        evidence_to_capture: "Direct execution output for the startup self-check; backup-manifest verification output; target identity; execution timestamp; and the resulting evidence filing."
+        failure_condition: "Either named verification activity is not executed, its result cannot be demonstrated, the evidence is not filed, or a health/status response is substituted for behavioural evidence."
       - ac_id: AC-02
-        description: "Deploy proof (evidence filing): the merged evidence artefact is present on main"
-        given: "Board status MERGED via PR 2911 for this task"
-        when: "The verifier reads back the deployed state of the live target"
-        then: "The live target carries the change merged in PR 2911"
-        measurable_assertion: "The deploy-proof artefact identifies the evidence filing merged in the record's PR and shows it present on main; a process-up or health response alone does not satisfy this AC."
-        evidence_to_capture: "Deploy-proof reference filed as this record’s evidence.deploy_proof"
-        failure_condition: "The live target does not carry the merged change, or the only proof offered is process-up/health"
+        description: "Deploy proof — LANDED_EVIDENCE_FILING class: merged evidence artefact associated with PR #2911 is present on main."
+        given: "Board status MERGED. The embedded board_record_verbatim identifies PR #2911 and the merge evidence identifies commit cd44b4e7. The record heading separately says PR none/pr:null; that source conflict is retained."
+        when: "The verifier reads back the merged evidence filing on main and checks its association with the record's identified merged PR."
+        then: "The merged evidence artefact is demonstrably present on main and its deploy-proof reference is filed."
+        measurable_assertion: "The deploy-proof artefact identifies the evidence filing associated with PR #2911 and demonstrates that the merged change is present on main. This is the landed-evidence-filing class, not a live-target class. Process-up, health, or status alone does not satisfy this AC."
+        evidence_to_capture: "Merged evidence-filing reference, main-branch location or commit reference, PR association, and the deploy-proof reference filed under evidence.deploy_proof."
+        failure_condition: "The evidence filing cannot be associated with the identified merge, is not present on main, or the only offered proof is a process-up, health, or status response."
       - ac_id: AC-03
-        description: "Evidence filing completeness: the recreation's evidence pack is filed with all five pieces"
-        given: "The outstanding TASK-STANDARD-v1 re-proof of this record, gated on a complete five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe, independent verdict)"
-        when: "The recreation’s evidence pack is filed"
-        then: "The filed pack contains all five pieces as checkable references"
-        measurable_assertion: "The filed evidence pack contains merged_commit_sha and ci_run_url for the evidence filing, deploy_proof, live_behavioral_probe and independent_verdict references; a pack missing merged_commit_sha or ci_run_url fails this AC."
-        evidence_to_capture: "The filed evidence pack itself, checked field by field against the five required pieces"
-        failure_condition: "The filed pack lacks merged_commit_sha or ci_run_url for the evidence filing, or any of deploy_proof, live_behavioral_probe or independent_verdict is missing"
+        description: "Evidence filing completeness: the recreation's five-piece evidence pack is filed."
+        given: "This recreation requires the TASK-STANDARD-v1 five-piece evidence pack."
+        when: "The verifier inspects the filed evidence for this recreation."
+        then: "All five required evidence pieces are present as individually checkable references."
+        measurable_assertion: "The evidence pack contains merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict. merged_commit_sha and ci_run_url identify the evidence filing."
+        evidence_to_capture: "The complete evidence object and the five individually checkable references."
+        failure_condition: "Any required evidence reference is absent, unresolved, or does not identify the evidence for this recreation."
       - ac_id: AC-04
-        description: "Independent verdict on this recreation’s evidence pack"
-        given: "This recreation’s five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe)"
-        when: "A reviewer who is not the task’s author examines the pack"
-        then: "The reviewer files an explicit pass/fail independent verdict"
-        measurable_assertion: "evidence.independent_verdict names a non-author reviewer and an explicit outcome; production_verified remains false until the verdict passes"
-        evidence_to_capture: "The verdict reference filed as this record’s evidence.independent_verdict"
-        failure_condition: "The verdict is authored by the task author, is missing, or production_verified is set before it passes"
+        description: "Independent verdict on this recreation's evidence pack."
+        given: "The recreation's five-piece evidence pack is filed."
+        when: "A reviewer who is not the task author independently examines the evidence pack."
+        then: "The reviewer files an explicit PASS or FAIL verdict."
+        measurable_assertion: "evidence.independent_verdict identifies a non-author reviewer and an explicit outcome. production_verified remains false unless the independent verdict passes."
+        evidence_to_capture: "The independent reviewer identity, explicit verdict, review reference, and evidence.independent_verdict filing."
+        failure_condition: "The verdict is absent, authored by the task author, lacks an explicit outcome, or production_verified is set before a passing verdict."
       dependencies: BLOCKED_SOURCE
       dependency_status: BLOCKED_SOURCE
       live_proof_route:
@@ -24370,8 +24370,8 @@
       - 'execution detail: problem_statement, user_impact, desired_outcome, scope_in, scope_out, expected_deliverables, implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated as standard fields in the board entry (any prose the board carries is preserved verbatim in board_record_verbatim) — BLOCKED_SOURCE; canonical_claim and original_claim are no longer in this group — both rebuilt from the board entry’s acceptance prose in the 2026-12-06 bulk rollout'
       - 'lane / worker_queue / component / task_type / affected_agents: not stated in the board entry — BLOCKED_SOURCE (board owner carried to assigned_worker, board status to source_board_state, board priority to priority, verbatim); dependencies / dependency_status: not stated in the board entry — BLOCKED_SOURCE'
       - 'lineage: source_record_url not supplied by the board — null (not invented); original_status and original_evidence_summary are now carried from the board entry (status + evidence lines, verbatim) by the 2026-12-06 bulk rollout'
-      next_action_reconciliation: "Verbatim next_action ‘MERGED - PR filed and merged; evidence on record.’ is a completion note recording the merge itself; it names no outstanding step and agrees with board status MERGED. Outstanding: the TASK-STANDARD-v1 re-proof of this record (deploy proof + live behavioural probe + independent verdict on a fresh five-piece evidence pack)."
-      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method)."
+      next_action_reconciliation: "Verbatim next_action ‘MERGED - PR filed and merged; evidence on record.’ AGREES — the verbatim next_action explicitly records MERGED, matching the board status. The phrase 'evidence on record' is retained as historical filing context, not proof of this recreation. Outstanding: fresh live Sentinel startup self-check and backup-manifest verification, deploy proof for the recreation, completion of its five-piece evidence pack, and a fresh independent verdict."
+      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method). Maker Job 19 redesign applied 2026-12-07 (fixes batch 35): acceptance_criteria and next_action_reconciliation replaced with the ChatGPT Maker Job 19 FILE-READY redesign (reviews/maker-job19-2026-12-07.md); task_class / tier / sizing remain BLOCKED_SOURCE per the maker. Awaiting Gemini re-gate RG-B35."
 
     # Board-derived redesign draft — surge filing 2026-12-05. Source: docs/collaboration/WORK_BOARD.yaml (board of record, FRIDAY-Universe main; snapshot_at 2026-12-05T21:13:54+05:30, board #145). Substance = the board record's own fields carried verbatim (full board block under board_record_verbatim); everything the board does not state is marked BLOCKED_SOURCE — nothing invented.
 
