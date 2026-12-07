@@ -373,6 +373,8 @@ jobs:
           # inserts apps/core/src on sys.path itself and needs only
           # httpx/fastapi from requirements.txt — see
           # docs/collaboration/TASK-P19-22-EVIDENCE.md.
+          # IntelX truthfulness continuation: these workflow tests changed
+          # with the research contract and must run in this CI job.
           python3 ../scripts/ci_failure_summary.py \
             --pytest \
             --check "test-friday" \
@@ -400,6 +402,10 @@ jobs:
             tests/test_intent_classifier_tier.py \
             tests/test_dispatch_bus_memora_auth.py \
             tests/test_p22_538_drafting_recall.py \
+            tests/test_intelx_manager_and_supervision.py \
+            tests/test_cross_system_research_coordination.py \
+            tests/test_research_briefings_and_dashboard.py \
+            tests/ecosystem/test_seven_systems.py \
             --deselect tests/test_reliability.py::test_retry_on_network_failure \
             --deselect tests/test_reliability.py::test_retry_on_rate_limit \
             --deselect tests/test_reliability.py::test_no_retry_on_auth_error
