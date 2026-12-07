@@ -345,6 +345,7 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
 CRAWL_INTERVAL_SECONDS = 300  # Every 5 minutes
 MAX_ITEMS_PER_FEED = 25
 MAX_ARTICLE_BYTES = 400_000  # 400 KB
+NEWS_DIGEST_BATCH_SIZE = 5
 CHUNK_SIZE = 600
 CHUNK_OVERLAP = 80
 
@@ -600,6 +601,11 @@ async def crawl_once(session_factory: Any | None = None) -> dict[str, Any]:
                         stats["by_agent"][agent] = stats["by_agent"].get(agent, 0) + 1
                         pending_articles_by_agent.setdefault(agent, []).append(article)
                         logger.info(f"[{agent.upper()}] Ingested: {article['title'][:70]}")
+                        pending = pending_articles_by_agent[agent]
+                        if len(pending) % NEWS_DIGEST_BATCH_SIZE == 0:
+                            batch = pending[:NEWS_DIGEST_BATCH_SIZE]
+                            if await _publish_news_digest(agent, batch):
+                                del pending[:NEWS_DIGEST_BATCH_SIZE]
                     else:
                         stats["articles_skipped"] += 1
 
