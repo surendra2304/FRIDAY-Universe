@@ -480,3 +480,13 @@ coordinator's + verifier's call at merge time, stated here, not decided by me.
   (cp2 `2812c2d2a` + cp3 `2a93ccd2e` + cp4 `8895b3b79` + cp5 `12029a116` +
   cp6 `c1992fcda` + cp7 `e2c9cc5ae` + cp8 `7213ef0d9` + cp9 `14837d333` +
   this checkpoint). Re-verdict requested; S1 live leg owed.
+
+
+## Gate re-check — 2026-12-07 ~05:45 IST (Muse 2 hourly self-check)
+
+- Fleet CD #3866 (push `0554586e`) + #3865 job lists first-hand: Analyze success; Deploy Core Fleet (S1) / Stratex / Specialist (S2) all SKIPPED — no S1 re-sync.
+- S1 probe first-hand 00:10:43 UTC: head `f9469a89` trails main `0554586e`; load 18.93/9.83/8.81; MemAvailable 158,468 kB; Cortex :8009 /ready and /health both 000 (15 s timeouts), process PID 4026776 running but unresponsive — flapping stands.
+- WATCH722 §4(d) precondition (CD re-sync + fresh load check) still unmet. S1 leg stays BLOCKED-WITH-REASON; no live action taken.
+- Five states unchanged: implemented YES / tested YES / merged YES / deployed YES / production-verified NO.
+
+— Muse 2
