@@ -26,6 +26,7 @@ from futuris.core.hashing import content_hash_of
 from futuris.core.schemas import Driver, EvidenceRef, Forecast
 from futuris.core.series_providers import SeriesProvider, get_series_provider
 from futuris.core.universe_domains import UNIVERSE_TARGETS, DomainTargetSpec, get_target_spec
+from futuris.connectors.intelx_context import IntelXResearchReport
 from futuris.infra.logging import get_logger
 from futuris.models.registry import model_registry
 from futuris.models.selection import select_best_adapter
@@ -102,20 +103,20 @@ async def generate_universe_forecast(
     now = datetime.now(UTC)
     ctx = dict(context or {})
 
-    intelx_findings = await _fetch_intelx_context(target, now) if not skip_intelx else []
+    intelx_reports = await _fetch_intelx_context(target, now) if not skip_intelx else []
 
     supplied = _caller_supplied_values(ctx)
     if supplied.must_emit:
-        forecast = _forecast_from_caller_context(spec, supplied, ctx, now, intelx_findings)
+        forecast = _forecast_from_caller_context(spec, supplied, ctx, now, intelx_reports)
     elif spec.pipeline_target:
         forecast = await _forecast_from_pipeline(
-            spec, target, now, intelx_findings, model_budget_seconds=model_budget_seconds
+            spec, target, now, intelx_reports, model_budget_seconds=model_budget_seconds
         )
     elif spec.series_provider:
         forecast = await _forecast_from_series_provider(
             spec,
             now,
-            intelx_findings,
+            intelx_reports,
             session=session,
             selector=selector,
             series_fetcher=series_fetcher,
@@ -130,8 +131,10 @@ async def generate_universe_forecast(
                 "deployment; supply context.point_estimate/current_value/probability "
                 "or register a telemetry connector for it"
             ),
-            intelx_findings=intelx_findings,
+            intelx_findings=intelx_reports,
         )
+
+    _apply_intelx_context(forecast, intelx_reports)
 
     if session is not None:
         repo = ForecastRepository(session)
@@ -167,11 +170,92 @@ def _caller_supplied_values(ctx: dict[str, Any]) -> _CallerValues:
     )
 
 
-async def _fetch_intelx_context(target: str, as_of: datetime) -> list[str]:
+async def _fetch_intelx_context(target: str, as_of: datetime) -> list[IntelXResearchReport]:
     """Fetch live IntelX research context, tolerating an unreachable peer."""
-    from futuris.infra.research_context import fetch_research_reports, finding_labels
+    from futuris.infra.research_context import fetch_research_reports
 
-    return finding_labels(await fetch_research_reports(target, as_of))
+    return await fetch_research_reports(target, as_of)
+
+
+def _apply_intelx_context(forecast: Forecast, reports: list[IntelXResearchReport]) -> None:
+    """Attach sourced IntelX signals and conservatively widen forecast ranges.
+
+    Sentiment is explanatory until Futuris has resolved outcomes with which to
+    calibrate its effect on the central estimate. IntelX's explicit volatility
+    factor can widen, but never narrow, the current forecast interval.
+    """
+    forecast.model_metadata = {
+        **forecast.model_metadata,
+        "intelx_context_included": bool(reports),
+        "intelx_report_count": len(reports),
+    }
+    if not reports or forecast.status != ForecastStatus.ACTIVE:
+        return
+
+    evidence: list[EvidenceRef] = []
+    drivers: list[Driver] = []
+    valid_sentiments: list[float] = []
+    volatility_multiplier = 1.0
+    for report in reports:
+        content = {
+            "report_id": str(report.report_id),
+            "asset_or_sector": report.asset_or_sector,
+            "published_at": report.published_at.isoformat(),
+            "summary": report.summary,
+            "sentiment_score": report.sentiment_score,
+            "volatility_impact_factor": report.volatility_impact_factor,
+            "key_findings": report.key_findings,
+            "tags": report.tags,
+        }
+        evidence_id = uuid4()
+        evidence.append(
+            EvidenceRef(
+                evidence_id=evidence_id,
+                source="intelx_research",
+                source_trust=SourceTrust.MEDIUM,
+                signal_class=SignalClass.EXTERNAL,
+                as_of=report.published_at,
+                snapshot_path=f"inline://intelx/reports/{report.report_id}.json",
+                content_hash=content_hash_of(content),
+                evidence_class=EvidenceClass.LIVE,
+            )
+        )
+        sentiment = float(report.sentiment_score)
+        valid_sentiments.append(sentiment)
+        direction = "positive" if sentiment > 0 else "negative" if sentiment < 0 else "neutral"
+        drivers.append(
+            Driver(
+                name=f"intelx:{report.asset_or_sector}: {report.summary[:120]}",
+                direction=direction,
+                strength=min(1.0, abs(sentiment)),
+                leading_or_lagging="leading",
+                evidence_refs=[evidence_id],
+            )
+        )
+        volatility_multiplier = max(
+            volatility_multiplier, float(report.volatility_impact_factor)
+        )
+
+    forecast.evidence.extend(evidence)
+    forecast.drivers.extend(drivers)
+    if volatility_multiplier > 1.0:
+        forecast.range_lower = forecast.prediction - (
+            forecast.prediction - forecast.range_lower
+        ) * volatility_multiplier
+        forecast.range_upper = forecast.prediction + (
+            forecast.range_upper - forecast.prediction
+        ) * volatility_multiplier
+        forecast.assumptions.append(
+            "IntelX-reported volatility impact widened the forecast range; "
+            "the central estimate was not sentiment-adjusted because that effect "
+            "has not been calibrated against resolved outcomes"
+        )
+    forecast.model_metadata = {
+        **forecast.model_metadata,
+        "intelx_sentiment_mean": sum(valid_sentiments) / len(valid_sentiments),
+        "intelx_range_volatility_multiplier": volatility_multiplier,
+        "intelx_central_estimate_adjusted": False,
+    }
 
 
 def _context_drivers(ctx: dict[str, Any], evidence_id: UUID) -> list[Driver]:
@@ -198,7 +282,7 @@ def _forecast_from_caller_context(
     supplied: _CallerValues,
     ctx: dict[str, Any],
     now: datetime,
-    intelx_findings: list[str],
+    intelx_findings: list[IntelXResearchReport],
 ) -> Forecast:
     """Echo caller-supplied estimates, labelled for exactly what they are."""
     point = supplied.point if supplied.point is not None else (supplied.probability or 0.0) * 100.0
@@ -229,17 +313,6 @@ def _forecast_from_caller_context(
     )
 
     drivers = _context_drivers(ctx, evidence_id)
-    drivers.extend(
-        Driver(
-            name=finding,
-            direction="neutral",
-            strength=0.5,
-            leading_or_lagging="leading",
-            evidence_refs=[evidence_id],
-        )
-        for finding in intelx_findings[:2]
-    )
-
     return Forecast(
         forecast_id=uuid4(),
         target=spec.target,
@@ -279,7 +352,7 @@ async def _forecast_from_pipeline(
     spec: DomainTargetSpec,
     target: str,
     now: datetime,
-    intelx_findings: list[str],
+    intelx_findings: list[IntelXResearchReport],
     model_budget_seconds: float | None = None,
 ) -> Forecast:
     """Compute the forecast from configured telemetry, or refuse honestly."""
@@ -312,23 +385,13 @@ async def _forecast_from_pipeline(
         "intelx_context_included": bool(intelx_findings),
         "stage_durations_ms": result.stage_durations_ms,
     }
-    for finding in intelx_findings[:2]:
-        forecast.drivers.append(
-            Driver(
-                name=finding,
-                direction="neutral",
-                strength=0.5,
-                leading_or_lagging="leading",
-                evidence_refs=[d.evidence_id for d in forecast.evidence][:1],
-            )
-        )
     return forecast
 
 
 async def _forecast_from_series_provider(
     spec: DomainTargetSpec,
     now: datetime,
-    intelx_findings: list[str],
+    intelx_findings: list[IntelXResearchReport],
     *,
     session: AsyncSession | None,
     selector: Any | None,
@@ -465,17 +528,6 @@ async def _forecast_from_series_provider(
             evidence_refs=[evidence_id],
         )
     ]
-    drivers.extend(
-        Driver(
-            name=finding,
-            direction="neutral",
-            strength=0.5,
-            leading_or_lagging="leading",
-            evidence_refs=[evidence_id],
-        )
-        for finding in intelx_findings[:2]
-    )
-
     return Forecast(
         forecast_id=uuid4(),
         target=spec.target,
@@ -523,7 +575,7 @@ def _insufficient_data_forecast(
     now: datetime,
     *,
     error: Exception,
-    intelx_findings: list[str] | None = None,
+    intelx_findings: list[IntelXResearchReport] | None = None,
 ) -> Forecast:
     """Return a forecast that states it has no numbers, instead of inventing them."""
     reason = f"{type(error).__name__}: {error}"
@@ -550,6 +602,7 @@ def _insufficient_data_forecast(
             "blocked_reason": "insufficient_data_detected",
             "error": reason,
             "intelx_context_included": bool(intelx_findings),
+            "intelx_report_count": len(intelx_findings or []),
             "prediction_is_not_authorization": True,
         },
         calibration_metrics={"error": "insufficient_data", "detail": reason},
