@@ -15,6 +15,26 @@ from intelx.orchestration.autonomous_researcher import (
 )
 
 
+def test_autonomous_research_topics_cover_all_ten_universe_agents():
+    """The rotating research queue must give every agent current, tailored intel."""
+    agents = {topic["agent"] for topic in AUTONOMOUS_RESEARCH_TOPICS}
+
+    assert agents == {
+        "friday",
+        "inference",
+        "memora",
+        "stratex",
+        "futuris",
+        "intelx",
+        "forge",
+        "sentinel",
+        "cortex",
+        "vyralx",
+    }
+    assert all(topic["objective"].strip() for topic in AUTONOMOUS_RESEARCH_TOPICS)
+    assert all(topic["domain"] in {"market", "security", "technical", "general"} for topic in AUTONOMOUS_RESEARCH_TOPICS)
+
+
 @pytest.mark.asyncio
 async def test_autonomous_researcher_initial_state():
     """Verify default properties and telemetry counters on daemon creation."""
