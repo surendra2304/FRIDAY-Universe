@@ -248,6 +248,98 @@ def test_match_split_fill_five_fills():
     assert results[0]["exit_realized_pnl"] == pytest.approx(-3.40)
 
 
+def test_match_realized_anchor_btc_double_open():
+    # TASK-P22-903: BTCUSDT close 2026-12-04 22:45Z. The daemon opened the
+    # same SHORT twice 9 s apart (two position tags, 0.0053 @ 53077.1 each),
+    # so the broker held 0.0106 while the booked row carries 0.0053. The
+    # venue close (BUY 0.0106 @ 47357, realized +60.6331) fails every qty
+    # leg, so per-fill and order matching miss it and it is double-counted
+    # as a missing close (residual -60.67). The realized anchor matches it:
+    # same price, within 17 s, realized == the row's gross to 0.0000.
+    row = _fill(
+        symbol="BTCUSDT", side="SHORT", qty=0.0053,
+        entry_price=53077.1, exit_price=47357.0,
+        entry_time=START + 100000.0, exit_time=START + 200000.0,
+        gross_pnl=60.63306, fees=0.20079, net_pnl=60.43227,
+    )
+    entry_fills = [
+        _trade(symbol="BTCUSDT", id=401, orderId=28706431223, side="SELL",
+               price="53077.1", qty="0.0053", realizedPnl="0",
+               time=int((START + 100000.0) * 1000)),
+        _trade(symbol="BTCUSDT", id=402, orderId=28706431325, side="SELL",
+               price="53077.1", qty="0.0053", realizedPnl="0",
+               time=int((START + 100009.0) * 1000)),
+    ]
+    exit_fill = _trade(
+        symbol="BTCUSDT", id=403, orderId=28709472313, side="BUY",
+        price="47357", qty="0.0106", realizedPnl="60.63306",
+        time=int((START + 200000.0 - 16.5) * 1000),
+    )
+    trades = {"BTCUSDT": entry_fills + [exit_fill]}
+    results, counts = job.match_ledger_rows([row], trades)
+    assert counts == {"BOTH": 1}
+    assert results[0]["exit_match_mode"] == "realized"
+    assert results[0]["exit_order_id"] == "28709472313"
+    assert results[0]["exit_fill_ids"] == ["403"]
+    assert results[0]["exit_realized_pnl"] == pytest.approx(60.63306)
+    # The anchored fills are consumed: the close is not a missing close.
+    groups = job.group_venue_orders(
+        trades,
+        {"BTCUSDT": [{"orderId": 28709472313, "status": "FILLED",
+                      "side": "BUY", "type": "MARKET",
+                      "time": int((START + 200000.0 - 16.5) * 1000),
+                      "updateTime": int((START + 200000.0 - 16.5) * 1000)}]},
+    )
+    missing, _ = job.find_missing_closes(groups, {
+        ("BTCUSDT", fid): 1
+        for fid in results[0]["entry_fill_ids"] + results[0]["exit_fill_ids"]
+    })
+    assert missing == []
+
+
+def test_match_zero_gross_row_never_anchors():
+    # TASK-P22-903: a zero-gross booking must NOT anchor to a real close.
+    # The Dec-4 XRPUSDT row (SHORT 93.7, booked gross 0.0 at the mark
+    # exit 0.8809) sits over the venue close (BUY 93.7 @ 0.699, realized
+    # +21.1762). Price is 20% off, and |0 - 21.18| far exceeds the 0.05
+    # anchor tolerance — the row stays unmatched and the close stays a
+    # missing close until the booking itself is corrected.
+    row = _fill(
+        symbol="XRPUSDT", side="SHORT", qty=93.7,
+        entry_price=0.925, exit_price=0.8809,
+        entry_time=START + 100000.0, exit_time=START + 200000.0,
+        gross_pnl=0.0, fees=0.0, net_pnl=0.0,
+    )
+    entry_fill = _trade(
+        symbol="XRPUSDT", id=501, orderId=3556694000, side="SELL",
+        price="0.925", qty="93.7", realizedPnl="0",
+        time=int((START + 100000.0) * 1000),
+    )
+    exit_fill = _trade(
+        symbol="XRPUSDT", id=502, orderId=3556694063, side="BUY",
+        price="0.6990", qty="93.7", realizedPnl="21.1762",
+        time=int((START + 200000.0 - 12.3) * 1000),
+    )
+    trades = {"XRPUSDT": [entry_fill, exit_fill]}
+    results, counts = job.match_ledger_rows([row], trades)
+    assert counts == {"ENTRY_ONLY": 1}
+    assert results[0]["exit_match_mode"] is None
+    assert results[0]["exit_realized_pnl"] is None
+    groups = job.group_venue_orders(
+        trades,
+        {"XRPUSDT": [{"orderId": 3556694063, "status": "FILLED",
+                      "side": "BUY", "type": "MARKET",
+                      "time": int((START + 200000.0 - 12.3) * 1000),
+                      "updateTime": int((START + 200000.0 - 12.3) * 1000)}]},
+    )
+    missing, _ = job.find_missing_closes(groups, {
+        ("XRPUSDT", fid): 1 for fid in results[0]["entry_fill_ids"]
+    })
+    assert len(missing) == 1
+    assert missing[0]["order_id"] == "3556694063"
+    assert missing[0]["realized_pnl"] == pytest.approx(21.1762)
+
+
 # -- order grouping + missing closes ------------------------------------------
 
 

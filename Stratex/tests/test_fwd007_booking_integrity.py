@@ -160,6 +160,39 @@ def test_reconciler_books_daemon_opened_position(tmp_path, monkeypatch):
     assert json.loads(legacy[0])["strategy"] == "strategy_test_alpha"
 
 
+_ZEROS_PNL = {"net": 0.0, "gross": 0.0, "fees": 0.0, "trades": 0,
+              "last_price": 0.0, "last_time": 0}
+
+
+def test_reconciler_never_books_zero_gross_on_empty_venue_read(tmp_path, monkeypatch):
+    """TASK-P22-903: the adapter's zeros dict (no fills found) must not be
+    booked as broker truth. A daemon-opened SHORT whose venue read comes
+    back empty falls through to the ticker estimate — nonzero gross,
+    labelled estimate — instead of a $0 row (the Dec-3..5 zero-gross
+    bookings that pushed missing closes 3 -> 11)."""
+    adapter = _StubAdapter(live=[], pnl=dict(_ZEROS_PNL))
+    engine = _StubEngine(adapter)
+    engine.positions[_KEY] = _StubPos(
+        "USDJPY", side="SHORT", quantity=15.0,
+        entry_price=159.691, mark_price=160.0,
+    )
+    engine.position_opened_at[_KEY] = int(time.time() * 1000) - 60_000
+    engine.position_strategy[_KEY] = "strategy_test_alpha"
+    engine.position_timeframe[_KEY] = "1d"
+    daemon = _make_daemon(engine, tmp_path, monkeypatch)
+
+    daemon._reconcile_positions()
+
+    assert _KEY not in engine.positions
+    rows = fill_ledger.read_fills()
+    assert len(rows) == 1
+    assert rows[0]["gross_pnl"] == pytest.approx(-4.635)
+    assert rows[0]["net_pnl"] == pytest.approx(-4.635)
+    assert rows[0]["fees"] == pytest.approx(0.0)
+    assert rows[0]["fees_source"] == "estimate"
+    assert engine.realized_pnl == pytest.approx(100.0 - 4.635)
+
+
 def test_clean_sweep_clears_latched_untracked_alert(tmp_path, monkeypatch):
     fill_ledger.raise_alert("untracked_position", "stale latch from an earlier raise")
     assert "untracked_position" in fill_ledger.active_alerts()
