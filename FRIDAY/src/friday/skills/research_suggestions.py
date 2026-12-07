@@ -40,16 +40,6 @@ class ResearchSuggestionEngine:
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._suggestions: dict[str, ResearchSuggestion] = {}
-        self._init_defaults()
-
-    def _init_defaults(self) -> None:
-        """Seeds standard proactive research proposals based on nominal state."""
-        self.generate_suggestions_from_ecosystem({
-            "trading_bot": {"top_asset": "ETH", "allocation_pct": 42.0},
-            "sentinel": {"open_vulnerabilities": ["JWT Algorithm Confusion", "CORS Wildcard"]},
-            "nexus": {"new_geography": "DACH Region (Germany/Austria)", "traffic_growth_pct": 28.0},
-            "forge": {"active_stack": "Distributed WebSockets"},
-        })
 
     def generate_suggestions_from_ecosystem(
         self,
@@ -61,26 +51,37 @@ class ResearchSuggestionEngine:
 
             # 1. Trading Bot Evaluation
             trade = ecosystem_state.get("trading_bot", {})
-            top_asset = trade.get("top_asset", "BTC")
-            alloc = trade.get("allocation_pct", 0.0)
-            if alloc >= 30.0 or top_asset:
+            trade = trade if isinstance(trade, dict) else {}
+            top_asset = trade.get("top_asset")
+            alloc = trade.get("allocation_pct")
+            has_alloc = isinstance(alloc, (int, float)) and not isinstance(alloc, bool)
+            if isinstance(top_asset, str) and top_asset.strip():
+                top_asset = top_asset.strip()
+                exposure = f" ({alloc:.0f}% allocation)" if has_alloc else ""
+                rationale = f"Reported portfolio exposure is {alloc:.0f}% in {top_asset}." if has_alloc else f"Trading telemetry reported {top_asset}; allocation was not reported."
+                topic = (
+                    f"{top_asset} market catalysts and regulatory risk"
+                    if not has_alloc or alloc < 30.0
+                    else f"{top_asset} market catalysts, liquidity, and regulatory risk"
+                )
                 sid = f"sug-trade-{top_asset.lower()}"
                 sug = ResearchSuggestion(
                     suggestion_id=sid,
                     subsystem="trading_bot",
-                    prompt=f"Your trading bot is heavily positioned in {top_asset} ({alloc:.0f}% allocation) — want me to research regulatory risks and institutional ETF flows?",
-                    suggested_topic=f"{top_asset} institutional liquidity drivers and regulatory risk outlook",
+                    prompt=f"Trading telemetry reports {top_asset}{exposure} — want me to research current market context?",
+                    suggested_topic=topic,
                     domain_hint="market",
                     depth="standard",
-                    rationale=f"High portfolio exposure ({alloc:.0f}%) in {top_asset}.",
+                    rationale=rationale,
                 )
                 self._suggestions[sid] = sug
                 new_suggestions.append(sug)
 
             # 2. Sentinel Security Evaluation
             sec = ecosystem_state.get("sentinel", {})
-            vulns = sec.get("open_vulnerabilities", [])
-            if vulns:
+            sec = sec if isinstance(sec, dict) else {}
+            vulns = sec.get("open_vulnerabilities")
+            if isinstance(vulns, list) and vulns and all(isinstance(v, str) for v in vulns):
                 top_vuln = vulns[0]
                 sid = "sug-sec-auth"
                 sug = ResearchSuggestion(
@@ -97,23 +98,29 @@ class ResearchSuggestionEngine:
 
             # 3. Nexus Website Evaluation
             nexus = ecosystem_state.get("nexus", {})
+            nexus = nexus if isinstance(nexus, dict) else {}
             geo = nexus.get("new_geography")
-            if geo:
+            if isinstance(geo, str) and geo.strip():
+                geo = geo.strip()
+                growth = nexus.get("traffic_growth_pct")
+                has_growth = isinstance(growth, (int, float)) and not isinstance(growth, bool)
+                growth_text = f" with a reported {growth:g}% traffic change" if has_growth else ""
                 sid = "sug-nexus-geo"
                 sug = ResearchSuggestion(
                     suggestion_id=sid,
                     subsystem="nexus",
-                    prompt=f"Nexus shows a 28% traffic surge from {geo} — want competitive research on competitors and conversion tactics in that market?",
+                    prompt=f"Nexus reports visitors from {geo}{growth_text} — want competitive research for that market?",
                     suggested_topic=f"Enterprise SaaS competitor landscape and localization in {geo}",
                     domain_hint="competitive",
                     depth="standard",
-                    rationale="Regional visitor traffic spike detected.",
+                    rationale=(f"Reported traffic change: {growth:g}%." if has_growth else "A new visitor geography was reported; growth was not reported."),
                 )
                 self._suggestions[sid] = sug
                 new_suggestions.append(sug)
 
             # 4. Forge Engineering Evaluation
             forge = ecosystem_state.get("forge", {})
+            forge = forge if isinstance(forge, dict) else {}
             stack = forge.get("active_stack")
             if stack:
                 sid = "sug-forge-arch"
