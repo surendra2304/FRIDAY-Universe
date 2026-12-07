@@ -174,3 +174,101 @@ after end-to-end watch.
   `p22634_watch_sheet*.jpg`, `p22634_pool_sorted.txt`.
 - Render held at
   `VyralX/media/edited_videos/p22634_REZwUljF8cc_karaoke.mp4` (server 5).
+
+---
+
+## Checkpoint 1 — TP6 leg 2: sweep batch 13 (Short #8 NOT complete)
+
+Claimed by Muse TP6 (hub #4051 comment 7476907278, ~14:35 IST 2026-12-07;
+WATCH756 §3 unclaimed + board #217 AVAILABLE). Branch
+`musetp6/task-p22-634-vyralx-subtitle-short-8` @ live main head `8a3ae2cd`.
+Live leg verified first-hand this run: bridge UP (S1+S2 ONLINE,
+laptop_bridge READY); VyralX.service active/running on Server 5,
+:8010 LISTEN python PID 316178 (unchanged since WATCH630), /health 200
+in 0.002 s, status ok, version 0.2.0.
+
+## Status — LEG 2 COMPLETE (sweep batch 13, 12 clips); NO CLEAN SOURCE YET
+
+- Sweep batch 13 (12 clips) complete on VyralX-Server (server 5):
+  faster-whisper base 1.2.1, word timestamps, venv python
+  (`/opt/friday_universe/venv/bin/python`); 2 dense-EN candidates
+  frame-screened (8 frames each, viewed first-hand); **both REJECTED
+  for burned-in captions 8/8 frames**. No renderable source found yet.
+- Tally: sweeps 9–13: **60 clips, 0 clean sources**. Frame-screen
+  caption-burn rate now **14/14** across batches 10–13.
+- Pool state (recomputed live this run from the sweep jsonls + pool +
+  manifest): 116 raw eleven-char pool files; 60 swept; 11 published
+  (3 overlap swept: REZwUljF8cc, bS_CSAPHjUY, heI4DLab-l8); 6 excluded
+  (4 speech-free, 1sYGq2no4Tk watermark, 1s_rHwFWHqA fallback-only);
+  **42 raw remain unswept + unpublished** (list below). The other ~116
+  files in `viral_sources/` are `framed-<id>-<hash>-excerpt` products
+  of the render pipeline, not raw sources.
+- Fresh-angle question carried: the alphabetical sweep has now covered
+  60/116 raw sources at 0 clean with a 14/14 frame burn rate. The next
+  leg needs the coordinator's fresh-angle ruling — candidates: (a) new
+  discovery queries (most-popular / fresh YouTube search, S2
+  find_viral_candidates + download test — download route unverified,
+  PO-token 403 risk); (b) screen the pre-framed excerpts as a source
+  class; (c) continue the alphabetical sweep through the remaining 42
+  (expected yield ~0 at the current burn rate — disclosed, not assumed).
+  No render, no publish this leg; publish stays HELD per the lane.
+
+## Sweep batch 13 — 12 clips (E4nT85y858s → J4CPWqbZo_Q; `/tmp/p22634_sweep13[a-c].jsonl`)
+
+| Clip | Dur | Lang | Words | Speech | Verdict |
+|---|---|---|---|---|---|
+| E4nT85y858s | 14.0 s | en 0.775 | 39 | 6.3 s | Rambling/repetitive ("Yo, yo, yo..."), no point — REJECT at sweep |
+| FRM2btD4QP8 | 30.3 s | en 0.273 | 1 | 0.3 s | No speech — REJECT |
+| FVMrZCt3gEM | 26.1 s | en 0.998 | 106 | 21.9 s | Dense EN — AirPods live-translation in China anecdote. Frame-screened, REJECT |
+| Fg3e2swW7DU | 17.6 s | en 0.269 | 2 | 2.0 s | No speech — REJECT |
+| Fmn8cqM59Dk | 20.3 s | en 0.443 | 31 | 12.0 s | Repetitive ("Good ride" x9), no point — REJECT at sweep |
+| G69uJnkZu1Q | 15.6 s | en 0.978 | 29 | 6.3 s | Thin/fragmentary, no point — REJECT at sweep |
+| I30ZiaKO7yw | 40.8 s | en 0.516 | 51 | 9.1 s | Rambling sports chatter, no point — REJECT at sweep |
+| I3D6MnvasDA | 22.1 s | en 0.606 | 39 | 21.5 s | Song lyrics — REJECT |
+| I3khpjr5DT8 | 21.3 s | ja 0.401 | 34 | 13.9 s | Japanese — REJECT |
+| IUidQeRPlRY | 30.8 s | en 0.915 | 12 | 5.7 s | Thin/repetitive ("Stop! Stop!") — REJECT at sweep |
+| IqbgdBj2Gd8 | 21.1 s | en 0.642 | 8 | 1.8 s | No speech — REJECT |
+| J4CPWqbZo_Q | 46.8 s | en 0.997 | 169 | 43.9 s | Dense EN — de-extinction company / woolly mammoth ("real life Jurassic Park"). Frame-screened, REJECT |
+
+## Frame screens batch 13 — both REJECTED (burned-in captions throughout)
+
+- **FVMrZCt3gEM**: captions on 8/8 frames ("AIRPODS TO",
+  "TRANSLATION AND UNDERSTAND", "WORK AT ALL", "AT HIM OH",
+  "ALREADY SPOKEN ANOTHER", "IN THIS YEAR" x2). REJECT.
+- **J4CPWqbZo_Q**: captions on 8/8 frames ("ARE DE-EXTINCTING",
+  "WORKING ON IS", "ARE BIGGER THEY", "EARS AND SO",
+  "MAKING AN EMBRYO", "A MAMMOTH", "IDENTICAL TO A",
+  "TO GET THERE"). REJECT. (Meaning-gate note: the mammoth point
+  itself is strong — "scientists are bringing back the woolly
+  mammoth" — but the source is caption-burned throughout, so it
+  cannot carry the subtitle-only lane.)
+
+## What remains
+
+- 42 raw unswept + unpublished (alphabetical, after J4CPWqbZo_Q):
+  JgurBU0zHMI, L68eXIVnYxg, LW0UL5vsVEo, MF1o8Nvp2ow, MGbXzix5rvU,
+  Myjedyp5Iwo, NzzbCP5qeUk, OD22QxqyfNI, OUsf3hn2jns, P0z6A1Ufltw,
+  PLGSvGqLyc4, PMMg1GbeJHA, Pfxp6mysc90, Pj6p6e8eEp0, R1Ehb3JA-cM,
+  RO5vEQXBUWE, Reu-iU0pifQ, S1NBfBzgrtw, T1dRAJxXO7E, Tk5jeGLyOrk,
+  UbhdAqyGtcc, UxKP4Z47JZA, VLhyp-XEJxs, Vc8idEnZXyE, VcMoAckex2M,
+  WFK4bgsbvNE, WmL-HuGDm9E, X40_0uqYbio, XV4tDwBtNIY, XZOD504fLlo,
+  YighH7kkd0o, YzkctaKtQ0g, ZMEj8iQFz4U, ai8Xib84qqA, b8hk_ZDPqZg,
+  bhw0Cxw9WGs, bsMivO-xW9I, c7Eydjez4UA, e0FxzdhmJt8, ecuEdD-fwGU,
+  kojFY5r5LYg, un-iSWB1JhM. (bhw0Cxw9WGs is the WATCH604 §3 trim
+  precedent clip; it has 4 framed excerpts on server 5.)
+- First clean source → trim verdict (coordinator rules on any trim) →
+  gates → render → machine watch → end-to-end watch → evidence PR →
+  paired verdict → merge. Publish only after the end-to-end watch and
+  the owner format gate. No upload, no publish this leg.
+
+## Working files
+
+- Workspace `~/workspace/musetp6/task-p22-634/`: `p22634_sweep13[a-c].py`
+  (md5 00025344… / 68567c86… / a2ff2dd0…), `p22634_screen13.py` (md5
+  fd9d4471…), `screen13_FVMrZCt3gEM.jpg` (15,804 B, md5
+  1fa3fe9de0ca810982f76d24735c27df), `screen13_J4CPWqbZo_Q.jpg`
+  (13,285 B, md5 4784790e38cdca7d8274f8852382d60c) — both sheets
+  fetched byte-exact (md5-verified) and viewed first-hand.
+- Server 5 `/tmp/`: `p22634_sweep13[a-c].py`, `p22634_sweep13[a-c].jsonl`,
+  `p22634_words13[a-c]_<id>.json`, `p22634_screen13.py`,
+  `p22634_13f_<id>_<i>.jpg`, `p22634_screen13_<id>.jpg`.
