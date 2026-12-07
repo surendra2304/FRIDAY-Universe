@@ -15,8 +15,8 @@ The FRIDAY Universe is a multi-agent AI platform consisting of 10 specialized ag
 | 5 | Inference | 5004 | Reasoning Engine | 30 |
 | 6 | Forge | 5005 | Autonomous Coding | 28 |
 | 7 | Memora | 5006 | Memory Intelligence | 34 |
-| 8 | IntelX | 5007 | Threat Intelligence | 14 |
-| 9 | Futuris | 5008 | Predictive Intelligence | 13 |
+| 8 | IntelX | 5007 | Universe-Wide Research & Intelligence (including threat intelligence) | 14 |
+| 9 | Futuris | 5008 | Universe-Wide Forecasting | 13 |
 | 10 | Sentinel | 5009 | Security Operations | 22 |
 
 **Total deep modules: 321**
@@ -53,9 +53,9 @@ The universe includes 21 cross-cutting modules in `FRIDAY/apps/core/src/friday_c
 | Forge | Sentinel | Code review security scanning |
 | VyralX | Inference | Content reasoning |
 | VyralX | Sentinel | Content security scanning |
-| IntelX | Memora | Threat memory persistence |
-| Futuris | IntelX | Threat forecasting |
-| Stratex | Futuris | Market prediction |
+| IntelX | Memora | Research and intelligence memory |
+| IntelX | Futuris | Cross-domain research context for forecasting |
+| Futuris | Stratex | Market forecasts for demo-trading decisions |
 | Cortex | Memora | Decision context recall |
 | Sentinel | IntelX | Threat intelligence enrichment |
 
