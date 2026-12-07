@@ -34,12 +34,49 @@ from friday.skills.intelx_manager import (
 )
 
 
-def test_intelx_manager_api_operations():
-    skill = IntelXManagerSkill()
+def _fake_intelx_api():
+    counter = 0
+
+    def respond(method, url, payload):
+        nonlocal counter
+        counter += 1
+        return {
+            "status": "SUCCESS",
+            "run_id": f"run-{counter}",
+            "query": payload["question"],
+            "findings": [{
+                "finding_id": f"finding-{counter}",
+                "statement": f"IntelX sourced finding for {payload['question']}",
+                "confidence_score": 0.8,
+                "citations": [{"source_url": "https://research.example/source"}],
+                "quote": "Evidence excerpt",
+            }],
+            "contradictions": [{
+                "topic": "Source disagreement",
+                "perspective_a": {"claim": "Claim A", "source": "Source A", "evidence": "Excerpt A"},
+                "perspective_b": {"claim": "Claim B", "source": "Source B", "evidence": "Excerpt B"},
+            }],
+            "text_response": "Sourced answer [1].",
+            "spoken_summary": "Sourced answer.",
+        }
+
+    return respond
+
+
+def test_intelx_manager_api_operations(monkeypatch):
+    class LiveHealth:
+        async def ask_intelx(self, query):
+            return {"metadata": {"endpoint_response_received": True, "research_completed": False}}
+
+    monkeypatch.setattr(
+        "friday.ecosystem.fleet_client.get_shared_fleet_client", lambda: LiveHealth()
+    )
+    skill = IntelXManagerSkill(api_client=_fake_intelx_api())
 
     # 1. Health check
     health = skill.get_intelx_health()
-    assert health["status"] == "HEALTHY"
+    assert health["status"] == "PROCESS_LIVE"
+    assert health["research_verified"] is False
     assert health["trust_level"] == TrustLevel.UNTRUSTED_EXTERNAL.value
 
     # 2. Domain Auto-Detection
@@ -61,7 +98,7 @@ def test_intelx_manager_api_operations():
     # 4. Query status
     status = skill.get_research_status(res_quick["run_id"])
     assert status["success"] is True
-    assert status["phase"] == "SEARCHING"
+    assert status["phase"] == "COMPLETED"
 
     # 5. Query findings with confidence ranking
     findings = skill.get_research_findings()
@@ -77,35 +114,41 @@ def test_intelx_manager_api_operations():
     # 7. Query reports (markdown and JSON)
     rep_md = skill.get_research_report(report_format="markdown")
     assert rep_md["success"] is True
-    assert "Verified Findings" in rep_md["markdown_report"]
+    assert "Sourced answer" in rep_md["markdown_report"]
 
     rep_json = skill.get_research_report(report_format="json")
     assert rep_json["success"] is True
     assert isinstance(rep_json["findings"], list)
 
-    # 8. Cancel research
+    # Completed live research is not cancellable.
     cancel_res = skill.cancel_research(res_quick["run_id"])
-    assert cancel_res["success"] is True
-    assert cancel_res["status"] == "CANCELLED"
+    assert cancel_res["success"] is False
 
 
-def test_intelx_manager_voice_commands():
-    skill = IntelXManagerSkill()
+def test_intelx_manager_voice_commands(monkeypatch):
+    class LiveHealth:
+        async def ask_intelx(self, query):
+            return {"metadata": {"endpoint_response_received": True, "research_completed": False}}
+
+    monkeypatch.setattr(
+        "friday.ecosystem.fleet_client.get_shared_fleet_client", lambda: LiveHealth()
+    )
+    skill = IntelXManagerSkill(api_client=_fake_intelx_api())
 
     # 1. "Research [topic]"
     res1 = skill.execute("Research Ethereum L2 compression algorithms")
     assert res1.success is True
-    assert "IntelX Research Task Submitted" in res1.output
+    assert "IntelX Research Complete" in res1.output
 
     # 2. "Deep dive into [topic]"
     res2 = skill.execute("Deep dive into Homomorphic Encryption benchmarks")
     assert res2.success is True
-    assert "IntelX Deep Dive Initiated" in res2.output
+    assert "IntelX Deep Dive Complete" in res2.output
 
     # 3. "Quick scan on [topic]"
     res3 = skill.execute("Quick scan on SQLite WAL performance")
     assert res3.success is True
-    assert "IntelX Quick Scan Initiated" in res3.output
+    assert "IntelX Quick Scan Complete" in res3.output
 
     # 4. "What did the research find?"
     res4 = skill.execute("What did the research find?")
@@ -123,10 +166,10 @@ def test_intelx_manager_voice_commands():
     assert "Disputed Claims & Contradictions" in res6.output
 
     # 7. "Cancel the research"
-    skill.submit_research("Active research on decentralized compute", depth="standard")
+    # There is no long-running local run after the synchronous IntelX result.
     res7 = skill.execute("Cancel the research")
     assert res7.success is True
-    assert "Research Cancelled" in res7.output
+    assert "No active research runs" in res7.output
 
     # 8. "Research status"
     res8 = skill.execute("Research status")
@@ -136,6 +179,7 @@ def test_intelx_manager_voice_commands():
 
 def test_research_supervisor_operator_alerts():
     skill = IntelXManagerSkill()
+    skill.get_intelx_health = lambda: {"status": "PROCESS_LIVE"}
     operator = ResearchSupervisorOperator(skill=skill, poll_interval_sec=60.0)
 
     # Initial cycle
@@ -175,7 +219,7 @@ def test_research_supervisor_operator_alerts():
 
     alerts = operator.run_cycle()
     assert any(a["severity"] == "INFO" and "Quantum Key Distribution" in a["voice_message"] for a in alerts)
-    assert any("1 verified findings, 1 disputed" in a["voice_message"] for a in alerts)
+    assert any("1 IntelX findings, 1 contradiction record(s)" in a["voice_message"] for a in alerts)
 
     # 2. Mid-Run Contradiction Alert
     new_contra = ResearchContradiction(

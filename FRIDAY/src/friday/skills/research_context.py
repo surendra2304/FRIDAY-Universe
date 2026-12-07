@@ -36,7 +36,7 @@ class ResearchContextInjector:
             research_notes.append(f"• [IntelX Market Research]: {r['topic']} — Top Finding: {r.get('top_finding')}")
 
         if not research_notes:
-            research_notes.append(f"• [IntelX Market Research]: Macro conditions nominal for {asset}. No anomalous regulatory alerts.")
+            research_notes.append("No matching IntelX market research is available; no market condition is inferred.")
 
         enriched = dict(trading_briefing)
         enriched["market_research_context"] = {
@@ -60,13 +60,13 @@ class ResearchContextInjector:
             threat_intelligence.append(f"• [IntelX Threat Intel]: {r['topic']} — Evidence: {r.get('top_finding')}")
 
         if not threat_intelligence:
-            threat_intelligence.append(f"• [IntelX Threat Intel]: Active monitoring for {cve_or_vulnerability} exploitation in the wild.")
+            threat_intelligence.append("No matching IntelX security research is available; exploitation status is unknown.")
 
         enriched = dict(security_report)
         enriched["threat_research_context"] = {
             "target_vulnerability": cve_or_vulnerability,
             "threat_intelligence": threat_intelligence,
-            "remediation_priority": "CRITICAL_ELEVATED" if "critical" in cve_or_vulnerability.lower() else "STANDARD",
+            "remediation_priority": "UNDETERMINED_FROM_RESEARCH",
             "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
         }
         return enriched
@@ -84,7 +84,7 @@ class ResearchContextInjector:
             tech_recommendations.append(f"• [IntelX Technical Research]: {r['topic']} — Recommendation: {r.get('top_finding')}")
 
         if not tech_recommendations:
-            tech_recommendations.append(f"• [IntelX Technical Research]: Standard modern architectural patterns recommended for {architecture_topic}.")
+            tech_recommendations.append("No matching IntelX technical research is available; no architecture recommendation is inferred.")
 
         enriched = dict(build_spec)
         enriched["technical_research_context"] = {
@@ -107,7 +107,7 @@ class ResearchContextInjector:
             competitive_intel.append(f"• [IntelX Competitive Intel]: {r['topic']} — Comparison: {r.get('top_finding')}")
 
         if not competitive_intel:
-            competitive_intel.append(f"• [IntelX Competitive Intel]: {competitor_name} pricing & feature matrix logged for positioning.")
+            competitive_intel.append("No matching IntelX competitive research is available; pricing and features remain unknown.")
 
         enriched = dict(nexus_insights)
         enriched["competitive_research_context"] = {

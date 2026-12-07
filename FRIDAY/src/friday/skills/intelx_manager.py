@@ -477,7 +477,9 @@ class IntelXManagerSkill(BaseSkill):
                 if active:
                     target_run = active[0]
 
-            if not target_run:
+            if not target_run or target_run.phase not in {
+                "SEARCHING", "PLANNING", "SYNTHESIZING", "CONTRADICTION_CHECK"
+            }:
                 return {"success": False, "error": "No active research runs found to cancel."}
 
             target_run.phase = "CANCELLED"

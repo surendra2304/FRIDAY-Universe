@@ -66,7 +66,10 @@ class ResearchSupervisorOperator(BaseOperator):
 
             # 1. Check IntelX Service Connectivity
             health = self.skill.get_intelx_health()
-            if health.get("status") != "HEALTHY":
+            # A live health endpoint proves process reachability only. It does
+            # not prove that research succeeded, but it is sufficient to poll
+            # the local record of completed/failed research tasks.
+            if health.get("status") not in {"HEALTHY", "PROCESS_LIVE"}:
                 if self.supervisor_state.unreachable_since is None:
                     self.supervisor_state.unreachable_since = now
                 elif now - self.supervisor_state.unreachable_since > timedelta(minutes=2):
@@ -84,13 +87,13 @@ class ResearchSupervisorOperator(BaseOperator):
 
             # 2. Check for Completed Research Runs
             for rid, run in self.skill._runs.items():
-                if run.phase == "COMPLETED" and rid not in self.supervisor_state.known_completed_run_ids:
+                if run.phase in {"COMPLETED", "DEGRADED"} and rid not in self.supervisor_state.known_completed_run_ids:
                     self.supervisor_state.known_completed_run_ids.append(rid)
                     verified_count = len(run.findings)
                     disputed_count = len(run.contradictions)
                     voice_msg = (
                         f"Your research on '{run.question}' is ready — "
-                        f"{verified_count} verified findings, {disputed_count} disputed."
+                        f"{verified_count} IntelX findings, {disputed_count} contradiction record(s)."
                     )
                     alerts.append({
                         "severity": "INFO",

@@ -1,6 +1,6 @@
-"""Persistent Research Library for FRIDAY Operating System.
+"""In-process research index for results returned by IntelX.
 
-Provides persistent storage, semantic/keyword indexing, cross-referencing,
+Provides in-process indexing, keyword search, cross-referencing,
 and confidence-weighted retention decay for completed IntelX research runs:
 - Indexed by topic, domain, keywords, and timestamp
 - Voice searchable ("What did we find about quantum computing last month?")
@@ -8,7 +8,6 @@ and confidence-weighted retention decay for completed IntelX research runs:
 - Cross-reference detection comparing new research against historical archives
 """
 
-import os
 import re
 import threading
 from dataclasses import dataclass, field
@@ -50,46 +49,16 @@ class ResearchArchiveEntry:
 
 
 class ResearchLibrary:
-    """Persistent storage, indexing, search, and decay engine for IntelX research."""
+    """In-process index; entries are not persisted across process restarts.
+
+    ``storage_file`` is retained as a constructor compatibility argument only;
+    this implementation does not read from or write to that path.
+    """
 
     def __init__(self, storage_file: str | None = None) -> None:
-        self.storage_file = storage_file or os.path.join("data", "research_library.json")
+        self.storage_file = None
         self._lock = threading.RLock()
         self._entries: dict[str, ResearchArchiveEntry] = {}
-        self._init_defaults()
-
-    def _init_defaults(self) -> None:
-        """Seeds standard baseline archived research."""
-        baseline_id = "arch-qc-2026-08"
-        findings = [
-            ArchivedFinding(
-                finding_id="f-arch-01",
-                claim="NIST formally published ML-KEM and ML-DSA post-quantum standards.",
-                confidence=0.98,
-                citations=["NIST FIPS 203"],
-                evidence_spans=["August 2024 final standard publication."],
-            ),
-            ArchivedFinding(
-                finding_id="f-arch-02",
-                claim="Fault-tolerant Shor implementation on RSA-2048 requires 20M physical qubits.",
-                confidence=0.91,
-                citations=["Gidney & Ekera"],
-                evidence_spans=["Surface code physical error correction threshold."],
-            ),
-        ]
-        entry = ResearchArchiveEntry(
-            entry_id=baseline_id,
-            run_id="intelx-run-101",
-            topic="Quantum computing security implications for public key cryptography",
-            domain="security",
-            depth="deep_dive",
-            findings=findings,
-            contradictions_count=1,
-            created_at=datetime.now(timezone.utc).isoformat(),
-            tags=["quantum", "cryptography", "nist", "security", "encryption"],
-            markdown_report="# Quantum Computing Security Archive Report",
-        )
-        self._entries[baseline_id] = entry
 
     def save_research_entry(
         self,
@@ -222,7 +191,7 @@ class ResearchLibrary:
                     "domain": entry.domain,
                     "previous_findings_count": len(entry.findings),
                     "previous_top_claim": entry.findings[0].claim if entry.findings else "N/A",
-                    "previous_confidence": entry.findings[0].confidence if entry.findings else 0.0,
+                    "previous_confidence": entry.findings[0].confidence if entry.findings else None,
                     "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
                 })
             return cross_refs
@@ -241,11 +210,8 @@ class ResearchLibrary:
                     continue
 
                 # Compute mean confidence
-                mean_conf = (
-                    sum(f.confidence for f in entry.findings) / len(entry.findings)
-                    if entry.findings
-                    else 0.5
-                )
+                reported_confidences = [f.confidence for f in entry.findings if f.confidence is not None]
+                mean_conf = sum(reported_confidences) / len(reported_confidences) if reported_confidences else 0.5
 
                 # High-confidence research (>= 0.90) gets 180 days retention; standard gets 90 days; low (< 0.70) gets 30 days
                 if mean_conf >= 0.90:
