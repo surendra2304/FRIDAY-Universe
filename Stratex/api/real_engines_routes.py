@@ -573,14 +573,14 @@ def ccxt_ticker():
 
 @real_engines_bp.route("/ccxt/order", methods=["POST"])
 def ccxt_order():
-    """Refuse orders through this legacy engine facade.
+    """Refuse fake fills through this legacy CCXT facade.
 
-    This endpoint used to advertise live CCXT order placement, which bypasses
-    Stratex's authoritative demo-only execution policy. Keep it fail-closed;
-    demo orders must use the governed execution pipeline.
+    The backing engine returns a local simulated fill and does not submit an
+    exchange order. Keep the route fail-closed so its response cannot be
+    mistaken for execution; demo orders must use the governed pipeline.
     """
     return jsonify({
-        "error": "Direct CCXT orders are disabled; use the governed demo execution pipeline.",
+        "error": "This legacy route cannot execute orders; use the governed demo execution pipeline.",
         "code": "direct_execution_disabled",
         "timestamp": _now_iso(),
     }), 410
