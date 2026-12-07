@@ -406,7 +406,11 @@ jobs:
             tests/test_cross_system_research_coordination.py \
             tests/test_research_briefings_and_dashboard.py \
             tests/test_prediction_informed_decisions.py \
+            tests/test_futuris_manager_and_supervision.py \
+            tests/test_predictive_briefings_and_dashboard.py \
             tests/ecosystem/test_seven_systems.py \
+            tests/ecosystem/test_eight_systems.py \
+            tests/test_futuris_forecast_dispatch.py \
             --deselect tests/test_reliability.py::test_retry_on_network_failure \
             --deselect tests/test_reliability.py::test_retry_on_rate_limit \
             --deselect tests/test_reliability.py::test_no_retry_on_auth_error

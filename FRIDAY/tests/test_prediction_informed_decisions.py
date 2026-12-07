@@ -27,8 +27,17 @@ from friday.workflows.prediction_tracking import PredictionTrackingWorkflow
 from friday.workflows.proactive_forecasting import ProactiveForecastingWorkflow
 
 
+class _ForecastFixture:
+    async def request_futuris_forecast(self, target: str, horizon: str = "24h", confidence_level: float = 0.90):
+        return {"success": True, "metadata": {"forecast_response": {
+            "futuris_forecast_id": "fixture-forecast", "status": "COMPLETED",
+            "prediction": {"point_estimate": 42.0, "lower_bound": 32.0, "upper_bound": 52.0},
+            "drivers_identified": [], "evidence_class": "synthetic", "evidence_source": "test fixture",
+        }}}
+
+
 def test_prediction_informed_decision_engine():
-    skill = FuturisManagerSkill()
+    skill = FuturisManagerSkill(forecast_client=_ForecastFixture())
     engine = PredictionInformedDecisionEngine(futuris_skill=skill)
 
     # 1. Forge Evaluation
@@ -47,7 +56,7 @@ def test_prediction_informed_decision_engine():
     # 3. Nexus Campaign Timing
     nexus_eval = engine.evaluate_nexus_campaign_timing({"campaign": "Product Hunt Launch"})
     assert nexus_eval.domain == "nexus"
-    assert "launch window" in nexus_eval.rationale.lower()
+    assert "does not identify a peak conversion time" in nexus_eval.rationale.lower()
 
     # 4. Sentinel Scan Urgency
     sent_eval = engine.evaluate_sentinel_scan_urgency(asset_target="api.surendra.dev", cve_id="CVE-2026-4412")
@@ -57,7 +66,7 @@ def test_prediction_informed_decision_engine():
 
 
 def test_proactive_forecasting_workflow():
-    skill = FuturisManagerSkill()
+    skill = FuturisManagerSkill(forecast_client=_ForecastFixture())
     workflow = ProactiveForecastingWorkflow(futuris_skill=skill)
 
     # 1. Daily Capacity Forecast

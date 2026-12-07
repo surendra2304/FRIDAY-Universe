@@ -1412,7 +1412,9 @@ class FleetClient:
                 "success": False,
             }
 
-    async def request_futuris_forecast(self, target: str, horizon: str = "24h") -> dict[str, Any]:
+    async def request_futuris_forecast(
+        self, target: str, horizon: str = "24h", confidence_level: float = 0.90
+    ) -> dict[str, Any]:
         """Checklist F10/C10: request a real forecast from Futuris.
 
         POSTs Futuris's FRIDAY delegation contract (/v1/friday/forecast) — the
@@ -1434,6 +1436,7 @@ class FleetClient:
             payload = {
                 "target": target,
                 "horizon": horizon if horizon in {"1h", "24h", "7d", "30d"} else "24h",
+                "confidence_level": confidence_level if confidence_level in {0.80, 0.90, 0.95} else 0.90,
                 "priority": "normal",
             }
             resp = await client.post(
@@ -1513,6 +1516,7 @@ class FleetClient:
                     "confidence": confidence,
                     "point_estimate": point,
                     "prediction_is_not_authorization": True,
+                    "forecast_response": data,
                 },
                 "success": True,
             }
@@ -1523,6 +1527,84 @@ class FleetClient:
                 "metadata": {"agent_id": "futuris", "error": str(e)},
                 "success": False,
             }
+
+    async def get_futuris_calibration_report(self) -> dict[str, Any]:
+        """Retrieve measured calibration values from Futuris."""
+        breaker = self.get_circuit_breaker("futuris")
+        if not await breaker.can_execute():
+            return {"success": False, "metadata": {"error": "circuit_open"}}
+        try:
+            response = await self.get_shared_client().get(
+                f"{self.futuris_url}/v1/friday/calibration",
+                headers={"X-API-Key": self.futuris_key},
+                timeout=8.0,
+            )
+            if response.status_code != 200:
+                await breaker.record_failure()
+                return {"success": False, "metadata": {"error": f"http_{response.status_code}"}}
+            await breaker.record_success()
+            data = response.json()
+            return {"success": True, "metadata": {"calibration_response": data}}
+        except Exception as exc:
+            await breaker.record_failure(exc)
+            return {"success": False, "metadata": {"error": _error_text(exc)}}
+
+    async def list_futuris_forecasts(self, limit: int = 20) -> dict[str, Any]:
+        """Read real, persisted forecasts from Futuris; never substitute local fixtures."""
+        breaker = self.get_circuit_breaker("futuris")
+        if not await breaker.can_execute():
+            return {"success": False, "metadata": {"error": "circuit_open"}}
+        try:
+            response = await self.get_shared_client().get(
+                f"{self.futuris_url}/v1/friday/forecasts",
+                params={"limit": max(1, min(int(limit), 100))},
+                headers={"X-API-Key": self.futuris_key},
+                timeout=8.0,
+            )
+            if response.status_code != 200:
+                await breaker.record_failure()
+                return {"success": False, "metadata": {"error": f"http_{response.status_code}"}}
+            await breaker.record_success()
+            data = response.json()
+            return {"success": True, "metadata": {"forecasts": data if isinstance(data, list) else []}}
+        except Exception as exc:
+            await breaker.record_failure(exc)
+            return {"success": False, "metadata": {"error": _error_text(exc)}}
+
+    async def request_futuris_scenario(
+        self, question: str, base_forecast_id: str, variable_changes: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """Submit a what-if scenario based on a persisted Futuris forecast."""
+        breaker = self.get_circuit_breaker("futuris")
+        if not await breaker.can_execute():
+            return {"success": False, "metadata": {"error": "circuit_open"}}
+        payload = {
+            "question": question,
+            "base_forecast_id": base_forecast_id,
+            "scenario_spec": {
+                "variable_changes": variable_changes,
+                "assumptions": [],
+                "scenario_type": "stress",
+                "time_horizon": "24h",
+                "confidence_level": 0.90,
+            },
+        }
+        try:
+            response = await self.get_shared_client().post(
+                f"{self.futuris_url}/v1/friday/scenario",
+                json=payload,
+                headers={"X-API-Key": self.futuris_key, "Content-Type": "application/json"},
+                timeout=30.0,
+            )
+            if response.status_code != 200:
+                await breaker.record_failure()
+                return {"success": False, "metadata": {"error": f"http_{response.status_code}"}}
+            await breaker.record_success()
+            data = response.json()
+            return {"success": True, "metadata": {"scenario_response": data}}
+        except Exception as exc:
+            await breaker.record_failure(exc)
+            return {"success": False, "metadata": {"error": _error_text(exc)}}
 
     async def ask_vyralx(self, query: str) -> dict[str, Any]:
         """Reports VyralX health and queue status; it never creates or publishes content."""

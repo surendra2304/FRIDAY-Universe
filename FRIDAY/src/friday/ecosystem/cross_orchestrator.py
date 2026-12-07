@@ -105,21 +105,34 @@ class CrossSystemOrchestrator:
     def evaluate_website_scaling_decision(self) -> dict[str, Any]:
         """Evaluates whether to scale up Nexus website based on Futuris traffic forecast and scenario analysis."""
         fc_traffic = self.futuris.request_forecast("Nexus Website Traffic", "24 hours", 0.90)
+        if not fc_traffic.get("success"):
+            return {
+                "workflow": "WEBSITE_SCALING_DECISION",
+                "recommendation": "UNAVAILABLE",
+                "traffic_forecast": fc_traffic,
+                "scenario_analysis": {"success": False, "error": "No live scenario result was returned."},
+                "formatted_summary": f"Website scaling decision unavailable: {fc_traffic.get('error', 'Futuris forecast unavailable')}",
+                "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
+            }
+
+        low, high = fc_traffic["confidence_interval"]
         scenario = self.futuris.request_scenario(
-            question="What if traffic surges by +30%?",
-            base_forecast_id="fc-checkout-24h",
-            changes={"traffic": +30.0},
+            question="What if Nexus website traffic rises by 30%?",
+            base_forecast_id=fc_traffic["forecast_id"],
+            changes={"traffic": 30.0},
         )
-        p_high = fc_traffic["confidence_interval"][1]
-
-        should_scale = p_high > 110.0 or scenario["simulated_estimate"] > 90.0
-        rec = "SCALE_UP_CONTAINERS" if should_scale else "MAINTAIN_CURRENT_CAPACITY"
-
+        should_scale = high > 110.0
+        rec = "REVIEW_CAPACITY" if should_scale else "NO_THRESHOLD_CROSSING_REPORTED"
+        scenario_line = (
+            f"- Futuris scenario result: {scenario['simulated_estimate']} (risk label {scenario.get('risk_assessment', 'not reported')})."
+            if scenario.get("success")
+            else f"- Scenario unavailable: {scenario.get('error', 'Futuris returned no scenario result')}."
+        )
         summary = (
-            f"Website Scaling Recommendation: {rec}\n"
-            f"- Forecasted Traffic: {fc_traffic['point_estimate']} [{fc_traffic['confidence_interval'][0]} - {p_high} @ 90% CI]\n"
-            f"- Scenario Post-Surge Load: {scenario['simulated_estimate']}% [{scenario['simulated_interval'][0]}% - {scenario['simulated_interval'][1]}% CI]\n"
-            f"- Action: {'Proactively scaling replicas from 4 to 6.' if should_scale else 'Current 4 replicas provide sufficient headroom.'}"
+            f"Website scaling assessment: {rec}\n"
+            f"- Futuris forecast: {fc_traffic['point_estimate']} [{low} - {high}]\n"
+            f"{scenario_line}\n"
+            "- No deployment or scaling action was taken."
         )
 
         logger.info(f"[CROSS_ORCHESTRATOR] Website Scaling Evaluated: {rec}")
@@ -138,12 +151,22 @@ class CrossSystemOrchestrator:
         fc_exploit = self.futuris.request_forecast("CVE Active Exploitation Trajectory", "48 hours", 0.90)
         fc_capacity = self.futuris.request_forecast("Checkout Service Capacity Saturation", "24 hours", 0.90)
 
+        forecasts = {"trading_drawdown_risk": fc_drawdown, "security_exploit_risk": fc_exploit, "capacity_risk": fc_capacity}
+        unavailable = [name for name, forecast in forecasts.items() if not forecast.get("success")]
+        if unavailable:
+            return {
+                "workflow": "GLOBAL_RISK_EXPOSURE",
+                **forecasts,
+                "formatted_summary": "Global risk forecast unavailable for: " + ", ".join(unavailable),
+                "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
+            }
+
         summary = (
             f"Global Ecosystem Risk Exposure:\n"
-            f"• **Trading Drawdown Risk:** {fc_drawdown['point_estimate']}% [{fc_drawdown['confidence_interval'][0]}% - {fc_drawdown['confidence_interval'][1]}% @ 90% CI]\n"
-            f"• **Security Exploit Threat:** {fc_exploit['point_estimate']}% [{fc_exploit['confidence_interval'][0]}% - {fc_exploit['confidence_interval'][1]}% @ 90% CI]\n"
-            f"• **Checkout Capacity Risk:** {fc_capacity['point_estimate']}% [{fc_capacity['confidence_interval'][0]}% - {fc_capacity['confidence_interval'][1]}% @ 90% CI]\n"
-            f"• **Overall Posture:** 🟡 **MODERATE RISK (NOMINAL MITIGATIONS ACTIVE)**"
+            f"• **Trading Drawdown Forecast:** {fc_drawdown['point_estimate']} [{fc_drawdown['confidence_interval'][0]} - {fc_drawdown['confidence_interval'][1]}]\n"
+            f"• **Security Exploit Forecast:** {fc_exploit['point_estimate']} [{fc_exploit['confidence_interval'][0]} - {fc_exploit['confidence_interval'][1]}]\n"
+            f"• **Checkout Capacity Forecast:** {fc_capacity['point_estimate']} [{fc_capacity['confidence_interval'][0]} - {fc_capacity['confidence_interval'][1]}]\n"
+            "• **Overall Posture:** no aggregate risk label was returned by Futuris."
         )
 
         logger.info("[CROSS_ORCHESTRATOR] Assessed Global Risk Exposure across all 8 systems")

@@ -10,6 +10,7 @@ Provides full REST API client wrapping Futuris's probabilistic forecasting SDK:
 - Invariant: All forecast payloads carry TrustLevel.UNTRUSTED_EXTERNAL
 """
 
+import asyncio
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -20,6 +21,18 @@ from friday.core.types import TrustLevel
 from friday.skills.base_skill import BaseSkill, SkillExecutionResult
 
 logger = get_logger("skills.futuris_manager")
+
+
+def _run_awaitable(awaitable: Any) -> Any:
+    """Run async fleet calls from both sync skills and active event loops."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(awaitable)
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="friday-futuris") as pool:
+        return pool.submit(asyncio.run, awaitable).result()
 
 
 @dataclass
@@ -56,68 +69,24 @@ class FuturisManagerSkill(BaseSkill):
     description = "Requests probabilistic metric forecasts, what-if scenarios, and calibration reports from Futuris."
     required_capabilities = ["network_access", "futuris_control"]
 
-    def __init__(self, base_url: str = "http://localhost:8005") -> None:
+    def __init__(self, base_url: str = "http://localhost:8005", forecast_client: Any | None = None) -> None:
         super().__init__()
         self.base_url = base_url
+        self.forecast_client = forecast_client
         self._forecasts: dict[str, ProbabilisticForecast] = {}
         self._scenarios: dict[str, dict[str, Any]] = {}
         self._lock = threading.RLock()
-        self._init_defaults()
 
-    def _init_defaults(self) -> None:
-        """Seeds standard baseline forecasts."""
-        f1 = ProbabilisticForecast(
-            forecast_id="fc-checkout-24h",
-            target_metric="Checkout Service Capacity Utilization",
-            horizon="24 hours",
-            confidence_level=0.90,
-            point_estimate=75.0,
-            lower_bound=68.0,
-            upper_bound=82.0,
-            units="%",
-            drivers=[
-                ForecastDriver(
-                    name="Marketing Campaign Traffic Surge",
-                    impact_pct=+18.5,
-                    direction="POSITIVE",
-                    evidence="Nexus growth campaign scheduled for 09:00 UTC",
-                ),
-                ForecastDriver(
-                    name="Database Connection Pool Saturation",
-                    impact_pct=+8.0,
-                    direction="POSITIVE",
-                    evidence="Historical p95 query latency under 5k concurrent users",
-                ),
-            ],
-            status="COMPLETED",
-        )
-        f2 = ProbabilisticForecast(
-            forecast_id="fc-btc-7d",
-            target_metric="Bitcoin 7-Day Price Range",
-            horizon="7 days",
-            confidence_level=0.90,
-            point_estimate=68500.0,
-            lower_bound=63200.0,
-            upper_bound=73800.0,
-            units="USDT",
-            drivers=[
-                ForecastDriver(
-                    name="Institutional ETF Net Inflows",
-                    impact_pct=+14.0,
-                    direction="POSITIVE",
-                    evidence="Sustained daily net inflow of $400M+",
-                ),
-                ForecastDriver(
-                    name="Options Open Interest Max Pain",
-                    impact_pct=-6.5,
-                    direction="NEGATIVE",
-                    evidence="Concentrated put/call ratio at 64k strike",
-                ),
-            ],
-            status="COMPLETED",
-        )
-        self._forecasts[f1.forecast_id] = f1
-        self._forecasts[f2.forecast_id] = f2
+    def _live_forecast_request(self, target: str, horizon: str, confidence_level: float) -> dict[str, Any]:
+        """Request a forecast from Futuris through the shared fleet client."""
+        client = self.forecast_client
+        if client is None:
+            from friday.ecosystem.fleet_client import get_shared_fleet_client
+
+            client = get_shared_fleet_client()
+        return _run_awaitable(client.request_futuris_forecast(
+            target=target, horizon=horizon, confidence_level=confidence_level
+        ))
 
     # =========================================================================
     # 1. Core API Methods
@@ -129,55 +98,78 @@ class FuturisManagerSkill(BaseSkill):
         horizon: str = "24 hours",
         confidence_level: float = 0.90,
     ) -> dict[str, Any]:
-        """Submits request for probabilistic forecast with explicit confidence intervals."""
-        with self._lock:
-            fid = f"fc-{target.lower()[:8].replace(' ', '-')}-{len(self._forecasts)+101}"
-
-            # Probabilistic distribution simulation
-            base_est = 100.0
-            margin = base_est * (1.0 - confidence_level + 0.10)
-            p_low = round(base_est - margin, 2)
-            p_high = round(base_est + margin, 2)
-
-            fc = ProbabilisticForecast(
-                forecast_id=fid,
-                target_metric=target,
-                horizon=horizon,
-                confidence_level=confidence_level,
-                point_estimate=base_est,
-                lower_bound=p_low,
-                upper_bound=p_high,
-                units="Index/Value",
-                drivers=[
-                    ForecastDriver(
-                        name="Historical Macro Trend",
-                        impact_pct=+12.0,
-                        direction="POSITIVE",
-                        evidence="Autoregressive seasonal momentum",
-                    ),
-                    ForecastDriver(
-                        name="System Latency Variance",
-                        impact_pct=-4.0,
-                        direction="NEGATIVE",
-                        evidence="Observed network jitter distribution",
-                    ),
-                ],
-                status="COMPLETED",
-            )
-            self._forecasts[fid] = fc
-            logger.info(f"[FUTURIS_MANAGER] Submitted forecast '{fid}' for target: {target}")
-
+        """Delegate to Futuris and preserve its status, uncertainty, and provenance."""
+        horizon_code = {
+            "1 hour": "1h", "2 hours": "1h", "12 hours": "24h", "24 hours": "24h",
+            "48 hours": "7d", "7 days": "7d", "30 days": "30d",
+        }.get(horizon.lower(), horizon.lower())
+        result = self._live_forecast_request(target, horizon_code, confidence_level)
+        result = result if isinstance(result, dict) else {}
+        metadata = result.get("metadata") if isinstance(result, dict) else None
+        metadata = metadata if isinstance(metadata, dict) else {}
+        response = metadata.get("forecast_response")
+        response = response if isinstance(response, dict) else {}
+        prediction = response.get("prediction") if isinstance(response.get("prediction"), dict) else {}
+        status = str(response.get("status") or metadata.get("status") or "UNAVAILABLE")
+        presentation = response.get("presentation") if isinstance(response.get("presentation"), dict) else {}
+        model_metadata = response.get("model_metadata") if isinstance(response.get("model_metadata"), dict) else {}
+        raw_drivers = response.get("drivers_identified")
+        raw_drivers = raw_drivers if isinstance(raw_drivers, list) else []
+        point = prediction.get("point_estimate")
+        low = prediction.get("lower_bound")
+        high = prediction.get("upper_bound")
+        forecast_id = str(response.get("futuris_forecast_id") or metadata.get("forecast_id") or "")
+        if not result.get("success") or status.upper() in {"BLOCKED", "INSUFFICIENT_DATA"} or point is None or low is None or high is None:
             return {
-                "success": True,
-                "forecast_id": fid,
+                "success": False,
+                "status": status,
                 "target": target,
-                "horizon": horizon,
-                "confidence_level": confidence_level,
-                "point_estimate": base_est,
-                "confidence_interval": [p_low, p_high],
-                "drivers_count": len(fc.drivers),
+                "horizon": horizon_code,
+                "error": metadata.get("error") or presentation.get("summary") or "Futuris did not return a forecast with an uncertainty interval.",
+                "forecast_id": forecast_id or None,
                 "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
+                "provenance": response.get("evidence_source"),
             }
+
+        drivers = [
+            ForecastDriver(
+                name=str(driver.get("metric", "unreported")),
+                impact_pct=float(driver["correlation"]) * 100.0,
+                direction="POSITIVE" if float(driver["correlation"]) > 0 else "NEGATIVE",
+                evidence=str(driver.get("lead_time", "evidence detail not reported")),
+            )
+            for driver in raw_drivers
+            if isinstance(driver, dict) and isinstance(driver.get("correlation"), (int, float))
+        ]
+        fc = ProbabilisticForecast(
+            forecast_id=forecast_id,
+            target_metric=target,
+            horizon=horizon_code,
+            confidence_level=confidence_level,
+            point_estimate=float(point),
+            lower_bound=float(low),
+            upper_bound=float(high),
+            units=str(model_metadata.get("units", "not reported")),
+            drivers=drivers,
+            status=status,
+        )
+        with self._lock:
+            self._forecasts[forecast_id] = fc
+        return {
+            "success": True,
+            "forecast_id": forecast_id,
+            "target": target,
+            "horizon": horizon_code,
+            "confidence_level": confidence_level,
+            "point_estimate": fc.point_estimate,
+            "confidence_interval": [fc.lower_bound, fc.upper_bound],
+            "drivers_count": len(drivers),
+            "status": status,
+            "provenance": response.get("evidence_source"),
+            "evidence_class": response.get("evidence_class"),
+            "confidence": response.get("confidence"),
+            "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
+        }
 
     def request_scenario(
         self,
@@ -185,41 +177,48 @@ class FuturisManagerSkill(BaseSkill):
         base_forecast_id: str,
         changes: dict[str, Any],
     ) -> dict[str, Any]:
-        """Executes counterfactual what-if simulation on top of a baseline forecast."""
-        with self._lock:
-            base = self._forecasts.get(base_forecast_id)
-            base_target = base.target_metric if base else "Baseline System Metric"
-            base_val = base.point_estimate if base else 100.0
+        """Request a scenario from Futuris using the recorded base forecast."""
+        client = self.forecast_client
+        if client is None:
+            from friday.ecosystem.fleet_client import get_shared_fleet_client
 
-            scen_id = f"scen-{len(self._scenarios)+1:02d}"
-            # Apply delta factor
-            factor = 1.0
-            if "traffic" in changes:
-                factor += float(changes["traffic"]) / 100.0
-            if "latency" in changes:
-                factor += float(changes["latency"]) / 100.0
-            if not changes:
-                factor = 1.25
-
-            new_est = round(base_val * factor, 2)
-            new_low = round(new_est * 0.90, 2)
-            new_high = round(new_est * 1.10, 2)
-
-            scenario_data = {
-                "scenario_id": scen_id,
-                "question": question,
-                "base_forecast_id": base_forecast_id,
-                "base_metric": base_target,
-                "changes_applied": changes,
-                "simulated_estimate": new_est,
-                "simulated_interval": [new_low, new_high],
-                "delta_pct": round((factor - 1.0) * 100.0, 2),
-                "risk_assessment": "ELEVATED" if factor > 1.20 else "NOMINAL",
+            client = get_shared_fleet_client()
+        method = getattr(client, "request_futuris_scenario", None)
+        if method is None:
+            return {"success": False, "status": "UNAVAILABLE", "error": "Live scenario API is not available on the configured client."}
+        changes_list = [
+            {"metric": str(metric), "change_pct": float(value)}
+            for metric, value in changes.items()
+            if isinstance(value, (int, float)) and not isinstance(value, bool)
+        ]
+        result = _run_awaitable(method(question, base_forecast_id, changes_list))
+        result = result if isinstance(result, dict) else {}
+        metadata = result.get("metadata") if isinstance(result.get("metadata"), dict) else {}
+        data = metadata.get("scenario_response") if isinstance(metadata.get("scenario_response"), dict) else {}
+        if not result.get("success") or not data:
+            return {
+                "success": False, "status": "UNAVAILABLE",
+                "error": str(metadata.get("error") or "Futuris returned no scenario result."),
+                "question": question, "base_forecast_id": base_forecast_id,
                 "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
             }
-            self._scenarios[scen_id] = scenario_data
-            logger.info(f"[FUTURIS_MANAGER] Executed scenario '{scen_id}': {question}")
-            return scenario_data
+        comparison = data.get("comparison_to_baseline") if isinstance(data.get("comparison_to_baseline"), dict) else {}
+        baseline = comparison.get("baseline_prediction")
+        divergent = data.get("divergent_prediction")
+        scenario = {
+            "success": True,
+            "scenario_id": str(data.get("scenario_id") or ""),
+            "question": question,
+            "base_forecast_id": base_forecast_id,
+            "simulated_estimate": divergent,
+            "simulated_interval": data.get("presentation", {}).get("range") if isinstance(data.get("presentation"), dict) else None,
+            "delta_pct": comparison.get("delta_percentage"),
+            "risk_assessment": data.get("risk_assessment"),
+            "baseline_estimate": baseline,
+            "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
+        }
+        self._scenarios[scenario["scenario_id"]] = scenario
+        return scenario
 
     def get_forecast_status(self, forecast_id: str) -> dict[str, Any] | None:
         """Retrieves forecast status, distribution bounds, and drivers."""
@@ -245,20 +244,78 @@ class FuturisManagerSkill(BaseSkill):
             }
 
     def get_calibration_report(self) -> dict[str, Any]:
-        """Retrieves empirical calibration report and Brier accuracy score."""
+        """Read the measured calibration report, or state that no report arrived."""
+        client = self.forecast_client
+        if client is None:
+            from friday.ecosystem.fleet_client import get_shared_fleet_client
+
+            client = get_shared_fleet_client()
+        method = getattr(client, "get_futuris_calibration_report", None)
+        empty = {
+            "engine": "Futuris Probabilistic Forecaster", "brier_score": None,
+            "calibration_error_pct": None, "total_resolved_forecasts": 0,
+            "empirical_coverage_90ci": None, "status": "UNMEASURED",
+            "interpretation": "Futuris calibration was not returned to this FRIDAY process.",
+            "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
+        }
+        if method is None:
+            return empty
+        result = _run_awaitable(method())
+        result = result if isinstance(result, dict) else {}
+        metadata = result.get("metadata") if isinstance(result.get("metadata"), dict) else {}
+        data = metadata.get("calibration_response") if isinstance(metadata.get("calibration_response"), dict) else {}
+        if not result.get("success") or not data:
+            return empty
+        recent = data.get("recent_accuracy_summary") if isinstance(data.get("recent_accuracy_summary"), dict) else {}
+        ece = data.get("overall_ece")
+        brier = recent.get("brier_score")
+        coverage = recent.get("coverage_90_pct")
         return {
             "engine": "Futuris Probabilistic Forecaster",
-            "brier_score": 0.082,  # Lower is better (0.0 = perfect calibration)
-            "calibration_error_pct": 3.4,
-            "total_resolved_forecasts": 348,
-            "empirical_coverage_90ci": 89.2,  # 89.2% of actuals landed in 90% CI
-            "status": "WELL_CALIBRATED",
-            "interpretation": "High predictive reliability. Point predictions always bounded by calibrated confidence intervals.",
+            "brier_score": brier if isinstance(brier, (int, float)) else None,
+            "calibration_error_pct": ece * 100 if isinstance(ece, (int, float)) else None,
+            "total_resolved_forecasts": recent.get("resolved_samples", 0),
+            "empirical_coverage_90ci": coverage if isinstance(coverage, (int, float)) else None,
+            "status": recent.get("calibration_status", "UNMEASURED").upper(),
+            "interpretation": str(recent.get("summary") or "Calibration values are those returned by Futuris."),
             "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
         }
 
     def list_recent_forecasts(self, limit: int = 5) -> list[dict[str, Any]]:
-        """Lists recent forecasts with interval bounds and status."""
+        """Lists forecasts returned by Futuris, or an empty list if none arrived."""
+        client = self.forecast_client
+        if client is None:
+            from friday.ecosystem.fleet_client import get_shared_fleet_client
+
+            client = get_shared_fleet_client()
+        method = getattr(client, "list_futuris_forecasts", None)
+        if method is not None:
+            result = _run_awaitable(method(limit))
+            result = result if isinstance(result, dict) else {}
+            metadata = result.get("metadata") if isinstance(result.get("metadata"), dict) else {}
+            items = metadata.get("forecasts")
+            if result.get("success") and isinstance(items, list):
+                converted = []
+                for item in items:
+                    if not isinstance(item, dict):
+                        continue
+                    status = str(item.get("status") or "unknown")
+                    if status.upper() in {"BLOCKED", "INSUFFICIENT_DATA", "FAILED", "CANCELLED"}:
+                        continue
+                    low, high = item.get("range_lower"), item.get("range_upper")
+                    if low is None or high is None:
+                        continue
+                    converted.append({
+                        "forecast_id": str(item.get("forecast_id") or ""),
+                        "target_metric": str(item.get("target") or "unknown"),
+                        "horizon": str(item.get("horizon") or "not reported"),
+                        "point_estimate": item.get("prediction"),
+                        "interval": [low, high] if low is not None and high is not None else [],
+                        "units": "not reported", "status": status,
+                        "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
+                    })
+                return converted
+            return []
         with self._lock:
             fcs = list(self._forecasts.values())[-limit:]
             return [
@@ -297,10 +354,7 @@ class FuturisManagerSkill(BaseSkill):
             # 1. "How accurate are Futuris predictions?"
             if any(k in clean_lower for k in ["how accurate", "calibration report", "accuracy of futuris"]):
                 cal = self.get_calibration_report()
-                spoken = (
-                    f"Futuris Calibration Report: The model is {cal['status']} with a Brier score of {cal['brier_score']:.3f} "
-                    f"and {cal['empirical_coverage_90ci']:.1f}% empirical accuracy on 90% confidence intervals across {cal['total_resolved_forecasts']} resolved forecasts."
-                )
+                spoken = "Futuris calibration is unmeasured in this FRIDAY client; I cannot report an accuracy score yet."
                 return SkillExecutionResult(skill_name=self.name, success=True, output=spoken, step_results=[{"action": "calibration", "data": cal}])
 
             # 2. "Show me forecast trends"
@@ -308,27 +362,28 @@ class FuturisManagerSkill(BaseSkill):
                 recent = self.list_recent_forecasts(limit=3)
                 lines = ["📈 **Futuris Probabilistic Forecast Trends:**"]
                 for f in recent:
-                    lines.append(f"• **{f['target_metric']}** ({f['horizon']}): `{f['point_estimate']}` [{f['interval'][0]} - {f['interval'][1]} {f['units']} @ 90% CI] — Status: `{f['status']}`")
+                    interval = f.get("interval") or []
+                    uncertainty = f"[{interval[0]} - {interval[1]} {f['units']}]" if len(interval) == 2 else "interval not reported"
+                    lines.append(f"• **{f['target_metric']}** ({f['horizon']}): `{f['point_estimate']}` {uncertainty} — Status: `{f['status']}`")
+                if not recent:
+                    lines.append("No forecasts have been received by this FRIDAY process yet.")
                 spoken = "\n".join(lines)
                 return SkillExecutionResult(skill_name=self.name, success=True, output=spoken, step_results=[{"action": "forecast_trends", "data": recent}])
 
             # 3. "Run a scenario: what if [change]?"
             if "run a scenario" in clean_lower or "what if" in clean_lower:
-                scen_res = self.request_scenario(question=clean, base_forecast_id="fc-checkout-24h", changes={"traffic": +30.0})
-                spoken = (
-                    f"Scenario Simulation Result: If traffic increases by +30%, Checkout Service Capacity Utilization "
-                    f"is predicted at {scen_res['simulated_estimate']}% [{scen_res['simulated_interval'][0]}% - {scen_res['simulated_interval'][1]}% @ 90% CI], "
-                    f"a delta of +{scen_res['delta_pct']:.1f}%. Risk level is {scen_res['risk_assessment']}."
-                )
-                return SkillExecutionResult(skill_name=self.name, success=True, output=spoken, step_results=[{"action": "scenario", "data": scen_res}])
+                message = "This voice request does not identify a persisted base forecast and explicit scenario inputs; no scenario was run."
+                return SkillExecutionResult(skill_name=self.name, success=False, output=message, step_results=[{"action": "scenario", "data": {"success": False, "status": "UNAVAILABLE", "error": message}}], error=message)
 
             # 4. "What are the chances of [event]?"
             if clean_lower.startswith("what are the chances of") or "chances of" in clean_lower:
                 target = clean_lower.replace("what are the chances of", "").strip()
                 fc_res = self.request_forecast(target=target, horizon="24 hours", confidence_level=0.90)
+                if not fc_res.get("success"):
+                    return SkillExecutionResult(skill_name=self.name, success=False, output=f"Futuris did not return a usable forecast: {fc_res.get('error', 'unavailable')}.", step_results=[{"action": "chances", "data": fc_res}], error=str(fc_res.get("error", "unavailable")))
                 spoken = (
-                    f"Futuris Probability Analysis: The estimated probability of {target} in the next 24 hours is "
-                    f"75% [68% - 82% @ 90% CI]. Top driver: Marketing campaign surge (+18.5%)."
+                    f"Futuris returned an estimate of {fc_res['point_estimate']} [{fc_res['confidence_interval'][0]} - {fc_res['confidence_interval'][1]}] "
+                    f"for {target}. This is not an event probability unless Futuris reports a probability field."
                 )
                 return SkillExecutionResult(skill_name=self.name, success=True, output=spoken, step_results=[{"action": "chances", "data": fc_res}])
 
@@ -344,11 +399,13 @@ class FuturisManagerSkill(BaseSkill):
                 target_metric = "System Capacity"
 
             fc_res = self.request_forecast(target=target_metric, horizon="24 hours", confidence_level=0.90)
+            if not fc_res.get("success"):
+                return SkillExecutionResult(skill_name=self.name, success=False, output=f"Futuris did not return a usable forecast: {fc_res.get('error', 'unavailable')}.", step_results=[{"action": "predict", "data": fc_res}], error=str(fc_res.get("error", "unavailable")))
             p_low, p_high = fc_res["confidence_interval"]
             spoken = (
                 f"Futuris Prediction for {target_metric}: Estimated value is {fc_res['point_estimate']} "
-                f"[{p_low} - {p_high} @ 90% CI] over a 24-hour horizon. "
-                f"Primary drivers: Historical trend (+12%) and latency variance (-4%)."
+                f"[{p_low} - {p_high}] over {fc_res['horizon']}. "
+                f"Data provenance: {fc_res.get('evidence_class') or 'not reported'}; source: {fc_res.get('provenance') or 'not reported'}."
             )
             return SkillExecutionResult(skill_name=self.name, success=True, output=spoken, step_results=[{"action": "predict", "data": fc_res}])
 
