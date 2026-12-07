@@ -131,7 +131,7 @@ async def generate_universe_forecast(
                 "deployment; supply context.point_estimate/current_value/probability "
                 "or register a telemetry connector for it"
             ),
-            intelx_findings=intelx_reports,
+            intelx_reports=intelx_reports,
         )
 
     _apply_intelx_context(forecast, intelx_reports)
@@ -282,7 +282,7 @@ def _forecast_from_caller_context(
     supplied: _CallerValues,
     ctx: dict[str, Any],
     now: datetime,
-    intelx_findings: list[IntelXResearchReport],
+    intelx_reports: list[IntelXResearchReport],
 ) -> Forecast:
     """Echo caller-supplied estimates, labelled for exactly what they are."""
     point = supplied.point if supplied.point is not None else (supplied.probability or 0.0) * 100.0
@@ -342,7 +342,7 @@ def _forecast_from_caller_context(
                 "because calibration quality is unmeasured, not because the estimate "
                 "is likely wrong."
             ),
-            "intelx_context_included": bool(intelx_findings),
+            "intelx_context_included": bool(intelx_reports),
             "prediction_is_not_authorization": True,
         },
     )
@@ -352,7 +352,7 @@ async def _forecast_from_pipeline(
     spec: DomainTargetSpec,
     target: str,
     now: datetime,
-    intelx_findings: list[IntelXResearchReport],
+    intelx_reports: list[IntelXResearchReport],
     model_budget_seconds: float | None = None,
 ) -> Forecast:
     """Compute the forecast from configured telemetry, or refuse honestly."""
@@ -370,7 +370,7 @@ async def _forecast_from_pipeline(
         )
     except Exception as exc:
         logger.warning("universe_forecast_insufficient_data", target=target, error=str(exc))
-        return _insufficient_data_forecast(spec, now, error=exc, intelx_findings=intelx_findings)
+        return _insufficient_data_forecast(spec, now, error=exc, intelx_reports=intelx_reports)
 
     forecast = result.forecast
     forecast.evidence_class = EvidenceClass.SYNTHETIC
@@ -382,7 +382,7 @@ async def _forecast_from_pipeline(
     ]
     forecast.model_metadata = {
         **forecast.model_metadata,
-        "intelx_context_included": bool(intelx_findings),
+        "intelx_context_included": bool(intelx_reports),
         "stage_durations_ms": result.stage_durations_ms,
     }
     return forecast
@@ -391,7 +391,7 @@ async def _forecast_from_pipeline(
 async def _forecast_from_series_provider(
     spec: DomainTargetSpec,
     now: datetime,
-    intelx_findings: list[IntelXResearchReport],
+    intelx_reports: list[IntelXResearchReport],
     *,
     session: AsyncSession | None,
     selector: Any | None,
@@ -420,7 +420,7 @@ async def _forecast_from_series_provider(
             series = await provider(session, days=PROVIDER_SERIES_DAYS, now=now)
     except Exception as exc:
         logger.warning("universe_forecast_series_unavailable", target=spec.target, error=str(exc))
-        return _insufficient_data_forecast(spec, now, error=exc, intelx_findings=intelx_findings)
+        return _insufficient_data_forecast(spec, now, error=exc, intelx_reports=intelx_reports)
 
     if len(series) < MIN_PROVIDER_POINTS:
         return _insufficient_data_forecast(
@@ -430,7 +430,7 @@ async def _forecast_from_series_provider(
                 f"stored series for target '{spec.target}' has {len(series)} daily "
                 f"points; {MIN_PROVIDER_POINTS} required before a fit is honest"
             ),
-            intelx_findings=intelx_findings,
+            intelx_reports=intelx_reports,
         )
 
     if all(float(v) == 0.0 for _, v in series):
@@ -453,7 +453,7 @@ async def _forecast_from_series_provider(
                 "0); refusing to present an unmeasured intake as a measured "
                 "zero-volume forecast"
             ),
-            intelx_findings=intelx_findings,
+            intelx_reports=intelx_reports,
         )
 
     try:
@@ -485,7 +485,7 @@ async def _forecast_from_series_provider(
         )
     except Exception as exc:
         logger.warning("universe_forecast_series_fit_failed", target=spec.target, error=str(exc))
-        return _insufficient_data_forecast(spec, now, error=exc, intelx_findings=intelx_findings)
+        return _insufficient_data_forecast(spec, now, error=exc, intelx_reports=intelx_reports)
 
     point = (
         float(prediction.point_forecast[0])
@@ -564,7 +564,7 @@ async def _forecast_from_series_provider(
                 "because calibration quality is unmeasured, not because the estimate "
                 "is likely wrong."
             ),
-            "intelx_context_included": bool(intelx_findings),
+            "intelx_context_included": bool(intelx_reports),
             "prediction_is_not_authorization": True,
         },
     )
@@ -575,7 +575,7 @@ def _insufficient_data_forecast(
     now: datetime,
     *,
     error: Exception,
-    intelx_findings: list[IntelXResearchReport] | None = None,
+    intelx_reports: list[IntelXResearchReport] | None = None,
 ) -> Forecast:
     """Return a forecast that states it has no numbers, instead of inventing them."""
     reason = f"{type(error).__name__}: {error}"
@@ -601,8 +601,8 @@ def _insufficient_data_forecast(
         model_metadata={
             "blocked_reason": "insufficient_data_detected",
             "error": reason,
-            "intelx_context_included": bool(intelx_findings),
-            "intelx_report_count": len(intelx_findings or []),
+            "intelx_context_included": bool(intelx_reports),
+            "intelx_report_count": len(intelx_reports or []),
             "prediction_is_not_authorization": True,
         },
         calibration_metrics={"error": "insufficient_data", "detail": reason},
