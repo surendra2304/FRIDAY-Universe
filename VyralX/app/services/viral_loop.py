@@ -10,8 +10,9 @@ One cycle of the loop the owner ordered on 2026-11-18:
 2. **Route by the owner's audio rule** — each candidate is auditioned
    with the same speech detector production uses, hardened at the
    routing layer (TASK-VYR-020): a single positive speech detection
-   routes voiced, but the commentary route — her narration over the
-   source, the dangerous direction — requires two differently-tuned
+   routes voiced, and a candidate without speech has no subtitle source
+   so it cannot enter the narration-free excerpt lane. A potentially
+   voiced candidate is confirmed with two differently-tuned
    detector passes to AGREE there is no speech. A disagreement is
    treated as voiced. (The single-call audition this replaces flipped
    12/12 candidates in gated render #2.)
@@ -20,11 +21,8 @@ One cycle of the loop the owner ordered on 2026-11-18:
      hook/payoff frame it, source speech subtitled;
    * voiced, no transcript -> skipped (``no_transcript``): subtitles
      are mandatory and unsubtitlable speech is never shipped;
-   * voiceless, short -> **commentary** production
-     (:func:`app.services.viral_remix.produce_viral_short`): her full
-     narration carries it;
-   * voiceless, long -> skipped (``too_long_for_commentary``): short
-     excerpts only.
+   * voiceless -> skipped (``no_transcript``): the subtitle-only lane
+     cannot invent spoken commentary when the source has no transcript.
 3. **Hold everything** — every publish job is created
    ``pending_approval`` + unlisted (owner decision 4B: he reviews and
    publishes; the loop never uploads). A cycle that cannot guarantee
@@ -162,7 +160,7 @@ def _tag_publish_job_series(db: Session, publish_job_id: int | None, label: str)
     db.commit()
 
 
-# TASK-VYR-020: the confirmation pass for the commentary route. It is
+# TASK-VYR-020: the confirmation pass for the no-speech route. It is
 # deliberately MORE speech-sensitive than the production pass (a wider
 # beam and a lower VAD threshold keep and decode more borderline
 # audio), so if any speech is really there it is the pass most likely
@@ -187,12 +185,12 @@ def _routing_audition(
     Pass 1 is the production detector at its production settings. A
     positive verdict routes voiced on its own — production re-auditions
     and fails closed, so one call is enough in that direction. A
-    negative verdict is only trusted for the commentary route when a
+    negative verdict is only trusted for subtitle eligibility when a
     second, differently-tuned pass agrees there is no speech; on
     disagreement the candidate is treated as voiced and the second
     pass's report (with any transcript it found) drives routing. The
     second pass runs only for candidates that would otherwise take the
-    commentary route (no speech heard, short enough) — long candidates
+    no-speech route (no speech heard, short enough) — long candidates
     skip either way, so confirming them would buy nothing.
 
     Returns ``(effective_report, audit)``; the audit records both
@@ -226,14 +224,14 @@ def _routing_audition(
         audit["disagreement"] = True
         log.warning(
             "Routing audition %s DISAGREEMENT: pass1=%s pass2=%s -> "
-            "treated as voiced (commentary requires two-pass agreement)",
+            "treated as voiced (two-pass agreement required)",
             candidate.video_id, audit["pass1"], audit["pass2"],
         )
         return second, audit
     audit["agreement"] = "agree_no_speech"
     log.info(
         "Routing audition %s: pass1=%s pass2=%s -> agree no speech, "
-        "commentary allowed",
+        "no speech confirmed; candidate has no subtitle source",
         candidate.video_id, audit["pass1"], audit["pass2"],
     )
     return first, audit
@@ -449,14 +447,12 @@ def run_viral_loop_cycle(db: Session, *, force: bool = False) -> dict[str, Any]:
         if audition["disagreement"]:
             summary["audition_disagreements"] += 1
         # TASK-VYR-026: only the two production routes consume vision.
-        # Candidates that skip without producing (no transcript, too
-        # long for commentary) never touch the budget or the pacing
+        # Candidates that skip without producing (no transcript) never
+        # touch the budget or the pacing
         # clock, so the gate sits exactly here — the last point before
         # a scene-analysis call can happen.
         vision_seq = scene_analysis.vision_call_seq()
-        needs_vision = bool(speech.cues) if speech.has_speech else (
-            float(candidate.duration or 0) <= commentary_cap
-        )
+        needs_vision = bool(speech.has_speech and speech.cues)
         if needs_vision:
             # TASK-VYR-029: each provider gates against its own daily
             # budget. Groq's is the binding TPD (180k of 200k); the
@@ -498,12 +494,13 @@ def run_viral_loop_cycle(db: Session, *, force: bool = False) -> dict[str, Any]:
                 result = viral_framing.produce_framed_short(
                     candidate, db, publish=True, hold_for_review=True
                 )
-            elif float(candidate.duration or 0) <= commentary_cap:
-                result = vr.produce_viral_short(
-                    candidate, db, publish=True, hold_for_review=True
-                )
             else:
-                skip("too_long_for_commentary")
+                # Surendra's 2026-12-03 order: short excerpts get subtitles
+                # only, with no generated voiceover or narration. Without
+                # speech/transcript in the source, there is nothing to
+                # subtitle; do not route this candidate through the legacy
+                # commentary renderer.
+                skip("no_transcript")
                 continue
         except Exception as exc:
             log.warning(

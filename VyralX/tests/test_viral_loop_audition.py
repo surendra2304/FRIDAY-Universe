@@ -1,12 +1,11 @@
 """TASK-VYR-020: the loop's routing audition requires two-pass agreement.
 
 The single-call audition this replaces flipped 12/12 candidates in
-gated render #2 (PR #957 supervisor review, §5). The dangerous
-direction is a voiced clip judged voiceless: the loop would lay her
-commentary over source speech. So the commentary route now requires
-two differently-tuned detector passes to agree there is no speech,
-while a single positive still routes voiced (production re-auditions
-and fails closed in that direction).
+gated render #2 (PR #957 supervisor review, §5). A voiced clip judged
+voiceless could enter a narration path. The subtitle-only lane now
+requires two differently-tuned detector passes before it concludes
+that no source speech is available, while a single positive still
+routes voiced (production re-auditions and fails closed in that direction).
 """
 from __future__ import annotations
 
@@ -74,7 +73,7 @@ def _audition(monkeypatch, verdicts, candidate, *, cap=58.0):
     return report, audit, detector
 
 
-def test_agree_no_speech_allows_commentary(monkeypatch):
+def test_agree_no_speech_reports_no_subtitle_source(monkeypatch):
     report, audit, detector = _audition(
         monkeypatch, [_silent(), _silent()], _candidate("v1")
     )
@@ -173,7 +172,7 @@ def test_cycle_flip_cannot_reach_commentary(tmp_path, db, monkeypatch):
         "flipvoiced": [_silent(), _voiced()],
         # Pass 2 hears speech but has no transcript -> skip, never commentary.
         "flipnocues": [_silent(), _voiced(cues=False)],
-        # Both passes agree there is no speech -> commentary, as before.
+        # Both passes agree there is no speech -> no subtitle source.
         "truesilent": [_silent(), _silent()],
         # Voiced on pass 1 -> framed, no second pass spent.
         "truevoiced": [_voiced()],
@@ -226,14 +225,13 @@ def test_cycle_flip_cannot_reach_commentary(tmp_path, db, monkeypatch):
 
     assert summary["status"] == "COMPLETED"
     # The flipped candidate is framed on the second pass's transcript;
-    # commentary is reached ONLY by the candidate both passes cleared.
+    # Candidates with no source transcript never reach a renderer.
     assert calls == [
         ("framed", "flipvoiced", True),
-        ("commentary", "truesilent", True),
         ("framed", "truevoiced", True),
     ]
-    assert summary["produced"] == 3
-    assert summary["skips"] == {"no_transcript": 1}
+    assert summary["produced"] == 2
+    assert summary["skips"] == {"no_transcript": 2}
     assert summary["audition_disagreements"] == 2
     assert summary["audition_second_passes"] == 3
     assert {vid: len(d.calls) for vid, d in detectors.items()} == {
@@ -241,7 +239,7 @@ def test_cycle_flip_cannot_reach_commentary(tmp_path, db, monkeypatch):
     }
     # Everything produced is still held for the owner's review.
     jobs = db.query(PublishJob).all()
-    assert len(jobs) == 3
+    assert len(jobs) == 2
     assert all(job.status == "pending_approval" for job in jobs)
     assert all(job.approved_at is None for job in jobs)
     state = json.loads((tmp_path / "data" / "viral_loop_state.json").read_text())
