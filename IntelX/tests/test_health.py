@@ -1,14 +1,39 @@
 """Tests for system health, readiness, version, and middleware endpoints."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
 from fastapi.responses import JSONResponse
 from httpx import AsyncClient
 
 import intelx.api.v1.health as health_module
+import intelx.db.engine as engine_module
 from intelx.core.settings import Settings
 from intelx.core.version import PROJECT_NAME, __version__
+
+
+def test_oracle_engine_retries_initial_connection(monkeypatch):
+    """DPY-4011 handshake drops use the driver's bounded connect retry."""
+    captured = {}
+    sentinel_engine = object()
+
+    def create_engine(url, **kwargs):
+        captured["url"] = url
+        captured.update(kwargs)
+        return sentinel_engine
+
+    monkeypatch.setattr(engine_module, "_engine", None)
+    monkeypatch.setattr(
+        engine_module,
+        "get_settings",
+        lambda: SimpleNamespace(DB_URL="oracle+oracledb://test:test@localhost/FREE"),
+    )
+    monkeypatch.setattr(engine_module, "create_async_engine", create_engine)
+
+    assert engine_module.get_async_engine() is sentinel_engine
+    assert captured["connect_args"] == {"retry_count": 2, "retry_delay": 1}
+    assert captured["pool_pre_ping"] is True
 
 
 @pytest.mark.asyncio
