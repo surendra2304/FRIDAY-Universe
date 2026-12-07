@@ -115,8 +115,8 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
         "category": "macro_economics",
     },
     {
-        "url": "https://feeds.bloomberg.com/markets/news.rss",
-        "publisher": "Bloomberg",
+        "url": "https://www.federalreserve.gov/feeds/press_all.xml",
+        "publisher": "Federal Reserve Press Releases",
         "agent": "futuris",
         "category": "macro_economics",
     },
@@ -305,13 +305,13 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
         "category": "ai_research",
     },
     {
-        "url": "https://export.arxiv.org/rss/cs.AI",
+        "url": "https://rss.arxiv.org/rss/cs.AI",
         "publisher": "ArXiv CS.AI",
         "agent": "inference",
         "category": "ai_research",
     },
     {
-        "url": "https://export.arxiv.org/rss/cs.LG",
+        "url": "https://rss.arxiv.org/rss/cs.LG",
         "publisher": "ArXiv ML",
         "agent": "inference",
         "category": "ai_research",
