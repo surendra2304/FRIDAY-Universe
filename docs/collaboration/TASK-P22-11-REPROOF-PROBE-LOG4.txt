@@ -1,0 +1,44 @@
+# TASK-P22-11 re-proof probe 4 log (Muse TP1, 2026-12-07 ~20:00 IST)
+# Follow-up to probe 3: exact lines + suspect-span counts. S1 Cortex journal,
+# read-only via bridge run_shell. Epochs are unix; bracket times are S1 local (IST).
+# Crash-time conversions verified locally: 1796644198 = 2026-12-07 17:19:58 IST;
+# 1796653359 = 2026-12-07 19:52:39 IST (Cortex.service "Started" after S1 reboot).
+
+== self-healing lines ==
+   1796475039.701550 python[2565506]: [2026-12-05 18:20:38] [WARNING] [cortex]: self-healing: disposing the database connection pool
+   1796476627.223649 python[2565506]: [2026-12-05 18:47:07] [WARNING] [cortex]: self-healing: disposing the database connection pool
+   1796584807.205934 python[4026776]: [2026-12-07 00:50:07] [INFO] [cortex]: Background self-healing started (enabled=True, interval=30s)
+   1796586269.618562 python[4026776]: [2026-12-07 01:14:29] [WARNING] [cortex]: self-healing: ensuring the AI Universe client runs in deterministic fallback
+   1796587806.116311 python[4026776]: [2026-12-07 01:40:06] [WARNING] [cortex]: self-healing: ensuring the AI Universe client runs in deterministic fallback
+   1796588008.002525 python[4026776]: [2026-12-07 01:43:27] [WARNING] [cortex]: self-healing: ensuring the AI Universe client runs in deterministic fallback
+   1796604299.927991 python[4026776]: [2026-12-07 06:14:59] [WARNING] [cortex]: self-healing: disposing the database connection pool
+   1796616831.915492 python[4026776]: [2026-12-07 09:43:51] [WARNING] [cortex]: self-healing: disposing the database connection pool
+== deterministic fallback lines == (same 3 as above)
+   [2026-12-07 01:14:29] [WARNING] [cortex]: self-healing: ensuring the AI Universe client runs in deterministic fallback
+   [2026-12-07 01:40:06] [WARNING] [cortex]: self-healing: ensuring the AI Universe client runs in deterministic fallback
+   [2026-12-07 01:43:27] [WARNING] [cortex]: self-healing: ensuring the AI Universe client runs in deterministic fallback
+== first 4026776 line ==
+   1796583024.305504 python[4026776]: [2026-12-07 00:20:24] [INFO] [cortex]: Registered web property: site_storefront (E-Commerce Storefront) in production
+== last ready probe in window ==
+   1796617585.797578 python[4026776]: [2026-12-07 09:56:25] [INFO] [cortex]: HTTP Request: GET http://10.0.0.121:8001/ready "HTTP/1.1 200 OK"
+== first ready probe in window ==
+   1796450956.807129 python[2565506]: [2026-12-05 11:39:16] [INFO] [cortex]: HTTP Request: GET http://10.0.0.121:8001/ready "HTTP/1.1 200 OK"
+== sends detail (status codes) == all 7 HTTP 200 OK
+   [2026-12-05 13:01:21] POST https://api.telegram.org/bot***/sendMessage "HTTP/1.1 200 OK"
+   [2026-12-05 19:08:15] POST https://api.telegram.org/bot***/sendMessage "HTTP/1.1 200 OK"
+   [2026-12-06 01:39:32] POST https://api.telegram.org/bot***/sendMessage "HTTP/1.1 200 OK"
+   [2026-12-06 07:59:10] POST https://api.telegram.org/bot***/sendMessage "HTTP/1.1 200 OK"
+   [2026-12-06 15:04:09] POST https://api.telegram.org/bot***/sendMessage "HTTP/1.1 200 OK"
+   [2026-12-06 21:11:01] POST https://api.telegram.org/bot***/sendMessage "HTTP/1.1 200 OK"
+   [2026-12-07 04:42:16] POST https://api.telegram.org/bot***/sendMessage "HTTP/1.1 200 OK"
+
+== 11:24->17:19 Dec 7 (post-window) lines: 322 ==
+   first: [2026-12-07 11:24:00] [WARNING] [cortex]: circuit[ai_universe] CLOSED -> OPEN (3 consecutive failures)
+   [2026-12-07 13:10:24] [ERROR] [cortex]: Exception in callback <bound method SSLProtocol.connection_made of <uvloop.loop.SSLProtocol object ...>
+   last:  [2026-12-07 17:19:58] RuntimeError: unable to perform operation on <TCPTransport closed=True reading=False ...>; the handler is closed
+== 09:56->11:24 Dec 7 (window tail) lines: 72 ==
+   first: [2026-12-07 09:56:25] [INFO] [cortex]: HTTP Request: GET http://10.0.0.121:8001/ready "HTTP/1.1 200 OK"
+   [2026-12-07 10:30:14] [ERROR] [cortex]: Exception in callback <bound method SSLProtocol.connection_made of <uvloop.loop.SSLProtocol object ...>
+   last:  [2026-12-07 11:24:00] [WARNING] [cortex]: circuit[ai_universe] CLOSED -> OPEN (3 consecutive failures)
+== 18:30->19:25 Dec 6 lines: 61 == (max ready-gap span; probes 18:35:02/18:36:07/18:37:04/18:38:02 ... 19:18:21/19:18:53/19:24:46)
+   Cortex alive and serving through the span; the /ready probe loop paused ~40 min mid-span.
