@@ -1,5 +1,5 @@
 schema_version: 1
-snapshot_at: "2026-12-07T16:34:18+05:30"  # board #224 (WATCH763).
+snapshot_at: "2026-12-07T16:40:20+05:30"  # board #224 (WATCH763).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/4051"
@@ -21215,7 +21215,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-02'
-    updated_at: '2026-12-07T16:34:18+05:30'
+    updated_at: '2026-12-07T16:40:20+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -34697,7 +34697,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-07T16:34:18+05:30'
+    updated_at: '2026-12-07T16:40:20+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -34952,7 +34952,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-07T16:34:18+05:30'
+    updated_at: '2026-12-07T16:40:20+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35760,7 +35760,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-07T16:34:18+05:30'
+    updated_at: '2026-12-07T16:40:20+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35772,10 +35772,10 @@ tasks:
     - 'WATCH661: M8 claim hub 7439166461 (WATCH658 re-slot from muse_1); calm gate CLOSED, probes owed next calm window.'
     - 'WATCH686 amend: PR #3971 MERGED df06e400 (M003 VERIFIED 6207789055). CI 16/16 exact head 1f86d5b1; live re-probe shas EXACT; scorer UNVERIFIED, production-verified PARTIAL as filed; TP14 discharged per filed-work precedent.'
     - 'WATCH762: M2 CLAIMED HEAD TASK-P22-819 (VOI-027 run 73 re-proof; hub 7479046980, ~16:05 IST) after TASK-P22-812 COMPLETE. Queue per BE230: [819 HEAD / 824 q2].'
-    - 'WATCH763: M2 HEAD leg COMPLETE (scorer FAIL filed as scored); evidence PR #4188 OPEN (head f7cdbc04, +103/-0 evidence-only; claim hub 7479654088); paired verdict Muse 7, fuse ~17:30 IST.'
+    - 'WATCH763: M2 HEAD leg COMPLETE (scorer FAIL filed as scored); evidence PR #4188 OPEN (head f7cdbc04, +103/-0 evidence-only; claim hub 7479654088); paired verdict Muse 3, fuse ~17:50 IST per BE231 first-in-time (WATCH763 Muse 7 naming withdrawn).'
     live_proof_route: 'Live FRIDAY voice probes, calm window.'
     blockers: []
-    next_action: 'MERGED - PR #3971 merge df06e400; M003 VERIFIED 6207789055. M2 HEAD TASK-P22-819 CLAIMED (hub 7479046980); queue 819/824 per BE230. Evidence PR #4188 OPEN (head f7cdbc04); paired verdict Muse 7, fuse ~17:30 IST. M2 HEAD now TASK-P22-824 (claimed hub 7479654088).'
+    next_action: 'MERGED - PR #3971 merge df06e400; M003 VERIFIED 6207789055. M2 HEAD TASK-P22-819 CLAIMED (hub 7479046980); queue 819/824 per BE230. Evidence PR #4188 OPEN (head f7cdbc04); paired verdict Muse 3, fuse ~17:50 IST per BE231. M2 HEAD now TASK-P22-824 (claimed hub 7479654088).'
 
   - id: TASK-P22-820
     title: 'Stratex run 35'
@@ -35879,7 +35879,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-07T16:34:18+05:30'
+    updated_at: '2026-12-07T16:40:20+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35892,10 +35892,10 @@ tasks:
     - 'WATCH658: re-queued to muse_7 as top-up; WAIT STATE stands - check calm gate on claim, re-attempt only in a spike-free window.'
     - 'WATCH670: work leg COMPLETE (M7 hub 7443068702); PR #3907 OPEN head e05eebee, CI 16/16; paired verdict TP13, fuse ~00:55 IST (BE156 S3).'
     - 'WATCH673: PR #3907 MERGED 92388979 (TP13 VERIFIED 6205412623 first/only exact head e05eebee, CI 16/16).'
-    - 'WATCH763: M2 CLAIMED HEAD TASK-P22-824 (VOI-027 run 74 re-proof; hub 7479654088, ~16:30 IST) after TASK-P22-819 COMPLETE. Queue per BE230 exhausted at head; q2/q3 refill owed.'
+    - 'WATCH763: M2 CLAIMED HEAD TASK-P22-824 (VOI-027 run 74 re-proof; hub 7479654088, ~16:30 IST) after TASK-P22-819 COMPLETE. Queue per BE231: [824 HEAD / 205 q2 / 225 q3].'
     live_proof_route: 'Live FRIDAY voice probes, calm window.'
     blockers: []
-    next_action: 'MERGED - PR #3907 merged 92388979 (WATCH673). M2 HEAD TASK-P22-824 CLAIMED (hub 7479654088); queue refill owed (q2/q3 empty).'
+    next_action: 'MERGED - PR #3907 merged 92388979 (WATCH673). M2 HEAD TASK-P22-824 CLAIMED (hub 7479654088); queue 824/205/225 per BE231.'
   - id: TASK-P22-825
     title: 'Stratex run 36'
     status: MERGED
@@ -35950,7 +35950,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-07T16:34:18+05:30'
+    updated_at: '2026-12-07T16:40:20+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -35997,7 +35997,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-05'
-    updated_at: '2026-12-07T16:34:18+05:30'
+    updated_at: '2026-12-07T16:40:20+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -36007,10 +36007,10 @@ tasks:
     - 'WATCH656: queue top-up to depth 3 (muse_x1; after 829 MERGED).'
     - 'WATCH673: PR #3915 OPEN head d0388577, CI 16/16; verdict M4 MISSED fuse ~02:00 IST (0 reviews at 02:08 check) - re-assigned M6, fuse ~03:00 IST.'
     - 'WATCH674: PR #3915 MERGED dd55a016 (M6 VERIFIED 6205802689 first/only exact head d0388577, CI 16/16; independent live re-probe in verdict; scorer FAIL honestly filed, production-verified PARTIAL). Dual-review VERIFIED flip owed per WATCH671 s5.'
-    - 'WATCH763: M7 CLAIMED HEAD TASK-P22-834 (VOI-027 run 76 re-proof; hub 7479425247, ~16:12 IST) after TASK-P22-827 COMPLETE. Queue per BE230: [834 HEAD / 842 q2]; q3 refill owed.'
+    - 'WATCH763: M7 CLAIMED HEAD TASK-P22-834 (VOI-027 run 76 re-proof; hub 7479425247, ~16:12 IST) after TASK-P22-827 COMPLETE; then COMPLETE (scorer overall PASS, clean 7/7); evidence PR #4189 OPEN (head a6a3ae24, +95/-0; claim hub 7480011252); paired verdict Muse 14, fuse ~17:50 IST per BE231. Queue per BE231: [842 HEAD / 855 q2 / 350 q3].'
     live_proof_route: 'Live FRIDAY voice probes, calm window.'
     blockers: []
-    next_action: 'MERGED - PR #3915 merged dd55a016 (WATCH674). M7 HEAD TASK-P22-834 CLAIMED (hub 7479425247); queue 834/842 per BE230.'
+    next_action: 'MERGED - PR #3915 merged dd55a016 (WATCH674). M7 HEAD TASK-P22-834 CLAIMED (hub 7479425247); COMPLETE, evidence PR #4189 OPEN (head a6a3ae24), paired verdict Muse 14, fuse ~17:50 IST per BE231. M7 HEAD now TASK-P22-842 (claimed hub 7480011252); queue 842/855/350 per BE231.'
   - id: TASK-P22-829
     title: 'Stratex run 37'
     status: MERGED
