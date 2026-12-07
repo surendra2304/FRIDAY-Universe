@@ -269,6 +269,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     if run_embedded_worker:
         await worker_hook.start()
 
+    # Log the resolved switch on every boot. This makes production's effective
+    # configuration observable when a systemd drop-in or EnvironmentFile is
+    # expected to enable the cross-domain IntelX feed.
+    logger.info("News ingester enabled=%s", settings.ENABLE_NEWS_INGESTER)
     if settings.ENABLE_NEWS_INGESTER:
         await news_hook.start()
         logger.info("Continuous news ingestion started.")

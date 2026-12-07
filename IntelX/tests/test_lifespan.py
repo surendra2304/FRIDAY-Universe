@@ -90,6 +90,24 @@ async def test_lifespan_minimal_startup_and_shutdown():
 
 
 @pytest.mark.asyncio
+async def test_lifespan_logs_effective_news_ingester_switch(capsys):
+    """Production startup logs whether continuous intelligence ingestion is enabled."""
+    app = FastAPI()
+    test_settings = Settings(
+        RUN_EMBEDDED_WORKER=False,
+        ENABLE_NEWS_INGESTER=False,
+        ENABLE_AUTONOMOUS_RESEARCH=False,
+        ENABLE_DEMO_SEEDER=False,
+    )
+
+    with patch("intelx.app.lifespan.get_settings", return_value=test_settings):
+        async with lifespan(app):
+            pass
+
+    assert "News ingester enabled=False" in capsys.readouterr().out
+
+
+@pytest.mark.asyncio
 async def test_lifespan_with_all_services_and_demo_seeder():
     """Verify lifespan starts embedded services and demo seeder when enabled."""
     app = FastAPI()
