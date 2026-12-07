@@ -26128,26 +26128,40 @@
       risk_level: BLOCKED_SOURCE
       rollback_plan: BLOCKED_SOURCE
       acceptance_criteria:
-        - ac_id: TASK-P9-03-AC-01
-          criterion_source: claim behaviour stated in the brief
-          description: |-
-            The board validator rejects terminal status flips missing any of the five evidence keys and rejects new records lacking live_proof_route. Against a live validator check (never a health check), verify rejection of invalid terminal flips and missing live_proof_route fields.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-P9-03-AC-02
-          criterion_source: evidence contract stated in the brief
-          description: |-
-            File merged_commit_sha, ci_run_url, deploy_proof, raw validator/probe output, and a non-author independent_verdict.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
+        - ac_id: AC-01
+          description: "The board validator rejects terminal status flips missing any of the five evidence keys and rejects new records lacking live_proof_route. Against a live validator check (never a health check), verify rejection of invalid terminal flips and missing live_proof_route fields."
+          given: "The board validator is deployed and available for a live validator check. The five evidence keys are those named in the source record's evidence mapping: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict."
+          when: "Submit invalid terminal-status-flip cases with each of the five evidence keys omitted in turn, and submit a new-record case lacking live_proof_route. Exercise the live validator, not a health check."
+          then: "The validator rejects the invalid terminal-status-flip cases and rejects the new-record case lacking live_proof_route."
+          measurable_assertion: "Live validator output shows rejection for a terminal status flip missing each of the five source-listed evidence keys, and rejection for a new record lacking live_proof_route. The five-key identity is bound to the source record's evidence mapping. No additional validator fields, host, or service endpoint are inferred."
+          evidence_to_capture: "Raw live validator input and output for the terminal-status-flip cases identifying each omitted evidence key, plus the input and explicit rejection output for the new-record case lacking live_proof_route."
+          failure_condition: "Any terminal status flip missing one of the five source-listed evidence keys is accepted; a new record lacking live_proof_route is accepted; or the asserted result is based only on a health check rather than a live validator check."
+        - ac_id: AC-02
+          description: "LANDED_EVIDENCE_FILING — deploy proof for the board validator used by the live validator check. target_host and target_service are BLOCKED_SOURCE. Board state is MERGED; PR reference: BLOCKED_SOURCE — PENDING LANDING."
+          given: "The source record states source_board_state: MERGED, depends on validator deployment, and carries no PR number. The source names the board validator but does not identify a target host or service endpoint."
+          when: "File the landed-state deploy proof identifying the deployed board validator used by the live check."
+          then: "A checkable deploy_proof reference identifies the board validator deployment. target_host and target_service remain BLOCKED_SOURCE; the PR reference remains BLOCKED_SOURCE — PENDING LANDING."
+          measurable_assertion: "The deploy-proof class is LANDED_EVIDENCE_FILING because the board state is MERGED. deploy_proof resolves to evidence identifying the board validator deployment; no host, service endpoint, PR number, merge SHA, or CI URL is inferred. PR reference is explicitly BLOCKED_SOURCE — PENDING LANDING."
+          evidence_to_capture: "A resolvable deploy_proof reference identifying the board validator deployment, with target_host and target_service retained as BLOCKED_SOURCE and the PENDING LANDING notation for the missing PR reference."
+          failure_condition: "The deploy_proof reference is absent, unresolvable, or does not identify the board validator deployment; an unsupported host or service endpoint is invented; or the PR reference is fabricated."
+        - ac_id: AC-03
+          description: "File merged_commit_sha, ci_run_url, deploy_proof, raw validator/probe output, and a non-author independent_verdict."
+          given: "The source record has all five evidence references set to EVIDENCE-PENDING."
+          when: "Complete the TASK-STANDARD-v1 evidence filing for this record."
+          then: "File merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict as five individually checkable references."
+          measurable_assertion: "All five references resolve to their corresponding evidence: merged commit SHA; CI run URL; deploy proof for the board validator; raw live validator input/output covering both claimed rejection behaviours; and a non-author independent verdict."
+          evidence_to_capture: "The five evidence references individually: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, independent_verdict."
+          failure_condition: "Any of the five references is missing, remains EVIDENCE-PENDING, is unresolvable, or does not support the evidence item it names."
+        - ac_id: AC-04
+          description: "A non-author independent verdict is recorded with an explicit outcome."
+          given: "The AC-01 live validator evidence, AC-02 landed deploy proof, and AC-03 evidence references are available for review."
+          when: "A reviewer who did not author the work independently assesses the filed evidence."
+          then: "The reviewer records PASS or FAIL with a reason. production_verified remains false unless and until the independent verdict is PASS."
+          measurable_assertion: "independent_verdict resolves to a non-author review containing an explicit PASS or FAIL outcome and its supporting reason; production_verified is not asserted by this redesign."
+          evidence_to_capture: "The independent_verdict reference, reviewer non-author status, explicit outcome, and reason."
+          failure_condition: "The verdict is absent, authored by the author, lacks an explicit PASS/FAIL outcome or reason, or production_verified is represented as true without an independent PASS."
+      next_action_reconciliation: "Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ The source record states source_board_state: MERGED; original_status and original_evidence_summary are null, and no verbatim board next_action is carried. The MERGED state is provenance only and does not establish implementation, testing, deployment, live behaviour, or production verification. No next_action is imported from another record. Outstanding: Complete the live validator proof for rejection of terminal status flips missing each of the five source-listed evidence keys and rejection of new records lacking live_proof_route. Dependency: validator deployment. Identify the deployed board-validator target from its actual deploy evidence without inventing a host or endpoint. File the five TASK-STANDARD-v1 evidence references and obtain a non-author independent PASS/FAIL verdict with reason. Recover the source PR reference to clear BLOCKED_SOURCE — PENDING LANDING. Complete the TASK-STANDARD-v1 re-proof leg; retain the source lifecycle and EVIDENCE-PENDING values until the required proof is filed and independently reviewed."
+      redesign_note: "Maker Job 47 redesign applied 2026-12-07 (fixes batch 75); gate source: first gate — no prior gate; maker text reviews/maker-job47-2026-12-07.md."
       dependencies_from_brief: Depends on validator deployment.
       dependencies: BLOCKED_SOURCE
       dependency_status: BLOCKED_SOURCE
@@ -26249,36 +26263,40 @@
       risk_level: BLOCKED_SOURCE
       rollback_plan: BLOCKED_SOURCE
       acceptance_criteria:
-        - ac_id: TASK-P9-05-AC-01
-          criterion_source: claim behaviour stated in the brief
-          description: |-
-            the last 3 scheduler cycles on IntelX-Server:8004 produce real forecasts and oldest unscored forecasts are scored against outcomes with evidence filed, without claiming forecast quality proof from scoring machinery alone.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-P9-05-AC-02
-          criterion_source: live proof route stated in the brief
-          description: |-
-            Live proof route: deploy to Futuris on IntelX-Server:8004 with >=30s probe timeout (never a health check), run a live behavioural probe verifying real scheduler cycle outputs and scoring oldest unscored forecasts, and verify persisted score state rather than a health ping.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-P9-05-AC-03
-          criterion_source: evidence contract stated in the brief
-          description: |-
-            Five evidence pieces: merged_commit_sha, ci_run_url, deploy_proof, raw live behavioural probe output, and a non-author independent_verdict.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
+        - ac_id: AC-01
+          description: "the last 3 scheduler cycles on IntelX-Server:8004 produce real forecasts and oldest unscored forecasts are scored against outcomes with evidence filed, without claiming forecast quality proof from scoring machinery alone."
+          given: "The Futuris scheduler, outcome data, and scoring store are available on IntelX-Server:8004."
+          when: "Run a live behavioural probe of the last 3 scheduler cycles, then exercise scoring of the oldest unscored forecasts against outcomes."
+          then: "The last 3 scheduler cycles produce real forecasts, and oldest unscored forecasts are scored against outcomes with score state persisted. The scoring machinery is not presented as proof of forecast quality."
+          measurable_assertion: "The live probe can verify real forecast outputs for each of the last 3 scheduler cycles and can verify that score records are persisted after scoring against outcomes. BLOCKED_SOURCE — the record does not define the ordering key or cohort rule that identifies which unscored forecasts are 'oldest'; without that source definition, the correct selection of oldest unscored forecasts cannot be independently asserted. The stated count of 3 scheduler cycles is preserved; no count of forecasts to score is invented. Scoring machinery alone does not establish forecast quality."
+          evidence_to_capture: "Raw live scheduler output identifying real forecasts from each of the last 3 cycles; the source-store data showing the unscored forecast cohort and its recorded chronology; raw scoring output against outcomes; and persisted score-state readback. The source-defined 'oldest' ordering rule remains BLOCKED_SOURCE until supplied."
+          failure_condition: "Any of the last 3 scheduler cycles lacks a real forecast output; the oldest-unscored selection cannot be established from a source-defined ordering rule; the selected forecasts are not scored against outcomes; score state is not persisted or readable; the probe is only a health check; or scoring machinery is represented as proof of forecast quality."
+        - ac_id: AC-02
+          description: "LANDED_EVIDENCE_FILING — Live proof route: deploy to Futuris on IntelX-Server:8004 with >=30s probe timeout (never a health check), run a live behavioural probe verifying real scheduler cycle outputs and scoring oldest unscored forecasts, and verify persisted score state rather than a health ping. Board state is MERGED; PR reference: BLOCKED_SOURCE — PENDING LANDING."
+          given: "The source record states source_board_state: MERGED, identifies Futuris on IntelX-Server:8004, and carries no PR number."
+          when: "File the landed-state deploy proof and execute the specified live behavioural probe with a probe timeout of at least 30 seconds."
+          then: "A checkable deploy_proof reference identifies Futuris on IntelX-Server:8004; the probe verifies real forecast outputs from the last 3 scheduler cycles, scores the source-defined oldest unscored forecasts against outcomes, and verifies persisted score state. The probe is not a health check. The PR reference remains BLOCKED_SOURCE — PENDING LANDING."
+          measurable_assertion: "deploy_proof resolves to the Futuris deployment on IntelX-Server:8004; the probe timeout is >=30 seconds; the probe demonstrates the last 3 scheduler cycles producing real forecasts and scoring of oldest unscored forecasts against outcomes; and persisted score state is read back. The selection rule defining 'oldest' remains BLOCKED_SOURCE and cannot be passed by substituting an invented ordering rule. PR reference is explicitly BLOCKED_SOURCE — PENDING LANDING; no PR number, merge SHA, or CI URL is inferred."
+          evidence_to_capture: "A resolvable deploy_proof reference, probe configuration showing a timeout of at least 30 seconds, raw live scheduler and scoring probe output, persisted score-state readback, and the PENDING LANDING notation for the missing PR reference."
+          failure_condition: "The deploy proof is absent or does not identify Futuris on IntelX-Server:8004; the timeout is below 30 seconds; the probe is a health check; the source-defined real forecast outputs or scoring behaviour are not demonstrated; the oldest-unscored cohort is selected using an invented rule; persisted score state is not demonstrated; or the PR reference is fabricated."
+        - ac_id: AC-03
+          description: "Five evidence pieces: merged_commit_sha, ci_run_url, deploy_proof, raw live behavioural probe output, and a non-author independent_verdict."
+          given: "The source record has all five evidence references set to EVIDENCE-PENDING."
+          when: "Complete the TASK-STANDARD-v1 evidence filing for this record."
+          then: "File merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict as five individually checkable references."
+          measurable_assertion: "All five references resolve to their corresponding evidence: merged commit SHA; CI run URL; Futuris deploy proof on IntelX-Server:8004; raw live scheduler/scoring probe output and persisted score-state readback; and a non-author independent verdict."
+          evidence_to_capture: "The five evidence references individually: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, independent_verdict."
+          failure_condition: "Any of the five references is missing, remains EVIDENCE-PENDING, is unresolvable, or does not support the evidence item it names."
+        - ac_id: AC-04
+          description: "A non-author independent verdict is recorded with an explicit outcome."
+          given: "The AC-01 behavioural evidence, AC-02 landed deploy proof, and AC-03 evidence references are available for review."
+          when: "A reviewer who did not author the work independently assesses the filed evidence and the forecast-selection definition."
+          then: "The reviewer records PASS or FAIL with a reason. production_verified remains false unless and until the independent verdict is PASS."
+          measurable_assertion: "independent_verdict resolves to a non-author review containing an explicit PASS or FAIL outcome and its supporting reason. A PASS cannot be grounded for the oldest-unscored selection until its source ordering rule is supplied; production_verified is not asserted by this redesign."
+          evidence_to_capture: "The independent_verdict reference, reviewer non-author status, explicit outcome, and reason."
+          failure_condition: "The verdict is absent, authored by the author, lacks an explicit PASS/FAIL outcome or reason, treats an undefined oldest-unscored cohort as verified, or production_verified is represented as true without an independent PASS."
+      next_action_reconciliation: "Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ The source record states source_board_state: MERGED; original_status and original_evidence_summary are null, and no verbatim board next_action is carried. The MERGED state is provenance only and does not establish implementation, testing, deployment, live behaviour, or production verification. No next_action is imported from another record. Outstanding: Complete live verification of the last 3 scheduler cycles producing real forecasts and scoring of the oldest unscored forecasts against outcomes, using the Futuris scheduler, outcome data, and scoring store on IntelX-Server:8004. Supply the source rule defining the 'oldest' unscored cohort before claiming that selection has passed; do not invent an ordering key or forecast count. Persist and read back the score state without asserting forecast quality from scoring machinery alone. File the five TASK-STANDARD-v1 evidence references and obtain a non-author independent PASS/FAIL verdict with reason. Recover the source PR reference to clear BLOCKED_SOURCE — PENDING LANDING. Complete the TASK-STANDARD-v1 re-proof leg; retain the source lifecycle and EVIDENCE-PENDING values until the required proof is filed and independently reviewed."
+      redesign_note: "Maker Job 47 redesign applied 2026-12-07 (fixes batch 75); gate source: first gate — no prior gate; maker text reviews/maker-job47-2026-12-07.md. Maker cross_review verdict: NOT FILE-READY (C1: FAIL, R-M: FAIL) — record applied exactly as filed per coordinator decision; the source blockers named in the maker filing remain unresolved."
       dependencies_from_brief: "Dependencies: IntelX-Server:8004 scheduler, outcome data, and scoring store."
       dependencies: BLOCKED_SOURCE
       dependency_status: BLOCKED_SOURCE
