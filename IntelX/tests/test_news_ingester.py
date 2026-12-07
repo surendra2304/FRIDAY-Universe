@@ -21,6 +21,72 @@ from intelx.ingestion.news_ingester import (
 )
 
 
+def test_news_feed_registry_uses_live_verified_sources_for_failed_feeds():
+    feeds = {feed["publisher"]: feed for feed in news_ingester.FRIDAY_UNIVERSE_FEEDS}
+
+    expected = {
+        "Crypto Briefing": ("https://cryptobriefing.com/feed/", "stratex", "crypto_trading"),
+        "CISA Advisories": (
+            "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+            "sentinel",
+            "cybersecurity",
+        ),
+        "Al Jazeera": (
+            "https://www.aljazeera.com/xml/rss/all.xml",
+            "friday",
+            "world_events",
+        ),
+        "Android Authority": (
+            "https://www.androidauthority.com/feed/",
+            "friday",
+            "product_launches",
+        ),
+        "Search Engine Journal": (
+            "https://www.searchenginejournal.com/feed/",
+            "cortex",
+            "web_intelligence",
+        ),
+        "TechCrunch Startups": (
+            "https://techcrunch.com/category/startups/feed/",
+            "cortex",
+            "web_intelligence",
+        ),
+        "Real Python": ("https://realpython.com/atom.xml", "forge", "software_dev"),
+        "MIT Technology Review AI": (
+            "https://www.technologyreview.com/topic/artificial-intelligence/feed/",
+            "friday",
+            "ai_tech",
+        ),
+    }
+
+    for publisher, (url, agent, category) in expected.items():
+        assert feeds[publisher] == {
+            "url": url,
+            "publisher": publisher,
+            "agent": agent,
+            "category": category,
+        }
+
+    urls = [feed["url"] for feed in news_ingester.FRIDAY_UNIVERSE_FEEDS]
+    assert len(urls) == len(set(urls))
+    assert not any(
+        dead in urls
+        for dead in (
+            "https://cryptopanic.com/news/rss/",
+            "https://www.coindesk.com/arc/outboundfeeds/rss/?outputType=json",
+            "https://www.securityweek.com/feed",
+            "https://nvd.nist.gov/feeds/json/cve/1.1/nvdcve-1.1-recent.meta",
+            "https://feeds.reuters.com/reuters/topNews",
+            "https://www.91mobiles.com/feed/",
+            "https://searchengineland.com/feed",
+            "https://techcrunch.com/startups/feed/",
+            "https://feeds.feedburner.com/ThePythonRange",
+            "https://www.anthropic.com/news/rss.xml",
+            "https://feeds.feedburner.com/aiweekly",
+        )
+    )
+
+
 def test_strip_html_and_unescape():
     """Verify HTML tag removal and HTML entity unescaping."""
     raw = "<p>Crypto volatility reaches <b>5.2%</b> on &quot;Binance&quot; &amp; others.</p>"

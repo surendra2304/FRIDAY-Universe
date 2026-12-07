@@ -58,14 +58,8 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
         "category": "crypto_trading",
     },
     {
-        "url": "https://cryptopanic.com/news/rss/",
-        "publisher": "CryptoPanic",
-        "agent": "stratex",
-        "category": "crypto_trading",
-    },
-    {
-        "url": "https://www.coindesk.com/arc/outboundfeeds/rss/?outputType=json",
-        "publisher": "CoinDesk Markets",
+        "url": "https://cryptobriefing.com/feed/",
+        "publisher": "Crypto Briefing",
         "agent": "stratex",
         "category": "crypto_trading",
     },
@@ -160,20 +154,14 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
         "category": "cybersecurity",
     },
     {
-        "url": "https://www.securityweek.com/feed",
-        "publisher": "SecurityWeek",
+        "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+        "publisher": "CISA Advisories",
         "agent": "sentinel",
         "category": "cybersecurity",
     },
     {
         "url": "https://isc.sans.edu/rssfeed_full.xml",
         "publisher": "SANS ISC",
-        "agent": "sentinel",
-        "category": "cybersecurity",
-    },
-    {
-        "url": "https://nvd.nist.gov/feeds/json/cve/1.1/nvdcve-1.1-recent.meta",
-        "publisher": "NIST NVD CVEs",
         "agent": "sentinel",
         "category": "cybersecurity",
     },
@@ -193,8 +181,8 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
         "category": "ai_tech",
     },
     {
-        "url": "https://venturebeat.com/feed/",
-        "publisher": "VentureBeat AI",
+        "url": "https://www.technologyreview.com/topic/artificial-intelligence/feed/",
+        "publisher": "MIT Technology Review AI",
         "agent": "friday",
         "category": "ai_tech",
     },
@@ -211,8 +199,8 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
         "category": "world_events",
     },
     {
-        "url": "https://feeds.reuters.com/reuters/topNews",
-        "publisher": "Reuters",
+        "url": "https://www.aljazeera.com/xml/rss/all.xml",
+        "publisher": "Al Jazeera",
         "agent": "friday",
         "category": "world_events",
     },
@@ -229,8 +217,8 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
         "category": "product_launches",
     },
     {
-        "url": "https://www.91mobiles.com/feed/",
-        "publisher": "91Mobiles",
+        "url": "https://www.androidauthority.com/feed/",
+        "publisher": "Android Authority",
         "agent": "friday",
         "category": "product_launches",
     },
@@ -245,13 +233,13 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
     # qualifies leads, answers visitor queries, and optimizes site conversions.
     # Needs visitor intent signals, SaaS/B2B trends, SEO changes, business news.
     {
-        "url": "https://searchengineland.com/feed",
-        "publisher": "Search Engine Land",
+        "url": "https://www.searchenginejournal.com/feed/",
+        "publisher": "Search Engine Journal",
         "agent": "cortex",
         "category": "web_intelligence",
     },
     {
-        "url": "https://techcrunch.com/startups/feed/",
+        "url": "https://techcrunch.com/category/startups/feed/",
         "publisher": "TechCrunch Startups",
         "agent": "cortex",
         "category": "web_intelligence",
@@ -284,8 +272,8 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
         "category": "software_dev",
     },
     {
-        "url": "https://feeds.feedburner.com/ThePythonRange",
-        "publisher": "Python News",
+        "url": "https://realpython.com/atom.xml",
+        "publisher": "Real Python",
         "agent": "forge",
         "category": "software_dev",
     },
@@ -305,12 +293,6 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
         "category": "ai_research",
     },
     {
-        "url": "https://www.anthropic.com/news/rss.xml",
-        "publisher": "Anthropic News",
-        "agent": "inference",
-        "category": "ai_research",
-    },
-    {
         "url": "https://blog.google/technology/ai/rss/",
         "publisher": "Google AI Blog",
         "agent": "inference",
@@ -319,12 +301,6 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
     {
         "url": "https://huggingface.co/blog/feed.xml",
         "publisher": "Hugging Face Blog",
-        "agent": "inference",
-        "category": "ai_research",
-    },
-    {
-        "url": "https://feeds.feedburner.com/aiweekly",
-        "publisher": "AI Weekly",
         "agent": "inference",
         "category": "ai_research",
     },
