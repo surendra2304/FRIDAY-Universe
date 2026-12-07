@@ -1334,6 +1334,47 @@ def render_framed(
     return output_path
 
 
+def render_subtitle_only(
+    source_path: Path, output_path: Path, *, excerpt_start: float,
+    excerpt_seconds: float, cues: list[dict[str, Any]], category: str,
+    music_bed_path: Path | None = None, record_id: str | None = None,
+) -> Path:
+    """Render source audio with burned subtitles and matched BGM only.
+
+    No synthesized speech or narration input is accepted by this API.
+    """
+    settings = get_settings()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    bed_path = vr._require_music_bed(music_bed_path)
+    ass_path = vr._write_ass(cues, output_path.with_suffix(".ass"))
+    video_chain = vr._base_video_filter(
+        cues, category, ass_path, width=_RENDER_WIDTH,
+        height=_RENDER_HEIGHT, max_fps=_RENDER_MAX_FPS,
+    )
+    end = excerpt_start + excerpt_seconds
+    filters = [
+        f"[0:v]trim=start={excerpt_start:.3f}:end={end:.3f},"
+        f"setpts=PTS-STARTPTS,{video_chain}[v]",
+        f"[0:a]atrim=start={excerpt_start:.3f}:end={end:.3f},"
+        "asetpts=PTS-STARTPTS[src]",
+        "[1:a]atrim=duration=" + f"{excerpt_seconds:.3f},asetpts=PTS-STARTPTS,"
+        "volume=0.12[bed]",
+        "[src][bed]amix=inputs=2:duration=first:dropout_transition=2,"
+        "loudnorm=I=-14:LRA=9:TP=-1.5[a]",
+    ]
+    cmd = [settings.ffmpeg_bin, "-hide_banner", "-nostdin", "-y",
+           "-i", str(source_path), "-i", str(bed_path),
+           "-filter_complex", ";".join(filters), "-map", "[v]", "-map", "[a]",
+           "-c:v", "libx264", "-preset", _X264_PRESET, "-crf", _X264_CRF,
+           "-pix_fmt", "yuv420p", "-threads", _X264_THREADS,
+           "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]
+    if record_id:
+        cmd += ["-metadata", f"comment=vyralx-provenance:{record_id}"]
+    cmd += ["-t", f"{excerpt_seconds:.2f}", str(output_path)]
+    vr._run(cmd, timeout=2400)
+    return output_path
+
+
 def _cut_excerpt(source_path: Path, destination: Path, start: float, seconds: float) -> Path:
     """Cut the excerpt window to its own file for vision analysis.
 
@@ -1441,9 +1482,9 @@ def produce_framed_short(
     publish: bool = True,
     hold_for_review: bool = False,
 ) -> dict[str, Any]:
-    """Audition -> excerpt -> frame -> register -> publish-job for one
-    voiced candidate. Mirrors :func:`app.services.viral_remix.produce_viral_short`'s
-    persistence and result shape, with ``edit_mode="framed"``.
+    """Audition -> excerpt -> subtitle-only render -> register one voiced
+    candidate. Source audio is preserved with subtitles and category BGM;
+    this path never synthesizes or mixes narration.
 
     ``hold_for_review`` has the same meaning as in the commentary
     path: the publish job is created ``pending_approval`` with no
@@ -1575,182 +1616,37 @@ def produce_framed_short(
 
         scene = describe_scene(excerpt_path, excerpt_seconds)
 
-    # 3. Framing editorial under the gate suite (same fail-closed
-    # discipline as the commentary path: feedback retries, the
-    # deterministic hook repair, then the candidate is skipped).
+    # 3. Subtitle-only editing: never generate a script or synthesized voice.
     taken_titles = vr.existing_upload_titles(db)
-    hook = ""
-    payoff = ""
-    framing: dict[str, str] = {}
-    violations: list[vq.Violation] = []
+    framing = {"title": "", "description": ""}
     gate_attempts = 0
     hook_repaired = False
     grounding_fallback_used = False
-    feedback: list[str] | None = None
-    attempts_allowed = 3 if (gates_on and record is not None) else 1
-    for attempt in range(attempts_allowed):
-        gate_attempts = attempt + 1
-        framing = generate_framing(
-            category,
-            str(getattr(candidate, "title", "")),
-            str(getattr(candidate, "channel", "")),
-            speech.text,
-            scene=scene,
-            taken_titles=taken_titles,
-            feedback=feedback,
-        )
-        if not framing:
-            return {"status": "SKIPPED", "reason": "editorial_unavailable", "video_id": candidate.video_id}
-        hook = vq.sanitize_spoken_text(framing.get("hook") or "")
-        payoff = vq.sanitize_spoken_text(framing.get("payoff") or "")
-        if not (gates_on and record is not None):
-            break
-        violations = framing_violations(
-            hook=hook,
-            payoff=payoff,
-            title=str(framing.get("title") or ""),
-            description=str(framing.get("description") or ""),
-            record=record,
-            excerpt_seconds=excerpt_seconds,
-            transcript=speech.text,
-            scene=scene,
-        )
-        if not violations:
-            break
-        if any(violation.kind == "hook_too_long" for violation in violations):
-            repaired_hook = vq.repair_hook_length(hook)
-            if repaired_hook != hook and not framing_violations(
-                hook=repaired_hook,
-                payoff=payoff,
-                title=str(framing.get("title") or ""),
-                description=str(framing.get("description") or ""),
-                record=record,
-                excerpt_seconds=excerpt_seconds,
-                transcript=speech.text,
-                scene=scene,
-            ):
-                hook = repaired_hook
-                hook_repaired = True
-                violations = []
-                break
-        feedback = [violation.detail for violation in violations]
-    # Grounding fallback (TASK-VYR-022): when the ONLY remaining
-    # defect is an ungrounded hook/payoff — the model kept inventing
-    # specifics the footage never shows — the invented line is
-    # replaced by a claim-free generic line and the rejection is
-    # logged with the rejected text. The substituted package must
-    # re-pass the whole gate suite; anything else still skips.
-    if gates_on and record is not None and violations:
-        fallback_fields = grounding_fallback_fields(violations)
-        if fallback_fields:
-            sub_hook = _GENERIC_HOOK if "hook" in fallback_fields else hook
-            sub_payoff = _GENERIC_PAYOFF if "payoff" in fallback_fields else payoff
-            if not framing_violations(
-                hook=sub_hook,
-                payoff=sub_payoff,
-                title=str(framing.get("title") or ""),
-                description=str(framing.get("description") or ""),
-                record=record,
-                excerpt_seconds=excerpt_seconds,
-                transcript=speech.text,
-                scene=scene,
-            ):
-                log.warning(
-                    "Framing grounding fallback for %s: rejected ungrounded "
-                    "%s (hook=%r, payoff=%r); substituted claim-free "
-                    "generic line(s)",
-                    candidate.video_id, sorted(fallback_fields), hook, payoff,
-                )
-                hook, payoff, violations = sub_hook, sub_payoff, []
-                grounding_fallback_used = True
-    if gates_on and record is not None and violations:
-        # Same deterministic escape the commentary path has had since
-        # TASK-VYR-014 (TASK-VYR-023): a package grounded in every
-        # factual claim whose only remaining defect is the
-        # description's question gets that question repaired and is
-        # re-gated in full; anything else still skips, unrepaired.
-        framing, violations, description_repaired = repair_framing_description(
-            framing, violations,
-            hook=hook, payoff=payoff, record=record,
-            excerpt_seconds=excerpt_seconds,
-            transcript=speech.text, scene=scene,
-        )
-        if description_repaired:
-            log.info(
-                "Description question repaired for %s", candidate.video_id,
-            )
-    if gates_on and record is not None and violations:
-        return {
-            "status": "SKIPPED", "reason": "script_unverifiable",
-            "video_id": candidate.video_id,
-            "violations": [violation.kind for violation in violations],
-        }
-    if not hook or not payoff:
-        return {"status": "SKIPPED", "reason": "editorial_unavailable", "video_id": candidate.video_id}
-
-    # 4. Her two lines, synthesised and MEASURED against their windows.
-    voice = vr.VOICE_BY_CATEGORY.get(category, vr.DEFAULT_VOICE)
-    voice_dir = settings.media_dir / "voiceovers"
-    hook_audio, _hook_cues = vr.synthesize_commentary(
-        hook, voice, voice_dir / f"{project_key}-hook.mp3"
-    )
-    payoff_audio, _payoff_cues = vr.synthesize_commentary(
-        payoff, voice, voice_dir / f"{project_key}-payoff.mp3"
-    )
-    hook_seconds = float(vr.probe_media(hook_audio).duration or 0.0)
-    payoff_seconds = float(vr.probe_media(payoff_audio).duration or 0.0)
-    if (
-        hook_seconds <= 0
-        or payoff_seconds <= 0
-        or hook_seconds > hook_window_seconds(excerpt_seconds) + 0.35
-        or payoff_seconds > payoff_window_seconds(excerpt_seconds) + 0.35
-    ):
-        log.info(
-            "Skipping %s: framing lines do not fit (hook %.2fs of %.2fs, payoff %.2fs of %.2fs)",
-            candidate.video_id, hook_seconds, hook_window_seconds(excerpt_seconds),
-            payoff_seconds, payoff_window_seconds(excerpt_seconds),
-        )
-        return {
-            "status": "SKIPPED", "reason": "script_length_misfit",
-            "video_id": candidate.video_id,
-        }
-
-    # 5. Captions (always), BGM bed (mandatory), render.
     cues = framed_cues(
-        speech.cues,
-        excerpt_start=excerpt_start,
-        excerpt_seconds=excerpt_seconds,
-        hook=hook,
-        hook_seconds=hook_seconds,
-        payoff=payoff,
-        payoff_seconds=payoff_seconds,
+        speech.cues, excerpt_start=excerpt_start,
+        excerpt_seconds=excerpt_seconds, hook="", hook_seconds=0.0,
+        payoff="", payoff_seconds=0.0,
     )
     if not cues:
         raise RuntimeError("caption generation produced no cues")
+    voice_dir = settings.media_dir / "voiceovers"
     bed_path: Path | None = None
     bgm_source = ""
+    from app.services.viral_bgm import is_real_track_label
     if bool(getattr(settings, "viral_music_bed_enabled", True)):
-        from app.services.viral_bgm import is_real_track_label, prepare_music_bed
+        from app.services.viral_bgm import prepare_music_bed
 
         bed_path, bgm_source = prepare_music_bed(
-            voice_dir / f"{project_key}-bed.wav",
-            excerpt_seconds,
-            category=category,
+            voice_dir / f"{project_key}-bed.wav", excerpt_seconds, category=category,
         )
+    else:
+        from app.services.viral_bgm import is_real_track_label
+
     render_path = settings.render_dir / f"{project_key}.mp4"
-    render_framed(
-        source_path,
-        render_path,
-        excerpt_start=excerpt_start,
-        excerpt_seconds=excerpt_seconds,
-        hook_audio=hook_audio,
-        hook_seconds=hook_seconds,
-        payoff_audio=payoff_audio,
-        payoff_seconds=payoff_seconds,
-        cues=cues,
-        category=category,
-        music_bed_path=bed_path,
-        record_id=_provenance_record_id_for(candidate),
+    render_subtitle_only(
+        source_path, render_path, excerpt_start=excerpt_start,
+        excerpt_seconds=excerpt_seconds, cues=cues, category=category,
+        music_bed_path=bed_path, record_id=_provenance_record_id_for(candidate),
     )
 
     # Render binding (TASK-VYR-024): probe the finished file and prove
@@ -1811,10 +1707,10 @@ def produce_framed_short(
     editorial = {
         "title": str(framing.get("title") or ""),
         "description": str(framing.get("description") or ""),
-        "commentary": f"{hook} {payoff}".strip(),
+        "commentary": "",
     }
     meta = vr.build_metadata(
-        candidate, speech, hook, category, editorial, taken_titles, record=record
+        candidate, speech, "", category, editorial, taken_titles, record=record
     )
     try:
         from app.services.monetization import monetization_footer
@@ -1839,10 +1735,10 @@ def produce_framed_short(
         notes = "Reuse licence verified from the source metadata."
     else:
         platform = "youtube_transformative"
-        license_name = "Transformative commentary - original creator credited (operator policy)"
+        license_name = "Subtitle-only excerpt - original creator credited (operator policy)"
         permission_reference = (
             f"https://www.youtube.com/watch?v={candidate.video_id} - operator-attested "
-            "transformative commentary: original audio retained or new commentary added, "
+            "subtitle-only excerpt: original audio retained with subtitles and matched music, "
             "subtitles and attribution on every upload"
         )[:2000]
         notes = "Operator-selected transformative commentary policy; original creator credited in the description."
@@ -1879,15 +1775,15 @@ def produce_framed_short(
 
     project = VideoProject(
         project_key=project_key,
-        topic=f"Framed: {str(candidate.title)[:120]}",
+        topic=f"Subtitle-only: {str(candidate.title)[:120]}",
         video_format="shorts",
         target_seconds=int(round(excerpt_seconds)),
         audience="viral shorts audience",
-        tone="framing commentary - source voice kept",
+        tone="source audio with subtitles and matched music",
         scene_count=1,
         confirm_pexels_license=False,
         confirm_pexels_repeat_use=False,
-        use_voiceover=True,
+        use_voiceover=False,
         status="completed",
         primary_asset_id=asset.id,
         asset_ids_json=json.dumps([asset.id]),
@@ -1909,7 +1805,7 @@ def produce_framed_short(
             "montage_asset_ids": [asset.id],
             "source_video_id": candidate.video_id,
             "source_views": int(getattr(candidate, "view_count", 0) or 0),
-            "edit_mode": "framed",
+            "edit_mode": "subtitle_only",
             "event_arc": arc_info,
             "quality_gate_attempts": gate_attempts,
             "hook_repaired": hook_repaired,
@@ -1955,13 +1851,13 @@ def produce_framed_short(
         "project_id": project.id,
         "render_job_id": render_job.id,
         "publish_job_id": publish_job.id if publish_job else None,
-        "edit_mode": "framed",
+        "edit_mode": "subtitle_only",
         "source_video_id": candidate.video_id,
         "source_views": int(getattr(candidate, "view_count", 0) or 0),
         "source_license": candidate.license,
         "title": meta["title"],
         "duration": round(excerpt_seconds, 1),
-        "narration": f"{hook} {payoff}".strip()[:280],
+        "narration": "",
         "render": str(render_path),
         "event_arc": arc_info,
         "quality_gate_attempts": gate_attempts,

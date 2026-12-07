@@ -215,7 +215,7 @@ def test_cycle_flip_cannot_reach_commentary(tmp_path, db, monkeypatch):
     )
     monkeypatch.setattr(viral_loop.vr, "detect_speech", fake_detect)
     monkeypatch.setattr(
-        viral_loop.viral_framing, "produce_framed_short", fake_produce("framed")
+        viral_loop.viral_framing, "produce_framed_short", fake_produce("subtitle_only")
     )
     monkeypatch.setattr(
         viral_loop.vr, "produce_viral_short", fake_produce("commentary")
@@ -227,8 +227,8 @@ def test_cycle_flip_cannot_reach_commentary(tmp_path, db, monkeypatch):
     # The flipped candidate is framed on the second pass's transcript;
     # Candidates with no source transcript never reach a renderer.
     assert calls == [
-        ("framed", "flipvoiced", True),
-        ("framed", "truevoiced", True),
+        ("subtitle_only", "flipvoiced", True),
+        ("subtitle_only", "truevoiced", True),
     ]
     assert summary["produced"] == 2
     assert summary["skips"] == {"no_transcript": 2}

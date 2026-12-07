@@ -278,6 +278,30 @@ def test_render_framed_without_record_id_writes_no_marker(monkeypatch, tmp_path)
     assert "-metadata" not in cmd
 
 
+def test_render_subtitle_only_keeps_source_audio_without_narration(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    calls = []
+    monkeypatch.setattr(viral_framing, "get_settings", lambda: SimpleNamespace(ffmpeg_bin="ffmpeg"))
+    monkeypatch.setattr(viral_framing.vr, "_require_music_bed", lambda path: Path("matched-bgm.wav"))
+    monkeypatch.setattr(viral_framing.vr, "_write_ass", lambda cues, path: Path("captions.ass"))
+    monkeypatch.setattr(viral_framing.vr, "_base_video_filter", lambda *a, **k: "subtitles=captions.ass")
+    monkeypatch.setattr(viral_framing.vr, "_run", lambda command, **kwargs: calls.append(command))
+
+    viral_framing.render_subtitle_only(
+        Path("source.mp4"), tmp_path / "render.mp4", excerpt_start=3,
+        excerpt_seconds=12, cues=[{"start": 0, "end": 1, "text": "hello"}],
+        category="SPORTS", music_bed_path=Path("bgm.wav"),
+    )
+
+    command = calls[0]
+    assert command.count("-i") == 2
+    assert "source.mp4" in command and "matched-bgm.wav" in command
+    assert "hook.mp3" not in command and "payoff.mp3" not in command
+    filters = command[command.index("-filter_complex") + 1]
+    assert "[0:a]" in filters and "[1:a]" in filters and "amix=inputs=2" in filters
+
+
 def test_provenance_record_id_for_candidate(monkeypatch):
     # TASK-VYR-110: the framed produce path resolves the candidate's
     # own provenance record from the registry, by video id; no match
@@ -1338,8 +1362,8 @@ def test_produce_framed_short_records_bgm_real_track(monkeypatch, tmp_path):
     # TASK-VYR-038: the render job's options and the result must carry
     # the per-job gate field — True for a real library track, False
     # for the synth fallback — so a supervised cycle can gate on it
-    # without string-matching the label. The hook's emoji is stripped
-    # by the same run (sanitised before TTS and the burn-in).
+    # without string-matching the label. The output contains no
+    # generated narration.
     from types import SimpleNamespace
 
     from app.models import RenderJob
@@ -1383,16 +1407,8 @@ def test_produce_framed_short_records_bgm_real_track(monkeypatch, tmp_path):
     monkeypatch.setattr(viral_framing, "_cut_excerpt",
                         lambda *a, **k: tmp_path / "excerpt.mp4")
     monkeypatch.setattr(scene_analysis, "describe_scene", lambda *a, **k: "")
-    monkeypatch.setattr(viral_framing, "generate_framing", lambda *a, **k: {
-        "title": "Test Title 🔥 #Shorts",
-        "hook": "Wait for it 🔥",
-        "payoff": "That was wild",
-        "description": "A test description.",
-    })
-    monkeypatch.setattr(vr, "synthesize_commentary",
-                        lambda text, voice, dest: (dest, []))
     monkeypatch.setattr(vr, "existing_upload_titles", lambda db: set())
-    monkeypatch.setattr(viral_framing, "render_framed",
+    monkeypatch.setattr(viral_framing, "render_subtitle_only",
                         lambda *a, **k: tmp_path / "render.mp4")
     monkeypatch.setattr(thumbnail_designer, "generate_genre_thumbnail",
                         lambda *a, **k: tmp_path / "thumb.jpg")
@@ -1436,7 +1452,8 @@ def test_produce_framed_short_records_bgm_real_track(monkeypatch, tmp_path):
     assert result["bgm_source"] == "growth:Drift Edit:phonk"
     assert result["bgm_real_track"] is True
     assert options["bgm_real_track"] is True
-    assert result["narration"] == "Wait for it That was wild"
+    assert result["narration"] == ""
+    assert result["edit_mode"] == "subtitle_only"
 
     result, options = _run("synth_fallback")
     assert result["status"] == "RENDERED"

@@ -94,7 +94,7 @@ def _wire(monkeypatch, settings, *, pool, speech_by_id, calls):
         return _produce
 
     monkeypatch.setattr(
-        viral_loop.viral_framing, "produce_framed_short", fake_produce("framed")
+        viral_loop.viral_framing, "produce_framed_short", fake_produce("subtitle_only")
     )
     monkeypatch.setattr(
         viral_loop.vr, "produce_viral_short", fake_produce("commentary")
@@ -164,7 +164,7 @@ def test_cycle_routes_by_audio_rule_and_holds_everything(tmp_path, db, monkeypat
     assert summary["produced"] == 1
     assert summary["by_series"] == {"SPORTS": 1}
     assert summary["skips"] == {"no_transcript": 3}
-    assert calls == [("framed", "voiced1", True)]
+    assert calls == [("subtitle_only", "voiced1", True)]
     # Every produced job is held for the owner's review.
     jobs = db.query(PublishJob).all()
     assert len(jobs) == 1
@@ -344,7 +344,7 @@ def test_cycle_vision_streak_resets_on_success(tmp_path, db, monkeypatch):
         return {
             "status": "QUEUED_FOR_PUBLISH", "publish_job_id": job.id,
             "render_job_id": 1, "render": "/renders/x.mp4",
-            "edit_mode": "framed", "title": job.title, "bgm_source": "synth",
+            "edit_mode": "subtitle_only", "title": job.title, "bgm_source": "synth",
         }
 
     _wire_vision_cycle(
