@@ -16,9 +16,9 @@ One cycle of the loop the owner ordered on 2026-11-18:
    detector passes to AGREE there is no speech. A disagreement is
    treated as voiced. (The single-call audition this replaces flipped
    12/12 candidates in gated render #2.)
-   * voiced, with a transcript -> **framed** production
-     (:mod:`app.services.viral_framing`): source voice kept, her
-     hook/payoff frame it, source speech subtitled;
+   * voiced, with a transcript -> **subtitle-only** production
+     (:mod:`app.services.viral_framing`): source audio kept, speech
+     subtitled, and matched BGM added; no generated narration;
    * voiced, no transcript -> skipped (``no_transcript``): subtitles
      are mandatory and unsubtitlable speech is never shipped;
    * voiceless -> skipped (``no_transcript``): the subtitle-only lane
