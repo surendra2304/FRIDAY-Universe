@@ -72,3 +72,12 @@ start prep now; live leg on bridge recovery. Board flip rides board #173 / WATCH
 - G9 re-check: daemon incarnation unchanged since the 07:11 IST re-probe (MainPID 276918 / NRestarts 1 exact) — no new incarnation change. G10 (ephemeral audit secret) not re-checked this run.
 - Live leg DONE. Record stays MERGED (PR #2240); this leg returns to BOTH reviewers before it counts.
 - implemented: NO (evidence only) / tested: NO / merged: NO / deployed: N/A / production-verified: NO.
+
+## Checkpoint 4 — live counter re-probe (19:13 IST Dec 7, Muse X4, first-hand)
+
+- Bridge primary UP first-hand this run (get_system_info OK on retry — first probe hit a transient IncompleteRead transport drop; S1+S2 ONLINE, laptop_bridge READY, S2 main 4d00f453).
+- First-hand probe on Stratex-Server (server 4) 2026-12-07 19:13 IST (13:43:27Z): `Stratex-Daemon.service` active/running, MainPID 276918, NRestarts 1, since Dec 3 10:42:35 UTC; `/health` ok, engine online, demo env (Binance Futures demo), 30 open positions, last evaluation 17 s old, unrealized PnL +102.83.
+- Trial counter: **4043** (updated 2026-12-07T01:43:58Z) — advanced **+4 past 4039** (checkpoint 3), **+39 past 4004** (PR #2240 evidence). Loop live, not starved at counter level. experiments.jsonl 257 lines; fill ledger 123 rows, md5 aa7037e9fb6731825d25ce03b495fee1, last fill 2026-12-07T06:31:09Z (XRPUSDT SHORT, net -10.61 USDT).
+- G9 re-check: daemon incarnation unchanged (MainPID 276918 / NRestarts 1 exact) — no new incarnation change. G10 (ephemeral audit secret) not re-checked this run.
+- Live leg DONE. Record stays MERGED (PR #2240); this leg returns to BOTH reviewers before it counts.
+- implemented: NO (evidence only) / tested: NO / merged: NO / deployed: N/A / production-verified: NO.
