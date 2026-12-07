@@ -1,0 +1,10 @@
+# Gemini 2 symmetric cross-review — 2026-12-04 (conversation 6eed60c5376d9ad4)
+Full verbatim text: the Gemini conversation. HEADLINE FINDING: the second shortlist (Gemini 1's strategy research) was FABRICATED — all three cited YouTube URLs (3h2L3O3b0fI, tpQ_5x5N0Lw, 2sX0fXhP1wI) do not exist; channel attributions wrong (QuantPy = options/stochastic calculus, no Donchian/Hawkes crypto videos; The Moving Average = discretionary retail). The concepts were garbled from neurotrader (@neurotrader888) videos: Donchian = ncJKep-6vU8 (close-only, default length 72, parameter-surface tested, NO ATR stop, NO SMA filter); Hawkes = wdsiZBIhAFw (Hawkes on volatility for trend-EXHAUSTION/exits, not breakout entries); flags = Lb5SPCTp4uY (PIPs-based) / CodeTrading b5m7BZAHysk. Every parameter in Gemini 1's top-3 (Donchian(20)/SMA(20)/2×ATR(20); Hawkes thresholds; flag rules) is invented. COORDINATOR NOTE: Gemini 1's strategy research is struck as a source. Its Batch 1b re-gate and earnings review stand on their own checkable outputs (the re-gate was structurally verified at application), but no Gemini 1 "verified" claim is to be relied on without independent checking from here.
+
+## Merged implement-first ranking (all 6, governs the programme)
+1. Modified Close-Only Donchian 1H — as a HOUSE spec (drop redundant SMA(20); t-1-shifted close channel; exchange-side 2×ATR stop) — PIPELINE SMOKE TEST (fewest moving parts; live demo fills within 2–3 days).
+2. Turtle Donchian — provenance baseline; restore System 2 for the 1D backtest; weak on 4H without it.
+3. Hawkes Volatility Breakout 1H — PRIMARY EDGE CANDIDATE, but only rebuilt from neurotrader's real framework (exponential kernel on normalized range/ATR + rolling out-of-sample quantile thresholds); fallback if calibration is unwanted: Turtle 1D + System 2.
+4. Bollinger Squeeze + RSI 1H — secondary; fix the RSI 40–60 regime bug first.
+5. Bull/Bear Flags — DEFER/SKIP (10+ geometric degrees of freedom, overfit risk).
+6. Double VWAP Retest 15M — DROP (59-second Short as sole source, worst fee profile).

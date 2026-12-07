@@ -1,0 +1,3 @@
+# Gemini 2 — TASK-B-1D1 + TASK-B-1D2 split gate, 2026-12-04 (filed 2026-12-04; Gemini conversation 6eed60c5376d9ad4)
+ALL FOUR SECTIONS READY, no REVISE: (1) split integrity — B-1D2 requires B-1D1's output ledgers + engine state, concurrent execution impossible; (2) gate compliance — NOT_COMPARABLE aggregates, separate campaign/unit-fill sub-ledgers, dual risk modes, spot commission route, 5/10 bps, ATR(20) assumption + ATR(14) sensitivity all incorporated; (3) sizing 8h + 8h credible; (4) filer correction CONFIRMED — dk9c7jC3VO4 is the sole source video for both records; the §1 replacement of ncJKep-6vU8 (neurotrader's Donchian video) is "mandatory and correct".
+B-1D1 + B-1D2 are READY to file (with the §1 correction applied).
