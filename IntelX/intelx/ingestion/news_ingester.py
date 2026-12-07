@@ -345,6 +345,7 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
 CRAWL_INTERVAL_SECONDS = 300  # Every 5 minutes
 MAX_ITEMS_PER_FEED = 25
 MAX_ARTICLE_BYTES = 400_000  # 400 KB
+NEWS_DIGEST_BATCH_SIZE = 5
 CHUNK_SIZE = 600
 CHUNK_OVERLAP = 80
 
@@ -562,7 +563,7 @@ async def crawl_once(session_factory: Any | None = None) -> dict[str, Any]:
         "errors": 0,
         "by_agent": {},
     }
-    new_articles_by_agent: dict[str, list[dict[str, Any]]] = {}
+    pending_articles_by_agent: dict[str, list[dict[str, Any]]] = {}
 
     fetcher = HttpFetchConnector()
     for feed_config in FRIDAY_UNIVERSE_FEEDS:
@@ -572,11 +573,11 @@ async def crawl_once(session_factory: Any | None = None) -> dict[str, Any]:
             result = await fetcher.fetch(feed_url)
             if result.status_code != 200:
                 stats["errors"] += 1
-                continue
-
-            feed_text = result.content.decode("utf-8", errors="replace")
-            articles = _parse_feed(feed_text, feed_config)
-            stats["feeds_crawled"] += 1
+                articles = []
+            else:
+                feed_text = result.content.decode("utf-8", errors="replace")
+                articles = _parse_feed(feed_text, feed_config)
+                stats["feeds_crawled"] += 1
 
             for article in articles:
                 try:
@@ -598,8 +599,13 @@ async def crawl_once(session_factory: Any | None = None) -> dict[str, Any]:
                     if is_new:
                         stats["articles_new"] += 1
                         stats["by_agent"][agent] = stats["by_agent"].get(agent, 0) + 1
-                        new_articles_by_agent.setdefault(agent, []).append(article)
+                        pending_articles_by_agent.setdefault(agent, []).append(article)
                         logger.info(f"[{agent.upper()}] Ingested: {article['title'][:70]}")
+                        pending = pending_articles_by_agent[agent]
+                        if len(pending) % NEWS_DIGEST_BATCH_SIZE == 0:
+                            batch = pending[:NEWS_DIGEST_BATCH_SIZE]
+                            if await _publish_news_digest(agent, batch):
+                                del pending[:NEWS_DIGEST_BATCH_SIZE]
                     else:
                         stats["articles_skipped"] += 1
 
@@ -611,55 +617,17 @@ async def crawl_once(session_factory: Any | None = None) -> dict[str, Any]:
             logger.warning(f"Feed error {feed_url}: {ex}")
             stats["errors"] += 1
 
-    # Send one bounded digest per agent category, rather than flooding each
-    # subscriber with a separate event for every crawled headline.
-    for agent, agent_articles in new_articles_by_agent.items():
-        for batch_start in range(0, len(agent_articles), 20):
-            articles = agent_articles[batch_start : batch_start + 20]
-            sources = [
-                {
-                    "title": article["title"],
-                    "url": article["url"],
-                    "domain": urlparse(article["url"]).netloc,
-                    "publisher": article["publisher"],
-                    "published_at": (
-                        article["published_at"].isoformat() if article.get("published_at") else None
-                    ),
-                    "trust_tier": "LIKELY_RELIABLE",
-                }
-                for article in articles
-            ]
-            notice_id = hashlib.sha256(
-                "\n".join(sorted(_fingerprint(article["url"]) for article in articles)).encode()
-            ).hexdigest()
-            summary = (
-                "New feed items collected by IntelX; claims have not been independently verified.\n"
-            )
-            summary += "\n".join(
-                f"- {article['title']}: {(article.get('summary') or '')[:160]}"
-                for article in articles
-            )
-            try:
-                notice = await publish_research_notice(
-                    target_agent="all",
-                    run_id=f"news-{agent}-{notice_id}",
-                    finding_summary=summary,
-                    category=articles[0]["category"],
-                    domain="intelx.news",
-                    # Neutral relevance placeholder; not a truth probability.
-                    confidence=0.5,
-                    recommended_targets=[agent],
-                    sources=sources,
-                )
-                if notice.get("status") != "accepted":
-                    logger.warning(
-                        "[NewsIngester] Memora digest for %s was not accepted: %s",
-                        agent,
-                        notice.get("status", "unknown"),
-                    )
-            except Exception:
-                # A temporary mesh outage must not roll back stored articles or halt crawling.
-                logger.exception("[NewsIngester] Failed to publish Memora digest for %s", agent)
+        # Publish after each source feed finishes. A slow or unavailable later
+        # feed must not hold already-collected intelligence from every agent
+        # until the full 46-feed crawl completes.
+        pending = pending_articles_by_agent.get(agent, [])
+        if pending and await _publish_news_digest(agent, pending):
+            pending_articles_by_agent[agent] = []
+
+    # Retry any bounded digest retained after a transient Memora failure.
+    for agent, pending in pending_articles_by_agent.items():
+        if pending:
+            await _publish_news_digest(agent, pending)
 
     logger.info(
         f"[NewsIngester] Cycle done — "
@@ -667,6 +635,60 @@ async def crawl_once(session_factory: Any | None = None) -> dict[str, Any]:
         f"errors={stats['errors']} | by_agent={stats['by_agent']}"
     )
     return stats
+
+
+async def _publish_news_digest(agent: str, agent_articles: list[dict[str, Any]]) -> bool:
+    """Publish bounded, sourced news digests and report whether all were accepted."""
+    accepted_all = True
+    for batch_start in range(0, len(agent_articles), 20):
+        articles = agent_articles[batch_start : batch_start + 20]
+        sources = [
+            {
+                "title": article["title"],
+                "url": article["url"],
+                "domain": urlparse(article["url"]).netloc,
+                "publisher": article["publisher"],
+                "published_at": (
+                    article["published_at"].isoformat() if article.get("published_at") else None
+                ),
+                "trust_tier": "LIKELY_RELIABLE",
+            }
+            for article in articles
+        ]
+        notice_id = hashlib.sha256(
+            "\n".join(sorted(_fingerprint(article["url"]) for article in articles)).encode()
+        ).hexdigest()
+        summary = (
+            "New feed items collected by IntelX; claims have not been independently verified.\n"
+        )
+        summary += "\n".join(
+            f"- {article['title']}: {(article.get('summary') or '')[:160]}"
+            for article in articles
+        )
+        try:
+            notice = await publish_research_notice(
+                target_agent="all",
+                run_id=f"news-{agent}-{notice_id}",
+                finding_summary=summary,
+                category=articles[0]["category"],
+                domain="intelx.news",
+                # Neutral relevance placeholder; not a truth probability.
+                confidence=0.5,
+                recommended_targets=[agent],
+                sources=sources,
+            )
+            if notice.get("status") != "accepted":
+                accepted_all = False
+                logger.warning(
+                    "[NewsIngester] Memora digest for %s was not accepted: %s",
+                    agent,
+                    notice.get("status", "unknown"),
+                )
+        except Exception:
+            accepted_all = False
+            # A temporary mesh outage must not roll back stored articles or halt crawling.
+            logger.exception("[NewsIngester] Failed to publish Memora digest for %s", agent)
+    return accepted_all
 
 
 # ---------------------------------------------------------------------------

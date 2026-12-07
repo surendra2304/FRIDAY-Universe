@@ -394,7 +394,9 @@ jobs:
             IntelX/tests/test_intelx_health_contract.py \
             IntelX/tests/test_health.py \
             IntelX/tests/test_healthz_liveness.py \
-            IntelX/tests/test_int040_outbox_shipper.py
+            IntelX/tests/test_int040_outbox_shipper.py \
+            IntelX/tests/test_lifespan.py \
+            IntelX/tests/test_news_ingester.py
       - name: IntelX synthesis verification contracts
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.intelx == 'true'
         env:

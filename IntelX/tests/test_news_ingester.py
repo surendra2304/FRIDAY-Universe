@@ -2,10 +2,13 @@
 
 import asyncio
 from datetime import UTC, datetime
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
 from intelx.db.session import get_sessionmaker
+from intelx.ingestion import news_ingester
 from intelx.ingestion.news_ingester import (
     NewsIngester,
     _chunk_text,
@@ -179,3 +182,85 @@ async def test_news_ingester_lifecycle():
     await asyncio.sleep(0.05)
     await ingester.stop()
     assert not ingester._running
+
+
+@pytest.mark.asyncio
+async def test_crawl_publishes_each_feed_before_fetching_the_next(monkeypatch):
+    """One slow later feed cannot delay notices from already-ingested feeds."""
+    sequence = []
+    feed_configs = [
+        {"url": "https://one.example/rss", "agent": "futuris"},
+        {"url": "https://two.example/rss", "agent": "stratex"},
+    ]
+    monkeypatch.setattr(news_ingester, "FRIDAY_UNIVERSE_FEEDS", feed_configs)
+
+    class FakeFetcher:
+        async def fetch(self, _url):
+            sequence.append("feed_fetch")
+            return SimpleNamespace(status_code=200, content=b"<rss />")
+
+    monkeypatch.setattr(news_ingester, "HttpFetchConnector", FakeFetcher)
+    parse_count = 0
+
+    def parse_feed(_text, config):
+        nonlocal parse_count
+        parse_count += 1
+        return [
+            {
+                "url": f"https://news.example/{parse_count}-{index}",
+                "title": f"Report {parse_count}-{index}",
+                "summary": "Sourced summary",
+                "published_at": datetime.now(UTC),
+                "publisher": "News source",
+                "agent": config["agent"],
+                "category": "world_news",
+            }
+            for index in range(6 if parse_count == 1 else 1)
+        ]
+
+    monkeypatch.setattr(news_ingester, "_parse_feed", parse_feed)
+
+    async def fetch_article(*_args):
+        sequence.append("article_fetch")
+        return "body"
+
+    monkeypatch.setattr(news_ingester, "_fetch_article_text", AsyncMock(side_effect=fetch_article))
+    monkeypatch.setattr(news_ingester, "_ingest_article", AsyncMock(return_value=True))
+
+    class FakeSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def execute(self, _statement):
+            return SimpleNamespace(scalar_one_or_none=lambda: None)
+
+        async def commit(self):
+            return None
+
+    async def publish(**kwargs):
+        sequence.append(("publish", len(kwargs["sources"])))
+        assert kwargs["target_agent"] == "all"
+        return {"status": "accepted"}
+
+    monkeypatch.setattr(news_ingester, "publish_research_notice", publish)
+    await news_ingester.crawl_once(session_factory=FakeSession)
+
+    assert sequence[:7] == [
+        "feed_fetch",
+        "article_fetch",
+        "article_fetch",
+        "article_fetch",
+        "article_fetch",
+        "article_fetch",
+        ("publish", 5),
+    ]
+    assert sequence[7:] == [
+        "article_fetch",
+        ("publish", 1),
+        "feed_fetch",
+        "article_fetch",
+        ("publish", 1),
+    ]
