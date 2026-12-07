@@ -54,6 +54,31 @@ AUTONOMOUS_RESEARCH_TOPICS = [
         "domain": "market",
         "objective": "Evaluate global macroeconomic indicators, central bank rate forecasts, and predictive market indices",
     },
+    {
+        "agent": "inference",
+        "domain": "technical",
+        "objective": "Track current open LLM releases, inference optimizations, model quality evaluations, and free-tier provider changes relevant to FRIDAY Universe routing",
+    },
+    {
+        "agent": "memora",
+        "domain": "technical",
+        "objective": "Research current advances and operational findings in agent memory, retrieval quality, privacy boundaries, and durable knowledge sharing",
+    },
+    {
+        "agent": "intelx",
+        "domain": "general",
+        "objective": "Review new cross-domain primary sources, research methods, and source-verification practices that can improve IntelX coverage for every FRIDAY Universe agent",
+    },
+    {
+        "agent": "forge",
+        "domain": "technical",
+        "objective": "Track useful free and open-source agent tools, developer infrastructure, and model or library releases that Forge can evaluate for FRIDAY Universe",
+    },
+    {
+        "agent": "vyralx",
+        "domain": "general",
+        "objective": "Research current short-video trends across categories, subtitle presentation, music discovery, and platform rules relevant to VyralX's subtitle-only series",
+    },
 ]
 
 RESEARCH_CHECK_INTERVAL_SECONDS = 900  # Check every 15 minutes
