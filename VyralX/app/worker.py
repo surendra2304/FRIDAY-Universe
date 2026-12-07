@@ -90,10 +90,10 @@ def _public_framed_render_qa(
     render_options: dict,
     privacy_status: str,
 ) -> dict | None:
-    """Require measured VYR-044 gates before a framed render goes public."""
+    """Require measured VYR-044 gates before a narrated or subtitle-only excerpt goes public."""
     if (
         str(privacy_status or "").lower() != "public"
-        or render_options.get("edit_mode") != "framed"
+        or render_options.get("edit_mode") not in {"framed", "subtitle_only"}
     ):
         return None
     from app.services.held_render_qa import run_held_render_qa
@@ -108,7 +108,7 @@ def _public_framed_render_qa(
     if report.get("passed") is not True:
         failures = ", ".join(report.get("failed_gates") or [])
         raise ValueError(
-            "Public framed render failed machine QA"
+            "Public excerpt render failed machine QA"
             + (f": {failures}" if failures else ".")
         )
     return report
@@ -600,7 +600,10 @@ def process_publish_job(job_id: int) -> None:
             # finished render. The renderer's earlier caption check is not a
             # substitute for verifying the exact file that will be uploaded.
             render_options = json.loads(render.options_json or "{}")
-            if str(job.privacy_status or "").lower() == "public" and render_options.get("edit_mode") == "framed":
+            if (
+                str(job.privacy_status or "").lower() == "public"
+                and render_options.get("edit_mode") in {"framed", "subtitle_only"}
+            ):
                 qa_report = _public_framed_render_qa(
                     render.output_path, render_options, job.privacy_status
                 )
