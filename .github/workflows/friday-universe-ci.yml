@@ -405,6 +405,7 @@ jobs:
             tests/test_intelx_manager_and_supervision.py \
             tests/test_cross_system_research_coordination.py \
             tests/test_research_briefings_and_dashboard.py \
+            tests/test_prediction_informed_decisions.py \
             tests/ecosystem/test_seven_systems.py \
             --deselect tests/test_reliability.py::test_retry_on_network_failure \
             --deselect tests/test_reliability.py::test_retry_on_rate_limit \
