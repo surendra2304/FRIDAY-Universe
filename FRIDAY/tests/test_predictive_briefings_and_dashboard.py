@@ -26,8 +26,17 @@ from friday.ui.forecast_panel import EcosystemForecastDashboard
 from friday.workflows.predictive_briefing import PredictiveBriefingWorkflow
 
 
+class _ForecastFixture:
+    async def request_futuris_forecast(self, target: str, horizon: str = "24h", confidence_level: float = 0.90):
+        return {"success": True, "metadata": {"forecast_response": {
+            "futuris_forecast_id": f"fixture-{target}", "status": "COMPLETED",
+            "prediction": {"point_estimate": 42.0, "lower_bound": 32.0, "upper_bound": 52.0},
+            "drivers_identified": [], "evidence_class": "synthetic", "evidence_source": "test fixture",
+        }}}
+
+
 def test_daily_predictive_briefing_generation():
-    skill = FuturisManagerSkill()
+    skill = FuturisManagerSkill(forecast_client=_ForecastFixture())
     workflow = PredictiveBriefingWorkflow(futuris_skill=skill)
 
     snapshot = workflow.generate_daily_predictive_briefing()
@@ -36,57 +45,54 @@ def test_daily_predictive_briefing_generation():
 
     # Spoken summary contains outlook, risk, calibration
     spoken = snapshot.spoken_summary
-    assert "Nexus traffic at" in spoken
-    assert "Forge load at" in spoken
-    assert "market volatility at" in spoken
-    assert "CI]" in spoken  # Uncertainty interval
-    assert "Brier score" in spoken
+    assert "Nexus traffic:" in spoken
+    assert "Forge load:" in spoken
+    assert "Market volatility:" in spoken
+    assert "[32.0 - 52.0]" in spoken  # Uncertainty interval as returned by the fixture.
+    assert "Calibration is unmeasured" in spoken
 
     # Markdown report contains structured sections
     md = snapshot.markdown_report
     assert "1. Tomorrow's Multi-System Outlook" in md
-    assert "2. 48-Hour Probability-Weighted Risk Horizon" in md
-    assert "3. Forecasted Opportunity Signals" in md
-    assert "4. Predictive Calibration & Reliability Audit" in md
+    assert "2. Risk Horizon" in md
+    assert "3. Opportunity Signals" in md
+    assert "4. Calibration" in md
+    assert "75% probability" not in md
 
 
 def test_weekly_predictive_review_compilation():
-    skill = FuturisManagerSkill()
+    skill = FuturisManagerSkill(forecast_client=_ForecastFixture())
     workflow = PredictiveBriefingWorkflow(futuris_skill=skill)
 
     review = workflow.generate_weekly_predictive_review()
     assert review["period"] == "Past 7 Days"
-    assert review["overall_accuracy_pct"] >= 80.0
-    assert "forge" in review["breakdown_by_system"]
-    assert "nexus" in review["breakdown_by_system"]
-    assert "trading_bot" in review["breakdown_by_system"]
-    assert "sentinel" in review["breakdown_by_system"]
-    assert len(review["upcoming_week_forecast"]) >= 2
+    assert review["overall_accuracy_pct"] is None
+    assert review["breakdown_by_system"] == {}
+    assert review["upcoming_week_forecast"] == []
+    assert review["calibration_status"] == "UNMEASURED"
 
 
 def test_predictive_voice_queries():
-    skill = FuturisManagerSkill()
+    skill = FuturisManagerSkill(forecast_client=_ForecastFixture())
     workflow = PredictiveBriefingWorkflow(futuris_skill=skill)
 
     # 1. "What's the forecast for tomorrow?"
     res_tomorrow = workflow.execute_voice_query("What's the forecast for tomorrow?")
-    assert "Nexus traffic at" in res_tomorrow
-    assert "CI]" in res_tomorrow
+    assert "Nexus traffic:" in res_tomorrow
+    assert "[32.0 - 52.0]" in res_tomorrow
 
     # 2. "What risks are coming?"
     res_risks = workflow.execute_voice_query("What risks are coming?")
     assert "Probability-Weighted Risks:" in res_risks
-    assert "Checkout Capacity Saturation" in res_risks
-    assert "CI]" in res_risks
+    assert "No separate risk probabilities" in res_risks
 
     # 3. "How reliable are these predictions?"
     res_rel = workflow.execute_voice_query("How reliable are these predictions?")
-    assert "Brier score" in res_rel
-    assert "confidence intervals" in res_rel
+    assert "No measured Brier score" in res_rel
 
 
 def test_ecosystem_forecast_dashboard_rendering():
-    skill = FuturisManagerSkill()
+    skill = FuturisManagerSkill(forecast_client=_ForecastFixture())
     dashboard = EcosystemForecastDashboard(futuris_skill=skill)
 
     view = dashboard.render_full_dashboard()
@@ -95,4 +101,6 @@ def test_ecosystem_forecast_dashboard_rendering():
     assert "2. Probability-Weighted Multi-System Risk Heatmap" in view
     assert "3. Counterfactual Scenario Explorer" in view
     assert "4. Domain Calibration Matrix & Key Drivers" in view
-    assert "Brier Score" in view
+    assert "not measured" in view
+    assert "75%" not in view
+    assert "94.2%" not in view

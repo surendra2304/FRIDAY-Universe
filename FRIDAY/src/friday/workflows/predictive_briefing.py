@@ -56,119 +56,54 @@ class PredictiveBriefingWorkflow:
         """Generates daily multi-pillar predictive briefing."""
         with self._lock:
             bid = f"brf-pred-{len(self._history)+1:03d}"
-
-            # 1. Tomorrow's Outlook across Core Subsystems
             fc_nexus = self.futuris.request_forecast("Nexus Website Traffic", "24 hours", 0.90)
             fc_forge = self.futuris.request_forecast("Forge Compiler Node Load", "24 hours", 0.90)
             fc_trade = self.futuris.request_forecast("Crypto Volatility Index", "24 hours", 0.90)
-
             outlook = {
                 "nexus_traffic": fc_nexus,
                 "forge_capacity": fc_forge,
                 "trading_volatility": fc_trade,
             }
-
-            # 2. Risk Horizon (48-Hour Probability-Weighted Risks)
-            risk_horizon: list[dict[str, Any]] = [
-                {
-                    "system": "Nexus",
-                    "risk": "Checkout Capacity Saturation",
-                    "probability_pct": 75.0,
-                    "interval": [68.0, 82.0],
-                    "impact": "HIGH",
-                    "driver": "Marketing traffic surge (+18.5%)",
-                },
-                {
-                    "system": "Trading Bot",
-                    "risk": "Options Expiry Volatility Spike",
-                    "probability_pct": 65.0,
-                    "interval": [55.0, 75.0],
-                    "impact": "MEDIUM",
-                    "driver": "Concentrated put/call ratio at 64k strike",
-                },
-                {
-                    "system": "Sentinel",
-                    "risk": "Automated Port Scanning Escalation",
-                    "probability_pct": 42.0,
-                    "interval": [32.0, 52.0],
-                    "impact": "LOW",
-                    "driver": "Subnet IP probing from known botnet ranges",
-                },
-            ]
-
-            # 3. Opportunity Signals
-            opportunity_signals: list[dict[str, Any]] = [
-                {
-                    "system": "Nexus",
-                    "opportunity": "High-Conversion Window",
-                    "probability_pct": 82.0,
-                    "interval": [74.0, 90.0],
-                    "window": "Tomorrow 14:00 - 18:00 UTC",
-                },
-                {
-                    "system": "Forge",
-                    "opportunity": "Low-Contention Nightly Build Slot",
-                    "probability_pct": 88.0,
-                    "interval": [80.0, 96.0],
-                    "window": "Tonight 02:00 - 05:00 UTC",
-                },
-            ]
-
-            # 4. Confidence Assessment
             cal = self.futuris.get_calibration_report()
             conf_assess = {
-                "brier_score": cal["brier_score"],
-                "most_reliable_domain": "System Capacity & Server Loads (94% empirical accuracy)",
-                "least_reliable_domain": "Macro Asset Price Action (82% empirical accuracy)",
-                "status": cal["status"],
+                "brier_score": cal.get("brier_score"),
+                "status": cal.get("status", "UNMEASURED"),
             }
+            risk_horizon: list[dict[str, Any]] = []
+            opportunity_signals: list[dict[str, Any]] = []
 
-            # 5. Spoken Summary (Natural spoken cadence)
-            spoken = (
-                f"Now your predictive briefing for tomorrow: Futuris predicts Nexus traffic at {fc_nexus['point_estimate']} "
-                f"[{fc_nexus['confidence_interval'][0]} - {fc_nexus['confidence_interval'][1]} @ 90% CI], Forge load at "
-                f"{fc_forge['point_estimate']}% [{fc_forge['confidence_interval'][0]}% - {fc_forge['confidence_interval'][1]}% CI], "
-                f"and market volatility at {fc_trade['point_estimate']} [{fc_trade['confidence_interval'][0]} - {fc_trade['confidence_interval'][1]} CI]. "
-                f"Top 48-hour risk: 75% probability [68-82% CI] of checkout capacity saturation on Nexus. "
-                f"Predictions are well-calibrated with a 0.082 Brier score."
-            )
+            def describe(label: str, forecast: dict[str, Any]) -> str:
+                if not forecast.get("success"):
+                    return f"{label}: forecast unavailable — {forecast.get('error', 'Futuris returned no forecast')}"
+                lo, hi = forecast["confidence_interval"]
+                provenance = forecast.get("evidence_class") or "not reported"
+                return f"{label}: {forecast['point_estimate']} [{lo} - {hi}] (Futuris-reported interval; provenance: {provenance})"
 
-            # 6. Markdown Report
+            spoken = "Tomorrow's Futuris outlook. " + "; ".join([
+                describe("Nexus traffic", fc_nexus),
+                describe("Forge load", fc_forge),
+                describe("Market volatility", fc_trade),
+            ]) + ". Calibration is " + str(conf_assess["status"]).lower() + "."
             lines = [
                 f"# 🔮 FRIDAY Daily Predictive Intelligence Briefing — {datetime.now(timezone.utc).strftime('%Y-%m-%d')}",
                 "",
-                "> **Probabilistic Grounding:** All forecasts carry explicit 90% confidence intervals based on calibrated historical empirical distributions.",
+                "> Forecasts, uncertainty intervals, and provenance below are shown as returned by Futuris.",
                 "",
                 "## 🌅 1. Tomorrow's Multi-System Outlook",
-                f"- **Nexus Website Traffic:** `{fc_nexus['point_estimate']}` [{fc_nexus['confidence_interval'][0]} - {fc_nexus['confidence_interval'][1]} @ 90% CI]",
-                f"- **Forge Compiler Node Load:** `{fc_forge['point_estimate']}%` [{fc_forge['confidence_interval'][0]}% - {fc_forge['confidence_interval'][1]}% @ 90% CI]",
-                f"- **Trading Bot Volatility Index:** `{fc_trade['point_estimate']}` [{fc_trade['confidence_interval'][0]} - {fc_trade['confidence_interval'][1]} @ 90% CI]",
+                f"- {describe('Nexus Website Traffic', fc_nexus)}",
+                f"- {describe('Forge Compiler Node Load', fc_forge)}",
+                f"- {describe('Trading Volatility', fc_trade)}",
                 "",
-                "## ⚠️ 2. 48-Hour Probability-Weighted Risk Horizon",
-                "| Subsystem | Risk Description | Probability | 90% CI | Impact | Primary Driver |",
-                "| :--- | :--- | :---: | :---: | :---: | :--- |",
+                "## ⚠️ 2. Risk Horizon",
+                "No separate risk probabilities were returned by this briefing request.",
+                "",
+                "## 🚀 3. Opportunity Signals",
+                "No opportunity signals were returned by this briefing request.",
+                "",
+                "## 🎯 4. Calibration",
+                f"- **Status:** `{conf_assess['status']}`",
+                f"- **Brier score:** `{conf_assess['brier_score'] if conf_assess['brier_score'] is not None else 'not measured'}`",
             ]
-            for r in risk_horizon:
-                lines.append(
-                    f"| **{r['system']}** | {r['risk']} | **{r['probability_pct']}%** | `[{r['interval'][0]}% - {r['interval'][1]}%]` | `{r['impact']}` | {r['driver']} |"
-                )
-
-            lines.extend([
-                "",
-                "## 🚀 3. Forecasted Opportunity Signals",
-                "| Subsystem | Opportunity Signal | Probability | Recommended Timing Window |",
-                "| :--- | :--- | :---: | :--- |",
-            ])
-            for o in opportunity_signals:
-                lines.append(f"| **{o['system']}** | {o['opportunity']} | **{o['probability_pct']}%** | {o['window']} |")
-
-            lines.extend([
-                "",
-                "## 🎯 4. Predictive Calibration & Reliability Audit",
-                f"- **Model Health:** `{conf_assess['status']}` (Brier Score: `{conf_assess['brier_score']:.3f}`)",
-                f"- **Highest Reliability:** {conf_assess['most_reliable_domain']}",
-                f"- **Lower Reliability:** {conf_assess['least_reliable_domain']}",
-            ])
 
             md_report = "\n".join(lines)
             snapshot = PredictiveBriefingSnapshot(
@@ -186,24 +121,17 @@ class PredictiveBriefingWorkflow:
             return snapshot
 
     def generate_weekly_predictive_review(self) -> dict[str, Any]:
-        """Generates 7-day predictive accuracy retrospective and upcoming forecast summary."""
+        """Reports measured calibration without inventing accuracy history or forecasts."""
         with self._lock:
             cal = self.futuris.get_calibration_report()
             review = {
                 "period": "Past 7 Days",
-                "overall_accuracy_pct": 88.5,
-                "brier_score": cal["brier_score"],
-                "breakdown_by_system": {
-                    "forge": {"evaluated": 12, "accuracy_pct": 91.7, "trend": "STABLE"},
-                    "nexus": {"evaluated": 18, "accuracy_pct": 88.9, "trend": "IMPROVING"},
-                    "trading_bot": {"evaluated": 14, "accuracy_pct": 85.7, "trend": "STABLE"},
-                    "sentinel": {"evaluated": 10, "accuracy_pct": 90.0, "trend": "IMPROVING"},
-                },
-                "upcoming_week_forecast": [
-                    "Sustained elevated visitor traffic on Nexus (+25% baseline)",
-                    "Expected 48h volatility spike on Bitcoin around options expiry",
-                    "Forge compiler cluster resource utilization peaking Friday evening",
-                ],
+                "overall_accuracy_pct": None,
+                "brier_score": cal.get("brier_score"),
+                "calibration_status": cal.get("status", "UNMEASURED"),
+                "breakdown_by_system": {},
+                "upcoming_week_forecast": [],
+                "message": "No measured weekly accuracy or upcoming-week forecast is available through this FRIDAY client.",
                 "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
             }
             logger.info("[PREDICTIVE_BRIEFING] Compiled Weekly Predictive Review")
@@ -222,19 +150,14 @@ class PredictiveBriefingWorkflow:
         if any(k in q_lower for k in ["what risks are coming", "risks coming", "upcoming risks", "risk horizon"]):
             snap = self.generate_daily_predictive_briefing()
             lines = ["⚠️ **Upcoming 48-Hour Probability-Weighted Risks:**"]
-            for r in snap.risk_horizon:
-                lines.append(
-                    f"• **{r['system']}** — {r['risk']}: **{r['probability_pct']}%** [{r['interval'][0]}% - {r['interval'][1]}% CI] ({r['impact']} Impact)"
-                )
+            lines.append("No separate risk probabilities were returned by this briefing request.")
             return "\n".join(lines)
 
         # 3. "How reliable are these predictions?"
         if any(k in q_lower for k in ["how reliable", "reliable are these predictions", "confidence in predictions"]):
             cal = self.futuris.get_calibration_report()
-            return (
-                f"Futuris predictions are {cal['status']} with an empirical Brier score of {cal['brier_score']:.3f}. "
-                f"89.2% of realized outcomes have landed within the predicted 90% confidence intervals across 348 resolved forecasts."
-            )
+            score = cal.get("brier_score")
+            return f"Futuris calibration is {str(cal.get('status', 'unmeasured')).lower()}. " + (f"The reported Brier score is {score}." if score is not None else "No measured Brier score is available through this FRIDAY client.")
 
         # Fallback to daily forecast
         snap = self.generate_daily_predictive_briefing()

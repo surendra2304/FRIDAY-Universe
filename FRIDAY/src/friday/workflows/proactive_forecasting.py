@@ -54,9 +54,10 @@ class ProactiveForecastingWorkflow:
             for metric, hor in targets:
                 fc = self.futuris.request_forecast(target=metric, horizon=hor, confidence_level=0.90)
                 fcs.append(fc)
-                findings.append(
-                    f"• **{metric}**: `{fc['point_estimate']}` [{fc['confidence_interval'][0]} - {fc['confidence_interval'][1]} @ 90% CI]"
-                )
+                if fc.get("success"):
+                    findings.append(f"• **{metric}**: `{fc['point_estimate']}` [{fc['confidence_interval'][0]} - {fc['confidence_interval'][1]}] (Futuris-reported interval)")
+                else:
+                    findings.append(f"• **{metric}**: forecast unavailable — {fc.get('error', 'Futuris returned no forecast')}")
 
             summary = ProactiveForecastSummary(
                 summary_type="DAILY_CAPACITY",
@@ -81,9 +82,10 @@ class ProactiveForecastingWorkflow:
             for metric, hor in targets:
                 fc = self.futuris.request_forecast(target=metric, horizon=hor, confidence_level=0.90)
                 fcs.append(fc)
-                findings.append(
-                    f"• **{metric}**: `{fc['point_estimate']}` [{fc['confidence_interval'][0]} - {fc['confidence_interval'][1]} @ 90% CI]"
-                )
+                if fc.get("success"):
+                    findings.append(f"• **{metric}**: `{fc['point_estimate']}` [{fc['confidence_interval'][0]} - {fc['confidence_interval'][1]}] (Futuris-reported interval)")
+                else:
+                    findings.append(f"• **{metric}**: forecast unavailable — {fc.get('error', 'Futuris returned no forecast')}")
 
             summary = ProactiveForecastSummary(
                 summary_type="WEEKLY_RISK",

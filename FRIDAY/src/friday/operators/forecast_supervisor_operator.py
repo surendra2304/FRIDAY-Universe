@@ -66,8 +66,8 @@ class ForecastSupervisorOperator:
                 if "capacity" in f["target_metric"].lower() and p_high >= 80.0:
                     aid = f"alt-fc-thresh-{len(self.active_alerts)+1}"
                     msg = (
-                        f"Futuris predicts 75% probability [{f['interval'][0]}% - {f['interval'][1]}% CI] "
-                        f"of capacity exceedance on {f['target_metric']} in the next {f['horizon']}."
+                        f"Futuris reported an upper forecast bound of {p_high} for {f['target_metric']} "
+                        f"over {f['horizon']} (interval {f['interval']}); this crosses the configured capacity threshold."
                     )
                     alert = ForecastAlert(
                         alert_id=aid,
@@ -83,16 +83,23 @@ class ForecastSupervisorOperator:
 
             # 2. Check Calibration Health
             cal = self.futuris.get_calibration_report()
-            if cal.get("brier_score", 0.0) > 0.15 or cal.get("calibration_error_pct", 0.0) > 15.0:
+            brier = cal.get("brier_score")
+            calibration_error = cal.get("calibration_error_pct")
+            measured_degradation = (
+                isinstance(brier, (int, float)) and brier > 0.15
+            ) or (
+                isinstance(calibration_error, (int, float)) and calibration_error > 15.0
+            )
+            if measured_degradation:
                 aid = f"alt-fc-deg-{len(self.active_alerts)+1}"
-                msg = f"Futuris calibration degrading (Brier score: {cal.get('brier_score'):.3f}) — predictions less reliable."
+                msg = f"Futuris reported degraded calibration (Brier score: {brier if brier is not None else 'not reported'}; error: {calibration_error if calibration_error is not None else 'not reported'})."
                 alert = ForecastAlert(
                     alert_id=aid,
                     severity="WARNING",
                     alert_type="MODEL_DEGRADED",
                     message=msg,
                     metric="Model Calibration",
-                    confidence_interval=[cal.get("brier_score", 0.0), cal.get("calibration_error_pct", 0.0)],
+                    confidence_interval=[float(brier or 0.0), float(calibration_error or 0.0)],
                 )
                 new_alerts.append(alert)
                 self.active_alerts.append(alert)
