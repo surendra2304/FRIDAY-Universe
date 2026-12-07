@@ -20,12 +20,15 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 
 from futuris.core.enums import EvidenceClass, ForecastStatus
+from futuris.core.intelx_categories import INTELX_NEWS_CATEGORIES
 from futuris.core.series_providers import (
     SERIES_PROVIDERS,
     bucket_daily_counts,
     forecast_request_series,
     get_series_provider,
+    intelx_category_notice_series,
     intelx_notice_series,
+    notice_category,
     notice_domain,
     notice_topics,
 )
@@ -62,6 +65,18 @@ def test_vyralx_domain_and_provider_targets_registered():
     assert get_target_spec("vyralx:trends:topic_volume_24h", strict=True).domain is (
         UniverseDomain.VYRALX
     )
+
+
+def test_intelx_news_category_volume_targets_have_measured_providers():
+    for category in INTELX_NEWS_CATEGORIES:
+        spec = get_target_spec(
+            f"intelx:signals:{category}_volume_24h",
+            strict=True,
+        )
+        assert spec.domain is UniverseDomain.INTELX
+        assert spec.series_provider == f"intelx_category_{category}"
+        assert spec.series_provider in SERIES_PROVIDERS
+        assert "not the probability or severity" in spec.description
 
 
 def test_existing_targets_have_no_provider():
@@ -162,6 +177,112 @@ async def test_intelx_notice_series_filters():
     assert tagged == [(date(2026, 11, 16), 1.0), (date(2026, 11, 17), 2.0)]
 
 
+def test_notice_category_reads_the_intelx_relevance_category():
+    assert notice_category({"relevance": {"category": "crypto_trading"}}) == (
+        "crypto_trading"
+    )
+    assert notice_category({"category": "world_events"}) == "world_events"
+    assert notice_category({"relevance": {"domain": "intelx.news"}}) is None
+
+
+async def test_intelx_notice_series_filters_by_news_category():
+    rows = [
+        (
+            datetime(2026, 11, 17, 8, 0, tzinfo=UTC),
+            {
+                "relevance": {
+                    "domain": "intelx.news",
+                    "category": "crypto_trading",
+                },
+                "topics": ["stratex"],
+            },
+        ),
+        (
+            datetime(2026, 11, 17, 9, 0, tzinfo=UTC),
+            {
+                "relevance": {
+                    "domain": "intelx.news",
+                    "category": "world_events",
+                },
+                "topics": ["friday"],
+            },
+        ),
+        (
+            datetime(2026, 11, 16, 10, 0, tzinfo=UTC),
+            {"category": "crypto_trading"},
+        ),
+    ]
+    series = await intelx_notice_series(
+        _FakeSession(rows),
+        days=2,
+        now=NOW,
+        category="crypto_trading",
+    )
+    assert series == [(date(2026, 11, 16), 1.0), (date(2026, 11, 17), 1.0)]
+
+
+async def test_category_provider_is_registered_and_filters_its_own_series():
+    rows = [
+        (
+            datetime(2026, 11, 15, 8, 0, tzinfo=UTC),
+            {"relevance": {"category": "world_events"}},
+        ),
+        (
+            datetime(2026, 11, 16, 8, 0, tzinfo=UTC),
+            {"relevance": {"category": "crypto_trading"}},
+        ),
+        (
+            datetime(2026, 11, 17, 9, 0, tzinfo=UTC),
+            {"relevance": {"category": "world_events"}},
+        ),
+    ]
+    provider = get_series_provider("intelx_category_crypto_trading")
+    assert await provider(_FakeSession(rows), days=2, now=NOW) == [
+        (date(2026, 11, 16), 1.0),
+        (date(2026, 11, 17), 0.0),
+    ]
+
+
+async def test_category_series_does_not_count_pre_intake_days_as_zeros():
+    first_notice_today = _FakeSession(
+        [
+            (
+                datetime(2026, 11, 18, 8, 0, tzinfo=UTC),
+                {"relevance": {"category": "crypto_trading"}},
+            )
+        ]
+    )
+    assert await intelx_category_notice_series(
+        first_notice_today,
+        category="crypto_trading",
+        days=28,
+        now=NOW,
+    ) == []
+
+    observed = _FakeSession(
+        [
+            (
+                datetime(2026, 11, 15, 8, 0, tzinfo=UTC),
+                {"relevance": {"category": "world_events"}},
+            ),
+            (
+                datetime(2026, 11, 16, 8, 0, tzinfo=UTC),
+                {"relevance": {"category": "crypto_trading"}},
+            ),
+            (
+                datetime(2026, 11, 17, 8, 0, tzinfo=UTC),
+                {"relevance": {"category": "world_events"}},
+            ),
+        ]
+    )
+    assert await intelx_category_notice_series(
+        observed,
+        category="crypto_trading",
+        days=28,
+        now=NOW,
+    ) == [(date(2026, 11, 16), 1.0), (date(2026, 11, 17), 0.0)]
+
+
 async def test_forecast_request_series_counts_rows():
     rows = [
         (datetime(2026, 11, 17, 8, 0, tzinfo=UTC),),
@@ -259,6 +380,23 @@ async def test_provider_path_produces_live_forecast():
     assert forecast.model_metadata["series_points"] == 14
     assert forecast.model_metadata["best_validation_score"] == 1.5
     assert forecast.model_version.startswith("naive@v1:")
+
+
+async def test_category_forecast_uses_durable_signal_without_remote_context(monkeypatch):
+    import futuris.core.universe_forecasting as uf
+
+    async def forbidden_remote_lookup(*_args, **_kwargs):
+        pytest.fail("a locally measured IntelX category series must not make a remote lookup")
+
+    monkeypatch.setattr(uf, "_fetch_intelx_context", forbidden_remote_lookup)
+    forecast = await generate_universe_forecast(
+        "intelx:signals:crypto_trading_volume_24h",
+        selector=_fake_selector,
+        series_fetcher=_fetcher(14),
+    )
+    assert forecast.status is ForecastStatus.ACTIVE
+    assert forecast.evidence_class is EvidenceClass.LIVE
+    assert forecast.evidence_source == "stored_series:intelx_category_crypto_trading"
 
 
 async def test_provider_path_short_series_refuses():

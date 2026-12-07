@@ -103,7 +103,18 @@ async def generate_universe_forecast(
     now = datetime.now(UTC)
     ctx = dict(context or {})
 
-    intelx_reports = await _fetch_intelx_context(target, now) if not skip_intelx else []
+    # Category-volume targets already read the durable IntelX notices that
+    # provide their evidence. A second remote context request adds latency but
+    # no independent signal, and can consume the shared refresh budget.
+    uses_local_intelx_category_series = bool(
+        spec.series_provider
+        and spec.series_provider.startswith("intelx_category_")
+    )
+    intelx_reports = (
+        await _fetch_intelx_context(target, now)
+        if not skip_intelx and not uses_local_intelx_category_series
+        else []
+    )
 
     supplied = _caller_supplied_values(ctx)
     if supplied.must_emit:

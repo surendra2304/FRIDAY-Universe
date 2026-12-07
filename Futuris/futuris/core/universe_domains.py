@@ -1,6 +1,8 @@
 """FRIDAY Universe domain registry defining targets, units, thresholds, and mitigations."""
 
 from dataclasses import dataclass
+from futuris.core.intelx_categories import INTELX_NEWS_CATEGORIES
+
 try:
     from enum import StrEnum
 except ImportError:  # Python < 3.11: behaviour-identical fallback
@@ -314,10 +316,9 @@ UNIVERSE_TARGETS: dict[str, DomainTargetSpec] = {
             "risk of capacity exceedance).",
         pipeline_target=True,
     ),
-    # 10. VyralX (Autonomous Video Production) + measured-volume targets
-    # (TASK-FUT-012). These three are forecast from daily series stored by
-    # Futuris itself -- IntelX notice intake and the fleet's own forecast
-    # demand -- so they carry a series_provider instead of refusing.
+    # 10. VyralX (Autonomous Video Production) and measured-volume targets.
+    # These forecasts use daily series stored by Futuris rather than refusing
+    # when there is no separate telemetry connector.
     "vyralx:trends:topic_volume_24h": DomainTargetSpec(
         target="vyralx:trends:topic_volume_24h",
         name="VyralX Topic-Trend Feedstock Volume",
@@ -348,6 +349,31 @@ UNIVERSE_TARGETS: dict[str, DomainTargetSpec] = {
             "{prediction:.0f} events/day.",
         series_provider="intelx_notices",
     ),
+    **{
+        f"intelx:signals:{category}_volume_24h": DomainTargetSpec(
+            target=f"intelx:signals:{category}_volume_24h",
+            name=f"{category.replace('_', ' ').title()} News Signal Volume",
+            domain=UniverseDomain.INTELX,
+            unit="events/day",
+            description=(
+                f"Forecasted daily volume of sourced IntelX notices in the "
+                f"{category.replace('_', ' ')} category. This measures signal "
+                "activity, not the probability or severity of an outcome."
+            ),
+            high_risk_threshold=25.0,
+            critical_risk_threshold=50.0,
+            mitigation_action=(
+                "Review the cited source-backed notices and allocate research "
+                "attention to this category."
+            ),
+            interpretation_template=(
+                f"IntelX {category.replace('_', ' ')} signals projected at "
+                "{prediction:.0f} events/day."
+            ),
+            series_provider=f"intelx_category_{category}",
+        )
+        for category in INTELX_NEWS_CATEGORIES
+    },
     "friday:fleet:forecast_demand_24h": DomainTargetSpec(
         target="friday:fleet:forecast_demand_24h",
         name="Fleet Forecast Demand Volume",
