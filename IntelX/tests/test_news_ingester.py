@@ -38,6 +38,21 @@ def test_news_feed_registry_uses_live_verified_sources_for_failed_feeds():
             "futuris",
             "macro_economics",
         ),
+        "Federal Reserve Press Releases": (
+            "https://www.federalreserve.gov/feeds/press_all.xml",
+            "futuris",
+            "macro_economics",
+        ),
+        "ArXiv CS.AI": (
+            "https://rss.arxiv.org/rss/cs.AI",
+            "inference",
+            "ai_research",
+        ),
+        "ArXiv ML": (
+            "https://rss.arxiv.org/rss/cs.LG",
+            "inference",
+            "ai_research",
+        ),
         "CISA Advisories": (
             "https://www.cisa.gov/cybersecurity-advisories/all.xml",
             "sentinel",
@@ -86,6 +101,9 @@ def test_news_feed_registry_uses_live_verified_sources_for_failed_feeds():
         for dead in (
             "https://cryptopanic.com/news/rss/",
             "https://www.coindesk.com/arc/outboundfeeds/rss/?outputType=json",
+            "https://feeds.bloomberg.com/markets/news.rss",
+            "https://export.arxiv.org/rss/cs.AI",
+            "https://export.arxiv.org/rss/cs.LG",
             "https://www.securityweek.com/feed",
             "https://nvd.nist.gov/feeds/json/cve/1.1/nvdcve-1.1-recent.meta",
             "https://feeds.reuters.com/reuters/topNews",
