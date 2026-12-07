@@ -351,8 +351,18 @@ class IntelXContextInjector:
             if isinstance(relevance, dict)
             else payload.get("category", "")
         )
-        market_labels = {str(domain).lower(), str(category).lower()}
-        return bool(market_labels & {"market", "crypto", "cryptocurrency", "digital_assets"})
+        market_labels = {str(domain).strip().lower(), str(category).strip().lower()}
+        return bool(
+            market_labels
+            & {
+                "market",
+                "crypto",
+                "cryptocurrency",
+                "digital_assets",
+                "crypto_trading",
+                "macro_economics",
+            }
+        )
 
     def compute_exogenous_adjustments(
         self,

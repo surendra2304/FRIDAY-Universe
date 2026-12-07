@@ -142,3 +142,21 @@ async def test_intelx_not_requested_is_not_requested():
 
     assert resp.event_context.status == "not_requested"
     assert resp.event_context.events == []
+
+
+def test_market_forecasts_accept_intelx_feed_category_labels():
+    from futuris.connectors.intelx_context import IntelXContextInjector
+
+    matches = IntelXContextInjector._notice_matches_market
+    assert matches(
+        {"relevance": {"domain": "intelx.news", "category": "crypto_trading"}},
+        "BTCUSDT",
+    )
+    assert matches(
+        {"relevance": {"domain": "intelx.news", "category": "macro_economics"}},
+        "BTCUSDT",
+    )
+    assert not matches(
+        {"relevance": {"domain": "intelx.news", "category": "ai_tech"}},
+        "BTCUSDT",
+    )

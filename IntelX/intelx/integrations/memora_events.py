@@ -101,7 +101,11 @@ async def publish_research_notice(
         # Memora's durable event contract stores source references as bounded
         # strings, not the richer dictionaries used by IntelX's internal APIs.
         # Futuris consumes these strings as URLs, so preserve plain URL values.
-        event_payload["sources"] = [source["url"][:512] for source in source_refs[:12]]
+        event_payload["sources"] = [
+            source["url"][:512]
+            for source in source_refs
+            if len(source["url"]) <= 512
+        ][:12]
 
     envelope = {
         "message_id": event_id,
