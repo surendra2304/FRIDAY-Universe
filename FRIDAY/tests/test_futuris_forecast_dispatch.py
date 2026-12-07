@@ -210,10 +210,19 @@ class _FakeHTTPClient:
         self.response = response
         self.error = error
         self.posts: list[tuple[str, dict[str, Any]]] = []
+        self.gets: list[tuple[str, dict[str, Any]]] = []
         self.timeouts: list[Any] = []
 
     async def post(self, url: str, json: dict[str, Any] | None = None, **kwargs: Any) -> _FakeResponse:
         self.posts.append((url, json or {}))
+        self.timeouts.append(kwargs.get("timeout"))
+        if self.error:
+            raise self.error
+        assert self.response is not None
+        return self.response
+
+    async def get(self, url: str, **kwargs: Any) -> _FakeResponse:
+        self.gets.append((url, kwargs))
         self.timeouts.append(kwargs.get("timeout"))
         if self.error:
             raise self.error
@@ -259,6 +268,7 @@ class TestRequestFuturisForecast:
         assert url.endswith("/v1/friday/forecast")
         assert body["target"] == "fleet:api:request_rate"
         assert body["horizon"] == "24h"
+        assert body["confidence_level"] == 0.90
         assert result["success"] is True
         assert "128.5" in result["reply"]
         assert "not an authorization" in result["reply"]
@@ -307,6 +317,43 @@ class TestRequestFuturisForecast:
         asyncio.run(FleetClient.request_futuris_forecast(client, target="x", horizon="24h"))
         assert client._http.timeouts, "the forecast POST must pass an explicit timeout"
         assert client._http.timeouts[0] >= 60.0
+
+    def test_measured_calibration_endpoint_is_returned_as_structured_data(self) -> None:
+        import asyncio
+        from friday.ecosystem.fleet_client import FleetClient
+
+        payload = {"trend": "unmeasured", "recent_accuracy_summary": {"brier_score": None}}
+        client = _FleetClientForForecasts(response=_FakeResponse(200, payload))
+        result = asyncio.run(FleetClient.get_futuris_calibration_report(client))
+        assert result["success"] is True
+        assert result["metadata"]["calibration_response"] == payload
+        assert client._http.gets[0][0].endswith("/v1/friday/calibration")
+
+    def test_persisted_forecast_list_is_returned_without_local_fixtures(self) -> None:
+        import asyncio
+        from friday.ecosystem.fleet_client import FleetClient
+
+        payload = [{"forecast_id": "f-1", "target": "fleet load", "status": "ACTIVE"}]
+        client = _FleetClientForForecasts(response=_FakeResponse(200, payload))
+        result = asyncio.run(FleetClient.list_futuris_forecasts(client, limit=7))
+        assert result["success"] is True
+        assert result["metadata"]["forecasts"] == payload
+        assert client._http.gets[0][1]["params"] == {"limit": 7}
+
+    def test_scenario_uses_the_returned_base_forecast_and_assumptions(self) -> None:
+        import asyncio
+        from friday.ecosystem.fleet_client import FleetClient
+
+        payload = {"scenario_id": "s-1", "divergent_prediction": 50.0}
+        client = _FleetClientForForecasts(response=_FakeResponse(200, payload))
+        result = asyncio.run(FleetClient.request_futuris_scenario(
+            client, "What if traffic rises?", "forecast-1", [{"metric": "traffic", "change_pct": 10.0}]
+        ))
+        assert result["success"] is True
+        url, body = client._http.posts[0]
+        assert url.endswith("/v1/friday/scenario")
+        assert body["base_forecast_id"] == "forecast-1"
+        assert body["scenario_spec"]["variable_changes"] == [{"metric": "traffic", "change_pct": 10.0}]
 
 
 # ---------------------------------------------------------------------------

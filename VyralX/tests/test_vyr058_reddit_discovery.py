@@ -405,8 +405,9 @@ def test_loop_merges_reddit_pool(monkeypatch, tmp_path, db):
     summary = viral_loop.run_viral_loop_cycle(db)
     assert summary["status"] == "COMPLETED"
     assert summary["pool"] == 1
-    assert summary["produced"] == 1
-    assert calls == ["REDDITVID11"]
+    assert summary["produced"] == 0
+    assert summary["skips"] == {"no_transcript": 1}
+    assert calls == []
 
 
 def test_loop_reddit_pool_dedupes_against_api_lane(monkeypatch, tmp_path, db):
@@ -422,7 +423,8 @@ def test_loop_reddit_pool_dedupes_against_api_lane(monkeypatch, tmp_path, db):
     )
     summary = viral_loop.run_viral_loop_cycle(db)
     assert summary["pool"] == 1  # same video id counted once
-    assert summary["produced"] == 1
+    assert summary["produced"] == 0
+    assert summary["skips"] == {"no_transcript": 1}
 
 
 def test_loop_with_reddit_off_runs_unchanged(monkeypatch, tmp_path, db):

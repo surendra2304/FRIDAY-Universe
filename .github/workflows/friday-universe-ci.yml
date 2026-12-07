@@ -406,7 +406,11 @@ jobs:
             tests/test_cross_system_research_coordination.py \
             tests/test_research_briefings_and_dashboard.py \
             tests/test_prediction_informed_decisions.py \
+            tests/test_futuris_manager_and_supervision.py \
+            tests/test_predictive_briefings_and_dashboard.py \
             tests/ecosystem/test_seven_systems.py \
+            tests/ecosystem/test_eight_systems.py \
+            tests/test_futuris_forecast_dispatch.py \
             --deselect tests/test_reliability.py::test_retry_on_network_failure \
             --deselect tests/test_reliability.py::test_retry_on_rate_limit \
             --deselect tests/test_reliability.py::test_no_retry_on_auth_error
@@ -1651,6 +1655,7 @@ jobs:
             tests/test_vyr082_layered_marketing.py tests/test_vyr072_fix01_doubled_caption.py \
             tests/test_vyr032_doubled_caption.py tests/test_viral_framing.py \
             tests/test_qa_gate_runner.py tests/test_vyr059_format_fit.py \
+            tests/test_viral_loop.py tests/test_viral_loop_audition.py \
             tests/test_public_framed_qa_gate.py  # public VyralX excerpt publish QA regression
 
       - name: Report job duration
