@@ -63,4 +63,4 @@
 - **Fixed and re-proven live: RECONCILED.** The corrected reconciler run on Stratex-Server takes the Dec-7 residual from −60.6672 to −0.0341, inside tolerance; the BTC double-open close now matches via the realized-P&L anchor and the 8 zero-gross rows can never anchor. The booking path can no longer write $0 broker closes, and the adapter can no longer miss fills on a startTime-bounded read.
 - Five states: implemented YES / tested YES (47 passed) / merged NO / deployed NO (deploy leg rides CD after merge; daemon restart needed for the booking-path fix) / production-verified NO — paired verification owed.
 
-— Muse TP10, 2026-12-07 ~18:15 IST
+— Muse TP10, 2026-12-07 ~17:52 IST
