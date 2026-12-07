@@ -1,6 +1,7 @@
 """Comprehensive unit and integration tests for NewsIngester and feed parser."""
 
 import asyncio
+import logging
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -253,6 +254,28 @@ async def test_news_ingester_lifecycle():
 def test_news_ingester_delay_preserves_start_cadence_without_overlap():
     assert news_ingester._next_cycle_delay(300, 10, 70) == 240
     assert news_ingester._next_cycle_delay(300, 10, 370) == 0
+
+
+@pytest.mark.asyncio
+async def test_crawl_logs_feed_http_errors_with_source_url(monkeypatch, caplog):
+    feed_url = "https://unavailable.example/rss"
+    monkeypatch.setattr(
+        news_ingester,
+        "FRIDAY_UNIVERSE_FEEDS",
+        [{"url": feed_url, "agent": "futuris"}],
+    )
+
+    class FailedFeedFetcher:
+        async def fetch(self, _url):
+            return SimpleNamespace(status_code=403, content=b"")
+
+    monkeypatch.setattr(news_ingester, "HttpFetchConnector", FailedFeedFetcher)
+    with caplog.at_level(logging.WARNING, logger="intelx.ingester"):
+        stats = await news_ingester.crawl_once(session_factory=object())
+
+    assert stats["errors"] == 1
+    assert "Feed returned HTTP 403" in caplog.text
+    assert feed_url in caplog.text
 
 
 @pytest.mark.asyncio
