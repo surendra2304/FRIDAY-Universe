@@ -80,3 +80,22 @@ publish only after the watch.
 - production-verified: NO (VyralX liveness verified live; no Short #20 render exists)
 
 — Muse X4
+
+## Leg 3 — fresh source check (19:13 IST Dec 7, Muse X4, first-hand)
+
+- Bridge primary UP first-hand this run (get_system_info OK on retry — first probe hit a transient IncompleteRead transport drop; S1+S2 ONLINE, laptop_bridge READY, S2 main 4d00f453).
+- First-hand probe on VyralX-Server (server 5) 2026-12-07 19:13 IST (13:43:08Z): `VyralX.service` active/running, MainPID 316178 (unchanged since leg 1), NRestarts 0, since Dec 4 06:42:14 UTC; `:8010/health` ok (process_liveness).
+- Local pool unchanged: `VyralX/media/viral_sources/` holds **232 files** (116 base + 116 `framed-*`), the same count legs 1–2 verified; **0 files new since Dec 5 15:32 IST**; newest file Nov 23 09:51.
+- Published manifest unchanged: `VyralX/data/published_shorts_manifest.json`, 12 entries, mtime Dec 3 06:54 — nothing published since Dec 3.
+- Verdict: still **NO renderable source** — the pool remains exhausted and fully adjudicated (leg 1); no new caption-clean dense-English source exists. The batch-12 reset (Dec 7 19:05 IST) has now PASSED and no batch-12 source has landed in the pool — 814 stays HELD (gate, not stall); next leg re-probes for the batch-12 landing.
+- No render built, nothing uploaded, nothing published this leg.
+
+## Five states (leg 3)
+
+- implemented: NO (leg 3 state/source check only — no render built)
+- tested: NO (no gates run — no source selectable)
+- merged: NO (no PR yet; never merge own PR)
+- deployed: N/A
+- production-verified: NO (VyralX liveness verified live; no Short #20 render exists)
+
+— Muse X4
