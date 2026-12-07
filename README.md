@@ -22,8 +22,9 @@ FRIDAY Universe is an enterprise-grade autonomous multi-agent intelligence platf
 └────┬────┘   └─────┬─────┘   └─────┬─────┘   └─────┬────┘   └─────┬────┘
      │              │               │               │              │
 ┌────┴────┐   ┌─────┴─────┐   ┌─────┴─────┐         │              │
-│ Memora  │   │  IntelX   │   │  Futuris  │         │              │
-│ Memory  │   │ Threat-OS │   │ Forecast  │         │              │
+│ Memora  │   │  IntelX    │   │  Futuris  │         │              │
+│ Memory  │   │Universe    │   │Universal  │         │              │
+│         │   │Intelligence│   │Forecasting│         │              │
 └─────────┘   └─────┬─────┘   └───────────┘         │              │
                     │                               │              │
               ┌─────┴─────┐                         │              │
@@ -110,8 +111,8 @@ The system operates 10 specialized services coordinated through a unified API Ga
   - `memory_consolidation_engine.py` — Decay-weighted memory consolidation and cross-agent context synchronization.
 - **API Surface:** `/api/v1/memora/*` and `/v1/context/*`
 
-### 8. IntelX — Threat Intelligence & OSINT
-- **Role:** OSINT investigation, breach monitoring, dark web reconnaissance, and entity correlation graphs.
+### 8. IntelX — Universe-Wide Research & Intelligence
+- **Role:** Keeps the entire FRIDAY Universe informed about real-world developments across every relevant domain, including markets, business and CRM, AI models, technology, security, and creator trends. IntelX shares sourced findings with Futuris for forecasting, with Stratex for demo-trading decisions, and with FRIDAY and the other agents so their work reflects current information. Threat intelligence and OSINT are capabilities within this broader role.
 - **Port:** `8005` | **Stack:** Python, FastAPI
 - **Live Open-Source Integrations:**
   - **Intelligence X (`intelx`)**: Native SDK integration for phonebook search, selector lookup, and breach record retrieval.
@@ -125,8 +126,8 @@ The system operates 10 specialized services coordinated through a unified API Ga
   - `routers/real_osint_routes.py` — Mounted under `/api/v1/osint/*` and `/api/v1/intelx/*`.
 - **API Surface:** `/api/v1/intelex/*`, `/api/v1/osint/*`, and `/api/v1/intelx/*`
 
-### 9. Futuris — Predictive Intelligence & Forecasting
-- **Role:** Time-series forecasting, market regime detection, ensemble calibration, and rare event prediction.
+### 9. Futuris — Universe-Wide Forecasting
+- **Role:** Forecasts developments across the domains relevant to FRIDAY Universe, not only financial markets. Futuris uses current research and signals shared by IntelX to produce evidence-grounded forecasts for FRIDAY and the specialist agents; its market forecasts can inform Stratex's demo-trading decisions, and its broader forecasts can support the earning workstreams.
 - **Port:** `8004` | **Stack:** Python, FastAPI
 - **Deep Modules:**
   - `forecasting_engine.py` & `ensemble_reconciliation.py` — Multi-model ensemble forecasting (ARIMA, Holt-Winters, exponential smoothing) with automated error calibration.
