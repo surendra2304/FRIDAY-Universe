@@ -1,0 +1,182 @@
+{
+ "published": "2026-12-07",
+ "publisher": "coordinator republish run (supersedes PR #4004 / PR #4012 copies)",
+ "transport_limits": {
+  "max_part_bytes": 3100000,
+  "max_part_records": 200
+ },
+ "sources": [
+  {
+   "source_file": "UNIVERSAL_TASKS.yaml",
+   "source_bytes": 16631204,
+   "source_sha256": "71ad52af8b115dea52d683235beed9193fbd021edb79d39f225dcdfe69fe4446",
+   "source_git_blob_sha": "539be6108a149eab828d43c31fb203034e5428a6",
+   "total_records_task_id_lines": 2087,
+   "parts": [
+    {
+     "file": "UNIVERSAL_TASKS_part01.yaml",
+     "bytes": 693180,
+     "sha256": "0ec25568e13ee02582fc220ab9ae88eb5aee9a0e0774647b1947cb8aec37012c",
+     "git_blob_sha": "96ba42ac5e8d3e60522b0efb5c1ec2fbed39f638",
+     "records": 200,
+     "byte_range": [
+      0,
+      693180
+     ]
+    },
+    {
+     "file": "UNIVERSAL_TASKS_part02.yaml",
+     "bytes": 123583,
+     "sha256": "cee48a6f7892cc0e73ff3877430e63078fc5063d5ebd296b514a8fa8120b4c4a",
+     "git_blob_sha": "efcca72927f8eb96a96c90f2339baeacecbaaf0d",
+     "records": 200,
+     "byte_range": [
+      693180,
+      816763
+     ]
+    },
+    {
+     "file": "UNIVERSAL_TASKS_part03.yaml",
+     "bytes": 238735,
+     "sha256": "de9dfa1c0be7ee8d1f8541d9ad03dd8668579030a6c5baa07ebcfdb356a4392e",
+     "git_blob_sha": "9f03b7ae53ceaea8b95818a2ab277e93b775f616",
+     "records": 200,
+     "byte_range": [
+      816763,
+      1055498
+     ]
+    },
+    {
+     "file": "UNIVERSAL_TASKS_part04.yaml",
+     "bytes": 1160113,
+     "sha256": "6d6932eae61d81ad9f36e6535404acc49d5b47f1be384d95f34350b295f38cde",
+     "git_blob_sha": "2d69cfab566797ec69f30d129b99702d74d08124",
+     "records": 200,
+     "byte_range": [
+      1055498,
+      2215611
+     ]
+    },
+    {
+     "file": "UNIVERSAL_TASKS_part05.yaml",
+     "bytes": 1733942,
+     "sha256": "aa34dea10dc9eb57d779fca23fe4b4f6f22fdecdf2281d39b8772ea5c00e1cde",
+     "git_blob_sha": "1eb0ca49790632fa9600a7ccebdcd5353b8b2130",
+     "records": 200,
+     "byte_range": [
+      2215611,
+      3949553
+     ]
+    },
+    {
+     "file": "UNIVERSAL_TASKS_part06.yaml",
+     "bytes": 1495953,
+     "sha256": "98cfde0df99f1dac095e15931c2af9fb0a6cffe0468672118659e85d44892a64",
+     "git_blob_sha": "0091c38a8922d372c8f5acc5aa664f8c00b3766b",
+     "records": 200,
+     "byte_range": [
+      3949553,
+      5445506
+     ]
+    },
+    {
+     "file": "UNIVERSAL_TASKS_part07.yaml",
+     "bytes": 2173239,
+     "sha256": "885b3d430e2f8510646b01ef1bc177241afe25321597c580ae2ca19b75c15c4a",
+     "git_blob_sha": "0c43deda83d6c525e3bde2f42f0e07b3f1eab594",
+     "records": 200,
+     "byte_range": [
+      5445506,
+      7618745
+     ]
+    },
+    {
+     "file": "UNIVERSAL_TASKS_part08.yaml",
+     "bytes": 2664526,
+     "sha256": "75e9f6115c83a02fc252640455c0d388f5332f1074448c7ea41fb919d5641c5e",
+     "git_blob_sha": "34420339ad634669f16a9bc9c5f47cc1120eb423",
+     "records": 200,
+     "byte_range": [
+      7618745,
+      10283271
+     ]
+    },
+    {
+     "file": "UNIVERSAL_TASKS_part09.yaml",
+     "bytes": 2665067,
+     "sha256": "1380fe5d1c758798bc5460eadf161aadb254212dae863b78cae2cdc7a6a85183",
+     "git_blob_sha": "2d8732f49618d0518fc6d09218006c625144bf64",
+     "records": 200,
+     "byte_range": [
+      10283271,
+      12948338
+     ]
+    },
+    {
+     "file": "UNIVERSAL_TASKS_part10.yaml",
+     "bytes": 2575783,
+     "sha256": "440a533f424055a6361be1fd34a48350c7835d7ef9e0cf04e4d2dd0fc7f859dd",
+     "git_blob_sha": "6f0f5ee86308882a7cdda19dcd0425cba11e4821",
+     "records": 200,
+     "byte_range": [
+      12948338,
+      15524121
+     ]
+    },
+    {
+     "file": "UNIVERSAL_TASKS_part11.yaml",
+     "bytes": 1107083,
+     "sha256": "a668f5cc53c95a7cf2755dbf6fcba256d867453be61c2bf7f831b807e690ebd7",
+     "git_blob_sha": "fd2ada06d96ee3e5327ee9e03e164e47408d863b",
+     "records": 87,
+     "byte_range": [
+      15524121,
+      16631204
+     ]
+    }
+   ]
+  },
+  {
+   "source_file": "REDESIGNED_POOL.yaml",
+   "source_bytes": 6909894,
+   "source_sha256": "533825443c52946dba916209c69c7e3d40366131b41b8d46c37ecc13bad6725d",
+   "source_git_blob_sha": "eb7c1b73cf17d870019a6078aeedcd54b66fb1a7",
+   "total_records_task_id_lines": 545,
+   "parts": [
+    {
+     "file": "REDESIGNED_POOL_part01.yaml",
+     "bytes": 2350513,
+     "sha256": "b09d1013d837cc4fab38d67c0a78a2a6bcff322108dd1e3cfff965c165219f90",
+     "git_blob_sha": "fc2ba41ff08d40a5a8ac535679fab3dbe9eefb14",
+     "records": 200,
+     "byte_range": [
+      0,
+      2350513
+     ]
+    },
+    {
+     "file": "REDESIGNED_POOL_part02.yaml",
+     "bytes": 2543829,
+     "sha256": "5f200a11d7c97bd67e1451605217e3a080c5a78339022da80072c292d124324f",
+     "git_blob_sha": "e406422bd3e8314e7dc2da0c60c3cd3935ae37b6",
+     "records": 200,
+     "byte_range": [
+      2350513,
+      4894342
+     ]
+    },
+    {
+     "file": "REDESIGNED_POOL_part03.yaml",
+     "bytes": 2015552,
+     "sha256": "6abc2d83cd3c351ac4f5b68d5ec8e69d41ec0f80756b0d026926c904aa9b0382",
+     "git_blob_sha": "7691600b60eb9a4fdcb87efa3c85678307082f99",
+     "records": 145,
+     "byte_range": [
+      4894342,
+      6909894
+     ]
+    }
+   ]
+  }
+ ]
+}
