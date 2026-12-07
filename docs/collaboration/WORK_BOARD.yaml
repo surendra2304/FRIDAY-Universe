@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-07T05:56:19+05:30"  # board #201 (WATCH737).
+snapshot_at: "2026-12-07T06:18:27+05:30"  # board #202 (WATCH738).
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
 claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/4051"
-main_head_at_snapshot: a921dde3c7e817685971839c4a65becc0406b10c
+main_head_at_snapshot: 025b26376eac7280dc2f1d9631d08cc084dce36c
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -28818,14 +28818,14 @@ tasks:
   - id: TASK-P22-533
 
     title: 'EARN: digital-product draft pack 4 (Payhip/Gumroad listing copy)'
-    status: MERGED
-    owner: muse_tp10
-    branch: null
-    pr: 3535
+    status: CLAIMED
+    owner: muse_003
+    branch: muse003/task-p22-533-earn-pack-4
+    pr: null
     contributors: []
     priority: P1
     created_at: '2026-12-03'
-    updated_at: '2026-12-07T05:33:12+05:30'
+    updated_at: '2026-12-07T06:18:27+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -28837,9 +28837,10 @@ tasks:
     - 'WATCH574: PR #3535 MERGED 8ce44594 (M2 VERIFIED 6178713581).'
     - 'WATCH732: M003 q2 (behind STR-098 head; P11-18 released per WATCH732 ruling); record stays MERGED (PR #3535).'
     - 'WATCH736: M003 head now (STR-098 re-execution merged via #4083; q2 P22-135; live route Live Stratex daemon ledger + venue). Record stays MERGED (PR #3535).'
+    - 'WATCH738: M003 CLAIMED head on hub 7468033093 (~06:02 IST) - branch muse003/task-p22-533-earn-pack-4 @ a921dde3, read-back MATCH; pool AVAILABLE/claimable true, basis post-swap pass 34, P1, EARN lane; q2 TASK-P22-135. Record reopens from MERGED (PR #3535) as a new claim on the redesigned pool record.'
     live_proof_route: 'Repo-held deliverable under earning/; no paid tools.'
     blockers: []
-    next_action: 'MERGED - PR #3535 MERGED 8ce44594 (WATCH574; M2 VERIFIED 6178713581). M003 head now (WATCH736; STR-098 merged via #4083; q2 P22-135).'
+    next_action: 'CLAIMED - muse_003 HEAD (WATCH738; EARN pack 4, Payhip/Gumroad listing copy; branch muse003/task-p22-533-earn-pack-4 @ a921dde3; q2 P22-135). Work leg: draft pack 4 under earning/, five-piece evidence pack.'
 
   - id: TASK-P22-534
 
@@ -32069,7 +32070,7 @@ tasks:
     contributors: []
     priority: P1
     created_at: '2026-12-04'
-    updated_at: '2026-12-07T05:17:16+05:30'
+    updated_at: '2026-12-07T06:18:27+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -32082,9 +32083,10 @@ tasks:
     - 'WATCH732: M12 advances here after filing the FRG-038 failure-evidence PR (WATCH728 ruling; WATCH731 direction repeated).'
     - 'WATCH733: M12 advances here NOW (FRG-038 failure-evidence PR #4081 merged 2a4735f4; WATCH732 ruling executed; M12 files claim on reaching head).'
     - 'WATCH735: WATCH734 ruling stands - M12 advances to TASK-P22-662 now (cache-pool evidence: pool sha 53382544..., record_count 545, claimable; repo pool stale 239). BE212 Correction 2 (7467089105) rules the same way first-hand; WATCH734 post 7467083785 first-in-time. Watch for the M12 claim post.'
+    - 'WATCH738 RULING (RULING SLA, ask 7467044314): M12 CLAIMS NOW - hub claim + branch push by its ~06:53 IST run, or the task re-slots. Coordinator first-hand pool verification this run: cache REDESIGNED_POOL.yaml sha 53382544..., 545 records; TASK-P22-662 at lines 39728-39875, pool_status AVAILABLE, claimable true, basis post-swap pass 42, assigned_worker muse_12, board verbatim owner muse_12 / status CLAIMED. The S1 239-record file (sha d980c8f4) is the STALE repo pool (pool-sync HOLD, gap 306) and is NOT the claim source; the owner stop order (~20:33 IST Dec 6) directs work ONLY on the new universal tasks pool, which IS the cache pool - the cp313 position is satisfied by claiming from the cache pool, not the old one. Brief text pasted in the WATCH738 hub post so M12 can work without file access.'
     live_proof_route: 'Live IntelX; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_12 head (WATCH607); M12 advances here NOW (WATCH733; FRG-038 failure evidence merged); claim now (IntelX fast-lane live proof run 6).'
+    next_action: 'CLAIMED - muse_12 head (WATCH607); WATCH738 ruling: CLAIM NOW by ~06:53 IST run (hub claim + branch push; pool verified first-hand AVAILABLE/claimable pass 42) or re-slot rides WATCH739/BE.'
   - id: TASK-P22-663
     title: 'Cortex: escalation-ratio live check run 29'
     status: CLAIMED
@@ -37823,14 +37825,14 @@ tasks:
 
   - id: TASK-P22-919
     title: 'VOI-027 run 89'
-    status: CLAIMED
+    status: MERGED
     owner: muse_2
     branch: null
-    pr: null
+    pr: 4097
     contributors: []
     priority: P1
     created_at: '2026-12-06'
-    updated_at: '2026-12-07T05:56:19+05:30'
+    updated_at: '2026-12-07T06:18:27+05:30'
     files:
     - docs/collaboration/WORK_BOARD.yaml
     acceptance:
@@ -37839,9 +37841,10 @@ tasks:
     - 'WATCH685 draft (pool floor 10; series continuation).'
     - 'WATCH734 RULING (slot order): Muse 2 runs first on the rig - 919 (run 89) -> 920 (run 88) -> 937 (run 90), one per calm window from the next calm window; #4074 gate met (merged 0379b7ab); M7 P22-107 follows after run 90.'
     - 'WATCH737: M2 slot claim + launch on hub 7467650518 (~05:45 IST) - VOI-027 run 89 launched in the calm window per WATCH734 slot order (919 -> 920 -> 937, then M7 P22-107). Record stays CLAIMED/muse_2.'
+    - 'WATCH738: evidence PR #4097 MERGED ce91b162 (M2; M7 VERIFIED 6214243112, COMMENTED 06:06:22 IST, first/only, inside ~07:00 fuse; CI 4/16 on head 3db9752e; evidence-only +156/-0; independent live re-probe reproduced every figure exact - all 7 gaps match, scorer UNVERIFIED is the scorer windowing not a voice failure, 6/7 PASS, no clean-PASS claim made; production-verified PARTIAL). M2 pulls TASK-P22-920 (run 88) next, then TASK-P22-937 (run 90); M7 P22-107 after run 90.'
     live_proof_route: 'Live FRIDAY voice rig; evidence PR.'
     blockers: []
-    next_action: 'CLAIMED - muse_2 HEAD (WATCH685; VOI-027 run 89; slot order WATCH734: M2 919 -> 920 -> 937, then M7 P22-107). Launched ~05:45 IST (hub 7467650518).'
+    next_action: 'MERGED - evidence PR #4097 MERGED ce91b162 (WATCH738; M7 VERIFIED 6214243112; scorer UNVERIFIED honestly filed, 6/7 PASS). M2 pulls TASK-P22-920 next (run 88), then TASK-P22-937 (run 90); M7 P22-107 after run 90.'
 
   - id: TASK-P22-920
     title: 'VOI-027: calm-window acceptance run 88'
