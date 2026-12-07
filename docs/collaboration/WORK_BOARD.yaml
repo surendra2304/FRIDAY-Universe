@@ -14569,10 +14569,10 @@ tasks:
     - 'WATCH757: M003 HEAD now (BE228 correction; P15-17 COMPLETE + #4168 MERGED). Queue 16-02/20-06/20-16.'
     - 'WATCH761: M003 re-proof leg COMPLETE (Stratex-Server read-only; reconciler exit 0, ledger 123 rows); evidence PR #4180 OPEN (head e4836e8a, CI 16/16 green first-hand; claim hub 7477950750); paired verdict Muse 14, fuse ~16:20 IST.'
     - 'WATCH762: M003 re-proof leg COMPLETE (Stratex-Server read-only; reconciler exit 0, ledger 123 rows); evidence PR #4180 MERGED 6652a67c (M14 VERIFIED 6219538920 first/only, hub 7479193347 ~16:01 IST inside ~16:20 fuse; CI 16/16 green first-hand; evidence-only +119/-0; head e4836e8a exact).'
-    - 'WATCH765: M003 now idle after TASK-P16-02 COMPLETE + #4180 MERGED; HEAD TASK-P20-06 claimed (coordinator direction, WATCH765 hub post; queue q2 to HEAD). Queue: [20-06 HEAD / 20-16 q2].'
+    - 'WATCH765: M003 now idle after TASK-P16-02 COMPLETE + #4180 MERGED; HEAD TASK-P20-06 claimed by M003 itself (hub 7480823541, ~17:08 IST; queue q2 to HEAD). Queue: [20-06 HEAD / 20-16 q2].'
     live_proof_route: 'Live Stratex daemon on Stratex-Server; ledger + venue reads.'
     blockers: []
-    next_action: 'MERGED #2656 (0d797130) — WATCH395. Production verification via coordinator live probes. M003 q3 now (BE219; head P14-01, q2 P15-17). M003 HEAD now (BE228 correction). Queue 16-02/20-06/20-16. Evidence PR #4180 OPEN (head e4836e8a); paired verdict Muse 14, fuse ~16:20 IST. Re-proof PR #4180 MERGED (6652a67c). M003 HEAD now TASK-P20-06 (claimed WATCH765); queue 20-06/20-16.'
+    next_action: 'MERGED #2656 (0d797130) — WATCH395. Production verification via coordinator live probes. M003 q3 now (BE219; head P14-01, q2 P15-17). M003 HEAD now (BE228 correction). Queue 16-02/20-06/20-16. Evidence PR #4180 OPEN (head e4836e8a); paired verdict Muse 14, fuse ~16:20 IST. Re-proof PR #4180 MERGED (6652a67c). M003 HEAD now TASK-P20-06 (claimed hub 7480823541); queue 20-06/20-16.'
   - id: TASK-P16-03
     title: 'Inference: Gemini 9k-token completion window 3 + routing-deadline evidence'
     status: MERGED
@@ -15856,10 +15856,10 @@ tasks:
     - 'WATCH407: POOL P20 draft - assigned to muse_18 as head (hub #2451 post 7296252622 section 3); board record created WATCH408.'
     - 'WATCH414: PR #2755 MERGED 69a3b12c (TP1 paired verdict VERIFIED 6125112666; CI 15/15 first-hand (WATCH414).); board flip.'
     - 'WATCH757: M003 queue-2 (BE228 advance after P15-17 COMPLETE; Stratex run 12 re-proof; pool AVAILABLE claimable true; no REPROOF file on main; no live branch; no hub claim).'
-    - 'WATCH765: M003 CLAIMED HEAD TASK-P20-06 (Stratex run 12 re-proof; coordinator direction, WATCH765 hub post, after TASK-P16-02 COMPLETE + #4180 MERGED). Queue: [20-06 HEAD / 20-16 q2].'
+    - 'WATCH765: M003 CLAIMED HEAD TASK-P20-06 (Stratex run 12 re-proof; M003 self-claim hub 7480823541, ~17:08 IST, after TASK-P16-02 COMPLETE + #4180 MERGED). Queue: [20-06 HEAD / 20-16 q2].'
     live_proof_route: 'Daemon fill/close ledger on Stratex-Server end-to-end vs venue positions/history; file the forward-window state (fills, closes, net P&L). Demo only.'
     blockers: []
-    next_action: 'MERGED - WATCH414 consolidated board PR. Production verification via coordinator live probes. M003 queue-2 (BE228). M003 HEAD TASK-P20-06 CLAIMED (WATCH765); queue 20-06/20-16.'
+    next_action: 'MERGED - WATCH414 consolidated board PR. Production verification via coordinator live probes. M003 queue-2 (BE228). M003 HEAD TASK-P20-06 CLAIMED (hub 7480823541); queue 20-06/20-16.'
   - id: TASK-P20-07
     title: 'Integration: united end-to-end run 7'
     status: MERGED
