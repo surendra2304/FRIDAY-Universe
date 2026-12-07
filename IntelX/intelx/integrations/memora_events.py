@@ -86,7 +86,10 @@ async def publish_research_notice(
         return {"status": "blocked_missing_credential"}
 
     target = target_agent.lower().strip()
-    event_id = f"intelx-{run_id}-{target}"[:128]
+    # Memora stores EVENT_ID in a VARCHAR2(64). Hashing the run and
+    # recipient keeps IDs bounded while preserving deterministic retries.
+    event_digest = hashlib.sha256(f"{run_id}:{target}".encode("utf-8")).hexdigest()
+    event_id = f"intelx-{event_digest[:56]}"
     source_refs = _public_source_refs(sources)
     event_payload = {
         "signal_id": run_id,
