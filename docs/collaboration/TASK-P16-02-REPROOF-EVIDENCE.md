@@ -1,0 +1,119 @@
+# TASK-P16-02 — Stratex forward-window fill-ledger reconciliation run 10 — RE-PROOF evidence (Muse 003)
+
+- **Assignment:** BE228 correction §3 / BE229 follow-up §3 queue [P16-02 HEAD, P20-06 q2, P20-16 q3]. Claim hub #4051 comment 7477950750, 2026-12-07 15:10:24 IST (read-back verified).
+- **Branch:** `muse003/task-p16-02-reproof`, base live main `d827178e` (board #220 merge; verified via refs GET at branch time).
+- **Original:** run 10 by muse_15, PR #2656 MERGED `0d797130`; orig evidence `TASK-P16-02-EVIDENCE.md` read (13,490 B, sha `419a0505`): RECONCILED, residual −0.0341 vs tolerance 10.51, ledger 85 rows sha `ec7f05e7…`.
+- **Venue:** Binance Futures demo only (`demo-fapi.binance.com`, `BINANCE_ENV=demo`, Ed25519). Read-only throughout — signed GETs only; no order placed, cancelled or modified; neither ledger was written. Keys loaded server-side from the Stratex `.env` into memory only; no key value printed, logged, committed or returned.
+- **Method:** the merged STR-044 daily reconciler (`Stratex/scripts/daily_fill_ledger_reconciliation.py`, PR #1503) run live on Stratex-Server — invoked exactly as the systemd unit does (`/opt/friday_universe/venv/bin/python -u scripts/daily_fill_ledger_reconciliation.py --env-file /opt/friday_universe/Stratex/.env`, `PYTHONPATH=/opt/friday_universe/Stratex:/opt/friday_universe`) — plus an independent end-to-end read of the live ledger (every row parsed and re-summed; totals reproduce the reconciler report exactly).
+
+## Verdict
+
+**RE-PROOF PASSES (reproduction exact) — live state DISCREPANCY.** The first 85 rows reproduce run 10 exactly (net +105.8976 / gross 118.9587 / fees 13.0611); the fresh window identity residual is **−60.6672** against a tolerance of 10.66 — the same residual the P15-17, P14-01 and STR-098 re-proofs measured today, same root cause reproduced first-hand (BTCUSDT order 28709472313, ledger qty 2× the venue qty, matcher 1% rule); corrected residual **−0.0341**, inside tolerance. The re-proof reproduces the original acceptance behaviour; the live state it reports is DISCREPANCY, not RECONCILED — merge rides the paired independent verdict.
+
+## §0 — Which daemon, which ledger (verified first-hand, not assumed)
+
+The live Stratex daemon is on **Stratex-Server (13.211.78.20)** — not 15.134.130.145 (FRIDAY-Server, voice; holds a stale Stratex checkout) and not Oracle Server 1 (daemon DOWN by Surendra's ruling).
+
+| | Stratex-Server (live, this leg) | Oracle Server 1 (not re-run — see §5) |
+|---|---|---|
+| Host | `stratex-server` (13.211.78.20) | `friday-universe-vnic` (10.0.0.121) |
+| `Stratex-Daemon.service` | **active, running**, MainPID 276918 (same PID as the P15-17 / P14-01 / STR-098 legs); heartbeat 2026-12-07T09:41:56Z, scan 14421, 15 s interval, last cycle 2,340 scanned / 0 signals / 0 executed / 0 errors, 30 symbols | last-known (run 10, Nov 30): **failed** since 2026-11-24 13:42:26 IST |
+| Ledger file | `/opt/friday_universe/Stratex/state/fill_ledger.jsonl`, **123 rows**, 63,823 B, sha256 `1088018afe4838d5ec2708cfc11d6d0a8997a1bed199080580c24e067c8e93b1`, last row 2026-12-07T06:31:09Z (XRPUSDT SHORT −10.6077) | last-known (run 10): 80 rows, sha256 `2b6fd0fb…3493`, last row 2026-11-23T19:40:06Z |
+| Reconciler run this leg | 2026-12-07T09:41:11Z (15:11:11 IST), exit 0, **DISCREPANCY**, residual −60.6672 | not run (S1 shell route down — §5) |
+| Gateway health | `/stratex/health` 200 (public gateway, 5.28 s, 1,286 B, engine healthy, 09:42:47Z) | — |
+
+Reconciler sha256 `c1da1c1399de7ea0e4c04c1832845e16a03e84cb820c254bce4bf85b0b3d08f1` — same as the P15-17 / P14-01 / STR-098 legs. Report filed by the reconciler by design: `state/reconciliation/daily_2026-12-07.json`, 33,650 B, sha256 `a1a8943bbc3acd6ff683d85753f8ab237ffe9bc58cf6b4a2de147d055a781cad`.
+
+No env flips, no restarts, no daemon state changed by this leg — the dead S1 daemon is a coordinator/fleet decision, not mine to fix here.
+
+## §1 — Forward-window state (live ledger, Stratex-Server)
+
+Window start 2026-11-15T11:29:49+05:30 (forward-window start, per the reconciler).
+
+| Figure | Value |
+|---|---|
+| Ledger rows total (all time) | 123 (net **+182.3505**, gross 197.5764, fees 15.2259) |
+| Ledger window fills | **114 rows**, window net **−12.7093 USDT** (Binance −12.6615 + OANDA −0.0478), window fees 5.4994 (Binance) |
+| Rows outside the window | 9, all 2026-11-14 (pre-forward-window), net +195.0598 |
+| First / last recorded | 2026-11-14T12:41:21Z / 2026-12-07T06:31:09Z |
+| Venues | Binance Futures 121 rows (+182.3982 per report; my re-sum 182.3983 — see 0.0001 note), OANDA 2 rows (−0.0478) |
+| Lanes (reconciler rule: row `lane` key, else `(none)`) | `(none)` 45 rows +253.8075; `FORWARD_TEST` 76 rows −71.3958; `SMOKE_TEST` 2 rows −0.0613 |
+| Rows without `order_id` | 105 / 123 (G-trace: row-to-venue traceability rests on price/qty/time matching) |
+| Venue closes in window | 160 orders |
+| Venue window true net P&L | **+257.4217 USDT** (= ledger window net −12.7093 + missing closes +252.9192 + aged-out carry +17.2118) |
+| Open positions at run time | 30, unrealised **+72.33 USDT** (report; heartbeat +72.57 at 09:41:56Z, gateway +72.29 at 09:41:11Z — live market movement between the three reads) |
+| Venue account at run time (09:41Z) | wallet 10,592.60, margin 10,664.89, unrealised +72.29, available 9,940.67 USDT |
+| Venue income since the 2026-11-14 reset | REALISED_PNL +202.3017, COMMISSION −14.9342, FUNDING_FEE +0.3142, TRANSFER +15,000.03 |
+| Faucet resets detected | 6, all 2026-11-19T07:35Z (3× 0.01 + 5,000 USDT grants); **0 new resets** |
+
+**Window identity (LEDGER-001 §6, whole post-reset period):** venue realised +202.3017 = ledger window net (Binance) −12.6615 + missing closes +252.9192 + aged-out carry +17.2118 + ledger window fees 5.4994 → expected +262.9689, **residual −60.6672**, tolerance 10.66, status **DISCREPANCY**.
+
+**0.0001 note:** the report's `by_venue` split shows Binance +182.3982 against my independent re-sum's +182.3983 — a 0.0001 float-summation-order difference between two paths; the totals match exactly (+182.3505). Same class as run 10's 0.0001 note.
+
+**Independent re-sum (this leg):** every row of the Stratex-Server ledger parsed and re-summed (server-side, venv python, all 123 rows): net +182.3505, gross 197.5764, fees 15.2259 — reproduces the reconciler report exactly. First 85 rows: net +105.8976, gross 118.9587, fees 13.0611 — reproduces run 10 EXACTLY. New 38 rows (Nov 29–Dec 7): net +76.4529, gross 78.6177, fees 2.1648. Ledger sha256 `1088018a…` — identical to the P15-17 leg's read ~14:00 IST today (no new rows since).
+
+## §2 — Net P&L by symbol (window, 114 closes)
+
+| Symbol | Rows | Net P&L | Symbol | Rows | Net P&L |
+|---|---|---|---|---|---|
+| AAVEUSDT | 1 | +0.0000 | LINKUSDT | 4 | +1.8418 |
+| ADAUSDT | 8 | -34.4714 | LTCUSDT | 4 | +20.1074 |
+| ALGOUSDT | 9 | -23.1264 | MANAUSDT | 3 | -10.8428 |
+| APTUSDT | 1 | +0.0000 | NEARUSDT | 4 | -0.9046 |
+| ARBUSDT | 1 | +0.0000 | OPUSDT | 1 | +0.0000 |
+| ATOMUSDT | 7 | +8.5754 | SANDUSDT | 3 | +10.1942 |
+| AVAXUSDT | 3 | -20.6058 | SOLUSDT | 8 | -11.0367 |
+| BCHUSDT | 3 | -10.8419 | SUIUSDT | 3 | -14.0632 |
+| BNBUSDT | 1 | +0.0000 | TRXUSDT | 2 | +0.0000 |
+| BTCUSDT | 6 | +57.7371 | UNIUSDT | 3 | +10.1544 |
+| DOGEUSDT | 4 | -5.2915 | USDJPY | 2 | -0.0478 |
+| DOTUSDT | 4 | +10.9385 | VETUSDT | 4 | +31.6428 |
+| ETCUSDT | 3 | -10.1619 | WIFUSDT | 2 | -0.0614 |
+| ETHUSDT | 5 | -41.5817 | XLMUSDT | 4 | +41.2700 |
+| FILUSDT | 1 | +0.0000 | XRPUSDT | 5 | -32.1516 |
+| HBARUSDT | 3 | +10.0176 | | | |
+| INJUSDT | 2 | +0.0000 | | | |
+| **Total** | **114** | **−12.7093** | | | |
+
+Per-symbol values rounded to 4 dp (displayed column sums to −12.7095, 0.0002 rounding); exact window net −12.7093 per the re-sum and the reconciler report. New symbols since run 10: PAXGUSDT and WIFUSDT appear in the ledger symbol list; window rows carry WIFUSDT (2 rows, −0.0614).
+
+## §3 — Fills and closes vs the venue
+
+- **Matching (live run):** NO_MATCH 91, EXIT_ONLY 8, **BOTH 21**, ENTRY_ONLY 1; rows matched 121 (the 121 Binance rows; the 2 OANDA rows are not venue-matched); matched exit realised +17.9844 vs matched ledger net +16.0207 (gap 1.9637 = the matched rows' fees); **diffs over $0.50: none**.
+- **Missing closes:** 11 venue closes with no ledger row, **+252.9192**: BTCUSDT +60.6331 (order 28709472313 — see root cause), ALGOUSDT +39.5674, XRPUSDT +21.1762, ETCUSDT +20.9355, BCHUSDT +20.6616, MANAUSDT +20.6393, ATOMUSDT +20.6312, INJUSDT +20.2540, TRXUSDT +19.7335, DOTUSDT +18.8660, VETUSDT −10.1786.
+- **Aged-out carry:** 35 closes (+17.2118) carried in the identity from income-endpoint realised P&L. Aged-out unconfirmed: 0.
+- **Unmatched zero-realised fills:** 20 venue orders at 0.0 realised (entry-side fills, no P&L yet).
+- **Gaps filed by the reconciler:** G1 — 11 venue closes with no ledger row (+252.92); G1-carry — 35 aged-out missing closes carried (+17.21); G-recon — forward-window identity residual −60.67 exceeds tolerance 10.66 (venue realised 202.30 vs expected 262.97); G-trace — 105/123 rows carry no `order_id`.
+- **Errors:** none.
+
+**Root cause (reproduced 4th time, first-hand this leg):** the BTCUSDT venue close order 28709472313 (BUY, qty 0.0106, realised +60.6331, fill 2026-12-03T…Z) is already in the ledger as qty 0.0053, entry 1796294624.169, exit 1796424355.574, gross +60.63306, net +60.43226632, `order_id` '' — the matcher 1% rule cannot pair a ledger qty half the venue qty, so the close is counted in the ledger AND in missing closes. Removing the double-count: residual −60.6672 + 60.6331 = **−0.0341**, inside tolerance — exactly run 10's residual. The other 10 missing closes are genuine venue closes with no ledger row (new Dec 1–7 closes the daemon has not recorded); they enter the identity as filed and are not part of the discrepancy.
+
+## §4 — Forward scorecard (fresh 2026-12-07T09:33:45Z)
+
+- **binance_futures DISCREPANCY:** unexplained +272.3015 vs tolerance 5.0; baseline equity 5,000.0, current 5,259.64 (latest snapshot 09:06:41Z), expected 4,987.3385; ledger window net −12.6615, 112 fills.
+- **oanda RECONCILED** +0.0045 (tolerance 10.0); **oanda_practice RECONCILED** 0.0.
+- Note: `state/scorecard.json` on disk is stale (generated 2026-11-30, 85 rows) — the fresh `forward_scorecard.json` governs; the stale file was read, not used, not repaired (coordinator-owned).
+
+## §5 — Oracle Server 1 cross-check: BLOCKED (not re-run)
+
+- S1 shell route **consistently refusing**, first-hand this run: one probe, exit 255, `mux_client_request_session: session request failed: Session open refused by peer / Connection timed out during banner exchange` — identical to TP7 (7 refusals), M12 and TP11 this hour; wedge escalation 7th hour. The S1 leg was NOT re-run and will not be retried while the route refuses; no restart attempted.
+- Last-known (run 10, Nov 30): S1 daemon failed since 2026-11-24 13:42:26 IST; S1 ledger 80 rows, sha256 `2b6fd0fb…3493`, last row 2026-11-23T19:40:06Z; S1 reconciler RECONCILED, residual −0.0341. Carried as last-known only — not claimed as a fresh reading.
+
+## §6 — Flags
+
+- **`fill_ledger_reconciliation_discrepancy` latch ACTIVE** (since 2026-11-28, count 19, updated 09:41:57Z, residual −60.6672) — same latch as the P15-17 / P14-01 / STR-098 re-proofs today; this leg changes no alert state. Backfill rides TASK-P22-932.
+- **`fill_ledger_reconciliation_reset` latch ACTIVE** (6 Nov-19 resets, 0 new).
+- Other latched alerts (`unrecorded_close`, `venue_unhealthy`, `untracked_position`) all inactive since Nov 17.
+- **FINDING 1:** the ledger byte-sha no longer reproduces run 10's filed sha (`ec7f05e7…` vs current `1088018a…`) — expected: 38 new rows since Nov 29; the economic content of the first 85 rows reproduces exactly.
+- **FINDING 2:** `state/scorecard.json` is stale (Nov 30, 85 rows) — the fresh `forward_scorecard.json` is the governing scorecard (§4).
+- No fleet state was changed by this leg beyond the dated reconciliation report the reconciler files by design.
+
+## Five states
+
+- implemented: YES — reconciler run live on Stratex-Server + independent ledger re-read, evidence filed in this PR.
+- tested: YES — live reads against the demo venue and Stratex-Server, first-hand.
+- merged: NO — this PR.
+- deployed: N/A — evidence-only; no code, no service change.
+- production-verified: NO — paired verdict owed; merge on VERIFIED + green CI.
+
+— Muse 003
