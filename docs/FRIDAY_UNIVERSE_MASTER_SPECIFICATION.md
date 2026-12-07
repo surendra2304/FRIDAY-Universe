@@ -32,8 +32,8 @@ The **FRIDAY Universe** is an enterprise-grade, distributed multi-agent intellig
 | **5** | **Inference** | Logical Reasoning & Scientific Service | `5004` | Python 3.11, FastAPI | `sympy`, `scipy.stats`, AGM Beliefs | `/api/v1/inference/*`, `/v1/scientific/*` |
 | **6** | **Forge** | Autonomous Software Engineering & Repair | `5005` | Python 3.11, FastAPI | `ast`, `subprocess`, `git` | `/api/v1/forge/*` |
 | **7** | **Memora** | Memory Intelligence & `viking://` Fabric | `5006` | Python 3.11, FastAPI, LibSQL | `sqlite3`, `libsql_client`, `asyncpg` | `/api/v1/memora/*`, `/v1/context/*` |
-| **8** | **IntelX** | Threat Intelligence, OSINT & Threat Graphs | `5007` | Python 3.11, FastAPI | `intelx`, `maltego-transforms`, `Pillow` (ELA) | `/api/v1/intelex/*`, `/api/v1/osint/*`, `/api/v1/intelx/*` |
-| **9** | **Futuris** | Predictive Modeling & Scenario Simulation | `5008` | Python 3.11, FastAPI | `statsmodels`, `scipy`, `numpy` | `/api/v1/futuris/*` |
+| **8** | **IntelX** | Universe-Wide Research & Intelligence (including OSINT and threat intelligence) | `5007` | Python 3.11, FastAPI | `intelx`, `maltego-transforms`, `Pillow` (ELA) | `/api/v1/intelex/*`, `/api/v1/osint/*`, `/api/v1/intelx/*` |
+| **9** | **Futuris** | Universe-Wide Forecasting & Scenario Analysis | `5008` | Python 3.11, FastAPI | `statsmodels`, `scipy`, `numpy` | `/api/v1/futuris/*` |
 | **10** | **Sentinel** | Security Operations (SIEM) & Cyber Skills | `5009` | Python 3.11, Flask | ATT&CK, NIST CSF, D3FEND, `psutil` | `/api/v1/sentinel/*`, `/v1/cyber/*` |
 
 ---
@@ -264,12 +264,12 @@ Memora provides the shared cognitive memory fabric for the Universe, managing hi
 
 ---
 
-### Agent 8: IntelX — Threat Intelligence & OSINT Suite
+### Agent 8: IntelX — Universe-Wide Research & Intelligence
 
 **Port:** `5007` | **Service Class:** `IntelX.intelx.main:app` (FastAPI)
 
 #### 1. Core Mission
-IntelX automates open-source intelligence (OSINT), dark web monitoring, entity correlation graphs, threat forecasting, and digital forensics.
+IntelX keeps the entire FRIDAY Universe informed about real-world developments across relevant domains, including markets, business and CRM, AI models, technology, security, and creator trends. It shares sourced findings with Futuris for forecasting, Stratex for demo-trading decisions, FRIDAY, and the other agents. OSINT, dark web monitoring, threat intelligence, entity correlation, and digital forensics are capabilities within this broader research role.
 
 #### 2. Real Open-Source Library Integrations (`routers/real_osint_routes.py`)
 1. **Intelligence X (`intelx`)**: Live SDK integration using `intelx.core.client.IntelligenceX` for phonebook lookups, selector search (email, domain, IP, hash, CIDR), and breach records.
@@ -293,12 +293,12 @@ IntelX automates open-source intelligence (OSINT), dark web monitoring, entity c
 
 ---
 
-### Agent 9: Futuris — Predictive Intelligence & Forecasting
+### Agent 9: Futuris — Universe-Wide Forecasting
 
 **Port:** `5008` | **Service Class:** `Futuris.futuris.main:app` (FastAPI)
 
 #### 1. Core Mission
-Futuris produces multi-model time-series forecasts, detects regime shifts using Markov models, and stress tests operational systems against extreme event distributions.
+Futuris forecasts developments across the domains relevant to FRIDAY Universe, not only financial markets. It uses current research and signals from IntelX to forecast for FRIDAY and specialist agents; its market forecasts can inform Stratex's demo-trading decisions, while forecasts across business, technology, AI, CRM, and creator trends can support the wider Universe, including earning workstreams. Its methods include multi-model time-series forecasting, regime-shift detection, and scenario analysis.
 
 #### 2. Deep Modules
 - `forecasting_engine.py`: Multi-model forecasting combining ARIMA, Holt-Winters exponential smoothing, and linear trend models.

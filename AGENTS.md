@@ -238,8 +238,8 @@ executed code — treat it as a trusted-environment developer tool.
 backed by an in-process store that is empty after a restart, and semantic retrieval is not a
 production vector database. Do not treat it as durable memory yet.
 
-### 8. IntelX — Threat Intelligence Agent
-**Role:** Cybersecurity, threat intelligence, OSINT, breach monitoring.
+### 8. IntelX — Universe-Wide Research & Intelligence Agent
+**Role:** Keeps the whole FRIDAY Universe informed about real-world developments across relevant domains, including trading and markets, business and CRM, AI models, technology, security, and creator trends. IntelX shares sourced findings with Futuris for forecasting, Stratex for demo-trading decisions, FRIDAY, and the other agents. Threat intelligence and OSINT are capabilities within this broader role.
 **Port:** 8005 (server 1) | **Stack:** Python, FastAPI
 
 **Deep Modules (13):**
@@ -265,8 +265,8 @@ production vector database. Do not treat it as durable memory yet.
 is real. OSINT collectors fall back to synthetic findings when keys or upstream calls fail; the
 result must not be treated as evidence without provenance.
 
-### 9. Futuris — Predictive Intelligence Agent
-**Role:** Forecasting, predictive modeling, scenario simulation.
+### 9. Futuris — Universe-Wide Forecasting Agent
+**Role:** Forecasts developments across the domains relevant to the FRIDAY Universe, not only markets. It uses IntelX research and signals to provide forecasts to FRIDAY and specialist agents; market forecasts can inform Stratex's demo-trading decisions, while broader forecasts support the Universe's other work, including earning.
 **Port:** 8004 (server 1) | **Stack:** Python, FastAPI
 
 **Deep Modules (11):**

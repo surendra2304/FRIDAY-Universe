@@ -104,8 +104,10 @@ FRIDAY Universe is an enterprise-grade autonomous multi-agent intelligence platf
   - `memory_consolidation_engine.py`: Decay-weighted consolidation and cross-agent sharing.
 - **Key API Routes**: `/api/v1/memora/*`, `/v1/context/*`.
 
-### 8. IntelX (Port 8005) — Threat Intelligence & OSINT
-- **Core Role**: Open-source intelligence, threat correlation, and dark web monitoring.
+### 8. IntelX (Port 8005) — Universe-Wide Research & Intelligence
+
+IntelX keeps the whole FRIDAY Universe informed about current developments across markets, business and CRM, AI models, technology, security, creator trends, and other relevant domains. It shares sourced research with Futuris for forecasting, Stratex for demo-trading decisions, FRIDAY, and the other agents. Threat intelligence and OSINT are important capabilities within this broader role.
+- **Core Role**: Universe-wide research and intelligence; monitors real-world developments across relevant domains and shares sourced findings with Futuris, Stratex, FRIDAY, and the other agents. Open-source intelligence, threat correlation, and dark web monitoring are included capabilities.
 - **Live Library Integrations**:
   - `intelx`: Native Intelligence X search and phonebook lookup.
   - `IntelBase REST`: Live account enumeration and breach record lookup.
@@ -114,8 +116,10 @@ FRIDAY Universe is an enterprise-grade autonomous multi-agent intelligence platf
   - `MalNet` & `Horizon`: Indicator correlation and threat alert feeds.
 - **Key API Routes**: `/api/v1/osint/search`, `/api/v1/osint/phonebook`, `/api/v1/osint/dorks`, `/api/v1/osint/image-forensics`, `/api/v1/intelx/maltego/graph`, `/api/v1/intelx/malnet/correlate`, `/api/v1/intelx/horizon/alerts`.
 
-### 9. Futuris (Port 8004) — Predictive Intelligence
-- **Core Role**: Multi-model forecasting, market regime detection, and scenario stress testing.
+### 9. Futuris (Port 8004) — Universe-Wide Forecasting
+
+Futuris forecasts developments across relevant domains, not only markets. It uses IntelX research to provide forecasts to FRIDAY and specialist agents; market forecasts can inform Stratex's demo-trading decisions, and forecasts about business, technology, AI, CRM, and creator trends can support wider Universe work, including earning.
+- **Core Role**: Forecasting across the Universe's relevant domains, informed by IntelX research; market regime detection and scenario stress testing are among its forecasting capabilities.
 - **Deep Modules**:
   - `forecasting_engine.py`: Multi-model ensemble forecasting (ARIMA, Holt-Winters, exponential smoothing).
   - `market_regime_detector.py`: Hidden Markov Model (HMM) regime transitions.
