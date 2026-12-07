@@ -85,6 +85,10 @@ def test_proactive_forecasting_workflow():
 
 def test_prediction_tracking_and_feedback():
     tracker = PredictionTrackingWorkflow()
+    empty = tracker.get_accuracy_summary()
+    assert empty["total_evaluated"] == 0
+    assert empty["accuracy_pct"] is None
+    assert "not yet measured" in empty["formatted_summary"]
 
     # 1. Record Decision
     rid = tracker.record_decision_with_forecast(
@@ -105,7 +109,7 @@ def test_prediction_tracking_and_feedback():
 
     # 3. Accuracy Summary
     summary = tracker.get_accuracy_summary(last_n=15)
-    assert summary["total_evaluated"] >= 8
+    assert summary["total_evaluated"] == 1
     assert summary["accuracy_pct"] >= 75.0
     assert "Futuris predictions used in your last" in summary["formatted_summary"]
     assert "accurate" in summary["formatted_summary"]

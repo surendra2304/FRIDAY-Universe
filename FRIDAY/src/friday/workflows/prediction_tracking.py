@@ -43,35 +43,6 @@ class PredictionTrackingWorkflow:
     def __init__(self) -> None:
         self._records: dict[str, DecisionPredictionRecord] = {}
         self._lock = threading.RLock()
-        self._init_mock_history()
-
-    def _init_mock_history(self) -> None:
-        """Populates baseline resolved decision records for immediate transparency reporting."""
-        hist = [
-            ("Forge Task #101 Scheduling", "forge", "fc-forge-01", "Compiler Load", 70.0, [60.0, 80.0], 72.5, True),
-            ("BTC Breakout Advisory Context", "trading", "fc-trade-01", "24h Volatility", 65.0, [55.0, 75.0], 68.0, True),
-            ("Nexus Promo Campaign Launch", "nexus", "fc-nexus-01", "Visitor QPS", 120.0, [95.0, 145.0], 135.0, True),
-            ("Sentinel Zero-Day Scan Priority", "sentinel", "fc-sent-01", "CVE Exploit Probability", 80.0, [70.0, 90.0], 85.0, True),
-            ("Forge Nightly Build Queue", "forge", "fc-forge-02", "Memory Saturation", 85.0, [75.0, 95.0], 98.0, False),  # 1 miss
-            ("Nexus Landing Page A/B Timing", "nexus", "fc-nexus-02", "Conversion Surge", 15.0, [10.0, 20.0], 14.2, True),
-            ("Trading Bot ETH Leverage Guard", "trading", "fc-trade-02", "Drawdown Index", 40.0, [30.0, 50.0], 38.0, True),
-            ("Sentinel Database Audit Urgency", "sentinel", "fc-sent-02", "SQLi Attack Trajectory", 50.0, [38.0, 62.0], 48.0, True),
-        ]
-        for i, (desc, dom, fid, target, p_est, interval, act, acc) in enumerate(hist, 1):
-            rid = f"rec-pred-{i:03d}"
-            self._records[rid] = DecisionPredictionRecord(
-                record_id=rid,
-                domain=dom,
-                decision_description=desc,
-                forecast_id=fid,
-                target_metric=target,
-                point_estimate=p_est,
-                confidence_interval=interval,
-                resolved=True,
-                actual_value=act,
-                was_accurate=acc,
-                resolution_time=datetime.now(timezone.utc).isoformat(),
-            )
 
     def record_decision_with_forecast(
         self,
@@ -128,7 +99,13 @@ class PredictionTrackingWorkflow:
         with self._lock:
             resolved = [r for r in self._records.values() if r.resolved][-last_n:]
             if not resolved:
-                return {"total": 0, "accurate": 0, "accuracy_pct": 0.0, "formatted_summary": "No resolved prediction records."}
+                return {
+                    "total_evaluated": 0,
+                    "accurate_decisions": 0,
+                    "accuracy_pct": None,
+                    "formatted_summary": "No resolved prediction records; accuracy is not yet measured.",
+                    "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
+                }
 
             acc_count = sum(1 for r in resolved if r.was_accurate)
             total = len(resolved)
