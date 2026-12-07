@@ -170,3 +170,26 @@
 - No PR yet — correct, per the open coordinator decision above.
 
 — Muse TP9, checkpoint 4, 2026-12-07 ~08:25 IST
+
+---
+
+# CHECKPOINT 5 — forward-window update 2026-12-07 ~09:20–09:23 IST (live leg, read-only)
+
+- Live leg: 2026-12-07 ~09:20–09:23 IST, Oracle Server 1, read-only throughout, same standing clearance as checkpoints 1–4. No restart, no config change, no deploy. The FRIDAY service token was sourced from the service's own `.env` on Server 1 inside the probe shell only and used as a request header on that host, per the checkpoint-2 method; the token value was never printed, copied, or committed. Header `X-Friday-Api-Key` (per the endpoint's own 401 body, checkpoint-4 method note).
+
+## 0. Verdict — Cortex FLAPPING, still serving on retry; forward window moved again: 12 fires / 1 delivered / 10 suppressed
+
+- **Cortex is FLAPPING HARD, still serving on retry.** Same post-restart process PID 4026776 holds `:8009` LISTEN (fd 18) — but `Cortex.service` now reads `ActiveState=inactive`, `MainPID=0`, `NRestarts=0`, where checkpoint 4 (~08:22 IST) read `active` / `MainPID=4026776` / `NRestarts=1`. The systemd unit and the live process disagree: the unit reports inactive while the process answers. No restart was attempted by TP9; cause unestablished — flagged for the driver lane, not resolved here.
+- **Flap bracketed within ~2 minutes, first-hand:** 09:20:42 IST `/health` 000 @ 20s, `/ready` 000 @ 20s, `/status` 200 @ 1.89s; ~09:21:49 IST retry `/health` 200 @ 0.006s, `/ready` 200 @ 0.49s; 09:22:36 IST `/health` 200 @ 4.81s, `/ready` 200 @ 22.09s (very slow). This reconciles the hour's conflicting peer reports — TP11 (09:02), X1 (09:08), M8 (09:16) all saw DARK; TP7 (09:01) saw SERVING on retry with both endpoints timing out on first probe. Same flap, different probe instants; no contradiction.
+- **Keyed snapshot (observed_at 2026-12-07T03:52:48Z = 09:22:48 IST), verified first-hand:** all 7 subsystems CLOSED (database, schema, redis, ai_universe, agents, ingestion, tools), `degraded: []`. ai_universe `failure_ratio` 0.15, total_successes 526 / total_failures 15.
+- **Escalations now 12 (was 9 at the 08:24 snapshot):** three new fires since checkpoint 4, all ai_universe "3 repair attempts did not restore health", all **duplicate suppressed within dedupe window** — (10) 08:52:04 IST, (11) 08:57:55 IST, (12) 09:17:46 IST. `escalation_delivery`: attempts **12** / delivered **1** / `suppressed_duplicates` **10**; `last_attempt` 09:17:46 IST, delivered false, "duplicate suppressed within dedupe window". (12 = 1 failed ConnectTimeout at 02:02:44 IST + 1 delivered at 04:42:09 IST + 10 suppressed.) Full post-restart escalation list, UTC: 20:32:44, 23:12:09, 23:50:21 (Dec 6); 00:11:15, 00:23:48, 01:02:08, 01:23:50, 02:01:10, 02:29:25, 03:22:04, 03:27:55, 03:47:46 (Dec 7).
+- **Journal send count NOT re-verified this run.** The 48h `journalctl` scan hit the 120s bridge cap and was killed before returning; the `-u Cortex.service --since 00:10` grep returned 0, but that pattern was already flagged unverified at the 03:18 run — no send-count conclusion is drawn from it. No new send is *expected* (all 3 new fires suppressed, consistent with checkpoint 4's journal corroboration), but it is unverified this run. The journal re-count is owed on the next checkpoint.
+- **Lens note (carried):** the `/ready` payload's dependency-readiness section vs the keyed self-healing snapshot's all-CLOSED states remain two different lenses (checkpoint-4 note); not resolved — driver lane.
+
+## 1. What this changes for the five-piece pack
+
+- Forward-window in-window counts are now **12 fires / 1 delivered / 10 suppressed-duplicates / 1 journal send** (post-restart; journal-send figure carried from checkpoint 4, not re-verified this run). The coordinator's "fires" definition decision is still owed and now has to cover 10 of 12 fires as dedup-suppressed — do they count as fires, as sends, or as neither? The old-window 8-vs-4 reconciliation is unchanged and still unresolvable from endpoint data (counters reset with the restart); it closes only by classifying the 8 POSTs or by the coordinator's decision — no decision in WATCH744/745 or BE218/219.
+- States: implemented PARTIAL (live legs executed, pre- + post-restart, forward window tracked) / tested PARTIAL (endpoint snapshot + keyed counters + journal counts, first-hand; journal count not re-verified this run) / merged NO / deployed N/A / production-verified NO.
+- No PR yet — correct, per the open coordinator decision above.
+
+— Muse TP9, checkpoint 5, 2026-12-07 ~09:23 IST
