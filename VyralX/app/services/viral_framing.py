@@ -1712,6 +1712,10 @@ def produce_framed_short(
     meta = vr.build_metadata(
         candidate, speech, "", category, editorial, taken_titles, record=record
     )
+    meta["description"] = meta["description"].replace(
+        "Commentary, subtitles and edit by VyralX.",
+        "Subtitles, matched music and edit by VyralX.",
+    )
     try:
         from app.services.monetization import monetization_footer
 
@@ -1741,7 +1745,7 @@ def produce_framed_short(
             "subtitle-only excerpt: original audio retained with subtitles and matched music, "
             "subtitles and attribution on every upload"
         )[:2000]
-        notes = "Operator-selected transformative commentary policy; original creator credited in the description."
+        notes = "Operator-selected subtitle-only excerpt policy; original creator credited in the description."
     source = Source(
         title=f"Source: {candidate.title[:240]}",
         source_url=f"https://www.youtube.com/watch?v={candidate.video_id}",
@@ -1752,7 +1756,7 @@ def produce_framed_short(
         repeat_use_allowed=True,
         repeat_use_reviewed_at=utcnow(),
         repeat_use_review_notes=(
-            "Operator-attested transformative-commentary policy; no repeat-use "
+            "Operator-attested subtitle-only excerpt policy; no repeat-use "
             "review required."
         ),
         rights_verified=True,
@@ -1885,5 +1889,5 @@ def produce_framed_short(
             result["crosspost_bundle"] = bundle["bundle"]
         except Exception as exc:  # packaging must never break production
             log.warning("Cross-post bundle skipped: %s", exc)
-    log.info("Framed short ready: %s", result)
+    log.info("Subtitle-only short ready: %s", result)
     return result
