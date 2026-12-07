@@ -1,6 +1,6 @@
 {
  "published": "2026-12-07",
- "publisher": "coordinator republish run 2 (supersedes PR #4108 copies)",
+ "publisher": "coordinator full-sync run 3, Leg 2 (supersedes PR #4148 copies)",
  "transport_limits": {
   "max_part_bytes": 3100000,
   "max_part_records": 200
@@ -8,9 +8,9 @@
  "sources": [
   {
    "source_file": "UNIVERSAL_TASKS.yaml",
-   "source_bytes": 16816873,
-   "source_sha256": "5ff1dfea7d9c3fc54d083b9583d6d508970c2a57c818ac2694a610525b03f470",
-   "source_git_blob_sha": "62e0aef6336cd85bde05b83d0f5cebe10d6f515f",
+   "source_bytes": 18190908,
+   "source_sha256": "68f4a3c8e53d372e89892193231755b60959dfa27088f0f11cc1984e28f8462b",
+   "source_git_blob_sha": "2950a986c53c6b45e9b9f70d4184ef42af7172ff",
    "total_records_task_id_lines": 2087,
    "parts": [
     {
@@ -59,24 +59,24 @@
     },
     {
      "file": "UNIVERSAL_TASKS_part05.yaml",
-     "bytes": 1841816,
-     "sha256": "c818b8d019d2c01e57526015629556af0e3243511ff0737b2c19d2c89ee0424f",
-     "git_blob_sha": "92c9baa00539c8e59c4605774e08473f2a770046",
+     "bytes": 2321257,
+     "sha256": "010fd96840ba0f64571941edc1d396109a7e47ba61ffd8e6f0073dd009e79b20",
+     "git_blob_sha": "096712737ca64e32c5820a93b0cdff2e5e550b46",
      "records": 200,
      "byte_range": [
       2238023,
-      4079839
+      4559280
      ]
     },
     {
      "file": "UNIVERSAL_TASKS_part06.yaml",
-     "bytes": 1495953,
-     "sha256": "98cfde0df99f1dac095e15931c2af9fb0a6cffe0468672118659e85d44892a64",
-     "git_blob_sha": "0091c38a8922d372c8f5acc5aa664f8c00b3766b",
+     "bytes": 2389676,
+     "sha256": "14c21ef1ae7540987f6d64eecb8686c012881f05ec2adacd7435d337bfe9daa6",
+     "git_blob_sha": "d0c1992e9d1d2cb820c744b531d18c52f6f3591b",
      "records": 200,
      "byte_range": [
-      4079839,
-      5575792
+      4559280,
+      6948956
      ]
     },
     {
@@ -86,8 +86,8 @@
      "git_blob_sha": "d480b2df2c25114fed62375b3263478ec13967e3",
      "records": 200,
      "byte_range": [
-      5575792,
-      7749896
+      6948956,
+      9123060
      ]
     },
     {
@@ -97,8 +97,8 @@
      "git_blob_sha": "ddef671a0edc6e86bc61f09f27abc3d87a26f892",
      "records": 200,
      "byte_range": [
-      7749896,
-      10429305
+      9123060,
+      11802469
      ]
     },
     {
@@ -108,8 +108,8 @@
      "git_blob_sha": "c0543c9ef6b88cec9c82c26215bea546223905a5",
      "records": 200,
      "byte_range": [
-      10429305,
-      13125011
+      11802469,
+      14498175
      ]
     },
     {
@@ -119,72 +119,83 @@
      "git_blob_sha": "95c58e1ee34c07724d45e2a4c64cab0cf38145f4",
      "records": 200,
      "byte_range": [
-      13125011,
-      15700637
+      14498175,
+      17073801
      ]
     },
     {
      "file": "UNIVERSAL_TASKS_part11.yaml",
-     "bytes": 1116236,
-     "sha256": "a9193dd082d8111cc7bda5dc8c6c910e254f9b3834047a72aa618d978efb1a09",
-     "git_blob_sha": "9a8f88193b9eaa10a28052440df2622c4db53e3e",
+     "bytes": 1117107,
+     "sha256": "04efd26cc2225789d2534f04287b177fd9714273502f123441b84b3fa458a951",
+     "git_blob_sha": "dd7c5e9e532be77e9b01b12aff3fadb3c4eecd95",
      "records": 87,
      "byte_range": [
-      15700637,
-      16816873
+      17073801,
+      18190908
      ]
     }
    ]
   },
   {
    "source_file": "REDESIGNED_POOL.yaml",
-   "source_bytes": 9356820,
-   "source_sha256": "a4a2cffe979ae2cb8c4277b6d2e0d8ab88145391a75166c6985e276f001527b2",
-   "source_git_blob_sha": "d69dd1002c414f2644f353938aca9d3774d331a3",
-   "total_records_task_id_lines": 736,
+   "source_bytes": 11227814,
+   "source_sha256": "7ba0deed581c7f7e932930dfd34b14bcf3b1dadb8cde2b50108eb5332b7b27ea",
+   "source_git_blob_sha": "7320b6147f601997bc7d1670ff27b8a351b3e8ba",
+   "total_records_task_id_lines": 935,
    "parts": [
     {
      "file": "REDESIGNED_POOL_part01.yaml",
-     "bytes": 2350513,
-     "sha256": "4f22fdec7221d257c65c77839de9b9f9e7b3d1b564a11403367ce4cdee653468",
-     "git_blob_sha": "6e49f9750ddf602621c6cb364f6ea356af93b35a",
+     "bytes": 2347529,
+     "sha256": "db4c06a38506227d59a9cd403d244db5dc256774c3dddfa0d88e251b335b1314",
+     "git_blob_sha": "68ef6018f7989f164878c0e669c9d947423e9e65",
      "records": 200,
      "byte_range": [
       0,
-      2350513
+      2347529
      ]
     },
     {
      "file": "REDESIGNED_POOL_part02.yaml",
-     "bytes": 2543829,
-     "sha256": "5f200a11d7c97bd67e1451605217e3a080c5a78339022da80072c292d124324f",
-     "git_blob_sha": "e406422bd3e8314e7dc2da0c60c3cd3935ae37b6",
+     "bytes": 2456660,
+     "sha256": "e5be8f049526b9c51c25c35f5419afd2e06095ecf69d14df0dc53efe9efac132",
+     "git_blob_sha": "9e42f19af7b83501b8e73194367dcde1ed289e67",
      "records": 200,
      "byte_range": [
-      2350513,
-      4894342
+      2347529,
+      4804189
      ]
     },
     {
      "file": "REDESIGNED_POOL_part03.yaml",
-     "bytes": 2744736,
-     "sha256": "7d7b21ea4de4be2254198c027fb119aa35da478327670d33cf70efdc456b7885",
-     "git_blob_sha": "e2d413c45a9ba1cc59fad8c4d87afe2c2ab34364",
+     "bytes": 2579711,
+     "sha256": "1a79e91ca39f66fe96c75cec9602155954b4a6ec5af5a8771a5f27b9bc3590ae",
+     "git_blob_sha": "00ba4670a41f597b7fb43615fdf8b07c06baa8af",
      "records": 200,
      "byte_range": [
-      4894342,
-      7639078
+      4804189,
+      7383900
      ]
     },
     {
      "file": "REDESIGNED_POOL_part04.yaml",
-     "bytes": 1717742,
-     "sha256": "e9625b2e6a0475177ed66395577345501c1ddfa2d83f9a254cfa8e87d330dd00",
-     "git_blob_sha": "4cdb76f59801ae4e1f02487f8c8c80d7218ec848",
-     "records": 136,
+     "bytes": 2328128,
+     "sha256": "a924c776fafcf9531181b987894d7ec4db7a0ab891a452cc39876af234386777",
+     "git_blob_sha": "dfed3c6eb3ba3a6a95be4548e0bfedd0f70afdc5",
+     "records": 200,
      "byte_range": [
-      7639078,
-      9356820
+      7383900,
+      9712028
+     ]
+    },
+    {
+     "file": "REDESIGNED_POOL_part05.yaml",
+     "bytes": 1515786,
+     "sha256": "f73dada251a8baaa2cb81d88b31c0e8d018d5095217267cd895a6d5070436277",
+     "git_blob_sha": "960b4b9fd7ddec1a714a98e87a1a5a10de39aac8",
+     "records": 135,
+     "byte_range": [
+      9712028,
+      11227814
      ]
     }
    ]
