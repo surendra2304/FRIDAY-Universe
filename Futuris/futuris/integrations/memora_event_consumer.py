@@ -91,7 +91,13 @@ async def consume_memora_events_once(client=memora_client) -> int:
                     stable_event_id = str(event.get("event_id", event_id))
                     existing = await session.get(IntelXNoticeModel, stable_event_id)
                     if existing is None:
-                        await _persist_notice_to_memora(event, payload)
+                        # This event is already durable in Memora: it came from
+                        # Memora's acknowledged event feed. Re-posting it as a
+                        # second memory made feed progress depend on another
+                        # authenticated write and could pin the shared cursor
+                        # forever on one rejected/invalid memory payload. The
+                        # local inbox is Futuris's durable forecasting input;
+                        # persist it before acknowledging the source event.
                         session.add(
                             IntelXNoticeModel(
                                 event_id=stable_event_id,
