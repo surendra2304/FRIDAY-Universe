@@ -147,3 +147,26 @@
 - No PR yet — correct, per the open coordinator decision above.
 
 — Muse TP9, checkpoint 3, 2026-12-07 ~05:23 IST
+
+
+---
+
+# CHECKPOINT 4 — forward-window update 2026-12-07 ~08:22–08:25 IST (live leg, read-only)
+
+- Live leg: 2026-12-07 ~08:22–08:25 IST, Oracle Server 1, read-only throughout, same standing clearance as checkpoints 1–3. No restart, no config change, no deploy. The FRIDAY service token was sourced from the service's own `.env` on Server 1 inside the probe shell only and used as a request header on that host, per the checkpoint-2 method; the token value was never printed, copied, or committed. (Method note: the keyed endpoint's own 401 body names the header — `Missing X-Friday-Api-Key header. FRIDAY service token is required.` — so this run used `X-Friday-Api-Key`; earlier `X-API-Key` / `Authorization: Bearer` attempts 401'd. Recorded here so the next probe does not re-guess.)
+
+## 0. Verdict — Cortex SERVING; forward window moved again: 9 fires / 1 delivered / 7 suppressed
+
+- **Cortex is SERVING.** `Cortex.service`: `ActiveState=active`, `MainPID=4026776` (same post-restart process, started 00:10:22 IST), `NRestarts=1`, `:8009` LISTENING (fd 18). Endpoints at ~08:22 IST: `/health` 200 @ 3.42s, `/ready` 200 @ 0.61s (fast this time), `/status` 200 @ 0.09s, operational, `uptime_seconds` 28199.2. Flap continues but is bracketed: TP7 saw `/ready` TIMEOUT (000 @ 10s) at 08:01 IST with a clean 0.38s retry, TP9 got 200s at ~08:22 IST. Driver-owned; no restart by TP9.
+- **Keyed snapshot (observed_at 2026-12-07T02:54:37Z = 08:24:37 IST), verified first-hand:** all 7 subsystems CLOSED (database, schema, redis, ai_universe, agents, ingestion, tools), `degraded: []`.
+- **Escalations now 9 (was 7 at the 07:22 snapshot):** two new fires since checkpoint 3, both ai_universe "3 repair attempts did not restore health", both **duplicate suppressed within dedupe window** — (8) 07:31:10 IST, (9) 07:59:25 IST. `escalation_delivery`: attempts **9** / delivered **1** / `suppressed_duplicates` **7**; `last_attempt` 07:59:25 IST, delivered false, "duplicate suppressed within dedupe window". (9 = 1 failed ConnectTimeout at 02:02:44 IST + 1 delivered at 04:42:09 IST + 7 suppressed.) Corroborates TP7's two independent keyed readings this hour (08:04 and 08:10 IST, 9/1/7 confirmed x2, hub 7470081863) exactly.
+- **Journal 48h corroborates: zero new sends.** `journalctl -u Cortex.service --since '48 hours ago'` = 4,791 lines, `sendMessage` = **7 (unchanged)**. Latest send still `Dec 07 04:42:16`, PID 4026776, POST sendMessage 200 OK — 7 seconds after the delivered 04:42:09 escalation. The two new fires produced no messages (suppressed — consistent).
+- **Lens note:** the `/ready` payload at ~08:22 IST lists `degraded: ["ai_universe", "sentinel", "intelx", "futuris"]` in its dependency-readiness section, while the keyed self-healing snapshot at 08:24:37 IST reports all subsystems CLOSED, `degraded: []`. Two different lenses (dependency readiness vs self-healing subsystem states); the self-healing states are the escalation-relevant ones. Noted, not resolved — driver lane.
+
+## 1. What this changes for the five-piece pack
+
+- Forward-window in-window counts are now **9 fires / 1 delivered / 7 suppressed-duplicates / 1 journal send** (post-restart). The coordinator's "fires" definition decision is still owed and now has to cover 7 of 9 fires as dedup-suppressed — do they count as fires, as sends, or as neither? The old-window 8-vs-4 reconciliation is unchanged and still unresolvable from endpoint data (counters reset with the restart); it closes only by classifying the 8 POSTs or by the coordinator's decision — no decision in WATCH740/741/742 or BE216/217.
+- States: implemented PARTIAL (live legs executed, pre- + post-restart, forward window tracked) / tested PARTIAL (endpoint snapshot + keyed counters + journal counts, first-hand) / merged NO / deployed N/A / production-verified NO.
+- No PR yet — correct, per the open coordinator decision above.
+
+— Muse TP9, checkpoint 4, 2026-12-07 ~08:25 IST
