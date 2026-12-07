@@ -1,0 +1,238 @@
+{
+  "subsystems": {
+    "database": {
+      "subsystem": "database",
+      "state": "CLOSED",
+      "consecutive_failures": 0,
+      "failure_ratio": 0.0,
+      "samples": 20,
+      "outage_for_seconds": 0.0,
+      "total_successes": 407,
+      "total_failures": 1,
+      "last_transitions": []
+    },
+    "schema": {
+      "subsystem": "schema",
+      "state": "CLOSED",
+      "consecutive_failures": 0,
+      "failure_ratio": 0.0,
+      "samples": 20,
+      "outage_for_seconds": 0.0,
+      "total_successes": 404,
+      "total_failures": 1,
+      "last_transitions": []
+    },
+    "redis": {
+      "subsystem": "redis",
+      "state": "CLOSED",
+      "consecutive_failures": 0,
+      "failure_ratio": 0.0,
+      "samples": 20,
+      "outage_for_seconds": 0.0,
+      "total_successes": 405,
+      "total_failures": 0,
+      "last_transitions": []
+    },
+    "ai_universe": {
+      "subsystem": "ai_universe",
+      "state": "CLOSED",
+      "consecutive_failures": 0,
+      "failure_ratio": 0.05,
+      "samples": 20,
+      "outage_for_seconds": 0.0,
+      "total_successes": 395,
+      "total_failures": 10,
+      "last_transitions": []
+    },
+    "agents": {
+      "subsystem": "agents",
+      "state": "CLOSED",
+      "consecutive_failures": 0,
+      "failure_ratio": 0.0,
+      "samples": 20,
+      "outage_for_seconds": 0.0,
+      "total_successes": 405,
+      "total_failures": 0,
+      "last_transitions": []
+    },
+    "ingestion": {
+      "subsystem": "ingestion",
+      "state": "CLOSED",
+      "consecutive_failures": 0,
+      "failure_ratio": null,
+      "samples": 0,
+      "outage_for_seconds": 0.0,
+      "total_successes": 0,
+      "total_failures": 0,
+      "last_transitions": []
+    },
+    "tools": {
+      "subsystem": "tools",
+      "state": "CLOSED",
+      "consecutive_failures": 0,
+      "failure_ratio": null,
+      "samples": 0,
+      "outage_for_seconds": 0.0,
+      "total_successes": 0,
+      "total_failures": 0,
+      "last_transitions": []
+    }
+  },
+  "degraded": [],
+  "last_probes": {
+    "database": {
+      "checked_at": "2026-12-07T01:42:27.515501+00:00",
+      "healthy": true,
+      "result": "HEALTHY"
+    },
+    "schema": {
+      "checked_at": "2026-12-07T01:40:56.908067+00:00",
+      "healthy": true,
+      "result": "HEALTHY"
+    },
+    "redis": {
+      "checked_at": "2026-12-07T01:40:57.111379+00:00",
+      "healthy": true,
+      "result": "HEALTHY"
+    },
+    "ai_universe": {
+      "checked_at": "2026-12-07T01:41:06.302091+00:00",
+      "healthy": true,
+      "result": "HEALTHY"
+    },
+    "agents": {
+      "checked_at": "2026-12-07T01:41:09.106289+00:00",
+      "healthy": true,
+      "result": "HEALTHY"
+    },
+    "ingestion": {
+      "checked_at": "2026-12-07T01:41:09.213737+00:00",
+      "healthy": null,
+      "reason": "no probe"
+    },
+    "tools": {
+      "checked_at": "2026-12-07T01:41:09.331363+00:00",
+      "healthy": null,
+      "reason": "no probe"
+    }
+  },
+  "observed_at": "2026-12-07T01:42:28.815475+00:00",
+  "escalations": [
+    {
+      "subsystem": "ai_universe",
+      "reason": "3 repair attempts did not restore health",
+      "at": "2026-12-06T20:32:44.013627+00:00"
+    },
+    {
+      "subsystem": "ai_universe",
+      "reason": "3 repair attempts did not restore health",
+      "at": "2026-12-06T23:12:09.402885+00:00"
+    },
+    {
+      "subsystem": "ai_universe",
+      "reason": "3 repair attempts did not restore health",
+      "at": "2026-12-06T23:50:21.418475+00:00"
+    },
+    {
+      "subsystem": "ai_universe",
+      "reason": "3 repair attempts did not restore health",
+      "at": "2026-12-07T00:11:15.597585+00:00"
+    },
+    {
+      "subsystem": "ai_universe",
+      "reason": "3 repair attempts did not restore health",
+      "at": "2026-12-07T00:23:48.398103+00:00"
+    },
+    {
+      "subsystem": "ai_universe",
+      "reason": "3 repair attempts did not restore health",
+      "at": "2026-12-07T01:02:08.603732+00:00"
+    },
+    {
+      "subsystem": "ai_universe",
+      "reason": "3 repair attempts did not restore health",
+      "at": "2026-12-07T01:23:50.604448+00:00"
+    }
+  ],
+  "escalation_delivery": {
+    "channel": "telegram:api.telegram.org",
+    "channel_configured": true,
+    "attempts": 7,
+    "delivered": 1,
+    "suppressed_duplicates": 5,
+    "last_attempt": {
+      "subsystem": "ai_universe",
+      "reason": "3 repair attempts did not restore health",
+      "at": "2026-12-07T01:23:50.611806+00:00",
+      "channel": "telegram:api.telegram.org",
+      "delivered": false,
+      "detail": "duplicate suppressed within dedupe window"
+    }
+  },
+  "repair_cooldown_seconds": 30.0,
+  "self_healing_enabled": true,
+  "background": {
+    "running": true,
+    "cycles": 405,
+    "errors": 0,
+    "skipped_while_disabled": 0,
+    "last_error": null,
+    "last_checked_at": "2026-12-07T01:38:19.211031+00:00",
+    "last_unhealthy": [],
+    "last_unconfigured": [],
+    "last_repairs": [],
+    "escalation_channel": {
+      "channel": "telegram:api.telegram.org",
+      "channel_configured": true,
+      "attempts": 7,
+      "delivered": 1,
+      "suppressed_duplicates": 5,
+      "last_attempt": {
+        "subsystem": "ai_universe",
+        "reason": "3 repair attempts did not restore health",
+        "at": "2026-12-07T01:23:50.611806+00:00",
+        "channel": "telegram:api.telegram.org",
+        "delivered": false,
+        "detail": "duplicate suppressed within dedupe window"
+      }
+    },
+    "ratio_check": {
+      "threshold_cycles": 10,
+      "delivery_gap_threshold": 3,
+      "unconfigured_streaks": {},
+      "signal_rate": {
+        "database": {
+          "rate": 0.9975,
+          "samples": 408
+        },
+        "schema": {
+          "rate": 0.9975,
+          "samples": 405
+        },
+        "redis": {
+          "rate": 1.0,
+          "samples": 405
+        },
+        "ai_universe": {
+          "rate": 0.9753,
+          "samples": 405
+        },
+        "agents": {
+          "rate": 1.0,
+          "samples": 405
+        },
+        "ingestion": {
+          "rate": null,
+          "samples": 0
+        },
+        "tools": {
+          "rate": null,
+          "samples": 0
+        }
+      },
+      "consecutive_failed_deliveries": 0,
+      "channel_broken": false,
+      "last_alert": null
+    }
+  }
+}
