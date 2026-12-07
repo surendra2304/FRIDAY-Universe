@@ -10,6 +10,7 @@ supervise, and synthesize deep research tasks via IntelX:
 - Strict Security Boundary: All research content is tagged TrustLevel.UNTRUSTED_EXTERNAL
 """
 
+import asyncio
 import re
 import threading
 from collections.abc import Callable
@@ -30,7 +31,7 @@ class ResearchFinding:
     finding_id: str
     run_id: str
     claim: str
-    confidence: float  # 0.0 to 1.0
+    confidence: float | None  # 0.0 to 1.0 when IntelX reports it
     citations: list[str] = field(default_factory=list)
     evidence_spans: list[str] = field(default_factory=list)
     is_disputed: bool = False
@@ -59,7 +60,7 @@ class ResearchRun:
     question: str
     domain_hint: str  # security, market, technical, competitive, general
     depth: str  # quick_scan, standard, deep_dive
-    phase: str  # PLANNING, SEARCHING, SYNTHESIZING, CONTRADICTION_CHECK, COMPLETED, FAILED, CANCELLED
+    phase: str  # PLANNING, SEARCHING, SYNTHESIZING, COMPLETED, DEGRADED, FAILED, CANCELLED
     progress_pct: float  # 0.0 to 100.0
     findings: list[ResearchFinding] = field(default_factory=list)
     contradictions: list[ResearchContradiction] = field(default_factory=list)
@@ -103,61 +104,40 @@ class IntelXManagerSkill(BaseSkill):
         self.api_client = api_client
         self._lock = threading.RLock()
         self._runs: dict[str, ResearchRun] = {}
-        self._init_default_data()
 
-    def _init_default_data(self) -> None:
-        """Initialize default completed research baseline."""
-        run1_id = "intelx-run-101"
-        finding1 = ResearchFinding(
-            finding_id="find-qc-01",
-            run_id=run1_id,
-            claim="NIST standardized ML-KEM and ML-DSA post-quantum cryptographic algorithms in 2024.",
-            confidence=0.98,
-            citations=["NIST FIPS 203", "NIST FIPS 204", "IEEE Quantum Security Review 2025"],
-            evidence_spans=["Primary standards published August 2024 establishing lattice-based cryptography requirements."],
-            is_disputed=False,
-        )
-        finding2 = ResearchFinding(
-            finding_id="find-qc-02",
-            run_id=run1_id,
-            claim="Shor's algorithm on RSA-2048 requires estimated 20 million physical qubits with surface codes.",
-            confidence=0.91,
-            citations=["Gidney & Ekera Quantum Computations", "Nature Physics Review"],
-            evidence_spans=["Detailed error-correction estimates place fault-tolerant threshold at ~20M physical qubits."],
-            is_disputed=False,
-        )
-        contra1 = ResearchContradiction(
-            contradiction_id="contra-qc-01",
-            run_id=run1_id,
-            topic="Cryptographically Relevant Quantum Computer Timeline",
-            claim_a="Early threat horizon by 2029 (NSA Commercial National Security Algorithm guidelines).",
-            source_a="NSA CNSA 2.0 Timeline",
-            evidence_a="Mandates transition milestones beginning in 2025 through 2030 for mission critical networks.",
-            claim_b="Practical cryptographic risk unlikely before 2035 due to hardware coherence limits.",
-            source_b="IBM Quantum Hardware Roadmap & Academics",
-            evidence_b="Physical scaling barriers in dilution refrigerators and gate fidelities constrain fault tolerance.",
-        )
-        report_text = (
-            "# Executive Research Report: Quantum Computing Security\n\n"
-            "## Key Verified Findings\n"
-            "- NIST has formally standardized ML-KEM and ML-DSA for post-quantum key encapsulation and signatures.\n"
-            "- Breaking RSA-2048 requires ~20M physical qubits under standard surface code assumptions.\n\n"
-            "## Disputed Areas\n"
-            "- Timeline to cryptographically relevant quantum computer remains contested between 2029 (intelligence agencies) and 2035+ (hardware manufacturers).\n"
-        )
-        run1 = ResearchRun(
-            run_id=run1_id,
-            question="Quantum computing security implications for public key cryptography",
-            domain_hint="security",
-            depth="deep_dive",
-            phase="COMPLETED",
-            progress_pct=100.0,
-            findings=[finding1, finding2],
-            contradictions=[contra1],
-            completed_at=datetime.now(timezone.utc).isoformat(),
-            summary_report=report_text,
-        )
-        self._runs[run1_id] = run1
+    @staticmethod
+    def _reported_confidence(item: dict[str, Any]) -> float | None:
+        value = item.get("confidence")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return max(0.0, min(1.0, float(value)))
+        value = item.get("confidence_pct")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return max(0.0, min(1.0, float(value) / 100.0))
+        value = item.get("confidence_score")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return max(0.0, min(1.0, float(value)))
+        return None
+
+    @staticmethod
+    def _research_payload(tool_result: Any) -> dict[str, Any] | None:
+        """Read only IntelX's structured payload; never infer findings from prose."""
+        metadata = getattr(tool_result, "metadata", {})
+        structured = metadata.get("research_payload") if isinstance(metadata, dict) else None
+        if isinstance(structured, dict):
+            return structured
+        import json
+
+        raw = metadata.get("raw") if isinstance(metadata, dict) else None
+        if not isinstance(raw, str):
+            return None
+        try:
+            payload = json.loads(raw)
+        except (TypeError, ValueError):
+            return None
+        if not isinstance(payload, dict):
+            return None
+        nested = payload.get("result")
+        return nested if isinstance(nested, dict) else payload
 
     @staticmethod
     def auto_detect_domain(topic: str) -> str:
@@ -179,10 +159,10 @@ class IntelXManagerSkill(BaseSkill):
         domain_hint: str | None = None,
         depth: str = "standard",
     ) -> dict[str, Any]:
-        """Submits deep research request via POST /api/v1/friday/research."""
+        """Run a real IntelX research request and retain its returned evidence."""
         clean_q = (question or "").strip()
         if not clean_q:
-            clean_q = "General AI and Autonomous Systems Development"
+            return {"success": False, "error": "A research question is required."}
 
         domain = (domain_hint or "").lower().strip()
         if domain not in self._VALID_DOMAINS:
@@ -192,41 +172,147 @@ class IntelXManagerSkill(BaseSkill):
         if clean_depth not in self._VALID_DEPTHS:
             clean_depth = "standard"
 
-        if self.api_client:
-            try:
-                res = self.api_client("POST", f"{self.base_url}/api/v1/friday/research", {
-                    "question": clean_q,
-                    "domain_hint": domain,
-                    "depth": clean_depth,
-                })
-                return res
-            except Exception as e:
-                logger.warning(f"Live IntelX research API delegation failed: {e}")
+        try:
+            if self.api_client:
+                data = self.api_client(
+                    "POST",
+                    f"{self.base_url}/api/v1/friday/research",
+                    {"question": clean_q, "domain_hint": domain, "depth": clean_depth},
+                )
+                if not isinstance(data, dict):
+                    raise TypeError("IntelX research endpoint returned a non-object payload")
+                if str(data.get("status", "")).upper() not in {"SUCCESS", "COMPLETED"}:
+                    return {
+                        "success": False,
+                        "error": str(data.get("error") or data.get("message") or "IntelX did not report a completed research result"),
+                        "status": str(data.get("status") or "unknown"),
+                        "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
+                    }
+                payload = data
+                degraded = str(data.get("status", "")).upper() == "DEGRADED"
+            else:
+                # Use the same authenticated FleetClient dispatch and result
+                # validation as FRIDAY's registered IntelX research tool.
+                from friday.tools.builtin.intelx_research import IntelXResearchTool
 
-        with self._lock:
-            run_id = f"intelx-run-{len(self._runs) + 101}"
-            run = ResearchRun(
-                run_id=run_id,
-                question=clean_q,
-                domain_hint=domain,
-                depth=clean_depth,
-                phase="SEARCHING",
-                progress_pct=25.0,
-                findings=[],
-                contradictions=[],
-            )
-            self._runs[run_id] = run
+                result = IntelXResearchTool().execute(query=clean_q, scope=clean_depth)
+                if result.is_error:
+                    return {
+                        "success": False,
+                        "error": result.content,
+                        "status": str(result.metadata.get("status") or "failed"),
+                        "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
+                    }
+                payload = self._research_payload(result)
+                if payload is None:
+                    return {
+                        "success": False,
+                        "error": "IntelX returned no parseable structured research payload.",
+                        "status": "unverified",
+                        "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
+                    }
+                degraded = bool(result.metadata.get("degraded"))
+        except Exception as exc:
+            logger.warning("Live IntelX research dispatch failed (%s)", type(exc).__name__)
             return {
-                "success": True,
-                "run_id": run_id,
-                "question": clean_q,
-                "domain_hint": domain,
-                "depth": clean_depth,
-                "phase": "SEARCHING",
-                "progress_pct": 25.0,
-                "message": f"Research task '{clean_q}' submitted to IntelX (Depth: {clean_depth}, Domain: {domain}).",
+                "success": False,
+                "error": f"IntelX research could not be completed ({type(exc).__name__}).",
+                "status": "failed",
                 "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
             }
+
+        run_id = str(payload.get("run_id") or payload.get("task_id") or "").strip()
+        if not run_id:
+            return {
+                "success": False,
+                "error": "IntelX returned no run or task identifier; the result cannot be tracked.",
+                "status": "unverified",
+                "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
+            }
+
+        findings: list[ResearchFinding] = []
+        raw_findings = payload.get("findings")
+        if isinstance(raw_findings, list):
+            for index, item in enumerate(raw_findings):
+                if not isinstance(item, dict):
+                    continue
+                claim = str(item.get("claim") or item.get("statement") or item.get("text") or "").strip()
+                if not claim:
+                    continue
+                citations = item.get("citations")
+                if not isinstance(citations, list):
+                    citations = []
+                evidence = item.get("evidence_spans")
+                if not isinstance(evidence, list):
+                    excerpt = item.get("evidence_span") or item.get("quote")
+                    evidence = [str(excerpt)] if excerpt else []
+                findings.append(
+                    ResearchFinding(
+                        finding_id=str(item.get("finding_id") or item.get("id") or f"{run_id}-finding-{index + 1}"),
+                        run_id=run_id,
+                        claim=claim,
+                        confidence=self._reported_confidence(item),
+                        citations=[str(c.get("source_url") or c.get("url") or c.get("title") or c) if isinstance(c, dict) else str(c) for c in citations],
+                        evidence_spans=[str(span) for span in evidence],
+                        is_disputed=bool(item.get("is_disputed", False)),
+                    )
+                )
+
+        contradictions: list[ResearchContradiction] = []
+        raw_contradictions = payload.get("contradictions")
+        if isinstance(raw_contradictions, list):
+            for index, item in enumerate(raw_contradictions):
+                if not isinstance(item, dict):
+                    continue
+                side_a = item.get("perspective_a") if isinstance(item.get("perspective_a"), dict) else {}
+                side_b = item.get("perspective_b") if isinstance(item.get("perspective_b"), dict) else {}
+                if not (side_a or side_b):
+                    side_a = item.get("side_a") if isinstance(item.get("side_a"), dict) else {}
+                    side_b = item.get("side_b") if isinstance(item.get("side_b"), dict) else {}
+                if not side_a and not side_b:
+                    continue
+                contradictions.append(ResearchContradiction(
+                    contradiction_id=str(item.get("contradiction_id") or f"{run_id}-contradiction-{index + 1}"),
+                    run_id=run_id,
+                    topic=str(item.get("topic") or "Disputed claim"),
+                    claim_a=str(side_a.get("claim") or ""),
+                    source_a=str(side_a.get("source") or "not reported"),
+                    evidence_a=str(side_a.get("evidence") or ""),
+                    claim_b=str(side_b.get("claim") or ""),
+                    source_b=str(side_b.get("source") or "not reported"),
+                    evidence_b=str(side_b.get("evidence") or ""),
+                ))
+
+        now = datetime.now(timezone.utc).isoformat()
+        phase = "DEGRADED" if degraded else "COMPLETED"
+        run = ResearchRun(
+            run_id=run_id,
+            question=str(payload.get("query") or clean_q),
+            domain_hint=domain,
+            depth=clean_depth,
+            phase=phase,
+            progress_pct=100.0,
+            findings=findings,
+            contradictions=contradictions,
+            created_at=now,
+            completed_at=now,
+            summary_report=str(payload.get("text_response") or payload.get("spoken_summary") or "").strip() or None,
+        )
+        with self._lock:
+            self._runs[run_id] = run
+        return {
+            "success": True,
+            "run_id": run_id,
+            "question": run.question,
+            "domain_hint": domain,
+            "depth": clean_depth,
+            "phase": phase,
+            "progress_pct": run.progress_pct,
+            "findings": self.get_research_findings(run_id),
+            "contradictions": self.get_contradictions(run_id),
+            "summary_report": run.summary_report,
+            "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
+        }
 
     def get_research_status(self, run_id: str) -> dict[str, Any]:
         """Queries research run execution phase, progress percentage, and item counts."""
@@ -263,7 +349,11 @@ class IntelXManagerSkill(BaseSkill):
                 for r in self._runs.values():
                     findings_list.extend(r.findings)
 
-            sorted_findings = sorted(findings_list, key=lambda f: f.confidence, reverse=True)
+            sorted_findings = sorted(
+                findings_list,
+                key=lambda f: f.confidence if f.confidence is not None else -1.0,
+                reverse=True,
+            )
 
             return [
                 {
@@ -271,7 +361,7 @@ class IntelXManagerSkill(BaseSkill):
                     "run_id": f.run_id,
                     "claim": f.claim,
                     "confidence": f.confidence,
-                    "confidence_pct": round(f.confidence * 100, 1),
+                    "confidence_pct": round(f.confidence * 100, 1) if f.confidence is not None else None,
                     "citations_count": len(f.citations),
                     "citations": f.citations,
                     "evidence_spans": f.evidence_spans,
@@ -351,13 +441,16 @@ class IntelXManagerSkill(BaseSkill):
                     "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
                 }
 
-            findings_bullets = "\n".join(f"- **[{f['confidence_pct']}% Conf, {f['citations_count']} Citations]**: {f['claim']}" for f in findings)
+            findings_bullets = "\n".join(
+                f"- **[{str(f['confidence_pct']) + '% Conf' if f['confidence_pct'] is not None else 'Confidence not reported'}, {f['citations_count']} Citations]**: {f['claim']}"
+                for f in findings
+            )
             contras_bullets = "\n".join(f"- **{c['topic']}**: Side A ({c['perspective_a']['source']}) vs Side B ({c['perspective_b']['source']})" for c in contradictions)
 
             md = target_run.summary_report or (
                 f"# Research Report: {target_run.question}\n\n"
                 f"**Domain:** `{target_run.domain_hint}` | **Depth:** `{target_run.depth}` | **Status:** `{target_run.phase}`\n\n"
-                f"## Verified Findings ({len(findings)})\n"
+                f"## IntelX Findings ({len(findings)})\n"
                 f"{findings_bullets}\n\n"
                 f"## Contested Claims ({len(contradictions)})\n"
                 f"{contras_bullets}"
@@ -398,13 +491,31 @@ class IntelXManagerSkill(BaseSkill):
             }
 
     def get_intelx_health(self) -> dict[str, Any]:
-        """Performs connectivity and pipeline health audit on IntelX service."""
+        """Report a live process probe without equating liveness to research ability."""
+        try:
+            from friday.ecosystem.fleet_client import get_shared_fleet_client
+
+            live = asyncio.run(get_shared_fleet_client().ask_intelx("health"))
+            metadata = live.get("metadata") if isinstance(live, dict) else None
+            metadata = metadata if isinstance(metadata, dict) else {}
+            probed = metadata.get("endpoint_response_received") is True
+            status = "PROCESS_LIVE" if probed else "UNAVAILABLE"
+        except Exception:
+            # Local construction or cached data is not evidence that IntelX is
+            # reachable. Event-loop callers also receive an honest unknown.
+            probed = False
+            status = "UNKNOWN"
+        with self._lock:
+            active = sum(r.phase in {"PLANNING", "SEARCHING", "SYNTHESIZING"} for r in self._runs.values())
+            completed = sum(r.phase in {"COMPLETED", "DEGRADED"} for r in self._runs.values())
         return {
-            "status": "HEALTHY",
-            "service": "IntelX Autonomous Research Core",
-            "api_url": self.base_url,
-            "active_runs_count": len([r for r in self._runs.values() if r.phase not in ("COMPLETED", "FAILED", "CANCELLED")]),
-            "completed_runs_count": len([r for r in self._runs.values() if r.phase == "COMPLETED"]),
+            "status": status,
+            "service": "IntelX",
+            "api_url": "configured FRIDAY fleet route",
+            "evidence_class": "process_liveness" if probed else "unverified",
+            "research_verified": False,
+            "active_runs_count": active,
+            "completed_runs_count": completed,
             "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
         }
 
@@ -442,13 +553,20 @@ class IntelXManagerSkill(BaseSkill):
         if m_deep:
             topic = m_deep.group(1).strip()
             res = self.submit_research(question=topic, depth="deep_dive")
+            if not res.get("success"):
+                return SkillExecutionResult(
+                    skill_name=self.name,
+                    output=f"IntelX deep research did not complete: {res.get('error', 'no verified result returned')}.",
+                    success=False,
+                    step_results=[res],
+                )
             out = (
-                f"🔬 **IntelX Deep Dive Initiated**\n\n"
+                f"🔬 **IntelX Deep Dive Complete** ({res['phase']})\n\n"
                 f"- **Topic**: *{topic}*\n"
                 f"- **Run ID**: `{res['run_id']}`\n"
                 f"- **Domain Hint**: `{res['domain_hint'].capitalize()}`\n"
                 f"- **Depth**: `deep_dive` (Multi-source synthesis & contradiction check)\n\n"
-                f"I will alert you as soon as the evidence synthesis is complete."
+                f"Returned {len(res['findings'])} finding(s) and {len(res['contradictions'])} contradiction record(s)."
             )
             return SkillExecutionResult(skill_name=self.name, output=out, success=True, step_results=[res])
 
@@ -457,8 +575,15 @@ class IntelXManagerSkill(BaseSkill):
         if m_quick:
             topic = m_quick.group(1).strip()
             res = self.submit_research(question=topic, depth="quick_scan")
+            if not res.get("success"):
+                return SkillExecutionResult(
+                    skill_name=self.name,
+                    output=f"IntelX quick research did not complete: {res.get('error', 'no verified result returned')}.",
+                    success=False,
+                    step_results=[res],
+                )
             out = (
-                f"🔬 **IntelX Quick Scan Initiated**\n\n"
+                f"🔬 **IntelX Quick Scan Complete** ({res['phase']})\n\n"
                 f"- **Topic**: *{topic}*\n"
                 f"- **Run ID**: `{res['run_id']}`\n"
                 f"- **Domain Hint**: `{res['domain_hint'].capitalize()}`\n"
@@ -471,13 +596,20 @@ class IntelXManagerSkill(BaseSkill):
         if m_res and not any(k in req for k in ["status", "report", "find", "contradiction", "cancel"]):
             topic = m_res.group(1).strip()
             res = self.submit_research(question=topic, depth="standard")
+            if not res.get("success"):
+                return SkillExecutionResult(
+                    skill_name=self.name,
+                    output=f"IntelX research did not complete: {res.get('error', 'no verified result returned')}.",
+                    success=False,
+                    step_results=[res],
+                )
             out = (
-                f"🔬 **IntelX Research Task Submitted**\n\n"
+                f"🔬 **IntelX Research Complete** ({res['phase']})\n\n"
                 f"- **Question**: *{topic}*\n"
                 f"- **Run ID**: `{res['run_id']}`\n"
                 f"- **Domain**: `{res['domain_hint'].capitalize()}` (Auto-detected)\n"
                 f"- **Depth**: `standard`\n\n"
-                f"IntelX is actively exploring verified primary sources."
+                f"Returned {len(res['findings'])} finding(s) and {len(res['contradictions'])} contradiction record(s)."
             )
             return SkillExecutionResult(skill_name=self.name, output=out, success=True, step_results=[res])
 
@@ -487,14 +619,19 @@ class IntelXManagerSkill(BaseSkill):
             if not findings:
                 return SkillExecutionResult(
                     skill_name=self.name,
-                    output="🔬 No findings recorded yet. Submit research with 'Research [topic]'.",
-                    success=True,
+                    output="No IntelX findings are available in this session yet. No research result is being inferred.",
+                    success=False,
                     step_results=[],
                 )
             lines = ["🔬 **IntelX Research Findings (Ranked by Confidence)**:\n"]
             for f in findings:
                 claim_val = f['claim']
-                lines.append(f"- **[{f['confidence_pct']}% Confidence, {f['citations_count']} Citations]**")
+                confidence = (
+                    f"{f['confidence_pct']}% reported confidence"
+                    if f["confidence_pct"] is not None
+                    else "confidence not reported"
+                )
+                lines.append(f"- **[{confidence}, {f['citations_count']} citations]**")
                 lines.append(f"  \"{claim_val}\"")
                 if f["evidence_spans"]:
                     lines.append(f"  *Evidence*: {f['evidence_spans'][0]}\n")
@@ -504,11 +641,11 @@ class IntelXManagerSkill(BaseSkill):
         if "show me the research report" in req or "research report" in req:
             rep = self.get_research_report(report_format="markdown")
             if not rep.get("success"):
-                return SkillExecutionResult(skill_name=self.name, output="🔬 No research reports available.", success=True, step_results=[])
+                return SkillExecutionResult(skill_name=self.name, output="No IntelX research report is available.", success=False, step_results=[])
             out = (
                 f"📄 **IntelX Research Report Highlights**\n\n"
                 f"- **Topic**: *{rep['question']}*\n"
-                f"- **Verified Findings**: `{rep['findings_count']}`\n"
+                f"- **Findings returned by IntelX**: `{rep['findings_count']}`\n"
                 f"- **Contradictions Identified**: `{rep['contradictions_count']}`\n\n"
                 f"**Report Excerpt**:\n{rep['markdown_report'][:400]}..."
             )
@@ -520,8 +657,8 @@ class IntelXManagerSkill(BaseSkill):
             if not contras:
                 return SkillExecutionResult(
                     skill_name=self.name,
-                    output="🔬 All surveyed sources are currently aligned. Zero contradictions or disputed claims found.",
-                    success=True,
+                    output="No IntelX contradiction records are available. That does not establish that sources agree.",
+                    success=False,
                     step_results=[],
                 )
             lines = ["⚠️ **Disputed Claims & Contradictions Identified**:\n"]
@@ -557,7 +694,7 @@ class IntelXManagerSkill(BaseSkill):
                 for r in active_runs:
                     lines.append(f"- `{r.run_id}`: *{r.question}* — Phase: `{r.phase}` ({r.progress_pct:.0f}%)")
             else:
-                lines.append("*No in-flight research runs active. IntelX engine idle.*")
+                lines.append("*No in-flight run is tracked in FRIDAY's current process; this does not prove IntelX is idle.*")
             return SkillExecutionResult(skill_name=self.name, output="\n".join(lines), success=True, step_results=[health])
 
         # Fallback

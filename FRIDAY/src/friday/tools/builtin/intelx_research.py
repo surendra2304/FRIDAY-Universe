@@ -250,6 +250,18 @@ class IntelXResearchTool(BaseTool):
                 "degraded": cited_raw,
                 "answer_kind": str(data.get("answer_kind") or ""),
                 "synthesis_error": synthesis_error.get("reason", "") if cited_raw else "",
+                # Keep the structured evidence for internal consumers such as
+                # IntelXManagerSkill. `raw` below is intentionally capped for
+                # logs/diagnostics and must not be used as the data contract.
+                "research_payload": {
+                    key: data[key]
+                    for key in (
+                        "run_id", "task_id", "query", "status", "findings",
+                        "contradictions", "sources", "spoken_summary",
+                        "text_response", "answer_kind",
+                    )
+                    if key in data
+                },
                 "raw": json.dumps(data, default=str)[:4000],
             },
         )
