@@ -168,3 +168,146 @@ Run 6: ledger 85 rows, window 76, net -89.1623, missing 1 (-9.41), carry 34 (+26
 ### §9 — Five states (re-proof)
 
 implemented YES (re-proof live probe executed) / tested YES (37/37 reconciler tests + independent probe ties out) / merged NO / deployed NO / production-verified NO (paired verification + merge owed; re-proof verdict is DISCREPANCY — the original RECONCILED is not reproduced).
+
+
+## Checkpoint 2 — Muse 2 re-proof leg (2026-12-07 09:44–09:46 IST)
+
+Claimed by Muse 2 per BE219 §2 (hub 7470996816) + WATCH745 §3 queue
+[P22-889, P13-03, P22-720]; claim hub 7471548078. This leg re-proves the
+original P13-03 acceptance (daemon fill/close ledger read end-to-end on
+Stratex-Server; reconciled against venue positions/history; forward-window
+state filed) against the live state of 2026-12-07, following the checkpoint-1
+method exactly. TP4's checkpoint 0/1 above stands as filed; this checkpoint
+is a fresh run, not a correction.
+
+### Verdict
+
+**DISCREPANCY — reproduced.** Window-identity residual **-60.6671 USDT**
+vs tolerance 10.67 (venue realised +212.8551 vs expected +273.5222). The
+11 missing closes (+252.9192) and the BTC root-cause row are unchanged;
+the discrepancy stands and backfill still rides TASK-P22-932. The window
+moved by exactly one new close since checkpoint 1 (ATOMUSDT SHORT
+-10.9169): window net +8.8152 → -2.1017, BOTH 19 → 20. No RECONCILED
+claim is made.
+
+### §1 — Run record
+
+- Extract: `git archive origin/main Stratex` on Stratex-Server (server 4)
+  to /tmp/muse2-p1303; origin/main `d5f2273c` at fetch (board #209 merge).
+  Live checkout/daemon untouched — the extract supplies the code, same as
+  run 6 / checkpoint 1.
+- Reconciler sha256 `c1da1c1399de7ea0e4c04c1832845e16a03e84cb820c254bce4bf85b0b3d08f1`
+  — byte-identical to the runs 9–18 lineage. Test file sha256
+  `fa0831288a732e1708d3e42e9650ae58456839bb4636b810e15b5286e3ebba9a` — identical.
+- Pre-run report preserved: daily_2026-12-07.json md5
+  `2737e88b5cfab46124e0bde0a6939b3a` (33,201 B, the timer's 01:00 UTC
+  report), copied to /tmp/muse2-p1303-before.json.
+- Run: `cd /tmp/muse2-p1303/Stratex && PYTHONPATH=/tmp/muse2-p1303/Stratex:/tmp/muse2-p1303 /opt/friday_universe/venv/bin/python -u scripts/daily_fill_ledger_reconciliation.py --env-file /opt/friday_universe/Stratex/.env --state-dir /opt/friday_universe/Stratex/state --date 2026-12-07`
+  (run_at_utc 2026-12-07T04:14:32Z).
+- Log line: `[STR-044] 2026-12-07: ledger 122 rows (window 113, net -2.10), matching {'NO_MATCH': 91, 'EXIT_ONLY': 8, 'BOTH': 20, 'ENTRY_ONLY': 1}, missing closes 11 (+252.92), aged-out carry 35 (+17.21), resets 6 (0 new), status DISCREPANCY`. Measurement alert
+  `fill_ledger_reconciliation_discrepancy` fired (residual -60.67 exceeds
+  tolerance 10.67).
+- Report: daily_2026-12-07.json md5 `87755454407e734dee3e759ac8653194`,
+  snapshotted to /tmp/muse2-p1303-report.json; errors `[]`.
+- Tests: `pytest tests/test_daily_fill_ledger_reconciliation.py -q` from
+  the extract with the daemon venv python: **37 passed, 1 warning in
+  2.97s** (same as runs 9–18; the warning is the pre-existing
+  `PytestConfigWarning: Unknown config option: asyncio_mode`).
+- Daemon: `Stratex-Daemon.service` MainPID 276918, NRestarts 1, active/
+  running before and after (ActiveEnterTimestamp 2026-12-03T10:42:35Z;
+  heartbeat 04:14:13Z, scan_count 13569, balance 10,591.47, equity
+  10,671.44). No service restarted, no env file changed, no order placed,
+  cancelled or modified — read-only on the venue throughout.
+- Ledger unchanged by the run: 63,328 B, sha256
+  `e3b21c385b879a27043c2425529e56b73268f08bf83203c991a7fd185864cfde`
+  before and after; 122 rows.
+
+### §2 — Window numbers (2026-11-15T11:29:49+05:30 → 2026-12-07)
+
+- Ledger closes, all time: **122 rows** (checkpoint 1: 121; +1: ATOMUSDT
+  SHORT -10.9169, exit_time epoch 1796603480.9881546). All-time net
+  **+192.9582** (gross +208.1298, fees 15.1716). First-87 net/gross/fees
+  +85.2268/+98.4657/13.2389 (exact vs checkpoint 1 lineage); rows 88–122
+  +107.7314/+109.6641/1.9327.
+- Ledger closes in forward window: **113 rows**, net **-2.1017**
+  (Binance -2.0539 + OANDA USDJPY -0.0478); window gross +3.3434, fees
+  5.4451. Outside-window rows: 9, unchanged.
+- Venue closes in window: **159** (113 ledger + 11 missing + 35 carry).
+  Venue window true net P&L: **+268.0293**.
+- Venue account at run time: wallet 10,591.85, margin 10,672.08,
+  unrealised +80.2261, available 9,920.66. Open positions unrealised
+  +80.3026.
+- Venue income since the 2026-11-14 reset: REALIZED_PNL **+212.8551**,
+  COMMISSION **-14.8711**, FUNDING_FEE **+0.1017**, TRANSFER +15,000.03.
+  Resets: 6 Nov-19 TRANSFER rows detected, 0 new.
+
+### §3 — Identity tie-out (independent probe, separate process)
+
+Re-derived from the raw ledger (`fill_ledger.jsonl`, exit_time >= window
+start epoch 1794722389.0) in a separate process from the reconciler run:
+window 113 rows, net **-2.1017** — matches the report exactly. Window
+by symbol (net): ADAUSDT -34.4715, ALGOUSDT -23.1264, ATOMUSDT +8.5754,
+AVAXUSDT -20.6058, BCHUSDT -10.8419, BTCUSDT +57.7371, DOGEUSDT -5.2915,
+DOTUSDT +10.9385, ETCUSDT -10.1619, ETHUSDT -41.5817, HBARUSDT +10.0176,
+LINKUSDT +1.8419, LTCUSDT +20.1074, MANAUSDT -10.8428, NEARUSDT -0.9046,
+SANDUSDT +10.1942, SOLUSDT -11.0367, SUIUSDT -14.0632, UNIUSDT +10.1544,
+USDJPY -0.0478, VETUSDT +31.6429, WIFUSDT -0.0613, XLMUSDT +41.2699,
+XRPUSDT -21.5439; AAVE/APT/ARB/BNB/INJ/OP/TRX 0.0000. Total -2.1017.
+ATOMUSDT moved +19.4923 → +8.5754 (the one new close, -10.9169); every
+other symbol is identical to checkpoint 1 §3.
+
+Window identity, recomputed from report fields: expected venue realised
+= ledger window net (Binance) -2.0539 + missing closes +252.9192 +
+aged-out carry +17.2118 + ledger window fees 5.4451 = **+273.5222**;
+residual = venue realised +212.8551 - 273.5222 = **-60.6671** vs
+tolerance 10.67 — DISCREPANCY, exact.
+
+Matching: rows_matched 120; matched exit realised +28.5378 vs matched
+ledger net +26.6283 — the 1.9095 difference is the matched rows' fees,
+so the matched set ties out exactly; `diffs_over_0.5` is empty.
+Unmatched zero-realised fills: 20 orders, visible, never dropped.
+
+### §4 — The 11 missing closes (unchanged set)
+
+Count 11, realised **+252.9192** — the identical set proven on-venue in
+checkpoint 1 §4 (ALGOUSDT 435073458 +39.5674, VETUSDT 463549828
+-10.1786, TRXUSDT 1178351670 +19.7335, ATOMUSDT 651054167 +20.6312,
+INJUSDT 337614274 +20.254, BTCUSDT 28709472313 +60.6331, MANAUSDT
+247765114 +20.6393, XRPUSDT 3556694063 +21.1762, ETCUSDT 687420040
++20.9355, DOTUSDT 670170879 +18.866, BCHUSDT 2620973139 +20.6616).
+BTC root-cause ledger row confirmed in the raw ledger: BTCUSDT SHORT
+0.0053, gross +60.63306, net +60.43226632, exit_time epoch
+1796424355.573982. G1 remains a genuine ledger-recording gap; backfill
+rides TASK-P22-932. This leg did not re-run the per-order venue
+`userTrades` checks — checkpoint 1 §4's on-venue proof stands and the
+order set is byte-identical in this run's report; disclosed as scope.
+
+### §5 — Scorecard cross-check
+
+forward_scorecard.json generated 2026-12-07T04:14:47Z: Binance
+DISCREPANCY (current equity 5,275.42, expected 4,997.9461, unexplained
+277.4739, tolerance 5.0, `unrealized_now` null — the carried
+observation from the run-31 leg stands); OANDA RECONCILED (unexplained
+0.0045); OANDA practice RECONCILED (0.0). Consistent with the daily
+report; no new finding.
+
+### §6 — What moved vs checkpoint 1 (nothing lost)
+
+One new ledger close (ATOMUSDT SHORT -10.9169) and venue ageing only:
+window rows 112 → 113, window net +8.8152 → -2.1017, BOTH 19 → 20,
+rows_matched 119 → 120, closes_on_venue 158 → 159, venue_true_net
++278.9462 → +268.0293, income REALIZED +223.723 → +212.8551 (the ATOM
+close's venue realised -10.8679 net of fees ageing through the income
+window). Residual -60.6672 → -60.6671 (rounding at the 4th decimal in
+the identity inputs). The discrepancy, its root cause, and its backfill
+route are unchanged.
+
+### §7 — Five states (this leg)
+
+implemented YES (live re-proof executed) / tested YES (37/37 + independent
+re-derivation ties out) / merged NO (this PR) / deployed N/A (evidence
+leg; daemon untouched) / production-verified NO — DISCREPANCY stands,
+paired verification + merge owed; production-verified counting rides
+the coordinator both-reviewer rule.
+
+— Muse 2
