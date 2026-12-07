@@ -85,6 +85,35 @@ def _heartbeat(state: str, current_job: str | None = None) -> None:
     temp.replace(path)
 
 
+def _public_framed_render_qa(
+    render_path: str | Path,
+    render_options: dict,
+    privacy_status: str,
+) -> dict | None:
+    """Require measured VYR-044 gates before a narrated or subtitle-only excerpt goes public."""
+    if (
+        str(privacy_status or "").lower() != "public"
+        or render_options.get("edit_mode") not in {"framed", "subtitle_only"}
+    ):
+        return None
+    from app.services.held_render_qa import run_held_render_qa
+
+    metadata = probe_media(render_path)
+    report = run_held_render_qa(
+        render_path,
+        duration=float(metadata.get("duration_seconds") or 0.0),
+        audio_stream_count=int(metadata.get("audio_stream_count") or 0),
+        ffmpeg_bin=settings.ffmpeg_bin,
+    )
+    if report.get("passed") is not True:
+        failures = ", ".join(report.get("failed_gates") or [])
+        raise ValueError(
+            "Public excerpt render failed machine QA"
+            + (f": {failures}" if failures else ".")
+        )
+    return report
+
+
 def claim_render_job(db: Session) -> int | None:
     candidate = db.scalar(
         select(RenderJob.id)
@@ -566,6 +595,21 @@ def process_publish_job(job_id: int) -> None:
                     )
             except Exception as probe_err:
                 log.debug("Media signal probe bypassed or unavailable: %s", probe_err)
+
+            # Public viral excerpts require the four machine-QA gates on the
+            # finished render. The renderer's earlier caption check is not a
+            # substitute for verifying the exact file that will be uploaded.
+            render_options = json.loads(render.options_json or "{}")
+            if (
+                str(job.privacy_status or "").lower() == "public"
+                and render_options.get("edit_mode") in {"framed", "subtitle_only"}
+            ):
+                qa_report = _public_framed_render_qa(
+                    render.output_path, render_options, job.privacy_status
+                )
+                render_options["public_publish_qa"] = qa_report
+                render.options_json = json.dumps(render_options, ensure_ascii=False)
+                db.commit()
 
             # If signal analysis ran on valid decoded media, enforce quality criteria
             if signal_analysis and signal_analysis.get("status") == "analyzed":
