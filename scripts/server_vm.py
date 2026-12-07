@@ -430,7 +430,7 @@ AGENTS_INFO = {
     "forge": {"name": "Forge", "role": "Full-Stack Autonomous Build, Test & Packaging Engine", "repo": "surendra2304/Forge", "port": 8003},
     "futuris": {"name": "Futuris", "role": "Predictive Trajectory Analysis & Scenario Simulation Engine", "repo": "surendra2304/Futuris", "port": 8004},
     "inference": {"name": "Inference", "role": "High-Throughput LLM & Embedding Inference Router", "repo": "surendra2304/Inference", "port": 8005},
-    "intelx": {"name": "IntelX", "role": "Autonomous Real-Time Threat Intelligence & Recon Engine", "repo": "surendra2304/IntelX", "port": 8006},
+    "intelx": {"name": "IntelX", "role": "Autonomous Real-Time Universe Intelligence, Research & OSINT Engine", "repo": "surendra2304/IntelX", "port": 8006},
     "memora": {"name": "Memora", "role": "Hierarchical Vector Memory & Long-Term Semantic Storage", "repo": "surendra2304/Memora", "port": 8007},
     "sentinel": {"name": "Sentinel", "role": "Ecosystem Security, Real-Time Guardrails & Zero-Trust Audit Engine", "repo": "surendra2304/Sentinel", "port": 8008},
     "stratex": {"name": "Stratex", "role": "Autonomous Strategic Planning, Task Scheduling & Resource Engine", "repo": "surendra2304/Stratex", "port": 8009},

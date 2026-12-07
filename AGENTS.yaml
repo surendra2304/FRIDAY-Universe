@@ -79,9 +79,9 @@ agents:
 
   intelx:
     name: "IntelX"
-    domain: "Threat Intelligence"
+    domain: "Universe Intelligence & Research"
     layers: 3
-    engines: ["threat_intel", "darkweb", "threat_forecast", "quality", "disinfo", "supply_chain"]
+    engines: ["news_ingestion", "domain_watches", "universe_intel_feed", "research", "source_quality", "threat_intel", "darkweb", "threat_forecast", "disinfo", "supply_chain"]
     port: 8005
     memory_limit: "180M"
     status: "production"
@@ -130,3 +130,9 @@ proven_vertical:
   endpoint: "/api/workflow/deep/security"
   status: "proven"
   test_file: "tests/test_real_deep_workflow_http.py"
+
+# Universe-wide intelligence flow:
+# IntelX continuously ingests and verifies real-world information across markets,
+# AI, CRM/business, security, infrastructure and general-interest domains. It
+# broadcasts relevant evidence to the fleet; Futuris forecasts impact across all
+# domains, and domain agents (including Stratex) decide how to act.

@@ -127,7 +127,7 @@ class MultiAgentCoordinator:
             ("inference", "Inference", ["reasoning", "knowledge_graphs", "logic", "inference"]),
             ("forge", "Forge", ["coding", "development", "deployment", "testing"]),
             ("memora", "Memora", ["memory", "storage", "knowledge", "context"]),
-            ("intelex", "IntelX", ["threat_intel", "security", "osint", "cyber"]),
+            ("intelex", "IntelX", ["universe_intelligence", "research", "news", "threat_intel", "security", "osint", "cyber"]),
             ("futuris", "Futuris", ["forecasting", "prediction", "scenarios", "maintenance"]),
             ("sentinel", "Sentinel", ["security", "monitoring", "compliance", "threat_hunting"]),
         ]

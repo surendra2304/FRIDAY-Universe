@@ -110,8 +110,8 @@ The system operates 10 specialized services coordinated through a unified API Ga
   - `memory_consolidation_engine.py` — Decay-weighted memory consolidation and cross-agent context synchronization.
 - **API Surface:** `/api/v1/memora/*` and `/v1/context/*`
 
-### 8. IntelX — Threat Intelligence & OSINT
-- **Role:** OSINT investigation, breach monitoring, dark web reconnaissance, and entity correlation graphs.
+### 8. IntelX — Universe Intelligence, Research & OSINT
+- **Role:** The Universe-wide real-world intelligence layer. IntelX ingests, verifies, classifies, and broadcasts current information across markets, AI models, CRM/business, security, infrastructure, technology, and other domains. Threat intelligence and OSINT are important specialties, not its whole scope.
 - **Port:** `8005` | **Stack:** Python, FastAPI
 - **Live Open-Source Integrations:**
   - **Intelligence X (`intelx`)**: Native SDK integration for phonebook search, selector lookup, and breach record retrieval.
@@ -124,6 +124,7 @@ The system operates 10 specialized services coordinated through a unified API Ga
   - **MalNet & Horizon**: Threat indicator correlation API and real-time security alert tracking.
   - `routers/real_osint_routes.py` — Mounted under `/api/v1/osint/*` and `/api/v1/intelx/*`.
 - **API Surface:** `/api/v1/intelex/*`, `/api/v1/osint/*`, and `/api/v1/intelx/*`
+- **Universe flow:** IntelX publishes cited, domain-tagged intelligence to the fleet; Futuris consumes all domains to forecast their likely impact; Stratex and the other specialist agents consume the forecasts and evidence relevant to their own decisions.
 
 ### 9. Futuris — Predictive Intelligence & Forecasting
 - **Role:** Time-series forecasting, market regime detection, ensemble calibration, and rare event prediction.

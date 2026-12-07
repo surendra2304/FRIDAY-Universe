@@ -90,7 +90,7 @@ FLEET_AGENTS = {
     },
     "intelx": {
         "name": "INTELX",
-        "role": "Threat Intelligence & OSINT Research",
+        "role": "Universe Intelligence, Real-World Research & OSINT",
         "domain": ["research", "investigate", "evidence", "macro", "search", "sources", "news", "trend", "threat intelligence", "osint", "threat intel", "dark web", "breach monitor", "actor profile", "ttp"],
     },
     "futuris": {

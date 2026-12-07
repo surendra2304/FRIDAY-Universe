@@ -238,8 +238,8 @@ executed code — treat it as a trusted-environment developer tool.
 backed by an in-process store that is empty after a restart, and semantic retrieval is not a
 production vector database. Do not treat it as durable memory yet.
 
-### 8. IntelX — Threat Intelligence Agent
-**Role:** Cybersecurity, threat intelligence, OSINT, breach monitoring.
+### 8. IntelX — Universe Intelligence & Research Agent
+**Role:** The real-world intelligence layer for the entire Universe: multi-domain news and research ingestion, source verification, classification, and broadcast to the fleet. Cybersecurity, threat intelligence, OSINT, and breach monitoring are major capabilities, but IntelX is not limited to security.
 **Port:** 8005 (server 1) | **Stack:** Python, FastAPI
 
 **Deep Modules (13):**
@@ -260,6 +260,8 @@ production vector database. Do not treat it as durable memory yet.
 - `routers/real_osint_routes.py` — **live wiring**: Intelligence X search, ShadowDragon tradecraft (Google Dorks, Email Permutations, ELA Image Forensics), Maltego graph builder, MalNet correlation, and Horizon alerts behind `/api/v1/osint/*` and `/api/v1/intelx/*`
 
 **API:** `/api/v1/intelex/*`, `/api/v1/osint/*`, and `/api/v1/intelx/*`
+
+**Cross-agent flow:** IntelX publishes relevant, cited findings across domains such as markets, AI models, CRM/business, security, infrastructure, and world events. Futuris consumes the full intelligence feed and forecasts impact across all domains. Stratex uses market-relevant IntelX findings and Futuris forecasts as advisory inputs; FRIDAY coordinates the resulting actions across the fleet.
 
 **Caveats:** The evidence-research pipeline (plan → search → retrieve → quote-align → synthesize)
 is real. OSINT collectors fall back to synthetic findings when keys or upstream calls fail; the

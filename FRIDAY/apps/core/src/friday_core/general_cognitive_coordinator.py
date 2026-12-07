@@ -127,7 +127,7 @@ class GeneralCognitiveCoordinator:
             "Stratex": AgentCapability("Stratex", ["trading", "finance", "risk"], 0.8, 0.3, "healthy", 100, {"trading": 0.9, "finance": 0.85}),
             "VyralX": AgentCapability("VyralX", ["content", "creation", "marketing"], 0.75, 0.4, "healthy", 200, {"content": 0.9, "creation": 0.85}),
             "Memora": AgentCapability("Memora", ["memory", "knowledge", "retrieval"], 0.82, 0.1, "healthy", 80, {"memory": 0.9, "knowledge": 0.85}),
-            "IntelX": AgentCapability("IntelX", ["research", "analysis", "threat_intel"], 0.78, 0.3, "healthy", 150, {"research": 0.9, "threat_intel": 0.8}),
+            "IntelX": AgentCapability("IntelX", ["universe_intelligence", "research", "news", "analysis", "threat_intel"], 0.78, 0.3, "healthy", 150, {"universe_intelligence": 0.9, "research": 0.9, "threat_intel": 0.8}),
             "Inference": AgentCapability("Inference", ["reasoning", "deliberation", "verification"], 0.83, 0.2, "healthy", 300, {"reasoning": 0.9, "deliberation": 0.85}),
             "Cortex": AgentCapability("Cortex", ["marketing", "campaigns", "crm"], 0.77, 0.4, "healthy", 180, {"marketing": 0.9, "campaigns": 0.85}),
             "Forge": AgentCapability("Forge", ["coding", "engineering", "testing"], 0.81, 0.5, "healthy", 120, {"coding": 0.9, "engineering": 0.85}),
