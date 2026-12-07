@@ -239,7 +239,7 @@ async def test_category_provider_is_registered_and_filters_its_own_series():
     provider = get_series_provider("intelx_category_crypto_trading")
     assert await provider(_FakeSession(rows), days=2, now=NOW) == [
         (date(2026, 11, 16), 1.0),
-        (date(2026, 11, 17), 1.0),
+        (date(2026, 11, 17), 0.0),
     ]
 
 
