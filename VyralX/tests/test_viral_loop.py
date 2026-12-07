@@ -2,9 +2,9 @@
 
 The loop must refuse to run when it cannot guarantee the owner's
 shape (off, no BGM, not unlisted, no cookies), and a cycle must route
-by the audio rule — voiced -> framed, voiceless short -> commentary,
-voiceless long -> skip, voiced without a transcript -> skip — holding
-every produced job for review and filing it under its series.
+by the subtitle-only rule — voiced with a transcript -> framed, any
+candidate without source transcript -> skip — holding every produced
+job for review and filing it under its series.
 """
 from __future__ import annotations
 
@@ -161,16 +161,13 @@ def test_cycle_routes_by_audio_rule_and_holds_everything(tmp_path, db, monkeypat
     summary = viral_loop.run_viral_loop_cycle(db)
 
     assert summary["status"] == "COMPLETED"
-    assert summary["produced"] == 2
-    assert summary["by_series"] == {"SPORTS": 1, "COMEDY": 1}
-    assert summary["skips"] == {"too_long_for_commentary": 1, "no_transcript": 1}
-    assert calls == [
-        ("framed", "voiced1", True),
-        ("commentary", "silent1", True),
-    ]
+    assert summary["produced"] == 1
+    assert summary["by_series"] == {"SPORTS": 1}
+    assert summary["skips"] == {"no_transcript": 3}
+    assert calls == [("framed", "voiced1", True)]
     # Every produced job is held for the owner's review.
     jobs = db.query(PublishJob).all()
-    assert len(jobs) == 2
+    assert len(jobs) == 1
     assert all(job.status == "pending_approval" for job in jobs)
     assert all(job.approved_at is None for job in jobs)
     assert all(job.privacy_status == "unlisted" for job in jobs)
@@ -179,7 +176,7 @@ def test_cycle_routes_by_audio_rule_and_holds_everything(tmp_path, db, monkeypat
     assert "sports" in json.loads(sports_job.tags_json)
     manifest = (tmp_path / "data" / "viral_loop_manifest.jsonl").read_text()
     entries = [json.loads(line) for line in manifest.splitlines()]
-    assert {entry["video_id"] for entry in entries} == {"voiced1", "silent1"}
+    assert {entry["video_id"] for entry in entries} == {"voiced1"}
     assert all(entry["status"] == "HELD" for entry in entries)
     # BGM state is part of the cycle record, phonk gap visible.
     assert summary["bgm"]["policy"] == "growth"
