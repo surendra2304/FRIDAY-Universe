@@ -898,6 +898,7 @@ jobs:
             tests/test_snapshot_fill_ledger.py \
             tests/test_binance_futures_realized_pnl.py \
             tests/test_fwd007_booking_integrity.py \
+            tests/test_real_engines_demo_only.py \
             --deselect tests/test_tier1_resilience_and_contracts.py::TestStandardizedContracts::test_health_includes_service_metadata
 
       # TASK-REL-088: Forge tier-1 tests. Own venv from
