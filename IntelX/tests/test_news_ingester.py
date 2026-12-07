@@ -250,6 +250,11 @@ async def test_news_ingester_lifecycle():
     assert not ingester._running
 
 
+def test_news_ingester_delay_preserves_start_cadence_without_overlap():
+    assert news_ingester._next_cycle_delay(300, 10, 70) == 240
+    assert news_ingester._next_cycle_delay(300, 10, 370) == 0
+
+
 @pytest.mark.asyncio
 async def test_crawl_publishes_each_feed_before_fetching_the_next(monkeypatch):
     """One slow later feed cannot delay notices from already-ingested feeds."""

@@ -672,6 +672,15 @@ async def _publish_news_digest(agent: str, agent_articles: list[dict[str, Any]])
 # ---------------------------------------------------------------------------
 
 
+def _next_cycle_delay(
+    interval_seconds: float,
+    cycle_started_at: float,
+    cycle_finished_at: float,
+) -> float:
+    """Keep cycle starts on the configured cadence without overlapping crawls."""
+    return max(0.0, interval_seconds - (cycle_finished_at - cycle_started_at))
+
+
 class NewsIngester:
     """Continuously crawls FRIDAY Universe targeted feeds."""
 
@@ -683,15 +692,20 @@ class NewsIngester:
     async def _loop(self) -> None:
         logger.info(
             f"[NewsIngester] FRIDAY Universe intelligence ingestion started "
-            f"({len(FRIDAY_UNIVERSE_FEEDS)} feeds, every {self.interval_seconds}s)."
+            f"({len(FRIDAY_UNIVERSE_FEEDS)} feeds, target start interval "
+            f"{self.interval_seconds}s)."
         )
+        loop = asyncio.get_running_loop()
         while self._running:
+            cycle_started_at = loop.time()
             try:
                 await crawl_once()
             except Exception as ex:
                 logger.error(f"[NewsIngester] Crawl loop error: {ex}", exc_info=True)
             if self._running:
-                await asyncio.sleep(self.interval_seconds)
+                delay = _next_cycle_delay(self.interval_seconds, cycle_started_at, loop.time())
+                if delay:
+                    await asyncio.sleep(delay)
 
     async def start(self) -> None:
         if self._running:
