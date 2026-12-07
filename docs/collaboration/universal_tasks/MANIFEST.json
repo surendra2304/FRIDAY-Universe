@@ -1,6 +1,6 @@
 {
  "published": "2026-12-07",
- "publisher": "coordinator full-sync run 3, Leg 2 (supersedes PR #4148 copies)",
+ "publisher": "coordinator full-sync run 4, Leg 2 follow-up (supersedes run 3 / PR #4195 copies; batch 75 landed during run 3)",
  "transport_limits": {
   "max_part_bytes": 3100000,
   "max_part_records": 200
@@ -8,9 +8,9 @@
  "sources": [
   {
    "source_file": "UNIVERSAL_TASKS.yaml",
-   "source_bytes": 18190908,
-   "source_sha256": "68f4a3c8e53d372e89892193231755b60959dfa27088f0f11cc1984e28f8462b",
-   "source_git_blob_sha": "2950a986c53c6b45e9b9f70d4184ef42af7172ff",
+   "source_bytes": 18266006,
+   "source_sha256": "695efec5853f5bdccdcee1ab9b7311a19bc94ab0c092aff6e7ec777ef50011ce",
+   "source_git_blob_sha": "17513795969627470c89c712720229d216e5d850",
    "total_records_task_id_lines": 2087,
    "parts": [
     {
@@ -70,24 +70,24 @@
     },
     {
      "file": "UNIVERSAL_TASKS_part06.yaml",
-     "bytes": 2389676,
-     "sha256": "14c21ef1ae7540987f6d64eecb8686c012881f05ec2adacd7435d337bfe9daa6",
-     "git_blob_sha": "d0c1992e9d1d2cb820c744b531d18c52f6f3591b",
+     "bytes": 2402147,
+     "sha256": "caa4587d59b3427231f63e1f9b83f1d4e664c36e51cb50a991b3884c4921f716",
+     "git_blob_sha": "fba32745d82fa49ac1d44b6ac517e4aed6503cb8",
      "records": 200,
      "byte_range": [
       4559280,
-      6948956
+      6961427
      ]
     },
     {
      "file": "UNIVERSAL_TASKS_part07.yaml",
-     "bytes": 2174104,
-     "sha256": "3077d4ebf1a4b544b787850e2ffe2e386eb1a4fd6794e5b3594952bba294b1f1",
-     "git_blob_sha": "d480b2df2c25114fed62375b3263478ec13967e3",
+     "bytes": 2236731,
+     "sha256": "40683da4c52a42d56d8d8de979bc16a1cacf7bd1ff86add6c73f2d859bb57963",
+     "git_blob_sha": "5c62fcaf1a136df72c44e73a228670c07de169ef",
      "records": 200,
      "byte_range": [
-      6948956,
-      9123060
+      6961427,
+      9198158
      ]
     },
     {
@@ -97,8 +97,8 @@
      "git_blob_sha": "ddef671a0edc6e86bc61f09f27abc3d87a26f892",
      "records": 200,
      "byte_range": [
-      9123060,
-      11802469
+      9198158,
+      11877567
      ]
     },
     {
@@ -108,8 +108,8 @@
      "git_blob_sha": "c0543c9ef6b88cec9c82c26215bea546223905a5",
      "records": 200,
      "byte_range": [
-      11802469,
-      14498175
+      11877567,
+      14573273
      ]
     },
     {
@@ -119,8 +119,8 @@
      "git_blob_sha": "95c58e1ee34c07724d45e2a4c64cab0cf38145f4",
      "records": 200,
      "byte_range": [
-      14498175,
-      17073801
+      14573273,
+      17148899
      ]
     },
     {
@@ -130,8 +130,8 @@
      "git_blob_sha": "dd7c5e9e532be77e9b01b12aff3fadb3c4eecd95",
      "records": 87,
      "byte_range": [
-      17073801,
-      18190908
+      17148899,
+      18266006
      ]
     }
    ]

@@ -45,36 +45,40 @@
       risk_level: BLOCKED_SOURCE
       rollback_plan: BLOCKED_SOURCE
       acceptance_criteria:
-        - ac_id: TASK-P9-07-AC-01
-          criterion_source: claim behaviour stated in the brief
-          description: |-
-            Live proof of three-section memory (one real write/read/promotion cycle against live service) landed on main.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-P9-07-AC-02
-          criterion_source: live proof route stated in the brief
-          description: |-
-            Live proof route (Oracle Server 1:8002): Plant a unique marker in private on Oracle Server 1:8002, verify readback, promote through inter-agent to universal, and assert live readback from universal.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-P9-07-AC-03
-          criterion_source: evidence contract stated in the brief
-          description: |-
-            Five evidence pieces: (1) merged commit SHA, (2) CI run link, (3) deploy proof on Oracle Server 1:8002, (4) live cycle output with real readback assertions, and (5) non-author verification verdict.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
+        - ac_id: AC-01
+          description: "Live proof of three-section memory (one real write/read/promotion cycle against live service) landed on main."
+          given: "The live Memora proof target is Oracle Server 1:8002."
+          when: "Plant a unique marker in private on Oracle Server 1:8002, verify its readback, promote it through inter-agent to universal, and assert live readback from universal."
+          then: "One real write/read/promotion cycle against the live service is demonstrated across private, inter-agent, and universal memory sections, with readback verified in private and universal."
+          measurable_assertion: "The live probe demonstrates exactly one real write/read/promotion cycle, covering all 3 named memory sections: private, inter-agent, and universal. The unique marker is readable from private before promotion and from universal after promotion. The three-section and one-cycle counts are preserved from the claim."
+          evidence_to_capture: "Raw live-cycle output identifying the unique marker, the private write and readback, promotion through inter-agent, and the universal readback assertion."
+          failure_condition: "The probe does not demonstrate exactly one real cycle; any of the 3 named sections is not covered; the private or universal readback fails or is absent; or the probe does not exercise the live service."
+        - ac_id: AC-02
+          description: "LANDED_EVIDENCE_FILING — deploy proof for the live Memora target at Oracle Server 1:8002. Board state is MERGED; PR reference: BLOCKED_SOURCE — PENDING LANDING."
+          given: "The source record states source_board_state: MERGED and identifies Oracle Server 1:8002 as the live Memora proof target; it carries no PR number."
+          when: "File the landed-state deploy proof for the live Memora service at Oracle Server 1:8002."
+          then: "A checkable deploy_proof reference identifies the deployed Memora service at Oracle Server 1:8002. The PR reference remains BLOCKED_SOURCE — PENDING LANDING."
+          measurable_assertion: "deploy_proof resolves to evidence identifying the deployed Memora service at Oracle Server 1:8002. The PR reference is explicitly BLOCKED_SOURCE — PENDING LANDING; no PR number, merge SHA, or CI URL is inferred."
+          evidence_to_capture: "A resolvable deploy_proof reference for Oracle Server 1:8002 and the explicit PENDING LANDING notation for the missing PR reference."
+          failure_condition: "The deploy_proof reference is absent, unresolvable, or does not identify Oracle Server 1:8002; the PR reference is fabricated; or MERGED is treated as proof of deployment."
+        - ac_id: AC-03
+          description: "Five evidence pieces: (1) merged commit SHA, (2) CI run link, (3) deploy proof on Oracle Server 1:8002, (4) live cycle output with real readback assertions, and (5) non-author verification verdict."
+          given: "The source record has all five evidence references set to EVIDENCE-PENDING."
+          when: "Complete the TASK-STANDARD-v1 evidence filing for this record."
+          then: "File merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict as five individually checkable references."
+          measurable_assertion: "All five references resolve to their corresponding evidence: merged commit SHA; CI run link; deploy proof on Oracle Server 1:8002; raw live-cycle output with real readback assertions; and a non-author verification verdict."
+          evidence_to_capture: "The five evidence references individually: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, independent_verdict."
+          failure_condition: "Any of the five references is missing, remains EVIDENCE-PENDING, is unresolvable, or does not support the evidence item it names."
+        - ac_id: AC-04
+          description: "A non-author independent verification verdict is recorded with an explicit outcome."
+          given: "The AC-01 behavioural evidence, AC-02 landed deploy proof, and AC-03 evidence references are available for review."
+          when: "A reviewer who did not author the work independently assesses the filed evidence."
+          then: "The reviewer records PASS or FAIL with a reason. production_verified remains false unless and until the independent verdict is PASS."
+          measurable_assertion: "independent_verdict resolves to a non-author review containing an explicit PASS or FAIL outcome and its supporting reason; production_verified is not asserted by this redesign."
+          evidence_to_capture: "The independent_verdict reference, reviewer non-author status, explicit outcome, and reason."
+          failure_condition: "The verdict is absent, authored by the author, lacks an explicit PASS/FAIL outcome or reason, or production_verified is represented as true without an independent PASS."
+      next_action_reconciliation: "Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ The source record states source_board_state: MERGED; original_status and original_evidence_summary are null, and no verbatim board next_action is carried. The MERGED state is provenance only and does not establish implementation, testing, deployment, live behaviour, or production verification. No next_action is imported from another record. Outstanding: Complete the one-cycle live Memora proof on Oracle Server 1:8002 by writing a unique marker in private, verifying its readback, promoting through inter-agent to universal, and verifying universal readback. File the five TASK-STANDARD-v1 evidence references and obtain a non-author independent PASS/FAIL verdict with reason. Dependency: Live Oracle Server 1:8002. Recover the source PR reference to clear BLOCKED_SOURCE — PENDING LANDING. Complete the TASK-STANDARD-v1 re-proof leg; retain the source lifecycle and EVIDENCE-PENDING values until the required proof is filed and independently reviewed."
+      redesign_note: "Maker Job 47 redesign applied 2026-12-07 (fixes batch 75); gate source: first gate — no prior gate; maker text reviews/maker-job47-2026-12-07.md."
       dependencies_from_brief: "Dependencies: Live Oracle Server 1:8002."
       dependencies: BLOCKED_SOURCE
       dependency_status: BLOCKED_SOURCE
@@ -172,36 +176,40 @@
       risk_level: BLOCKED_SOURCE
       rollback_plan: BLOCKED_SOURCE
       acceptance_criteria:
-        - ac_id: TASK-P9-09-AC-01
-          criterion_source: claim behaviour stated in the brief
-          description: |-
-            Inference measures Gemini completion time on ~9k-token prompts on FRIDAY-Server:8001 and sets/verifies the routing deadline from empirical timing data.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-P9-09-AC-02
-          criterion_source: live proof route stated in the brief
-          description: |-
-            Once deployed, the live probe runs a real ~9k-token Gemini request against Inference on FRIDAY-Server:8001 and records live timing and deadline enforcement rather than a health check.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-P9-09-AC-03
-          criterion_source: evidence contract stated in the brief
-          description: |-
-            To pass or fail once deployed, the record must file a merged commit SHA, CI run URL, deploy proof on FRIDAY-Server:8001, a live behavioural probe of ~9k-token Gemini timing and deadline behaviour, and a non-author independent verdict.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
+        - ac_id: AC-01
+          description: "Inference measures Gemini completion time on ~9k-token prompts on FRIDAY-Server:8001 and sets/verifies the routing deadline from empirical timing data."
+          given: "Inference and the Gemini route are available on FRIDAY-Server:8001, with the source dependencies TASK-INF-047 and TASK-INF-009."
+          when: "Submit real Gemini prompts of approximately 9k tokens through Inference and record the live completion timing and routing-deadline behaviour."
+          then: "The live probe records Gemini completion time and the routing deadline used by Inference, including the deadline-enforcement outcome."
+          measurable_assertion: "The probe can record numeric completion timing for the real approximately 9k-token Gemini prompt inputs and can record the routing deadline and observed enforcement outcome. BLOCKED_SOURCE — the source does not define the rule or calculation mapping empirical timing data to the routing deadline, nor an expected deadline value or acceptance threshold. Therefore, although timing and deadline behaviour can be observed, correctness of the claimed deadline setting/verification cannot be asserted without inventing that rule. The approximate token size is preserved; no timing threshold is invented."
+          evidence_to_capture: "Raw live probe input identifying the approximately 9k-token Gemini prompts; numeric completion-time measurements; the routing deadline applied by Inference; and the observed deadline-enforcement outcome."
+          failure_condition: "Completion timing is not recorded for the real approximately 9k-token Gemini prompts; deadline behaviour is not observed; or a pass/fail assertion is made about the correctness of the routing deadline without the source-defined timing-to-deadline rule and expected value."
+        - ac_id: AC-02
+          description: "LANDED_EVIDENCE_FILING — deploy proof for Inference on FRIDAY-Server:8001. Board state is MERGED; PR reference: BLOCKED_SOURCE — PENDING LANDING."
+          given: "The source record states source_board_state: MERGED, identifies Inference on FRIDAY-Server:8001, and carries no PR number."
+          when: "File the landed-state deploy proof for Inference on FRIDAY-Server:8001."
+          then: "A checkable deploy_proof reference identifies the Inference deployment on FRIDAY-Server:8001. The PR reference remains BLOCKED_SOURCE — PENDING LANDING."
+          measurable_assertion: "deploy_proof resolves to evidence identifying the Inference deployment on FRIDAY-Server:8001. PR reference is explicitly BLOCKED_SOURCE — PENDING LANDING; no PR number, merge SHA, or CI URL is inferred."
+          evidence_to_capture: "A resolvable deploy_proof reference identifying Inference on FRIDAY-Server:8001 and the PENDING LANDING notation for the missing PR reference."
+          failure_condition: "The deploy_proof reference is absent, unresolvable, or does not identify Inference on FRIDAY-Server:8001; the PR reference is fabricated; or MERGED is treated as proof of deployment."
+        - ac_id: AC-03
+          description: "To pass or fail once deployed, the record must file a merged commit SHA, CI run URL, deploy proof on FRIDAY-Server:8001, a live behavioural probe of ~9k-token Gemini timing and deadline behaviour, and a non-author independent verdict."
+          given: "The source record has all five evidence references set to EVIDENCE-PENDING."
+          when: "Complete the TASK-STANDARD-v1 evidence filing for this record."
+          then: "File merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict as five individually checkable references."
+          measurable_assertion: "All five references resolve to their corresponding evidence: merged commit SHA; CI run URL; deploy proof for Inference on FRIDAY-Server:8001; raw live behavioural probe output for the approximately 9k-token Gemini timing and deadline observation; and a non-author independent verdict."
+          evidence_to_capture: "The five evidence references individually: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, independent_verdict."
+          failure_condition: "Any of the five references is missing, remains EVIDENCE-PENDING, is unresolvable, or does not support the evidence item it names."
+        - ac_id: AC-04
+          description: "A non-author independent verdict is recorded with an explicit outcome."
+          given: "The AC-01 timing/deadline observations, AC-02 landed deploy proof, and AC-03 evidence references are available for review."
+          when: "A reviewer who did not author the work independently assesses the filed evidence and the source-defined timing-to-deadline rule."
+          then: "The reviewer records PASS or FAIL with a reason. production_verified remains false unless and until the independent verdict is PASS."
+          measurable_assertion: "independent_verdict resolves to a non-author review containing an explicit PASS or FAIL outcome and its supporting reason. A PASS on deadline-setting correctness cannot be grounded until the source-defined timing-to-deadline rule and expected value are supplied; production_verified is not asserted by this redesign."
+          evidence_to_capture: "The independent_verdict reference, reviewer non-author status, explicit outcome, reason, and the timing-to-deadline rule used for any deadline-correctness assessment."
+          failure_condition: "The verdict is absent, authored by the author, lacks an explicit PASS/FAIL outcome or reason, treats an unspecified deadline rule as verified, or production_verified is represented as true without an independent PASS."
+      next_action_reconciliation: "Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ The source record states source_board_state: MERGED; original_status and original_evidence_summary are null, and no verbatim board next_action is carried. The MERGED state is provenance only and does not establish implementation, testing, deployment, live behaviour, or production verification. No next_action is imported from another record. Outstanding: Complete the live Gemini timing and routing-deadline observation on Inference at FRIDAY-Server:8001 using real approximately 9k-token prompts. Dependencies: TASK-INF-047 and TASK-INF-009. Capture numeric completion timing, the applied routing deadline, and the observed enforcement outcome. Supply the source-defined rule mapping empirical timing to the deadline, including the expected deadline value or acceptance rule, before claiming that the deadline is correctly set or verified. File the five TASK-STANDARD-v1 evidence references and obtain a non-author independent PASS/FAIL verdict with reason. Recover the source PR reference to clear BLOCKED_SOURCE — PENDING LANDING. Complete the TASK-STANDARD-v1 re-proof leg; retain the source lifecycle and EVIDENCE-PENDING values until the required proof is filed and independently reviewed."
+      redesign_note: "Maker Job 47 redesign applied 2026-12-07 (fixes batch 75); gate source: first gate — no prior gate; maker text reviews/maker-job47-2026-12-07.md. Maker cross_review verdict: NOT FILE-READY (C1: FAIL, R-M: FAIL) — record applied exactly as filed per coordinator decision; the source blockers named in the maker filing remain unresolved."
       dependencies_from_brief: "Dependencies: TASK-INF-047 and TASK-INF-009."
       dependency_ids_mentioned_in_brief:
         - TASK-INF-009
@@ -304,36 +312,40 @@
       risk_level: BLOCKED_SOURCE
       rollback_plan: BLOCKED_SOURCE
       acceptance_criteria:
-        - ac_id: TASK-P9-10-AC-01
-          criterion_source: claim behaviour stated in the brief
-          description: |-
-            United end-to-end integration task (real request FRIDAY -> Inference -> Memora/IntelX and back, timed with per-hop evidence) landed on main.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-P9-10-AC-02
-          criterion_source: live proof route stated in the brief
-          description: |-
-            Live proof route (Oracle Server 1:8002 + FRIDAY/Inference/IntelX live services): Send a live request through FRIDAY -> Inference -> Memora (Oracle Server 1:8002) / IntelX and back, asserting real hop execution, per-hop timings, and actual response/state effect.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-P9-10-AC-03
-          criterion_source: evidence contract stated in the brief
-          description: |-
-            Five evidence pieces: (1) merged commit SHA, (2) CI run link, (3) deploy proof on Oracle Server 1:8002 and connected services, (4) live timed end-to-end trace with per-hop evidence, and (5) non-author verification verdict.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
+        - ac_id: AC-01
+          description: "United end-to-end integration task (real request FRIDAY -> Inference -> Memora/IntelX and back, timed with per-hop evidence) landed on main."
+          given: "The live FRIDAY, Inference, Memora, and IntelX services are available; the Memora target is Oracle Server 1:8002."
+          when: "Send a real live request through FRIDAY -> Inference -> Memora/IntelX and back, using the source-described live services."
+          then: "The live trace demonstrates the real end-to-end request path, records execution and timing evidence for each source-named hop, and captures the actual response/state effect."
+          measurable_assertion: "The live trace identifies the real request's traversal through FRIDAY, Inference, Memora on Oracle Server 1:8002, and IntelX, and its return path. Per-hop execution and numeric timing are recorded for the source-named components. The actual response/state effect is captured as observed and tied to the same request trace. No latency threshold, expected response body, or state value is invented; the slash in Memora/IntelX is retained as source wording and is not converted into branch machinery."
+          evidence_to_capture: "A raw timed end-to-end trace identifying the live request, FRIDAY and Inference execution, Memora execution on Oracle Server 1:8002, IntelX execution, per-hop timing measurements, the return path, and the actual response/state effect."
+          failure_condition: "The real request does not traverse the source-named path and return; any source-named component's hop execution or timing is absent; the actual response/state effect is not captured; or the evidence is only a health check rather than a live end-to-end request."
+        - ac_id: AC-02
+          description: "LANDED_EVIDENCE_FILING — deploy proof on Oracle Server 1:8002 and the connected FRIDAY, Inference, and IntelX live services. Board state is MERGED; PR reference: BLOCKED_SOURCE — PENDING LANDING."
+          given: "The source record states source_board_state: MERGED, identifies Oracle Server 1:8002 and the connected FRIDAY, Inference, and IntelX live services, and carries no PR number."
+          when: "File the landed-state deploy proof identifying the Memora deployment and the connected live services used for the end-to-end path."
+          then: "A checkable deploy_proof reference identifies the Memora deployment on Oracle Server 1:8002 and the connected FRIDAY, Inference, and IntelX live-service deployments. The PR reference remains BLOCKED_SOURCE — PENDING LANDING."
+          measurable_assertion: "deploy_proof resolves to evidence identifying Oracle Server 1:8002 and the connected FRIDAY, Inference, and IntelX services involved in the live route. PR reference is explicitly BLOCKED_SOURCE — PENDING LANDING; no PR number, merge SHA, or CI URL is inferred."
+          evidence_to_capture: "A resolvable deploy_proof reference identifying the Memora deployment on Oracle Server 1:8002 and the connected FRIDAY, Inference, and IntelX live services, with the PENDING LANDING notation for the missing PR reference."
+          failure_condition: "The deploy_proof reference is absent, unresolvable, or cannot identify the Memora deployment and connected services named by the source; the PR reference is fabricated; or MERGED is treated as proof of deployment."
+        - ac_id: AC-03
+          description: "Five evidence pieces: (1) merged commit SHA, (2) CI run link, (3) deploy proof on Oracle Server 1:8002 and connected services, (4) live timed end-to-end trace with per-hop evidence, and (5) non-author verification verdict."
+          given: "The source record has all five evidence references set to EVIDENCE-PENDING."
+          when: "Complete the TASK-STANDARD-v1 evidence filing for this record."
+          then: "File merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict as five individually checkable references."
+          measurable_assertion: "All five references resolve to their corresponding evidence: merged commit SHA; CI run link; deploy proof for Oracle Server 1:8002 and connected services; raw live timed end-to-end trace containing per-hop evidence and the actual response/state effect; and a non-author verification verdict."
+          evidence_to_capture: "The five evidence references individually: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, independent_verdict."
+          failure_condition: "Any of the five references is missing, remains EVIDENCE-PENDING, is unresolvable, or does not support the evidence item it names."
+        - ac_id: AC-04
+          description: "A non-author independent verification verdict is recorded with an explicit outcome."
+          given: "The AC-01 live timed end-to-end trace, AC-02 landed deploy proof, and AC-03 evidence references are available for review."
+          when: "A reviewer who did not author the work independently assesses the filed evidence."
+          then: "The reviewer records PASS or FAIL with a reason. production_verified remains false unless and until the independent verdict is PASS."
+          measurable_assertion: "independent_verdict resolves to a non-author review containing an explicit PASS or FAIL outcome and its supporting reason; production_verified is not asserted by this redesign."
+          evidence_to_capture: "The independent_verdict reference, reviewer non-author status, explicit outcome, and reason."
+          failure_condition: "The verdict is absent, authored by the author, lacks an explicit PASS/FAIL outcome or reason, or production_verified is represented as true without an independent PASS."
+      next_action_reconciliation: "Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ The source record states source_board_state: MERGED; original_status and original_evidence_summary are null, and no verbatim board next_action is carried. The MERGED state is provenance only and does not establish implementation, testing, deployment, live behaviour, or production verification. No next_action is imported from another record. Outstanding: Execute the real end-to-end request through FRIDAY, Inference, Memora on Oracle Server 1:8002, and IntelX and back. Capture the actual response/state effect and per-hop execution/timing evidence without inventing response values or timing thresholds. Dependencies: Live Oracle Server 1:8002, FRIDAY, Inference, and IntelX. File the five TASK-STANDARD-v1 evidence references and obtain a non-author independent PASS/FAIL verdict with reason. Recover the source PR reference to clear BLOCKED_SOURCE — PENDING LANDING. Complete the TASK-STANDARD-v1 re-proof leg; retain the source lifecycle and EVIDENCE-PENDING values until the required proof is filed and independently reviewed."
+      redesign_note: "Maker Job 47 redesign applied 2026-12-07 (fixes batch 75); gate source: first gate — no prior gate; maker text reviews/maker-job47-2026-12-07.md."
       dependencies_from_brief: "Dependencies: Live Oracle Server 1:8002, FRIDAY, Inference, and IntelX."
       dependencies: BLOCKED_SOURCE
       dependency_status: BLOCKED_SOURCE
@@ -431,36 +443,40 @@
       risk_level: BLOCKED_SOURCE
       rollback_plan: BLOCKED_SOURCE
       acceptance_criteria:
-        - ac_id: TASK-P9-12-AC-01
-          criterion_source: claim behaviour stated in the brief
-          description: |-
-            IntelX executes a fast-lane live check on IntelX-Server:8005 with the kill switch off and verifies real alert delivery or armed/wait-state runtime evidence.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-P9-12-AC-02
-          criterion_source: live proof route stated in the brief
-          description: |-
-            Once deployed, the live probe exercises the fast-lane path on IntelX (IntelX-Server:8005) with the kill switch off and verifies actual alert or armed/wait-state output rather than a health check.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-P9-12-AC-03
-          criterion_source: evidence contract stated in the brief
-          description: |-
-            To pass or fail once deployed, the record must file a merged commit SHA, CI run URL, deploy proof on IntelX-Server:8005, a live behavioural probe of fast-lane execution with kill switch off, and a non-author independent verdict.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
+        - ac_id: AC-01
+          description: "IntelX executes a fast-lane live check on IntelX-Server:8005 with the kill switch off and verifies real alert delivery or armed/wait-state runtime evidence."
+          given: "The IntelX fast-lane target is IntelX-Server:8005, and the live check is required to run with the kill switch off. Dependencies: TASK-INT-053 and TASK-INT-015."
+          when: "Exercise the live fast-lane path on IntelX-Server:8005 while observing the kill-switch state and the actual runtime output."
+          then: "The probe proves the kill switch is off and proves at least one of the two alternatives stated in the claim: real alert delivery or armed/wait-state runtime evidence."
+          measurable_assertion: "BRANCH-BINDING NOTE: BLOCKED_SOURCE — the two branches are bound verbatim from the claim's own wording: (1) real alert delivery; (2) armed/wait-state runtime evidence. No verified board/PR evidence in the source establishes which branch executed. Which branch executed is BLOCKED_SOURCE until the live evidence is captured and the objective selector below is evaluated.\n\nSHARED INVARIANT: the kill switch is OFF in every permitted branch.\n\nOBJECTIVE SELECTOR: classify the raw live fast-lane evidence. Select ALERT_DELIVERY only when the live evidence demonstrates an actual alert delivery event/receipt. Select ARMED_WAIT_STATE only when the live runtime evidence explicitly demonstrates an armed or wait state while the kill switch is OFF; absence of an alert by itself is insufficient. Select BOTH only when both sets of evidence are present. If neither branch is demonstrated, or the evidence is ambiguous, leave executed_branch BLOCKED_SOURCE and fail closed.\n\nFALLBACK PRECONDITION PROOF: before selecting ARMED_WAIT_STATE as the fallback to an alert-delivery event, the evidence must positively show the kill switch is OFF and the runtime explicitly reports the armed/wait state. A missing alert without this positive runtime-state evidence does not satisfy the fallback precondition.\n\nexecuted_branch permitted values: [ALERT_DELIVERY, ARMED_WAIT_STATE, BOTH]. BOTH is one permitted value and means both branch assertions are simultaneously proved; it is not a shorthand for an unresolved choice.\n\nPER-BRANCH ASSERTIONS:\n- ALERT_DELIVERY: live IntelX fast-lane execution is evidenced, the kill switch is OFF, and a real alert delivery event/receipt is present.\n- ARMED_WAIT_STATE: live IntelX fast-lane execution is evidenced, the kill switch is OFF, and explicit armed/wait-state runtime evidence is present.\n- BOTH: all assertions for ALERT_DELIVERY and ARMED_WAIT_STATE are simultaneously satisfied.\nThe source supplies no additional alert content, delivery-count, or runtime-duration threshold; none is invented.\n"
+          evidence_to_capture: "Raw live fast-lane probe output; kill-switch state showing OFF; actual alert delivery event/receipt if that branch is evidenced; explicit armed/wait-state runtime evidence if that branch is evidenced; objective selector result; fallback precondition proof where ARMED_WAIT_STATE is selected; and the executed_branch value."
+          failure_condition: "The kill switch is not proven OFF; neither claim branch is supported; the selector assigns a branch without its positive evidence; ARMED_WAIT_STATE is selected based only on absence of an alert; the selector does not fail closed on missing or ambiguous evidence; BOTH is not treated as simultaneous proof of both branches; or the probe is only a health check."
+        - ac_id: AC-02
+          description: "LANDED_EVIDENCE_FILING — deploy proof on IntelX-Server:8005. For ALERT_DELIVERY, ARMED_WAIT_STATE, and BOTH, the deploy-proof class is LANDED_EVIDENCE_FILING for the same IntelX fast-lane deployment. Board state is MERGED; PR reference: BLOCKED_SOURCE — PENDING LANDING."
+          given: "The source record states source_board_state: MERGED, identifies IntelX-Server:8005, and carries no PR number."
+          when: "File the landed-state deploy proof for the IntelX fast-lane service and correlate it with the branch evidence selected under AC-01."
+          then: "A checkable deploy_proof reference identifies the IntelX fast-lane deployment on IntelX-Server:8005. The class is LANDED_EVIDENCE_FILING for each permitted executed_branch value: ALERT_DELIVERY, ARMED_WAIT_STATE, or BOTH. The PR reference remains BLOCKED_SOURCE — PENDING LANDING."
+          measurable_assertion: "deploy_proof resolves to evidence identifying the deployed IntelX fast-lane service on IntelX-Server:8005. Per branch:\n- ALERT_DELIVERY: LANDED_EVIDENCE_FILING deploy proof identifies the same IntelX deployment exercised by the alert-delivery probe.\n- ARMED_WAIT_STATE: LANDED_EVIDENCE_FILING deploy proof identifies the same IntelX deployment exercised by the armed/wait-state probe.\n- BOTH: LANDED_EVIDENCE_FILING deploy proof identifies the same IntelX deployment used for both simultaneously evidenced branches.\nPR reference is explicitly BLOCKED_SOURCE — PENDING LANDING; no PR number, merge SHA, or CI URL is inferred.\n"
+          evidence_to_capture: "A resolvable deploy_proof reference identifying IntelX-Server:8005, its correlation to the selected branch evidence, and the PENDING LANDING notation for the missing PR reference."
+          failure_condition: "The deploy_proof reference is absent, unresolvable, or does not identify IntelX-Server:8005; it cannot be correlated to the branch evidence; the branch-specific deploy-proof class is missing; or the PR reference is fabricated."
+        - ac_id: AC-03
+          description: "To pass or fail once deployed, the record must file a merged commit SHA, CI run URL, deploy proof on IntelX-Server:8005, a live behavioural probe of fast-lane execution with kill switch off, and a non-author independent verdict."
+          given: "The source record has all five evidence references set to EVIDENCE-PENDING."
+          when: "Complete the TASK-STANDARD-v1 evidence filing for this record."
+          then: "File merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict as five individually checkable references."
+          measurable_assertion: "All five references resolve to their corresponding evidence: merged commit SHA; CI run URL; deploy proof on IntelX-Server:8005; raw live fast-lane behavioural probe output showing kill switch OFF and the positively evidenced ALERT_DELIVERY, ARMED_WAIT_STATE, or BOTH branch; and a non-author independent verdict."
+          evidence_to_capture: "The five evidence references individually: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, independent_verdict."
+          failure_condition: "Any of the five references is missing, remains EVIDENCE-PENDING, is unresolvable, or does not support the evidence item it names."
+        - ac_id: AC-04
+          description: "A non-author independent verdict is recorded with an explicit outcome."
+          given: "The AC-01 branch-bound live behavioural evidence, AC-02 landed deploy proof, and AC-03 evidence references are available for review."
+          when: "A reviewer who did not author the work independently assesses the branch selector, branch evidence, and filed evidence references."
+          then: "The reviewer records PASS or FAIL with a reason. production_verified remains false unless and until the independent verdict is PASS."
+          measurable_assertion: "independent_verdict resolves to a non-author review containing an explicit PASS or FAIL outcome and its supporting reason, including confirmation that the selected executed_branch is supported by its branch-specific assertions; production_verified is not asserted by this redesign."
+          evidence_to_capture: "The independent_verdict reference, reviewer non-author status, explicit outcome, reason, selected executed_branch, and the branch evidence reviewed."
+          failure_condition: "The verdict is absent, authored by the author, lacks an explicit PASS/FAIL outcome or reason, accepts unsupported branch selection, or production_verified is represented as true without an independent PASS."
+      next_action_reconciliation: "Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ The source record states source_board_state: MERGED; original_status and original_evidence_summary are null, and no verbatim board next_action is carried. The MERGED state is provenance only and does not establish implementation, testing, deployment, live behaviour, or production verification. No next_action is imported from another record. Outstanding: Complete the live IntelX fast-lane proof on IntelX-Server:8005 with the kill switch OFF. Dependencies: TASK-INT-053 and TASK-INT-015. Capture positive evidence for ALERT_DELIVERY, ARMED_WAIT_STATE, or BOTH using the AC-01 objective selector; do not treat absence of an alert as armed/wait-state proof. File the five TASK-STANDARD-v1 evidence references and obtain a non-author independent PASS/FAIL verdict with reason. Recover the source PR reference to clear BLOCKED_SOURCE — PENDING LANDING. Complete the TASK-STANDARD-v1 re-proof leg; retain the source lifecycle and EVIDENCE-PENDING values until the required proof is filed and independently reviewed."
+      redesign_note: "Maker Job 47 redesign applied 2026-12-07 (fixes batch 75); gate source: first gate — no prior gate; maker text reviews/maker-job47-2026-12-07.md."
       dependencies_from_brief: "Dependencies: TASK-INT-053 and TASK-INT-015."
       dependency_ids_mentioned_in_brief:
         - TASK-INT-015
@@ -563,36 +579,40 @@
       risk_level: BLOCKED_SOURCE
       rollback_plan: BLOCKED_SOURCE
       acceptance_criteria:
-        - ac_id: TASK-P9-13-AC-01
-          criterion_source: claim behaviour stated in the brief
-          description: |-
-            VOI-027 calm-window voice acceptance on FRIDAY-Server:10000 is driven to a clear pass/fail verdict with per-probe latency recorded.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-P9-13-AC-02
-          criterion_source: live proof route stated in the brief
-          description: |-
-            Live proof route: Execute the owner's real-use voice re-test on FRIDAY-Server:10000 in a calm window as primary acceptance, supported by per-probe latency measurements yielding a definitive pass/fail verdict (never a health check); fails if owner real-use fails or the run ends unresolved/inconclusive.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: fails ifowner real-use fails or the run ends unresolved/inconclusive.
-        - ac_id: TASK-P9-13-AC-03
-          criterion_source: evidence contract stated in the brief
-          description: |-
-            Five evidence pieces: merged commit SHA, CI run link, deploy proof on FRIDAY-Server:10000, owner real-use voice re-test + supporting per-probe latency output, and non-author verdict.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
+        - ac_id: AC-01
+          description: "VOI-027 calm-window voice acceptance on FRIDAY-Server:10000 is driven to a clear pass/fail verdict with per-probe latency recorded."
+          given: "The FRIDAY-Server:10000 voice service and calm-window probe runner are available."
+          when: "Execute the owner's real-use voice re-test on FRIDAY-Server:10000 in a calm window as the primary acceptance check, and capture per-probe latency measurements."
+          then: "The owner real-use voice re-test produces a definitive PASS or FAIL result, supported by per-probe latency records. A failed owner real-use test or an unresolved/inconclusive run is a failure."
+          measurable_assertion: "The live evidence contains the owner's explicit real-use PASS/FAIL acceptance result and a numeric latency measurement associated with each executed probe. The outcome is definitive: owner real-use failure or an unresolved/inconclusive run is FAIL. The source specifies no latency threshold or probe-count target, so neither is invented."
+          evidence_to_capture: "The owner's real-use voice re-test record, the calm-window execution context, raw per-probe latency output, and the definitive PASS/FAIL outcome."
+          failure_condition: "The owner's real-use voice re-test fails; the run ends unresolved or inconclusive; a definitive PASS/FAIL outcome is absent; any executed probe lacks its corresponding latency measurement; or the proof is only a health check."
+        - ac_id: AC-02
+          description: "LANDED_EVIDENCE_FILING — deploy proof for the FRIDAY voice service on FRIDAY-Server:10000. Board state is MERGED; PR reference: BLOCKED_SOURCE — PENDING LANDING."
+          given: "The source record states source_board_state: MERGED, identifies the FRIDAY voice service on FRIDAY-Server:10000, and carries no PR number."
+          when: "File the landed-state deploy proof for the FRIDAY voice service on FRIDAY-Server:10000."
+          then: "A checkable deploy_proof reference identifies the deployed voice service on FRIDAY-Server:10000. The PR reference remains BLOCKED_SOURCE — PENDING LANDING."
+          measurable_assertion: "deploy_proof resolves to evidence identifying the FRIDAY voice service deployment on FRIDAY-Server:10000. PR reference is explicitly BLOCKED_SOURCE — PENDING LANDING; no PR number, merge SHA, or CI URL is inferred."
+          evidence_to_capture: "A resolvable deploy_proof reference identifying the FRIDAY voice service on FRIDAY-Server:10000 and the PENDING LANDING notation for the missing PR reference."
+          failure_condition: "The deploy_proof reference is absent, unresolvable, or does not identify the FRIDAY voice service on FRIDAY-Server:10000; the PR reference is fabricated; or MERGED is treated as proof of deployment."
+        - ac_id: AC-03
+          description: "Five evidence pieces: merged commit SHA, CI run link, deploy proof on FRIDAY-Server:10000, owner real-use voice re-test plus supporting per-probe latency output, and non-author verdict."
+          given: "The source record has all five evidence references set to EVIDENCE-PENDING."
+          when: "Complete the TASK-STANDARD-v1 evidence filing for this record."
+          then: "File merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict as five individually checkable references."
+          measurable_assertion: "All five references resolve to their corresponding evidence: merged commit SHA; CI run link; FRIDAY-Server:10000 voice-service deploy proof; raw owner real-use voice re-test output with per-probe latency measurements; and a non-author independent verdict."
+          evidence_to_capture: "The five evidence references individually: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, independent_verdict."
+          failure_condition: "Any of the five references is missing, remains EVIDENCE-PENDING, is unresolvable, or does not support the evidence item it names."
+        - ac_id: AC-04
+          description: "A non-author independent verdict is recorded with an explicit outcome."
+          given: "The AC-01 owner real-use result and per-probe latency evidence, AC-02 landed deploy proof, and AC-03 evidence references are available for review."
+          when: "A reviewer who did not author the work independently assesses the filed evidence and the owner's real-use result."
+          then: "The reviewer records PASS or FAIL with a reason. production_verified remains false unless and until the independent verdict is PASS."
+          measurable_assertion: "independent_verdict resolves to a non-author review containing an explicit PASS or FAIL outcome and its supporting reason; the review reflects the owner real-use result and per-probe latency evidence. production_verified is not asserted by this redesign."
+          evidence_to_capture: "The independent_verdict reference, reviewer non-author status, explicit outcome, and reason."
+          failure_condition: "The verdict is absent, authored by the author, lacks an explicit PASS/FAIL outcome or reason, disregards a failed or inconclusive owner real-use run, or production_verified is represented as true without an independent PASS."
+      next_action_reconciliation: "Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ The source record states source_board_state: MERGED; original_status and original_evidence_summary are null, and no verbatim board next_action is carried. The MERGED state is provenance only and does not establish implementation, testing, deployment, live behaviour, or production verification. No next_action is imported from another record. Outstanding: Execute the owner's real-use VOI-027 voice re-test on FRIDAY-Server:10000 in a calm window, using the FRIDAY voice service and calm-window probe runner. Capture the definitive owner PASS/FAIL result and per-probe latency measurements; treat owner real-use failure or an unresolved/inconclusive run as failure. Do not invent a latency threshold or probe-count target. File the five TASK-STANDARD-v1 evidence references and obtain a non-author independent PASS/FAIL verdict with reason. Recover the source PR reference to clear BLOCKED_SOURCE — PENDING LANDING. Complete the TASK-STANDARD-v1 re-proof leg; retain the source lifecycle and EVIDENCE-PENDING values until the required proof is filed and independently reviewed."
+      redesign_note: "Maker Job 47 redesign applied 2026-12-07 (fixes batch 75); gate source: first gate — no prior gate; maker text reviews/maker-job47-2026-12-07.md."
       dependencies_from_brief: "Dependencies: FRIDAY-Server:10000 voice service and calm-window probe runner."
       dependencies: BLOCKED_SOURCE
       dependency_status: BLOCKED_SOURCE
@@ -692,36 +712,40 @@
       risk_level: BLOCKED_SOURCE
       rollback_plan: BLOCKED_SOURCE
       acceptance_criteria:
-        - ac_id: TASK-P9-14-AC-01
-          criterion_source: claim behaviour stated in the brief
-          description: |-
-            calibration-sweep faults and duplicate-burst scoring issues are resolved on IntelX-Server:8004 rather than recurring under burst/sweep execution.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-P9-14-AC-02
-          criterion_source: live proof route stated in the brief
-          description: |-
-            Live proof route: deploy to Futuris on IntelX-Server:8004 with >=30s probe timeout (never a health check), run a live behavioural calibration/scoring probe across a burst/sweep, and verify persisted calibration/scoring records rather than a health ping.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-P9-14-AC-03
-          criterion_source: evidence contract stated in the brief
-          description: |-
-            Five evidence pieces: merged_commit_sha, ci_run_url, deploy_proof, raw live behavioural probe output, and a non-author independent_verdict.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
+        - ac_id: AC-01
+          description: "calibration-sweep faults and duplicate-burst scoring issues are resolved on IntelX-Server:8004 rather than recurring under burst/sweep execution."
+          given: "Futuris is deployed on IntelX-Server:8004, and the TASK-FUT-048 dependency and IntelX-Server:8004 calibration/scoring store are available."
+          when: "Run a live behavioural calibration/scoring probe across a burst/sweep and inspect the resulting persisted calibration/scoring records."
+          then: "The calibration/sweep executes without the stated aborting fault, and the resulting calibration/scoring records are persisted. Duplicate-burst scoring recurrence is also required to be absent."
+          measurable_assertion: "The live probe can show whether the calibration/sweep completes and whether calibration/scoring records are persisted. BLOCKED_SOURCE — the source does not define the identity/uniqueness rule for a duplicate burst score or the expected record relationship that distinguishes a duplicate from a legitimate repeated score. Therefore absence of duplicate-burst scoring issues cannot be independently asserted without inventing a duplicate definition. The family failure note identifies calibration-sweep aborting and recurring duplicate burst scores, but does not supply that missing duplicate rule."
+          evidence_to_capture: "Raw live calibration/scoring probe output across the burst/sweep; completion or abort result; persisted calibration/scoring record readback; and the source-defined duplicate identity/uniqueness rule once supplied."
+          failure_condition: "The calibration/sweep aborts; calibration/scoring records are not persisted or cannot be read back; the source-defined duplicate identity/uniqueness rule remains unavailable; or a pass is asserted for duplicate-burst resolution using an invented duplicate definition."
+        - ac_id: AC-02
+          description: "LANDED_EVIDENCE_FILING — Live proof route: deploy to Futuris on IntelX-Server:8004 with >=30s probe timeout (never a health check), run a live behavioural calibration/scoring probe across a burst/sweep, and verify persisted calibration/scoring records rather than a health ping. Board state is MERGED; PR reference: BLOCKED_SOURCE — PENDING LANDING."
+          given: "The source record states source_board_state: MERGED, identifies Futuris on IntelX-Server:8004, and carries no PR number."
+          when: "File the landed-state deploy proof and execute the specified live behavioural probe with a probe timeout of at least 30 seconds."
+          then: "A checkable deploy_proof reference identifies Futuris on IntelX-Server:8004, and the probe exercises calibration/scoring across a burst/sweep and verifies persisted records. The probe is not a health check. The PR reference remains BLOCKED_SOURCE — PENDING LANDING."
+          measurable_assertion: "deploy_proof resolves to the Futuris deployment on IntelX-Server:8004; the probe timeout is >=30 seconds; the live probe covers calibration/scoring across a burst/sweep and reads back persisted calibration/scoring records. This proves the landed deployment and route, but does not cure the missing duplicate identity/uniqueness rule in AC-01. PR reference is explicitly BLOCKED_SOURCE — PENDING LANDING; no PR number, merge SHA, or CI URL is inferred."
+          evidence_to_capture: "A resolvable deploy_proof reference, probe configuration showing a timeout of at least 30 seconds, raw live calibration/scoring probe output, persisted record readback, and the PENDING LANDING notation for the missing PR reference."
+          failure_condition: "The deploy proof is absent or does not identify Futuris on IntelX-Server:8004; the timeout is below 30 seconds; the probe is a health check or does not exercise the calibration/scoring burst/sweep; persisted records are not demonstrated; or the PR reference is fabricated."
+        - ac_id: AC-03
+          description: "Five evidence pieces: merged_commit_sha, ci_run_url, deploy_proof, raw live behavioural probe output, and a non-author independent_verdict."
+          given: "The source record has all five evidence references set to EVIDENCE-PENDING."
+          when: "Complete the TASK-STANDARD-v1 evidence filing for this record."
+          then: "File merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict as five individually checkable references."
+          measurable_assertion: "All five references resolve to their corresponding evidence: merged commit SHA; CI run URL; Futuris deploy proof on IntelX-Server:8004; raw live calibration/scoring probe output and persisted record readback; and a non-author independent verdict."
+          evidence_to_capture: "The five evidence references individually: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, independent_verdict."
+          failure_condition: "Any of the five references is missing, remains EVIDENCE-PENDING, is unresolvable, or does not support the evidence item it names."
+        - ac_id: AC-04
+          description: "A non-author independent verdict is recorded with an explicit outcome."
+          given: "The AC-01 behavioural evidence, AC-02 landed deploy proof, and AC-03 evidence references are available for review."
+          when: "A reviewer who did not author the work independently assesses the filed evidence and the source-defined duplicate identity/uniqueness rule."
+          then: "The reviewer records PASS or FAIL with a reason. production_verified remains false unless and until the independent verdict is PASS."
+          measurable_assertion: "independent_verdict resolves to a non-author review containing an explicit PASS or FAIL outcome and its supporting reason. A PASS for full resolution cannot be grounded until the source-defined duplicate identity/uniqueness rule is supplied; production_verified is not asserted by this redesign."
+          evidence_to_capture: "The independent_verdict reference, reviewer non-author status, explicit outcome, reason, and duplicate identity/uniqueness rule used for the review."
+          failure_condition: "The verdict is absent, authored by the author, lacks an explicit PASS/FAIL outcome or reason, treats duplicate-burst resolution as verified without a source-defined duplicate rule, or production_verified is represented as true without an independent PASS."
+      next_action_reconciliation: "Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ The source record states source_board_state: MERGED; original_status and original_evidence_summary are null, and no verbatim board next_action is carried. The MERGED state is provenance only and does not establish implementation, testing, deployment, live behaviour, or production verification. No next_action is imported from another record. Outstanding: Complete the live Futuris calibration/scoring proof on IntelX-Server:8004 with a probe timeout of at least 30 seconds, using the TASK-FUT-048 dependency and IntelX-Server:8004 calibration/scoring store. Verify the calibration/sweep completion and persisted calibration/scoring records. Supply the source definition of duplicate burst-score identity/uniqueness before claiming the duplicate-scoring issue is resolved; do not invent a duplicate key or comparison rule. File the five TASK-STANDARD-v1 evidence references and obtain a non-author independent PASS/FAIL verdict with reason. Recover the source PR reference to clear BLOCKED_SOURCE — PENDING LANDING. Complete the TASK-STANDARD-v1 re-proof leg; retain the source lifecycle and EVIDENCE-PENDING values until the required proof is filed and independently reviewed."
+      redesign_note: "Maker Job 47 redesign applied 2026-12-07 (fixes batch 75); gate source: first gate — no prior gate; maker text reviews/maker-job47-2026-12-07.md. Maker cross_review verdict: NOT FILE-READY (C1: FAIL, R-M: FAIL) — record applied exactly as filed per coordinator decision; the source blockers named in the maker filing remain unresolved."
       dependencies_from_brief: "Dependencies: TASK-FUT-048 and IntelX-Server:8004 calibration/scoring store."
       dependency_ids_mentioned_in_brief:
         - TASK-FUT-048
@@ -820,26 +844,40 @@
       risk_level: BLOCKED_SOURCE
       rollback_plan: BLOCKED_SOURCE
       acceptance_criteria:
-        - ac_id: TASK-REL-001-AC-01
-          criterion_source: claim behaviour stated in the brief
-          description: |-
-            The 2026-11-14 wave tests are wired into CI and execute during CI runs. In a live CI run (never a health check), verify the 2026-11-14 wave tests are collected and executed in CI output.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-REL-001-AC-02
-          criterion_source: evidence contract stated in the brief
-          description: |-
-            File merged_commit_sha, ci_run_url, deploy_proof, raw CI/probe output, and a non-author independent_verdict.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
+        - ac_id: AC-01
+          description: "The 2026-11-14 wave tests are wired into CI and execute during CI runs. In a live CI run (never a health check), verify the 2026-11-14 wave tests are collected and executed in CI output."
+          given: "The CI workflow is wired on main, as stated in the source dependency."
+          when: "Run the CI workflow live and inspect its test-collection and execution output for the 2026-11-14 wave tests."
+          then: "The 2026-11-14 wave tests are collected and executed during the live CI run."
+          measurable_assertion: "Live CI output can show collection and execution of tests identified as the 2026-11-14 wave tests. BLOCKED_SOURCE — the source does not provide the authoritative inventory or identifiers of the tests belonging to that wave. Without that inventory, CI output showing some date-labelled tests cannot establish that the complete intended wave-test set was collected and executed."
+          evidence_to_capture: "Raw live CI output showing the collected and executed date-labelled wave tests, together with the authoritative membership list or identifiers for the complete 2026-11-14 wave-test set once supplied."
+          failure_condition: "The live CI output does not show the 2026-11-14 wave tests being collected and executed; the authoritative membership list remains unavailable such that completeness cannot be evaluated; or the evidence is only a health check rather than live CI execution output."
+        - ac_id: AC-02
+          description: "LANDED_EVIDENCE_FILING — deploy proof for the CI workflow wiring on main. target_host and target_service are BLOCKED_SOURCE. Board state is MERGED; PR reference: BLOCKED_SOURCE — PENDING LANDING."
+          given: "The source record states source_board_state: MERGED, depends on CI workflow wiring on main, and carries no PR number or deployment host/service."
+          when: "File the landed-state deploy proof identifying the CI workflow configuration wired on main and its activation in the live CI system."
+          then: "A checkable deploy_proof reference identifies the landed CI workflow/configuration. target_host and target_service remain BLOCKED_SOURCE; the PR reference remains BLOCKED_SOURCE — PENDING LANDING."
+          measurable_assertion: "The deploy-proof class is LANDED_EVIDENCE_FILING because the board state is MERGED. deploy_proof resolves to evidence identifying the CI workflow/configuration on main and its active use in CI; no deployment host or service is inferred. PR reference is explicitly BLOCKED_SOURCE — PENDING LANDING; no PR number, merge SHA, or CI URL is inferred."
+          evidence_to_capture: "A resolvable deploy_proof reference identifying the CI workflow/configuration wired on main and its live CI activation, with target_host/target_service retained as BLOCKED_SOURCE and the PENDING LANDING notation for the missing PR reference."
+          failure_condition: "The deploy_proof reference is absent, unresolvable, or cannot identify the landed CI workflow/configuration; an unsupported host or service is invented; or the PR reference is fabricated."
+        - ac_id: AC-03
+          description: "File merged_commit_sha, ci_run_url, deploy_proof, raw CI/probe output, and a non-author independent_verdict."
+          given: "The source record has all five evidence references set to EVIDENCE-PENDING."
+          when: "Complete the TASK-STANDARD-v1 evidence filing for this record."
+          then: "File merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict as five individually checkable references."
+          measurable_assertion: "All five references resolve to their corresponding evidence: merged commit SHA; CI run URL; landed CI workflow/configuration deploy proof; raw live CI output showing collection and execution of the 2026-11-14 wave tests; and a non-author independent verdict."
+          evidence_to_capture: "The five evidence references individually: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, independent_verdict."
+          failure_condition: "Any of the five references is missing, remains EVIDENCE-PENDING, is unresolvable, or does not support the evidence item it names."
+        - ac_id: AC-04
+          description: "A non-author independent verdict is recorded with an explicit outcome."
+          given: "The AC-01 live CI behavioural evidence, AC-02 landed CI workflow/configuration deploy proof, and AC-03 evidence references are available for review."
+          when: "A reviewer who did not author the work independently assesses the filed evidence and the authoritative 2026-11-14 wave-test inventory."
+          then: "The reviewer records PASS or FAIL with a reason. production_verified remains false unless and until the independent verdict is PASS."
+          measurable_assertion: "independent_verdict resolves to a non-author review containing an explicit PASS or FAIL outcome and its supporting reason. A PASS on complete wave-test collection/execution cannot be grounded until the authoritative wave-test inventory is supplied; production_verified is not asserted by this redesign."
+          evidence_to_capture: "The independent_verdict reference, reviewer non-author status, explicit outcome, reason, and authoritative wave-test inventory used for review."
+          failure_condition: "The verdict is absent, authored by the author, lacks an explicit PASS/FAIL outcome or reason, treats an incomplete/undefined wave-test set as verified, or production_verified is represented as true without an independent PASS."
+      next_action_reconciliation: "Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ The source record states source_board_state: MERGED; original_status and original_evidence_summary are null, and no verbatim board next_action is carried. The MERGED state is provenance only and does not establish implementation, testing, deployment, live behaviour, or production verification. No next_action is imported from another record. Outstanding: Verify collection and execution of the 2026-11-14 wave tests in a live CI run, using the source dependency of CI workflow wiring on main. Supply the authoritative inventory or identifiers that define membership in the wave-test set before asserting that the complete set is collected and executed; do not infer membership from partial date-labelled output. File the five TASK-STANDARD-v1 evidence references and obtain a non-author independent PASS/FAIL verdict with reason. Recover the source PR reference to clear BLOCKED_SOURCE — PENDING LANDING. Complete the TASK-STANDARD-v1 re-proof leg; retain the source lifecycle and EVIDENCE-PENDING values until the required proof is filed and independently reviewed."
+      redesign_note: "Maker Job 47 redesign applied 2026-12-07 (fixes batch 75); gate source: first gate — no prior gate; maker text reviews/maker-job47-2026-12-07.md. Maker cross_review verdict: NOT FILE-READY (C1: FAIL, R-M: FAIL) — record applied exactly as filed per coordinator decision; the source blockers named in the maker filing remain unresolved."
       dependencies_from_brief: Depends on CI workflow wiring on main.
       dependencies: BLOCKED_SOURCE
       dependency_status: BLOCKED_SOURCE
@@ -1065,35 +1103,40 @@
       risk_level: BLOCKED_SOURCE
       rollback_plan: BLOCKED_SOURCE
       acceptance_criteria:
-        - ac_id: TASK-REL-068-AC-01
-          criterion_source: claim behaviour stated in the brief
-          description: CI canary collection discovers every shipped test file without silent omissions.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-REL-068-AC-02
-          criterion_source: live proof route stated in the brief
-          description: |-
-            On the CI/test host (never a health check), run the test-collection canary command and verify collected test files match shipped test files.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-REL-068-AC-03
-          criterion_source: evidence contract stated in the brief
-          description: |-
-            File merged_commit_sha, ci_run_url, deploy_proof, raw CI/probe output, and a non-author independent_verdict. Precedes TASK-REL-109.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
+        - ac_id: AC-01
+          description: "CI canary collection discovers every shipped test file without silent omissions."
+          given: "The CI/test host and the test-collection canary command are available."
+          when: "Run the test-collection canary command on the CI/test host and compare its collected test-file set with the shipped test-file set."
+          then: "The collected test files match the shipped test files, with no silent omissions."
+          measurable_assertion: "The canary's collected test-file set is exactly equal to the shipped test-file set used for the comparison: every shipped test file is present in the collected set, and no shipped file is silently omitted. The source states a match requirement and supplies no numeric file-count target; none is invented."
+          evidence_to_capture: "Raw canary command output listing collected test files; the corresponding shipped test-file inventory; and a set comparison showing equality and any missing or extra paths."
+          failure_condition: "Any shipped test file is absent from the collected set; the collected and shipped test-file sets differ; the comparison or inventory is not captured; or the check is only a health check rather than the live test-collection canary."
+        - ac_id: AC-02
+          description: "LANDED_EVIDENCE_FILING — deploy proof for the test-collection canary command/configuration on the CI/test host. The source does not identify a specific host name or service endpoint. Board state is MERGED; PR reference: BLOCKED_SOURCE — PENDING LANDING."
+          given: "The source record states source_board_state: MERGED, identifies the CI/test host as the canary execution target, and carries no PR number or specific host name/service endpoint."
+          when: "File the landed-state deploy proof identifying the test-collection canary command/configuration made available on the CI/test host."
+          then: "A checkable deploy_proof reference identifies the canary command/configuration on the source-named CI/test host. No host name or service endpoint is inferred. The PR reference remains BLOCKED_SOURCE — PENDING LANDING."
+          measurable_assertion: "The deploy-proof class is LANDED_EVIDENCE_FILING because the board state is MERGED. deploy_proof resolves to evidence identifying the test-collection canary command/configuration and its availability on the CI/test host. The specific host name and service endpoint remain BLOCKED_SOURCE. PR reference is explicitly BLOCKED_SOURCE — PENDING LANDING; no PR number, merge SHA, or CI URL is inferred."
+          evidence_to_capture: "A resolvable deploy_proof reference identifying the landed canary command/configuration and its CI/test-host context, with the PENDING LANDING notation for the missing PR reference."
+          failure_condition: "The deploy_proof reference is absent, unresolvable, or cannot identify the landed canary command/configuration; an unsupported host or service endpoint is invented; or the PR reference is fabricated."
+        - ac_id: AC-03
+          description: "File merged_commit_sha, ci_run_url, deploy_proof, raw CI/probe output, and a non-author independent_verdict."
+          given: "The source record has all five evidence references set to EVIDENCE-PENDING."
+          when: "Complete the TASK-STANDARD-v1 evidence filing for this record."
+          then: "File merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict as five individually checkable references."
+          measurable_assertion: "All five references resolve to their corresponding evidence: merged commit SHA; CI run URL; canary command/configuration deploy proof; raw live canary output and the shipped-versus-collected test-file set comparison; and a non-author independent verdict."
+          evidence_to_capture: "The five evidence references individually: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, independent_verdict."
+          failure_condition: "Any of the five references is missing, remains EVIDENCE-PENDING, is unresolvable, or does not support the evidence item it names."
+        - ac_id: AC-04
+          description: "A non-author independent verdict is recorded with an explicit outcome."
+          given: "The AC-01 live canary output and set comparison, AC-02 landed deploy proof, and AC-03 evidence references are available for review."
+          when: "A reviewer who did not author the work independently assesses the filed evidence."
+          then: "The reviewer records PASS or FAIL with a reason. production_verified remains false unless and until the independent verdict is PASS."
+          measurable_assertion: "independent_verdict resolves to a non-author review containing an explicit PASS or FAIL outcome and its supporting reason; the review confirms exact equality between the shipped and collected test-file sets. production_verified is not asserted by this redesign."
+          evidence_to_capture: "The independent_verdict reference, reviewer non-author status, explicit outcome, reason, and shipped-versus-collected test-file comparison."
+          failure_condition: "The verdict is absent, authored by the author, lacks an explicit PASS/FAIL outcome or reason, accepts unequal test-file sets, or production_verified is represented as true without an independent PASS."
+      next_action_reconciliation: "Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ The source record states source_board_state: MERGED; original_status and original_evidence_summary are null, and no verbatim board next_action is carried. The MERGED state is provenance only and does not establish implementation, testing, deployment, live behaviour, or production verification. No next_action is imported from another record. Outstanding: Run the test-collection canary command on the CI/test host and compare the collected test-file set against the shipped test-file inventory. Capture the complete comparison and verify exact set equality, without inventing a file-count target. Preserve the stated sequence note: this record precedes TASK-REL-109. File the five TASK-STANDARD-v1 evidence references and obtain a non-author independent PASS/FAIL verdict with reason. Recover the source PR reference to clear BLOCKED_SOURCE — PENDING LANDING. Complete the TASK-STANDARD-v1 re-proof leg; retain the source lifecycle and EVIDENCE-PENDING values until the required proof is filed and independently reviewed."
+      redesign_note: "Maker Job 47 redesign applied 2026-12-07 (fixes batch 75); gate source: first gate — no prior gate; maker text reviews/maker-job47-2026-12-07.md."
       dependencies: BLOCKED_SOURCE
       dependency_status: BLOCKED_SOURCE
       live_proof_route:
@@ -1193,26 +1236,40 @@
       risk_level: BLOCKED_SOURCE
       rollback_plan: BLOCKED_SOURCE
       acceptance_criteria:
-        - ac_id: TASK-REL-069-AC-01
-          criterion_source: claim behaviour stated in the brief
-          description: |-
-            The board validator detects duplicate keys and diffs evidence counts accurately. Against a live validator run on test/board payloads (never a health check), supply a fixture with duplicate keys and changed evidence counts and verify explicit detection/diff output.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-REL-069-AC-02
-          criterion_source: evidence contract stated in the brief
-          description: |-
-            File merged_commit_sha, ci_run_url, deploy_proof, raw probe/validator output, and a non-author independent_verdict.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
+        - ac_id: AC-01
+          description: "The board validator detects duplicate keys and diffs evidence counts accurately. Against a live validator run on test/board payloads (never a health check), supply a fixture with duplicate keys and changed evidence counts and verify explicit detection/diff output."
+          given: "The validator code is deployed on the board host/runner, and test/board payloads can be submitted to a live validator run."
+          when: "Supply a test/board fixture containing duplicate keys and changed evidence counts, then run it through the live validator."
+          then: "The validator explicitly detects the duplicate keys and emits an evidence-count diff that matches the before/after counts in the supplied fixture."
+          measurable_assertion: "The live validator output explicitly identifies the duplicate keys present in the fixture. For the changed evidence counts, the reported before/after counts and difference match the values encoded in that same fixture. Expected count differences are calculated from the fixture values; no additional count threshold or unprovided validator rule is invented."
+          evidence_to_capture: "The exact test/board fixture with its duplicate keys and before/after evidence-count values, the raw live validator input/output, the duplicate-key detection output, and the reported evidence-count diff."
+          failure_condition: "A duplicate key in the fixture is not detected; a reported evidence-count value or difference does not match the supplied fixture; the validator output is absent or ambiguous; or the check is only a health check rather than a live validator run."
+        - ac_id: AC-02
+          description: "LANDED_EVIDENCE_FILING — deploy proof for the validator code on the board host/runner. The source does not identify a specific host name or service endpoint. Board state is MERGED; PR reference: BLOCKED_SOURCE — PENDING LANDING."
+          given: "The source record states source_board_state: MERGED, depends on deploying the validator code on the board host/runner, and carries no PR number or specific host name/service endpoint."
+          when: "File the landed-state deploy proof identifying the validator code deployed on the board host/runner."
+          then: "A checkable deploy_proof reference identifies the board-validator deployment used by the live test/board-payload run. The specific host name and service endpoint remain BLOCKED_SOURCE. The PR reference remains BLOCKED_SOURCE — PENDING LANDING."
+          measurable_assertion: "The deploy-proof class is LANDED_EVIDENCE_FILING because the board state is MERGED. deploy_proof resolves to evidence identifying the board-validator deployment and its board host/runner context. The source does not provide a specific host name or endpoint, so neither is inferred. PR reference is explicitly BLOCKED_SOURCE — PENDING LANDING; no PR number, merge SHA, or CI URL is inferred."
+          evidence_to_capture: "A resolvable deploy_proof reference identifying the validator code deployment on the board host/runner, the actual target identity as recorded by that proof, and the PENDING LANDING notation for the missing PR reference."
+          failure_condition: "The deploy_proof reference is absent, unresolvable, or cannot identify the board-validator deployment; an unsupported host name or service endpoint is invented; or the PR reference is fabricated."
+        - ac_id: AC-03
+          description: "File merged_commit_sha, ci_run_url, deploy_proof, raw probe/validator output, and a non-author independent_verdict."
+          given: "The source record has all five evidence references set to EVIDENCE-PENDING."
+          when: "Complete the TASK-STANDARD-v1 evidence filing for this record."
+          then: "File merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict as five individually checkable references."
+          measurable_assertion: "All five references resolve to their corresponding evidence: merged commit SHA; CI run URL; board-validator deploy proof; raw live validator output showing duplicate-key detection and evidence-count diff output; and a non-author independent verdict."
+          evidence_to_capture: "The five evidence references individually: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, independent_verdict."
+          failure_condition: "Any of the five references is missing, remains EVIDENCE-PENDING, is unresolvable, or does not support the evidence item it names."
+        - ac_id: AC-04
+          description: "A non-author independent verdict is recorded with an explicit outcome."
+          given: "The AC-01 live validator fixture/output, AC-02 landed deploy proof, and AC-03 evidence references are available for review."
+          when: "A reviewer who did not author the work independently compares the validator output with the supplied fixture."
+          then: "The reviewer records PASS or FAIL with a reason. production_verified remains false unless and until the independent verdict is PASS."
+          measurable_assertion: "independent_verdict resolves to a non-author review containing an explicit PASS or FAIL outcome and its supporting reason; the review verifies duplicate-key detection and arithmetic agreement of the evidence-count diff with the supplied fixture. production_verified is not asserted by this redesign."
+          evidence_to_capture: "The independent_verdict reference, reviewer non-author status, explicit outcome, reason, source fixture, and corresponding validator output."
+          failure_condition: "The verdict is absent, authored by the author, lacks an explicit PASS/FAIL outcome or reason, accepts duplicate keys without detection or an inaccurate evidence-count diff, or production_verified is represented as true without an independent PASS."
+      next_action_reconciliation: "Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ The source record states source_board_state: MERGED; original_status and original_evidence_summary are null, and no verbatim board next_action is carried. The MERGED state is provenance only and does not establish implementation, testing, deployment, live behaviour, or production verification. No next_action is imported from another record. Outstanding: Deploy the validator code on the source-named board host/runner and execute the live validator against a test/board fixture containing duplicate keys and changed evidence counts. Verify explicit duplicate-key detection and compare the reported evidence-count diff with the before/after values in the fixture. Capture the exact fixture and raw output; do not invent a host name, endpoint, or count threshold. File the five TASK-STANDARD-v1 evidence references and obtain a non-author independent PASS/FAIL verdict with reason. Recover the source PR reference to clear BLOCKED_SOURCE — PENDING LANDING. Complete the TASK-STANDARD-v1 re-proof leg; retain the source lifecycle and EVIDENCE-PENDING values until the required proof is filed and independently reviewed."
+      redesign_note: "Maker Job 47 redesign applied 2026-12-07 (fixes batch 75); gate source: first gate — no prior gate; maker text reviews/maker-job47-2026-12-07.md."
       dependencies_from_brief: Depends on deploying the validator code on the board host/runner.
       dependencies: BLOCKED_SOURCE
       dependency_status: BLOCKED_SOURCE
@@ -1311,36 +1368,40 @@
       risk_level: BLOCKED_SOURCE
       rollback_plan: BLOCKED_SOURCE
       acceptance_criteria:
-        - ac_id: TASK-REL-070-AC-01
-          criterion_source: claim behaviour stated in the brief
-          description: |-
-            The root cause of the fleet-layout exit-134 SIGABRT flaky gate is resolved so layout tests do not abort.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-REL-070-AC-02
-          criterion_source: live proof route stated in the brief
-          description: |-
-            On the test/target host (never a health check), run the fleet-layout test suite repeatedly and verify clean exit (0) without SIGABRT (exit 134).
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-REL-070-AC-03
-          criterion_source: evidence contract stated in the brief
-          description: |-
-            File merged_commit_sha, ci_run_url, deploy_proof, raw test/probe output, and a non-author independent_verdict.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
+        - ac_id: AC-01
+          description: "The root cause of the fleet-layout exit-134 SIGABRT flaky gate is resolved so layout tests do not abort."
+          given: "The TASK-REL-070 fix is merged on main, as stated in the source dependency, and the fleet-layout test suite is available on the test/target host."
+          when: "Run the fleet-layout test suite repeatedly on the test/target host and capture the exit status and process output for every invocation."
+          then: "The repeated fleet-layout test-suite executions complete cleanly with exit status 0 and without SIGABRT (exit 134)."
+          measurable_assertion: "Every recorded repeated invocation of the fleet-layout test suite exits with status 0, and none records SIGABRT or exit 134. The source says to run the suite repeatedly but supplies no numeric repetition count; no fixed count is invented."
+          evidence_to_capture: "Raw output and exit status for each repeated fleet-layout test-suite invocation, sufficient to establish that every recorded invocation completed with exit 0 and none produced SIGABRT/exit 134."
+          failure_condition: "Any recorded invocation exits nonzero, any invocation produces SIGABRT or exit 134, the suite is not run repeatedly, or the evidence is only a health check rather than live test-suite execution."
+        - ac_id: AC-02
+          description: "LANDED_EVIDENCE_FILING — deploy proof for the TASK-REL-070 fix on the source-named test/target host. The specific host name and service endpoint are BLOCKED_SOURCE. Board state is MERGED; PR reference: BLOCKED_SOURCE — PENDING LANDING."
+          given: "The source record states source_board_state: MERGED and depends on the TASK-REL-070 fix being merged on main. It identifies a test/target host as the live test location but does not name that host or a service endpoint, and carries no PR number."
+          when: "File the landed-state deploy proof for the TASK-REL-070 fix and identify the test/target host used for the live fleet-layout suite."
+          then: "A checkable deploy_proof reference identifies the landed fix and its test/target-host context. The specific host name and service endpoint remain BLOCKED_SOURCE. The PR reference remains BLOCKED_SOURCE — PENDING LANDING."
+          measurable_assertion: "The deploy-proof class is LANDED_EVIDENCE_FILING because the board state is MERGED. deploy_proof resolves to evidence identifying the TASK-REL-070 fix and the test/target-host context used for the live suite. No host name or service endpoint is inferred. PR reference is explicitly BLOCKED_SOURCE — PENDING LANDING; no PR number, merge SHA, or CI URL is inferred."
+          evidence_to_capture: "A resolvable deploy_proof reference identifying the landed TASK-REL-070 fix and the test/target-host context, plus the PENDING LANDING notation for the missing PR reference."
+          failure_condition: "The deploy_proof reference is absent, unresolvable, or cannot identify the landed fix and its test/target-host context; an unsupported host name or endpoint is invented; or the PR reference is fabricated."
+        - ac_id: AC-03
+          description: "File merged_commit_sha, ci_run_url, deploy_proof, raw test/probe output, and a non-author independent_verdict."
+          given: "The source record has all five evidence references set to EVIDENCE-PENDING."
+          when: "Complete the TASK-STANDARD-v1 evidence filing for this record."
+          then: "File merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict as five individually checkable references."
+          measurable_assertion: "All five references resolve to their corresponding evidence: merged commit SHA; CI run URL; deploy proof for the landed fix and test/target-host context; raw repeated fleet-layout test-suite output with exit statuses; and a non-author independent verdict."
+          evidence_to_capture: "The five evidence references individually: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, independent_verdict."
+          failure_condition: "Any of the five references is missing, remains EVIDENCE-PENDING, is unresolvable, or does not support the evidence item it names."
+        - ac_id: AC-04
+          description: "A non-author independent verdict is recorded with an explicit outcome."
+          given: "The AC-01 repeated test-suite output, AC-02 landed deploy proof, and AC-03 evidence references are available for review."
+          when: "A reviewer who did not author the work independently assesses the filed evidence."
+          then: "The reviewer records PASS or FAIL with a reason. production_verified remains false unless and until the independent verdict is PASS."
+          measurable_assertion: "independent_verdict resolves to a non-author review containing an explicit PASS or FAIL outcome and its supporting reason; the review checks every recorded repeated invocation for exit 0 and absence of SIGABRT/exit 134. production_verified is not asserted by this redesign."
+          evidence_to_capture: "The independent_verdict reference, reviewer non-author status, explicit outcome, reason, and repeated test-suite output/exit statuses reviewed."
+          failure_condition: "The verdict is absent, authored by the author, lacks an explicit PASS/FAIL outcome or reason, overlooks a nonzero/SIGABRT invocation, or production_verified is represented as true without an independent PASS."
+      next_action_reconciliation: "Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ The source record states source_board_state: MERGED; original_status and original_evidence_summary are null, and no verbatim board next_action is carried. The MERGED state is provenance only and does not establish implementation, testing, deployment, live behaviour, or production verification. No next_action is imported from another record. Outstanding: Verify the TASK-REL-070 fix on the test/target host by running the fleet-layout test suite repeatedly and capturing each exit status and raw output. Every recorded invocation must exit 0 without SIGABRT/exit 134; the source sets no numeric repetition count, so do not invent one. Dependency: TASK-REL-070 fix merged on main. Identify the actual test/target host from the deploy/probe evidence rather than inventing a host name. File the five TASK-STANDARD-v1 evidence references and obtain a non-author independent PASS/FAIL verdict with reason. Recover the source PR reference to clear BLOCKED_SOURCE — PENDING LANDING. Complete the TASK-STANDARD-v1 re-proof leg; retain the source lifecycle and EVIDENCE-PENDING values until the required proof is filed and independently reviewed."
+      redesign_note: "Maker Job 47 redesign applied 2026-12-07 (fixes batch 75); gate source: first gate — no prior gate; maker text reviews/maker-job47-2026-12-07.md."
       dependencies_from_brief: Depends on TASK-REL-070 fix merged on main.
       dependency_ids_mentioned_in_brief:
         - TASK-REL-070
@@ -1571,36 +1632,40 @@
       risk_level: BLOCKED_SOURCE
       rollback_plan: BLOCKED_SOURCE
       acceptance_criteria:
-        - ac_id: TASK-REL-094-AC-01
-          criterion_source: claim behaviour stated in the brief
-          description: |-
-            Backup restoration after the REL-091 CLOB fix preserves exact JSON and CLOB fidelity on a fresh backup.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-REL-094-AC-02
-          criterion_source: live proof route stated in the brief
-          description: |-
-            On the backup target host / Oracle Server 1 or 2 (never a health check), execute a real restore from a fresh backup and verify parsed JSON/CLOB content fidelity against the source rather than a service ping.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
-        - ac_id: TASK-REL-094-AC-03
-          criterion_source: evidence contract stated in the brief
-          description: |-
-            File merged_commit_sha, ci_run_url, deploy_proof, raw live probe output, and a non-author independent_verdict.
-          given: BLOCKED_SOURCE
-          when: BLOCKED_SOURCE
-          then: BLOCKED_SOURCE
-          measurable_assertion: BLOCKED_SOURCE
-          evidence_to_capture: BLOCKED_SOURCE
-          failure_condition: BLOCKED_SOURCE
+        - ac_id: AC-01
+          description: "Backup restoration after the REL-091 CLOB fix preserves exact JSON and CLOB fidelity on a fresh backup."
+          given: "The REL-091 CLOB fix is available, and a fresh backup artifact is available for the restore."
+          when: "Execute a real restore from the fresh backup on the backup target, using Oracle Server 1 as the record's stated target host, and compare the restored content against the source."
+          then: "The restored parsed JSON and CLOB content preserve the exact source content."
+          measurable_assertion: "The live restore evidence identifies the fresh backup artifact and demonstrates equality between the source and restored parsed JSON content and equality of the source and restored CLOB content. The comparison is against the source data, not a service ping. No additional data-count or content threshold is invented."
+          evidence_to_capture: "The fresh backup artifact reference; the source JSON and CLOB content used for comparison; raw restore output; and the source-versus-restored parsed JSON and CLOB comparison results."
+          failure_condition: "The restore is not performed from a fresh backup; the REL-091 CLOB-fix dependency is not established; parsed JSON content differs from the source; CLOB content differs from the source; or the evidence is only a service/health check rather than a real restore and content comparison."
+        - ac_id: AC-02
+          description: "LANDED_EVIDENCE_FILING — deploy proof for the backup-restore target on Oracle Server 1, the source record's stated target_host. Board state is MERGED; PR reference: BLOCKED_SOURCE — PENDING LANDING."
+          given: "The source record states source_board_state: MERGED, target_host: Oracle Server 1, depends on the REL-091 CLOB fix and a fresh backup artifact, and carries no PR number."
+          when: "File the landed-state deploy proof identifying the backup-restore target on Oracle Server 1 and the deployed restore capability used by the live proof."
+          then: "A checkable deploy_proof reference identifies the backup-restore target on Oracle Server 1. The PR reference remains BLOCKED_SOURCE — PENDING LANDING."
+          measurable_assertion: "deploy_proof resolves to evidence identifying the backup-restore target on Oracle Server 1, consistent with the record's explicit target_host. The proof route also mentions Oracle Server 1 or 2; the source record's target_host value is used here without converting that proof-route wording into claim branches. PR reference is explicitly BLOCKED_SOURCE — PENDING LANDING; no PR number, merge SHA, or CI URL is inferred."
+          evidence_to_capture: "A resolvable deploy_proof reference identifying the backup-restore target on Oracle Server 1 and the PENDING LANDING notation for the missing PR reference."
+          failure_condition: "The deploy_proof reference is absent, unresolvable, or does not identify the stated Oracle Server 1 target; the PR reference is fabricated; or MERGED is treated as proof of deployment."
+        - ac_id: AC-03
+          description: "File merged_commit_sha, ci_run_url, deploy_proof, raw live probe output, and a non-author independent_verdict."
+          given: "The source record has all five evidence references set to EVIDENCE-PENDING."
+          when: "Complete the TASK-STANDARD-v1 evidence filing for this record."
+          then: "File merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict as five individually checkable references."
+          measurable_assertion: "All five references resolve to their corresponding evidence: merged commit SHA; CI run URL; backup-restore deploy proof on Oracle Server 1; raw live restore output and source-versus-restored parsed JSON/CLOB comparison; and a non-author independent verdict."
+          evidence_to_capture: "The five evidence references individually: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, independent_verdict."
+          failure_condition: "Any of the five references is missing, remains EVIDENCE-PENDING, is unresolvable, or does not support the evidence item it names."
+        - ac_id: AC-04
+          description: "A non-author independent verdict is recorded with an explicit outcome."
+          given: "The AC-01 fresh-backup restore and content-fidelity evidence, AC-02 landed deploy proof, and AC-03 evidence references are available for review."
+          when: "A reviewer who did not author the work independently assesses the filed evidence."
+          then: "The reviewer records PASS or FAIL with a reason. production_verified remains false unless and until the independent verdict is PASS."
+          measurable_assertion: "independent_verdict resolves to a non-author review containing an explicit PASS or FAIL outcome and its supporting reason; the review checks source-versus-restored parsed JSON and CLOB content equality. production_verified is not asserted by this redesign."
+          evidence_to_capture: "The independent_verdict reference, reviewer non-author status, explicit outcome, reason, and source-versus-restored JSON/CLOB comparison evidence."
+          failure_condition: "The verdict is absent, authored by the author, lacks an explicit PASS/FAIL outcome or reason, accepts unequal restored content, or production_verified is represented as true without an independent PASS."
+      next_action_reconciliation: "Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ The source record states source_board_state: MERGED; original_status and original_evidence_summary are null, and no verbatim board next_action is carried. The MERGED state is provenance only and does not establish implementation, testing, deployment, live behaviour, or production verification. No next_action is imported from another record. Outstanding: After the REL-091 CLOB fix is available and a fresh backup artifact has been created, execute a real restore on the record's stated target, Oracle Server 1. Compare the restored parsed JSON and CLOB content against the source and capture exact equality evidence. Dependencies: REL-091 CLOB fix and a fresh backup artifact. File the five TASK-STANDARD-v1 evidence references and obtain a non-author independent PASS/FAIL verdict with reason. Recover the source PR reference to clear BLOCKED_SOURCE — PENDING LANDING. Complete the TASK-STANDARD-v1 re-proof leg; retain the source lifecycle and EVIDENCE-PENDING values until the required proof is filed and independently reviewed."
+      redesign_note: "Maker Job 47 redesign applied 2026-12-07 (fixes batch 75); gate source: first gate — no prior gate; maker text reviews/maker-job47-2026-12-07.md."
       dependencies_from_brief: Depends on REL-091 CLOB fix and a fresh backup artifact.
       dependencies: BLOCKED_SOURCE
       dependency_status: BLOCKED_SOURCE
