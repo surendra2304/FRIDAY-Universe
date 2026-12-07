@@ -3,7 +3,7 @@ created: '2026-12-06'
 source: UNIVERSAL_TASKS.yaml at sha256 97396e94e46c54f0d1194cb2912cab8e68e65606037e472ce54ba4f79e62239b
 source_sha256: 97396e94e46c54f0d1194cb2912cab8e68e65606037e472ce54ba4f79e62239b
 rule: Only tasks that are redesigned + Gemini-CONFIRMED + coordinator-verified enter this pool. Execution = re-proof under TASK-STANDARD-v1 with the five-piece evidence pack (merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, independent_verdict).
-record_count: 545
+record_count: 736
 tasks:
 - task_id: TASK-STR-069
   legacy_id: TASK-STR-069

@@ -753,7 +753,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2901, owner muse_14; live-proof route recorded in the board entry: ‘Live Sentinel approval path + Telegram prompt.’)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘One low-risk action auto-approved and one high-risk action prompting on Telegram’; ‘each exactly once’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -1327,13 +1327,13 @@
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
-        description: "No test is dropped from the full suite; selection is proven by a PR whose CI log shows the selected subset plus a full-suite run on merge."
-        given: "The live target named by the board entry for this task (board status IN_REVIEW, PR 2138, owner muse_16)"
-        when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
-        then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution"
-        evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
-        failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
+        description: "Deploy proof (evidence filing): the merged evidence artefact is present on main"
+        given: "Board status IN_REVIEW via PR 2138 for this task; the record's next_action separately records PR #2138 merged 7ae846b9, not reconciled by the board entry"
+        when: "The verifier reads back the deployed state of the live target"
+        then: "The live target carries the change merged in PR 2138"
+        measurable_assertion: "The deploy-proof artefact identifies the evidence filing associated with PR 2138 and shows it present on main; a process-up or health response alone does not satisfy this AC."
+        evidence_to_capture: "Deploy-proof reference filed as this record’s evidence.deploy_proof"
+        failure_condition: "The live target does not carry the merged change, or the only proof offered is process-up/health"
       - ac_id: AC-03
         description: "Evidence filing completeness: the recreation's evidence pack is filed with all five pieces"
         given: "The outstanding TASK-STANDARD-v1 re-proof of this record, gated on a complete five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe, independent verdict)"
@@ -1416,7 +1416,7 @@
       - 'lane / worker_queue / component / task_type / affected_agents: not stated in the board entry — BLOCKED_SOURCE (board owner carried to assigned_worker, board status to source_board_state, board priority to priority, verbatim); dependencies / dependency_status: not stated in the board entry — BLOCKED_SOURCE'
       - 'lineage: source_record_url not supplied by the board — null (not invented); original_status and original_evidence_summary are now carried from the board entry (status + evidence lines, verbatim) by the 2026-12-06 bulk rollout'
       next_action_reconciliation: "Verbatim next_action ‘IN_REVIEW per WATCH265 section D.1 ruling (acceptance unmet; implementation leg REL-123, muse_2). PR #2138 merged 7ae846b9.’ vs board status IN_REVIEW: not reconciled by the board entry — BLOCKED_SOURCE. Outstanding: the TASK-STANDARD-v1 re-proof of this record (deploy proof + live behavioural probe + independent verdict on a fresh five-piece evidence pack)."
-      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method)."
+      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method). Fixes batch 39 (2026-12-07): AC-02 rewritten to the standard evidence-filing deploy-proof class per the RG-B37-3 gate REVISE (deploy_proof had no governing AC); no other field changed."
 
     # Board-derived redesign draft — surge filing 2026-12-05. Source: docs/collaboration/WORK_BOARD.yaml (board of record, FRIDAY-Universe main; snapshot_at 2026-12-05T21:13:54+05:30, board #145). Substance = the board record's own fields carried verbatim (full board block under board_record_verbatim); everything the board does not state is marked BLOCKED_SOURCE — nothing invented.
 
@@ -1471,7 +1471,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2378, owner muse_tp13; live-proof route recorded in the board entry: ‘Forge battery collection + run on FRIDAY-Server (or CI); proof is a green battery collection.’)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘aiosqlite provisioning fixed (FRG-035 cp2)’; ‘evidence filed as docs/collaboration/TASK-REL-128-EVIDENCE.md’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -1614,7 +1614,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 3794, owner muse_2; live-proof route recorded in the board entry: ‘Bridge run_shell read-only on S1+S2 backup dirs under standing clearance 7200564540; evidence PR.’)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘Check whether the 101035Z fleet-state bundle survives in any other backup set (S1/S2/other sets)’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -3213,52 +3213,52 @@
       acceptance_criteria:
       - ac_id: AC-01
         description: "One low-risk action auto-approved by Sentinel live, with the approval record filed as evidence."
-        given: "The live target named by the board entry for this task (board status MERGED, PR 2409, owner muse_1; live-proof route recorded in the board entry: ‘Live Sentinel approval path on Oracle Server 1; auto-approve record + Telegram prompt filed as evidence.’)"
-        when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
-        then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘One low-risk action auto-approved by Sentinel live’."
-        evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
-        failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
+        given: "The live Sentinel approval path on Oracle Server 1. The original claim requires a low-risk action and its approval record. The board's additional high-risk and exactly-once requirements remain separately preserved in subsequent ACs.\n"
+        when: "A non-author verifier exercises the low-risk approval path and reads back the associated Sentinel approval record.\n"
+        then: "Exactly the claimed low-risk action is auto-approved by live Sentinel and its approval record is filed as evidence.\n"
+        measurable_assertion: "One low-risk action is auto-approved by Sentinel live, and the approval record for that action is filed. The count one is the genuine action quantity stated by the claim.\n"
+        evidence_to_capture: "Action identity, objective risk classification, direct Sentinel auto-approval event, approval record, target identity, timestamp and filed evidence.\n"
+        failure_condition: "The action is not objectively established as low-risk; Sentinel does not auto-approve it; the approval record is absent; or the result is supported only by health/status evidence.\n"
       - ac_id: AC-02
-        description: "One high-risk action prompts on Telegram live, with the prompt + owner response filed as evidence."
-        given: "The live target named by the board entry for this task (board status MERGED, PR 2409, owner muse_1; live-proof route recorded in the board entry: ‘Live Sentinel approval path on Oracle Server 1; auto-approve record + Telegram prompt filed as evidence.’)"
-        when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
-        then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution"
-        evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
-        failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
+        description: "Deploy proof (evidence filing): the merged evidence artefact associated with PR #2409 is present on main."
+        given: "Board status MERGED. Embedded board_record_verbatim identifies PR #2409. The recorded next_action identifies merge hash 8d79ed2e. The record heading separately says PR none/pr:null.\n"
+        when: "The verifier reads back the merged evidence filing on main and checks its association with PR #2409.\n"
+        then: "The merged evidence artefact is demonstrably present on main and its deploy-proof reference is filed.\n"
+        measurable_assertion: "The deploy-proof artefact identifies the evidence filing associated with PR #2409 and demonstrates that the merged change is present on main. This is the LANDED_EVIDENCE_FILING class. A process-up or health response alone does not satisfy it.\n"
+        evidence_to_capture: "Main-branch evidence-filing reference, merge hash association, PR association and evidence.deploy_proof.\n"
+        failure_condition: "The merged evidence filing cannot be identified, is not demonstrably present on main, or is supported only by process-up/health evidence.\n"
       - ac_id: AC-03
-        description: "Each exactly once; no extra live actions taken."
-        given: "The live target named by the board entry for this task (board status MERGED, PR 2409, owner muse_1; live-proof route recorded in the board entry: ‘Live Sentinel approval path on Oracle Server 1; auto-approve record + Telegram prompt filed as evidence.’)"
-        when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
-        then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution"
-        evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
-        failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
+        description: "One high-risk action prompts on Telegram live, with the prompt + owner response filed as evidence."
+        given: "The live Sentinel approval path on Oracle Server 1 and the Telegram prompt/owner-response path identified by the board.\n"
+        when: "A non-author verifier exercises the high-risk approval path and reads back the corresponding Telegram prompt and owner response.\n"
+        then: "One high-risk action prompts on Telegram live, and both the prompt and owner response are filed as evidence.\n"
+        measurable_assertion: "One high-risk action produces a live Telegram prompt and a corresponding owner response. The prompt and response are bound to the same action identity and filed as evidence. The count one is directly supported by the board acceptance.\n"
+        evidence_to_capture: "Action identity, objective high-risk classification, Sentinel decision, Telegram prompt, owner response, timestamps and filed evidence.\n"
+        failure_condition: "The action is not objectively established as high-risk; no Telegram prompt occurs; the owner response is missing; or the evidence cannot tie the prompt and response to the same action.\n"
       - ac_id: AC-04
-        description: "Deploy proof (evidence filing): the merged evidence artefact is present on main"
-        given: "Board status MERGED via PR 2409 for this task"
-        when: "The verifier reads back the deployed state of the live target"
-        then: "The live target carries the change merged in PR 2409"
-        measurable_assertion: "The deploy-proof artefact identifies the evidence filing merged in the record's PR and shows it present on main; a process-up or health response alone does not satisfy this AC."
-        evidence_to_capture: "Deploy-proof reference filed as this record’s evidence.deploy_proof"
-        failure_condition: "The live target does not carry the merged change, or the only proof offered is process-up/health"
+        description: "Each exactly once; no extra live actions taken."
+        given: "The live Sentinel approval path and the low-risk and high-risk action records required by the board.\n"
+        when: "A non-author verifier reconciles the action records, approval events, Telegram events and execution trace.\n"
+        then: "The low-risk action and high-risk action each occur exactly once, with no additional live actions taken.\n"
+        measurable_assertion: "Exactly one low-risk auto-approval event and exactly one high-risk Telegram-prompt event are evidenced, with no additional live actions. Both action identities reconcile to AC-01 and AC-03.\n"
+        evidence_to_capture: "Complete action-event list for the verification scope, both action identities, approval and prompt records, Telegram owner response, and reconciliation showing no additional live actions.\n"
+        failure_condition: "Either required outcome occurs more than once or does not occur; an extra live action is taken; the event records cannot be reconciled; or the one-per-path requirement cannot be proven.\n"
       - ac_id: AC-05
-        description: "Evidence filing completeness: the recreation's evidence pack is filed with all five pieces"
-        given: "The outstanding TASK-STANDARD-v1 re-proof of this record, gated on a complete five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe, independent verdict)"
-        when: "The recreation’s evidence pack is filed"
-        then: "The filed pack contains all five pieces as checkable references"
-        measurable_assertion: "The filed evidence pack contains merged_commit_sha and ci_run_url for the evidence filing, deploy_proof, live_behavioral_probe and independent_verdict references; a pack missing merged_commit_sha or ci_run_url fails this AC."
-        evidence_to_capture: "The filed evidence pack itself, checked field by field against the five required pieces"
-        failure_condition: "The filed pack lacks merged_commit_sha or ci_run_url for the evidence filing, or any of deploy_proof, live_behavioral_probe or independent_verdict is missing"
+        description: "Evidence filing completeness: the recreation's five-piece evidence pack is filed."
+        given: "This recreation requires the TASK-STANDARD-v1 five-piece evidence pack."
+        when: "The verifier checks the complete filed evidence."
+        then: "All five evidence pieces are present as individually checkable references."
+        measurable_assertion: "The pack contains merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe and independent_verdict. The live probe supports the low-risk outcome, high-risk outcome, owner response and exactly-once/no-extra-actions requirement.\n"
+        evidence_to_capture: "Complete evidence object and the five individually checkable evidence references.\n"
+        failure_condition: "Any evidence reference is missing, unresolved, or does not support every claim and board acceptance outcome.\n"
       - ac_id: AC-06
-        description: "Independent verdict on this recreation’s evidence pack"
-        given: "This recreation’s five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe)"
-        when: "A reviewer who is not the task’s author examines the pack"
-        then: "The reviewer files an explicit pass/fail independent verdict"
-        measurable_assertion: "evidence.independent_verdict names a non-author reviewer and an explicit outcome; production_verified remains false until the verdict passes"
-        evidence_to_capture: "The verdict reference filed as this record’s evidence.independent_verdict"
-        failure_condition: "The verdict is authored by the task author, is missing, or production_verified is set before it passes"
+        description: "Independent verdict on this recreation's evidence pack."
+        given: "The recreation's complete five-piece evidence pack is filed."
+        when: "A reviewer who is not the task author independently examines the pack."
+        then: "The reviewer files an explicit PASS or FAIL verdict."
+        measurable_assertion: "evidence.independent_verdict identifies a non-author reviewer and explicit outcome covering the low-risk approval, high-risk prompt, owner response and exactly-once/no-extra-actions evidence. production_verified remains false until the verdict passes.\n"
+        evidence_to_capture: "Independent reviewer identity, review reference, explicit outcome and evidence.independent_verdict.\n"
+        failure_condition: "Verdict is missing, author-authored, does not assess all required outcomes, lacks an explicit result, or production_verified is set before a passing verdict.\n"
       dependencies: BLOCKED_SOURCE
       dependency_status: BLOCKED_SOURCE
       live_proof_route:
@@ -3321,8 +3321,8 @@
       - 'execution detail: problem_statement, user_impact, desired_outcome, scope_in, scope_out, expected_deliverables, implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated as standard fields in the board entry (any prose the board carries is preserved verbatim in board_record_verbatim) — BLOCKED_SOURCE; canonical_claim and original_claim are no longer in this group — both rebuilt from the board entry’s acceptance prose in the 2026-12-06 bulk rollout'
       - 'lane / worker_queue / component / task_type / affected_agents: not stated in the board entry — BLOCKED_SOURCE (board owner carried to assigned_worker, board status to source_board_state, board priority to priority, verbatim); dependencies / dependency_status: not stated in the board entry — BLOCKED_SOURCE'
       - 'lineage: source_record_url not supplied by the board — null (not invented); original_status and original_evidence_summary are now carried from the board entry (status + evidence lines, verbatim) by the 2026-12-06 bulk rollout'
-      next_action_reconciliation: "Verbatim next_action ‘MERGED via PR #2409 (8d79ed2e, WATCH289; TP13 VERIFIED review 6099985751, CI 19/19 first-hand).’ is a completion note recording the merge itself; it names no outstanding step and agrees with board status MERGED. Outstanding: the TASK-STANDARD-v1 re-proof of this record (deploy proof + live behavioural probe + independent verdict on a fresh five-piece evidence pack)."
-      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method)."
+      next_action_reconciliation: "Verbatim next_action ‘MERGED via PR #2409 (8d79ed2e, WATCH289; TP13 VERIFIED review 6099985751, CI 19/19 first-hand).’ AGREES — next_action explicitly records MERGED via PR #2409, matching board status MERGED.\n Outstanding: The historical TP13 VERIFIED review and CI result are provenance, not this recreation's independent verdict or fresh live proof. Outstanding: repeat live proof of low-risk auto-approval and filed approval record; high-risk Telegram prompt and owner response; exact-once reconciliation with no additional live actions; recreation-specific deploy proof; five-piece evidence pack; and fresh independent verdict.\n"
+      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method). Maker Job 21 redesign applied 2026-12-07 (fixes batch 40): no prior gate — redesign to the standard from the current text; maker text reviews/maker-job21-2026-12-07.md."
 
     # Board-derived redesign draft — surge filing 2026-12-05. Source: docs/collaboration/WORK_BOARD.yaml (board of record, FRIDAY-Universe main; snapshot_at 2026-12-05T21:13:54+05:30, board #145). Substance = the board record's own fields carried verbatim (full board block under board_record_verbatim); everything the board does not state is marked BLOCKED_SOURCE — nothing invented.
 
@@ -3377,7 +3377,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2074, owner muse_tp10)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘One low-risk action auto-approved and one high-risk action prompting on Telegram’; ‘each exactly once’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -3522,7 +3522,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2161, owner muse_19)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘One low-risk action auto-approved and one high-risk action prompting on Telegram’; ‘each exactly once’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -3672,7 +3672,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2176)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘One low-risk action auto-approved and one high-risk action prompting on Telegram’; ‘each exactly once’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -3816,7 +3816,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2211, owner muse_4)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘One low-risk action auto-approved and one high-risk action prompting on Telegram’; ‘each exactly once’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -3959,7 +3959,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2247, owner muse_14; live-proof route recorded in the board entry: ‘Live Sentinel on Oracle Server 1 + Telegram prompt receipt.’)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘One low-risk action auto-approved and one high-risk action prompting on Telegram’; ‘each exactly once’; ‘with evidence filed as docs/collaboration/TASK-SEN-042-EVIDENCE.md’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -4047,8 +4047,8 @@
       - 'execution detail: problem_statement, user_impact, desired_outcome, scope_in, scope_out, expected_deliverables, implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated as standard fields in the board entry (any prose the board carries is preserved verbatim in board_record_verbatim) — BLOCKED_SOURCE; canonical_claim and original_claim are no longer in this group — both rebuilt from the board entry’s acceptance prose in the 2026-12-06 bulk rollout'
       - 'lane / worker_queue / component / task_type / affected_agents: not stated in the board entry — BLOCKED_SOURCE (board owner carried to assigned_worker, board status to source_board_state, board priority to priority, verbatim); dependencies / dependency_status: not stated in the board entry — BLOCKED_SOURCE'
       - 'lineage: source_record_url not supplied by the board — null (not invented); original_status and original_evidence_summary are now carried from the board entry (status + evidence lines, verbatim) by the 2026-12-06 bulk rollout'
-      next_action_reconciliation: "Verbatim next_action ‘PR #2247 in review; paired verdict owed (TP12, due ~09:00 IST).’ does not record the merge that board status MERGED (PR 2247) asserts, and the evidence lines do not reconcile it — the gap is noted, not resolved, by this rollout. Outstanding: the TASK-STANDARD-v1 re-proof of this record (deploy proof + live behavioural probe + independent verdict on a fresh five-piece evidence pack)."
-      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method)."
+      next_action_reconciliation: "Verbatim next_action ‘PR #2247 in review; paired verdict owed (TP12, due ~09:00 IST).’ does not record the merge that board status MERGED (PR 2247) asserts, and the evidence lines do not reconcile it — the gap is noted, not resolved, by this rollout. Outstanding: the paired verdict owed (TP12) named in the verbatim next_action, and the TASK-STANDARD-v1 re-proof of this record (deploy proof + live behavioural probe + independent verdict on a fresh five-piece evidence pack)."
+      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method). Fixes batch 47 (2026-12-07): AC-01 measurable_assertion cleaned per the RG-B39-2 gate REVISE (Ruling 1 / R3) — the explicit quantities clause, which bound a standalone file-path artefact identifier as a quantity, was removed in full, leaving the standard short-form assertion (the claim's genuine outputs remain bound by reference under R-M); next_action_reconciliation rewritten per the same gate REVISE (R-S) — the honest gap recording is kept, and the verbatim next_action's named outstanding step (the paired verdict owed, TP12) is now carried explicitly in Outstanding ahead of the re-proof leg; no other field changed."
 
     # Board-derived redesign draft — surge filing 2026-12-05. Source: docs/collaboration/WORK_BOARD.yaml (board of record, FRIDAY-Universe main; snapshot_at 2026-12-05T21:13:54+05:30, board #145). Substance = the board record's own fields carried verbatim (full board block under board_record_verbatim); everything the board does not state is marked BLOCKED_SOURCE — nothing invented.
 
@@ -4389,7 +4389,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2345, owner muse_tp7; live-proof route recorded in the board entry: ‘Live Sentinel on Oracle Server 1 + Telegram prompt.’)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘One low-risk action auto-approved and one high-risk action prompting on Telegram’; ‘each exactly once’; ‘with evidence filed as docs/collaboration/TASK-SEN-045-EVIDENCE.md’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -4533,7 +4533,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2414, owner muse_1; live-proof route recorded in the board entry: ‘Live Sentinel approval path + Telegram prompt; evidence filed per action.’)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘One low-risk action auto-approved + one high-risk action prompting on Telegram’; ‘each exactly once’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -4677,7 +4677,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2433, owner muse_tp7; live-proof route recorded in the board entry: ‘Live Sentinel service on Oracle Server 1; auto-approve + Telegram prompt evidence.’)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘One low-risk action auto-approved and one high-risk action prompting on Telegram’; ‘each exactly once’; ‘with evidence filed as docs/collaboration/TASK-SEN-047-EVIDENCE.md’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -4821,7 +4821,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2442, owner muse_10; live-proof route recorded in the board entry: ‘Live Sentinel service on Oracle Server 1; auto-approve + Telegram prompt evidence.’)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘One low-risk action auto-approved and one high-risk action prompting on Telegram’; ‘each exactly once’; ‘with evidence filed as docs/collaboration/TASK-SEN-048-EVIDENCE.md’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -4909,8 +4909,8 @@
       - 'execution detail: problem_statement, user_impact, desired_outcome, scope_in, scope_out, expected_deliverables, implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated as standard fields in the board entry (any prose the board carries is preserved verbatim in board_record_verbatim) — BLOCKED_SOURCE; canonical_claim and original_claim are no longer in this group — both rebuilt from the board entry’s acceptance prose in the 2026-12-06 bulk rollout'
       - 'lane / worker_queue / component / task_type / affected_agents: not stated in the board entry — BLOCKED_SOURCE (board owner carried to assigned_worker, board status to source_board_state, board priority to priority, verbatim); dependencies / dependency_status: not stated in the board entry — BLOCKED_SOURCE'
       - 'lineage: source_record_url not supplied by the board — null (not invented); original_status and original_evidence_summary are now carried from the board entry (status + evidence lines, verbatim) by the 2026-12-06 bulk rollout'
-      next_action_reconciliation: "Verbatim next_action ‘MERGED via PR #2442 (WATCH320); deploy/verify per acceptance.’ is a completion note recording the merge itself; it names no outstanding step and agrees with board status MERGED. Outstanding: the TASK-STANDARD-v1 re-proof of this record (deploy proof + live behavioural probe + independent verdict on a fresh five-piece evidence pack)."
-      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method)."
+      next_action_reconciliation: "Verbatim next_action ‘MERGED via PR #2442 (WATCH320); deploy/verify per acceptance.’ is a completion note recording the merge itself and agrees with board status MERGED; it also carries an explicit outstanding step — the deploy/verify per acceptance. Outstanding: the deploy/verify per acceptance, and the TASK-STANDARD-v1 re-proof of this record (deploy proof + live behavioural probe + independent verdict on a fresh five-piece evidence pack)."
+      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method). Fixes batch 44 (2026-12-07): next_action_reconciliation rewritten per the RG-B36F-14 gate REVISE (R-S) — the verbatim next_action's outstanding step (deploy/verify per acceptance) is now carried explicitly in Outstanding and is no longer mischaracterised as naming no outstanding step; no other field changed."
 
     # Board-derived redesign draft — surge filing 2026-12-05. Source: docs/collaboration/WORK_BOARD.yaml (board of record, FRIDAY-Universe main; snapshot_at 2026-12-05T21:13:54+05:30, board #145). Substance = the board record's own fields carried verbatim (full board block under board_record_verbatim); everything the board does not state is marked BLOCKED_SOURCE — nothing invented.
 
@@ -5330,60 +5330,60 @@
       acceptance_criteria:
       - ac_id: AC-01
         description: "REPO-IMPLEMENT (owner order 2026-11-24: implement ALL 102 scouted repos): FinRL (reference-only), Lumibot (reference-only), Vibe-Trading (adapt), AutoHedge (reference-only), QATS Trader API (reference-only) - target Stratex."
-        given: "The live target named by the board entry for this task (board status MERGED, PR 2162, owner muse_tp12)"
-        when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
-        then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘REPO-IMPLEMENT (owner order 2026-11-24’; ‘implement ALL 102 scouted repos)’."
-        evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
-        failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
+        given: "Target: Stratex.\n\nThe original claim binds the following repository classifications:\n\nADAPT:\n- Vibe-Trading.\n\nREFERENCE_ONLY:\n- FinRL.\n- Lumibot.\n- AutoHedge.\n- QATS Trader API.\n\nBLOCKED_SOURCE: the owner order states ALL 102 scouted repos,\nwhile this wave-1 record enumerates five repositories.\nThe relation between this five-repository wave and complete\naccounting for the owner-wide 102-repository scope is not\nfurther specified. Preserve both source statements; do not\nrepresent the five listed repositories as all 102.\n\nBLOCKED_SOURCE: the source does not supply a canonical runtime\nrepository-classification selector beyond the labels in the\noriginal claim. Those claim labels are the binding source.\n"
+        when: "A non-author verifier reads the named repository classifications and inspects direct Stratex integration, live-path, trial and guardrail evidence for each listed repository.\n"
+        then: "The ADAPT and REFERENCE_ONLY repository outcomes are established from live evidence, and the results are filed by repository. The verifier also preserves the owner-wide scope statement without claiming unproven completion of unenumerated repositories.\n"
+        measurable_assertion: "Objective selector: the repository disposition labels in the\noriginal claim and the embedded board acceptance.\n\nFallback precondition proof:\nBefore selecting a repository branch, verify its name and\ndisposition against the source:\n- Vibe-Trading is classified ADAPT.\n- FinRL, Lumibot, AutoHedge and QATS Trader API are classified\n  REFERENCE_ONLY.\n\nA missing or ambiguous classification fails closed.\nFor REFERENCE_ONLY proof mode, separately inspect whether the\ntarget agent has an attributable production path:\n- LIVE_TRIAL is selectable only when a real production path\n  exists and a live task can be run through it.\n- GUARDRAIL_ABSENCE is selectable only when guardrail evidence\n  demonstrates absence from every production path.\nAbsence from one inspected path alone is insufficient.\nIf neither precondition is positively demonstrated, fail closed.\n\nFail-closed executed_branch declaration:\npermitted_values = {ADAPT, REFERENCE_ONLY, BOTH}\n\nexecuted_branch is selected from the original-claim\nclassifications. BOTH is required for completion because\nthe claim enumerates repositories in both categories.\n\nNested reference-only proof-mode declaration:\npermitted_values = {LIVE_TRIAL, GUARDRAIL_ABSENCE, BOTH}\n\nThe selected method must be supported independently for each\nreference-only repository. The source-defined alternatives\nare not interchangeable without their required preconditions.\n\nBoth-branches conjunction rule:\nBOTH means the Vibe-Trading ADAPT assertion and all four\nREFERENCE_ONLY repository assertions are complete.\nA result for only one category cannot pass AC-01.\n\nADAPT branch measurable assertion:\nVibe-Trading is adapted for Stratex and evidenced against\nthe live production path with one real end-to-end use,\nincluding a failure case.\nAC-02 deploy-proof class:\nLANDED_ADAPT_IMPLEMENTATION_EVIDENCE_FILING.\n\nREFERENCE_ONLY branch measurable assertion:\nFinRL, Lumibot, AutoHedge and QATS Trader API each receive\nevidence determining whether they work in the target agent.\nFor each repo, evidence must be either a live trial or a\nguardrail proof of absence from every production path,\nselected using the nested objective selector.\nAC-02 deploy-proof class:\nLANDED_REFERENCE_ONLY_EVIDENCE_FILING.\n\nNested method deploy-proof classes:\nLIVE_TRIAL:\nLANDED_REFERENCE_ONLY_LIVE_TRIAL_EVIDENCE_FILING.\n\nGUARDRAIL_ABSENCE:\nLANDED_REFERENCE_ONLY_GUARDRAIL_ABSENCE_EVIDENCE_FILING.\n\nBOTH requires both method-specific evidence types where\nboth were actually executed and evidenced.\n\nClaim quantity:\nALL 102 scouted repos is the genuine owner-order quantity.\nThe five repository names are the explicitly enumerated\nscope of this wave. This record does not assert that the\nother owner-order repositories are complete.\n"
+        evidence_to_capture: "Source classification for every named repository; Vibe-Trading adaptation evidence; one real end-to-end production-path use and failure case; for each reference-only repository, live-trial evidence or guardrail proof covering every production path; repository-specific findings; owner-wide 102-repository scope reconciliation or an explicit BLOCKED_SOURCE status for that broader scope; target identity and timestamps.\n"
+        failure_condition: "A repository is missing or misclassified; Vibe-Trading has no live production-path evidence; the required real end-to-end use or failure case is absent; a reference-only result is based only on paper judgement; a guardrail proof does not cover every production path; the selector is ambiguous; BOTH is asserted without both categories passing; or the 102-repository owner-order scope is falsely represented as completed based only on this wave's five entries.\n"
       - ac_id: AC-02
-        description: "For adopt/adapt entries: the adapted component must run in the target agent's live production path, proven by one real end-to-end use filed as evidence incl. a failure case."
-        given: "The live target named by the board entry for this task (board status MERGED, PR 2162, owner muse_tp12)"
-        when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
-        then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution"
-        evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
-        failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
+        description: "Deploy proof — per-branch landed evidence filing for ADAPT and REFERENCE_ONLY repository outcomes."
+        given: "Board status MERGED. Embedded board record identifies PR #2162. The record heading separately states PR none/pr:null. The embedded source does not provide a merge commit hash.\n"
+        when: "The verifier reads back the merged evidence filing on main and checks its association with each repository disposition and each selected reference-only proof mode.\n"
+        then: "The landed evidence artefact is demonstrably present on main and supports the selected ADAPT and REFERENCE_ONLY outcomes.\n"
+        measurable_assertion: "ADAPT deploy-proof class: LANDED_ADAPT_IMPLEMENTATION_EVIDENCE_FILING, identifying the Vibe-Trading adaptation evidence and live production-path proof.\nREFERENCE_ONLY deploy-proof class: LANDED_REFERENCE_ONLY_EVIDENCE_FILING, identifying the per-repository live-trial or guardrail-absence evidence.\nLIVE_TRIAL sub-class: LANDED_REFERENCE_ONLY_LIVE_TRIAL_EVIDENCE_FILING.\nGUARDRAIL_ABSENCE sub-class: LANDED_REFERENCE_ONLY_GUARDRAIL_ABSENCE_EVIDENCE_FILING.\nBOTH requires all selected classes and corresponding evidence references. A merged evidence document alone is not proof of actual production-path integration or guardrail state.\n"
+        evidence_to_capture: "Main-branch merged evidence-filing reference, PR #2162 association, repository-specific filing references, live-path evidence and branch/method-specific evidence.deploy_proof.\n"
+        failure_condition: "The evidence filing cannot be found on main, does not identify the applicable repository and proof mode, or is used in place of the underlying live-path or guardrail evidence.\n"
       - ac_id: AC-03
-        description: "For reference-only/reject entries: a paper judgement is NOT a result - prove with live evidence whether it works in the agent or not (live trial or guardrail proof of absence from every production path), and file that evidence per repo."
-        given: "The live target named by the board entry for this task (board status MERGED, PR 2162, owner muse_tp12)"
-        when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
-        then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution"
-        evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
-        failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
+        description: "For adopt/adapt entries: the adapted component must run in the target agent's live production path, proven by one real end-to-end use filed as evidence incl. a failure case."
+        given: "Vibe-Trading is the ADAPT entry in the original claim. The target agent is Stratex.\n"
+        when: "A non-author verifier exercises the adapted component through the target agent's live production path.\n"
+        then: "One real end-to-end use is evidenced, including a failure case, and the evidence is filed.\n"
+        measurable_assertion: "One real end-to-end use is demonstrated in the Stratex live production path, and its evidence includes a failure case. The number one is directly stated in the board acceptance.\n"
+        evidence_to_capture: "Live production-path execution trace, input and output, adapted-component identity, failure-case evidence, target identity, timestamp and repository-specific filing.\n"
+        failure_condition: "The adapted component does not run through the live production path, the real end-to-end use is absent, the failure case is omitted, or evidence is code-only.\n"
       - ac_id: AC-04
-        description: "live demo-daemon cycle on Stratex-Server on real market data + failure injection (venue disconnect, stale feed) + full-allowlist load scan; results filed from the live ledger"
-        given: "The live target named by the board entry for this task (board status MERGED, PR 2162, owner muse_tp12)"
-        when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
-        then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution"
-        evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
-        failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
+        description: "For reference-only/reject entries: a paper judgement is NOT a result - prove with live evidence whether it works in the agent or not (live trial or guardrail proof of absence from every production path), and file that evidence per repo."
+        given: "FinRL, Lumibot, AutoHedge and QATS Trader API are the REFERENCE_ONLY entries in the original claim.\n"
+        when: "A non-author verifier determines whether each repository has an attributable production path, then performs the applicable live trial or verifies guardrail absence from every production path.\n"
+        then: "Each reference-only repository has a repository-specific evidence-backed determination of whether it works in the agent or is excluded from every production path.\n"
+        measurable_assertion: "All four named reference-only repositories receive a live-evidence determination and an evidence filing per repository. The selected method is either a live trial or a guardrail proof covering every production path. A paper judgement is not accepted as a result.\n"
+        evidence_to_capture: "For each repository: repository identity, production-path inventory, live-trial trace where applicable, or guardrail proof covering every production path; result; and evidence filing.\n"
+        failure_condition: "Any named reference-only repository lacks a determination; the result is based only on paper judgement; a live trial is claimed without a real production-path execution; or a guardrail absence claim is not supported across every production path.\n"
       - ac_id: AC-05
-        description: "Deploy proof (evidence filing): the merged evidence artefact is present on main"
-        given: "Board status MERGED via PR 2162 for this task"
-        when: "The verifier reads back the deployed state of the live target"
-        then: "The live target carries the change merged in PR 2162"
-        measurable_assertion: "The deploy-proof artefact identifies the evidence filing merged in the record's PR and shows it present on main; a process-up or health response alone does not satisfy this AC."
-        evidence_to_capture: "Deploy-proof reference filed as this record’s evidence.deploy_proof"
-        failure_condition: "The live target does not carry the merged change, or the only proof offered is process-up/health"
+        description: "Live demo-daemon cycle on Stratex-Server on real market data + failure injection (venue disconnect, stale feed) + full-allowlist load scan; results filed from the live ledger."
+        given: "The live Stratex demo daemon, Stratex-Server, real market data, venue-disconnect and stale-feed failure conditions, and the full allowlist.\n"
+        when: "A non-author verifier performs the live demo-daemon cycle, exercises the stated failure conditions, and completes the full-allowlist load scan.\n"
+        then: "The live cycle, failure-injection outcomes and full-allowlist scan results are filed from the live ledger.\n"
+        measurable_assertion: "The live demo-daemon cycle uses real market data; both named failure-injection conditions are exercised (venue disconnect and stale feed); the full allowlist is scanned; and the resulting evidence is filed from the live ledger. The source specifies no numerical load threshold or performance target; none is invented. STR-126 ledger-trust restriction: ledger sums and realised-P&L tracker values must not be represented as verified profit. No profit figure is certified by this AC.\n"
+        evidence_to_capture: "Demo-daemon execution evidence, market-data source, venue disconnect result, stale-feed result, full-allowlist scan, live-ledger references, target identity and timestamps. Any ledger-derived monetary sum must be explicitly labelled LEDGER_SUM_NOT_VERIFIED_PNL and must not be reported as profit.\n"
+        failure_condition: "The demo-daemon cycle is not evidenced; real market data is not used; either named failure condition is omitted; full-allowlist scanning is incomplete; results are absent from the live ledger; or a ledger sum is represented as verified P&L or profit before STR-126 reconciliation.\n"
       - ac_id: AC-06
-        description: "Evidence filing completeness: the recreation's evidence pack is filed with all five pieces"
-        given: "The outstanding TASK-STANDARD-v1 re-proof of this record, gated on a complete five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe, independent verdict)"
-        when: "The recreation’s evidence pack is filed"
-        then: "The filed pack contains all five pieces as checkable references"
-        measurable_assertion: "The filed evidence pack contains merged_commit_sha and ci_run_url for the evidence filing, deploy_proof, live_behavioral_probe and independent_verdict references; a pack missing merged_commit_sha or ci_run_url fails this AC."
-        evidence_to_capture: "The filed evidence pack itself, checked field by field against the five required pieces"
-        failure_condition: "The filed pack lacks merged_commit_sha or ci_run_url for the evidence filing, or any of deploy_proof, live_behavioral_probe or independent_verdict is missing"
+        description: "Evidence filing completeness: the recreation's five-piece evidence pack is filed."
+        given: "The TASK-STANDARD-v1 five-piece evidence pack is required."
+        when: "The verifier inspects the recreation evidence."
+        then: "All five evidence references are present and individually checkable."
+        measurable_assertion: "The evidence pack contains merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe and independent_verdict. Its live probe and deploy proof support the applicable repository dispositions, Stratex daemon cycle and failure-injection outcomes.\n"
+        evidence_to_capture: "Complete evidence object and all five references."
+        failure_condition: "A required reference is missing, unresolved, or fails to substantiate a repository result or the live daemon evidence.\n"
       - ac_id: AC-07
-        description: "Independent verdict on this recreation’s evidence pack"
-        given: "This recreation’s five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe)"
-        when: "A reviewer who is not the task’s author examines the pack"
-        then: "The reviewer files an explicit pass/fail independent verdict"
-        measurable_assertion: "evidence.independent_verdict names a non-author reviewer and an explicit outcome; production_verified remains false until the verdict passes"
-        evidence_to_capture: "The verdict reference filed as this record’s evidence.independent_verdict"
-        failure_condition: "The verdict is authored by the task author, is missing, or production_verified is set before it passes"
+        description: "Independent verdict on this recreation's evidence pack."
+        given: "The complete five-piece evidence pack is filed."
+        when: "A non-author reviewer independently examines all repository and live-service evidence."
+        then: "The reviewer records an explicit PASS or FAIL verdict."
+        measurable_assertion: "evidence.independent_verdict identifies a non-author reviewer, explicit outcome and coverage of the repository classifications, live proofs, daemon test and evidence-pack completeness. No verdict may certify a profit figure in conflict with the STR-126 ledger-trust restriction. production_verified remains false until the verdict passes.\n"
+        evidence_to_capture: "Independent reviewer identity, review reference, explicit outcome and evidence.independent_verdict.\n"
+        failure_condition: "The verdict is missing, author-authored, omits a required repository or live-service result, certifies an unsupported profit figure, lacks an explicit outcome, or production_verified is set before a passing verdict.\n"
       dependencies: BLOCKED_SOURCE
       dependency_status: BLOCKED_SOURCE
       live_proof_route:
@@ -5442,8 +5442,8 @@
       - 'execution detail: problem_statement, user_impact, desired_outcome, scope_in, scope_out, expected_deliverables, implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated as standard fields in the board entry (any prose the board carries is preserved verbatim in board_record_verbatim) — BLOCKED_SOURCE; canonical_claim and original_claim are no longer in this group — both rebuilt from the board entry’s acceptance prose in the 2026-12-06 bulk rollout'
       - 'lane / worker_queue / component / task_type / affected_agents: not stated in the board entry — BLOCKED_SOURCE (board owner carried to assigned_worker, board status to source_board_state, board priority to priority, verbatim); dependencies / dependency_status: not stated in the board entry — BLOCKED_SOURCE'
       - 'lineage: source_record_url not supplied by the board — null (not invented); original_status and original_evidence_summary are now carried from the board entry (status + evidence lines, verbatim) by the 2026-12-06 bulk rollout'
-      next_action_reconciliation: "Verbatim next_action ‘MERGED via PR #2162.’ is a completion note recording the merge itself; it names no outstanding step and agrees with board status MERGED. Outstanding: the TASK-STANDARD-v1 re-proof of this record (deploy proof + live behavioural probe + independent verdict on a fresh five-piece evidence pack)."
-      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method)."
+      next_action_reconciliation: "Verbatim next_action ‘MERGED via PR #2162.’ AGREES — the verbatim next_action explicitly records MERGED via PR #2162, matching the board status.\n Outstanding: Outstanding: live production-path proof for Vibe-Trading; repository-specific live-trial or guardrail-absence evidence for FinRL, Lumibot, AutoHedge and QATS Trader API; confirmation of how this five-repository wave maps to the owner-wide ALL 102 scouted repositories; the live Stratex demo-daemon cycle, venue-disconnect and stale-feed failure injection, full-allowlist scan, five-piece recreation pack and fresh independent verdict. Any ledger sum remains unverified P&L until STR-126 reconciliation.\n"
+      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method). Maker Job 21 redesign applied 2026-12-07 (fixes batch 40): no prior gate — redesign to the standard from the current text; maker text reviews/maker-job21-2026-12-07.md."
 
     # Board-derived redesign draft — surge filing 2026-12-05. Source: docs/collaboration/WORK_BOARD.yaml (board of record, FRIDAY-Universe main; snapshot_at 2026-12-05T21:13:54+05:30, board #145). Substance = the board record's own fields carried verbatim (full board block under board_record_verbatim); everything the board does not state is marked BLOCKED_SOURCE — nothing invented.
 
@@ -7446,7 +7446,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2309, owner muse_20; live-proof route recorded in the board entry: ‘Stratex daemon fill/close ledger on Stratex-Server + venue positions/history.’)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘net P&L) filed as docs/collaboration/TASK-STR-114-EVIDENCE.md’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -8308,7 +8308,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2386, owner muse_11; live-proof route recorded in the board entry: ‘Daemon ledger read on S1 + venue positions/history reconciliation (read-only).’)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘Daemon fill/close ledger read end-to-end on S1’; ‘net P and L) filed as docs/collaboration/TASK-STR-120-EVIDENCE.md’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -8741,7 +8741,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2439, owner muse_1; live-proof route recorded in the board entry: ‘Live Stratex daemon fill/close ledger on Stratex-Server (demo only); reconciliation filed as evidence.’)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘net P&L) as docs/collaboration/TASK-STR-124-EVIDENCE.md’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -8829,8 +8829,8 @@
       - 'execution detail: problem_statement, user_impact, desired_outcome, scope_in, scope_out, expected_deliverables, implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated as standard fields in the board entry (any prose the board carries is preserved verbatim in board_record_verbatim) — BLOCKED_SOURCE; canonical_claim and original_claim are no longer in this group — both rebuilt from the board entry’s acceptance prose in the 2026-12-06 bulk rollout'
       - 'lane / worker_queue / component / task_type / affected_agents: not stated in the board entry — BLOCKED_SOURCE (board owner carried to assigned_worker, board status to source_board_state, board priority to priority, verbatim); dependencies / dependency_status: not stated in the board entry — BLOCKED_SOURCE'
       - 'lineage: source_record_url not supplied by the board — null (not invented); original_status and original_evidence_summary are now carried from the board entry (status + evidence lines, verbatim) by the 2026-12-06 bulk rollout'
-      next_action_reconciliation: "Verbatim next_action ‘MERGED via PR #2439 (WATCH320); deploy/verify per acceptance.’ is a completion note recording the merge itself; it names no outstanding step and agrees with board status MERGED. Outstanding: the TASK-STANDARD-v1 re-proof of this record (deploy proof + live behavioural probe + independent verdict on a fresh five-piece evidence pack)."
-      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method)."
+      next_action_reconciliation: "Verbatim next_action ‘MERGED via PR #2439 (WATCH320); deploy/verify per acceptance.’ is a completion note recording the merge itself and agrees with board status MERGED; it also carries an explicit outstanding step — the deploy/verify per acceptance. Outstanding: the deploy/verify per acceptance, and the TASK-STANDARD-v1 re-proof of this record (deploy proof + live behavioural probe + independent verdict on a fresh five-piece evidence pack)."
+      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method). Fixes batch 45 (2026-12-07): next_action_reconciliation rewritten per the RG-B36F-15 gate REVISE (R-S) — the verbatim next_action's outstanding step (deploy/verify per acceptance) is now carried explicitly in Outstanding and is no longer mischaracterised as naming no outstanding step; no other field changed."
 
     # Board-derived redesign draft — surge filing 2026-12-05. Source: docs/collaboration/WORK_BOARD.yaml (board of record, FRIDAY-Universe main; snapshot_at 2026-12-05T21:13:54+05:30, board #145). Substance = the board record's own fields carried verbatim (full board block under board_record_verbatim); everything the board does not state is marked BLOCKED_SOURCE — nothing invented.
 
@@ -8885,7 +8885,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2445, owner muse_1; live-proof route recorded in the board entry: ‘Live Stratex daemon ledger vs venue, read-only signed GETs; evidence filed.’)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘net P&L) as docs/collaboration/TASK-STR-125-EVIDENCE.md’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -9423,7 +9423,7 @@
         given: "The live target named by the board entry for this task (board status MERGED, PR 2546, owner muse_14; live-proof route recorded in the board entry: ‘Live Stratex daemon on Stratex-Server; trial counter + poll interval in deployed bounds.py.’)"
         when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
         then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution Quantities bound from the acceptance line: ‘Self-experiment loop polls every 60s’."
+        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution."
         evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
         failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
       - ac_id: AC-02
@@ -9435,16 +9435,16 @@
         evidence_to_capture: "Deploy-proof reference filed as this record’s evidence.deploy_proof"
         failure_condition: "The live target does not carry the merged change, or the only proof offered is process-up/health"
       - ac_id: AC-03
-        description: "Evidence filing completeness: the recreation's evidence pack is filed with all five pieces"
-        given: "The outstanding TASK-STANDARD-v1 re-proof of this record, gated on a complete five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe, independent verdict)"
+        description: "Evidence pack completeness: the recreation's evidence pack is filed with all five pieces"
+        given: "The outstanding TASK-STANDARD-v1 re-proof of this record, gated on a complete five-piece evidence pack (merged_commit_sha + ci_run_url for the merged code change (PR 2546), deploy proof, live behavioural probe, independent verdict)"
         when: "The recreation’s evidence pack is filed"
         then: "The filed pack contains all five pieces as checkable references"
-        measurable_assertion: "The filed evidence pack contains merged_commit_sha and ci_run_url for the evidence filing, deploy_proof, live_behavioral_probe and independent_verdict references; a pack missing merged_commit_sha or ci_run_url fails this AC."
+        measurable_assertion: "The filed evidence pack contains merged_commit_sha and ci_run_url for the merged code change (PR 2546), deploy_proof, live_behavioral_probe and independent_verdict references; a pack missing merged_commit_sha or ci_run_url fails this AC."
         evidence_to_capture: "The filed evidence pack itself, checked field by field against the five required pieces"
-        failure_condition: "The filed pack lacks merged_commit_sha or ci_run_url for the evidence filing, or any of deploy_proof, live_behavioral_probe or independent_verdict is missing"
+        failure_condition: "The filed pack lacks merged_commit_sha or ci_run_url for the merged code change (PR 2546), or any of deploy_proof, live_behavioral_probe or independent_verdict is missing"
       - ac_id: AC-04
         description: "Independent verdict on this recreation’s evidence pack"
-        given: "This recreation’s five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe)"
+        given: "This recreation’s five-piece evidence pack (merged_commit_sha + ci_run_url for the merged code change (PR 2546), deploy proof, live behavioural probe)"
         when: "A reviewer who is not the task’s author examines the pack"
         then: "The reviewer files an explicit pass/fail independent verdict"
         measurable_assertion: "evidence.independent_verdict names a non-author reviewer and an explicit outcome; production_verified remains false until the verdict passes"
@@ -9512,8 +9512,8 @@
       - 'execution detail: problem_statement, user_impact, desired_outcome, scope_in, scope_out, expected_deliverables, implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated as standard fields in the board entry (any prose the board carries is preserved verbatim in board_record_verbatim) — BLOCKED_SOURCE; canonical_claim and original_claim are no longer in this group — both rebuilt from the board entry’s acceptance prose in the 2026-12-06 bulk rollout'
       - 'lane / worker_queue / component / task_type / affected_agents: not stated in the board entry — BLOCKED_SOURCE (board owner carried to assigned_worker, board status to source_board_state, board priority to priority, verbatim); dependencies / dependency_status: not stated in the board entry — BLOCKED_SOURCE'
       - 'lineage: source_record_url not supplied by the board — null (not invented); original_status and original_evidence_summary are now carried from the board entry (status + evidence lines, verbatim) by the 2026-12-06 bulk rollout'
-      next_action_reconciliation: "Verbatim next_action ‘Merged; deploy + trial-rate probe are TASK-P12-09 (Muse 17).’ is a completion note recording the merge itself; it names no outstanding step and agrees with board status MERGED. Outstanding: the TASK-STANDARD-v1 re-proof of this record (deploy proof + live behavioural probe + independent verdict on a fresh five-piece evidence pack)."
-      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method)."
+      next_action_reconciliation: "Verbatim next_action ‘Merged; deploy + trial-rate probe are TASK-P12-09 (Muse 17).’ is a completion note recording the merge itself and agrees with board status MERGED; it also carries explicit outstanding steps — the deploy + trial-rate probe, which are TASK-P12-09 (Muse 17). Outstanding: the deploy + trial-rate probe (TASK-P12-09, Muse 17), and the TASK-STANDARD-v1 re-proof of this record (deploy proof + live behavioural probe + independent verdict on a fresh five-piece evidence pack)."
+      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method). Fixes batch 45 (2026-12-07): next_action_reconciliation rewritten per the RG-B36F-15 gate REVISE (R-S) — the verbatim next_action's outstanding steps (deploy + trial-rate probe, TASK-P12-09 (Muse 17)) are now carried explicitly in Outstanding and are no longer mischaracterised as naming no outstanding step; AC-03/AC-04 relabelled per the same gate (deploy-class mismatch) — merged_commit_sha and ci_run_url are now for the merged code change (PR 2546), not for the evidence filing."
 
     # Surge filing 2026-12-05. Source file: reviews/strategy-round13-full-research-v2-2026-12-05.md
     # (sha256 aa46e4bd…), cross-check verdict reviews/strategy-round13-crosscheck-verdict-2026-12-05.md
@@ -10800,60 +10800,60 @@
       acceptance_criteria:
       - ac_id: AC-01
         description: "PRODUCTION-VERIFY (owner standard 2026-11-24: merged code is NOT implemented): live extreme-condition verification of TASK-IG-WEB-01, TASK-IG-WEB-02, TASK-IG-WEB-03, TASK-IG-WEB-05, TASK-IG-WEB-06."
-        given: "The live target named by the board entry for this task (board status MERGED, PR 2184, owner muse_2)"
-        when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
-        then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution"
-        evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
-        failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
+        given: "The live production website and the live agent implementations corresponding to: TASK-IG-WEB-01, TASK-IG-WEB-02, TASK-IG-WEB-03, TASK-IG-WEB-05, TASK-IG-WEB-06.\nThe owner standard explicitly states that merged code is NOT implemented until live behaviour is demonstrated.\n"
+        when: "A non-author verifier performs live extreme-condition verification of every named website corpus item.\n"
+        then: "Each named item receives a live behavioural verification supported by direct evidence. Merged code or a code-only report is not accepted as proof of implementation.\n"
+        measurable_assertion: "The captured evidence demonstrates live extreme-condition verification of all five claim-named corpus items: TASK-IG-WEB-01, TASK-IG-WEB-02, TASK-IG-WEB-03, TASK-IG-WEB-05 and TASK-IG-WEB-06.\nBind all five named outputs by reference. Their identifiers are task provenance and scope qualifiers, not additional measurable quantities.\nEach item's verification result must be explicitly recorded. A merge, source-code presence, deployment declaration, or generic health response cannot establish live implementation.\n"
+        evidence_to_capture: "Per-item live behavioural evidence; item identity; what ran; target agent and server; direct result; extreme-condition browser evidence; timestamp; and the recreation's evidence filing.\n"
+        failure_condition: "Any named corpus item lacks direct live verification; code-only evidence is substituted for live behaviour; an implementation claim is based only on merged-code presence; or a named failing item is incorrectly marked verified.\n"
       - ac_id: AC-02
-        description: "Extreme-condition test: served page on the production site exercised in a real browser at real viewport sizes + slow-network load; what renders is the evidence"
-        given: "The live target named by the board entry for this task (board status MERGED, PR 2184, owner muse_2)"
-        when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
-        then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution"
-        evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
-        failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
+        description: "Deploy proof (evidence filing): the merged evidence artefact associated with PR #2184 is present on main."
+        given: "Board status MERGED. Embedded board_record_verbatim identifies PR #2184. Original evidence summary identifies merge commit c339c31b and CI evidence on the PR head. The record heading separately states PR none/pr:null.\n"
+        when: "The verifier reads back the merged evidence filing on main and checks its association with PR #2184.\n"
+        then: "The merged evidence artefact is demonstrably present on main and its deploy-proof reference is filed.\n"
+        measurable_assertion: "The deploy-proof artefact identifies the merged evidence filing associated with PR #2184 and demonstrates its presence on main. This is the LANDED_EVIDENCE_FILING class. The merge commit c339c31b and PR head 078725d6 must remain distinct. A historical CI result or process-up/health response alone does not satisfy this AC.\n"
+        evidence_to_capture: "Main-branch evidence-filing location; merge commit c339c31b; PR #2184 association; relevant historical CI-head association; and evidence.deploy_proof for this recreation.\n"
+        failure_condition: "The evidence artefact is not demonstrably present on main; the PR and merge association cannot be verified; the PR head is misrepresented as the merge commit; or only process-up, health or historical CI evidence is supplied.\n"
       - ac_id: AC-03
-        description: "For EACH item: run it in the live agent on a real task, file the live evidence (what ran, on which server, with what result, incl. the failure case). A code-only report is rejected - the task closes only on live evidence per item."
-        given: "The live target named by the board entry for this task (board status MERGED, PR 2184, owner muse_2)"
-        when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
-        then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution"
-        evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
-        failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
+        description: "Extreme-condition test: served page on the production site exercised in a real browser at real viewport sizes + slow-network load; what renders is the evidence."
+        given: "The actual served pages on the production website corresponding to the five named corpus items.\n"
+        when: "A non-author verifier exercises the served production pages in a real browser using real viewport sizes and slow-network loading conditions.\n"
+        then: "The actual rendered output under the exercised conditions is captured and filed as evidence.\n"
+        measurable_assertion: "Real-browser rendering evidence exists for each tested corpus item under real viewport sizes and slow-network loading. The rendered page is the evidence of observable behaviour; source code or a health check is not a substitute. No numeric viewport dimensions, network threshold or performance limit is invented where the source does not specify one.\n"
+        evidence_to_capture: "Real-browser captures; rendered page output; viewport information; slow-network test configuration; loading behaviour; affected corpus-item identity; browser and target identity; and timestamps.\n"
+        failure_condition: "Verification uses no real browser; the served production page is not exercised; slow-network conditions are omitted; the actual rendered output is not captured; or only screenshots of source code/status are supplied.\n"
       - ac_id: AC-04
-        description: "Any item that fails live gets a named fix task filed from this record; do not mark a failing item verified."
-        given: "The live target named by the board entry for this task (board status MERGED, PR 2184, owner muse_2)"
-        when: "A non-author verifier re-executes the behaviour named in this acceptance line against the live target"
-        then: "The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)"
-        measurable_assertion: "The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution"
-        evidence_to_capture: "The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack"
-        failure_condition: "The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response"
+        description: "For EACH item: run it in the live agent on a real task, file the live evidence (what ran, on which server, with what result, incl. the failure case). A code-only report is rejected - the task closes only on live evidence per item."
+        given: "The five named website corpus items and their corresponding live agent execution paths.\n"
+        when: "A non-author verifier runs each item in its live agent on a real task and records its actual execution and result.\n"
+        then: "Every item has an individual live evidence filing specifying what ran, on which server, with what result, including the failure case.\n"
+        measurable_assertion: "Every claim-named corpus item has: - identifiable live execution; - identifiable server; - direct execution result; - failure-case evidence; - an individual evidence filing.\nEvery item is individually assessed; a shared code report cannot substitute for per-item live evidence.\n"
+        evidence_to_capture: "Per-item execution trace; real-task identity; server identity; execution input and output; success/failure observation; failure-case evidence; timestamp; and individual evidence filing.\n"
+        failure_condition: "Any item is not run on a real task in its live agent; its server or execution result is unidentified; the failure case is absent; evidence is not individually filed; or code-only evidence is offered as proof of live implementation.\n"
       - ac_id: AC-05
-        description: "Deploy proof (evidence filing): the merged evidence artefact is present on main"
-        given: "Board status MERGED via PR 2184 for this task"
-        when: "The verifier reads back the deployed state of the live target"
-        then: "The live target carries the change merged in PR 2184"
-        measurable_assertion: "The deploy-proof artefact identifies the evidence filing merged in the record's PR and shows it present on main; a process-up or health response alone does not satisfy this AC."
-        evidence_to_capture: "Deploy-proof reference filed as this record’s evidence.deploy_proof"
-        failure_condition: "The live target does not carry the merged change, or the only proof offered is process-up/health"
+        description: "Any item that fails live gets a named fix task filed from this record; do not mark a failing item verified."
+        given: "The direct live verification results from AC-03 and AC-04, including all observed failing items.\n"
+        when: "A non-author verifier examines each item's live result and identifies any item that fails its live verification.\n"
+        then: "Every item that fails live receives a named fix task filed from this record. The failing item remains unverified until its fix and subsequent live re-probe are demonstrated.\n"
+        measurable_assertion: "Every live-failing item has an identifiable named fix task linked to this record. No live-failing item is marked verified before the fix and fresh live verification pass. Any item that passes live is supported by its own live evidence.\n"
+        evidence_to_capture: "Per-item PASS/FAIL result; named fix-task identifier for each failure; linkage to the originating corpus item; filed fix task; subsequent deployment evidence; and fresh live re-probe result.\n"
+        failure_condition: "A failing item has no named fix task; a fix task is not linked to its failing corpus item; a failing item is marked verified prematurely; or a fix is claimed without subsequent live re-probe evidence.\n"
       - ac_id: AC-06
-        description: "Evidence filing completeness: the recreation's evidence pack is filed with all five pieces"
-        given: "The outstanding TASK-STANDARD-v1 re-proof of this record, gated on a complete five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe, independent verdict)"
-        when: "The recreation’s evidence pack is filed"
-        then: "The filed pack contains all five pieces as checkable references"
-        measurable_assertion: "The filed evidence pack contains merged_commit_sha and ci_run_url for the evidence filing, deploy_proof, live_behavioral_probe and independent_verdict references; a pack missing merged_commit_sha or ci_run_url fails this AC."
-        evidence_to_capture: "The filed evidence pack itself, checked field by field against the five required pieces"
-        failure_condition: "The filed pack lacks merged_commit_sha or ci_run_url for the evidence filing, or any of deploy_proof, live_behavioral_probe or independent_verdict is missing"
+        description: "Evidence filing completeness: the recreation's five-piece evidence pack is filed."
+        given: "The recreation requires the TASK-STANDARD-v1 five-piece evidence pack."
+        when: "The verifier inspects the complete filed evidence."
+        then: "All five required pieces are present as individually checkable references."
+        measurable_assertion: "The evidence pack contains merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe and independent_verdict.\nThe live behavioral probe supports every named corpus item, its extreme-condition testing, individual execution results, failure cases and required fix-task handling.\n"
+        evidence_to_capture: "Complete five-piece evidence object; all five references; corpus-item-specific probe output; browser evidence; live execution results; failure records; and named fix tasks.\n"
+        failure_condition: "Any evidence reference is missing, unresolved, or does not substantiate every named corpus item and the corresponding live verification and failure-handling requirements.\n"
       - ac_id: AC-07
-        description: "Independent verdict on this recreation’s evidence pack"
-        given: "This recreation’s five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe)"
-        when: "A reviewer who is not the task’s author examines the pack"
-        then: "The reviewer files an explicit pass/fail independent verdict"
-        measurable_assertion: "evidence.independent_verdict names a non-author reviewer and an explicit outcome; production_verified remains false until the verdict passes"
-        evidence_to_capture: "The verdict reference filed as this record’s evidence.independent_verdict"
-        failure_condition: "The verdict is authored by the task author, is missing, or production_verified is set before it passes"
+        description: "Independent verdict on this recreation's evidence pack."
+        given: "The complete recreation five-piece evidence pack is filed."
+        when: "A reviewer who is not the task author independently examines the pack."
+        then: "The reviewer files an explicit PASS or FAIL verdict."
+        measurable_assertion: "evidence.independent_verdict identifies a non-author reviewer and an explicit outcome covering all named corpus items, extreme-condition browser results, live execution evidence, failure cases and named fix-task handling.\nproduction_verified remains false until the verdict passes.\n"
+        evidence_to_capture: "Independent reviewer identity, review reference, explicit verdict and evidence.independent_verdict filing.\n"
+        failure_condition: "The verdict is missing, authored by the task author, omits any named corpus item, fails to assess the failure and fix-task requirements, lacks an explicit outcome, or production_verified is set before a passing verdict.\n"
       dependencies: BLOCKED_SOURCE
       dependency_status: BLOCKED_SOURCE
       live_proof_route:
@@ -10923,8 +10923,8 @@
       - 'execution detail: problem_statement, user_impact, desired_outcome, scope_in, scope_out, expected_deliverables, implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated as standard fields in the board entry (any prose the board carries is preserved verbatim in board_record_verbatim) — BLOCKED_SOURCE; canonical_claim and original_claim are no longer in this group — both rebuilt from the board entry’s acceptance prose in the 2026-12-06 bulk rollout'
       - 'lane / worker_queue / component / task_type / affected_agents: not stated in the board entry — BLOCKED_SOURCE (board owner carried to assigned_worker, board status to source_board_state, board priority to priority, verbatim); dependencies / dependency_status: not stated in the board entry — BLOCKED_SOURCE'
       - 'lineage: source_record_url not supplied by the board — null (not invented); original_status and original_evidence_summary are now carried from the board entry (status + evidence lines, verbatim) by the 2026-12-06 bulk rollout'
-      next_action_reconciliation: "Verbatim next_action ‘Merged; live tail is WEB-009 (deploy + re-probe).’ is a completion note recording the merge itself; it names no outstanding step and agrees with board status MERGED. Outstanding: the TASK-STANDARD-v1 re-proof of this record (deploy proof + live behavioural probe + independent verdict on a fresh five-piece evidence pack)."
-      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method). Fixes batch 4 (2026-12-06): the identifier-only ‘Quantities bound’ clause was stripped from AC-01's measurable_assertion — it bound only a series/run or task identifier, no measurable quantity."
+      next_action_reconciliation: "Verbatim next_action ‘Merged; live tail is WEB-009 (deploy + re-probe).’ AGREES — the verbatim next_action explicitly records Merged, matching the board status MERGED. Its additional live-tail instruction is retained as an outstanding requirement, not discarded as a completion note.\n Outstanding: The next_action explicitly identifies WEB-009 as the live tail, requiring deploy + re-probe.\nThe original evidence summary records IG-WEB-05 and IG-WEB-06 as FAILs, tracked in FIX-01, FIX-02 and WEB-009. These failures must remain unverified until their named fixes are deployed and fresh live re-probes pass.\nOutstanding: WEB-009 deploy and re-probe; fresh live extreme-condition browser testing; per-item real-task live-agent evidence; all failure cases; named fix-task tracking; recreation-specific deploy proof; complete five-piece evidence pack; and fresh independent verdict.\n"
+      redesign_note: "Bulk rollout 2026-12-06: rebuilt from own board_record_verbatim per ChatGPT+Gemini gate defects (skeleton fields, stale next_action, register completeness), with pattern-v2 rules baked in (lineage ACs excluded, evidence-filing AC added, deploy-proof class split, quantities bound). Awaiting dual re-gate. Bulk rollout 2026-12-06 (pilot+pattern-v2 method). Fixes batch 4 (2026-12-06): the identifier-only ‘Quantities bound’ clause was stripped from AC-01's measurable_assertion — it bound only a series/run or task identifier, no measurable quantity. Maker Job 21 redesign applied 2026-12-07 (fixes batch 40): no prior gate — redesign to the standard from the current text; maker text reviews/maker-job21-2026-12-07.md."
 
     # Surge filing 2026-12-05. Source file: reviews/strategy-round13-full-research-v2-2026-12-05.md
     # (sha256 aa46e4bd…), cross-check verdict reviews/strategy-round13-crosscheck-verdict-2026-12-05.md

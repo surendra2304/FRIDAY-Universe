@@ -1,6 +1,6 @@
 {
  "published": "2026-12-07",
- "publisher": "coordinator republish run (supersedes PR #4004 / PR #4012 copies)",
+ "publisher": "coordinator republish run 2 (supersedes PR #4108 copies)",
  "transport_limits": {
   "max_part_bytes": 3100000,
   "max_part_records": 200
@@ -8,9 +8,9 @@
  "sources": [
   {
    "source_file": "UNIVERSAL_TASKS.yaml",
-   "source_bytes": 16631204,
-   "source_sha256": "71ad52af8b115dea52d683235beed9193fbd021edb79d39f225dcdfe69fe4446",
-   "source_git_blob_sha": "539be6108a149eab828d43c31fb203034e5428a6",
+   "source_bytes": 16816873,
+   "source_sha256": "5ff1dfea7d9c3fc54d083b9583d6d508970c2a57c818ac2694a610525b03f470",
+   "source_git_blob_sha": "62e0aef6336cd85bde05b83d0f5cebe10d6f515f",
    "total_records_task_id_lines": 2087,
    "parts": [
     {
@@ -48,24 +48,24 @@
     },
     {
      "file": "UNIVERSAL_TASKS_part04.yaml",
-     "bytes": 1160113,
-     "sha256": "6d6932eae61d81ad9f36e6535404acc49d5b47f1be384d95f34350b295f38cde",
-     "git_blob_sha": "2d69cfab566797ec69f30d129b99702d74d08124",
+     "bytes": 1182525,
+     "sha256": "15dc70fd2fa72eaaa58ff47521cd5f5ca5640fbd307193c29619312e36002acd",
+     "git_blob_sha": "a7f75c63ce8e3856c242e07f5f8eb4cdef7e50b5",
      "records": 200,
      "byte_range": [
       1055498,
-      2215611
+      2238023
      ]
     },
     {
      "file": "UNIVERSAL_TASKS_part05.yaml",
-     "bytes": 1733942,
-     "sha256": "aa34dea10dc9eb57d779fca23fe4b4f6f22fdecdf2281d39b8772ea5c00e1cde",
-     "git_blob_sha": "1eb0ca49790632fa9600a7ccebdcd5353b8b2130",
+     "bytes": 1841816,
+     "sha256": "c818b8d019d2c01e57526015629556af0e3243511ff0737b2c19d2c89ee0424f",
+     "git_blob_sha": "92c9baa00539c8e59c4605774e08473f2a770046",
      "records": 200,
      "byte_range": [
-      2215611,
-      3949553
+      2238023,
+      4079839
      ]
     },
     {
@@ -75,79 +75,79 @@
      "git_blob_sha": "0091c38a8922d372c8f5acc5aa664f8c00b3766b",
      "records": 200,
      "byte_range": [
-      3949553,
-      5445506
+      4079839,
+      5575792
      ]
     },
     {
      "file": "UNIVERSAL_TASKS_part07.yaml",
-     "bytes": 2173239,
-     "sha256": "885b3d430e2f8510646b01ef1bc177241afe25321597c580ae2ca19b75c15c4a",
-     "git_blob_sha": "0c43deda83d6c525e3bde2f42f0e07b3f1eab594",
+     "bytes": 2174104,
+     "sha256": "3077d4ebf1a4b544b787850e2ffe2e386eb1a4fd6794e5b3594952bba294b1f1",
+     "git_blob_sha": "d480b2df2c25114fed62375b3263478ec13967e3",
      "records": 200,
      "byte_range": [
-      5445506,
-      7618745
+      5575792,
+      7749896
      ]
     },
     {
      "file": "UNIVERSAL_TASKS_part08.yaml",
-     "bytes": 2664526,
-     "sha256": "75e9f6115c83a02fc252640455c0d388f5332f1074448c7ea41fb919d5641c5e",
-     "git_blob_sha": "34420339ad634669f16a9bc9c5f47cc1120eb423",
+     "bytes": 2679409,
+     "sha256": "6e5b216e3ad0c3427e82a58abc2bf17c2bf3b0c3ac47018227a958bedd911889",
+     "git_blob_sha": "ddef671a0edc6e86bc61f09f27abc3d87a26f892",
      "records": 200,
      "byte_range": [
-      7618745,
-      10283271
+      7749896,
+      10429305
      ]
     },
     {
      "file": "UNIVERSAL_TASKS_part09.yaml",
-     "bytes": 2665067,
-     "sha256": "1380fe5d1c758798bc5460eadf161aadb254212dae863b78cae2cdc7a6a85183",
-     "git_blob_sha": "2d8732f49618d0518fc6d09218006c625144bf64",
+     "bytes": 2695706,
+     "sha256": "dd65b737635a7fc6aaa08ea14d2c708051612637c9f43150db131112a9189078",
+     "git_blob_sha": "c0543c9ef6b88cec9c82c26215bea546223905a5",
      "records": 200,
      "byte_range": [
-      10283271,
-      12948338
+      10429305,
+      13125011
      ]
     },
     {
      "file": "UNIVERSAL_TASKS_part10.yaml",
-     "bytes": 2575783,
-     "sha256": "440a533f424055a6361be1fd34a48350c7835d7ef9e0cf04e4d2dd0fc7f859dd",
-     "git_blob_sha": "6f0f5ee86308882a7cdda19dcd0425cba11e4821",
+     "bytes": 2575626,
+     "sha256": "0c694535aab4254e6aaeba4264c3ff61ba724325c92f5eee506afc9220d104fc",
+     "git_blob_sha": "95c58e1ee34c07724d45e2a4c64cab0cf38145f4",
      "records": 200,
      "byte_range": [
-      12948338,
-      15524121
+      13125011,
+      15700637
      ]
     },
     {
      "file": "UNIVERSAL_TASKS_part11.yaml",
-     "bytes": 1107083,
-     "sha256": "a668f5cc53c95a7cf2755dbf6fcba256d867453be61c2bf7f831b807e690ebd7",
-     "git_blob_sha": "fd2ada06d96ee3e5327ee9e03e164e47408d863b",
+     "bytes": 1116236,
+     "sha256": "a9193dd082d8111cc7bda5dc8c6c910e254f9b3834047a72aa618d978efb1a09",
+     "git_blob_sha": "9a8f88193b9eaa10a28052440df2622c4db53e3e",
      "records": 87,
      "byte_range": [
-      15524121,
-      16631204
+      15700637,
+      16816873
      ]
     }
    ]
   },
   {
    "source_file": "REDESIGNED_POOL.yaml",
-   "source_bytes": 6909894,
-   "source_sha256": "533825443c52946dba916209c69c7e3d40366131b41b8d46c37ecc13bad6725d",
-   "source_git_blob_sha": "eb7c1b73cf17d870019a6078aeedcd54b66fb1a7",
-   "total_records_task_id_lines": 545,
+   "source_bytes": 9356820,
+   "source_sha256": "a4a2cffe979ae2cb8c4277b6d2e0d8ab88145391a75166c6985e276f001527b2",
+   "source_git_blob_sha": "d69dd1002c414f2644f353938aca9d3774d331a3",
+   "total_records_task_id_lines": 736,
    "parts": [
     {
      "file": "REDESIGNED_POOL_part01.yaml",
      "bytes": 2350513,
-     "sha256": "b09d1013d837cc4fab38d67c0a78a2a6bcff322108dd1e3cfff965c165219f90",
-     "git_blob_sha": "fc2ba41ff08d40a5a8ac535679fab3dbe9eefb14",
+     "sha256": "4f22fdec7221d257c65c77839de9b9f9e7b3d1b564a11403367ce4cdee653468",
+     "git_blob_sha": "6e49f9750ddf602621c6cb364f6ea356af93b35a",
      "records": 200,
      "byte_range": [
       0,
@@ -167,13 +167,24 @@
     },
     {
      "file": "REDESIGNED_POOL_part03.yaml",
-     "bytes": 2015552,
-     "sha256": "6abc2d83cd3c351ac4f5b68d5ec8e69d41ec0f80756b0d026926c904aa9b0382",
-     "git_blob_sha": "7691600b60eb9a4fdcb87efa3c85678307082f99",
-     "records": 145,
+     "bytes": 2744736,
+     "sha256": "7d7b21ea4de4be2254198c027fb119aa35da478327670d33cf70efdc456b7885",
+     "git_blob_sha": "e2d413c45a9ba1cc59fad8c4d87afe2c2ab34364",
+     "records": 200,
      "byte_range": [
       4894342,
-      6909894
+      7639078
+     ]
+    },
+    {
+     "file": "REDESIGNED_POOL_part04.yaml",
+     "bytes": 1717742,
+     "sha256": "e9625b2e6a0475177ed66395577345501c1ddfa2d83f9a254cfa8e87d330dd00",
+     "git_blob_sha": "4cdb76f59801ae4e1f02487f8c8c80d7218ec848",
+     "records": 136,
+     "byte_range": [
+      7639078,
+      9356820
      ]
     }
    ]
