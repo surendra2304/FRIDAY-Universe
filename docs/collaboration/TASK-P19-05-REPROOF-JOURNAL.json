@@ -1,0 +1,23 @@
+{
+  "window_start": "2026-12-05T01:42:32Z",
+  "window_end": "2026-12-07T01:42:32Z",
+  "retained_since": "2026-12-05T01:43:06Z",
+  "ready_probes": 3454,
+  "keyword_counts": {
+    "escalat": 0,
+    "deliver": 0,
+    "Telegram": 0,
+    "notif": 0,
+    "repair": 0,
+    "SelfHealing": 0,
+    "supervisor": 0,
+    "streak": 0,
+    "did not restore health": 0,
+    "cycle": 0,
+    "ERROR": 6,
+    "CRITICAL": 0,
+    "WARN": 55
+  },
+  "total_lines": 4744,
+  "restarts": 1
+}
