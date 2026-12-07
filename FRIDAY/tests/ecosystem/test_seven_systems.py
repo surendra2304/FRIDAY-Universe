@@ -85,7 +85,16 @@ def test_master_daily_briefing_workflow_seven_systems():
 
 
 def test_cross_system_research_and_trading_workflows():
-    orchestrator = CrossSystemOrchestrator()
+    class IntelXStub:
+        def submit_research(self, **kwargs):
+            return {
+                "success": True,
+                "run_id": "intelx-test-run",
+                "findings": [{"claim": "Sourced test result", "citations": ["https://example.test/source"]}],
+                "contradictions": [],
+            }
+
+    orchestrator = CrossSystemOrchestrator(intelx_manager=IntelXStub())
 
     # 1. "Research quantum computing security then brief my trading team"
     res_brief = orchestrator.execute_research_and_trading_brief(
@@ -101,7 +110,9 @@ def test_cross_system_research_and_trading_workflows():
     res_mkt = orchestrator.investigate_market_volatility_and_positions(asset="ETH")
     assert res_mkt["success"] is True
     assert res_mkt["workflow"] == "MARKET_VOLATILITY_AND_POSITIONS_AUDIT"
-    assert res_mkt["trading_bot_status"]["status"] == "RUNNING"
+    assert res_mkt["trading_bot_status"]["status"] == "NOT_QUERIED"
+    assert res_mkt["positions_audited"] is False
+    assert res_mkt["account_equity"] is None
 
 
 def test_master_emergency_halt_includes_intelx_cancellation():

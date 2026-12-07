@@ -16,7 +16,6 @@ from datetime import datetime, timedelta, timezone
 
 from friday.core.types import TrustLevel
 from friday.memory.research_library import ResearchArchiveEntry, ResearchLibrary
-from friday.skills.intelx_manager import IntelXManagerSkill
 from friday.skills.research_context import ResearchContextInjector
 from friday.workflows.research_coordination import ResearchCoordinationWorkflow
 
@@ -48,10 +47,10 @@ def test_research_library_storage_search_and_cross_referencing():
     assert len(results) >= 1
     assert "Zero-knowledge" in results[0]["topic"]
 
-    # 3. Cross-reference detection
-    cross_refs = library.find_cross_references(topic="Quantum computing cryptography")
-    assert len(cross_refs) >= 1
-    assert "Quantum" in cross_refs[0]["related_topic"]
+    # No research is preloaded; cross-references come from saved entries only.
+    cross_refs = library.find_cross_references(topic="Zero-knowledge transaction verification")
+    assert len(cross_refs) == 1
+    assert "Zero-knowledge" in cross_refs[0]["related_topic"]
 
 
 def test_research_library_confidence_weighted_retention_decay():
@@ -90,7 +89,8 @@ def test_research_context_injector_all_subsystems():
     base_sec = {"posture_score": 92.0, "status": "SECURE"}
     enriched_sec = injector.inject_security_threat_context(base_sec, cve_or_vulnerability="CVE-2026-4401 Critical RCE")
     assert "threat_research_context" in enriched_sec
-    assert enriched_sec["threat_research_context"]["remediation_priority"] == "CRITICAL_ELEVATED"
+    assert enriched_sec["threat_research_context"]["remediation_priority"] == "UNDETERMINED_FROM_RESEARCH"
+    assert "status is unknown" in enriched_sec["threat_research_context"]["threat_intelligence"][0]
 
     # 3. Forge Technical Context
     base_forge = {"task_id": "task-dash-01", "goal": "Build real-time dashboard"}
@@ -104,7 +104,23 @@ def test_research_context_injector_all_subsystems():
 
 
 def test_cross_system_research_coordination_triggers():
-    intelx = IntelXManagerSkill()
+    class IntelXStub:
+        def submit_research(self, *, question, domain_hint, depth):
+            return {
+                "success": True,
+                "run_id": f"intelx-{domain_hint}",
+                "findings": [{
+                    "finding_id": f"finding-{domain_hint}",
+                    "claim": f"Live result for {question}",
+                    "confidence": None,
+                    "citations": ["https://research.example/source"],
+                    "evidence_spans": ["Quoted source evidence"],
+                }],
+                "contradictions": [],
+                "summary_report": "IntelX returned a sourced result.",
+            }
+
+    intelx = IntelXStub()
     library = ResearchLibrary()
     workflow = ResearchCoordinationWorkflow(intelx_skill=intelx, library=library)
 
@@ -116,7 +132,9 @@ def test_cross_system_research_coordination_triggers():
     )
     assert sec_res["success"] is True
     assert sec_res["trigger"] == "SECURITY_RESEARCH_TRIGGER"
-    assert sec_res["findings_count"] >= 1
+    assert sec_res["findings_count"] == 1
+    assert "Live result for" in sec_res["intelx_findings"][0]["claim"]
+    assert sec_res["injected_into_subsystem"] is False
     assert sec_res["trust_level"] == TrustLevel.UNTRUSTED_EXTERNAL.value
 
     # 2. Market Trigger (Trading Volatility)
@@ -127,7 +145,8 @@ def test_cross_system_research_coordination_triggers():
     )
     assert mkt_res["success"] is True
     assert mkt_res["trigger"] == "MARKET_RESEARCH_TRIGGER"
-    assert "institutional" in mkt_res["advisory_context"]
+    assert "advisory only" in mkt_res["advisory_context"]
+    assert mkt_res["intelx_findings"][0]["claim"].startswith("Live result for")
 
     # 3. Competitive Trigger (Nexus Competitor Detection)
     comp_res = workflow.handle_competitive_intelligence_trigger(
@@ -144,4 +163,18 @@ def test_cross_system_research_coordination_triggers():
     )
     assert tech_res["success"] is True
     assert tech_res["trigger"] == "TECHNICAL_RESEARCH_TRIGGER"
-    assert "WebSocket" in tech_res["specification_guidance"]
+    assert tech_res["intelx_findings"][0]["claim"].startswith("Live result for")
+
+
+def test_research_coordination_reports_intelx_failure_without_archiving():
+    class FailedIntelX:
+        def submit_research(self, **kwargs):
+            return {"success": False, "error": "IntelX unavailable"}
+
+    library = ResearchLibrary()
+    workflow = ResearchCoordinationWorkflow(intelx_skill=FailedIntelX(), library=library)
+    result = workflow.handle_market_volatility_trigger("ETH", 4.2)
+    assert result["success"] is False
+    assert result["error"] == "IntelX unavailable"
+    assert workflow.event_history == []
+    assert library.search("ETH") == []

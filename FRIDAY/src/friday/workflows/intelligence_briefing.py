@@ -31,7 +31,7 @@ class IntelligenceBriefingSnapshot:
     spoken_briefing: str
     markdown_report: str
     completed_runs_count: int
-    verified_findings_count: int
+    findings_count: int
     contradictions_count: int
     recommended_topics: list[str]
     trust_level: str = TrustLevel.UNTRUSTED_EXTERNAL.value
@@ -61,7 +61,8 @@ class IntelligenceBriefingWorkflow:
             # 1. Fetch recent research findings and contradictions
             findings = self.intelx.get_research_findings()
             contras = self.intelx.get_contradictions()
-            completed_runs = [r for r in self.intelx._runs.values() if r.phase == "COMPLETED"]
+            completed_runs = [r for r in self.intelx._runs.values() if r.phase in {"COMPLETED", "DEGRADED"}]
+            runs_by_id = {r.run_id: r for r in completed_runs}
 
             # Group findings by domain
             domain_findings: dict[str, list[dict[str, Any]]] = {
@@ -72,49 +73,44 @@ class IntelligenceBriefingWorkflow:
                 "general": [],
             }
             for f in findings:
-                matched_domain = "general"
-                for r in completed_runs:
-                    if any(f["finding_id"] == rf.finding_id for rf in r.findings):
-                        matched_domain = r.domain_hint
-                        break
+                matched_run = runs_by_id.get(str(f.get("run_id") or ""))
+                matched_domain = matched_run.domain_hint if matched_run else "general"
                 if matched_domain not in domain_findings:
                     domain_findings[matched_domain] = []
                 domain_findings[matched_domain].append(f)
 
             # 2. Recommended Follow-Up Research Gaps
-            recommended_topics: list[str] = [
-                "Post-quantum migration timelines for TLS certificates (Hardware latency benchmarks)",
-                "Layer-2 blob calldata compression optimizations under high network congestion",
-                "Competitor AI sales agent conversion tactics in North American enterprise markets",
-            ]
+            # No recommendations are inferred when this process has no
+            # recorded research gaps to support them.
+            recommended_topics: list[str] = []
 
             # 3. Formulate Spoken Briefing (Natural Voice)
-            top_finding_claim = findings[0]["claim"] if findings else "Research pipeline nominal with active background monitoring."
+            top_finding_claim = findings[0]["claim"] if findings else "No IntelX findings are recorded in this process; current world conditions are unknown."
             contra_count_str = f"{len(contras)} disputed claim requiring attention" if len(contras) == 1 else f"{len(contras)} disputed claims"
 
             spoken = (
-                f"Now your daily intelligence briefing: Overnight IntelX research identified "
-                f"{len(findings)} verified findings and {contra_count_str}. "
-                f"In Security: {top_finding_claim} "
-                f"In Market intelligence: Macro liquidity trends remain aligned with quantitative model assumptions. "
-                f"I have surfaced {len(contras)} contradiction in quantum timelines for your review."
+                f"Now your intelligence briefing: FRIDAY has {len(completed_runs)} completed or degraded IntelX run(s), "
+                f"with {len(findings)} returned finding(s) and {contra_count_str}. "
+                f"{top_finding_claim} "
+                "No live operational alignment check is included in this briefing."
             )
 
             # 4. Formulate Markdown Executive Report
             md_lines = [
                 "# 🔬 FRIDAY Daily Intelligence Briefing",
                 f"**Date:** `{now.strftime('%Y-%m-%d %H:%M UTC')}` | **Briefing ID:** `{briefing_id}`",
-                "**Trust Classification:** `UNTRUSTED_EXTERNAL (GROUNDED EVIDENCE)`\n",
-                f"## 1. Overnight Research Completed ({len(completed_runs)} Runs)",
+                "**Trust Classification:** `UNTRUSTED_EXTERNAL`\n",
+                f"## 1. Research Results ({len(completed_runs)} Completed or Degraded Runs)",
             ]
 
             for r in completed_runs:
                 md_lines.append(f"### 📌 {r.question}")
                 md_lines.append(f"- **Domain:** `{r.domain_hint.capitalize()}` | **Depth:** `{r.depth}` | **Progress:** `{r.progress_pct:.0f}%`")
-                md_lines.append(f"- **Verified Findings:** `{len(r.findings)}` | **Contradictions:** `{len(r.contradictions)}`")
+                md_lines.append(f"- **Findings returned by IntelX:** `{len(r.findings)}` | **Contradiction records:** `{len(r.contradictions)}`")
                 if r.findings:
                     f0 = r.findings[0]
-                    md_lines.append(f"- **Top Finding:** *\"{f0.claim}\"* ([{round(f0.confidence*100)}% Conf, {len(f0.citations)} Citations])\n")
+                    confidence = f"{round(f0.confidence * 100)}% reported confidence" if f0.confidence is not None else "confidence not reported"
+                    md_lines.append(f"- **Top IntelX result:** *\"{f0.claim}\"* ({confidence}, {len(f0.citations)} citations)\n")
 
             md_lines.append(f"## 2. Disputed Claims & Contradictions ({len(contras)})")
             if contras:
@@ -127,16 +123,17 @@ class IntelligenceBriefingWorkflow:
                     md_lines.append(f"- **Side B ({p_b['source']})**: \"{p_b['claim']}\"")
                     md_lines.append(f"  - *Evidence*: {p_b['evidence']}\n")
             else:
-                md_lines.append("*Zero contradictions detected across surveyed sources.*\n")
+                md_lines.append("*No contradiction records were returned by IntelX; this does not establish source agreement.*\n")
 
             md_lines.append("## 3. Operational Intelligence Alignment")
-            md_lines.append("- **Quantitative Trading**: Macro liquidity telemetry supports current delta-neutral bias.")
-            md_lines.append("- **Perimeter Security**: Threat research aligns with active WAF mitigation policies.")
-            md_lines.append("- **Nexus Positioning**: Competitor feature analysis indicates advantage in automated self-healing.\n")
+            md_lines.append("- Operational status and agent decisions were not checked by this research-only briefing.\n")
 
             md_lines.append("## 4. Recommended Follow-Up Research")
-            for rec in recommended_topics:
-                md_lines.append(f"- 🔍 **Follow-up**: {rec}")
+            if recommended_topics:
+                for rec in recommended_topics:
+                    md_lines.append(f"- 🔍 **Follow-up**: {rec}")
+            else:
+                md_lines.append("- No follow-up topic was generated from a recorded research gap.")
 
             markdown_report = "\n".join(md_lines)
 
@@ -146,7 +143,7 @@ class IntelligenceBriefingWorkflow:
                 spoken_briefing=spoken,
                 markdown_report=markdown_report,
                 completed_runs_count=len(completed_runs),
-                verified_findings_count=len(findings),
+                findings_count=len(findings),
                 contradictions_count=len(contras),
                 recommended_topics=recommended_topics,
             )

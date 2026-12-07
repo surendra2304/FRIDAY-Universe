@@ -30,23 +30,25 @@ def test_intelligence_briefing_workflow_generation():
 
     snapshot = workflow.generate_daily_intelligence_briefing()
     assert snapshot.briefing_id is not None
-    assert snapshot.verified_findings_count >= 2
-    assert snapshot.contradictions_count >= 1
+    assert snapshot.findings_count == 0
+    assert snapshot.contradictions_count == 0
     assert snapshot.trust_level == TrustLevel.UNTRUSTED_EXTERNAL.value
 
     # 1. Spoken Briefing contains key highlights
     spoken = snapshot.spoken_briefing
-    assert "daily intelligence briefing" in spoken
-    assert "Security" in spoken
+    assert "intelligence briefing" in spoken
+    assert "conditions are unknown" in spoken
     assert "disputed" in spoken
 
     # 2. Markdown Report contains 4 key pillars
     md = snapshot.markdown_report
-    assert "1. Overnight Research Completed" in md
+    assert "1. Research Results" in md
     assert "2. Disputed Claims & Contradictions" in md
     assert "3. Operational Intelligence Alignment" in md
     assert "4. Recommended Follow-Up Research" in md
     assert "UNTRUSTED_EXTERNAL" in md
+    assert "does not establish source agreement" in md
+    assert "were not checked" in md
 
 
 def test_research_suggestion_engine_triggers_and_acceptance():

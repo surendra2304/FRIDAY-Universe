@@ -4,7 +4,7 @@ Orchestrates automated research triggers across the entire ecosystem:
 1. SECURITY_RESEARCH_TRIGGER:
    - Trigger: Sentinel discovers CRITICAL vulnerability / CVE.
    - Action: Submits IntelX deep security research on exploitability, threat actors, and mitigations.
-   - Informs Sentinel risk evaluation and remediation priority.
+   - Returns sourced findings to the caller for review.
 2. MARKET_RESEARCH_TRIGGER:
    - Trigger: Trading Bot advisory detects volatility spike or drawdown event.
    - Action: Submits IntelX market research on macroeconomic catalysts and liquidity drivers.
@@ -12,11 +12,11 @@ Orchestrates automated research triggers across the entire ecosystem:
 3. COMPETITIVE_RESEARCH_TRIGGER:
    - Trigger: Nexus visitor session mentions competitor or operator asks.
    - Action: Submits IntelX competitive intelligence research on competitor features and pricing.
-   - Informs Nexus messaging and landing page positioning.
+   - Returns sourced findings to the caller; does not claim to update Nexus.
 4. TECHNICAL_RESEARCH_TRIGGER:
    - Trigger: Forge receives build request with unfamiliar tech stack or complex architecture.
    - Action: Submits IntelX technical comparison research (e.g. WebSocket vs SSE vs polling).
-   - Informs Forge task build specification and library choices.
+   - Returns sourced findings to the caller; does not claim to update Forge.
 """
 
 import threading
@@ -28,7 +28,6 @@ from friday.core.logging import get_logger
 from friday.core.types import TrustLevel
 from friday.memory.research_library import ResearchLibrary
 from friday.skills.intelx_manager import IntelXManagerSkill
-from friday.skills.research_context import ResearchContextInjector
 
 logger = get_logger("workflows.research_coordination")
 
@@ -55,13 +54,40 @@ class ResearchCoordinationWorkflow:
         self,
         intelx_skill: IntelXManagerSkill | None = None,
         library: ResearchLibrary | None = None,
-        injector: ResearchContextInjector | None = None,
     ) -> None:
         self.intelx = intelx_skill or IntelXManagerSkill()
         self.library = library or ResearchLibrary()
-        self.injector = injector or ResearchContextInjector(library=self.library)
         self.event_history: list[ResearchCoordinationEvent] = []
         self._lock = threading.RLock()
+
+    def _research_and_archive(
+        self, *, query: str, topic: str, domain: str, depth: str
+    ) -> tuple[dict[str, Any] | None, Any | None, str | None]:
+        """Return only IntelX's actual result; archive nothing on failure."""
+        result = self.intelx.submit_research(question=query, domain_hint=domain, depth=depth)
+        if not result.get("success"):
+            return None, None, str(result.get("error") or "IntelX did not return a completed research result")
+        run_id = str(result.get("run_id") or "").strip()
+        if not run_id:
+            return None, None, "IntelX returned no run identifier; result cannot be archived."
+        findings = result.get("findings")
+        if not isinstance(findings, list):
+            findings = []
+        contradictions = result.get("contradictions")
+        if not isinstance(contradictions, list):
+            contradictions = []
+        archive = self.library.save_research_entry(
+            run_id=run_id,
+            topic=topic,
+            domain=domain,
+            depth=depth,
+            findings=findings,
+            contradictions_count=len(contradictions),
+            markdown_report=result.get("summary_report"),
+        )
+        result["findings"] = findings
+        result["contradictions"] = contradictions
+        return result, archive, None
 
     # =========================================================================
     # 1. SECURITY_RESEARCH_TRIGGER
@@ -75,39 +101,21 @@ class ResearchCoordinationWorkflow:
     ) -> dict[str, Any]:
         """Triggered when Sentinel identifies critical vulnerability; delegates threat intel research."""
         query = (
-            f"What is known about {cve_id} ({vulnerability_title})? "
+            f"What is known about {cve_id} ({vulnerability_title}), severity reported as {severity}? "
             f"Active exploitation in the wild? Available mitigations and threat actors?"
         )
-        res = self.intelx.submit_research(question=query, domain_hint="security", depth="deep_dive")
-        run_id = res["run_id"]
-
-        # Synthetic research findings for downstream consumption
-        findings = [
-            {
-                "finding_id": f"f-{cve_id.lower()}-01",
-                "claim": f"{cve_id} weaponized in public exploits with active scanning observed.",
-                "confidence": 0.94,
-                "citations": ["CISA Known Exploited Vulnerabilities Catalog", "NVD Database"],
-                "evidence_spans": ["PoC released within 48 hours of disclosure."],
-            },
-            {
-                "finding_id": f"f-{cve_id.lower()}-02",
-                "claim": "Patch or WAF rule blocking malicious request headers prevents exploitation.",
-                "confidence": 0.96,
-                "citations": ["Vendor Security Advisory"],
-                "evidence_spans": ["WAF signature rule mitigates ingress payload."],
-            },
-        ]
-
-        # Save to persistent library
-        arch = self.library.save_research_entry(
-            run_id=run_id,
+        res, arch, error = self._research_and_archive(
+            query=query,
             topic=f"Security Threat Intel: {cve_id} - {vulnerability_title}",
             domain="security",
             depth="deep_dive",
-            findings=findings,
-            contradictions_count=0,
         )
+        if error or res is None or arch is None:
+            return {"success": False, "trigger": "SECURITY_RESEARCH_TRIGGER", "error": error,
+                    "cve_id": cve_id, "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value}
+        run_id = res["run_id"]
+        findings = res["findings"]
+        contradictions = res["contradictions"]
 
         event = ResearchCoordinationEvent(
             event_id=f"evt-sec-res-{len(self.event_history)+1}",
@@ -116,8 +124,8 @@ class ResearchCoordinationWorkflow:
             target_topic=f"{cve_id}: {vulnerability_title}",
             run_id=run_id,
             findings_count=len(findings),
-            contradictions_count=0,
-            injected_into_subsystem=True,
+            contradictions_count=len(contradictions),
+            injected_into_subsystem=False,
         )
         with self._lock:
             self.event_history.append(event)
@@ -129,7 +137,10 @@ class ResearchCoordinationWorkflow:
             "cve_id": cve_id,
             "archive_id": arch.entry_id,
             "findings_count": len(findings),
-            "remediation_guidance": "Elevate remediation priority to P0; deploy WAF mitigation rule immediately.",
+            "contradictions_count": len(contradictions),
+            "intelx_findings": findings,
+            "remediation_guidance": "Review IntelX's cited evidence and verify the affected asset before selecting a mitigation.",
+            "injected_into_subsystem": False,
             "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
         }
 
@@ -146,29 +157,20 @@ class ResearchCoordinationWorkflow:
         """Triggered when Trading Bot detects volatility; delegates macro/market research."""
         query = (
             f"What events and macroeconomic catalysts are driving {asset} volatility today? "
-            f"Regulatory updates? Large institutional order flow?"
+            f"Condition observed: {condition_note}. Regulatory updates? Large institutional order flow?"
         )
-        res = self.intelx.submit_research(question=query, domain_hint="market", depth="standard")
-        run_id = res["run_id"]
-
-        findings = [
-            {
-                "finding_id": f"f-market-{asset.lower()}-01",
-                "claim": f"{asset} volatility catalyzed by spot ETF net inflows of $420M and CPI print expectations.",
-                "confidence": 0.89,
-                "citations": ["Bloomberg Terminal Telemetry", "CoinDesk Institutional Market Wrap"],
-                "evidence_spans": ["Institutional liquidity depth shifted by 14% on primary order books."],
-            }
-        ]
-
-        arch = self.library.save_research_entry(
-            run_id=run_id,
+        res, arch, error = self._research_and_archive(
+            query=query,
             topic=f"Market Volatility Intelligence: {asset} ({price_change_pct:+.2f}%)",
             domain="market",
             depth="standard",
-            findings=findings,
-            contradictions_count=0,
         )
+        if error or res is None or arch is None:
+            return {"success": False, "trigger": "MARKET_RESEARCH_TRIGGER", "error": error,
+                    "asset": asset, "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value}
+        run_id = res["run_id"]
+        findings = res["findings"]
+        contradictions = res["contradictions"]
 
         event = ResearchCoordinationEvent(
             event_id=f"evt-mkt-res-{len(self.event_history)+1}",
@@ -177,8 +179,8 @@ class ResearchCoordinationWorkflow:
             target_topic=f"{asset} Volatility ({price_change_pct:+.2f}%)",
             run_id=run_id,
             findings_count=len(findings),
-            contradictions_count=0,
-            injected_into_subsystem=True,
+            contradictions_count=len(contradictions),
+            injected_into_subsystem=False,
         )
         with self._lock:
             self.event_history.append(event)
@@ -190,7 +192,10 @@ class ResearchCoordinationWorkflow:
             "asset": asset,
             "archive_id": arch.entry_id,
             "findings_count": len(findings),
-            "advisory_context": f"Volatility on {asset} driven by institutional ETF flows. Maintain risk constraints; never auto-trade.",
+            "contradictions_count": len(contradictions),
+            "intelx_findings": findings,
+            "advisory_context": f"IntelX research for {asset} is advisory only; do not trade on this result alone.",
+            "injected_into_subsystem": False,
             "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
         }
 
@@ -206,29 +211,21 @@ class ResearchCoordinationWorkflow:
         """Triggered when Nexus detects competitor mentions; delegates competitive intelligence research."""
         query = (
             f"Comprehensive competitive analysis on {competitor_name}: "
-            f"Product feature matrix, pricing tiers, strengths, and market positioning."
+            f"Product feature matrix, pricing tiers, strengths, and market positioning. "
+            f"Research context: {source_context}."
         )
-        res = self.intelx.submit_research(question=query, domain_hint="competitive", depth="standard")
-        run_id = res["run_id"]
-
-        findings = [
-            {
-                "finding_id": f"f-comp-{competitor_name.lower()[:5]}-01",
-                "claim": f"{competitor_name} charges $499/mo enterprise tier without automated self-healing operators.",
-                "confidence": 0.92,
-                "citations": ["Competitor Pricing Page Archive", "G2 Enterprise SaaS Reviews"],
-                "evidence_spans": ["Lacks integrated multi-subsystem autonomous panic orchestration."],
-            }
-        ]
-
-        arch = self.library.save_research_entry(
-            run_id=run_id,
+        res, arch, error = self._research_and_archive(
+            query=query,
             topic=f"Competitive Analysis: {competitor_name}",
             domain="competitive",
             depth="standard",
-            findings=findings,
-            contradictions_count=0,
         )
+        if error or res is None or arch is None:
+            return {"success": False, "trigger": "COMPETITIVE_RESEARCH_TRIGGER", "error": error,
+                    "competitor": competitor_name, "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value}
+        run_id = res["run_id"]
+        findings = res["findings"]
+        contradictions = res["contradictions"]
 
         event = ResearchCoordinationEvent(
             event_id=f"evt-comp-res-{len(self.event_history)+1}",
@@ -237,8 +234,8 @@ class ResearchCoordinationWorkflow:
             target_topic=f"Competitor: {competitor_name}",
             run_id=run_id,
             findings_count=len(findings),
-            contradictions_count=0,
-            injected_into_subsystem=True,
+            contradictions_count=len(contradictions),
+            injected_into_subsystem=False,
         )
         with self._lock:
             self.event_history.append(event)
@@ -250,7 +247,9 @@ class ResearchCoordinationWorkflow:
             "competitor": competitor_name,
             "archive_id": arch.entry_id,
             "findings_count": len(findings),
-            "positioning_recommendation": f"Highlight autonomous self-healing and zero-markup execution against {competitor_name}.",
+            "contradictions_count": len(contradictions),
+            "intelx_findings": findings,
+            "injected_into_subsystem": False,
             "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
         }
 
@@ -268,27 +267,18 @@ class ResearchCoordinationWorkflow:
             f"Technical architecture analysis: {architecture_question} — "
             f"Performance benchmarks, engineering complexity, and browser compatibility."
         )
-        res = self.intelx.submit_research(question=query, domain_hint="technical", depth="standard")
-        run_id = res["run_id"]
-
-        findings = [
-            {
-                "finding_id": f"f-tech-{len(self.event_history)+1}-01",
-                "claim": "WebSockets achieve 4x lower latency than polling for bi-directional live telemetry.",
-                "confidence": 0.95,
-                "citations": ["MDN WebSocket Guidelines", "High Performance Browser Networking"],
-                "evidence_spans": ["Full-duplex framing eliminates HTTP header overhead on recurrent frames."],
-            }
-        ]
-
-        arch = self.library.save_research_entry(
-            run_id=run_id,
+        res, arch, error = self._research_and_archive(
+            query=query,
             topic=f"Technical Architecture: {architecture_question}",
             domain="technical",
             depth="standard",
-            findings=findings,
-            contradictions_count=0,
         )
+        if error or res is None or arch is None:
+            return {"success": False, "trigger": "TECHNICAL_RESEARCH_TRIGGER", "error": error,
+                    "forge_task_id": forge_task_id, "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value}
+        run_id = res["run_id"]
+        findings = res["findings"]
+        contradictions = res["contradictions"]
 
         event = ResearchCoordinationEvent(
             event_id=f"evt-tech-res-{len(self.event_history)+1}",
@@ -297,8 +287,8 @@ class ResearchCoordinationWorkflow:
             target_topic=architecture_question,
             run_id=run_id,
             findings_count=len(findings),
-            contradictions_count=0,
-            injected_into_subsystem=True,
+            contradictions_count=len(contradictions),
+            injected_into_subsystem=False,
         )
         with self._lock:
             self.event_history.append(event)
@@ -310,6 +300,8 @@ class ResearchCoordinationWorkflow:
             "forge_task_id": forge_task_id,
             "archive_id": arch.entry_id,
             "findings_count": len(findings),
-            "specification_guidance": "Include WebSocket full-duplex protocol with heartbeat ping/pong in Forge spec.",
+            "contradictions_count": len(contradictions),
+            "intelx_findings": findings,
+            "injected_into_subsystem": False,
             "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
         }

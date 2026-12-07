@@ -159,10 +159,18 @@ class CrossSystemOrchestrator:
     def execute_research_and_trading_brief(self, topic: str) -> dict[str, Any]:
         """Coordinates deep research via IntelX and contextualizes for the trading risk team."""
         research = self.intelx.submit_research(question=topic, domain_hint="market", depth="standard")
-        summary = (
-            f"Research Brief for Trading Team: IntelX completed research on '{topic}'. "
-            f"Synthesized findings with 92% confidence score. Risk advisory: Macro volatility expected."
-        )
+        if not research.get("success"):
+            return {
+                "success": False,
+                "workflow": "RESEARCH_AND_TRADING_BRIEF",
+                "topic": topic,
+                "research": research,
+                "trading_team_briefing": [],
+                "error": research.get("error") or "IntelX research did not complete.",
+                "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
+            }
+        findings = research.get("findings") if isinstance(research.get("findings"), list) else []
+        summary = f"IntelX returned {len(findings)} finding(s) for '{topic}'. Review source evidence; this is advisory context only."
         return {
             "success": True,
             "workflow": "RESEARCH_AND_TRADING_BRIEF",
@@ -175,21 +183,34 @@ class CrossSystemOrchestrator:
         }
 
     def investigate_market_volatility_and_positions(self, asset: str = "BTC") -> dict[str, Any]:
-        """Runs parallel IntelX market research and Trading Bot positions audit."""
+        """Runs IntelX research; trading positions remain unknown until queried live."""
         research = self.intelx.submit_research(
             question=f"What is driving crypto market volatility on {asset} today?",
             domain_hint="market",
             depth="quick_scan",
         )
-        trade_status = {"status": "RUNNING", "equity_usdt": 10450.0, "active_positions": 2}
+        if not research.get("success"):
+            return {
+                "success": False,
+                "workflow": "MARKET_VOLATILITY_AND_POSITIONS_AUDIT",
+                "asset": asset,
+                "research": research,
+                "trading_bot_status": {"status": "NOT_QUERIED"},
+                "positions_audited": False,
+                "account_equity": None,
+                "status": "RESEARCH_FAILED",
+                "error": research.get("error") or "IntelX research did not complete.",
+                "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
+            }
         return {
             "success": True,
             "workflow": "MARKET_VOLATILITY_AND_POSITIONS_AUDIT",
             "asset": asset,
             "research_run_id": research["run_id"],
-            "trading_bot_status": trade_status,
-            "positions_audited": 2,
-            "account_equity": 10450.0,
-            "status": "COMPLETED",
+            "research": research,
+            "trading_bot_status": {"status": "NOT_QUERIED"},
+            "positions_audited": False,
+            "account_equity": None,
+            "status": "RESEARCH_COMPLETED_TRADING_NOT_QUERIED",
             "trust_level": TrustLevel.UNTRUSTED_EXTERNAL.value,
         }
