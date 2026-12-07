@@ -1306,7 +1306,19 @@ class StratexTradingEngine:
                             )
                             pnl_info = None
 
-                    if pnl_info:
+                    # TASK-P22-903: broker figures are trusted only when the
+                    # adapter actually saw fills (trades > 0). The adapter
+                    # returns a zeros dict when its venue read found nothing,
+                    # and booking that as broker truth wrote zero-gross rows
+                    # for 8 Dec-3..5 FORWARD_TEST closes (missing closes
+                    # 3 -> 11; the fills were on the venue all along). With
+                    # no fills, fall through to the ticker estimate below —
+                    # never book $0. Same rule as multi_venue_engine's close
+                    # path, which already guards on trades > 0.
+                    broker_figures = bool(
+                        pnl_info and int(pnl_info.get("trades", 0) or 0) > 0
+                    )
+                    if broker_figures:
                         net = float(pnl_info.get("net", 0.0) or 0.0)
                         gross = float(pnl_info.get("gross", net) or 0.0)
                         fees = float(pnl_info.get("fees", 0.0) or 0.0)
@@ -1420,7 +1432,7 @@ class StratexTradingEngine:
                                 "exit_time": time.time(),
                                 "gross_pnl": gross,
                                 "fees": fees,
-                                "fees_source": "broker" if pnl_info else "estimate",
+                                "fees_source": "broker" if broker_figures else "estimate",
                                 "net_pnl": net,
                                 "exit_reason": "SL_TP_BROKER",
                                 "order_id": str(getattr(pos, "position_id", "") or ""),

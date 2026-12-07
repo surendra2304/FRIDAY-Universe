@@ -476,6 +476,58 @@ def _find_order(
     return best[1] if best else None
 
 
+def _find_realized_anchor(
+    row: Dict[str, Any],
+    groups: List[Dict[str, Any]],
+    price: float,
+    ts_epoch: float,
+    gross_pnl: float,
+) -> Optional[Dict[str, Any]]:
+    """Realized-P&L-anchored order fallback (exit side only).
+
+    TASK-P22-903 (BTC double-open): the daemon opened the same BTCUSDT
+    SHORT twice 9 s apart (two position tags, 0.0053 @ 53077.1 each), so
+    the broker held 0.0106 while the tracked position — and the booked
+    ledger row — carried 0.0053. The venue close (BUY 0.0106 @ 47357,
+    realized +60.6331) fails the qty leg by 100%, so per-fill and
+    order matching miss it and the close is double-counted as missing
+    (window identity residual -60.67). Qty is the daemon's tracked
+    figure and is the unreliable leg here; the venue's own realized
+    P&L (+60.6331) is the row's gross (+60.63306) to 0.0000, at the
+    same price and within 17 s. Match on symbol + side + VWAP (0.5%)
+    + time (5 min) + realized P&L (CARRY_INCOME_TOL_USD, the file's
+    established tolerance for "same close, different read": the venue
+    realized and the row gross are the same figure read twice, so they
+    agree to per-fill rounding) — never on qty. A zero-gross row can
+    never anchor (|0 - realized| <= 0.05 fails for any real close), so
+    the Dec-3..5 zero-gross bookings stay unmatched: their fix is the
+    booking path, not the matcher.
+    """
+    best = None
+    for group in groups:
+        fills = group.get("fills") or []
+        if not fills:
+            continue
+        if not _side_ok(
+            str(row.get("side") or ""), str(group.get("side") or ""), False
+        ):
+            continue
+        if abs(_order_vwap(fills) - price) > max(1e-9, PRICE_TOL_FRAC * abs(price)):
+            continue
+        dt_ms = min(
+            abs(int(f.get("time") or 0) - int(ts_epoch * 1000)) for f in fills
+        )
+        if dt_ms > TIME_TOL_MS:
+            continue
+        realized = _finite(group.get("realized_pnl"))
+        if abs(realized - gross_pnl) > CARRY_INCOME_TOL_USD:
+            continue
+        score = dt_ms + abs(_order_vwap(fills) - price) * 1000.0
+        if best is None or score < best[0]:
+            best = (score, group)
+    return best[1] if best else None
+
+
 def match_ledger_rows(
     rows: List[Dict[str, Any]],
     trades_by_symbol: Dict[str, List[Dict[str, Any]]],
@@ -580,6 +632,19 @@ def match_ledger_rows(
             if group is not None:
                 exit_fills = list(group.get("fills") or [])
                 exit_mode = "order"
+                exit_order_id = str(group.get("order_id"))
+                used_groups.add((symbol, str(group.get("order_id"))))
+        if exit_fill is None and not exit_fills and row.get("exit_time"):
+            # TASK-P22-903: realized-P&L anchor for a close whose tracked
+            # qty is wrong (BTC double-open) — the qty legs above cannot
+            # match it, but the venue's realized P&L is the row's gross.
+            group = _find_realized_anchor(
+                row, _available_groups(), _finite(row.get("exit_price")),
+                _finite(row.get("exit_time")), _finite(row.get("gross_pnl")),
+            )
+            if group is not None:
+                exit_fills = list(group.get("fills") or [])
+                exit_mode = "realized"
                 exit_order_id = str(group.get("order_id"))
                 used_groups.add((symbol, str(group.get("order_id"))))
         for fill in entry_fills + exit_fills:

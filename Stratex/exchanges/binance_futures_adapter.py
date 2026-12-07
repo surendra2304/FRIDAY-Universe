@@ -495,7 +495,19 @@ class BinanceFuturesAdapter(BaseExchange):
         return data
 
     def get_realized_pnl(self, symbol: str, since_ms: Optional[int] = None) -> Dict[str, Any]:
-        """Sum realised PnL and commission from the account's own trade history."""
+        """Sum realised PnL and commission from the account's own trade history.
+
+        TASK-P22-903: the venue read is deliberately NOT startTime-bounded.
+        LEDGER-001 proved a startTime-bounded /fapi/v1/userTrades call
+        silently misses recent fills on demo-fapi, and the daemon's SL/TP
+        reconciler then booked the close at gross 0.0 (the zero-gross
+        bookings behind the Dec-7 residual -60.67: 8 FORWARD_TEST closes
+        booked at $0 whose venue fills the startTime-bounded read had
+        missed). Fetch the recent fills without startTime — the same read
+        the STR-044 reconciler uses — and apply the since_ms floor
+        client-side, so a venue-side miss can no longer come back as a
+        zero-fill zeros dict.
+        """
         zeros: Dict[str, Any] = {
             "gross": 0.0,
             "fees": 0.0,
@@ -505,7 +517,13 @@ class BinanceFuturesAdapter(BaseExchange):
             "last_time": 0,
         }
         try:
-            trades = self.get_user_trades(symbol, start_ms=since_ms)
+            trades = self.get_user_trades(symbol, limit=1000)
+            if since_ms is not None:
+                floor = int(since_ms)
+                trades = [
+                    t for t in trades
+                    if int(t.get("time") or 0) >= floor
+                ]
 
             gross = 0.0
             fees = 0.0
