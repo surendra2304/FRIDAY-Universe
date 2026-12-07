@@ -93,6 +93,10 @@ def get_async_engine(db_url: str | None = None) -> AsyncEngine:
         "pool_size": 10,
         "max_overflow": 20,
         "pool_recycle": 300,
+        # DPY-4011 can close a new Oracle connection during its handshake.
+        # Retry the connection itself so every request benefits, not only the
+        # readiness probe's application-level retry.
+        "connect_args": {"retry_count": 2, "retry_delay": 1},
     }
     _engine = create_async_engine(url, **engine_kwargs)
     logger.info("Database engine initialised for: %s", url.split("@")[-1])
