@@ -1,0 +1,215 @@
+{
+  "subsystems": {
+    "database": {
+      "subsystem": "database",
+      "state": "CLOSED",
+      "consecutive_failures": 0,
+      "failure_ratio": 0.0,
+      "samples": 20,
+      "outage_for_seconds": 0.0,
+      "total_successes": 291,
+      "total_failures": 0,
+      "last_transitions": []
+    },
+    "schema": {
+      "subsystem": "schema",
+      "state": "CLOSED",
+      "consecutive_failures": 0,
+      "failure_ratio": 0.0,
+      "samples": 20,
+      "outage_for_seconds": 0.0,
+      "total_successes": 290,
+      "total_failures": 1,
+      "last_transitions": []
+    },
+    "redis": {
+      "subsystem": "redis",
+      "state": "CLOSED",
+      "consecutive_failures": 0,
+      "failure_ratio": 0.0,
+      "samples": 20,
+      "outage_for_seconds": 0.0,
+      "total_successes": 291,
+      "total_failures": 0,
+      "last_transitions": []
+    },
+    "ai_universe": {
+      "subsystem": "ai_universe",
+      "state": "CLOSED",
+      "consecutive_failures": 0,
+      "failure_ratio": 0.0,
+      "samples": 20,
+      "outage_for_seconds": 0.0,
+      "total_successes": 286,
+      "total_failures": 5,
+      "last_transitions": []
+    },
+    "agents": {
+      "subsystem": "agents",
+      "state": "CLOSED",
+      "consecutive_failures": 0,
+      "failure_ratio": 0.0,
+      "samples": 20,
+      "outage_for_seconds": 0.0,
+      "total_successes": 291,
+      "total_failures": 0,
+      "last_transitions": []
+    },
+    "ingestion": {
+      "subsystem": "ingestion",
+      "state": "CLOSED",
+      "consecutive_failures": 0,
+      "failure_ratio": null,
+      "samples": 0,
+      "outage_for_seconds": 0.0,
+      "total_successes": 0,
+      "total_failures": 0,
+      "last_transitions": []
+    },
+    "tools": {
+      "subsystem": "tools",
+      "state": "CLOSED",
+      "consecutive_failures": 0,
+      "failure_ratio": null,
+      "samples": 0,
+      "outage_for_seconds": 0.0,
+      "total_successes": 0,
+      "total_failures": 0,
+      "last_transitions": []
+    }
+  },
+  "degraded": [],
+  "last_probes": {
+    "database": {
+      "checked_at": "2026-12-06T23:40:14.116885+00:00",
+      "healthy": true,
+      "result": "HEALTHY"
+    },
+    "schema": {
+      "checked_at": "2026-12-06T23:40:20.106824+00:00",
+      "healthy": true,
+      "result": "HEALTHY"
+    },
+    "redis": {
+      "checked_at": "2026-12-06T23:40:20.415459+00:00",
+      "healthy": true,
+      "result": "HEALTHY"
+    },
+    "ai_universe": {
+      "checked_at": "2026-12-06T23:40:30.526671+00:00",
+      "healthy": true,
+      "result": "HEALTHY"
+    },
+    "agents": {
+      "checked_at": "2026-12-06T23:40:30.699321+00:00",
+      "healthy": true,
+      "result": "HEALTHY"
+    },
+    "ingestion": {
+      "checked_at": "2026-12-06T23:40:30.699815+00:00",
+      "healthy": null,
+      "reason": "no probe"
+    },
+    "tools": {
+      "checked_at": "2026-12-06T23:40:30.700758+00:00",
+      "healthy": null,
+      "reason": "no probe"
+    }
+  },
+  "observed_at": "2026-12-06T23:42:30.414121+00:00",
+  "escalations": [
+    {
+      "subsystem": "ai_universe",
+      "reason": "3 repair attempts did not restore health",
+      "at": "2026-12-06T20:32:44.013627+00:00"
+    },
+    {
+      "subsystem": "ai_universe",
+      "reason": "3 repair attempts did not restore health",
+      "at": "2026-12-06T23:12:09.402885+00:00"
+    }
+  ],
+  "escalation_delivery": {
+    "channel": "telegram:api.telegram.org",
+    "channel_configured": true,
+    "attempts": 2,
+    "delivered": 1,
+    "suppressed_duplicates": 0,
+    "last_attempt": {
+      "subsystem": "ai_universe",
+      "reason": "3 repair attempts did not restore health",
+      "at": "2026-12-06T23:12:09.499374+00:00",
+      "channel": "telegram:api.telegram.org",
+      "delivered": true,
+      "status_code": 200,
+      "detail": "delivered"
+    }
+  },
+  "repair_cooldown_seconds": 30.0,
+  "self_healing_enabled": true,
+  "background": {
+    "running": true,
+    "cycles": 291,
+    "errors": 0,
+    "skipped_while_disabled": 0,
+    "last_error": null,
+    "last_checked_at": "2026-12-06T23:34:53.809376+00:00",
+    "last_unhealthy": [],
+    "last_unconfigured": [],
+    "last_repairs": [],
+    "escalation_channel": {
+      "channel": "telegram:api.telegram.org",
+      "channel_configured": true,
+      "attempts": 2,
+      "delivered": 1,
+      "suppressed_duplicates": 0,
+      "last_attempt": {
+        "subsystem": "ai_universe",
+        "reason": "3 repair attempts did not restore health",
+        "at": "2026-12-06T23:12:09.499374+00:00",
+        "channel": "telegram:api.telegram.org",
+        "delivered": true,
+        "status_code": 200,
+        "detail": "delivered"
+      }
+    },
+    "ratio_check": {
+      "threshold_cycles": 10,
+      "delivery_gap_threshold": 3,
+      "unconfigured_streaks": {},
+      "signal_rate": {
+        "database": {
+          "rate": 1.0,
+          "samples": 291
+        },
+        "schema": {
+          "rate": 0.9966,
+          "samples": 291
+        },
+        "redis": {
+          "rate": 1.0,
+          "samples": 291
+        },
+        "ai_universe": {
+          "rate": 0.9828,
+          "samples": 291
+        },
+        "agents": {
+          "rate": 1.0,
+          "samples": 291
+        },
+        "ingestion": {
+          "rate": null,
+          "samples": 0
+        },
+        "tools": {
+          "rate": null,
+          "samples": 0
+        }
+      },
+      "consecutive_failed_deliveries": 0,
+      "channel_broken": false,
+      "last_alert": null
+    }
+  }
+}
