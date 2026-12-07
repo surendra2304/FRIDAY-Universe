@@ -549,6 +549,11 @@ async def crawl_once(session_factory: Any | None = None) -> dict[str, Any]:
             result = await fetcher.fetch(feed_url)
             if result.status_code != 200:
                 stats["errors"] += 1
+                logger.warning(
+                    "[NewsIngester] Feed returned HTTP %s: %s",
+                    result.status_code,
+                    feed_url,
+                )
                 articles = []
             else:
                 feed_text = result.content.decode("utf-8", errors="replace")
