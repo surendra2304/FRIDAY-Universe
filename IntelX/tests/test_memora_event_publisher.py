@@ -66,15 +66,41 @@ async def test_intelx_publishes_signed_idempotent_recipient_notice(monkeypatch):
     assert envelope["intent"] == "intelx.news"
     assert envelope["payload"]["source_url"] == "https://exchange.example/notices/123"
     assert envelope["payload"]["sources"] == [
-        {
-            "url": "https://exchange.example/notices/123",
-            "title": "Exchange notice",
-            "domain": "exchange.example",
-            "publisher": "Example Exchange",
-            "published_at": "2026-09-26T12:00:00Z",
-            "trust_tier": "TRUSTED",
-        }
+        "Exchange notice — https://exchange.example/notices/123"
     ]
+    assert all(isinstance(source, str) and len(source) <= 512 for source in envelope["payload"]["sources"])
+
+
+@pytest.mark.asyncio
+async def test_intelx_source_references_match_memora_bounded_string_contract(monkeypatch):
+    captured = {}
+    settings = SimpleNamespace(
+        ENV="development", MOCK_MODE=False, INTELX_API_KEY="intelx-test-key",
+        MEMORA_URL="https://memora.invalid",
+    )
+    monkeypatch.setattr(memora_events, "get_settings", lambda: settings)
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("INTELX_MEMORA_EVENTS_ENABLED", "true")
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        captured["payload"] = json.loads(request.content)["payload"]
+        return httpx.Response(202, json={"status": "accepted"})
+
+    sources = [
+        {"title": f"Headline {index}", "url": f"https://news.example/{index}"}
+        for index in range(20)
+    ]
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        await memora_events.publish_research_notice(
+            target_agent="all", run_id="source-contract", finding_summary="Sourced digest",
+            category="world_events", domain="news", confidence=0.5,
+            sources=sources, client=client,
+        )
+
+    refs = captured["payload"]["sources"]
+    assert len(refs) == 12
+    assert refs[0] == "Headline 0 — https://news.example/0"
+    assert all(isinstance(ref, str) and len(ref) <= 512 for ref in refs)
 
 
 @pytest.mark.asyncio
