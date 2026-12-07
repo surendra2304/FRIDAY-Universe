@@ -1650,7 +1650,8 @@ jobs:
             tests/test_ig3_vyr01_named_lists.py \
             tests/test_vyr082_layered_marketing.py tests/test_vyr072_fix01_doubled_caption.py \
             tests/test_vyr032_doubled_caption.py tests/test_viral_framing.py \
-            tests/test_qa_gate_runner.py tests/test_vyr059_format_fit.py  # TASK-P11-13 + TASK-VYR-059: collected here for the same reason (REL-068 guard)
+            tests/test_qa_gate_runner.py tests/test_vyr059_format_fit.py \
+            tests/test_viral_loop.py tests/test_viral_loop_audition.py  # VYR-117 subtitle-only excerpt routing regression
 
       - name: Report job duration
         if: always()
