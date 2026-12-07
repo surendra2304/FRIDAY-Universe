@@ -586,13 +586,6 @@ def _drive_framed(monkeypatch, tmp_path, *, gate):
     monkeypatch.setattr(vq, "measure_event_arc", lambda *a, **k: None)
     record = scene_analysis._coerce_record(_clean_payload())
     monkeypatch.setattr(viral_framing, "analyze_scene", lambda *a, **k: record)
-    monkeypatch.setattr(viral_framing, "generate_framing", lambda *a, **k: {
-        "hook": "WAIT FOR IT", "payoff": "HE DID IT",
-        "title": "T", "description": "D",
-    })
-    monkeypatch.setattr(viral_framing, "framing_violations", lambda *a, **k: [])
-    monkeypatch.setattr(vr, "synthesize_commentary",
-                        lambda *a, **k: (tmp_path / "hook.mp3", []))
     monkeypatch.setattr(viral_framing, "framed_cues", lambda *a, **k: [
         {"start": 0.0, "end": 2.0, "text": "GO"},
     ])
@@ -607,7 +600,7 @@ def _drive_framed(monkeypatch, tmp_path, *, gate):
         out.touch()
         return out
 
-    monkeypatch.setattr(viral_framing, "render_framed", _fake_render)
+    monkeypatch.setattr(viral_framing, "render_subtitle_only", _fake_render)
     monkeypatch.setattr(vr, "check_render_caption_tracks", gate)
     monkeypatch.setattr(vr, "build_metadata", lambda *a, **k: {
         "title": "T", "description": "D", "tags": [], "category_id": "",
