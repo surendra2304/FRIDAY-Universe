@@ -31,6 +31,16 @@ from friday.skills.intelx_manager import IntelXManagerSkill
 from friday.workflows.master_briefing import MasterDailyBriefingWorkflow
 
 
+class _ForecastFixture:
+    async def request_futuris_forecast(self, target: str, horizon: str = "24h", confidence_level: float = 0.90):
+        return {"success": True, "metadata": {"forecast_response": {
+            "futuris_forecast_id": "fixture-forecast", "status": "COMPLETED",
+            "confidence": "medium", "prediction": {"point_estimate": 42, "lower_bound": 32, "upper_bound": 52},
+            "model_metadata": {"units": "%"}, "drivers_identified": [],
+            "evidence_class": "synthetic", "evidence_source": "test fixture",
+        }}}
+
+
 def test_eight_system_registry_registration_and_health():
     registry = EcosystemRegistry()
     subs = registry.list_subsystems()
@@ -71,19 +81,19 @@ def test_master_daily_briefing_workflow_eight_systems():
 
 
 def test_cross_system_predictive_scaling_and_risk_workflows():
-    orch = CrossSystemOrchestrator()
+    orch = CrossSystemOrchestrator(futuris_manager=FuturisManagerSkill(forecast_client=_ForecastFixture()))
 
     # 1. Website scaling decision workflow
     scale_res = orch.evaluate_website_scaling_decision()
     assert scale_res["workflow"] == "WEBSITE_SCALING_DECISION"
     assert "recommendation" in scale_res
-    assert "Forecasted Traffic" in scale_res["formatted_summary"]
+    assert "Futuris forecast" in scale_res["formatted_summary"]
 
     # 2. Global risk exposure assessment
     risk_res = orch.assess_global_risk_exposure()
     assert risk_res["workflow"] == "GLOBAL_RISK_EXPOSURE"
-    assert "Trading Drawdown Risk" in risk_res["formatted_summary"]
-    assert "Security Exploit Threat" in risk_res["formatted_summary"]
+    assert "Trading Drawdown Forecast" in risk_res["formatted_summary"]
+    assert "Security Exploit Forecast" in risk_res["formatted_summary"]
 
 
 def test_master_emergency_halt_includes_futuris_cancellation():
@@ -103,7 +113,10 @@ def test_master_emergency_halt_includes_futuris_cancellation():
 
 
 def test_ecosystem_command_router_eight_systems():
-    router = EcosystemCommandRouter()
+    router = EcosystemCommandRouter(
+        futuris_manager=FuturisManagerSkill(forecast_client=_ForecastFixture()),
+        cross_orchestrator=CrossSystemOrchestrator(futuris_manager=FuturisManagerSkill(forecast_client=_ForecastFixture())),
+    )
 
     # 1. Route to Futuris
     res_pred = router.route_command("What does Futuris predict for visitor growth?")
@@ -117,13 +130,17 @@ def test_ecosystem_command_router_eight_systems():
     # 3. Route to Cross-System Scaling
     res_scale = router.route_command("Should I scale up my website?")
     assert res_scale["route"] == SubsystemRoute.ALL.value
-    assert "Website Scaling Recommendation" in res_scale["output"]
+    assert "Website scaling assessment" in res_scale["output"]
 
 
 def test_full_pipeline_research_informed_prediction_synthesis():
     """Validates: Complex question -> IntelX research -> Futuris prediction -> Synthesis."""
-    intelx = IntelXManagerSkill()
-    futuris = FuturisManagerSkill()
+    intelx = IntelXManagerSkill(api_client=lambda *_args: {
+        "status": "SUCCESS",
+        "run_id": "fixture-research",
+        "findings": [{"claim": "Fixture finding", "citations": ["https://example.org/source"]}],
+    })
+    futuris = FuturisManagerSkill(forecast_client=_ForecastFixture())
     decisions = PredictionInformedDecisionEngine(futuris_skill=futuris)
 
     # 1. Research topic via IntelX

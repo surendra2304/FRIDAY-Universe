@@ -26,9 +26,9 @@ class DecisionContext:
     """Enriched decision context containing probabilistic forecasts."""
     domain: str  # forge, trading, nexus, sentinel
     recommendation: str  # PROCEED, QUEUE, DEFER, ADJUST_TIMING, ESCALATE
-    forecast_id: str
+    forecast_id: str | None
     target_metric: str
-    point_estimate: float
+    point_estimate: float | None
     confidence_interval: list[float]
     rationale: str
     trust_level: str = TrustLevel.UNTRUSTED_EXTERNAL.value
@@ -42,24 +42,38 @@ class PredictionInformedDecisionEngine:
         self.futuris = futuris_skill or FuturisManagerSkill()
         self._lock = threading.RLock()
 
+    @staticmethod
+    def _unavailable(domain: str, target: str, forecast: dict[str, Any]) -> DecisionContext:
+        reason = str(forecast.get("error") or "Futuris returned no usable forecast.")
+        return DecisionContext(
+            domain=domain,
+            recommendation="FORECAST_UNAVAILABLE",
+            forecast_id=forecast.get("forecast_id"),
+            target_metric=target,
+            point_estimate=None,
+            confidence_interval=[],
+            rationale=reason,
+        )
+
     def evaluate_forge_task_submission(self, task_spec: dict[str, Any]) -> DecisionContext:
         """Evaluates compiler capacity forecast before submitting a Forge build task."""
         target = "Forge Cluster CPU & Memory Capacity"
         fc = self.futuris.request_forecast(target=target, horizon="2 hours", confidence_level=0.90)
+        if not fc.get("success"):
+            return self._unavailable("forge", target, fc)
         p_high = fc["confidence_interval"][1]
 
         if p_high >= 80.0:
             rec = "QUEUE"
             rat = (
-                f"Futuris predicts high capacity utilization at {fc['point_estimate']}% "
-                f"[{fc['confidence_interval'][0]}% - {p_high}% @ 90% CI]. "
-                f"Suggesting queuing task to prevent compiler starvation."
+                f"Futuris returned {fc['point_estimate']} [{fc['confidence_interval'][0]} - {p_high}]. "
+                "The reported upper bound crosses the configured queue threshold; review before scheduling."
             )
         else:
             rec = "PROCEED"
             rat = (
-                f"Futuris predicts nominal cluster load at {fc['point_estimate']}% "
-                f"[{fc['confidence_interval'][0]}% - {p_high}% @ 90% CI]. Safe to proceed."
+                f"Futuris returned {fc['point_estimate']} [{fc['confidence_interval'][0]} - {p_high}]. "
+                "The reported upper bound is below the configured queue threshold; this is advisory, not a safety guarantee."
             )
 
         logger.info(f"[PREDICTION_DECISION] Forge Evaluation: {rec} — {rat}")
@@ -77,11 +91,13 @@ class PredictionInformedDecisionEngine:
         """Injects volatility forecast into trading advisory context (advisory only)."""
         target = "Crypto Market Volatility Index"
         fc = self.futuris.request_forecast(target=target, horizon="24 hours", confidence_level=0.90)
+        if not fc.get("success"):
+            return self._unavailable("trading", target, fc)
         p_high = fc["confidence_interval"][1]
 
         rat = (
-            f"Futuris predicts 24h market volatility at {fc['point_estimate']} "
-            f"[{fc['confidence_interval'][0]} - {p_high} @ 90% CI]. "
+            f"Futuris returned a 24h market volatility forecast of {fc['point_estimate']} "
+            f"[{fc['confidence_interval'][0]} - {p_high}]. "
             f"Your trading bot's advisory will receive this context for risk evaluation."
         )
 
@@ -100,18 +116,19 @@ class PredictionInformedDecisionEngine:
         """Evaluates website visitor traffic forecast to recommend optimal campaign launch timing."""
         target = "Nexus Website Visitor Traffic"
         fc = self.futuris.request_forecast(target=target, horizon="48 hours", confidence_level=0.90)
+        if not fc.get("success"):
+            return self._unavailable("nexus", target, fc)
         p_low, p_high = fc["confidence_interval"]
 
         rat = (
-            f"Futuris predicts peak visitor conversion window in next 24-36 hours "
-            f"(forecasted traffic index: {fc['point_estimate']} [{p_low} - {p_high} @ 90% CI]). "
-            f"Recommended launch window: Tomorrow 14:00 UTC."
+            f"Futuris returned a visitor traffic estimate of {fc['point_estimate']} [{p_low} - {p_high}] "
+            "for the requested horizon. This forecast does not identify a peak conversion time."
         )
 
         logger.info(f"[PREDICTION_DECISION] Nexus Campaign Timing: {rat}")
         return DecisionContext(
             domain="nexus",
-            recommendation="PROCEED",
+            recommendation="ADVISORY_CONTEXT_ONLY",
             forecast_id=fc["forecast_id"],
             target_metric=target,
             point_estimate=fc["point_estimate"],
@@ -123,19 +140,21 @@ class PredictionInformedDecisionEngine:
         """Evaluates exploitation probability forecast to configure Sentinel scan mode & urgency."""
         target = f"Exploitation Probability for {cve_id}"
         fc = self.futuris.request_forecast(target=target, horizon="24 hours", confidence_level=0.90)
+        if not fc.get("success"):
+            return self._unavailable("sentinel", target, fc)
         p_high = fc["confidence_interval"][1]
 
         if p_high >= 70.0:
             rec = "ESCALATE_IMMEDIATE"
             rat = (
-                f"Futuris predicts 75% probability [{fc['confidence_interval'][0]}% - {p_high}% @ 90% CI] "
-                f"of active CVE exploitation in next 24 hours. Immediate targeted scan recommended."
+                f"Futuris's reported upper bound {p_high} crosses the configured review threshold "
+                f"for {cve_id}. This forecast alone does not establish an exploitation probability."
             )
         else:
             rec = "STANDARD_SCHEDULE"
             rat = (
-                f"Futuris predicts low exploitation risk at {fc['point_estimate']}% "
-                f"[{fc['confidence_interval'][0]}% - {p_high}% @ 90% CI]. Standard passive recon is sufficient."
+                f"Futuris returned {fc['point_estimate']} [{fc['confidence_interval'][0]} - {p_high}] "
+                "and its upper bound is below the configured review threshold. This is advisory only."
             )
 
         logger.info(f"[PREDICTION_DECISION] Sentinel Urgency: {rec} — {rat}")
