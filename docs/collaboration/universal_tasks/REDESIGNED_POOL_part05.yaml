@@ -17015,3 +17015,1401 @@
   - 'scope: scope_in, scope_out and expected_deliverables not separately stated in the brief — BLOCKED_SOURCE'
   - 'lineage: source_record_url and original_status / original_evidence_summary not supplied by the brief — null (not invented)'
   pool_key_basis: post-swap pass 109
+- task_id: TASK-P22-266
+  legacy_id: TASK-P22-266
+  title: 'Futuris: forecast accuracy scoring cycle 31.'
+  task_class: live_service
+  legacy_source_ids:
+  - TASK-P22-266
+  source_record_url: null
+  source_board_state: MERGED
+  original_status: null
+  original_evidence_summary: null
+  recreation_batch: RECREATE-SURGE-2026-12-05
+  record_disposition: ACTIVE_RECREATE
+  duplicate_of: null
+  supersedes: null
+  created_at: 2026-12-05
+  schema_version: 1.0
+  lane: FUTURIS
+  affected_agents:
+  - Futuris
+  component: BLOCKED_SOURCE
+  task_type: BLOCKED_SOURCE
+  priority: P2
+  author: Gemini reviewer lanes (design brief, 2026-12-03) — normalized by surge preparer 2026-12-05
+  worker_queue: FUTURIS
+  assigned_worker: ''
+  target_host: IntelX-Server
+  scoreboard_tier: P1_UNIVERSE
+  problem_statement: 'Family failure note: unpersisted scores or conflating scoring machinery with forecast quality.'
+  user_impact: BLOCKED_SOURCE
+  desired_outcome: forecast accuracy scoring cycle 31 executes on IntelX-Server:8004 and persists score records, without claiming forecast quality proof from scoring machinery alone.
+  original_claim: null
+  canonical_claim: forecast accuracy scoring cycle 31 executes on IntelX-Server:8004 and persists score records, without claiming forecast quality proof from scoring machinery alone.
+  scope_in: BLOCKED_SOURCE
+  scope_out: BLOCKED_SOURCE
+  expected_deliverables: BLOCKED_SOURCE
+  estimated_worker_hours: BLOCKED_SOURCE
+  size_band: BLOCKED_SOURCE
+  sizing_rationale: BLOCKED_SOURCE
+  implementation_approach: BLOCKED_SOURCE
+  affected_files_or_services: BLOCKED_SOURCE
+  test_fixtures: BLOCKED_SOURCE
+  resource_requirements: BLOCKED_SOURCE
+  risk_level: BLOCKED_SOURCE
+  rollback_plan: BLOCKED_SOURCE
+  acceptance_criteria:
+  - ac_id: AC-01
+    description: forecast accuracy scoring cycle 31 executes on IntelX-Server:8004 and persists score records, without claiming forecast quality proof from scoring machinery alone.
+    given: The stated dependencies are cycle 30 state and the Futuris scoring store on IntelX-Server:8004. The live proof must use real forecast rows.
+    when: Futuris executes the forecast scoring cycle identified as cycle 31 against real forecast rows.
+    then: The live execution produces score records and the resulting score state is persisted and readable. Successful operation of the scoring machinery is not presented as proof of forecast quality.
+    measurable_assertion: The live probe demonstrates execution against real forecast rows and persisted score records are observable through a subsequent read. Cycle 31 is an identifier, not a count. The source defines no forecast-quality threshold; score generation and persistence must not be represented as forecast-quality proof.
+    evidence_to_capture: Cycle 30 dependency state; live scoring request and raw response; evidence that the input comprises real forecast rows; score-record write output; and a subsequent read showing persisted score state.
+    failure_condition: The cycle does not execute against real forecast rows; score records are not produced, persisted, or readable; the live proof is only a health check; or scoring machinery alone is represented as proof of forecast quality.
+  - ac_id: AC-02
+    description: File the landed implementation and live deployment proof for Futuris forecast scoring cycle 31.
+    given: The source board state is MERGED, but no PR reference is carried in this record.
+    when: The landed Futuris implementation and deployment on IntelX-Server:8004 are filed with the live scoring probe.
+    then: Use LANDED_EVIDENCE_FILING. PR reference remains BLOCKED_SOURCE — PENDING LANDING. The live probe uses a timeout of at least 30 seconds, executes cycle 31 scoring on real forecast rows, verifies persisted score state, and is not a health check.
+    measurable_assertion: 'Deploy-proof class: LANDED_EVIDENCE_FILING. PR reference: BLOCKED_SOURCE — PENDING LANDING. Probe timeout is configured at >=30 seconds as stated by the source. The probe demonstrates cycle 31 execution against real forecast rows and persisted score-state readback.'
+    evidence_to_capture: Landed implementation reference when available; deployment proof for Futuris on IntelX-Server:8004; configured probe timeout; raw live scoring output; real-forecast-row input evidence; persisted score-state readback; and the explicit BLOCKED_SOURCE — PENDING LANDING PR reference.
+    failure_condition: The landed deployment is not evidenced; the deploy-proof class is not LANDED_EVIDENCE_FILING; the missing PR reference is invented or hidden; the timeout is below the source-stated minimum; the probe is health-only; the input is not real forecast data; or score persistence is not demonstrated.
+  - ac_id: AC-03
+    description: File the complete five-piece evidence pack for forecast scoring cycle 31.
+    given: The source record has all five evidence references marked EVIDENCE-PENDING.
+    when: The landed implementation, deployment, and live scoring proof are submitted for review.
+    then: All five evidence pieces are filed as individually checkable references.
+    measurable_assertion: The evidence pack contains merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict, each linked to this record and its cycle 31 scoring proof.
+    evidence_to_capture: merged_commit_sha; ci_run_url; deploy_proof for Futuris on IntelX-Server:8004; raw live_behavioral_probe output showing real-row scoring and persisted score-state readback; and non-author independent_verdict.
+    failure_condition: Any evidence reference is missing, unresolved, unrelated to this scoring proof, or replaced by a health check or unsupported forecast-quality assertion.
+  - ac_id: AC-04
+    description: Obtain a non-author independent verdict on the complete TASK-P22-266 evidence pack.
+    given: The landed filing and all five evidence references are available for independent review.
+    when: A reviewer who did not author or execute the scoring work independently examines the live input, scoring output, persistence evidence, deployment proof, and evidence pack.
+    then: The reviewer records an explicit PASS or FAIL with a reason. production_verified remains false until a non-author PASS is recorded.
+    measurable_assertion: independent_verdict identifies a non-author reviewer, records an explicit PASS or FAIL, and gives a reason tied to the evidence. A FAIL or missing verdict leaves production_verified=false.
+    evidence_to_capture: Independent reviewer identity/role sufficient to establish non-authorship; explicit PASS/FAIL outcome; review reason; and verdict reference.
+    failure_condition: The verdict is self-authored, lacks an explicit PASS/FAIL outcome, has no reason, or is treated as production verification without an independent PASS.
+  next_action_reconciliation: 'Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ No verbatim next_action is present. The MERGED board state does not prove that cycle 31 ran, score records persisted, or deployment passed. The stated dependencies are cycle 30 state and the IntelX-Server:8004 Futuris scoring store. The target-host/tier discrepancy in the trailing strict-enum annotation remains open. Outstanding: Verify cycle 30 state and availability of the Futuris scoring store on IntelX-Server:8004; resolve the service entrypoint and route details not specified by the record; execute cycle 31 against real forecast rows using a probe timeout of at least 30 seconds; prove score-record persistence by readback; do not claim forecast quality from the scoring machinery; reconcile the trailing STRICT ENUM CHECK discrepancy with the explicit YAML fields; file LANDED_EVIDENCE_FILING while retaining PR reference BLOCKED_SOURCE — PENDING LANDING; supply all five evidence pieces; complete the TASK-STANDARD-v1 re-proof leg and obtain a non-author PASS/FAIL verdict with reason. Keep production_verified=false until PASS.'
+  redesign_note: 'Maker Job 40 redesign applied 2026-12-07 (fixes batch 68); gate source: first gate — no prior gate; maker text reviews/maker-job40-2026-12-07.md.'
+  dependencies_from_brief: 'Dependencies: cycle 30 state and IntelX-Server:8004 Futuris scoring store.'
+  dependencies: BLOCKED_SOURCE
+  dependency_status: BLOCKED_SOURCE
+  live_proof_route:
+    proof_route_id: TASK-P22-266
+    proof_mode: SANDBOX_LIVE
+    target_server: IntelX-Server
+    target_service: BLOCKED_SOURCE
+    target_environment: BLOCKED_SOURCE
+    entrypoint: BLOCKED_SOURCE
+    trigger: BLOCKED_SOURCE
+    input_fixture: BLOCKED_SOURCE
+    expected_observable_result: BLOCKED_SOURCE
+    verification_method: 'Live proof route: deploy to Futuris on IntelX-Server:8004 with >=30s probe timeout (never a health check), run a live behavioural probe executing cycle 31 scoring on real forecast rows, and verify persisted score state rather than a health ping.'
+    evidence_destination: BLOCKED_SOURCE
+    safety_constraints: BLOCKED_SOURCE
+    cleanup_procedure: BLOCKED_SOURCE
+  status: DRAFT
+  claimable: false
+  implemented: false
+  tested: false
+  merged: false
+  deployed: false
+  production_verified: false
+  evidence:
+    merged_commit_sha: EVIDENCE-PENDING
+    ci_run_url: EVIDENCE-PENDING
+    deploy_proof: EVIDENCE-PENDING
+    live_behavioral_probe: EVIDENCE-PENDING
+    independent_verdict: EVIDENCE-PENDING
+  brief_sets:
+  - Set 33 (SET 33 — MERGED-state briefs, Futuris lane (Gemini lane 3, 2026-12-03))
+  source_brief_text: 'TASK-P22-266 (MERGED)— Futuris: forecast accuracy scoring cycle 31. Family: forecast accuracy scoring cycles (canonical anchor: TASK-FUT-017). Claim: forecast accuracy scoring cycle 31 executes on IntelX-Server:8004 and persists score records, without claiming forecast quality proof from scoring machinery alone. Live proof route: deploy to Futuris on IntelX-Server:8004 with >=30s probe timeout (never a health check), run a live behavioural probe executing cycle 31 scoring on real forecast rows, and verify persisted score state rather than a health ping. Five evidence pieces: merged_commit_sha, ci_run_url, deploy_proof, raw live behavioural probe output, and a non-author independent_verdict. Dependencies: cycle 30 state and IntelX-Server:8004 Futuris scoring store. Family failure note: unpersisted scores or conflating scoring machinery with forecast quality.'
+  blocked_source_register:
+  - 'live_proof_route.target_service: no unique host:port stated in the brief — BLOCKED_SOURCE'
+  - 'acceptance_criteria: full 8-field ACs (given / when / then / measurable_assertion / failure_condition per criterion) not supplied by the brief — AC entries below carry only the brief''s own claim, proof-route and evidence statements verbatim as description'
+  - 'live_proof_route: the following of the 13 keys are not derivable from the brief and are marked BLOCKED_SOURCE individually: target_environment, entrypoint, trigger, input_fixture, expected_observable_result, evidence_destination, safety_constraints, cleanup_procedure, target_service'
+  - 'sizing: estimated_worker_hours, size_band and sizing_rationale not stated in the brief — BLOCKED_SOURCE'
+  - 'problem/outcome detail: user_impact not stated in the brief — BLOCKED_SOURCE'
+  - 'execution detail: implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated in the brief — BLOCKED_SOURCE'
+  - 'scope: scope_in, scope_out and expected_deliverables not separately stated in the brief — BLOCKED_SOURCE'
+  - 'lineage: source_record_url and original_status / original_evidence_summary not supplied by the brief — null (not invented)'
+  pool_key_basis: post-swap pass 110
+- task_id: TASK-P22-272
+  legacy_id: TASK-P22-272
+  title: BLOCKED_SOURCE
+  task_class: live_service
+  legacy_source_ids:
+  - TASK-P22-272
+  source_record_url: null
+  source_board_state: MERGED
+  original_status: null
+  original_evidence_summary: null
+  recreation_batch: RECREATE-SURGE-2026-12-05
+  record_disposition: ACTIVE_RECREATE
+  duplicate_of: null
+  supersedes: null
+  created_at: 2026-12-05
+  schema_version: 1.0
+  lane: BLOCKED_SOURCE
+  affected_agents: BLOCKED_SOURCE
+  component: BLOCKED_SOURCE
+  task_type: BLOCKED_SOURCE
+  priority: BLOCKED_SOURCE
+  author: Gemini reviewer lanes (design brief, 2026-12-03) — normalized by surge preparer 2026-12-05
+  worker_queue: BLOCKED_SOURCE
+  assigned_worker: ''
+  target_host: FRIDAY-Server
+  scoreboard_tier: BLOCKED_SOURCE
+  problem_statement: BLOCKED_SOURCE
+  user_impact: BLOCKED_SOURCE
+  desired_outcome: Inference re-measures Gemini completion time on ~9k-token prompts on FRIDAY-Server:8001 in run 10 under live execution.
+  original_claim: null
+  canonical_claim: Inference re-measures Gemini completion time on ~9k-token prompts on FRIDAY-Server:8001 in run 10 under live execution.
+  scope_in: BLOCKED_SOURCE
+  scope_out: BLOCKED_SOURCE
+  expected_deliverables: BLOCKED_SOURCE
+  estimated_worker_hours: BLOCKED_SOURCE
+  size_band: BLOCKED_SOURCE
+  sizing_rationale: BLOCKED_SOURCE
+  implementation_approach: BLOCKED_SOURCE
+  affected_files_or_services: BLOCKED_SOURCE
+  test_fixtures: BLOCKED_SOURCE
+  resource_requirements: BLOCKED_SOURCE
+  risk_level: BLOCKED_SOURCE
+  rollback_plan: BLOCKED_SOURCE
+  acceptance_criteria:
+  - ac_id: AC-01
+    description: Inference re-measures Gemini completion time on ~9k-token prompts on FRIDAY-Server:8001 in run 10 under live execution.
+    given: The stated dependencies are TASK-P22-248 and TASK-INF-009. Their availability must be verified. The probe must use a real Gemini prompt of approximately 9k tokens.
+    when: A real Gemini request is sent through Inference on FRIDAY-Server:8001 under live execution and its completion is observed.
+    then: Inference measures and records the live Gemini completion duration for the approximately 9k-token prompt.
+    measurable_assertion: A real Gemini prompt of approximately 9,000 tokens is submitted through Inference and its completion duration is measured and recorded with its unit. Run 10 and the host/port are provenance identifiers, not counts. The source provides no maximum-latency or acceptable-variance threshold; none is invented.
+    evidence_to_capture: Real prompt or redacted prompt reference with token-count evidence; Gemini provider/model identification; live request and response capture; measured completion duration with its unit; and Inference timing output.
+    failure_condition: No real approximately 9k-token Gemini prompt is submitted; the request does not execute through Inference; completion duration is not measured or recorded; or a health check or synthetic timing result is substituted for live execution.
+  - ac_id: AC-02
+    description: File the landed Inference implementation and deployment proof for the live Gemini completion-timing re-measurement.
+    given: The source board state is MERGED, but the record carries no PR reference.
+    when: The landed Inference implementation and deployment on FRIDAY-Server:8001 are filed with the live timing probe.
+    then: Use LANDED_EVIDENCE_FILING. PR reference remains BLOCKED_SOURCE — PENDING LANDING. The live probe sends a real approximately 9k-token Gemini prompt through Inference and records live completion latency rather than checking a health endpoint.
+    measurable_assertion: 'Deploy-proof class: LANDED_EVIDENCE_FILING. PR reference: BLOCKED_SOURCE — PENDING LANDING. The deployment target is FRIDAY-Server:8001, and the behavioural probe captures a real Gemini completion-duration measurement for the stated approximate prompt size.'
+    evidence_to_capture: Landed implementation reference when available; deployment proof for FRIDAY-Server:8001; live prompt and token-count evidence; raw request/response timing capture; and explicit BLOCKED_SOURCE — PENDING LANDING for the absent PR reference.
+    failure_condition: The landed deployment is not evidenced; the deploy-proof class is wrong; a PR reference is invented; the probe does not submit a real Gemini prompt of approximately the stated size through Inference; or the probe records only a health response instead of completion timing.
+  - ac_id: AC-03
+    description: File the complete five-piece evidence pack for the Gemini completion-timing re-measurement.
+    given: The source record has all five evidence references marked EVIDENCE-PENDING.
+    when: The landed implementation, deployment, and live timing evidence are submitted for review.
+    then: All five evidence pieces are filed as individually checkable references.
+    measurable_assertion: The pack contains merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict, each linked to this record and the live Gemini timing re-measurement.
+    evidence_to_capture: merged_commit_sha; ci_run_url; deploy_proof for FRIDAY-Server:8001; raw live_behavioral_probe output with the real approximately 9k-token prompt and measured completion duration; and non-author independent_verdict.
+    failure_condition: Any evidence reference is missing, unresolved, unrelated to the live timing proof, or replaced by a health-only result or unsupported timing assertion.
+  - ac_id: AC-04
+    description: Obtain a non-author independent verdict on the complete TASK-P22-272 evidence pack.
+    given: The landed filing and all five evidence pieces are available for review.
+    when: A reviewer who did not author or execute the timing work independently examines the prompt, live request, timing capture, deployment proof, and evidence pack.
+    then: The reviewer records an explicit PASS or FAIL and gives the reason. production_verified remains false until the non-author verdict is PASS.
+    measurable_assertion: independent_verdict identifies a non-author reviewer, contains an explicit PASS or FAIL, and provides a reason tied to the evidence. A FAIL or missing verdict leaves production_verified=false.
+    evidence_to_capture: Independent reviewer identity/role sufficient to establish non-authorship; explicit PASS/FAIL outcome; review reason; and verdict reference.
+    failure_condition: The verdict is self-authored, has no explicit PASS/FAIL outcome, lacks a reason, or is treated as production verification without an independent PASS.
+  next_action_reconciliation: 'Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ No verbatim next_action is present. The MERGED board state does not prove that the live Gemini completion timing was measured or deployed. The source dependencies are TASK-P22-248 and TASK-INF-009; their availability must be verified rather than inferred from their identifiers. Outstanding: Verify dependencies TASK-P22-248 and TASK-INF-009; establish the Inference entrypoint and live request route on FRIDAY-Server:8001 because these are not specified; submit a real Gemini prompt of approximately 9k tokens and capture completion duration without imposing an unsourced latency threshold; file LANDED_EVIDENCE_FILING while retaining PR reference BLOCKED_SOURCE — PENDING LANDING; provide all five evidence pieces; complete the TASK-STANDARD-v1 re-proof leg and obtain a non-author PASS/FAIL verdict with reason. Keep production_verified=false until PASS.'
+  redesign_note: 'Maker Job 40 redesign applied 2026-12-07 (fixes batch 68); gate source: first gate — no prior gate; maker text reviews/maker-job40-2026-12-07.md.'
+  dependencies_from_brief: 'Dependencies: TASK-P22-248 and TASK-INF-009.'
+  dependency_ids_mentioned_in_brief:
+  - TASK-INF-009
+  - TASK-P22-248
+  dependencies: BLOCKED_SOURCE
+  dependency_status: BLOCKED_SOURCE
+  live_proof_route:
+    proof_route_id: TASK-P22-272
+    proof_mode: SANDBOX_LIVE
+    target_server: FRIDAY-Server
+    target_service: BLOCKED_SOURCE
+    target_environment: BLOCKED_SOURCE
+    entrypoint: BLOCKED_SOURCE
+    trigger: BLOCKED_SOURCE
+    input_fixture: BLOCKED_SOURCE
+    expected_observable_result: BLOCKED_SOURCE
+    verification_method: Once deployed, the live probe runs a real ~9k-token Gemini request against Inference on FRIDAY-Server:8001 and records live completion latency rather than a health check.
+    evidence_destination: BLOCKED_SOURCE
+    safety_constraints: BLOCKED_SOURCE
+    cleanup_procedure: BLOCKED_SOURCE
+  status: DRAFT
+  claimable: false
+  implemented: false
+  tested: false
+  merged: false
+  deployed: false
+  production_verified: false
+  evidence:
+    merged_commit_sha: EVIDENCE-PENDING
+    ci_run_url: EVIDENCE-PENDING
+    deploy_proof: EVIDENCE-PENDING
+    live_behavioral_probe: EVIDENCE-PENDING
+    independent_verdict: EVIDENCE-PENDING
+  brief_sets:
+  - Set 34 (SET 34 — MERGED-state briefs, Inference + IntelX lanes, part 2 (Gemini lane 2, 2026-12-03))
+  source_brief_text: 'Inference re-measures Gemini completion time on ~9k-token prompts on FRIDAY-Server:8001 in run 10 under live execution. Once deployed, the live probe runs a real ~9k-token Gemini request against Inference on FRIDAY-Server:8001 and records live completion latency rather than a health check. To pass or fail once deployed, the record must file a merged commit SHA, CI run URL, deploy proof on FRIDAY-Server:8001, a live behavioural probe of ~9k-token timing run 10, and a non-author independent verdict. Dependencies: TASK-P22-248 and TASK-INF-009.'
+  blocked_source_register:
+  - 'title: not stated in the brief heading — BLOCKED_SOURCE'
+  - 'lane / worker_queue / priority / scoreboard_tier: lane not derivable from the brief, its set heading, or the task-ID prefix — BLOCKED_SOURCE'
+  - 'live_proof_route.target_service: no unique host:port stated in the brief — BLOCKED_SOURCE'
+  - 'acceptance_criteria: full 8-field ACs (given / when / then / measurable_assertion / failure_condition per criterion) not supplied by the brief — AC entries below carry only the brief''s own claim, proof-route and evidence statements verbatim as description'
+  - 'live_proof_route: the following of the 13 keys are not derivable from the brief and are marked BLOCKED_SOURCE individually: target_environment, entrypoint, trigger, input_fixture, expected_observable_result, evidence_destination, safety_constraints, cleanup_procedure, target_service'
+  - 'sizing: estimated_worker_hours, size_band and sizing_rationale not stated in the brief — BLOCKED_SOURCE'
+  - 'problem/outcome detail: user_impact not stated in the brief; problem_statement also not stated (the brief carries no family-failure statement) — BLOCKED_SOURCE'
+  - 'execution detail: implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated in the brief — BLOCKED_SOURCE'
+  - 'scope: scope_in, scope_out and expected_deliverables not separately stated in the brief — BLOCKED_SOURCE'
+  - 'lineage: source_record_url and original_status / original_evidence_summary not supplied by the brief — null (not invented)'
+  pool_key_basis: post-swap pass 110
+- task_id: TASK-P22-28
+  legacy_id: TASK-P22-28
+  title: 'Futuris: forecast accuracy scoring cycle 7.'
+  task_class: live_service
+  legacy_source_ids:
+  - TASK-P22-28
+  source_record_url: null
+  source_board_state: MERGED
+  original_status: null
+  original_evidence_summary: null
+  recreation_batch: RECREATE-SURGE-2026-12-05
+  record_disposition: ACTIVE_RECREATE
+  duplicate_of: null
+  supersedes: null
+  created_at: 2026-12-05
+  schema_version: 1.0
+  lane: FUTURIS
+  affected_agents:
+  - Futuris
+  component: BLOCKED_SOURCE
+  task_type: BLOCKED_SOURCE
+  priority: P2
+  author: Gemini reviewer lanes (design brief, 2026-12-03) — normalized by surge preparer 2026-12-05
+  worker_queue: FUTURIS
+  assigned_worker: ''
+  target_host: IntelX-Server
+  scoreboard_tier: P1_UNIVERSE
+  problem_statement: 'Family failure note: unpersisted scores or asserting forecast quality without verified actuals.'
+  user_impact: BLOCKED_SOURCE
+  desired_outcome: forecast accuracy scoring cycle 7 runs on IntelX-Server:8004 and updates forecast scores, without claiming forecast quality proof from scoring machinery alone.
+  original_claim: null
+  canonical_claim: forecast accuracy scoring cycle 7 runs on IntelX-Server:8004 and updates forecast scores, without claiming forecast quality proof from scoring machinery alone.
+  scope_in: BLOCKED_SOURCE
+  scope_out: BLOCKED_SOURCE
+  expected_deliverables: BLOCKED_SOURCE
+  estimated_worker_hours: BLOCKED_SOURCE
+  size_band: BLOCKED_SOURCE
+  sizing_rationale: BLOCKED_SOURCE
+  implementation_approach: BLOCKED_SOURCE
+  affected_files_or_services: BLOCKED_SOURCE
+  test_fixtures: BLOCKED_SOURCE
+  resource_requirements: BLOCKED_SOURCE
+  risk_level: BLOCKED_SOURCE
+  rollback_plan: BLOCKED_SOURCE
+  acceptance_criteria:
+  - ac_id: AC-01
+    description: forecast accuracy scoring cycle 7 runs on IntelX-Server:8004 and updates forecast scores, without claiming forecast quality proof from scoring machinery alone.
+    given: The stated dependencies are cycle 6 state and the Futuris scoring store on IntelX-Server:8004. The live proof must use real forecast rows.
+    when: Futuris executes forecast scoring cycle 7 against real forecast rows.
+    then: The live execution updates forecast scores and the resulting score state is persisted and readable. Successful operation of scoring machinery is not represented as proof of forecast quality.
+    measurable_assertion: The live probe demonstrates execution against real forecast rows, an update to forecast score state, and subsequent readback of persisted score state. Cycle 7 is a cycle identifier, not a count. No forecast-quality threshold is supplied by the claim; none is invented.
+    evidence_to_capture: Cycle 6 dependency state; live scoring request and raw response; evidence that the input comprises real forecast rows; score-update output; and a subsequent read of persisted score state.
+    failure_condition: The cycle does not run against real forecast rows; forecast scores are not updated; updated score state is not persisted or cannot be read back; or scoring machinery alone is presented as proof of forecast quality. A forecast-quality assertion without verified actuals also fails.
+  - ac_id: AC-02
+    description: File the landed implementation and live deployment proof for Futuris forecast scoring cycle 7.
+    given: The source board state is MERGED, but the source record carries no PR reference.
+    when: The landed Futuris implementation and deployment on IntelX-Server:8004 are filed with the live scoring probe.
+    then: Use LANDED_EVIDENCE_FILING. PR reference remains BLOCKED_SOURCE — PENDING LANDING. The probe uses a timeout of at least 30 seconds, executes cycle 7 scoring on real forecast rows, verifies persisted score state, and is not a health check.
+    measurable_assertion: 'Deploy-proof class: LANDED_EVIDENCE_FILING. PR reference: BLOCKED_SOURCE — PENDING LANDING. Probe timeout is configured at >=30 seconds as stated by the source. The probe demonstrates cycle 7 scoring on real forecast rows and persisted score-state readback.'
+    evidence_to_capture: Landed implementation reference when available; deployment proof for Futuris on IntelX-Server:8004; configured probe timeout; raw live scoring output; real-forecast-row input evidence; persisted-state readback; and explicit BLOCKED_SOURCE — PENDING LANDING for the absent PR reference.
+    failure_condition: The landed deployment is not evidenced; the deploy-proof class is wrong; the PR gap is invented or hidden; the probe timeout is below the source-stated minimum; the probe is health-only; the input is not real forecast data; or score updates and persistence are not demonstrated.
+  - ac_id: AC-03
+    description: File the complete five-piece evidence pack for forecast accuracy scoring cycle 7.
+    given: The source record has all five evidence references marked EVIDENCE-PENDING.
+    when: The landed implementation, deployment, and live scoring proof are submitted for review.
+    then: All five evidence pieces are supplied as individually checkable references.
+    measurable_assertion: The evidence pack contains merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict, each linked to this record and the cycle 7 scoring proof.
+    evidence_to_capture: merged_commit_sha; ci_run_url; deploy_proof for Futuris on IntelX-Server:8004; raw live_behavioral_probe output showing real-row scoring, score updates, and persisted-state readback; and non-author independent_verdict.
+    failure_condition: Any of the five evidence references is missing, unresolved, unrelated to cycle 7, or replaced by a health check or unsupported forecast-quality claim.
+  - ac_id: AC-04
+    description: Obtain a non-author independent verdict on the complete TASK-P22-28 evidence pack.
+    given: The landed filing and all five evidence references are available for review.
+    when: A reviewer who did not author or execute the scoring work independently checks real-row scoring, score updates, persistence, and the evidence pack.
+    then: The reviewer records an explicit PASS or FAIL with a reason. production_verified remains false until a non-author PASS is recorded.
+    measurable_assertion: independent_verdict identifies a non-author reviewer, records an explicit PASS or FAIL, and gives a reason tied to the evidence. A FAIL or absent verdict leaves production_verified=false.
+    evidence_to_capture: Independent reviewer identity/role sufficient to establish non-authorship; explicit PASS/FAIL outcome; review reason; and verdict reference.
+    failure_condition: The verdict is self-authored, lacks an explicit PASS/FAIL outcome, has no reason, or sets production verification without an independent PASS.
+  next_action_reconciliation: 'Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ No verbatim next_action is present. The MERGED board state does not establish that cycle 7 ran, scores updated and persisted, or deployment passed. The source dependencies are cycle 6 state and the IntelX-Server:8004 Futuris scoring store. The trailing strict-enum tier discrepancy remains open. Outstanding: Verify cycle 6 state and the Futuris scoring store on IntelX-Server:8004; resolve the live service entrypoint and route details not supplied; deploy and execute cycle 7 with a probe timeout of at least 30 seconds against real forecast rows; prove score updates and persisted-state readback; do not claim forecast quality from scoring machinery and do not assert quality without verified actuals; reconcile the trailing STRICT ENUM CHECK tier discrepancy with the explicit YAML field; file LANDED_EVIDENCE_FILING with PR reference BLOCKED_SOURCE — PENDING LANDING; supply all five evidence pieces; complete the TASK-STANDARD-v1 re-proof leg and obtain a non-author PASS/FAIL verdict with reason. Keep production_verified=false until PASS.'
+  redesign_note: 'Maker Job 40 redesign applied 2026-12-07 (fixes batch 68); gate source: first gate — no prior gate; maker text reviews/maker-job40-2026-12-07.md.'
+  dependencies_from_brief: 'Dependencies: cycle 6 state and IntelX-Server:8004 Futuris scoring store.'
+  dependencies: BLOCKED_SOURCE
+  dependency_status: BLOCKED_SOURCE
+  live_proof_route:
+    proof_route_id: TASK-P22-28
+    proof_mode: SANDBOX_LIVE
+    target_server: IntelX-Server
+    target_service: BLOCKED_SOURCE
+    target_environment: BLOCKED_SOURCE
+    entrypoint: BLOCKED_SOURCE
+    trigger: BLOCKED_SOURCE
+    input_fixture: BLOCKED_SOURCE
+    expected_observable_result: BLOCKED_SOURCE
+    verification_method: 'Live proof route: deploy to Futuris on IntelX-Server:8004 with >=30s probe timeout (never a health check), run a live behavioural probe executing cycle 7 scoring on real forecast rows, and verify persisted score state rather than a health ping.'
+    evidence_destination: BLOCKED_SOURCE
+    safety_constraints: BLOCKED_SOURCE
+    cleanup_procedure: BLOCKED_SOURCE
+  status: DRAFT
+  claimable: false
+  implemented: false
+  tested: false
+  merged: false
+  deployed: false
+  production_verified: false
+  evidence:
+    merged_commit_sha: EVIDENCE-PENDING
+    ci_run_url: EVIDENCE-PENDING
+    deploy_proof: EVIDENCE-PENDING
+    live_behavioral_probe: EVIDENCE-PENDING
+    independent_verdict: EVIDENCE-PENDING
+  brief_sets:
+  - Set 33 (SET 33 — MERGED-state briefs, Futuris lane (Gemini lane 3, 2026-12-03))
+  source_brief_text: 'TASK-P22-28 (MERGED)— Futuris: forecast accuracy scoring cycle 7. Family: forecast accuracy scoring cycles (canonical anchor: TASK-FUT-017). Claim: forecast accuracy scoring cycle 7 runs on IntelX-Server:8004 and updates forecast scores, without claiming forecast quality proof from scoring machinery alone. Live proof route: deploy to Futuris on IntelX-Server:8004 with >=30s probe timeout (never a health check), run a live behavioural probe executing cycle 7 scoring on real forecast rows, and verify persisted score state rather than a health ping. Five evidence pieces: merged_commit_sha, ci_run_url, deploy_proof, raw live behavioural probe output, and a non-author independent_verdict. Dependencies: cycle 6 state and IntelX-Server:8004 Futuris scoring store. Family failure note: unpersisted scores or asserting forecast quality without verified actuals.'
+  blocked_source_register:
+  - 'live_proof_route.target_service: no unique host:port stated in the brief — BLOCKED_SOURCE'
+  - 'acceptance_criteria: full 8-field ACs (given / when / then / measurable_assertion / failure_condition per criterion) not supplied by the brief — AC entries below carry only the brief''s own claim, proof-route and evidence statements verbatim as description'
+  - 'live_proof_route: the following of the 13 keys are not derivable from the brief and are marked BLOCKED_SOURCE individually: target_environment, entrypoint, trigger, input_fixture, expected_observable_result, evidence_destination, safety_constraints, cleanup_procedure, target_service'
+  - 'sizing: estimated_worker_hours, size_band and sizing_rationale not stated in the brief — BLOCKED_SOURCE'
+  - 'problem/outcome detail: user_impact not stated in the brief — BLOCKED_SOURCE'
+  - 'execution detail: implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated in the brief — BLOCKED_SOURCE'
+  - 'scope: scope_in, scope_out and expected_deliverables not separately stated in the brief — BLOCKED_SOURCE'
+  - 'lineage: source_record_url and original_status / original_evidence_summary not supplied by the brief — null (not invented)'
+  pool_key_basis: post-swap pass 110
+- task_id: TASK-P22-283
+  legacy_id: TASK-P22-283
+  title: BLOCKED_SOURCE
+  task_class: live_service
+  legacy_source_ids:
+  - TASK-P22-283
+  source_record_url: null
+  source_board_state: MERGED
+  original_status: null
+  original_evidence_summary: null
+  recreation_batch: RECREATE-SURGE-2026-12-05
+  record_disposition: ACTIVE_RECREATE
+  duplicate_of: null
+  supersedes: null
+  created_at: 2026-12-05
+  schema_version: 1.0
+  lane: MEMORA
+  affected_agents:
+  - Memora
+  component: BLOCKED_SOURCE
+  task_type: BLOCKED_SOURCE
+  priority: P1
+  author: Gemini reviewer lanes (design brief, 2026-12-03) — normalized by surge preparer 2026-12-05
+  worker_queue: MEMORA
+  assigned_worker: ''
+  target_host: Oracle Server 1
+  scoreboard_tier: P1_UNIVERSE
+  problem_statement: BLOCKED_SOURCE
+  user_impact: BLOCKED_SOURCE
+  desired_outcome: Three-section live proof run 31 landed on main.
+  original_claim: null
+  canonical_claim: Three-section live proof run 31 landed on main.
+  scope_in: BLOCKED_SOURCE
+  scope_out: BLOCKED_SOURCE
+  expected_deliverables: BLOCKED_SOURCE
+  estimated_worker_hours: BLOCKED_SOURCE
+  size_band: BLOCKED_SOURCE
+  sizing_rationale: BLOCKED_SOURCE
+  implementation_approach: BLOCKED_SOURCE
+  affected_files_or_services: BLOCKED_SOURCE
+  test_fixtures: BLOCKED_SOURCE
+  resource_requirements: BLOCKED_SOURCE
+  risk_level: BLOCKED_SOURCE
+  rollback_plan: BLOCKED_SOURCE
+  acceptance_criteria:
+  - ac_id: AC-01
+    description: Three-section live proof run 31 landed on main.
+    given: The live Memora proof target is Oracle Server 1:8002. The proof route identifies private, inter-agent, and universal as the three sections.
+    when: A live write/read/promotion cycle is executed across the three named sections.
+    then: The live cycle proves write, read, and promotion across private, inter-agent, and universal, and asserts readback in universal.
+    measurable_assertion: 'Exactly 3 named sections participate: private, inter-agent, and universal. The live output demonstrates write, read, and promotion across those sections and a successful readback in universal. Run 31 is a run identifier, not a count of runs.'
+    evidence_to_capture: Live cycle output identifying each of the three sections; write/read/promotion results; universal readback result; and live target Oracle Server 1:8002.
+    failure_condition: The live cycle does not cover all 3 sections; any of write, read, or promotion is not demonstrated; universal readback is not demonstrated; or the evidence is only a health check or a statement that the run landed on main.
+  - ac_id: AC-02
+    description: File landed-state deployment evidence for the three-section live proof on Oracle Server 1:8002.
+    given: The source board state is MERGED, and the source record carries no PR reference.
+    when: The landed implementation and deployment proof for the live Memora cycle are filed.
+    then: Use LANDED_EVIDENCE_FILING. PR reference remains BLOCKED_SOURCE — PENDING LANDING. No PR number, merge SHA, or CI URL is invented.
+    measurable_assertion: 'Deploy-proof class: LANDED_EVIDENCE_FILING. PR reference: BLOCKED_SOURCE — PENDING LANDING. The filing identifies the live deployment target Oracle Server 1:8002 and links it to the three-section proof.'
+    evidence_to_capture: Landed implementation reference when available; deploy proof for Oracle Server 1:8002; source board state; and explicit BLOCKED_SOURCE — PENDING LANDING for the absent PR reference.
+    failure_condition: Deployment to Oracle Server 1:8002 is not evidenced; the deploy-proof class is not LANDED_EVIDENCE_FILING; or the absent PR reference is invented, silently omitted, or treated as confirmed.
+  - ac_id: AC-03
+    description: File all five evidence pieces for the three-section write/read/promotion proof.
+    given: The source record has all five evidence references marked EVIDENCE-PENDING.
+    when: The evidence pack for TASK-P22-283 is assembled.
+    then: Each of the five required evidence pieces is filed as an individually checkable reference.
+    measurable_assertion: The evidence pack contains merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict, each linked to this record and its three-section live proof.
+    evidence_to_capture: merged_commit_sha; ci_run_url; deploy_proof on Oracle Server 1:8002; raw live cycle output proving write, read, promotion, and universal readback; and non-author independent_verdict.
+    failure_condition: Any evidence piece is missing, unresolved, unrelated to this live proof, or replaced by a health-only response or board-state assertion.
+  - ac_id: AC-04
+    description: Obtain a non-author independent verdict on the complete TASK-P22-283 evidence pack.
+    given: The landed filing and all five evidence pieces are available for independent assessment.
+    when: A reviewer who did not author or execute the work assesses the three-section cycle and evidence.
+    then: The reviewer records an explicit PASS or FAIL with a reason. production_verified remains false until a non-author PASS is recorded.
+    measurable_assertion: independent_verdict identifies a non-author reviewer, contains an explicit PASS or FAIL, and records a reason tied to the evidence. A FAIL or absent verdict leaves production_verified=false.
+    evidence_to_capture: Independent reviewer identity/role sufficient to establish non-authorship; explicit PASS/FAIL outcome; written reason; and verdict reference.
+    failure_condition: The verdict is author-produced, lacks a PASS/FAIL outcome, lacks a reason, or is treated as production verification without an independent PASS.
+  next_action_reconciliation: 'Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ No verbatim next_action is present. The MERGED board state does not prove the three-section live cycle or its deployment. The record''s own dependency statement is Live Oracle Server 1:8002; this is a required live target, not proof that the cycle has passed. The target-host discrepancy in the trailing strict-enum annotation remains open. Outstanding: Confirm access to live Oracle Server 1:8002 and the required Memora service entrypoint; target_service, target_environment, entrypoint, trigger, input fixture, evidence destination, safety constraints, and cleanup procedure remain BLOCKED_SOURCE where not supplied; execute and capture the write/read/promotion cycle across private, inter-agent, and universal; verify universal readback; reconcile the trailing STRICT ENUM CHECK target-host discrepancy with the explicit YAML field; file LANDED_EVIDENCE_FILING while retaining PR reference BLOCKED_SOURCE — PENDING LANDING; supply all five evidence pieces; complete the TASK-STANDARD-v1 re-proof leg and obtain a non-author PASS/FAIL verdict with reason. Keep production_verified=false until PASS.'
+  redesign_note: 'Maker Job 40 redesign applied 2026-12-07 (fixes batch 68); gate source: first gate — no prior gate; maker text reviews/maker-job40-2026-12-07.md.'
+  dependencies_from_brief: 'Dependencies: Live Oracle Server 1:8002.'
+  dependencies: BLOCKED_SOURCE
+  dependency_status: BLOCKED_SOURCE
+  live_proof_route:
+    proof_route_id: TASK-P22-283
+    proof_mode: SANDBOX_LIVE
+    target_server: Oracle Server 1
+    target_service: BLOCKED_SOURCE
+    target_environment: BLOCKED_SOURCE
+    entrypoint: BLOCKED_SOURCE
+    trigger: BLOCKED_SOURCE
+    input_fixture: BLOCKED_SOURCE
+    expected_observable_result: BLOCKED_SOURCE
+    verification_method: 'Live proof route (Oracle Server 1:8002): Execute a live write/read/promotion cycle across private, inter-agent, and universal on Oracle Server 1:8002 and assert readback in universal.'
+    evidence_destination: BLOCKED_SOURCE
+    safety_constraints: BLOCKED_SOURCE
+    cleanup_procedure: BLOCKED_SOURCE
+  status: DRAFT
+  claimable: false
+  implemented: false
+  tested: false
+  merged: false
+  deployed: false
+  production_verified: false
+  evidence:
+    merged_commit_sha: EVIDENCE-PENDING
+    ci_run_url: EVIDENCE-PENDING
+    deploy_proof: EVIDENCE-PENDING
+    live_behavioral_probe: EVIDENCE-PENDING
+    independent_verdict: EVIDENCE-PENDING
+  brief_sets:
+  - Set 29 (SET 29 — MERGED-state briefs, Memora lane (part 1 — Gemini lane 5, 2026-12-03))
+  source_brief_text: 'TASK-P22-283 — Claim: Three-section live proof run 31 landed on main. Live proof route (Oracle Server 1:8002): Execute a live write/read/promotion cycle across private, inter-agent, and universal on Oracle Server 1:8002 and assert readback in universal. Five evidence pieces: (1) merged commit SHA, (2) CI run link, (3) deploy proof on Oracle Server 1:8002, (4) live cycle output proving write, read, and promotion, and (5) non-author verification verdict. Dependencies: Live Oracle Server 1:8002.'
+  blocked_source_register:
+  - 'title: not stated in the brief heading — BLOCKED_SOURCE'
+  - 'live_proof_route.target_service: no unique host:port stated in the brief — BLOCKED_SOURCE'
+  - 'acceptance_criteria: full 8-field ACs (given / when / then / measurable_assertion / failure_condition per criterion) not supplied by the brief — AC entries below carry only the brief''s own claim, proof-route and evidence statements verbatim as description'
+  - 'live_proof_route: the following of the 13 keys are not derivable from the brief and are marked BLOCKED_SOURCE individually: target_environment, entrypoint, trigger, input_fixture, expected_observable_result, evidence_destination, safety_constraints, cleanup_procedure, target_service'
+  - 'sizing: estimated_worker_hours, size_band and sizing_rationale not stated in the brief — BLOCKED_SOURCE'
+  - 'problem/outcome detail: user_impact not stated in the brief; problem_statement also not stated (the brief carries no family-failure statement) — BLOCKED_SOURCE'
+  - 'execution detail: implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated in the brief — BLOCKED_SOURCE'
+  - 'scope: scope_in, scope_out and expected_deliverables not separately stated in the brief — BLOCKED_SOURCE'
+  - 'lineage: source_record_url and original_status / original_evidence_summary not supplied by the brief — null (not invented)'
+  pool_key_basis: post-swap pass 110
+- task_id: TASK-P22-284
+  legacy_id: TASK-P22-284
+  title: 'Futuris: forecast accuracy scoring cycle 31.'
+  task_class: live_service
+  legacy_source_ids:
+  - TASK-P22-284
+  source_record_url: null
+  source_board_state: MERGED
+  original_status: null
+  original_evidence_summary: null
+  recreation_batch: RECREATE-SURGE-2026-12-05
+  record_disposition: ACTIVE_RECREATE
+  duplicate_of: null
+  supersedes: null
+  created_at: 2026-12-05
+  schema_version: 1.0
+  lane: FUTURIS
+  affected_agents:
+  - Futuris
+  component: BLOCKED_SOURCE
+  task_type: BLOCKED_SOURCE
+  priority: P2
+  author: Gemini reviewer lanes (design brief, 2026-12-03) — normalized by surge preparer 2026-12-05
+  worker_queue: FUTURIS
+  assigned_worker: ''
+  target_host: IntelX-Server
+  scoreboard_tier: P1_UNIVERSE
+  problem_statement: 'Family failure note: duplicate/conflicting cycle 31 runs or treating scoring machinery as forecast quality proof.'
+  user_impact: BLOCKED_SOURCE
+  desired_outcome: forecast accuracy scoring cycle 31 handled by TASK-P22-284 executes on IntelX-Server:8004 and updates forecast scores cleanly without duplicate/conflicting writes, without claiming forecast quality proof from scoring machinery alone.
+  original_claim: null
+  canonical_claim: forecast accuracy scoring cycle 31 handled by TASK-P22-284 executes on IntelX-Server:8004 and updates forecast scores cleanly without duplicate/conflicting writes, without claiming forecast quality proof from scoring machinery alone.
+  scope_in: BLOCKED_SOURCE
+  scope_out: BLOCKED_SOURCE
+  expected_deliverables: BLOCKED_SOURCE
+  estimated_worker_hours: BLOCKED_SOURCE
+  size_band: BLOCKED_SOURCE
+  sizing_rationale: BLOCKED_SOURCE
+  implementation_approach: BLOCKED_SOURCE
+  affected_files_or_services: BLOCKED_SOURCE
+  test_fixtures: BLOCKED_SOURCE
+  resource_requirements: BLOCKED_SOURCE
+  risk_level: BLOCKED_SOURCE
+  rollback_plan: BLOCKED_SOURCE
+  acceptance_criteria:
+  - ac_id: AC-01
+    description: forecast accuracy scoring cycle 31 handled by TASK-P22-284 executes on IntelX-Server:8004 and updates forecast scores cleanly without duplicate/conflicting writes, without claiming forecast quality proof from scoring machinery alone.
+    given: The stated dependencies are TASK-P22-266 state and the Futuris scoring store on IntelX-Server:8004. The live probe must use real forecast rows.
+    when: The cycle 31 scoring operation handled by TASK-P22-284 is executed against real forecast rows.
+    then: The live execution updates forecast scores, persists score state, and does not produce duplicate or conflicting writes. Successful operation of the scoring machinery is not represented as forecast quality proof.
+    measurable_assertion: 'The live probe must demonstrate:
+
+      - execution of cycle 31 against real forecast rows;
+
+      - forecast score updates;
+
+      - persisted score-state readback;
+
+      - evidence of the write operations associated with this execution.
+
+
+      BLOCKED_SOURCE: the record does not define the identity/key used to determine whether two score writes are duplicates, the rule for identifying a conflicting write, or the authoritative cycle-execution uniqueness contract. Raw write and read evidence can be captured, but the no-duplicate/no-conflict assertion cannot be objectively evaluated until those definitions are supplied. Cycle 31 and TASK-P22-284 are identifiers, not measured counts. Scoring execution and persistence do not establish forecast quality.
+
+      '
+    evidence_to_capture: TASK-P22-266 dependency state; real-forecast-row input evidence; live scoring request and raw response; score-write records; persisted score-state readback; and the source-defined write identity/duplicate/conflict rule once supplied.
+    failure_condition: The cycle does not execute against real forecast rows; scores are not updated or persisted; duplicate or conflicting writes are observed under the source-defined rule; the duplicate/conflict rule remains undefined while a clean-write PASS is asserted; or scoring machinery alone is presented as proof of forecast quality.
+  - ac_id: AC-02
+    description: File the landed implementation and live deployment proof for Futuris forecast scoring cycle 31 handled by TASK-P22-284.
+    given: The source board state is MERGED, but no PR reference is carried in this record.
+    when: The landed Futuris implementation and deployment on IntelX-Server:8004 are filed with the live scoring probe.
+    then: Use LANDED_EVIDENCE_FILING. PR reference remains BLOCKED_SOURCE — PENDING LANDING. The live probe uses a timeout of at least 30 seconds, executes cycle 31 scoring on real forecast rows, verifies persisted score state, and is not a health check.
+    measurable_assertion: 'Deploy-proof class: LANDED_EVIDENCE_FILING. PR reference: BLOCKED_SOURCE — PENDING LANDING. Probe timeout is configured at >=30 seconds as stated by the source. The filing identifies deployment on IntelX-Server:8004 and the live cycle 31 scoring proof.'
+    evidence_to_capture: Landed implementation reference when available; deployment proof for Futuris on IntelX-Server:8004; configured probe timeout; raw live scoring output; real-forecast-row input evidence; score-write records; persisted-state readback; and explicit BLOCKED_SOURCE — PENDING LANDING for the absent PR reference.
+    failure_condition: The landed deployment is not evidenced; the deploy-proof class is wrong; the PR gap is invented or hidden; the probe timeout is below the source-stated minimum; the probe is health-only; the input is not real forecast data; or the live filing does not support the cycle 31 execution being assessed.
+  - ac_id: AC-03
+    description: File the complete five-piece evidence pack for TASK-P22-284 forecast scoring cycle 31.
+    given: The source record has all five evidence references marked EVIDENCE-PENDING.
+    when: The landed implementation, deployment, and live scoring proof are submitted for review.
+    then: All five evidence pieces are supplied as individually checkable references.
+    measurable_assertion: The evidence pack contains merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict, each linked to this record and its cycle 31 scoring proof.
+    evidence_to_capture: merged_commit_sha; ci_run_url; deploy_proof for Futuris on IntelX-Server:8004; raw live_behavioral_probe output including real-row scoring, score updates, write records, and persisted-state readback; and non-author independent_verdict.
+    failure_condition: Any of the five evidence references is missing, unresolved, unrelated to this record, or replaced by a health check or unsupported forecast-quality claim.
+  - ac_id: AC-04
+    description: Obtain a non-author independent verdict on the complete TASK-P22-284 evidence pack.
+    given: The landed filing and all five evidence references are available for review.
+    when: A reviewer who did not author or execute the scoring work independently checks the real-row execution, score updates, persisted state, write records, and duplicate/conflict rule.
+    then: The reviewer records an explicit PASS or FAIL with a reason. production_verified remains false until a non-author PASS is recorded.
+    measurable_assertion: independent_verdict identifies a non-author reviewer, records an explicit PASS or FAIL, and gives a reason tied to the evidence. A FAIL or missing verdict leaves production_verified=false.
+    evidence_to_capture: Independent reviewer identity/role sufficient to establish non-authorship; explicit PASS/FAIL outcome; review reason; and verdict reference.
+    failure_condition: The verdict is self-authored, lacks an explicit PASS/FAIL outcome, has no reason, or is treated as production verification without an independent PASS.
+  next_action_reconciliation: 'Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ No verbatim next_action is present. The MERGED board state does not prove that cycle 31 ran, scores updated and persisted, or duplicate/conflicting writes were prevented. The stated dependencies are TASK-P22-266 state and the IntelX-Server:8004 Futuris scoring store. The duplicate/conflict definition and trailing target-host/tier annotation discrepancy remain open. Outstanding: Verify TASK-P22-266 state and the Futuris scoring store on IntelX-Server:8004; obtain the authoritative scoring-write identity/key and duplicate/conflict classification rule; resolve the live service entrypoint and route details not supplied; deploy and execute cycle 31 with a probe timeout of at least 30 seconds against real forecast rows; capture write records and persisted-state readback; verify no duplicate/conflicting writes only against the source-defined rule; do not claim forecast quality from scoring machinery; reconcile the trailing STRICT ENUM CHECK discrepancy with the explicit YAML fields; file LANDED_EVIDENCE_FILING with PR reference BLOCKED_SOURCE — PENDING LANDING; supply all five evidence pieces; complete the TASK-STANDARD-v1 re-proof leg and obtain a non-author PASS/FAIL verdict with reason. Keep production_verified=false until PASS.'
+  redesign_note: 'Maker Job 40 redesign applied 2026-12-07 (fixes batch 68); gate source: first gate — no prior gate; maker text reviews/maker-job40-2026-12-07.md. Maker cross_review verdict: NOT FILE-READY (C1: FAIL, R-M: FAIL) — record applied exactly as filed per coordinator decision; the source blockers named in the maker filing remain unresolved.'
+  dependencies_from_brief: 'Dependencies: TASK-P22-266 state and IntelX-Server:8004 Futuris scoring store.'
+  dependency_ids_mentioned_in_brief:
+  - TASK-P22-266
+  dependencies: BLOCKED_SOURCE
+  dependency_status: BLOCKED_SOURCE
+  live_proof_route:
+    proof_route_id: TASK-P22-284
+    proof_mode: SANDBOX_LIVE
+    target_server: IntelX-Server
+    target_service: BLOCKED_SOURCE
+    target_environment: BLOCKED_SOURCE
+    entrypoint: BLOCKED_SOURCE
+    trigger: BLOCKED_SOURCE
+    input_fixture: BLOCKED_SOURCE
+    expected_observable_result: BLOCKED_SOURCE
+    verification_method: 'Live proof route: deploy to Futuris on IntelX-Server:8004 with >=30s probe timeout (never a health check), run a live behavioural probe executing cycle 31 scoring on real forecast rows, and verify persisted score state rather than a health ping.'
+    evidence_destination: BLOCKED_SOURCE
+    safety_constraints: BLOCKED_SOURCE
+    cleanup_procedure: BLOCKED_SOURCE
+  status: DRAFT
+  claimable: false
+  implemented: false
+  tested: false
+  merged: false
+  deployed: false
+  production_verified: false
+  evidence:
+    merged_commit_sha: EVIDENCE-PENDING
+    ci_run_url: EVIDENCE-PENDING
+    deploy_proof: EVIDENCE-PENDING
+    live_behavioral_probe: EVIDENCE-PENDING
+    independent_verdict: EVIDENCE-PENDING
+  brief_sets:
+  - Set 33 (SET 33 — MERGED-state briefs, Futuris lane (Gemini lane 3, 2026-12-03))
+  source_brief_text: 'TASK-P22-284 (MERGED)— Futuris: forecast accuracy scoring cycle 31. Family: forecast accuracy scoring cycles (canonical anchor: TASK-FUT-017). Claim: forecast accuracy scoring cycle 31 handled by TASK-P22-284 executes on IntelX-Server:8004 and updates forecast scores cleanly without duplicate/conflicting writes, without claiming forecast quality proof from scoring machinery alone. Live proof route: deploy to Futuris on IntelX-Server:8004 with >=30s probe timeout (never a health check), run a live behavioural probe executing cycle 31 scoring on real forecast rows, and verify persisted score state rather than a health ping. Five evidence pieces: merged_commit_sha, ci_run_url, deploy_proof, raw live behavioural probe output, and a non-author independent_verdict. Dependencies: TASK-P22-266 state and IntelX-Server:8004 Futuris scoring store. Family failure note: duplicate/conflicting cycle 31 runs or treating scoring machinery as forecast quality proof.'
+  blocked_source_register:
+  - 'live_proof_route.target_service: no unique host:port stated in the brief — BLOCKED_SOURCE'
+  - 'acceptance_criteria: full 8-field ACs (given / when / then / measurable_assertion / failure_condition per criterion) not supplied by the brief — AC entries below carry only the brief''s own claim, proof-route and evidence statements verbatim as description'
+  - 'live_proof_route: the following of the 13 keys are not derivable from the brief and are marked BLOCKED_SOURCE individually: target_environment, entrypoint, trigger, input_fixture, expected_observable_result, evidence_destination, safety_constraints, cleanup_procedure, target_service'
+  - 'sizing: estimated_worker_hours, size_band and sizing_rationale not stated in the brief — BLOCKED_SOURCE'
+  - 'problem/outcome detail: user_impact not stated in the brief — BLOCKED_SOURCE'
+  - 'execution detail: implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated in the brief — BLOCKED_SOURCE'
+  - 'scope: scope_in, scope_out and expected_deliverables not separately stated in the brief — BLOCKED_SOURCE'
+  - 'lineage: source_record_url and original_status / original_evidence_summary not supplied by the brief — null (not invented)'
+  pool_key_basis: post-swap pass 110
+- task_id: TASK-P22-288
+  legacy_id: TASK-P22-288
+  title: BLOCKED_SOURCE
+  task_class: live_service
+  legacy_source_ids:
+  - TASK-P22-288
+  source_record_url: null
+  source_board_state: MERGED
+  original_status: null
+  original_evidence_summary: null
+  recreation_batch: RECREATE-SURGE-2026-12-05
+  record_disposition: ACTIVE_RECREATE
+  duplicate_of: null
+  supersedes: null
+  created_at: 2026-12-05
+  schema_version: 1.0
+  lane: BLOCKED_SOURCE
+  affected_agents: BLOCKED_SOURCE
+  component: BLOCKED_SOURCE
+  task_type: BLOCKED_SOURCE
+  priority: BLOCKED_SOURCE
+  author: Gemini reviewer lanes (design brief, 2026-12-03) — normalized by surge preparer 2026-12-05
+  worker_queue: BLOCKED_SOURCE
+  assigned_worker: ''
+  target_host: Oracle Server 2
+  scoreboard_tier: BLOCKED_SOURCE
+  problem_statement: BLOCKED_SOURCE
+  user_impact: BLOCKED_SOURCE
+  desired_outcome: Read-only inspection on Server 2 identifies the transient disk consumer and provides a safe cleanup proposal.
+  original_claim: null
+  canonical_claim: Read-only inspection on Server 2 identifies the transient disk consumer and provides a safe cleanup proposal.
+  scope_in: BLOCKED_SOURCE
+  scope_out: BLOCKED_SOURCE
+  expected_deliverables: BLOCKED_SOURCE
+  estimated_worker_hours: BLOCKED_SOURCE
+  size_band: BLOCKED_SOURCE
+  sizing_rationale: BLOCKED_SOURCE
+  implementation_approach: BLOCKED_SOURCE
+  affected_files_or_services: BLOCKED_SOURCE
+  test_fixtures: BLOCKED_SOURCE
+  resource_requirements: BLOCKED_SOURCE
+  risk_level: BLOCKED_SOURCE
+  rollback_plan: BLOCKED_SOURCE
+  acceptance_criteria:
+  - ac_id: AC-01
+    description: Read-only inspection on Server 2 identifies the transient disk consumer and provides a safe cleanup proposal.
+    given: The stated dependency is read-only access to Oracle Server 2. The live proof must inspect actual disk usage and must not perform cleanup.
+    when: A live read-only disk/consumer inspection is run on Oracle Server 2 and its findings are checked against actual disk usage.
+    then: The inspection identifies the disk consumer and produces a cleanup proposal without executing cleanup.
+    measurable_assertion: 'Bind the observable outputs to the inspection evidence:
+
+      - disk usage: live disk-usage output;
+
+      - consumer identity: process/service/file evidence linking the consumer to the observed disk usage;
+
+      - proposed cleanup: a written proposal identifying the proposed target and proposed action;
+
+      - read-only constraint: evidence that the inspection did not modify or remove the inspected data.
+
+
+      BLOCKED_SOURCE: the source does not define what qualifies as a "transient" disk consumer or the criteria by which a cleanup proposal is considered "safe". The consumer and proposal can be documented, but those two claim terms cannot be objectively passed until authoritative classification and safety criteria are supplied. No cleanup is authorized by this claim.
+
+      '
+    evidence_to_capture: Raw live disk-usage output; process/service/file inspection output identifying the consumer; evidence connecting that consumer to actual disk usage; written cleanup proposal; read-only command/operation record; and source-defined transient-consumer and cleanup-safety criteria once supplied.
+    failure_condition: The inspection is not read-only; findings are not verified against actual disk usage; the consumer is not identified by evidence; a cleanup action is executed; or a transient-consumer/safe-cleanup PASS is asserted without objective source-defined criteria.
+  - ac_id: AC-02
+    description: File the landed implementation and deployment evidence for the Oracle Server 2 read-only disk/consumer inspection.
+    given: The source board state is MERGED, but no PR reference is carried in this record.
+    when: The landed implementation and deployment evidence for the live read-only inspection on Oracle Server 2 are filed.
+    then: Use LANDED_EVIDENCE_FILING. PR reference remains BLOCKED_SOURCE — PENDING LANDING. The inspection evidence must be read-only and checked against actual disk usage.
+    measurable_assertion: 'Deploy-proof class: LANDED_EVIDENCE_FILING. PR reference: BLOCKED_SOURCE — PENDING LANDING. The live inspection target is Oracle Server 2.'
+    evidence_to_capture: Landed implementation reference when available; deployment proof for Oracle Server 2; live read-only inspection evidence; and explicit BLOCKED_SOURCE — PENDING LANDING for the absent PR reference.
+    failure_condition: The landed implementation or deployment is not evidenced; the deploy-proof class is wrong; a PR reference is invented or hidden; the operation is not read-only; or the proof is only a health check.
+  - ac_id: AC-03
+    description: File the complete five-piece evidence pack for the Oracle Server 2 disk/consumer inspection.
+    given: The source record has all five evidence references marked EVIDENCE-PENDING.
+    when: The landed filing and live read-only inspection evidence are submitted for review.
+    then: All five evidence pieces are filed as individually checkable references.
+    measurable_assertion: The evidence pack contains merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict, each linked to this record and its Oracle Server 2 inspection.
+    evidence_to_capture: merged_commit_sha; ci_run_url; deploy_proof for Oracle Server 2; raw live_behavioral_probe output showing disk usage, consumer identification, read-only execution, and the cleanup proposal; and non-author independent_verdict.
+    failure_condition: Any of the five evidence references is missing, unresolved, unrelated to this inspection, or replaced by a health-only result or unsupported claim that a consumer is transient or cleanup is safe.
+  - ac_id: AC-04
+    description: Obtain a non-author independent verdict on the complete TASK-P22-288 evidence pack.
+    given: The landed filing and all five evidence pieces are available for independent review.
+    when: A reviewer who did not author or execute the inspection examines the disk usage, consumer evidence, read-only operation record, cleanup proposal, and source-defined classification/safety criteria.
+    then: The reviewer records an explicit PASS or FAIL with a reason. production_verified remains false until a non-author PASS is recorded.
+    measurable_assertion: independent_verdict identifies a non-author reviewer, records an explicit PASS or FAIL, and gives a reason tied to the evidence. A FAIL or missing verdict leaves production_verified=false.
+    evidence_to_capture: Independent reviewer identity/role sufficient to establish non-authorship; explicit PASS/FAIL outcome; written reason; and verdict reference.
+    failure_condition: The verdict is self-authored, lacks an explicit PASS/FAIL outcome, gives no reason, or certifies transient-consumer identity or cleanup safety without source-defined criteria.
+  next_action_reconciliation: 'Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ No verbatim next_action is present. The MERGED board state does not prove that the read-only inspection ran, that the transient consumer was identified, or that a safe cleanup proposal passed review. The stated dependency is read-only access to Oracle Server 2. Definitions for transient consumer and safe cleanup are not supplied. Outstanding: Verify read-only access to Oracle Server 2; establish the authorized inspection entrypoint and actual disk-usage method; obtain an objective source definition of transient disk consumer; obtain source-defined cleanup safety criteria and constraints; perform only read-only disk/consumer inspection and verify findings against actual usage; prepare a proposal without executing cleanup; reconcile the trailing STRICT ENUM CHECK target-host discrepancy with the explicit YAML field; file LANDED_EVIDENCE_FILING while retaining PR reference BLOCKED_SOURCE — PENDING LANDING; supply all five evidence pieces; complete the TASK-STANDARD-v1 re-proof leg and obtain a non-author PASS/FAIL verdict with reason. Keep production_verified=false until PASS.'
+  redesign_note: 'Maker Job 40 redesign applied 2026-12-07 (fixes batch 68); gate source: first gate — no prior gate; maker text reviews/maker-job40-2026-12-07.md. Maker cross_review verdict: NOT FILE-READY (C1: FAIL, R-M: FAIL) — record applied exactly as filed per coordinator decision; the source blockers named in the maker filing remain unresolved.'
+  dependencies_from_brief: Depends on Oracle Server 2 read-only access.
+  dependencies: BLOCKED_SOURCE
+  dependency_status: BLOCKED_SOURCE
+  live_proof_route:
+    proof_route_id: TASK-P22-288
+    proof_mode: SANDBOX_LIVE
+    target_server: Oracle Server 2
+    target_service: BLOCKED_SOURCE
+    target_environment: BLOCKED_SOURCE
+    entrypoint: BLOCKED_SOURCE
+    trigger: BLOCKED_SOURCE
+    input_fixture: BLOCKED_SOURCE
+    expected_observable_result: BLOCKED_SOURCE
+    verification_method: On Oracle Server 2 (never a health check), run a live read-only disk/consumer check and verify findings against actual disk usage.
+    evidence_destination: BLOCKED_SOURCE
+    safety_constraints: BLOCKED_SOURCE
+    cleanup_procedure: BLOCKED_SOURCE
+  status: DRAFT
+  claimable: false
+  implemented: false
+  tested: false
+  merged: false
+  deployed: false
+  production_verified: false
+  evidence:
+    merged_commit_sha: EVIDENCE-PENDING
+    ci_run_url: EVIDENCE-PENDING
+    deploy_proof: EVIDENCE-PENDING
+    live_behavioral_probe: EVIDENCE-PENDING
+    independent_verdict: EVIDENCE-PENDING
+  brief_sets:
+  - Set 32 (SET 32 — MERGED-state briefs, other bucket (Gemini lane 3, 2026-12-03))
+  source_brief_text: TASK-P22-288 (MERGED) — Read-only inspection on Server 2 identifies the transient disk consumer and provides a safe cleanup proposal. On Oracle Server 2 (never a health check), run a live read-only disk/consumer check and verify findings against actual disk usage. File merged_commit_sha, ci_run_url, deploy_proof, raw live probe output, and a non-author independent_verdict. Depends on Oracle Server 2 read-only access.
+  blocked_source_register:
+  - 'title: not stated in the brief heading — BLOCKED_SOURCE'
+  - 'lane / worker_queue / priority / scoreboard_tier: lane not derivable from the brief, its set heading, or the task-ID prefix — BLOCKED_SOURCE'
+  - 'live_proof_route.target_service: no unique host:port stated in the brief — BLOCKED_SOURCE'
+  - 'acceptance_criteria: full 8-field ACs (given / when / then / measurable_assertion / failure_condition per criterion) not supplied by the brief — AC entries below carry only the brief''s own claim, proof-route and evidence statements verbatim as description'
+  - 'live_proof_route: the following of the 13 keys are not derivable from the brief and are marked BLOCKED_SOURCE individually: target_environment, entrypoint, trigger, input_fixture, expected_observable_result, evidence_destination, safety_constraints, cleanup_procedure, target_service'
+  - 'sizing: estimated_worker_hours, size_band and sizing_rationale not stated in the brief — BLOCKED_SOURCE'
+  - 'problem/outcome detail: user_impact not stated in the brief; problem_statement also not stated (the brief carries no family-failure statement) — BLOCKED_SOURCE'
+  - 'execution detail: implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated in the brief — BLOCKED_SOURCE'
+  - 'scope: scope_in, scope_out and expected_deliverables not separately stated in the brief — BLOCKED_SOURCE'
+  - 'lineage: source_record_url and original_status / original_evidence_summary not supplied by the brief — null (not invented)'
+  pool_key_basis: post-swap pass 110
+- task_id: TASK-P22-289
+  legacy_id: TASK-P22-289
+  title: BLOCKED_SOURCE
+  task_class: live_service
+  legacy_source_ids:
+  - TASK-P22-289
+  source_record_url: null
+  source_board_state: MERGED
+  original_status: null
+  original_evidence_summary: null
+  recreation_batch: RECREATE-SURGE-2026-12-05
+  record_disposition: ACTIVE_RECREATE
+  duplicate_of: null
+  supersedes: null
+  created_at: 2026-12-05
+  schema_version: 1.0
+  lane: BLOCKED_SOURCE
+  affected_agents: BLOCKED_SOURCE
+  component: BLOCKED_SOURCE
+  task_type: BLOCKED_SOURCE
+  priority: BLOCKED_SOURCE
+  author: Gemini reviewer lanes (design brief, 2026-12-03) — normalized by surge preparer 2026-12-05
+  worker_queue: BLOCKED_SOURCE
+  assigned_worker: ''
+  target_host: FRIDAY-Server
+  scoreboard_tier: BLOCKED_SOURCE
+  problem_statement: BLOCKED_SOURCE
+  user_impact: BLOCKED_SOURCE
+  desired_outcome: Inference measures Gemini ~9k-token completion timing on FRIDAY-Server:8001 in timing run 11 under live traffic.
+  original_claim: null
+  canonical_claim: Inference measures Gemini ~9k-token completion timing on FRIDAY-Server:8001 in timing run 11 under live traffic.
+  scope_in: BLOCKED_SOURCE
+  scope_out: BLOCKED_SOURCE
+  expected_deliverables: BLOCKED_SOURCE
+  estimated_worker_hours: BLOCKED_SOURCE
+  size_band: BLOCKED_SOURCE
+  sizing_rationale: BLOCKED_SOURCE
+  implementation_approach: BLOCKED_SOURCE
+  affected_files_or_services: BLOCKED_SOURCE
+  test_fixtures: BLOCKED_SOURCE
+  resource_requirements: BLOCKED_SOURCE
+  risk_level: BLOCKED_SOURCE
+  rollback_plan: BLOCKED_SOURCE
+  acceptance_criteria:
+  - ac_id: AC-01
+    description: Inference measures Gemini ~9k-token completion timing on FRIDAY-Server:8001 in timing run 11 under live traffic.
+    given: The stated dependencies are TASK-P22-272 and TASK-INF-009. Their availability must be verified. The live probe must use a real Gemini prompt of approximately 9k tokens.
+    when: The live probe submits a real approximately 9k-token Gemini prompt to Inference on FRIDAY-Server:8001 under live traffic and captures the completion.
+    then: The probe records the live Gemini completion duration rather than checking a health endpoint.
+    measurable_assertion: A real Gemini prompt of approximately 9,000 tokens is submitted under live traffic and its completion duration is measured and recorded with its unit. Timing run 11 and FRIDAY-Server:8001 are provenance identifiers, not counts. No latency target or threshold is supplied by the source, so none is invented.
+    evidence_to_capture: Real prompt or redacted prompt reference with token-count evidence; live traffic/request context; Gemini provider/model identification; raw live request and response; measured completion duration with its unit; and Inference timing output.
+    failure_condition: No real approximately 9k-token Gemini prompt is submitted; the request does not execute through Inference under live traffic; completion duration is not measured or recorded; or a health check or synthetic timing result is substituted for live request timing.
+  - ac_id: AC-02
+    description: File the landed Inference implementation and deployment proof for the Gemini live completion-timing measurement.
+    given: The source board state is MERGED, but the record carries no PR reference.
+    when: The landed Inference implementation and deployment on FRIDAY-Server:8001 are filed with the live timing probe.
+    then: Use LANDED_EVIDENCE_FILING. PR reference remains BLOCKED_SOURCE — PENDING LANDING. The live probe submits a real approximately 9k-token Gemini prompt and records latency rather than checking /health.
+    measurable_assertion: 'Deploy-proof class: LANDED_EVIDENCE_FILING. PR reference: BLOCKED_SOURCE — PENDING LANDING. The deployment target is FRIDAY-Server:8001 and the probe captures a live Gemini completion-duration measurement for the stated approximate prompt size.'
+    evidence_to_capture: Landed implementation reference when available; deployment proof for FRIDAY-Server:8001; real prompt and token-count evidence; raw live request/response timing capture; and explicit BLOCKED_SOURCE — PENDING LANDING for the absent PR reference.
+    failure_condition: The landed deployment is not evidenced; the deploy-proof class is wrong; a PR reference is invented; the probe does not use a real Gemini prompt of approximately the stated size under live traffic; or the probe records only a health response instead of completion timing.
+  - ac_id: AC-03
+    description: File the complete five-piece evidence pack for the Gemini live completion-timing measurement.
+    given: The source record has all five evidence references marked EVIDENCE-PENDING.
+    when: The landed implementation, deployment, and live timing evidence are submitted for review.
+    then: All five evidence pieces are filed as individually checkable references.
+    measurable_assertion: The pack contains merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict, each linked to this record and the live timing run.
+    evidence_to_capture: merged_commit_sha; ci_run_url; deploy_proof for FRIDAY-Server:8001; raw live_behavioral_probe output showing the real approximately 9k-token Gemini request and measured completion duration; and non-author independent_verdict.
+    failure_condition: Any evidence reference is missing, unresolved, unrelated to the live timing proof, or replaced by a health-only result or unsupported timing assertion.
+  - ac_id: AC-04
+    description: Obtain a non-author independent verdict on the complete TASK-P22-289 evidence pack.
+    given: The landed filing and all five evidence pieces are available for independent review.
+    when: A reviewer who did not author or execute the timing work independently examines live traffic, the real prompt, timing capture, deployment proof, and evidence pack.
+    then: The reviewer records an explicit PASS or FAIL with a reason. production_verified remains false until the non-author verdict is PASS.
+    measurable_assertion: independent_verdict identifies a non-author reviewer, contains an explicit PASS or FAIL, and provides a reason tied to the evidence. A FAIL or missing verdict leaves production_verified=false.
+    evidence_to_capture: Independent reviewer identity/role sufficient to establish non-authorship; explicit PASS/FAIL outcome; review reason; and verdict reference.
+    failure_condition: The verdict is self-authored, lacks an explicit PASS/FAIL outcome, lacks a reason, or is treated as production verification without an independent PASS.
+  next_action_reconciliation: 'Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ No verbatim next_action is present. The MERGED board state does not prove that the live Gemini completion timing was measured or deployed. The source dependencies are TASK-P22-272 and TASK-INF-009; their availability must be verified rather than inferred from identifiers. Outstanding: Verify dependencies TASK-P22-272 and TASK-INF-009; establish the Inference entrypoint and live request route on FRIDAY-Server:8001 because these details are not supplied; submit a real Gemini prompt of approximately 9k tokens under live traffic and capture completion duration without inventing a latency threshold; file LANDED_EVIDENCE_FILING while retaining PR reference BLOCKED_SOURCE — PENDING LANDING; provide all five evidence pieces; complete the TASK-STANDARD-v1 re-proof leg and obtain a non-author PASS/FAIL verdict with reason. Keep production_verified=false until PASS.'
+  redesign_note: 'Maker Job 40 redesign applied 2026-12-07 (fixes batch 68); gate source: first gate — no prior gate; maker text reviews/maker-job40-2026-12-07.md.'
+  dependencies_from_brief: 'Dependencies: TASK-P22-272 and TASK-INF-009.'
+  dependency_ids_mentioned_in_brief:
+  - TASK-INF-009
+  - TASK-P22-272
+  dependencies: BLOCKED_SOURCE
+  dependency_status: BLOCKED_SOURCE
+  live_proof_route:
+    proof_route_id: TASK-P22-289
+    proof_mode: SANDBOX_LIVE
+    target_server: FRIDAY-Server
+    target_service: BLOCKED_SOURCE
+    target_environment: BLOCKED_SOURCE
+    entrypoint: BLOCKED_SOURCE
+    trigger: BLOCKED_SOURCE
+    input_fixture: BLOCKED_SOURCE
+    expected_observable_result: BLOCKED_SOURCE
+    verification_method: Once deployed, the live probe sends a real ~9k-token Gemini prompt to Inference on FRIDAY-Server:8001 and records live latency rather than checking /health.
+    evidence_destination: BLOCKED_SOURCE
+    safety_constraints: BLOCKED_SOURCE
+    cleanup_procedure: BLOCKED_SOURCE
+  status: DRAFT
+  claimable: false
+  implemented: false
+  tested: false
+  merged: false
+  deployed: false
+  production_verified: false
+  evidence:
+    merged_commit_sha: EVIDENCE-PENDING
+    ci_run_url: EVIDENCE-PENDING
+    deploy_proof: EVIDENCE-PENDING
+    live_behavioral_probe: EVIDENCE-PENDING
+    independent_verdict: EVIDENCE-PENDING
+  brief_sets:
+  - Set 34 (SET 34 — MERGED-state briefs, Inference + IntelX lanes, part 2 (Gemini lane 2, 2026-12-03))
+  source_brief_text: 'Inference measures Gemini ~9k-token completion timing on FRIDAY-Server:8001 in timing run 11 under live traffic. Once deployed, the live probe sends a real ~9k-token Gemini prompt to Inference on FRIDAY-Server:8001 and records live latency rather than checking /health. To pass or fail once deployed, the record must file a merged commit SHA, CI run URL, deploy proof on FRIDAY-Server:8001, a live behavioural probe of ~9k-token timing run 11, and a non-author independent verdict. Dependencies: TASK-P22-272 and TASK-INF-009.'
+  blocked_source_register:
+  - 'title: not stated in the brief heading — BLOCKED_SOURCE'
+  - 'lane / worker_queue / priority / scoreboard_tier: lane not derivable from the brief, its set heading, or the task-ID prefix — BLOCKED_SOURCE'
+  - 'live_proof_route.target_service: no unique host:port stated in the brief — BLOCKED_SOURCE'
+  - 'acceptance_criteria: full 8-field ACs (given / when / then / measurable_assertion / failure_condition per criterion) not supplied by the brief — AC entries below carry only the brief''s own claim, proof-route and evidence statements verbatim as description'
+  - 'live_proof_route: the following of the 13 keys are not derivable from the brief and are marked BLOCKED_SOURCE individually: target_environment, entrypoint, trigger, input_fixture, expected_observable_result, evidence_destination, safety_constraints, cleanup_procedure, target_service'
+  - 'sizing: estimated_worker_hours, size_band and sizing_rationale not stated in the brief — BLOCKED_SOURCE'
+  - 'problem/outcome detail: user_impact not stated in the brief; problem_statement also not stated (the brief carries no family-failure statement) — BLOCKED_SOURCE'
+  - 'execution detail: implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated in the brief — BLOCKED_SOURCE'
+  - 'scope: scope_in, scope_out and expected_deliverables not separately stated in the brief — BLOCKED_SOURCE'
+  - 'lineage: source_record_url and original_status / original_evidence_summary not supplied by the brief — null (not invented)'
+  pool_key_basis: post-swap pass 110
+- task_id: TASK-P22-29
+  legacy_id: TASK-P22-29
+  title: BLOCKED_SOURCE
+  task_class: live_service
+  legacy_source_ids:
+  - TASK-P22-29
+  source_record_url: null
+  source_board_state: MERGED
+  original_status: null
+  original_evidence_summary: null
+  recreation_batch: RECREATE-SURGE-2026-12-05
+  record_disposition: ACTIVE_RECREATE
+  duplicate_of: null
+  supersedes: null
+  created_at: 2026-12-05
+  schema_version: 1.0
+  lane: BLOCKED_SOURCE
+  affected_agents: BLOCKED_SOURCE
+  component: BLOCKED_SOURCE
+  task_type: BLOCKED_SOURCE
+  priority: BLOCKED_SOURCE
+  author: Gemini reviewer lanes (design brief, 2026-12-03) — normalized by surge preparer 2026-12-05
+  worker_queue: BLOCKED_SOURCE
+  assigned_worker: ''
+  target_host: FRIDAY-Server
+  scoreboard_tier: BLOCKED_SOURCE
+  problem_statement: BLOCKED_SOURCE
+  user_impact: BLOCKED_SOURCE
+  desired_outcome: Inference passes the 42-case F2 re-probe on FRIDAY-Server:8001 after P22-27 credential provisioning and service restart under live execution.
+  original_claim: null
+  canonical_claim: Inference passes the 42-case F2 re-probe on FRIDAY-Server:8001 after P22-27 credential provisioning and service restart under live execution.
+  scope_in: BLOCKED_SOURCE
+  scope_out: BLOCKED_SOURCE
+  expected_deliverables: BLOCKED_SOURCE
+  estimated_worker_hours: BLOCKED_SOURCE
+  size_band: BLOCKED_SOURCE
+  sizing_rationale: BLOCKED_SOURCE
+  implementation_approach: BLOCKED_SOURCE
+  affected_files_or_services: BLOCKED_SOURCE
+  test_fixtures: BLOCKED_SOURCE
+  resource_requirements: BLOCKED_SOURCE
+  risk_level: BLOCKED_SOURCE
+  rollback_plan: BLOCKED_SOURCE
+  acceptance_criteria:
+  - ac_id: AC-01
+    description: Inference passes the 42-case F2 re-probe on FRIDAY-Server:8001 after P22-27 credential provisioning and service restart under live execution.
+    given: The stated dependencies are TASK-P22-27 and TASK-P22-14. P22-27 credential provisioning and the Inference service restart must be completed and evidenced before the live re-probe.
+    when: The F2 re-probe suite is executed against Inference on FRIDAY-Server:8001 under live execution after the specified credential provisioning and service restart.
+    then: The live re-probe demonstrates the source-stated 42 cases and verifies live routing and response outcomes rather than a health check.
+    measurable_assertion: 'The source-stated suite size is exactly 42 cases and must be preserved. The live evidence must identify each executed case and its observed routing/response result.
+
+
+      BLOCKED_SOURCE: the record does not include the F2 case definitions, expected result for each case, pass/fail mapping, or suite-level rule for deciding that the re-probe passes. Therefore, execution and observed outcomes can be captured, but an overall "passes" result cannot be objectively determined from this record alone. No expected case result or acceptance threshold is invented.
+
+
+      P22-27 and P22-14 are dependency identifiers, not quantities.
+
+      '
+    evidence_to_capture: Evidence of P22-27 credential provisioning; service-restart proof for Inference on FRIDAY-Server:8001; the F2 suite definition and expected result map once supplied; per-case execution/result output covering all 42 cases; live routing/response captures; and proof that the probe is not health-only.
+    failure_condition: The required credential provisioning or service restart is not evidenced; fewer than the source-stated 42 cases are run; per-case routing/response evidence is missing; a health check is substituted; or an overall PASS is claimed without the source-defined F2 expected-result and pass/fail contract.
+  - ac_id: AC-02
+    description: File the landed Inference implementation and deployment/restart proof for the live F2 re-probe.
+    given: The source board state is MERGED, but no PR reference is carried in this record.
+    when: The landed Inference implementation and deployment/restart evidence on FRIDAY-Server:8001 are filed with the live F2 re-probe.
+    then: Use LANDED_EVIDENCE_FILING. PR reference remains BLOCKED_SOURCE — PENDING LANDING. The live probe exercises F2 routing/response outcomes after credential provisioning and service restart, not a health check.
+    measurable_assertion: 'Deploy-proof class: LANDED_EVIDENCE_FILING. PR reference: BLOCKED_SOURCE — PENDING LANDING. The filing identifies FRIDAY-Server:8001 and contains deployment/restart evidence tied to the live F2 re-probe.'
+    evidence_to_capture: Landed implementation reference when available; deployment and restart proof for Inference on FRIDAY-Server:8001; credential-provisioning evidence; raw live F2 routing/response output; and explicit BLOCKED_SOURCE — PENDING LANDING for the absent PR reference.
+    failure_condition: The landed deployment or required restart is not evidenced; the deploy-proof class is wrong; a PR reference is invented or hidden; credential provisioning is not established; or the live probe is health-only.
+  - ac_id: AC-03
+    description: File the complete five-piece evidence pack for the live F2 re-probe.
+    given: The source record has all five evidence references marked EVIDENCE-PENDING.
+    when: The landed implementation, deployment/restart proof, and live F2 re-probe evidence are submitted for review.
+    then: All five evidence pieces are filed as individually checkable references.
+    measurable_assertion: The evidence pack contains merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict, each linked to this record and the live F2 re-probe.
+    evidence_to_capture: merged_commit_sha; ci_run_url; deploy_proof for FRIDAY-Server:8001 including restart proof; raw live_behavioral_probe output for the source-stated 42-case suite and routing/response results; and non-author independent_verdict.
+    failure_condition: Any evidence piece is missing, unresolved, unrelated to the F2 re-probe, or replaced by a health-only result or an unsupported assertion that all cases passed.
+  - ac_id: AC-04
+    description: Obtain a non-author independent verdict on the complete TASK-P22-29 evidence pack.
+    given: The landed filing and all five evidence pieces are available for independent review, including the authoritative F2 case definitions and expected-result mapping.
+    when: A reviewer who did not author or execute the work independently examines the dependency proofs, credential provisioning, service restart, case-by-case live results, and evidence pack.
+    then: The reviewer records an explicit PASS or FAIL with a reason. production_verified remains false until a non-author PASS is recorded.
+    measurable_assertion: independent_verdict identifies a non-author reviewer, records an explicit PASS or FAIL, and gives a reason tied to the evidence. A FAIL or missing verdict leaves production_verified=false.
+    evidence_to_capture: Independent reviewer identity/role sufficient to establish non-authorship; explicit PASS/FAIL outcome; written reason; and verdict reference.
+    failure_condition: The verdict is self-authored, lacks an explicit PASS/FAIL outcome, has no reason, or declares the suite passed without the authoritative expected-result mapping.
+  next_action_reconciliation: 'Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ No verbatim next_action is present. The MERGED board state does not prove credential provisioning, service restart, live F2 execution, or passing results. The record states dependencies TASK-P22-27 and TASK-P22-14; it does not provide the F2 case definitions or expected-result contract. The trailing target-host annotation discrepancy remains open. Outstanding: Verify TASK-P22-27 and TASK-P22-14; evidence P22-27 credential provisioning and the Inference restart; obtain the authoritative 42-case F2 suite definition and per-case expected-result/pass-fail mapping; execute all 42 cases live against FRIDAY-Server:8001 and capture each routing/response result; reconcile the trailing STRICT ENUM CHECK target-host discrepancy with the explicit YAML field; file LANDED_EVIDENCE_FILING while retaining PR reference BLOCKED_SOURCE — PENDING LANDING; supply all five evidence pieces; complete the TASK-STANDARD-v1 re-proof leg and obtain a non-author PASS/FAIL verdict with reason. Keep production_verified=false until PASS.'
+  redesign_note: 'Maker Job 40 redesign applied 2026-12-07 (fixes batch 68); gate source: first gate — no prior gate; maker text reviews/maker-job40-2026-12-07.md. Maker cross_review verdict: NOT FILE-READY (C1: FAIL, R-M: FAIL) — record applied exactly as filed per coordinator decision; the source blockers named in the maker filing remain unresolved.'
+  dependencies_from_brief: 'Dependencies: TASK-P22-27 and TASK-P22-14.'
+  dependency_ids_mentioned_in_brief:
+  - TASK-P22-14
+  - TASK-P22-27
+  dependencies: BLOCKED_SOURCE
+  dependency_status: BLOCKED_SOURCE
+  live_proof_route:
+    proof_route_id: TASK-P22-29
+    proof_mode: SANDBOX_LIVE
+    target_server: FRIDAY-Server
+    target_service: BLOCKED_SOURCE
+    target_environment: BLOCKED_SOURCE
+    entrypoint: BLOCKED_SOURCE
+    trigger: BLOCKED_SOURCE
+    input_fixture: BLOCKED_SOURCE
+    expected_observable_result: BLOCKED_SOURCE
+    verification_method: Once deployed, the live probe runs the F2 probe cases against Inference on FRIDAY-Server:8001 and verifies live routing/response outcomes rather than a health check.
+    evidence_destination: BLOCKED_SOURCE
+    safety_constraints: BLOCKED_SOURCE
+    cleanup_procedure: BLOCKED_SOURCE
+  status: DRAFT
+  claimable: false
+  implemented: false
+  tested: false
+  merged: false
+  deployed: false
+  production_verified: false
+  evidence:
+    merged_commit_sha: EVIDENCE-PENDING
+    ci_run_url: EVIDENCE-PENDING
+    deploy_proof: EVIDENCE-PENDING
+    live_behavioral_probe: EVIDENCE-PENDING
+    independent_verdict: EVIDENCE-PENDING
+  brief_sets:
+  - Set 34 (SET 34 — MERGED-state briefs, Inference + IntelX lanes, part 2 (Gemini lane 2, 2026-12-03))
+  source_brief_text: 'Inference passes the 42-case F2 re-probe on FRIDAY-Server:8001 after P22-27 credential provisioning and service restart under live execution. Once deployed, the live probe runs the F2 probe cases against Inference on FRIDAY-Server:8001 and verifies live routing/response outcomes rather than a health check. To pass or fail once deployed, the record must file a merged commit SHA, CI run URL, deploy/restart proof on FRIDAY-Server:8001, a live behavioural probe of the F2 re-probe suite, and a non-author independent verdict. Dependencies: TASK-P22-27 and TASK-P22-14.'
+  blocked_source_register:
+  - 'title: not stated in the brief heading — BLOCKED_SOURCE'
+  - 'lane / worker_queue / priority / scoreboard_tier: lane not derivable from the brief, its set heading, or the task-ID prefix — BLOCKED_SOURCE'
+  - 'live_proof_route.target_service: no unique host:port stated in the brief — BLOCKED_SOURCE'
+  - 'acceptance_criteria: full 8-field ACs (given / when / then / measurable_assertion / failure_condition per criterion) not supplied by the brief — AC entries below carry only the brief''s own claim, proof-route and evidence statements verbatim as description'
+  - 'live_proof_route: the following of the 13 keys are not derivable from the brief and are marked BLOCKED_SOURCE individually: target_environment, entrypoint, trigger, input_fixture, expected_observable_result, evidence_destination, safety_constraints, cleanup_procedure, target_service'
+  - 'sizing: estimated_worker_hours, size_band and sizing_rationale not stated in the brief — BLOCKED_SOURCE'
+  - 'problem/outcome detail: user_impact not stated in the brief; problem_statement also not stated (the brief carries no family-failure statement) — BLOCKED_SOURCE'
+  - 'execution detail: implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated in the brief — BLOCKED_SOURCE'
+  - 'scope: scope_in, scope_out and expected_deliverables not separately stated in the brief — BLOCKED_SOURCE'
+  - 'lineage: source_record_url and original_status / original_evidence_summary not supplied by the brief — null (not invented)'
+  pool_key_basis: post-swap pass 110
+- task_id: TASK-P22-293
+  legacy_id: TASK-P22-293
+  title: BLOCKED_SOURCE
+  task_class: live_service
+  legacy_source_ids:
+  - TASK-P22-293
+  source_record_url: null
+  source_board_state: MERGED
+  original_status: null
+  original_evidence_summary: null
+  recreation_batch: RECREATE-SURGE-2026-12-05
+  record_disposition: ACTIVE_RECREATE
+  duplicate_of: null
+  supersedes: null
+  created_at: 2026-12-05
+  schema_version: 1.0
+  lane: MEMORA
+  affected_agents:
+  - Memora
+  component: BLOCKED_SOURCE
+  task_type: BLOCKED_SOURCE
+  priority: P1
+  author: Gemini reviewer lanes (design brief, 2026-12-03) — normalized by surge preparer 2026-12-05
+  worker_queue: MEMORA
+  assigned_worker: ''
+  target_host: Oracle Server 1
+  scoreboard_tier: P1_UNIVERSE
+  problem_statement: BLOCKED_SOURCE
+  user_impact: BLOCKED_SOURCE
+  desired_outcome: Three-section live proof run 32 landed on main.
+  original_claim: null
+  canonical_claim: Three-section live proof run 32 landed on main.
+  scope_in: BLOCKED_SOURCE
+  scope_out: BLOCKED_SOURCE
+  expected_deliverables: BLOCKED_SOURCE
+  estimated_worker_hours: BLOCKED_SOURCE
+  size_band: BLOCKED_SOURCE
+  sizing_rationale: BLOCKED_SOURCE
+  implementation_approach: BLOCKED_SOURCE
+  affected_files_or_services: BLOCKED_SOURCE
+  test_fixtures: BLOCKED_SOURCE
+  resource_requirements: BLOCKED_SOURCE
+  risk_level: BLOCKED_SOURCE
+  rollback_plan: BLOCKED_SOURCE
+  acceptance_criteria:
+  - ac_id: AC-01
+    description: Three-section live proof run 32 landed on main.
+    given: The live Memora proof target is Oracle Server 1:8002. The proof route identifies private, inter-agent, and universal as the three sections.
+    when: A live write/read/promotion cycle is executed across the three named sections.
+    then: The live cycle proves write, read, and promotion across private, inter-agent, and universal, and asserts readback in universal.
+    measurable_assertion: 'Exactly 3 named sections participate: private, inter-agent, and universal. The live output demonstrates write, read, and promotion across those sections and a successful readback in universal. Run 32 is a run identifier, not a count of runs.'
+    evidence_to_capture: Live cycle output identifying each of the three sections; write/read/promotion results; universal readback result; and live target Oracle Server 1:8002.
+    failure_condition: The live cycle does not cover all 3 sections; any of write, read, or promotion is not demonstrated; universal readback is not demonstrated; or the evidence is only a health check or a statement that the run landed on main.
+  - ac_id: AC-02
+    description: File landed-state deployment evidence for the three-section live proof on Oracle Server 1:8002.
+    given: The source board state is MERGED, and the source record carries no PR reference.
+    when: The landed implementation and deployment proof for the live Memora cycle are filed.
+    then: Use LANDED_EVIDENCE_FILING. PR reference remains BLOCKED_SOURCE — PENDING LANDING. No PR number, merge SHA, or CI URL is invented.
+    measurable_assertion: 'Deploy-proof class: LANDED_EVIDENCE_FILING. PR reference: BLOCKED_SOURCE — PENDING LANDING. The filing identifies the live deployment target Oracle Server 1:8002 and links the deployment evidence to the three-section proof.'
+    evidence_to_capture: Landed implementation reference when available; deploy proof for Oracle Server 1:8002; source board state; and explicit BLOCKED_SOURCE — PENDING LANDING for the absent PR reference.
+    failure_condition: Deployment to Oracle Server 1:8002 is not evidenced; the deploy-proof class is not LANDED_EVIDENCE_FILING; or the absent PR reference is invented, silently omitted, or treated as confirmed.
+  - ac_id: AC-03
+    description: File all five evidence pieces for the three-section write/read/promotion proof.
+    given: The source record has all five evidence references marked EVIDENCE-PENDING.
+    when: The evidence pack for TASK-P22-293 is assembled.
+    then: Each of the five required evidence pieces is filed as an individually checkable reference.
+    measurable_assertion: The evidence pack contains merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict, each linked to this record and its three-section live proof.
+    evidence_to_capture: merged_commit_sha; ci_run_url; deploy_proof on Oracle Server 1:8002; raw live cycle output proving write, read, promotion, and universal readback; and non-author independent_verdict.
+    failure_condition: Any evidence piece is missing, unresolved, unrelated to this live proof, or replaced by a health-only response or board-state assertion.
+  - ac_id: AC-04
+    description: Obtain a non-author independent verdict on the complete TASK-P22-293 evidence pack.
+    given: The landed filing and all five evidence pieces are available for independent assessment.
+    when: A reviewer who did not author or execute the work assesses the three-section cycle and evidence.
+    then: The reviewer records an explicit PASS or FAIL with a reason. production_verified remains false until a non-author PASS is recorded.
+    measurable_assertion: independent_verdict identifies a non-author reviewer, contains an explicit PASS or FAIL, and records a reason tied to the evidence. A FAIL or absent verdict leaves production_verified=false.
+    evidence_to_capture: Independent reviewer identity/role sufficient to establish non-authorship; explicit PASS/FAIL outcome; written reason; and verdict reference.
+    failure_condition: The verdict is author-produced, lacks a PASS/FAIL outcome, lacks a reason, or is treated as production verification without an independent PASS.
+  next_action_reconciliation: 'Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ No verbatim next_action is present. The MERGED board state does not prove the three-section live cycle or its deployment. The record''s own dependency statement is Live Oracle Server 1:8002; this is a required live target, not proof that the cycle has passed. The trailing target-host annotation discrepancy remains open. Outstanding: Confirm access to live Oracle Server 1:8002 and the required Memora service entrypoint; target_service, target_environment, entrypoint, trigger, input fixture, evidence destination, safety constraints, and cleanup procedure remain BLOCKED_SOURCE where not supplied; execute and capture the write/read/promotion cycle across private, inter-agent, and universal; verify universal readback; reconcile the trailing STRICT ENUM CHECK target-host discrepancy with the explicit YAML field; file LANDED_EVIDENCE_FILING while retaining PR reference BLOCKED_SOURCE — PENDING LANDING; supply all five evidence pieces; complete the TASK-STANDARD-v1 re-proof leg and obtain a non-author PASS/FAIL verdict with reason. Keep production_verified=false until PASS.'
+  redesign_note: 'Maker Job 40 redesign applied 2026-12-07 (fixes batch 68); gate source: first gate — no prior gate; maker text reviews/maker-job40-2026-12-07.md.'
+  dependencies_from_brief: 'Dependencies: Live Oracle Server 1:8002.'
+  dependencies: BLOCKED_SOURCE
+  dependency_status: BLOCKED_SOURCE
+  live_proof_route:
+    proof_route_id: TASK-P22-293
+    proof_mode: SANDBOX_LIVE
+    target_server: Oracle Server 1
+    target_service: BLOCKED_SOURCE
+    target_environment: BLOCKED_SOURCE
+    entrypoint: BLOCKED_SOURCE
+    trigger: BLOCKED_SOURCE
+    input_fixture: BLOCKED_SOURCE
+    expected_observable_result: BLOCKED_SOURCE
+    verification_method: 'Live proof route (Oracle Server 1:8002): Execute a live write/read/promotion cycle across private, inter-agent, and universal on Oracle Server 1:8002 and assert readback in universal.'
+    evidence_destination: BLOCKED_SOURCE
+    safety_constraints: BLOCKED_SOURCE
+    cleanup_procedure: BLOCKED_SOURCE
+  status: DRAFT
+  claimable: false
+  implemented: false
+  tested: false
+  merged: false
+  deployed: false
+  production_verified: false
+  evidence:
+    merged_commit_sha: EVIDENCE-PENDING
+    ci_run_url: EVIDENCE-PENDING
+    deploy_proof: EVIDENCE-PENDING
+    live_behavioral_probe: EVIDENCE-PENDING
+    independent_verdict: EVIDENCE-PENDING
+  brief_sets:
+  - Set 29 (SET 29 — MERGED-state briefs, Memora lane (part 1 — Gemini lane 5, 2026-12-03))
+  source_brief_text: 'TASK-P22-293 — Claim: Three-section live proof run 32 landed on main. Live proof route (Oracle Server 1:8002): Execute a live write/read/promotion cycle across private, inter-agent, and universal on Oracle Server 1:8002 and assert readback in universal. Five evidence pieces: (1) merged commit SHA, (2) CI run link, (3) deploy proof on Oracle Server 1:8002, (4) live cycle output proving write, read, and promotion, and (5) non-author verification verdict. Dependencies: Live Oracle Server 1:8002.'
+  blocked_source_register:
+  - 'title: not stated in the brief heading — BLOCKED_SOURCE'
+  - 'live_proof_route.target_service: no unique host:port stated in the brief — BLOCKED_SOURCE'
+  - 'acceptance_criteria: full 8-field ACs (given / when / then / measurable_assertion / failure_condition per criterion) not supplied by the brief — AC entries below carry only the brief''s own claim, proof-route and evidence statements verbatim as description'
+  - 'live_proof_route: the following of the 13 keys are not derivable from the brief and are marked BLOCKED_SOURCE individually: target_environment, entrypoint, trigger, input_fixture, expected_observable_result, evidence_destination, safety_constraints, cleanup_procedure, target_service'
+  - 'sizing: estimated_worker_hours, size_band and sizing_rationale not stated in the brief — BLOCKED_SOURCE'
+  - 'problem/outcome detail: user_impact not stated in the brief; problem_statement also not stated (the brief carries no family-failure statement) — BLOCKED_SOURCE'
+  - 'execution detail: implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated in the brief — BLOCKED_SOURCE'
+  - 'scope: scope_in, scope_out and expected_deliverables not separately stated in the brief — BLOCKED_SOURCE'
+  - 'lineage: source_record_url and original_status / original_evidence_summary not supplied by the brief — null (not invented)'
+  pool_key_basis: post-swap pass 110
+- task_id: TASK-P22-294
+  legacy_id: TASK-P22-294
+  title: 'Futuris: forecast accuracy scoring cycle 32.'
+  task_class: live_service
+  legacy_source_ids:
+  - TASK-P22-294
+  source_record_url: null
+  source_board_state: MERGED
+  original_status: null
+  original_evidence_summary: null
+  recreation_batch: RECREATE-SURGE-2026-12-05
+  record_disposition: ACTIVE_RECREATE
+  duplicate_of: null
+  supersedes: null
+  created_at: 2026-12-05
+  schema_version: 1.0
+  lane: FUTURIS
+  affected_agents:
+  - Futuris
+  component: BLOCKED_SOURCE
+  task_type: BLOCKED_SOURCE
+  priority: P2
+  author: Gemini reviewer lanes (design brief, 2026-12-03) — normalized by surge preparer 2026-12-05
+  worker_queue: FUTURIS
+  assigned_worker: ''
+  target_host: IntelX-Server
+  scoreboard_tier: P1_UNIVERSE
+  problem_statement: 'Family failure note: missing score writes or asserting forecast quality without verified actuals.'
+  user_impact: BLOCKED_SOURCE
+  desired_outcome: forecast accuracy scoring cycle 32 runs on IntelX-Server:8004 and persists score records, without claiming forecast quality proof from scoring machinery alone.
+  original_claim: null
+  canonical_claim: forecast accuracy scoring cycle 32 runs on IntelX-Server:8004 and persists score records, without claiming forecast quality proof from scoring machinery alone.
+  scope_in: BLOCKED_SOURCE
+  scope_out: BLOCKED_SOURCE
+  expected_deliverables: BLOCKED_SOURCE
+  estimated_worker_hours: BLOCKED_SOURCE
+  size_band: BLOCKED_SOURCE
+  sizing_rationale: BLOCKED_SOURCE
+  implementation_approach: BLOCKED_SOURCE
+  affected_files_or_services: BLOCKED_SOURCE
+  test_fixtures: BLOCKED_SOURCE
+  resource_requirements: BLOCKED_SOURCE
+  risk_level: BLOCKED_SOURCE
+  rollback_plan: BLOCKED_SOURCE
+  acceptance_criteria:
+  - ac_id: AC-01
+    description: forecast accuracy scoring cycle 32 runs on IntelX-Server:8004 and persists score records, without claiming forecast quality proof from scoring machinery alone.
+    given: The stated dependencies are cycle 31 state and the Futuris scoring store on IntelX-Server:8004. The live proof must use real forecast rows.
+    when: Futuris executes forecast scoring cycle 32 against real forecast rows.
+    then: The live execution produces score records and the resulting score state is persisted and readable. Successful operation of the scoring machinery is not represented as proof of forecast quality.
+    measurable_assertion: The live probe demonstrates execution against real forecast rows and persisted score records are observable through a subsequent read. Cycle 32 is an identifier, not a count. The source supplies no forecast-quality threshold; score generation and persistence must not be represented as forecast-quality proof. A forecast-quality assertion without verified actuals is not accepted.
+    evidence_to_capture: Cycle 31 dependency state; live scoring request and raw response; evidence that the input comprises real forecast rows; score-record write output; and a subsequent read showing persisted score state.
+    failure_condition: The cycle does not execute against real forecast rows; score records are not produced, persisted, or readable; the live proof is health-only; scoring machinery alone is represented as forecast-quality proof; or forecast quality is asserted without verified actuals.
+  - ac_id: AC-02
+    description: File the landed implementation and live deployment proof for Futuris forecast scoring cycle 32.
+    given: The source board state is MERGED, but no PR reference is carried in this record.
+    when: The landed Futuris implementation and deployment on IntelX-Server:8004 are filed with the live scoring probe.
+    then: Use LANDED_EVIDENCE_FILING. PR reference remains BLOCKED_SOURCE — PENDING LANDING. The live probe uses a timeout of at least 30 seconds, executes cycle 32 scoring on real forecast rows, verifies persisted score state, and is not a health check.
+    measurable_assertion: 'Deploy-proof class: LANDED_EVIDENCE_FILING. PR reference: BLOCKED_SOURCE — PENDING LANDING. Probe timeout is configured at >=30 seconds as stated by the source. The probe demonstrates cycle 32 execution on real forecast rows and persisted score-state readback.'
+    evidence_to_capture: Landed implementation reference when available; deployment proof for Futuris on IntelX-Server:8004; configured probe timeout; raw live scoring output; real-forecast-row input evidence; persisted score-state readback; and explicit BLOCKED_SOURCE — PENDING LANDING for the absent PR reference.
+    failure_condition: The landed deployment is not evidenced; the deploy-proof class is wrong; the PR gap is invented or hidden; the probe timeout is below the source-stated minimum; the probe is health-only; the input is not real forecast data; or score persistence is not demonstrated.
+  - ac_id: AC-03
+    description: File the complete five-piece evidence pack for forecast scoring cycle 32.
+    given: The source record has all five evidence references marked EVIDENCE-PENDING.
+    when: The landed implementation, deployment, and live scoring proof are submitted for review.
+    then: All five evidence pieces are filed as individually checkable references.
+    measurable_assertion: The evidence pack contains merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict, each linked to this record and the cycle 32 scoring proof.
+    evidence_to_capture: merged_commit_sha; ci_run_url; deploy_proof for Futuris on IntelX-Server:8004; raw live_behavioral_probe output showing real-row scoring and persisted score-state readback; and non-author independent_verdict.
+    failure_condition: Any of the five evidence references is missing, unresolved, unrelated to cycle 32, or replaced by a health check or unsupported forecast-quality claim.
+  - ac_id: AC-04
+    description: Obtain a non-author independent verdict on the complete TASK-P22-294 evidence pack.
+    given: The landed filing and all five evidence references are available for independent review.
+    when: A reviewer who did not author or execute the scoring work independently examines the live input, score records, persistence evidence, deployment proof, and evidence pack.
+    then: The reviewer records an explicit PASS or FAIL with a reason. production_verified remains false until a non-author PASS is recorded.
+    measurable_assertion: independent_verdict identifies a non-author reviewer, records an explicit PASS or FAIL, and gives a reason tied to the evidence. A FAIL or missing verdict leaves production_verified=false.
+    evidence_to_capture: Independent reviewer identity/role sufficient to establish non-authorship; explicit PASS/FAIL outcome; review reason; and verdict reference.
+    failure_condition: The verdict is self-authored, lacks an explicit PASS/FAIL outcome, has no reason, or sets production verification without an independent PASS.
+  next_action_reconciliation: 'Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ No verbatim next_action is present. The MERGED board state does not establish that cycle 32 ran, score records persisted, or the deployment passed. The source dependencies are cycle 31 state and the IntelX-Server:8004 Futuris scoring store. The trailing target-host/tier annotation discrepancy remains open. Outstanding: Verify cycle 31 state and the Futuris scoring store on IntelX-Server:8004; resolve the live service entrypoint and route details not supplied; deploy and execute cycle 32 with a probe timeout of at least 30 seconds against real forecast rows; prove score-record persistence by readback; do not claim forecast quality from scoring machinery and do not assert quality without verified actuals; reconcile the trailing STRICT ENUM CHECK discrepancy with the explicit YAML fields; file LANDED_EVIDENCE_FILING with PR reference BLOCKED_SOURCE — PENDING LANDING; supply all five evidence pieces; complete the TASK-STANDARD-v1 re-proof leg and obtain a non-author PASS/FAIL verdict with reason. Keep production_verified=false until PASS.'
+  redesign_note: 'Maker Job 40 redesign applied 2026-12-07 (fixes batch 68); gate source: first gate — no prior gate; maker text reviews/maker-job40-2026-12-07.md.'
+  dependencies_from_brief: 'Dependencies: cycle 31 state and IntelX-Server:8004 Futuris scoring store.'
+  dependencies: BLOCKED_SOURCE
+  dependency_status: BLOCKED_SOURCE
+  live_proof_route:
+    proof_route_id: TASK-P22-294
+    proof_mode: SANDBOX_LIVE
+    target_server: IntelX-Server
+    target_service: BLOCKED_SOURCE
+    target_environment: BLOCKED_SOURCE
+    entrypoint: BLOCKED_SOURCE
+    trigger: BLOCKED_SOURCE
+    input_fixture: BLOCKED_SOURCE
+    expected_observable_result: BLOCKED_SOURCE
+    verification_method: 'Live proof route: deploy to Futuris on IntelX-Server:8004 with >=30s probe timeout (never a health check), run a live behavioural probe executing cycle 32 scoring on real forecast rows, and verify persisted score state rather than a health ping.'
+    evidence_destination: BLOCKED_SOURCE
+    safety_constraints: BLOCKED_SOURCE
+    cleanup_procedure: BLOCKED_SOURCE
+  status: DRAFT
+  claimable: false
+  implemented: false
+  tested: false
+  merged: false
+  deployed: false
+  production_verified: false
+  evidence:
+    merged_commit_sha: EVIDENCE-PENDING
+    ci_run_url: EVIDENCE-PENDING
+    deploy_proof: EVIDENCE-PENDING
+    live_behavioral_probe: EVIDENCE-PENDING
+    independent_verdict: EVIDENCE-PENDING
+  brief_sets:
+  - Set 33 (SET 33 — MERGED-state briefs, Futuris lane (Gemini lane 3, 2026-12-03))
+  source_brief_text: 'TASK-P22-294 (MERGED)— Futuris: forecast accuracy scoring cycle 32. Family: forecast accuracy scoring cycles (canonical anchor: TASK-FUT-017). Claim: forecast accuracy scoring cycle 32 runs on IntelX-Server:8004 and persists score records, without claiming forecast quality proof from scoring machinery alone. Live proof route: deploy to Futuris on IntelX-Server:8004 with >=30s probe timeout (never a health check), run a live behavioural probe executing cycle 32 scoring on real forecast rows, and verify persisted score state rather than a health ping. Five evidence pieces: merged_commit_sha, ci_run_url, deploy_proof, raw live behavioural probe output, and a non-author independent_verdict. Dependencies: cycle 31 state and IntelX-Server:8004 Futuris scoring store. Family failure note: missing score writes or asserting forecast quality without verified actuals.'
+  blocked_source_register:
+  - 'live_proof_route.target_service: no unique host:port stated in the brief — BLOCKED_SOURCE'
+  - 'acceptance_criteria: full 8-field ACs (given / when / then / measurable_assertion / failure_condition per criterion) not supplied by the brief — AC entries below carry only the brief''s own claim, proof-route and evidence statements verbatim as description'
+  - 'live_proof_route: the following of the 13 keys are not derivable from the brief and are marked BLOCKED_SOURCE individually: target_environment, entrypoint, trigger, input_fixture, expected_observable_result, evidence_destination, safety_constraints, cleanup_procedure, target_service'
+  - 'sizing: estimated_worker_hours, size_band and sizing_rationale not stated in the brief — BLOCKED_SOURCE'
+  - 'problem/outcome detail: user_impact not stated in the brief — BLOCKED_SOURCE'
+  - 'execution detail: implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated in the brief — BLOCKED_SOURCE'
+  - 'scope: scope_in, scope_out and expected_deliverables not separately stated in the brief — BLOCKED_SOURCE'
+  - 'lineage: source_record_url and original_status / original_evidence_summary not supplied by the brief — null (not invented)'
+  pool_key_basis: post-swap pass 110
+- task_id: TASK-P22-295
+  legacy_id: TASK-P22-295
+  title: BLOCKED_SOURCE
+  task_class: live_service
+  legacy_source_ids:
+  - TASK-P22-295
+  source_record_url: null
+  source_board_state: MERGED
+  original_status: null
+  original_evidence_summary: null
+  recreation_batch: RECREATE-SURGE-2026-12-05
+  record_disposition: ACTIVE_RECREATE
+  duplicate_of: null
+  supersedes: null
+  created_at: 2026-12-05
+  schema_version: 1.0
+  lane: BLOCKED_SOURCE
+  affected_agents: BLOCKED_SOURCE
+  component: BLOCKED_SOURCE
+  task_type: BLOCKED_SOURCE
+  priority: BLOCKED_SOURCE
+  author: Gemini reviewer lanes (design brief, 2026-12-03) — normalized by surge preparer 2026-12-05
+  worker_queue: BLOCKED_SOURCE
+  assigned_worker: ''
+  target_host: FRIDAY-Server
+  scoreboard_tier: BLOCKED_SOURCE
+  problem_statement: BLOCKED_SOURCE
+  user_impact: BLOCKED_SOURCE
+  desired_outcome: VOI-027 calm-window acceptance run 43 executes live during a calm window.
+  original_claim: null
+  canonical_claim: VOI-027 calm-window acceptance run 43 executes live during a calm window.
+  scope_in: BLOCKED_SOURCE
+  scope_out: BLOCKED_SOURCE
+  expected_deliverables: BLOCKED_SOURCE
+  estimated_worker_hours: BLOCKED_SOURCE
+  size_band: BLOCKED_SOURCE
+  sizing_rationale: BLOCKED_SOURCE
+  implementation_approach: BLOCKED_SOURCE
+  affected_files_or_services: BLOCKED_SOURCE
+  test_fixtures: BLOCKED_SOURCE
+  resource_requirements: BLOCKED_SOURCE
+  risk_level: BLOCKED_SOURCE
+  rollback_plan: BLOCKED_SOURCE
+  acceptance_criteria:
+  - ac_id: AC-01
+    description: VOI-027 calm-window acceptance run 43 executes live during a calm window.
+    given: The stated dependencies are a calm host window and the FRIDAY-Server:10000 voice worker. The voice worker must be available for a live session.
+    when: A live VOI-027 voice session/probe is run against FRIDAY-Server:10000 during the claimed calm window.
+    then: Session/probe evidence is recorded. Surendra's real-use re-test governs voice acceptance; automated probes are supporting evidence only.
+    measurable_assertion: 'The live voice session/probe and the real-use re-test must be evidenced. Automated probe results are supporting evidence and cannot replace the real-use acceptance standard.
+
+
+      BLOCKED_SOURCE: the source does not define an objective calm-window condition, threshold, observable selector, or duration/window rule. Run 43 is a provenance identifier, not a count. The claim''s calm-window condition cannot be objectively measured or passed until the source supplies that definition. No calmness threshold or time window is invented.
+
+      '
+    evidence_to_capture: Live voice session/probe capture on FRIDAY-Server:10000; evidence identifying the actual session window; Surendra's real-use re-test result; automated probe output clearly marked as supporting evidence only; and the source-defined calm-window criterion once supplied.
+    failure_condition: The voice session is not executed live on FRIDAY-Server:10000; the real-use re-test is omitted or replaced by automated probes; the claimed calm window cannot be verified against an objective source-defined rule; or a calm-window PASS is asserted using an invented threshold.
+  - ac_id: AC-02
+    description: File the landed implementation and deployment evidence for the VOI-027 calm-window live voice acceptance session.
+    given: The source board state is MERGED, but no PR reference is carried in this record.
+    when: The landed voice-worker implementation and deployment on FRIDAY-Server:10000 are filed with the live session/probe evidence.
+    then: Use LANDED_EVIDENCE_FILING. PR reference remains BLOCKED_SOURCE — PENDING LANDING. The live probe is a real voice session/probe, not a health check.
+    measurable_assertion: 'Deploy-proof class: LANDED_EVIDENCE_FILING. PR reference: BLOCKED_SOURCE — PENDING LANDING. The live target is FRIDAY-Server:10000, and the filing is tied to the live voice session/probe and real-use re-test.'
+    evidence_to_capture: Landed implementation reference when available; deployment proof for the FRIDAY-Server:10000 voice worker; live voice session/probe evidence; and explicit BLOCKED_SOURCE — PENDING LANDING for the absent PR reference.
+    failure_condition: The landed deployment is not evidenced; the deploy-proof class is wrong; the PR reference is invented or hidden; the live probe is health-only; or the filing does not include the live voice session/probe.
+  - ac_id: AC-03
+    description: File the complete five-piece evidence pack for the VOI-027 live voice acceptance proof.
+    given: The source record has all five evidence references marked EVIDENCE-PENDING.
+    when: The landed implementation, deployment, live session, and real-use re-test evidence are submitted for review.
+    then: All five evidence pieces are filed as individually checkable references.
+    measurable_assertion: The evidence pack contains merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and independent_verdict, each linked to this record and its live voice acceptance proof.
+    evidence_to_capture: merged_commit_sha; ci_run_url; deploy_proof for FRIDAY-Server:10000; raw live voice session/probe evidence plus the real-use re-test result; and non-author independent_verdict.
+    failure_condition: Any of the five references is missing, unresolved, unrelated to the VOI-027 voice acceptance proof, or replaces the real-use re-test with an automated probe or health check.
+  - ac_id: AC-04
+    description: Obtain a non-author independent verdict on the complete TASK-P22-295 evidence pack.
+    given: The landed filing and all five evidence pieces are available for independent review.
+    when: A reviewer who did not author or execute the work examines the live voice session, real-use re-test, calm-window evidence, deployment proof, and evidence pack.
+    then: The reviewer records an explicit PASS or FAIL with a reason. production_verified remains false until a non-author PASS is recorded.
+    measurable_assertion: independent_verdict identifies a non-author reviewer, records an explicit PASS or FAIL, and gives a reason tied to the evidence. A FAIL or missing verdict leaves production_verified=false.
+    evidence_to_capture: Independent reviewer identity/role sufficient to establish non-authorship; explicit PASS/FAIL outcome; review reason; and verdict reference.
+    failure_condition: The verdict is self-authored, lacks an explicit PASS/FAIL outcome, gives no reason, or is treated as production verification without an independent PASS.
+  next_action_reconciliation: 'Verbatim next_action ‘BLOCKED_SOURCE — none carried in the record.’ No verbatim next_action is present. The MERGED board state does not prove the VOI-027 live session occurred, that it took place during a calm window, or that voice acceptance passed. The source dependencies are a calm host window and the FRIDAY-Server:10000 voice worker. The calm-window definition is not supplied. Outstanding: Obtain an objective source-defined calm-window criterion and the means to verify it; verify the FRIDAY-Server:10000 voice worker is available; run the live voice session/probe during a qualifying window; retain the real-use re-test as the voice acceptance standard and automated probes as supporting evidence only; file LANDED_EVIDENCE_FILING while retaining PR reference BLOCKED_SOURCE — PENDING LANDING; supply all five evidence pieces; complete the TASK-STANDARD-v1 re-proof leg and obtain a non-author PASS/FAIL verdict with reason. Keep production_verified=false until PASS.'
+  redesign_note: 'Maker Job 40 redesign applied 2026-12-07 (fixes batch 68); gate source: first gate — no prior gate; maker text reviews/maker-job40-2026-12-07.md. Maker cross_review verdict: NOT FILE-READY (C1: FAIL, R-M: FAIL) — record applied exactly as filed per coordinator decision; the source blockers named in the maker filing remain unresolved.'
+  dependencies_from_brief: Depends on a calm host window and FRIDAY-Server:10000 voice worker.
+  dependencies: BLOCKED_SOURCE
+  dependency_status: BLOCKED_SOURCE
+  live_proof_route:
+    proof_route_id: TASK-P22-295
+    proof_mode: SANDBOX_LIVE
+    target_server: FRIDAY-Server
+    target_service: FRIDAY-Server:10000
+    target_environment: BLOCKED_SOURCE
+    entrypoint: BLOCKED_SOURCE
+    trigger: BLOCKED_SOURCE
+    input_fixture: BLOCKED_SOURCE
+    expected_observable_result: BLOCKED_SOURCE
+    verification_method: Against FRIDAY-Server:10000 (never a health check), run a live voice session/probe and record session/probe evidence, with Surendra's real-use re-test governing voice acceptance and probes as supporting evidence only.
+    evidence_destination: BLOCKED_SOURCE
+    safety_constraints: BLOCKED_SOURCE
+    cleanup_procedure: BLOCKED_SOURCE
+  status: DRAFT
+  claimable: false
+  implemented: false
+  tested: false
+  merged: false
+  deployed: false
+  production_verified: false
+  evidence:
+    merged_commit_sha: EVIDENCE-PENDING
+    ci_run_url: EVIDENCE-PENDING
+    deploy_proof: EVIDENCE-PENDING
+    live_behavioral_probe: EVIDENCE-PENDING
+    independent_verdict: EVIDENCE-PENDING
+  brief_sets:
+  - Set 32 (SET 32 — MERGED-state briefs, other bucket (Gemini lane 3, 2026-12-03))
+  source_brief_text: TASK-P22-295 (MERGED) — VOI-027 calm-window acceptance run 43 executes live during a calm window. Against FRIDAY-Server:10000 (never a health check), run a live voice session/probe and record session/probe evidence, with Surendra's real-use re-test governing voice acceptance and probes as supporting evidence only. File merged_commit_sha, ci_run_url, deploy_proof, raw live session/probe evidence, and a non-author independent_verdict. Depends on a calm host window and FRIDAY-Server:10000 voice worker.
+  blocked_source_register:
+  - 'title: not stated in the brief heading — BLOCKED_SOURCE'
+  - 'lane / worker_queue / priority / scoreboard_tier: lane not derivable from the brief, its set heading, or the task-ID prefix — BLOCKED_SOURCE'
+  - 'acceptance_criteria: full 8-field ACs (given / when / then / measurable_assertion / failure_condition per criterion) not supplied by the brief — AC entries below carry only the brief''s own claim, proof-route and evidence statements verbatim as description'
+  - 'live_proof_route: the following of the 13 keys are not derivable from the brief and are marked BLOCKED_SOURCE individually: target_environment, entrypoint, trigger, input_fixture, expected_observable_result, evidence_destination, safety_constraints, cleanup_procedure'
+  - 'sizing: estimated_worker_hours, size_band and sizing_rationale not stated in the brief — BLOCKED_SOURCE'
+  - 'problem/outcome detail: user_impact not stated in the brief; problem_statement also not stated (the brief carries no family-failure statement) — BLOCKED_SOURCE'
+  - 'execution detail: implementation_approach, affected_files_or_services, test_fixtures, resource_requirements, risk_level and rollback_plan not stated in the brief — BLOCKED_SOURCE'
+  - 'scope: scope_in, scope_out and expected_deliverables not separately stated in the brief — BLOCKED_SOURCE'
+  - 'lineage: source_record_url and original_status / original_evidence_summary not supplied by the brief — null (not invented)'
+  pool_key_basis: post-swap pass 110
