@@ -10,6 +10,7 @@ supervise, and synthesize deep research tasks via IntelX:
 - Strict Security Boundary: All research content is tagged TrustLevel.UNTRUSTED_EXTERNAL
 """
 
+import asyncio
 import re
 import threading
 from collections.abc import Callable
