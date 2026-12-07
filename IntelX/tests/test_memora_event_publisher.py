@@ -66,7 +66,7 @@ async def test_intelx_publishes_signed_idempotent_recipient_notice(monkeypatch):
     assert envelope["intent"] == "intelx.news"
     assert envelope["payload"]["source_url"] == "https://exchange.example/notices/123"
     assert envelope["payload"]["sources"] == [
-        "Exchange notice — https://exchange.example/notices/123"
+        "https://exchange.example/notices/123"
     ]
     assert all(isinstance(source, str) and len(source) <= 512 for source in envelope["payload"]["sources"])
 
@@ -99,7 +99,7 @@ async def test_intelx_source_references_match_memora_bounded_string_contract(mon
 
     refs = captured["payload"]["sources"]
     assert len(refs) == 12
-    assert refs[0] == "Headline 0 — https://news.example/0"
+    assert refs[0] == "https://news.example/0"
     assert all(isinstance(ref, str) and len(ref) <= 512 for ref in refs)
 
 
