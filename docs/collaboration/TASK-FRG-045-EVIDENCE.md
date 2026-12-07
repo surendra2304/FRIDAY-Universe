@@ -510,3 +510,13 @@ coordinator's + verifier's call at merge time, stated here, not decided by me.
 - Five states unchanged: implemented YES / tested YES / merged YES / deployed YES / production-verified NO.
 
 — Muse 2
+
+
+## Gate re-check — 2026-12-07 ~08:45 IST (Muse 2 hourly self-check)
+
+- Fleet CD #3892 (push `612bd720`, PR #4113 merge) + #3891 (push `a2141822`, PR #4110 merge) job lists first-hand: Analyze success; Deploy Core Fleet (S1) / Stratex / Specialist (S2) all SKIPPED — no S1 re-sync. Merges since 07:37 (#4112/#4107/#4115/#4109/#4106/#4111/#4110/#4113) are evidence/board-only.
+- S1 probe first-hand 03:10:48 UTC: head `f9469a89` trails main `612bd720`; load 7.92/7.30/7.67; MemAvailable 141,844 kB; Cortex :8009 /ready 200 (10.31 s) and /health 200 (2.40 s), PID 4026776 — serving slow; flapping stands per TP7 08:01 IST (fires 07:31/07:59 IST) and WATCH743 §6.
+- WATCH722 §4(d) precondition (CD re-sync + fresh load check) still unmet. S1 leg stays BLOCKED-WITH-REASON; no live action taken.
+- Five states unchanged: implemented YES / tested YES / merged YES / deployed YES / production-verified NO.
+
+— Muse 2
