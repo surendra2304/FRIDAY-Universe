@@ -27,6 +27,17 @@ def test_news_feed_registry_uses_live_verified_sources_for_failed_feeds():
 
     expected = {
         "Crypto Briefing": ("https://cryptobriefing.com/feed/", "stratex", "crypto_trading"),
+        "CryptoSlate": ("https://cryptoslate.com/feed/", "stratex", "crypto_trading"),
+        "European Central Bank": (
+            "https://www.ecb.europa.eu/rss/press.html",
+            "futuris",
+            "macro_economics",
+        ),
+        "Bank of England": (
+            "https://www.bankofengland.co.uk/rss/news",
+            "futuris",
+            "macro_economics",
+        ),
         "CISA Advisories": (
             "https://www.cisa.gov/cybersecurity-advisories/all.xml",
             "sentinel",
