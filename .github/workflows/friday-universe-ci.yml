@@ -1540,7 +1540,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-futuris" \
             -- .venv-futuris-ci/bin/python -m pytest -q $TESTMON \
-            tests/test_futuris_health_contract.py tests/api/test_health.py tests/integrations/test_memora_cloud_fallback_keys_futuris.py tests/api/test_hostile_inputs.py
+            tests/test_futuris_health_contract.py tests/api/test_health.py tests/integrations/test_memora_cloud_fallback_keys_futuris.py tests/api/test_hostile_inputs.py tests/test_intelx_and_enhancements.py
 
       # TASK-REL-088: VyralX tier-1 set (recovery + health-labelling core
       # files; no tier-1-named suite exists). VyralX has no
