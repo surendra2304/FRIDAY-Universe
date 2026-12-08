@@ -106,8 +106,8 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
         "category": "macro_economics",
     },
     {
-        "url": "https://www.bls.gov/feed/bls_latest.rss",
-        "publisher": "US Bureau of Labor Statistics",
+        "url": "https://www.eia.gov/rss/todayinenergy.xml",
+        "publisher": "US Energy Information Administration",
         "agent": "futuris",
         "category": "macro_economics",
     },
