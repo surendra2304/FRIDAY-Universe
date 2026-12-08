@@ -167,7 +167,7 @@ def test_bgm_gate_failed_on_ffmpeg_nonzero_exit():
         "stderr_tail": "decode error",
     }
 
-def test_api_discover_unsplash_hides_provider_error_details(monkeypatch: pytest.MonkeyPatch):
+def test_api_discover_unsplash_hides_provider_error_details(monkeypatch):
     from fastapi.testclient import TestClient
     from app.config import get_settings
     from app.main import app
