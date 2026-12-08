@@ -3,6 +3,7 @@ Unit tests for WorkspaceManager (app/core/workspace.py).
 """
 
 from pathlib import Path
+import subprocess
 
 import pytest
 
@@ -151,3 +152,47 @@ def test_create_workspace_rejects_child_symlink_before_writing(tmp_path: Path, c
         wm.create_workspace(f"{child}_escape")
 
     assert list(outside.iterdir()) == []
+
+
+def test_create_workspace_stages_clone_when_project_symlink_is_swapped(
+    tmp_path: Path, monkeypatch
+):
+    settings = Settings()
+    settings.base_dir = tmp_path
+    settings.workspaces_dir = Path("workspaces")
+    wm = WorkspaceManager(settings=settings)
+    task_id = "clone_symlink_race"
+    root = tmp_path / "workspaces" / f"task_{task_id}"
+    outside = tmp_path / "outside_clone"
+    outside.mkdir()
+
+    def fake_clone(command, **_kwargs):
+        destination = Path(command[-1])
+        assert destination != root / "project"
+        (root / "project").symlink_to(outside, target_is_directory=True)
+        (destination / "cloned.txt").write_text("staged", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_clone)
+    paths = wm.create_workspace(task_id, repo_url="https://github.com/example/repo.git")
+
+    assert not (root / "project").is_symlink()
+    assert (paths.project / "cloned.txt").read_text(encoding="utf-8") == "staged"
+    assert list(outside.iterdir()) == []
+
+
+def test_create_workspace_refuses_manifest_symlink(tmp_path: Path):
+    settings = Settings()
+    settings.base_dir = tmp_path
+    settings.workspaces_dir = Path("workspaces")
+    wm = WorkspaceManager(settings=settings)
+    root = tmp_path / "workspaces" / "task_manifest_escape"
+    root.mkdir(parents=True)
+    outside = tmp_path / "outside_manifest"
+    outside.write_text("preserve", encoding="utf-8")
+    (root / ".forge_workspace").symlink_to(outside)
+
+    with pytest.raises(ValueError, match="manifest cannot be a symlink"):
+        wm.create_workspace("manifest_escape")
+
+    assert outside.read_text(encoding="utf-8") == "preserve"

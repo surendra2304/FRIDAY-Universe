@@ -5,6 +5,7 @@ Handles isolated workspace provisioning, directory hierarchies, path resolution,
 
 import os
 import shutil
+import tempfile
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -139,22 +140,35 @@ class WorkspaceManager:
             if name != "project":
                 path.mkdir(parents=True, exist_ok=True)
 
-        # Populate project directory from repo_url, local_path, or create empty
+        project_path = root_dir / "project"
+
+        # Populate imported projects in a private staging directory and move
+        # the completed tree into place atomically. A child symlink swapped in
+        # after the validation above can then be replaced as a directory entry;
+        # clone/copy writes never follow it outside the task root.
         if repo_url:
             self.validate_repository_url(repo_url)
             logger.info(f"Cloning repository '{repo_url}' into task workspace {task_id}...")
+            staging_project = Path(
+                tempfile.mkdtemp(prefix=".project-stage-", dir=root_dir)
+            )
             try:
                 subprocess.run(
-                    ["git", "clone", "--depth", "1", repo_url, str(subdirs["project"])],
+                    ["git", "clone", "--depth", "1", repo_url, str(staging_project)],
                     capture_output=True,
                     text=True,
                     check=True,
                 )
-                logger.info(f"Successfully cloned repository into {subdirs['project']}")
             except subprocess.CalledProcessError as e:
+                shutil.rmtree(staging_project, ignore_errors=True)
                 logger.error(f"Failed to clone repository '{repo_url}': {e.stderr}")
-                subdirs["project"].mkdir(parents=True, exist_ok=True)
                 raise RuntimeError(f"Git clone failed for '{repo_url}': {e.stderr}") from e
+            try:
+                self._install_staged_project(staging_project, project_path)
+            except Exception:
+                shutil.rmtree(staging_project, ignore_errors=True)
+                raise
+            logger.info(f"Successfully cloned repository into {project_path}")
         elif local_path:
             src_path = Path(local_path).resolve()
             logger.info(
@@ -162,13 +176,26 @@ class WorkspaceManager:
             )
             if not src_path.exists():
                 raise FileNotFoundError(f"Local codebase path does not exist: {src_path}")
-            subdirs["project"].mkdir(parents=True, exist_ok=True)
-            shutil.copytree(src_path, subdirs["project"], dirs_exist_ok=True)
+            staging_project = Path(
+                tempfile.mkdtemp(prefix=".project-stage-", dir=root_dir)
+            )
+            try:
+                shutil.copytree(src_path, staging_project, dirs_exist_ok=True)
+                self._install_staged_project(staging_project, project_path)
+            except Exception:
+                shutil.rmtree(staging_project, ignore_errors=True)
+                raise
             logger.info(
-                f"Successfully copied local codebase from '{src_path}' into {subdirs['project']}"
+                f"Successfully copied local codebase from '{src_path}' into {project_path}"
             )
         else:
-            subdirs["project"].mkdir(parents=True, exist_ok=True)
+            try:
+                project_path.mkdir()
+            except FileExistsError:
+                if project_path.is_symlink() or not project_path.is_dir():
+                    raise ValueError(
+                        f"Workspace project path is not a safe directory: '{project_path}'"
+                    )
 
         # Write metadata manifest
         manifest_file = root_dir / ".forge_workspace"
@@ -179,7 +206,15 @@ class WorkspaceManager:
             f"local_path: {str(local_path) if local_path else 'none'}\n"
             f"subdirs: [project, artifacts, logs, state, cache]\n"
         )
-        manifest_file.write_text(manifest_content, encoding="utf-8")
+        manifest_flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+        if hasattr(os, "O_NOFOLLOW"):
+            manifest_flags |= os.O_NOFOLLOW
+        try:
+            manifest_fd = os.open(manifest_file, manifest_flags, 0o600)
+        except OSError as exc:
+            raise ValueError("Workspace manifest cannot be a symlink") from exc
+        with os.fdopen(manifest_fd, "w", encoding="utf-8") as manifest:
+            manifest.write(manifest_content)
 
         paths = WorkspacePaths(
             root=canonical_path(root_dir),
@@ -191,6 +226,27 @@ class WorkspaceManager:
         )
         logger.info(f"Initialized isolated task workspace at {root_dir}")
         return paths
+
+    @staticmethod
+    def _install_staged_project(staging: Path, project: Path) -> None:
+        """Atomically install an imported project without following a symlink."""
+        if os.path.lexists(project):
+            if project.is_symlink():
+                # Unlink the directory entry itself; rmdir and replace cannot
+                # safely replace a directory symlink with a real directory.
+                project.unlink()
+            elif project.is_dir():
+                try:
+                    project.rmdir()
+                except OSError as exc:
+                    raise FileExistsError(
+                        f"Workspace project directory is already populated: '{project}'"
+                    ) from exc
+            else:
+                raise FileExistsError(
+                    f"Workspace project path already exists: '{project}'"
+                )
+        os.replace(staging, project)
 
     def get_workspace_paths(self, task_id: str) -> WorkspacePaths | None:
         """Resolve workspace paths for an existing task."""
