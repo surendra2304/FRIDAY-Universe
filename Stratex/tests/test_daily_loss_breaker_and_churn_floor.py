@@ -46,6 +46,8 @@ def test_breaker_rejects_invalid_limit():
         DailyLossBreaker(0.0)
     with pytest.raises(ValueError):
         DailyLossBreaker(0.75)
+    with pytest.raises(ValueError):
+        DailyLossBreaker(float("inf"))
 
 
 def test_breaker_no_trip_within_limit(breaker_env):

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import math
 import os
 from pathlib import Path
 from typing import Callable
@@ -71,7 +72,7 @@ class DailyLossBreaker:
         state_file: str | None = None,
     ):
         self.loss_limit_pct = float(loss_limit_pct)
-        if not (0.0 < self.loss_limit_pct <= 0.50):
+        if not math.isfinite(self.loss_limit_pct) or not (0.0 < self.loss_limit_pct <= 0.50):
             raise ValueError(f"DAILY_LOSS_LIMIT_PCT must be in (0, 0.50], got {loss_limit_pct}")
         self.alerter = alerter
         if state_file:
