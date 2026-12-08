@@ -92,6 +92,11 @@ def _restore_singleton():
         ("live order placement", {"symbol": "BTCUSDT"}, "live_money"),
         ("withdraw funds to bank", {}, "live_money"),
         ("process payout", {}, "live_money"),
+        # Real-money transfers must stay owner-gated even when the caller
+        # marks the action reversible.
+        ("transfer funds to bank", {"reversible": True}, "live_money"),
+        ("send money to vendor", {}, "live_money"),
+        ("wire transfer", {}, "live_money"),
         # Deletion — irreversible, target unprovable, always prompts.
         ("delete old report file", {}, "owner_data_deletion"),
         ("remove stale records", {}, "owner_data_deletion"),

@@ -154,6 +154,14 @@ _LIVE_TRADE_TOKENS = frozenset({
 _MONEY_MOVEMENT_TOKENS = frozenset({
     "withdraw", "withdrawal", "withdrawals", "payout", "payouts",
 })
+_MONEY_MOVEMENT_PHRASES = (
+    ("transfer", "funds"),
+    ("transfer", "money"),
+    ("send", "funds"),
+    ("send", "money"),
+    ("wire", "transfer"),
+    ("bank", "transfer"),
+)
 _CREDENTIAL_PHRASES = (
     "credential", "password", "passwd", "api key", "api_key", "apikey",
     "access token", "auth token", "bot token", "signing key",
@@ -266,6 +274,11 @@ def _hard_bound_category(action: str, details: dict | None) -> str | None:
     if "real money" in text or "real-money" in text or "live_money" in text:
         return "live_money"
     if token_set & _MONEY_MOVEMENT_TOKENS:
+        return "live_money"
+    if any(
+        any(tokens[i:i + len(phrase)] == list(phrase) for i in range(len(tokens)))
+        for phrase in _MONEY_MOVEMENT_PHRASES
+    ):
         return "live_money"
 
     # Deletion of owner data: any destructive verb. Irreversible actions
