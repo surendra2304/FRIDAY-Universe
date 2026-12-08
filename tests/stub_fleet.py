@@ -25,6 +25,7 @@ AGENTS = {
 }
 FLEET_URL_VARS = [f"FRIDAY_DISPATCH_{slug.upper()}_URL" for slug in AGENTS]
 TASK_ROUTE = "/v1/task/execute"
+FUTURIS_FORECAST_ROUTE = "/v1/forecasts"
 VYRALX_ROUTE = "/api/v1/tasks"
 
 # Actions the repository's dispatch and workflow tests send to each agent. Anything else is rejected.
@@ -82,6 +83,25 @@ class _Handler(BaseHTTPRequestHandler):
         if slug not in AGENTS:
             return self._send(404, {"error": "unknown_agent", "stub": True})
         agent = AGENTS[slug]
+        # Forecasts use Futuris' authenticated, evidence-gated forecast API;
+        # all other Futuris work continues through the generic task endpoint.
+        if agent == "Futuris" and route == FUTURIS_FORECAST_ROUTE:
+            try:
+                body = json.loads(raw or b"null")
+            except ValueError:
+                return self._send(400, {"error": "invalid_json", "stub": True})
+            if not isinstance(body, dict):
+                return self._send(422, {"error": "forecast_target_required", "stub": True})
+            # Older workflow fixtures only sent an arbitrary query/market
+            # payload. Keep those plumbing tests representative by assigning
+            # a clearly synthetic target; live forecasts must supply a real
+            # target through Futuris' API validation.
+            target = body.get("target") or "test:synthetic:forecast"
+            self._send(201, {
+                "forecast_id": "stub-forecast-1", "target": target,
+                "status": "active", "evidence_class": "synthetic", "stub": True,
+            })
+            return
         expected = VYRALX_ROUTE if agent == "VyralX" else TASK_ROUTE
         if route != expected:
             return self._send(404, {"error": "route_not_found", "expected": expected, "stub": True})
