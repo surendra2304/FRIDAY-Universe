@@ -200,6 +200,30 @@ async def test_usage_reports_reasoning_tokens_and_accounting(monkeypatch):
     assert accounting.get("truncated") is False
 
 
+async def test_total_usage_fallback_includes_reasoning_when_provider_total_missing(monkeypatch):
+    """If Gemini omits totalTokenCount, hidden thinking must still be
+    included in the adapter's reconstructed total."""
+    fake = FakeGeminiClient(model="gemini-3.6-flash", thinking_demand=300, answer_words=ANSWER_WORDS)
+    original_post = fake.post
+
+    async def post_without_total(*args, **kwargs):
+        response = await original_post(*args, **kwargs)
+        response._payload["usageMetadata"].pop("totalTokenCount")
+        return response
+
+    fake.post = post_without_total
+    _install_fake(monkeypatch, fake)
+
+    resp = await _provider().generate(
+        _request(max_tokens=200, extra_params={"thinking_budget": 1024})
+    )
+
+    assert resp.prompt_tokens == PROMPT_TOKENS
+    assert resp.completion_tokens == len(ANSWER_WORDS)
+    assert resp.reasoning_tokens == 300
+    assert resp.total_tokens == PROMPT_TOKENS + len(ANSWER_WORDS) + 300
+
+
 async def test_caller_thinking_budget_zero_disables_thinking(monkeypatch):
     """A caller that explicitly budgets zero thinking gets exactly the
     old visible-only accounting: no allowance is added."""

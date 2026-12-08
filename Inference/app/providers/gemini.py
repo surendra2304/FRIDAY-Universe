@@ -384,7 +384,12 @@ class GeminiProvider(BaseLLMProvider):
                 prompt_tokens = usage.get("promptTokenCount", 0)
                 completion_tokens = usage.get("candidatesTokenCount", 0)
                 thoughts_tokens = usage.get("thoughtsTokenCount")
-                total_tokens = usage.get("totalTokenCount", prompt_tokens + completion_tokens)
+                # Gemini normally reports totalTokenCount, but keep the
+                # fallback honest when that field is absent: hidden thinking
+                # tokens are part of the provider's total usage too.
+                total_tokens = usage.get("totalTokenCount")
+                if total_tokens is None:
+                    total_tokens = prompt_tokens + completion_tokens + (thoughts_tokens or 0)
 
                 # Honest accounting, carried on raw_response alongside
                 # the gateway's fallback_provenance convention: if a
