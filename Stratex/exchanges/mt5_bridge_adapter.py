@@ -6,6 +6,7 @@ MetaTrader5 dependency and never falls back to fabricated prices or positions.
 """
 from __future__ import annotations
 
+import math
 import os
 import time
 import uuid
@@ -103,8 +104,10 @@ class MT5BridgeAdapter(BaseExchange):
             margin = float(data.get("margin", 0))
         except (KeyError, TypeError, ValueError) as exc:
             raise MT5BridgeError("MT5 account balance is missing or invalid.") from exc
-        if (not currency or any(not value >= 0 or value == float("inf") for value in (balance, equity, margin))
-                or any(value != value for value in (balance, equity, margin))):
+        if not currency or any(
+            not math.isfinite(value) or value < 0
+            for value in (balance, equity, margin)
+        ):
             raise MT5BridgeError("MT5 account balance/equity/margin is invalid.")
         return {currency: UnifiedBalance(currency, free=max(0.0, equity - margin), used=margin, total=equity)}
 
