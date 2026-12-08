@@ -15,6 +15,46 @@ from futuris.api.app import app
 _CAPABILITY_STATES = {"ok", "degraded", "unavailable", "unknown"}
 
 
+def test_production_synthetic_telemetry_downgrades_forecasting(monkeypatch):
+    from futuris.api.app import _apply_production_input_status
+    from futuris.infra.config import settings
+
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    monkeypatch.setattr(settings, "FUTURIS_TELEMETRY_SOURCE", "synthetic")
+    cap = _apply_production_input_status(
+        {"state": "ok", "evidence": "local model fit passed"},
+        "2026-12-08T00:00:00+00:00",
+    )
+    assert cap["state"] == "degraded"
+    assert cap["detail"] == "SYNTHETIC_PRODUCTION_INPUTS"
+    assert "real-world forecast inputs are not verified" in cap["evidence"]
+
+
+def test_production_remote_telemetry_source_stays_unknown_without_live_probe(monkeypatch):
+    from futuris.api.app import _apply_production_input_status
+    from futuris.infra.config import settings
+
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    monkeypatch.setattr(settings, "FUTURIS_TELEMETRY_SOURCE", "vyralx")
+    cap = _apply_production_input_status(
+        {"state": "ok", "evidence": "local model fit passed"},
+        "2026-12-08T00:00:00+00:00",
+    )
+    assert cap["state"] == "unknown"
+    assert cap["detail"] == "LIVE_INPUTS_UNVERIFIED"
+    assert "has no live data probe" in cap["evidence"]
+
+
+def test_nonproduction_model_probe_keeps_existing_result(monkeypatch):
+    from futuris.api.app import _apply_production_input_status
+    from futuris.infra.config import settings
+
+    monkeypatch.setattr(settings, "APP_ENV", "dev")
+    monkeypatch.setattr(settings, "FUTURIS_TELEMETRY_SOURCE", "synthetic")
+    original = {"state": "ok", "detail": "LOCAL_MODEL_PROBE_OK"}
+    assert _apply_production_input_status(original, "2026-12-08T00:00:00+00:00") is original
+
+
 @pytest.mark.asyncio
 async def test_health_reports_capability_contract_when_storage_ready(health_storage):
     """Storage ready and a finite local-model forecast make /health healthy."""
@@ -52,6 +92,27 @@ async def test_health_reports_capability_contract_when_storage_ready(health_stor
 
     # The legacy storage block stays (additive change) and still says ready.
     assert data["storage"]["ready"] is True
+
+
+@pytest.mark.asyncio
+async def test_production_synthetic_input_makes_health_degraded(
+    health_storage, monkeypatch
+):
+    from futuris.infra.config import settings
+
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    monkeypatch.setattr(settings, "FUTURIS_TELEMETRY_SOURCE", "synthetic")
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        response = await client.get("/health")
+    data = response.json()
+    assert response.status_code == 503
+    assert data["status"] == "degraded"
+    assert data["capabilities"]["forecasting"]["state"] == "degraded"
+    assert (
+        data["capabilities"]["forecasting"]["detail"]
+        == "SYNTHETIC_PRODUCTION_INPUTS"
+    )
 
 
 @pytest.mark.asyncio
