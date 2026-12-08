@@ -74,9 +74,9 @@ def test_destructive_playbook_actions_block_pending_approval():
     block_res = service.execute_playbook_action("block IP", target="203.0.113.5", approved=False)
     assert block_res["status"] == "blocked_pending_approval"
 
-    # With explicit approval -> executes
+    # A caller-supplied approval boolean is not human authorization.
     approved_res = service.execute_playbook_action("isolate host", target="192.168.1.50", approved=True)
-    assert approved_res["status"] == "executed"
+    assert approved_res["status"] == "blocked_pending_approval"
 
 
 @pytest.mark.parametrize("action", [

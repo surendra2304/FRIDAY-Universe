@@ -203,13 +203,20 @@ class CyberSkillsService:
         action: str,
         target: str = "",
         engagement: str = "",
-        approved: bool = False,
+        approved: bool | None = None,
     ) -> dict[str, Any]:
-        """Execute or gate a containment/remediation action."""
+        """Authorize or gate a containment/remediation action.
+
+        This endpoint currently performs no host-side action, so successful
+        policy evaluation is reported as authorized rather than executed.
+        """
         action_clean = " ".join(action.lower().split())
         is_destructive = self._is_destructive_action(action_clean)
 
-        if is_destructive and not approved:
+        # ``approved`` remains as an inert compatibility parameter for older
+        # internal callers. A caller supplied boolean is never proof of human
+        # authorization; destructive actions always run policy authorization.
+        if is_destructive:
             decision = self.authorise("action:" + action_clean, target=target, engagement=engagement)
             if not decision.get("authorized", False):
                 return {
@@ -224,7 +231,7 @@ class CyberSkillsService:
         return {
             "action": action,
             "target": target,
-            "status": "executed",
+            "status": "authorized",
             "timestamp": time.time(),
         }
 
@@ -382,7 +389,10 @@ if _ROUTER_AVAILABLE:
         action: str = Field(min_length=1)
         target: str = ""
         engagement: str = ""
-        approved: bool = False
+        approved: bool = Field(
+            default=False,
+            description="Deprecated compatibility field; never grants authorization.",
+        )
 
     router = APIRouter(prefix="/v1/cyber", tags=["Sentinel Security Skills"])
 
@@ -412,7 +422,6 @@ if _ROUTER_AVAILABLE:
             request.action,
             target=request.target,
             engagement=request.engagement,
-            approved=request.approved,
         )
 
     @router.post("/csf/assess")
