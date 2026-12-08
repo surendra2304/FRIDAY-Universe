@@ -146,7 +146,7 @@ def test_timer_install_after_server1_restart_loop() -> None:
     # from this job (a restart revives the stopped + disabled S1 backup), so
     # the pin now anchors to the Server 1 restart loop itself.
     text = WORKFLOW.read_text(encoding="utf-8")
-    restart_at = text.index('SERVER1_AGENTS=("Memora" "Forge" "Sentinel")')
+    restart_at = text.index('SERVER1_AGENTS=("Memora" "Forge" "Sentinel" "Cortex")')
     assert restart_at < text.index(BEGIN)
 
 
