@@ -113,20 +113,27 @@ def test_gated_pass_before_deadline_still_returns(tmp_path, monkeypatch):
     assert len(result["attempts"]) == 1
 
 
-def test_produce_one_passes_deadline_to_mpt_lane(tmp_path, monkeypatch):
-    """The autopilot hands its cycle deadline to the MPT lane instead
-    of returning before the deadline is ever consulted."""
+def test_legacy_mpt_setting_cannot_select_narrated_lane(tmp_path, monkeypatch):
+    """Even an old MPT lane setting is ignored by scheduled production."""
+    from app.services import viral_loop
+
     settings = _settings(tmp_path)
-    _briefs_file(tmp_path, settings, count=5)
-    seen: dict = {}
+    seen = {}
 
-    def fake_produce_from_briefs(s, *, max_candidates, deadline=None):
-        seen["max_candidates"] = max_candidates
-        seen["deadline"] = deadline
-        return {"status": "GATED_PASS", "result": {"status": "GATED_PASS"},
-                "attempts": []}
+    class SessionContext:
+        def __enter__(self):
+            return object()
 
-    monkeypatch.setattr(ml, "produce_from_briefs", fake_produce_from_briefs)
+        def __exit__(self, *_args):
+            return False
+
+    def fake_cycle(db, **kwargs):
+        seen.update(kwargs)
+        return {"status": "COMPLETED"}
+
+    monkeypatch.setattr(autopilot, "SessionLocal", SessionContext)
+    monkeypatch.setattr(viral_loop, "run_viral_loop_cycle", fake_cycle)
     result = autopilot.produce_one(settings, max_candidates=3, deadline=123.0)
-    assert seen == {"max_candidates": 3, "deadline": 123.0}
-    assert result["status"] == "GATED_PASS"
+
+    assert seen == {"force": True, "max_attempts": 3, "deadline": 123.0}
+    assert result["status"] == "SUBTITLE_ONLY_LOOP"

@@ -146,6 +146,29 @@ def _public_framed_render_qa(
     return report
 
 
+def _enforce_source_excerpt_audio_policy(render_options: dict) -> None:
+    """Reject narrated source excerpts for every visibility setting.
+
+    The public QA gate also measures the final media. This metadata policy is
+    applied to unlisted jobs too, so legacy queued renders cannot bypass the
+    owner's subtitles-only rule by changing visibility.
+    """
+    edit_mode = str(render_options.get("edit_mode") or "").lower()
+    is_source_excerpt = bool(render_options.get("source_video_id")) or edit_mode in {
+        "framed", "commentary", "subtitle_only",
+    }
+    if not is_source_excerpt:
+        return
+    if edit_mode != "subtitle_only":
+        raise ValueError("Source excerpts must use subtitle-only editing")
+    if (
+        render_options.get("use_voiceover") is True
+        or bool(str(render_options.get("voiceover_path") or "").strip())
+        or bool(str(render_options.get("narration") or "").strip())
+    ):
+        raise ValueError("Source excerpts must not include voiceover or narration")
+
+
 def claim_render_job(db: Session) -> int | None:
     candidate = db.scalar(
         select(RenderJob.id)
@@ -632,6 +655,7 @@ def process_publish_job(job_id: int) -> None:
             # finished render. The renderer's earlier caption check is not a
             # substitute for verifying the exact file that will be uploaded.
             render_options = json.loads(render.options_json or "{}")
+            _enforce_source_excerpt_audio_policy(render_options)
             if str(job.privacy_status or "").lower() == "public":
                 qa_report = _public_framed_render_qa(
                     render.output_path, render_options, job.privacy_status

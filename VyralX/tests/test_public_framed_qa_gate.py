@@ -175,3 +175,21 @@ def test_nonpublic_or_nonexcerpt_render_skips_public_excerpt_gate(monkeypatch, t
 
     assert worker._public_framed_render_qa("render.mp4", {"edit_mode": "framed"}, "unlisted") is None
     assert worker._public_framed_render_qa("render.mp4", {"edit_mode": "montage"}, "public") is None
+
+
+def test_source_excerpt_audio_policy_rejects_narration_independent_of_visibility():
+    # The worker invokes this policy before its public-only machine-QA gate.
+    with pytest.raises(ValueError, match="must not include voiceover or narration"):
+        worker._enforce_source_excerpt_audio_policy({
+            "edit_mode": "subtitle_only",
+            "source_video_id": "legacy-source",
+            "use_voiceover": True,
+        })
+
+
+def test_source_excerpt_audio_policy_allows_subtitles_only():
+    worker._enforce_source_excerpt_audio_policy({
+        "edit_mode": "subtitle_only",
+        "source_video_id": "source-123",
+        "bgm_real_track": True,
+    })
