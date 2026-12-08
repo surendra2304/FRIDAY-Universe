@@ -906,6 +906,7 @@ jobs:
             tests/test_fwd007_booking_integrity.py \
             tests/test_measurement_phase2.py \
             tests/test_live_execution_engine_risk_price.py \
+            tests/test_daily_loss_breaker_and_churn_floor.py \
             tests/test_real_engines_demo_only.py \
             --deselect tests/test_tier1_resilience_and_contracts.py::TestStandardizedContracts::test_health_includes_service_metadata
 
