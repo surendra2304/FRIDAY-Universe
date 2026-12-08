@@ -668,19 +668,60 @@ class UniverseDispatchBus:
         return {"enabled": True, **self._task_records.report()}
 
     def get_receipt(self, task_id: str) -> dict[str, Any]:
-        """Get a task receipt."""
+        """Get a task receipt from memory or its durable completed record."""
         receipt = self._receipts.get(task_id)
-        if not receipt:
-            raise HTTPException(status_code=404, detail="Receipt not found")
-        return {
-            "task_id": receipt.task_id,
-            "agent": receipt.agent,
-            "status": receipt.status,
-            "result": receipt.result,
-            "latency_ms": receipt.latency_ms,
-            "completed_at": receipt.completed_at,
-            "error": receipt.error,
-        }
+        if receipt:
+            return {
+                "task_id": receipt.task_id,
+                "agent": receipt.agent,
+                "status": receipt.status,
+                "result": receipt.result,
+                "latency_ms": receipt.latency_ms,
+                "completed_at": receipt.completed_at,
+                "error": receipt.error,
+            }
+
+        # The in-memory receipt cache is lost on process restart. Completed
+        # dispatches also store this exact summary in the shared durable task
+        # ledger; return it only when its identity and terminal status agree.
+        record = self._task_records.get(task_id) if self._task_records else None
+        summary = getattr(record, "result", None)
+        if record is not None and record.status == "completed" and isinstance(summary, dict):
+            if (
+                summary.get("task_id") == task_id
+                and summary.get("agent") == record.owner_agent
+                and summary.get("status") == "completed"
+            ):
+                return {
+                    "task_id": task_id,
+                    "agent": summary["agent"],
+                    "status": "completed",
+                    "result": summary.get("result", ""),
+                    "latency_ms": summary.get("latency_ms"),
+                    "completed_at": summary.get("completed_at"),
+                    "error": summary.get("error", ""),
+                }
+            if summary.get("source") == "agent_completion_callback" and record.owner_agent:
+                return {
+                    "task_id": task_id,
+                    "agent": record.owner_agent,
+                    "status": "completed",
+                    "result": summary.get("result", ""),
+                    "latency_ms": summary.get("latency_ms"),
+                    "completed_at": record.completed_at,
+                    "error": "",
+                }
+        if record is not None and record.status == "failed" and record.owner_agent:
+            return {
+                "task_id": task_id,
+                "agent": record.owner_agent,
+                "status": "failed",
+                "result": "",
+                "latency_ms": None,
+                "completed_at": record.completed_at,
+                "error": record.error,
+            }
+        raise HTTPException(status_code=404, detail="Receipt not found")
 
     def get_agent_status(self, agent: str) -> dict[str, Any]:
         """Get dispatch status for an agent."""
