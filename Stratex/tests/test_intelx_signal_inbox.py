@@ -131,3 +131,33 @@ def test_stratex_webhook_rejects_oversized_payload_before_parsing(monkeypatch):
         headers={"X-API-Key": TEST_API_KEY},
     )
     assert response.status_code == 413
+
+
+def test_public_headline_view_exposes_only_sanitized_unverified_headline_fields(tmp_path, monkeypatch):
+    from dashboard import app
+
+    monkeypatch.setenv("STRATEX_INTELX_SIGNAL_INBOX_FILE", str(tmp_path / "public-signals.json"))
+    monkeypatch.setattr(intelx_signal_inbox, "_default_inbox", None)
+    inbox = IntelXSignalInbox(tmp_path / "public-signals.json")
+    headline = _notice()
+    headline["data"]["finding_summary"] = "private research narrative"
+    headline["data"]["research_intel"]["headline"]["url"] = "https://example.com/news?classification=internal"
+    inbox.add(headline)
+    general = _notice(run_id="research-0123456789abcdef")
+    general["data"]["research_intel"].pop("headline")
+    inbox.add(general)
+
+    response = app.test_client().get("/api/v1/public/intelx/headlines")
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["count"] == 1
+    item = data["headlines"][0]
+    assert item["headline"]["title"] == "Exchange ETF notice"
+    assert item["headline"]["source_name"] == "FinancialJuice"
+    assert item["evidence_status"] == "unverified_headline"
+    assert item["trade_authorized"] is False
+    assert item["execution_status"] == "advisory_only"
+    serialized = json.dumps(data)
+    assert "private research narrative" not in serialized
+    assert "classification=internal" not in serialized
+    assert "sources" not in data["headlines"][0]

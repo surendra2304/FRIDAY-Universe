@@ -26,7 +26,8 @@
     trades: API_BASE + '/api/telemetry/trades?status=CLOSED&limit=100',
     equity: API_BASE + '/api/equity-history?range=7d',
     markets: API_BASE + '/api/markets',
-    signals: API_BASE + '/api/telemetry/signals?limit=30'
+    signals: API_BASE + '/api/telemetry/signals?limit=30',
+    intelxHeadlines: API_BASE + '/api/v1/public/intelx/headlines?limit=20'
   };
   const resources = Object.fromEntries(Object.keys(resourceUrls).map((key) => [key, {
     state: 'loading', value: null, error: null, updatedAt: null
@@ -174,6 +175,7 @@
     renderDailyPnl();
     renderMarkets();
     renderSignals();
+    renderIntelxHeadlines();
     renderHealth();
     renderSources();
   }
@@ -536,6 +538,40 @@
       const side = signal.side || signal.direction || signal.decision;
       const symbol = signal.symbol || '—';
       return `<article class="signal-row"><span class="signal-time">${escapeHtml(formatUtc(signal.timestamp || signal.signal_timestamp))}</span><span class="symbol-cell">${escapeHtml(symbol)}</span><span class="signal-side">${escapeHtml(side || '—')}</span><span class="signal-strategy">${escapeHtml(signal.strategy || '—')}</span><span class="decision-tag">${escapeHtml(decision)}</span><span class="signal-reason">${escapeHtml(signal.reason || signal.risk_reason || signal.profitability_reason || '—')}</span></article>`;
+    }).join('');
+  }
+
+  function renderIntelxHeadlines() {
+    const resource = resources.intelxHeadlines;
+    const payload = resource.value;
+    const headlines = payload && Array.isArray(payload.headlines) ? payload.headlines : null;
+    const host = byId('intelx-headline-list');
+    if (!host) return;
+    setText('intelx-headline-count', headlines
+      ? `${headlines.length} notices${resource.state === 'stale' ? ' · stale data' : ''}`
+      : 'Unavailable');
+    if (!headlines) {
+      host.dataset.state = 'error';
+      host.innerHTML = stateMarkup('error', resource.error || 'IntelX headline feed unavailable.');
+      return;
+    }
+    if (!headlines.length) {
+      host.dataset.state = 'empty';
+      const message = resource.state === 'stale'
+        ? 'The last successful IntelX read had no headlines; this feed is currently stale.'
+        : 'No IntelX headlines are currently available to Stratex.';
+      host.innerHTML = stateMarkup('empty', message);
+      return;
+    }
+    host.dataset.state = resource.state === 'stale' ? 'stale' : 'ready';
+    host.innerHTML = headlines.map((item) => {
+      const headline = item.headline || {};
+      const impact = headline.impact || {};
+      const score = numeric(impact.score);
+      const assets = Array.isArray(impact.assets) ? impact.assets.join(', ') : '';
+      const impactLabel = score === null ? 'Impact unscored' : `Impact ${Math.round(score)}/100`;
+      const detail = [impactLabel, impact.tier, impact.direction, assets].filter(Boolean).join(' · ');
+      return `<article class="intelx-headline-card"><div class="intelx-headline-meta"><span class="source-tag">${escapeHtml(headline.source_name || 'IntelX')}</span><span class="intelx-headline-time">${escapeHtml(formatUtc(headline.published_at))}</span></div><h3>${escapeHtml(headline.title || 'Untitled headline')}</h3><div class="intelx-headline-foot"><span>${escapeHtml(detail)}</span><span class="intelx-evidence-tag">UNVERIFIED · ADVISORY ONLY · NO TRADE AUTHORIZED</span></div></article>`;
     }).join('');
   }
 

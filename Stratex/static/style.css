@@ -206,6 +206,14 @@ tbody tr:hover td { background: rgba(255,255,255,.018); }
 .feed-tag { color: var(--mint) !important; }
 .market-footnote { margin-top: 15px; color: var(--ink-dim); font-size: 9px; }
 .signal-list { display: grid; }
+.intelx-headline-disclaimer { margin: -4px 0 14px; color: var(--ink-dim); font-size: 10px; }
+.intelx-headline-list { display: grid; gap: 8px; }
+.intelx-headline-card { min-width: 0; padding: 13px 14px; border: 1px solid var(--line); border-left: 2px solid rgba(242,198,121,.55); border-radius: 8px; background: linear-gradient(145deg, rgba(255,255,255,.025), rgba(255,255,255,.006)); }
+.intelx-headline-meta, .intelx-headline-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; }
+.intelx-headline-time { color: var(--ink-dim); font: 8px var(--mono); }
+.intelx-headline-card h3 { margin: 10px 0; color: var(--ink); font-size: 12px; font-weight: 600; line-height: 1.5; }
+.intelx-headline-foot > span:first-child { color: var(--ink-soft); font: 9px var(--mono); }
+.intelx-evidence-tag { color: var(--amber); font: 8px var(--mono); letter-spacing: .03em; }
 .signal-row { display: grid; grid-template-columns: 145px 110px 70px minmax(110px,1fr) 105px minmax(140px,2fr); gap: 12px; align-items: center; min-height: 43px; border-top: 1px solid var(--line); font: 9px var(--mono); }
 .signal-time, .signal-strategy, .signal-reason { overflow: hidden; color: var(--ink-dim); text-overflow: ellipsis; white-space: nowrap; }
 .signal-side { color: var(--ink-soft); }

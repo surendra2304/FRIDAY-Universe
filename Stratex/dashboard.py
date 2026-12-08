@@ -179,6 +179,50 @@ def list_intelx_signals():
     return jsonify({"status": "OK", "count": len(events), "signals": events})
 
 
+@app.route('/api/v1/public/intelx/headlines', methods=['GET'])
+def list_public_intelx_headlines():
+    """Expose only public headline facts to the unauthenticated Stratex desk."""
+    from atomic_io import StateFileError
+    from intelligence.intelx_signal_inbox import get_intelx_signal_inbox
+
+    limit = safe_int_param("limit", default=20, min_val=1, max_val=50)
+    try:
+        events = get_intelx_signal_inbox().latest(200)
+    except StateFileError:
+        logger.exception("[INTELX_INBOX] Public headline view unavailable")
+        return jsonify({"status": "ERROR", "error": "INTELX_INBOX_UNAVAILABLE"}), 503
+
+    headlines = []
+    for event in events:
+        if event.get("evidence_status") != "unverified_headline":
+            continue
+        headline = event.get("headline")
+        if not isinstance(headline, dict):
+            continue
+        impact = headline.get("impact")
+        if not isinstance(impact, dict):
+            impact = {}
+        headlines.append({
+            "headline": {
+                "source_name": headline.get("source_name", ""),
+                "title": headline.get("title", ""),
+                "published_at": headline.get("published_at", ""),
+                "impact": {
+                    "score": impact.get("score"),
+                    "tier": impact.get("tier", ""),
+                    "assets": impact.get("assets", []),
+                    "direction": impact.get("direction", ""),
+                },
+            },
+            "evidence_status": "unverified_headline",
+            "trade_authorized": False,
+            "execution_status": "advisory_only",
+        })
+        if len(headlines) >= limit:
+            break
+    return jsonify({"status": "OK", "count": len(headlines), "headlines": headlines})
+
+
 @app.route('/telegram-webhook', methods=['POST'])
 def telegram_webhook():
     """Inbound Telegram updates in webhook mode (TASK-STRATEX-TGWEBHOOK).
