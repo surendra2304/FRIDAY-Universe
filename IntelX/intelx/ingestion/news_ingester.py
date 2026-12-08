@@ -363,6 +363,10 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
 CRAWL_INTERVAL_SECONDS = 300  # Every 5 minutes
 MAX_ITEMS_PER_FEED = 25
 MAX_ARTICLE_BYTES = 400_000  # 400 KB
+# Feed metadata (title, summary and canonical URL) is sufficient to publish
+# timely intelligence. Enrich only a small prefix with page text so one slow
+# publisher cannot keep later domains out of the current crawl cycle.
+MAX_ENRICHED_ARTICLES_PER_FEED = 5
 NEWS_DIGEST_BATCH_SIZE = 5
 CHUNK_SIZE = 600
 CHUNK_OVERLAP = 80
@@ -602,7 +606,7 @@ async def crawl_once(session_factory: Any | None = None) -> dict[str, Any]:
                 articles = _parse_feed(feed_text, feed_config)
                 stats["feeds_crawled"] += 1
 
-            for article in articles:
+            for article_index, article in enumerate(articles):
                 try:
                     fp = _fingerprint(article["url"])
                     async with factory() as session:
@@ -613,7 +617,9 @@ async def crawl_once(session_factory: Any | None = None) -> dict[str, Any]:
                             stats["articles_skipped"] += 1
                             continue
 
-                    full_text = await _fetch_article_text(fetcher, article["url"])
+                    full_text = ""
+                    if article_index < MAX_ENRICHED_ARTICLES_PER_FEED:
+                        full_text = await _fetch_article_text(fetcher, article["url"])
 
                     async with factory() as session:
                         is_new = await _ingest_article(session, article, full_text)
