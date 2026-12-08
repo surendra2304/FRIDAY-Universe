@@ -253,6 +253,8 @@ async def test_ai_radar_hook_delivers_new_poll_to_futuris_when_enabled(
 
     async def _deliver(_radar, *, skip_run_id=None):
         deliveries.append({"skip_run_id": skip_run_id})
+        if skip_run_id:
+            return {"status": "unchanged", "run_id": skip_run_id}
         return {"status": "delivered", "run_id": "stable-radar-run"}
 
     monkeypatch.setattr(feed_service, "get_ai_radar", lambda: _OneFreshSweepRadar())
@@ -273,7 +275,51 @@ async def test_ai_radar_hook_delivers_new_poll_to_futuris_when_enabled(
     await hook.stop()
 
     assert polls >= 2
-    assert deliveries == [{"skip_run_id": None}]
+    assert deliveries[0] == {"skip_run_id": None}
+    assert all(item == {"skip_run_id": "stable-radar-run"} for item in deliveries[1:])
+
+
+async def test_ai_radar_hook_checks_buffer_when_poll_has_no_new_items(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from intelx.app import lifespan as lifespan_mod
+
+    polls = 0
+    deliveries: list[str | None] = []
+
+    class _RadarWithExistingTrend:
+        async def poll_once(self) -> list:
+            nonlocal polls
+            polls += 1
+            return []
+
+    async def _deliver(_radar, *, skip_run_id=None):
+        deliveries.append(skip_run_id)
+        if skip_run_id:
+            return {"status": "unchanged", "run_id": skip_run_id}
+        return {"status": "delivered", "run_id": "buffered-trend"}
+
+    monkeypatch.setattr(feed_service, "get_ai_radar", lambda: _RadarWithExistingTrend())
+    monkeypatch.setattr(feed_service, "deliver_ai_radar_to_futuris", _deliver)
+    monkeypatch.setattr(
+        lifespan_mod,
+        "get_settings",
+        lambda: SimpleNamespace(
+            HEADLINE_WATCH_INTERVAL_S=0.01,
+            AI_RADAR_INTERVAL_S=0.01,
+            AI_RADAR_FUTURIS_DELIVERY=True,
+        ),
+    )
+
+    hook = lifespan_mod.AiRadarHook()
+    await hook.start()
+    await asyncio.sleep(0.025)
+    await hook.stop()
+
+    assert polls >= 2
+    assert deliveries[0] is None
+    assert len(deliveries) >= 2
+    assert all(run_id == "buffered-trend" for run_id in deliveries[1:])
 
 
 # ---------------------------------------------------------------------------
