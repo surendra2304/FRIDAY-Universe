@@ -142,6 +142,9 @@ def _derive_observations(
                             "provider_symbol": bar.provider_symbol,
                             "interval": result.interval,
                             "metric": metric,
+                            "market_calendar": (
+                                "business" if result.symbol == "SPY" else "continuous"
+                            ),
                         },
                     )
                 )

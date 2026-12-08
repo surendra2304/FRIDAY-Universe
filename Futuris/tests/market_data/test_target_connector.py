@@ -10,6 +10,7 @@ from futuris.connectors.market_target import MarketTargetConnector, _market_targ
 from futuris.connectors.provenance import resolve_provenance
 from futuris.core.enums import EvidenceClass
 from futuris.core.pipeline import IngestionInput, IngestionStage
+from futuris.features.normalize import Normalizer
 from futuris.market_data.models import MarketDataResult, OHLCVBar
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
@@ -115,3 +116,59 @@ async def test_non_market_targets_delegate_and_ingestion_passes_target():
     ))
     assert result[0].series_id == "fallback"
     assert len(fallback.calls) == 1
+
+
+async def test_daily_market_observations_keep_native_grid_without_fabricated_zeros():
+    connector = MarketTargetConnector(_Fallback(), backbone=_Backbone())
+    observations = await connector.fetch_for_target(
+        "trading:BTCUSDT:price_variance_24h", START, END
+    )
+    signal_set = Normalizer().normalize(observations)
+    assert signal_set.grid_step_minutes == 1440
+    assert len(signal_set.values) == len(observations)
+    assert all(value > 0 for value in signal_set.values)
+    assert signal_set.quality_report.coverage_percentage == 100.0
+
+
+def test_daily_signed_market_returns_preserve_losses_and_business_sessions():
+    session_dates = [
+        datetime(2026, 1, 2, tzinfo=UTC),  # Friday
+        datetime(2026, 1, 5, tzinfo=UTC),  # Monday
+        datetime(2026, 1, 6, tzinfo=UTC),  # Tuesday
+    ]
+    observations = [
+        Observation(
+            observed_at=at,
+            source="market_data:yahoo_chart:SPY",
+            series_id="macro:SPY:return_exceedance_24h",
+            value=value,
+            unit="percent",
+            tags={"interval": "1d", "market_calendar": "business"},
+        )
+        for at, value in zip(session_dates, [-1.25, 0.5, -0.2], strict=True)
+    ]
+
+    signal_set = Normalizer().normalize(observations)
+    assert signal_set.grid_step_minutes == 1440
+    assert signal_set.values == [-1.25, 0.5, -0.2]
+    assert signal_set.quality_report.coverage_percentage == 100.0
+
+
+def test_daily_continuous_market_gap_stays_missing_and_is_reported():
+    observations = [
+        Observation(
+            observed_at=START + timedelta(days=offset),
+            source="market_data:yahoo_chart:BTC-USD",
+            series_id="trading:BTCUSDT:price_variance_24h",
+            value=1.0,
+            unit="percent_squared",
+            tags={"interval": "1d", "market_calendar": "continuous"},
+        )
+        for offset in (0, 1, 3)
+    ]
+
+    signal_set = Normalizer().normalize(observations)
+    assert signal_set.grid_step_minutes == 1440
+    assert signal_set.values == [1.0, 1.0, 1.0]
+    assert signal_set.quality_report.long_gaps_count == 1
+    assert signal_set.quality_report.coverage_percentage == 75.0
