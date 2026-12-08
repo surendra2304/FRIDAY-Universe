@@ -6,6 +6,7 @@ UTC = timezone.utc  # noqa: UP017 - keep compatibility with Python 3.10
 from pathlib import Path
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import desc, false, func, select, true
@@ -20,6 +21,7 @@ router = APIRouter(tags=["Health & Telemetry"])
 
 _RESEARCH_FRESHNESS = timedelta(hours=24)
 _RESEARCH_PROBE_TIMEOUT_SECONDS = 1.5
+_PROVIDER_PROBE_TIMEOUT_SECONDS = 3.0
 
 
 async def _probe_database() -> bool:
@@ -142,6 +144,73 @@ def _provider_configured(settings: Settings) -> bool:
     return False
 
 
+async def _probe_model_provider(settings: Settings) -> dict[str, str]:
+    """Read bounded provider readiness from Inference without generating text."""
+    if not _provider_configured(settings):
+        return {
+            "state": "unknown",
+            "detail": "CONFIG_ONLY",
+            "evidence": "provider key/endpoint missing; no live probe was possible",
+        }
+    if settings.LLM_PROVIDER not in ("inference", "ai_universe", "aiuniverse"):
+        return {
+            "state": "unknown",
+            "detail": "LIVE_PROBE_UNSUPPORTED",
+            "evidence": "selected provider has no configured no-generation readiness probe",
+        }
+
+    base_url = settings.INFERENCE_URL.rstrip("/")
+    if base_url.endswith("/v1"):
+        base_url = base_url[:-3]
+    try:
+        async with httpx.AsyncClient(
+            timeout=_PROVIDER_PROBE_TIMEOUT_SECONDS,
+            follow_redirects=False,
+        ) as client:
+            response = await client.get(
+                f"{base_url}/health/provider-readiness",
+                headers={"X-API-Key": settings.INFERENCE_API_KEY or ""},
+            )
+        if response.status_code != 200:
+            raise ValueError("provider readiness endpoint did not return 200")
+        payload = response.json()
+        if not isinstance(payload, dict) or payload.get("evidence_class") != (
+            "authenticated_provider_metadata_probes"
+        ):
+            raise ValueError("provider readiness response shape was not recognized")
+    except Exception:
+        return {
+            "state": "unknown",
+            "detail": "PROVIDER_PROBE_UNAVAILABLE",
+            "evidence": "bounded authenticated provider metadata probe did not complete",
+        }
+
+    state = payload.get("state")
+    try:
+        live_keys = int(payload.get("live_keys", 0))
+    except (TypeError, ValueError):
+        live_keys = 0
+    if state == "ok" and live_keys > 0:
+        return {
+            "state": "ok",
+            "evidence": (
+                "Inference verified at least one configured provider key with an "
+                "authenticated read-only metadata probe; no completion generated"
+            ),
+        }
+    if state == "unavailable":
+        return {
+            "state": "unavailable",
+            "detail": "PROVIDER_KEYS_UNAVAILABLE",
+            "evidence": "Inference metadata probes found no usable configured provider key",
+        }
+    return {
+        "state": "unknown",
+        "detail": "PROVIDER_PROBE_INCONCLUSIVE",
+        "evidence": "Inference metadata probes did not establish a currently usable provider key",
+    }
+
+
 def _resolve_db_backend(settings: Settings) -> str:
     """Backend name for the readiness gate, verbatim from /readyz."""
     db_backend = "unconfigured"
@@ -166,7 +235,7 @@ def _capability_report(
     *,
     db_healthy: bool,
     storage_healthy: bool,
-    provider_configured: bool,
+    provider_probe: dict[str, str],
     research_probe: dict[str, str],
 ) -> dict[str, Any]:
     """Build the REL-004 §2.2 capability report for /health (TASK-REL-067).
@@ -175,10 +244,10 @@ def _capability_report(
     live mode this comes from the bounded persisted-source probe, and in
     mock mode is degraded / MOCK_MODE because synthetic findings must
     never present as ok), capabilities.model_provider (required when not
-    MOCK_MODE; config-only today, so unknown / CONFIG_ONLY per §2.2
-    rule 7 — in MOCK_MODE unknown / MOCK_MODE, since there is no live
-    provider to report); dependencies.database (required; the live
-    check_database_health() round-trip, as /readyz does),
+    MOCK_MODE and ok only after an authenticated no-generation provider
+    metadata probe; in MOCK_MODE unknown / MOCK_MODE, since there is no
+    live provider to report); dependencies.database (required; the live
+    check_database_health() round-trip, also used by /readyz),
     dependencies.storage (required; the writable data-dir probe, as
     /readyz does). Top-level status is derived: ok iff every required
     entry is ok, else degraded (§2.2 rule 1). No detail key on ok
@@ -200,15 +269,7 @@ def _capability_report(
         }
     else:
         research = research_probe
-        model_provider = {
-            "state": "unknown",
-            "detail": "CONFIG_ONLY",
-            "evidence": (
-                "provider config present; no live probe"
-                if provider_configured
-                else "provider key/endpoint missing; no live probe"
-            ),
-        }
+        model_provider = provider_probe
     capabilities = {"research": research, "model_provider": model_provider}
     dependencies = {
         "database": (
@@ -304,14 +365,23 @@ async def health() -> JSONResponse:
     In mock mode research is degraded / MOCK_MODE. The contract
     (§2.4) forbids reclassifying a required
     capability as optional to get a green status); it clears only
-    when current source-backed evidence exists. /readyz is unchanged in behaviour
-    (same 200/503 gates and fields) and shares these probes, so
-    /health can never contradict /ready (§2.5).
+    when current source-backed evidence exists. /readyz remains the
+    dependency-readiness contract with its existing fields; both endpoints
+    share live database and storage probes, while this capability report
+    additionally verifies provider metadata and persisted research.
     """
     settings = get_settings()
     db_healthy = await _probe_database()
     storage_healthy = await _probe_storage(settings)
-    provider_configured = _provider_configured(settings)
+    provider_probe = (
+        {
+            "state": "unknown",
+            "detail": "MOCK_MODE",
+            "evidence": "provider is a local mock in MOCK_MODE; no live provider to report",
+        }
+        if settings.MOCK_MODE
+        else await _probe_model_provider(settings)
+    )
     research_probe = (
         {
             "state": "degraded",
@@ -325,7 +395,7 @@ async def health() -> JSONResponse:
         settings,
         db_healthy=db_healthy,
         storage_healthy=storage_healthy,
-        provider_configured=provider_configured,
+        provider_probe=provider_probe,
         research_probe=research_probe,
     )
     status_code = (
