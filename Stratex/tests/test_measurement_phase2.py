@@ -234,6 +234,30 @@ def test_breaker_baseline_reseeded_when_zero_same_day(state_dir, monkeypatch):
     assert engine.daily_loss_limit_hit is True
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("daily_realized_pnl", float("nan")),
+        ("daily_realized_pnl", float("inf")),
+        ("daily_start_equity", float("nan")),
+        ("max_daily_loss_pct", float("inf")),
+    ],
+)
+def test_breaker_latches_on_non_finite_risk_state(state_dir, monkeypatch, field, value):
+    engine = _engine(
+        state_dir,
+        monkeypatch,
+        max_daily_loss_pct=0.03,
+    )
+    engine.daily_start_equity = 10_000.0
+    engine.daily_realized_pnl = 0.0
+    setattr(engine, field, value)
+
+    engine._check_daily_loss_limit()
+
+    assert engine.daily_loss_limit_hit is True
+
+
 # ---------------------------------------------------------------------------
 # 5. Venue-health gating
 # ---------------------------------------------------------------------------
