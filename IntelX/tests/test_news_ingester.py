@@ -427,19 +427,16 @@ async def test_crawl_publishes_each_feed_before_fetching_the_next(monkeypatch):
     monkeypatch.setattr(news_ingester, "publish_research_notice", publish)
     await news_ingester.crawl_once(session_factory=FakeSession)
 
-    assert sequence[:7] == [
+    assert sequence[:6] == [
         "feed_fetch",
         "article_fetch",
         "article_fetch",
         "article_fetch",
         "article_fetch",
         "article_fetch",
-        ("publish", 5),
     ]
-    assert sequence[7:] == [
-        "article_fetch",
-        ("publish", 1),
-        "feed_fetch",
+    assert sequence[6:8] == [("publish", 6), "feed_fetch"]
+    assert sequence[8:] == [
         "article_fetch",
         ("publish", 1),
     ]
