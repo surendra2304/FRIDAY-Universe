@@ -18,25 +18,23 @@ async def test_health_check(health_storage):
     one instead of relying on whatever database happens to exist in the
     working directory.
 
-    TASK-REL-067 (§2.2): the top level is ``degraded`` with HTTP 503 even
-    with storage ready, because ``forecasting`` is a required capability
-    with no model probe yet (``unknown`` / ``NO_MODEL_PROBE``). Storage
-    readiness is not forecasting ability, and must never be presented as
-    such. This is the contract's honest outcome, not a bug.
+    TASK-REL-067 (§2.2): storage and forecasting are checked independently.
+    The local forecasting probe must fit a deterministic four-point sample
+    and return a finite one-step forecast before /health can be healthy.
     """
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:
         response = await client.get("/health")
-    assert response.status_code == 503
+    assert response.status_code == 200
     data = response.json()
-    assert data["status"] == "degraded"
+    assert data["status"] == "ok"
     assert data["service"] == "futuris"
     assert data["agent"] == "futuris"
     assert data["evidence_class"] == "capability_report"
     assert data["version"] == __version__
     assert data["capabilities"]["storage"]["state"] == "ok"
-    assert data["capabilities"]["forecasting"]["state"] == "unknown"
-    assert data["capabilities"]["forecasting"]["detail"] == "NO_MODEL_PROBE"
+    assert data["capabilities"]["forecasting"]["state"] == "ok"
+    assert data["capabilities"]["forecasting"]["detail"] == "LOCAL_MODEL_PROBE_OK"
     assert data["dependencies"]["database"]["state"] == "ok"
 
 
@@ -44,13 +42,13 @@ async def test_health_check(health_storage):
 async def test_health_declares_evidence_class_and_observation_time(health_storage):
     """The answer must name the class of evidence it carries and when it observed.
 
-    A process that answers /health has proven it is up, not that any dependency
-    is reachable, so the payload has to say which of those two it is.
+    The capability report records its observation time and the measured storage
+    schema state alongside the independent local forecasting check.
     """
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:
         response = await client.get("/health")
-    assert response.status_code == 503
+    assert response.status_code == 200
     data = response.json()
     assert data["evidence_class"] == "capability_report"
     assert data["service"] == "futuris"
@@ -64,9 +62,8 @@ async def test_health_answers_head_request(health_storage):
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:
         response = await client.head("/health")
-    # TASK-REL-067: HEAD carries the same status as GET — 503 while a
-    # required capability is unknown.
-    assert response.status_code == 503
+    # HEAD carries the same status as GET after both capabilities are verified.
+    assert response.status_code == 200
 
 
 @pytest.mark.asyncio

@@ -1,10 +1,8 @@
 """TASK-REL-067 §5 — Futuris /health capability-contract tests.
 
 REL-004 §2.2: /health returns the capability report with a derived status
-and HTTP 503 whenever a required capability is not ``ok``. Futuris has two
-required capabilities: ``storage`` (live ``verify_schema()`` check) and
-``forecasting`` (no model probe exists anywhere yet, so ``unknown`` /
-``NO_MODEL_PROBE`` — storage readiness is not forecasting ability).
+and HTTP 503 whenever a required capability is not ``ok``. The forecasting
+capability is measured by a bounded, local GARCH model probe.
 """
 
 import json
@@ -19,13 +17,13 @@ _CAPABILITY_STATES = {"ok", "degraded", "unavailable", "unknown"}
 
 @pytest.mark.asyncio
 async def test_health_reports_capability_contract_when_storage_ready(health_storage):
-    """Storage ready: storage ok, forecasting unknown — top level degraded/503."""
+    """Storage ready and a finite local-model forecast make /health healthy."""
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:
         response = await client.get("/health")
-    assert response.status_code == 503
+    assert response.status_code == 200
     data = response.json()
-    assert data["status"] == "degraded"
+    assert data["status"] == "ok"
     assert data["service"] == "futuris"
     assert data["agent"] == "futuris"
     assert data["evidence_class"] == "capability_report"
@@ -36,10 +34,11 @@ async def test_health_reports_capability_contract_when_storage_ready(health_stor
     assert set(caps) == {"storage", "forecasting"}
     assert caps["storage"]["state"] == "ok"
     assert "checked_at" in caps["storage"]
-    assert caps["forecasting"]["state"] == "unknown"
-    assert caps["forecasting"]["detail"] == "NO_MODEL_PROBE"
+    assert caps["forecasting"]["state"] == "ok"
+    assert caps["forecasting"]["detail"] == "LOCAL_MODEL_PROBE_OK"
     assert "checked_at" in caps["forecasting"]
-    assert "storage readiness is not forecasting ability" in caps["forecasting"]["evidence"]
+    assert "4 deterministic points" in caps["forecasting"]["evidence"]
+    assert "1 finite forecast" in caps["forecasting"]["evidence"]
 
     deps = data["dependencies"]
     assert set(deps) == {"database"}
@@ -78,11 +77,34 @@ async def test_health_storage_not_ready_is_unavailable_503(tmp_path, monkeypatch
         assert data["capabilities"]["storage"]["evidence"], "evidence must name what is missing"
         assert data["dependencies"]["database"]["state"] == "unavailable"
         assert data["dependencies"]["database"]["detail"] == "SCHEMA_INCOMPLETE"
-        # forecasting is still honestly unknown, not silently dropped.
-        assert data["capabilities"]["forecasting"]["state"] == "unknown"
-        assert data["capabilities"]["forecasting"]["detail"] == "NO_MODEL_PROBE"
+        # Forecasting is independently probed even when storage is unavailable.
+        assert data["capabilities"]["forecasting"]["state"] == "ok"
+        assert data["capabilities"]["forecasting"]["detail"] == "LOCAL_MODEL_PROBE_OK"
     finally:
         await empty.dispose()
+
+
+def test_forecasting_probe_marks_non_finite_model_output_unavailable(monkeypatch):
+    """A model that returns NaN must never be reported as a healthy capability."""
+    from futuris.api.app import _probe_forecasting_capability
+
+    class NonFinitePrediction:
+        point_forecast = [float("nan")]
+
+    class NonFiniteModel:
+        def fit(self, *_args, **_kwargs):
+            return self
+
+        def predict(self, **_kwargs):
+            return NonFinitePrediction()
+
+    monkeypatch.setattr(
+        "futuris.models.volatility_forecaster.GARCHVolatilityModelAdapter", NonFiniteModel
+    )
+    cap = _probe_forecasting_capability("2026-12-08T00:00:00+00:00")
+    assert cap["state"] == "unavailable"
+    assert cap["detail"] == "FORECAST_PROBE_FAILED"
+    assert "ValueError" in cap["evidence"]
 
 
 @pytest.mark.asyncio

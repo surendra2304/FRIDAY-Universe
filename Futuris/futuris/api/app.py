@@ -1,6 +1,7 @@
 """FastAPI application instance with OpenAPI contracts, error handlers, and UI static mount."""
 
 import asyncio
+import math
 import re
 import time
 from contextlib import asynccontextmanager
@@ -476,13 +477,10 @@ async def _health_payload() -> dict[str, Any]:
 
     ``storage`` is a live check: ``verify_schema()`` opens a real
     connection and inspects the live schema on every call (§6 Q6 — no
-    caching), so ``storage`` may report ``ok`` on its basis. ``forecasting``
-    has no model probe anywhere in the surveyed code, so it reports
-    ``unknown`` with detail ``NO_MODEL_PROBE`` until one is built; storage
-    readiness is not forecasting ability and must never be presented as
-    such. ``forecasting`` is required (§3), so the top-level status is
-    ``degraded`` (HTTP 503) until a forecasting probe exists — that is the
-    contract's honest outcome, not a bug.
+    caching). ``forecasting`` separately runs a bounded in-process GARCH
+    volatility-model probe on four deterministic values; it does not access
+    storage, providers, or the network. Storage readiness is never used as
+    evidence of forecasting ability.
     """
     from futuris.storage.db import verify_schema
 
@@ -522,14 +520,10 @@ async def _health_payload() -> dict[str, Any]:
             "evidence": evidence,
             "detail": detail,
         }
+    forecasting_cap = _probe_forecasting_capability(observed_at)
     capabilities: dict[str, Any] = {
         "storage": storage_cap,
-        "forecasting": {
-            "state": "unknown",
-            "evidence": "no forecasting-model probe exists; storage readiness is not forecasting ability",
-            "checked_at": observed_at,
-            "detail": "NO_MODEL_PROBE",
-        },
+        "forecasting": forecasting_cap,
     }
     dependencies: dict[str, Any] = {"database": database_dep}
     required_ok = all(cap["state"] == "ok" for cap in capabilities.values()) and all(
@@ -545,6 +539,45 @@ async def _health_payload() -> dict[str, Any]:
         "capabilities": capabilities,
         "dependencies": dependencies,
         "storage": storage,
+    }
+
+
+def _probe_forecasting_capability(checked_at: str) -> dict[str, Any]:
+    """Run a tiny local model fit/predict check without external side effects.
+
+    The GARCH adapter takes its documented short-history path for this
+    four-point sample, avoiding iterative optimization. Imports are local so
+    application startup does not pay model initialization cost. Failures
+    expose only the exception type.
+    """
+    try:
+        import pandas as pd
+
+        from futuris.models.volatility_forecaster import GARCHVolatilityModelAdapter
+
+        as_of = datetime(2024, 1, 4, tzinfo=UTC)
+        timestamps = pd.date_range(end=as_of, periods=4, freq="D")
+        history = pd.DataFrame(index=timestamps)
+        values = pd.Series([1.0, 2.0, 3.0, 4.0], index=timestamps)
+        prediction = GARCHVolatilityModelAdapter().fit(history, values, as_of).predict(horizon=1)
+        forecast = prediction.point_forecast
+        if len(forecast) != 1 or not all(math.isfinite(float(value)) for value in forecast):
+            raise ValueError("model returned an empty or non-finite forecast")
+    except Exception as exc:
+        error_type = type(exc).__name__
+        logger.warning("forecasting health probe failed (%s)", error_type)
+        return {
+            "state": "unavailable",
+            "evidence": f"bounded local GARCH fit/predict failed ({error_type})",
+            "checked_at": checked_at,
+            "detail": "FORECAST_PROBE_FAILED",
+        }
+
+    return {
+        "state": "ok",
+        "evidence": "local GARCH model fit 4 deterministic points and produced 1 finite forecast",
+        "checked_at": checked_at,
+        "detail": "LOCAL_MODEL_PROBE_OK",
     }
 
 

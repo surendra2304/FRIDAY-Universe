@@ -290,14 +290,13 @@ async def test_health_reports_measured_storage_state(
     ``./data/futuris.db`` already existed, and failed on a clean checkout.
     """
     response = await client.get("/health")
-    # TASK-REL-067 (§2.2): storage ready, but ``forecasting`` is a required
-    # capability with no probe yet, so the top level is ``degraded`` / 503.
-    assert response.status_code == 503
+    # Both live storage and the bounded local forecasting probe are healthy.
+    assert response.status_code == 200
     body = response.json()
     assert body["storage"]["ready"] is True
-    assert body["status"] == "degraded"
+    assert body["status"] == "ok"
     assert body["capabilities"]["storage"]["state"] == "ok"
-    assert body["capabilities"]["forecasting"]["state"] == "unknown"
+    assert body["capabilities"]["forecasting"]["state"] == "ok"
     assert body["storage"]["expected"] >= 12
 
 
