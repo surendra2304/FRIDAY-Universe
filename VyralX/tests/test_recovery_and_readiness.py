@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from app.database import SessionLocal
 from app.main import app
 from app.models import AgentTask, PublishJob, RenderJob, VideoProject
+from app import worker
 from app.worker import recover_interrupted_jobs, run_once
 
 client = TestClient(app)
@@ -170,6 +171,49 @@ def test_agent_task_deadline_and_retry(monkeypatch: pytest.MonkeyPatch):
             item = db.get(AgentTask, task_id)
             if item:
                 db.delete(item)
+                db.commit()
+
+
+def test_terminal_friday_agent_task_reports_completion(monkeypatch: pytest.MonkeyPatch):
+    task_id = "friday-callback-" + uuid4().hex[:10]
+    reported: list[dict] = []
+    monkeypatch.setattr(
+        worker,
+        "dispatch_agent_task",
+        lambda task_type, payload, db: {"status": "completed", "answer": "ready"},
+    )
+    monkeypatch.setattr(
+        worker,
+        "post_friday_task_completion",
+        lambda **kwargs: reported.append(kwargs) or {"status": "completed"},
+    )
+    with SessionLocal() as db:
+        task = AgentTask(
+            task_id=task_id,
+            correlation_id=task_id,
+            source_agent="friday",
+            task_type="content.generate",
+            input_json="{}",
+            status="running",
+            attempts=1,
+        )
+        db.add(task)
+        db.commit()
+        row_id = task.id
+
+    try:
+        worker.process_agent_task(row_id)
+        assert reported == [{
+            "task_id": task_id,
+            "status": "completed",
+            "result": '{"status": "completed", "answer": "ready"}',
+            "error": "",
+        }]
+    finally:
+        with SessionLocal() as db:
+            task = db.query(AgentTask).filter(AgentTask.id == row_id).one_or_none()
+            if task:
+                db.delete(task)
                 db.commit()
 
 

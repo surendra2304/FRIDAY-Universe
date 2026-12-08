@@ -29,7 +29,7 @@ from app.models import AgentTask, Asset, PublishJob, RenderJob, Source, VideoPro
 from app.services.captions import write_srt
 from app.services.media_quality import analyze_media_signals
 from app.services.montage import render_montage
-from app.services.peers import post_peer_json
+from app.services.peers import post_friday_task_completion, post_peer_json
 from app.services.probe import probe_media
 from app.services.project_pipeline import execute_project_pipeline
 from app.services.renderer import render_video
@@ -337,7 +337,47 @@ def process_video_project(project_id: int) -> None:
             _heartbeat("idle")
 
 
+def _notify_friday_task_completion(
+    *, task_id: str, correlation_id: str, source_agent: str,
+    status: str, result: str, error: str,
+) -> None:
+    """Send a terminal task receipt back to FRIDAY when it dispatched the work."""
+    if (
+        str(source_agent or "").strip().casefold() != "friday"
+        or not task_id
+        or correlation_id != task_id
+    ):
+        return
+    for attempt in range(3):
+        try:
+            post_friday_task_completion(
+                task_id=task_id,
+                status=status,
+                result=result[:19_000],
+                error=error[:3_000],
+            )
+            log.info("FRIDAY completion callback recorded task_id=%s status=%s", task_id, status)
+            return
+        except Exception as exc:
+            response = getattr(exc, "response", None)
+            status_code = getattr(response, "status_code", None)
+            if status_code is not None and 400 <= int(status_code) < 500:
+                log.warning(
+                    "FRIDAY completion callback rejected task_id=%s status=%s http_status=%s",
+                    task_id, status, status_code,
+                )
+                return
+            if attempt == 2:
+                log.warning(
+                    "FRIDAY completion callback failed task_id=%s status=%s error_type=%s",
+                    task_id, status, type(exc).__name__,
+                )
+                return
+            time.sleep(0.25 * (attempt + 1))
+
+
 def process_agent_task(task_id: int) -> None:
+    callback: dict[str, str] | None = None
     with SessionLocal() as db:
         task = db.get(AgentTask, task_id)
         if task is None:
@@ -370,7 +410,18 @@ def process_agent_task(task_id: int) -> None:
                 task.completed_at = utcnow()
                 task.updated_at = utcnow()
             db.commit()
+            if task is not None and task.status in {"completed", "failed"}:
+                callback = {
+                    "task_id": task.task_id,
+                    "correlation_id": task.correlation_id,
+                    "source_agent": task.source_agent,
+                    "status": task.status,
+                    "result": task.result_json or "",
+                    "error": task.error or "",
+                }
             _heartbeat("idle")
+    if callback is not None:
+        _notify_friday_task_completion(**callback)
 
 
 def process_render_job(job_id: int) -> None:
