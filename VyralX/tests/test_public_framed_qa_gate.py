@@ -5,8 +5,7 @@ import pytest
 from app import worker
 
 
-@pytest.mark.parametrize("edit_mode", ["framed", "subtitle_only"])
-def test_public_excerpt_requires_all_held_render_gates(monkeypatch, tmp_path, edit_mode):
+def test_public_subtitle_only_excerpt_requires_all_held_render_gates(monkeypatch, tmp_path):
     render = tmp_path / "framed.mp4"
     render.write_bytes(b"fixture")
     seen = {}
@@ -22,7 +21,11 @@ def test_public_excerpt_requires_all_held_render_gates(monkeypatch, tmp_path, ed
         return {"passed": True, "failed_gates": []}
 
     monkeypatch.setattr("app.services.held_render_qa.run_held_render_qa", qa)
-    result = worker._public_framed_render_qa(render, {"edit_mode": edit_mode}, "public")
+    result = worker._public_framed_render_qa(
+        render,
+        {"edit_mode": "subtitle_only", "source_video_id": "source-123"},
+        "public",
+    )
 
     assert result == {"passed": True, "failed_gates": []}
     assert seen["path"] == render
@@ -30,8 +33,7 @@ def test_public_excerpt_requires_all_held_render_gates(monkeypatch, tmp_path, ed
     assert seen["audio_stream_count"] == 1
 
 
-@pytest.mark.parametrize("edit_mode", ["framed", "subtitle_only"])
-def test_public_excerpt_fails_closed_when_a_gate_fails(monkeypatch, tmp_path, edit_mode):
+def test_public_subtitle_only_excerpt_fails_closed_when_a_gate_fails(monkeypatch, tmp_path):
     render = tmp_path / "framed.mp4"
     render.write_bytes(b"fixture")
     monkeypatch.setattr(
@@ -47,7 +49,26 @@ def test_public_excerpt_fails_closed_when_a_gate_fails(monkeypatch, tmp_path, ed
     )
 
     with pytest.raises(ValueError, match="bgm, watermark"):
-        worker._public_framed_render_qa(render, {"edit_mode": edit_mode}, "public")
+        worker._public_framed_render_qa(
+            render,
+            {"edit_mode": "subtitle_only", "source_video_id": "source-123"},
+            "public",
+        )
+
+
+@pytest.mark.parametrize("edit_mode", ["framed", "commentary", "", "unknown"])
+def test_public_legacy_source_excerpt_is_rejected_before_qa(monkeypatch, edit_mode):
+    monkeypatch.setattr(
+        worker, "probe_media",
+        lambda path: pytest.fail("legacy voiceover excerpts must be rejected before QA"),
+    )
+
+    with pytest.raises(ValueError, match="subtitle-only"):
+        worker._public_framed_render_qa(
+            "render.mp4",
+            {"edit_mode": edit_mode, "source_video_id": "source-123"},
+            "public",
+        )
 
 
 def test_nonpublic_or_nonexcerpt_render_skips_public_excerpt_gate(monkeypatch, tmp_path):
