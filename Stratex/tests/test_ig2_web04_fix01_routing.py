@@ -44,6 +44,7 @@ APP_JS_ENDPOINTS = [
     ("app.js", "/api/equity-history", "@app.route('/api/equity-history')"),
     ("app.js", "/api/markets", "@app.route('/api/markets')"),
     ("app.js", "/api/telemetry/signals", "@app.route('/api/telemetry/signals')"),
+    ("app.js", "/api/v1/public/intelx/headlines", "@app.route('/api/v1/public/intelx/headlines', methods=['GET'])"),
     ("heatmap.js", "/api/v1/market/sector-heatmap", "sector_heatmap_bp"),
     ("quantum.js", "/api/quantum/advisory", "quantum_bp"),
 ]
