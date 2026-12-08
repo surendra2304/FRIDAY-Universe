@@ -2914,12 +2914,17 @@ class StratexTradingEngine:
                 name: (binance_equity if binance_equity > 0 else equity)
                 for name in entries
             }
+            forward_start_by_strategy = {
+                name: forward_guard.forward_start_epoch(entry.get("forward_start"))
+                for name, entry in entries.items()
+            }
             for decision in forward_guard.evaluate(
                 rows,
                 equity,
                 sorted(entries),
                 unrealized_by_strategy=unrealized,
                 equity_by_strategy=equity_by_strategy,
+                forward_start_by_strategy=forward_start_by_strategy,
             ):
                 logger.info(
                     "[STRATEX] Forward guard: "
@@ -2948,10 +2953,13 @@ class StratexTradingEngine:
                 from config_strategy import PRODUCTION_STRATEGY_REGISTRY
 
                 sleeve_map: Dict[str, list] = {}
+                sleeve_start_by_strategy: Dict[str, float] = {}
                 for key, entry in PRODUCTION_STRATEGY_REGISTRY.items():
                     if entry.get("sleeve"):
-                        sleeve_map.setdefault(entry["sleeve"], []).append(
-                            "strategy_" + key
+                        module_name = "strategy_" + key
+                        sleeve_map.setdefault(entry["sleeve"], []).append(module_name)
+                        sleeve_start_by_strategy[module_name] = (
+                            forward_guard.forward_start_epoch(entry.get("forward_start"))
                         )
                 # Sleeve basis (TASK-STR-FWD-006): the combined equity
                 # of the venue accounts the sleeve actually trades on
@@ -2985,6 +2993,7 @@ class StratexTradingEngine:
                     sleeve_equity,
                     sleeve_map,
                     unrealized_by_component=sleeve_unrealized,
+                    forward_start_by_strategy=sleeve_start_by_strategy,
                 ):
                     logger.info(
                         "[STRATEX] Sleeve guard: "

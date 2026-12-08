@@ -219,6 +219,9 @@ def test_daemon_sleeve_guard_hook_pauses_everything(monkeypatch, tmp_path):
         _fill(TSMOM_TAG, -500.0, 2.0),
         _fill(SHOCK_TAG, -250.0, 3.0),
     ]
+    start = forward_guard.forward_start_epoch()
+    for row in rows:
+        row["exit_time"] += start
     monkeypatch.setattr(ledger, "read_fills", lambda: rows)
 
     daemon = rd.StratexTradingEngine.__new__(rd.StratexTradingEngine)

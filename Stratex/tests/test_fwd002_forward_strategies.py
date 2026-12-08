@@ -209,6 +209,59 @@ def test_guard_isolates_strategies():
     assert not decisions["strategy_ichimoku_trend"]["breached"]
 
 
+def test_forward_guard_excludes_pre_entry_fills_from_all_kill_metrics():
+    strategy = "strategy_wave_two"
+    start = 1_800_000_000.0
+    rows = _rows(strategy, [-100.0] * 60)
+    rows.extend(
+        {
+            "strategy": strategy,
+            "net_pnl": 1.0,
+            "exit_time": start + 3_600 * index,
+        }
+        for index in range(10)
+    )
+
+    (decision,) = forward_guard.evaluate(
+        rows,
+        10_000.0,
+        [strategy],
+        forward_start_by_strategy={strategy: start},
+    )
+
+    assert decision["trades"] == 10
+    assert decision["net_pnl"] == 10.0
+    assert decision["profit_factor"] == float("inf")
+    assert decision["max_drawdown_usd"] == 0.0
+    assert decision["breached"] is False
+
+
+def test_forward_sleeve_drawdown_excludes_each_components_pre_entry_fills():
+    start = 1_800_000_000.0
+    components = ["strategy_sleeve_a", "strategy_sleeve_b"]
+    rows = _rows(components[0], [-1_000.0] * 3)
+    rows.extend(
+        {
+            "strategy": component,
+            "net_pnl": 5.0,
+            "exit_time": start + 3_600,
+        }
+        for component in components
+    )
+
+    (decision,) = forward_guard.evaluate_sleeves(
+        rows,
+        10_000.0,
+        {"test_sleeve": components},
+        forward_start_by_strategy={component: start for component in components},
+    )
+
+    assert decision["trades"] == 2
+    assert decision["net_pnl"] == 10.0
+    assert decision["max_drawdown_usd"] == 0.0
+    assert decision["breached"] is False
+
+
 # ---------------------------------------------------------------------------
 # Governance / registry integration
 # ---------------------------------------------------------------------------
@@ -344,6 +397,9 @@ def test_forward_guard_hook_pauses_breached_strategy(monkeypatch):
     from measurement import fill_ledger
 
     rows = _rows("strategy_dow_effect", [-1.0] * 55)
+    start = forward_guard.forward_start_epoch()
+    for index, row in enumerate(rows):
+        row["exit_time"] = start + 3_600 * index
     monkeypatch.setattr(fill_ledger, "read_fills", lambda: rows)
     daemon = _daemon_with({})
     persisted = []
