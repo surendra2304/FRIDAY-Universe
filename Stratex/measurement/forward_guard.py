@@ -40,10 +40,48 @@ bar E + max_bars has fully elapsed.
 from __future__ import annotations
 
 import math
+from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List
 
 MIN_TRADES_FOR_KILL = 50
 DD_LIMIT_PCT = 0.05
+GLOBAL_FORWARD_START_ISO = "2026-11-15T11:29:49+05:30"
+
+
+def _parse_epoch(value: Any) -> float:
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value).strip()
+    try:
+        return float(text)
+    except ValueError:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.timestamp()
+
+
+def forward_start_epoch(value: Any = None) -> float:
+    """Parse an entrant's start, defaulting to the governed global start."""
+    if value is None or value == "":
+        value = GLOBAL_FORWARD_START_ISO
+    try:
+        return _parse_epoch(value)
+    except (TypeError, ValueError, OverflowError):
+        return _parse_epoch(GLOBAL_FORWARD_START_ISO)
+
+
+def _fill_is_in_window(row: Dict[str, Any], forward_start: float | None) -> bool:
+    if forward_start is None:
+        return True
+    value = row.get("exit_time")
+    if value is None:
+        return False
+    try:
+        exit_time = _parse_epoch(value)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return exit_time >= forward_start
 
 
 def time_exit_due(
@@ -96,6 +134,7 @@ def strategy_stats(
     rows: Iterable[Dict[str, Any]],
     strategy: str,
     unrealized_pnl: float = 0.0,
+    forward_start: float | None = None,
 ) -> Dict[str, Any]:
     """Closed-trade statistics for one strategy from fill-ledger rows.
 
@@ -107,7 +146,9 @@ def strategy_stats(
     fills = [
         r
         for r in rows
-        if r.get("strategy") == strategy and r.get("net_pnl") is not None
+        if r.get("strategy") == strategy
+        and r.get("net_pnl") is not None
+        and _fill_is_in_window(r, forward_start)
     ]
     fills.sort(key=lambda r: float(r.get("exit_time") or 0.0))
     n = len(fills)
@@ -141,6 +182,7 @@ def evaluate_sleeves(
     sleeves: Dict[str, List[str]],
     dd_limit_pct: float = DD_LIMIT_PCT,
     unrealized_by_component: Dict[str, float] | None = None,
+    forward_start_by_strategy: Dict[str, float] | None = None,
 ) -> List[Dict[str, Any]]:
     """Sleeve-level kill rule (TASK-STR-FWD-002 sleeve extension).
 
@@ -159,12 +201,14 @@ def evaluate_sleeves(
     """
     dd_limit_usd = max(0.0, float(equity_usd)) * dd_limit_pct
     unrealized_by_component = unrealized_by_component or {}
+    forward_start_by_strategy = forward_start_by_strategy or {}
     decisions: List[Dict[str, Any]] = []
     for sleeve, components in sleeves.items():
         fills = [
             r
             for r in rows
             if r.get("strategy") in components and r.get("net_pnl") is not None
+            and _fill_is_in_window(r, forward_start_by_strategy.get(r.get("strategy")))
         ]
         fills.sort(key=lambda r: float(r.get("exit_time") or 0.0))
         pnls = [float(r["net_pnl"]) for r in fills]
@@ -206,6 +250,7 @@ def evaluate(
     dd_limit_pct: float = DD_LIMIT_PCT,
     unrealized_by_strategy: Dict[str, float] | None = None,
     equity_by_strategy: Dict[str, float] | None = None,
+    forward_start_by_strategy: Dict[str, float] | None = None,
 ) -> List[Dict[str, Any]]:
     """Evaluate the kill criteria for each named strategy.
 
@@ -215,18 +260,24 @@ def evaluate(
     ``equity_by_strategy`` denominates each strategy's drawdown limit
     on the equity of the venue account its book trades on; strategies
     absent from the mapping fall back to ``equity_usd``.
+    ``forward_start_by_strategy`` keeps pre-entry ledger rows out of the
+    governed forward trade count, expectancy, profit factor, and drawdown.
 
     Returns one decision dict per strategy with its statistics, whether
     it breached, and the human-readable reasons (journal evidence).
     """
     unrealized_by_strategy = unrealized_by_strategy or {}
     equity_by_strategy = equity_by_strategy or {}
+    forward_start_by_strategy = forward_start_by_strategy or {}
     decisions: List[Dict[str, Any]] = []
     for name in module_names:
         basis = float(equity_by_strategy.get(name, equity_usd) or 0.0)
         dd_limit_usd = max(0.0, basis) * dd_limit_pct
         stats = strategy_stats(
-            rows, name, float(unrealized_by_strategy.get(name, 0.0) or 0.0)
+            rows,
+            name,
+            float(unrealized_by_strategy.get(name, 0.0) or 0.0),
+            forward_start_by_strategy.get(name),
         )
         reasons: List[str] = []
         if stats["trades"] >= min_trades:

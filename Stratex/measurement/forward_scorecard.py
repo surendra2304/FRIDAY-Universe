@@ -135,7 +135,7 @@ DD_LIMIT_PCT = forward_guard.DD_LIMIT_PCT  # 0.05
 # TASK-STR-FWD-002 activation: governed forward trading began at
 # 2026-11-15 11:29:49 IST. Parsed (not hand-computed) so the epoch
 # follows the same ISO<->epoch convention as the ledger data itself.
-GLOBAL_FORWARD_START_ISO = "2026-11-15T11:29:49+05:30"
+GLOBAL_FORWARD_START_ISO = forward_guard.GLOBAL_FORWARD_START_ISO
 
 
 def _epoch(value: Any) -> float:
