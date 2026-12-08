@@ -773,7 +773,8 @@ class TestTaskOrch002HttpSurface:
         try:
             base = f"http://127.0.0.1:{server.server_address[1]}"
             udb.engine.register_agent(
-                "HttpProbeAgent", base, max_retries=0, timeout_sec=5.0
+                "HttpProbeAgent", base, api_key="probe-secret",
+                max_retries=0, timeout_sec=5.0
             )
             receipt = udb.engine.dispatch("HttpProbeAgent", "enqueue", {})
         finally:
@@ -787,25 +788,27 @@ class TestTaskOrch002HttpSurface:
         # 422: only terminal outcomes are accepted.
         bad = client.post(
             "/api/v1/dispatch/completions",
-            params={"task_id": receipt.task_id, "status": "accepted"},
+            json={"task_id": receipt.task_id, "status": "accepted"},
+            headers={"X-Agent-Name": "HttpProbeAgent", "X-API-Key": "probe-secret"},
         )
         assert bad.status_code == 422
 
         # 404: unknown task fails loud.
         missing = client.post(
             "/api/v1/dispatch/completions",
-            params={"task_id": "missing_1", "status": "completed"},
+            json={"task_id": "missing_1", "status": "completed"},
         )
         assert missing.status_code == 404
 
         # The agent's completion signal closes the loop over HTTP.
         ok = client.post(
             "/api/v1/dispatch/completions",
-            params={
+            json={
                 "task_id": receipt.task_id,
                 "status": "completed",
                 "result": "memo ready",
             },
+            headers={"X-Agent-Name": "HttpProbeAgent", "X-API-Key": "probe-secret"},
         )
         assert ok.status_code == 200, ok.text
         assert ok.json()["recorded_via"] == "agent_completion_callback"

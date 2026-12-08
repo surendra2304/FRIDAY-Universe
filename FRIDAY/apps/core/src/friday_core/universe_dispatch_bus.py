@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import os
 import time
 import uuid
@@ -18,7 +19,8 @@ import ssl
 import threading
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
+from pydantic import BaseModel, Field
 
 if TYPE_CHECKING:  # runtime import not needed: the store is duck-typed and
     # annotations are lazy (from __future__ import annotations), so loading
@@ -34,6 +36,15 @@ else:
             return None
 
 router = APIRouter()
+
+
+class AgentCompletionRequest(BaseModel):
+    """Terminal execution result reported by an authenticated specialist."""
+
+    task_id: str = Field(min_length=1, max_length=128)
+    status: str = Field(min_length=1, max_length=32)
+    result: str = Field(default="", max_length=20_000)
+    error: str = Field(default="", max_length=3_000)
 
 
 # httpx.post() builds a new client (and a new SSL context) on every call, which costs about 135 ms.
@@ -610,6 +621,30 @@ class UniverseDispatchBus:
                 self._record_success(config, receipt.latency_ms)
         return receipt
 
+    def authorize_agent_completion(
+        self, task_id: str, agent_name: str, api_key: str,
+    ) -> None:
+        """Authenticate a completion callback as the agent assigned this task.
+
+        The dispatch credential is already provisioned for the peer request.
+        Requiring both identity and its configured key prevents a caller from
+        forging terminal task states by guessing or observing a task ID.
+        """
+        envelope = self._tasks.get(task_id)
+        if envelope is None:
+            raise HTTPException(status_code=404, detail=f"Unknown task_id {task_id!r}")
+        if envelope.agent.casefold() != str(agent_name or "").strip().casefold():
+            raise HTTPException(status_code=403, detail="Agent identity does not own this task")
+        config = self._configs.get(envelope.agent)
+        expected_key = config.api_key.strip() if config is not None else ""
+        if not expected_key:
+            raise HTTPException(
+                status_code=503,
+                detail="Completion callbacks are disabled until this agent's dispatch key is configured",
+            )
+        if not api_key or not hmac.compare_digest(expected_key, api_key):
+            raise HTTPException(status_code=401, detail="Invalid agent completion credentials")
+
     def get_task_records_report(self) -> dict[str, Any]:
         """TASK-ORCH-002: expose the shared task-record lifecycle report."""
         if self._task_records is None:
@@ -757,15 +792,25 @@ async def dispatch_report():
 
 
 @router.post("/dispatch/completions")
-async def record_agent_completion(task_id: str, status: str,
-                                   result: str = "", error: str = ""):
+async def record_agent_completion(
+    body: AgentCompletionRequest,
+    agent_name: str = Header(default="", alias="X-Agent-Name"),
+    api_key: str = Header(default="", alias="X-API-Key"),
+):
     """TASK-ORCH-002: agent-side completion callback.
 
     After an ``accepted`` (asynchronous) dispatch, the agent POSTs its final
     outcome here so the shared task record truthfully reaches
     ``completed``/``failed`` instead of lingering at ``dispatched`` forever.
     """
-    receipt = engine.record_agent_completion(task_id, status, result, error)
+    # Preserve 404 for unknown task IDs before checking callback credentials.
+    # The dispatch map is the authoritative ownership record for callbacks.
+    if body.task_id not in engine._tasks:
+        raise HTTPException(status_code=404, detail="Task not found")
+    engine.authorize_agent_completion(body.task_id, agent_name, api_key)
+    receipt = engine.record_agent_completion(
+        body.task_id, body.status, body.result, body.error,
+    )
     return {
         "task_id": receipt.task_id,
         "agent": receipt.agent,
