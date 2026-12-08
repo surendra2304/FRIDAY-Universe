@@ -120,6 +120,21 @@ class WorkspaceManager:
 
         # Create root and all subdirectories
         root_dir.mkdir(parents=True, exist_ok=True)
+        root_dir = canonical_path(root_dir)
+        # Validate every child before creating or writing through any one of
+        # them. A symlink may have been planted after the task root was
+        # created; mkdir(exist_ok=True), clone, copytree, or manifest writes
+        # would otherwise follow it outside this workspace.
+        for name, path in subdirs.items():
+            resolved = canonical_path(path)
+            try:
+                resolved.relative_to(root_dir)
+            except ValueError as exc:
+                raise ValueError(
+                    f"Workspace {name} path escapes task root '{root_dir}'"
+                ) from exc
+            subdirs[name] = resolved
+
         for name, path in subdirs.items():
             if name != "project":
                 path.mkdir(parents=True, exist_ok=True)
