@@ -175,6 +175,15 @@ class CyberSkillsService:
         "quarantine", "kill_process", "wipe_host",
     }
 
+    @classmethod
+    def _is_destructive_action(cls, action: str) -> bool:
+        """Match destructive action names across common API formatting."""
+        normalized = " ".join(action.lower().replace("_", " ").replace("-", " ").split())
+        return any(
+            " ".join(candidate.replace("_", " ").replace("-", " ").split()) in normalized
+            for candidate in cls.DESTRUCTIVE_ACTIONS
+        )
+
     def playbook(self, title: str, techniques: Iterable[str], assets: int = 1
                  ) -> dict[str, Any]:
         techniques = [technique for technique in techniques if technique]
@@ -184,7 +193,7 @@ class CyberSkillsService:
         for phase in book.get("phases", []):
             for step in phase.get("steps", []):
                 action_text = str(step.get("action") or step.get("description") or "").lower()
-                if any(d in action_text for d in self.DESTRUCTIVE_ACTIONS):
+                if self._is_destructive_action(action_text):
                     step["requires_approval"] = True
                     step["status"] = "pending_approval"
         return book
@@ -197,8 +206,8 @@ class CyberSkillsService:
         approved: bool = False,
     ) -> dict[str, Any]:
         """Execute or gate a containment/remediation action."""
-        action_clean = action.lower().strip()
-        is_destructive = any(d in action_clean for d in self.DESTRUCTIVE_ACTIONS)
+        action_clean = " ".join(action.lower().split())
+        is_destructive = self._is_destructive_action(action_clean)
 
         if is_destructive and not approved:
             decision = self.authorise("action:" + action_clean, target=target, engagement=engagement)

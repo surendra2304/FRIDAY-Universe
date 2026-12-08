@@ -79,6 +79,21 @@ def test_destructive_playbook_actions_block_pending_approval():
     assert approved_res["status"] == "executed"
 
 
+@pytest.mark.parametrize("action", [
+    " ISOLATE   HOST ",
+    "isolate_host",
+    "isolate-host",
+    "block   IP",
+    "revoke_credentials",
+])
+def test_destructive_action_format_variants_still_require_approval(action):
+    _ensure_sentinel_app()
+    from app.services.cyber_skills_service import CyberSkillsService
+
+    result = CyberSkillsService().execute_playbook_action(action, approved=False)
+    assert result["status"] == "blocked_pending_approval"
+
+
 def test_detection_coverage_dynamically_reflects_rules():
     _ensure_sentinel_app()
     from app.services.cyber_skills_service import CyberSkillsService
