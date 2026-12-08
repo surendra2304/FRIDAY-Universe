@@ -54,6 +54,39 @@ def bucket_daily_counts(
     return sorted(counts.items())
 
 
+def bucket_observed_daily_counts(
+    timestamps: list[datetime],
+    *,
+    days: int,
+    now: datetime,
+    observed_since: list[datetime] | None = None,
+) -> list[tuple[date, float]]:
+    """Zero-fill only complete days after collection first became observable.
+
+    A stored timestamp proves intake happened on its calendar day, but not
+    that collection was already running on earlier dates. Excluding the first
+    observed day avoids feeding pre-intake zeros to the forecasting model.
+    ``observed_since`` can be broader than ``timestamps`` for filtered series:
+    a missing category is a measured zero after global intake begins.
+    """
+    observations = [
+        ts for ts in (observed_since if observed_since is not None else timestamps) if ts
+    ]
+    if not observations:
+        return []
+
+    def utc_day(ts: datetime) -> date:
+        return ts.astimezone(UTC).date() if ts.tzinfo is not None else ts.date()
+
+    first_complete_day = min(utc_day(ts) for ts in observations) + timedelta(days=1)
+    last_complete_day = now.astimezone(UTC).date() - timedelta(days=1)
+    if first_complete_day > last_complete_day:
+        return []
+
+    observed_days = (last_complete_day - first_complete_day).days + 1
+    return bucket_daily_counts(timestamps, days=min(days, observed_days), now=now)
+
+
 def notice_domain(payload: Any) -> str | None:
     """Domain of an IntelX notice payload, mirroring the feed consumer's rule.
 
@@ -121,7 +154,10 @@ async def intelx_notice_series(
         if require_topics and not notice_topics(payload):
             continue
         stamps.append(received_at)
-    return bucket_daily_counts(stamps, days=days, now=now)
+    all_stamps = [received_at for received_at, _ in rows if received_at is not None]
+    return bucket_observed_daily_counts(
+        stamps, days=days, now=now, observed_since=all_stamps
+    )
 
 
 async def intelx_category_notice_series(
@@ -144,26 +180,14 @@ async def intelx_category_notice_series(
         )
     ).all()
     all_stamps = [ts for ts, _ in rows if ts is not None]
-    if not all_stamps:
-        return []
-
-    def utc_day(ts: datetime) -> date:
-        return ts.astimezone(UTC).date() if ts.tzinfo is not None else ts.date()
-
-    # The first recorded calendar day is partial at the beginning of intake;
-    # it is not a complete daily observation.
-    first_observed_day = min(utc_day(ts) for ts in all_stamps) + timedelta(days=1)
-    last_complete_day = now.astimezone(UTC).date() - timedelta(days=1)
-    if first_observed_day > last_complete_day:
-        return []
-    observed_days = (last_complete_day - first_observed_day).days + 1
-    window_days = min(days, observed_days)
     category_stamps = [
         ts
         for ts, payload in rows
         if ts is not None and notice_category(payload) == category
     ]
-    return bucket_daily_counts(category_stamps, days=window_days, now=now)
+    return bucket_observed_daily_counts(
+        category_stamps, days=days, now=now, observed_since=all_stamps
+    )
 
 
 async def forecast_request_series(
@@ -171,7 +195,8 @@ async def forecast_request_series(
 ) -> list[tuple[date, float]]:
     """Daily counts of forecasts Futuris has produced (fleet demand)."""
     rows = (await session.execute(select(ForecastModel.created_at))).all()
-    return bucket_daily_counts([row[0] for row in rows], days=days, now=now)
+    timestamps = [row[0] for row in rows if row[0] is not None]
+    return bucket_observed_daily_counts(timestamps, days=days, now=now)
 
 
 async def _intelx_notices(

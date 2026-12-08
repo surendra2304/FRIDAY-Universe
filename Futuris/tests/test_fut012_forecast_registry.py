@@ -170,11 +170,34 @@ async def test_intelx_notice_series_filters():
     ]
     session = _FakeSession(rows)
     all_series = await intelx_notice_series(session, days=2, now=NOW)
-    assert all_series == [(date(2026, 11, 16), 1.0), (date(2026, 11, 17), 3.0)]
+    assert all_series == [(date(2026, 11, 17), 3.0)]
     markets = await intelx_notice_series(session, days=2, now=NOW, domain="markets")
-    assert markets == [(date(2026, 11, 16), 0.0), (date(2026, 11, 17), 2.0)]
+    assert markets == [(date(2026, 11, 17), 2.0)]
     tagged = await intelx_notice_series(session, days=2, now=NOW, require_topics=True)
-    assert tagged == [(date(2026, 11, 16), 1.0), (date(2026, 11, 17), 2.0)]
+    assert tagged == [(date(2026, 11, 17), 2.0)]
+
+
+async def test_intelx_notice_series_does_not_zero_fill_before_intake():
+    first_notice_today = _FakeSession(
+        [
+            (
+                datetime(2026, 11, 18, 8, 0, tzinfo=UTC),
+                {"relevance": {"category": "ai_research"}},
+            )
+        ]
+    )
+    assert await intelx_notice_series(first_notice_today, days=28, now=NOW) == []
+
+    observed = _FakeSession(
+        [
+            (datetime(2026, 11, 15, 8, 0, tzinfo=UTC), {"category": "world_events"}),
+            (datetime(2026, 11, 17, 8, 0, tzinfo=UTC), {"category": "ai_research"}),
+        ]
+    )
+    assert await intelx_notice_series(observed, days=28, now=NOW) == [
+        (date(2026, 11, 16), 0.0),
+        (date(2026, 11, 17), 1.0),
+    ]
 
 
 def test_notice_category_reads_the_intelx_relevance_category():
@@ -218,7 +241,7 @@ async def test_intelx_notice_series_filters_by_news_category():
         now=NOW,
         category="crypto_trading",
     )
-    assert series == [(date(2026, 11, 16), 1.0), (date(2026, 11, 17), 1.0)]
+    assert series == [(date(2026, 11, 17), 1.0)]
 
 
 async def test_category_provider_is_registered_and_filters_its_own_series():
@@ -291,7 +314,6 @@ async def test_forecast_request_series_counts_rows():
     ]
     series = await forecast_request_series(_FakeSession(rows), days=3, now=NOW)
     assert series == [
-        (date(2026, 11, 15), 1.0),
         (date(2026, 11, 16), 0.0),
         (date(2026, 11, 17), 2.0),
     ]
