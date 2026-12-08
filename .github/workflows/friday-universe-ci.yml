@@ -854,6 +854,8 @@ jobs:
       # tests/test_fwd007_booking_integrity.py are collected here so the
       # REL-068 collection guard passes — a PR test must run in PR CI
       # (contracts guard failed PR #4205 while they were uncollected).
+      # PR #4292: tests/test_measurement_phase2.py is collected here so the
+      # REL-068 guard verifies the new demo-breaker non-finite cases.
       - name: Run Stratex tier-1 tests
         working-directory: Stratex
         env:
@@ -898,6 +900,7 @@ jobs:
             tests/test_snapshot_fill_ledger.py \
             tests/test_binance_futures_realized_pnl.py \
             tests/test_fwd007_booking_integrity.py \
+            tests/test_measurement_phase2.py \
             tests/test_real_engines_demo_only.py \
             --deselect tests/test_tier1_resilience_and_contracts.py::TestStandardizedContracts::test_health_includes_service_metadata
 
