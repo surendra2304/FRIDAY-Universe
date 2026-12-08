@@ -239,6 +239,7 @@ def test_lead_score_provenance_marks_unsupplied_inputs():
 
 
 def test_lead_score_route_persists_row_with_id(api_client, session_factory):
+    _seed_scoreable_lead(session_factory, "cor002_lead", "tenant_test")
     resp = api_client.post(
         "/api/v1/leads/score", headers=auth_headers(role="cortex_operator"),
         json={"lead_id": "cor002_lead", "website_visits": 10},
@@ -263,8 +264,11 @@ def test_lead_score_route_persists_row_with_id(api_client, session_factory):
     assert rows[0].id
 
 
-def test_clv_route_discloses_route_defaults(api_client):
+def test_clv_route_discloses_route_defaults(api_client, session_factory):
     headers = auth_headers(role="cortex_operator")
+    # The score route now requires a lead owned by the authenticated tenant.
+    # This deterministic API fixture stands in for an already captured lead.
+    _seed_scoreable_lead(session_factory, "cor002_clv_lead", "tenant_test")
     api_client.post("/api/v1/leads/score", headers=headers,
                     json={"lead_id": "cor002_clv_lead", "website_visits": 10})
     resp = api_client.post("/api/v1/leads/cor002_clv_lead/clv",
@@ -274,6 +278,41 @@ def test_clv_route_discloses_route_defaults(api_client):
     assert prov["data_status"] == "partial_inputs_defaulted"
     assert set(prov["defaults_applied"]) == {
         "avg_order_value", "purchase_frequency", "customer_lifetime_years"}
+
+
+def test_lead_score_cannot_cross_tenant_scope(api_client, session_factory):
+    """A caller cannot score another tenant's lead by supplying its tenant id."""
+    _seed_scoreable_lead(session_factory, "score_private_to_b", "tenant_b")
+    response = api_client.post(
+        "/api/v1/leads/score",
+        headers=auth_headers(role="cortex_operator", tenant_id="tenant_a"),
+        json={"lead_id": "score_private_to_b", "tenant_id": "tenant_b", "website_visits": 4},
+    )
+    assert response.status_code == 404, response.text
+    assert response.json()["detail"] == "Lead not found"
+
+    from cortex_api.db_models import LeadScoreHistoryModel
+    from sqlalchemy import select
+
+    async def _history():
+        async with session_factory() as session:
+            result = await session.execute(
+                select(LeadScoreHistoryModel).where(LeadScoreHistoryModel.lead_id == "score_private_to_b")
+            )
+            return result.scalars().all()
+
+    assert asyncio.run(_history()) == []
+
+
+def _seed_scoreable_lead(session_factory, lead_id: str, tenant_id: str) -> None:
+    from cortex_api.db_models import LeadModel
+
+    async def _insert():
+        async with session_factory() as session:
+            session.add(LeadModel(id=lead_id, tenant_id=tenant_id, lead_metadata={}))
+            await session.commit()
+
+    asyncio.run(_insert())
 
 
 # ── 5. Predictive analytics provenance ───────────────────────────────────────
