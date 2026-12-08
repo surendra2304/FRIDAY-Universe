@@ -91,8 +91,17 @@ def test_bm25_equal_relevance_tie_and_rare_term_wins():
     assert scores2["target"] > scores2.get("stuffed", 0.0)
 
 
-def test_tokenize_drops_single_letters_keeps_digits():
-    assert tokenize("Don't use wildcards, UPI 2fa!") == ["don", "use", "wildcards", "upi", "2fa"]
+def test_tokenize_keeps_meaningful_single_character_terms():
+    assert tokenize("R and C APIs use UPI 2fa!") == ["r", "and", "c", "apis", "use", "upi", "2fa"]
+
+
+def test_bm25_ranks_single_character_identifier_matches():
+    idx = BM25Index().build([
+        ("r-language", "R is the statistical language used for this analysis."),
+        ("c-api", "C is the systems language used for this API."),
+    ])
+    scores = idx.score("R language")
+    assert scores["r-language"] > scores.get("c-api", 0.0)
 
 
 # ----------------------------------------------------------------------
