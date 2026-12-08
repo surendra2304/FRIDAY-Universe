@@ -913,6 +913,8 @@ jobs:
       # (uncollected it failed the contracts job on PR #2134).
       # TASK-FRG-027: tests/test_frg027_forge_repos_wave3.py rides in
       # this invocation for the same REL-068 reason (this PR ships it).
+      # PR #4294: tests/unit/test_workspace.py rides here so the REL-068
+      # guard proves the workspace-containment regression runs in PR CI.
       # TASK-FRG-037: tests/unit/test_memora_integration.py rides in
       # this invocation for the same REL-068 reason (this PR ships it).
       # Its three deselects are pre-existing failures proven on
@@ -1040,6 +1042,7 @@ jobs:
             tests/unit/test_task_forge_002_truthful_completion.py \
             tests/unit/test_loop_lag.py \
             tests/unit/test_mysql_readonly_probe.py \
+            tests/unit/test_workspace.py \
             --deselect tests/unit/test_memora_integration.py::test_memora_client_local_fallback \
             --deselect tests/unit/test_memora_integration.py::test_recall_survives_a_degenerate_query \
             --deselect tests/unit/test_memora_integration.py::test_recall_still_finds_the_real_memory \
