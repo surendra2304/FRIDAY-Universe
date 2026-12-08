@@ -1,5 +1,7 @@
 """Regression tests for fail-closed notional sizing in live execution."""
 
+from math import inf, nan
+
 import pytest
 
 from execution.live_execution_engine import LiveExecutionEngine, OrderRequest
@@ -16,7 +18,33 @@ def test_risk_check_rejects_missing_or_nonpositive_reference_price(price):
     ))
 
     assert result.passed is False
-    assert "A positive reference price is required for risk sizing" in result.reasons
+    assert "A finite positive reference price is required for risk sizing" in result.reasons
+
+
+@pytest.mark.parametrize(
+    ("quantity", "price", "expected_reason"),
+    [
+        (1, nan, "A finite positive reference price is required for risk sizing"),
+        (nan, 10, "Order quantity must be finite and positive"),
+        (inf, 10, "Order quantity must be finite and positive"),
+    ],
+)
+def test_risk_check_rejects_nonfinite_order_values(quantity, price, expected_reason):
+    engine = LiveExecutionEngine()
+    engine.set_account_balance(10_000)
+
+    result = engine.check_risk(
+        OrderRequest(
+            symbol="BTC/USDT",
+            side="buy",
+            type="market",
+            quantity=quantity,
+            price=price,
+        )
+    )
+
+    assert result.passed is False
+    assert expected_reason in result.reasons
 
 
 def test_risk_check_applies_position_cap_with_reference_price():
