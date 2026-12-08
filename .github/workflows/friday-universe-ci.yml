@@ -858,6 +858,8 @@ jobs:
       # (contracts guard failed PR #4205 while they were uncollected).
       # PR #4292: tests/test_measurement_phase2.py is collected here so the
       # REL-068 guard verifies the new demo-breaker non-finite cases.
+      # codex/stratex-demo-safety: collect the reference-price risk regression
+      # shipped with this change so the REL-068 guard verifies it runs in CI.
       - name: Run Stratex tier-1 tests
         working-directory: Stratex
         env:
@@ -869,7 +871,7 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           python3 -m venv .venv-stratex-ci
-          .venv-stratex-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon
+          .venv-stratex-ci/bin/python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio pytest-testmon fastapi
           # TASK-REL-086: on failure the wrapper prints the failing test
           # names + log tail into the check-run summary.
           python3 ../scripts/ci_failure_summary.py \
@@ -903,6 +905,7 @@ jobs:
             tests/test_binance_futures_realized_pnl.py \
             tests/test_fwd007_booking_integrity.py \
             tests/test_measurement_phase2.py \
+            tests/test_live_execution_engine_risk_price.py \
             tests/test_real_engines_demo_only.py \
             --deselect tests/test_tier1_resilience_and_contracts.py::TestStandardizedContracts::test_health_includes_service_metadata
 
