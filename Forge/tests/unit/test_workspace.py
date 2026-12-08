@@ -181,7 +181,7 @@ def test_create_workspace_stages_clone_when_project_symlink_is_swapped(
     assert list(outside.iterdir()) == []
 
 
-def test_create_workspace_refuses_manifest_symlink(tmp_path: Path):
+def test_create_workspace_replaces_manifest_symlink_without_following_it(tmp_path: Path):
     settings = Settings()
     settings.base_dir = tmp_path
     settings.workspaces_dir = Path("workspaces")
@@ -192,7 +192,32 @@ def test_create_workspace_refuses_manifest_symlink(tmp_path: Path):
     outside.write_text("preserve", encoding="utf-8")
     (root / ".forge_workspace").symlink_to(outside)
 
-    with pytest.raises(ValueError, match="manifest cannot be a symlink"):
-        wm.create_workspace("manifest_escape")
+    wm.create_workspace("manifest_escape")
 
     assert outside.read_text(encoding="utf-8") == "preserve"
+    assert not (root / ".forge_workspace").is_symlink()
+    assert "task_id: manifest_escape" in (root / ".forge_workspace").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_create_workspace_manifest_swap_is_replaced_atomically(tmp_path: Path, monkeypatch):
+    settings = Settings()
+    settings.base_dir = tmp_path
+    settings.workspaces_dir = Path("workspaces")
+    wm = WorkspaceManager(settings=settings)
+    root = tmp_path / "workspaces" / "task_manifest_swap"
+    outside = tmp_path / "outside_manifest_swap"
+    outside.write_text("preserve", encoding="utf-8")
+    real_replace = __import__("os").replace
+
+    def swap_then_replace(source, destination):
+        if Path(destination) == root / ".forge_workspace":
+            (root / ".forge_workspace").symlink_to(outside)
+        return real_replace(source, destination)
+
+    monkeypatch.setattr("os.replace", swap_then_replace)
+    wm.create_workspace("manifest_swap")
+
+    assert outside.read_text(encoding="utf-8") == "preserve"
+    assert not (root / ".forge_workspace").is_symlink()

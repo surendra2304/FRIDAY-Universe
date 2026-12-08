@@ -206,15 +206,21 @@ class WorkspaceManager:
             f"local_path: {str(local_path) if local_path else 'none'}\n"
             f"subdirs: [project, artifacts, logs, state, cache]\n"
         )
-        manifest_flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-        if hasattr(os, "O_NOFOLLOW"):
-            manifest_flags |= os.O_NOFOLLOW
+        manifest_fd, staged_manifest_name = tempfile.mkstemp(
+            prefix=".forge-workspace-", suffix=".tmp", dir=root_dir
+        )
         try:
-            manifest_fd = os.open(manifest_file, manifest_flags, 0o600)
-        except OSError as exc:
-            raise ValueError("Workspace manifest cannot be a symlink") from exc
-        with os.fdopen(manifest_fd, "w", encoding="utf-8") as manifest:
-            manifest.write(manifest_content)
+            with os.fdopen(manifest_fd, "w", encoding="utf-8") as manifest:
+                manifest.write(manifest_content)
+            # Rename replaces a symlink entry itself instead of opening and
+            # following its target, including on platforms without O_NOFOLLOW.
+            os.replace(staged_manifest_name, manifest_file)
+        except Exception:
+            try:
+                os.unlink(staged_manifest_name)
+            except FileNotFoundError:
+                pass
+            raise
 
         paths = WorkspacePaths(
             root=canonical_path(root_dir),
