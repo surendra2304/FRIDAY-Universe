@@ -73,9 +73,16 @@ class TestGenerationEngine:
                 test_id=f"test_{uuid.uuid4().hex[:8]}",
                 target_function=func_name,
                 test_name=f"test_{func_name}",
-                test_code=f"def test_{func_name}():\n    # Test for {func_name}\n    assert True  # TODO: implement test",
+                # This engine only discovers function names; it does not
+                # understand behavior well enough to claim generated tests
+                # or coverage. Return an explicit scaffold that cannot pass
+                # accidentally, and report zero measured coverage.
+                test_code=(
+                    f"def test_{func_name}():\n"
+                    f"    raise NotImplementedError(\"Test scaffold for {func_name}; add behavioral assertions\")"
+                ),
                 test_type="unit",
-                coverage=0.8,
+                coverage=0.0,
             )
             session.tests.append(test)
             self._tests[test.test_id] = test

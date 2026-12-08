@@ -1046,6 +1046,7 @@ jobs:
             tests/unit/test_loop_lag.py \
             tests/unit/test_mysql_readonly_probe.py \
             tests/unit/test_workspace.py \
+            tests/unit/test_test_generation_engine.py \
             --deselect tests/unit/test_memora_integration.py::test_memora_client_local_fallback \
             --deselect tests/unit/test_memora_integration.py::test_recall_survives_a_degenerate_query \
             --deselect tests/unit/test_memora_integration.py::test_recall_still_finds_the_real_memory \
