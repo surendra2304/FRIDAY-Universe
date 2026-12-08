@@ -43,6 +43,16 @@ def test_news_feed_registry_uses_live_verified_sources_for_failed_feeds():
             "futuris",
             "macro_economics",
         ),
+        "Wall Street Journal Markets": (
+            "https://feeds.a.dj.com/rss/RSSMarketsMain.xml",
+            "futuris",
+            "macro_economics",
+        ),
+        "US Bureau of Labor Statistics": (
+            "https://www.bls.gov/feed/bls_latest.rss",
+            "futuris",
+            "macro_economics",
+        ),
         "ArXiv CS.AI": (
             "https://rss.arxiv.org/rss/cs.AI",
             "inference",
@@ -53,8 +63,13 @@ def test_news_feed_registry_uses_live_verified_sources_for_failed_feeds():
             "inference",
             "ai_research",
         ),
-        "CISA Advisories": (
-            "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+        "UK NCSC Advisories": (
+            "https://www.ncsc.gov.uk/api/1/services/v1/report-rss-feed.xml?type=advisory",
+            "sentinel",
+            "cybersecurity",
+        ),
+        "CERT-EU Advisories": (
+            "https://cert.europa.eu/publications/security-advisories-rss",
             "sentinel",
             "cybersecurity",
         ),
@@ -126,6 +141,8 @@ def test_news_feed_registry_uses_live_verified_sources_for_failed_feeds():
 
     urls = [feed["url"] for feed in news_ingester.FRIDAY_UNIVERSE_FEEDS]
     assert len(urls) == len(set(urls))
+    publishers = {feed["publisher"] for feed in news_ingester.FRIDAY_UNIVERSE_FEEDS}
+    assert not {"CNBC Markets", "The Economist", "CISA Advisories"} & publishers
     assert not any(
         dead in urls
         for dead in (
