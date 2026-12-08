@@ -441,6 +441,7 @@ jobs:
             Stratex/tests/test_binance_futures_agent.py \
             Stratex/tests/test_binance_futures_live_gate.py \
             Stratex/tests/test_binance_futures_oms_adapter.py \
+            Stratex/tests/test_stratex_oms.py \
             Stratex/tests/test_data_client.py \
             Stratex/tests/test_emergency_halt_endpoint.py \
             Stratex/tests/test_quant_agent.py \
