@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from core.identity.service import IdentityService
@@ -9,7 +11,9 @@ from storage.relational.models import (
     MemoryScopeType,
     MemorySharedAgent,
     NamespaceType,
+    MemoryScopeType,
 )
+from storage.relational.access_scope import record_is_visible
 
 
 @pytest.fixture
@@ -213,3 +217,16 @@ def test_shared_membership_from_another_tenant_does_not_grant_recall(
         actor_name="intelx",
         tenant_id="default",
     ) == []
+
+
+def test_python_visibility_mirror_rejects_membership_from_another_tenant():
+    record = SimpleNamespace(
+        scope=MemoryScopeType.SHARED,
+        owner_agent="friday",
+        tenant_id="default",
+        shared_agents=[
+            SimpleNamespace(agent_name="intelx", tenant_id="another-tenant")
+        ],
+    )
+
+    assert not record_is_visible(record, "intelx")
