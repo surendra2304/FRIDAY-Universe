@@ -148,7 +148,13 @@ async def list_leads(
     db: AsyncSession = Depends(get_db_session), auth: dict[str, Any] = Depends(require_role(Role.CORTEX_VIEWER))
 ):
     tenant_id = auth.get("tenant_id", "default")
-    stmt = select(LeadModel).where(LeadModel.tenant_id == tenant_id)
+    # Keep the CRM inbox useful as new leads arrive: databases do not promise
+    # row order unless the query specifies it.
+    stmt = (
+        select(LeadModel)
+        .where(LeadModel.tenant_id == tenant_id)
+        .order_by(desc(LeadModel.created_at), desc(LeadModel.id))
+    )
     res = await db.execute(stmt)
     leads = res.scalars().all()
     return {
