@@ -176,3 +176,40 @@ def test_owner_can_share_memory_with_registered_same_tenant_recipient(
     assert recipient_read.status_code == 200, recipient_read.text
     assert marker in recipient_read.text
     assert stranger_read.status_code == 404
+
+
+def test_shared_membership_from_another_tenant_does_not_grant_recall(
+    client, test_db, sharing_mesh
+):
+    """A tenant-mismatched allow-list row must fail closed in recall and GET."""
+    from core.memory.search_service import SearchService
+
+    marker = "synthetic tenant-mismatched share must stay invisible"
+    response = client.post(
+        "/v1/memories",
+        headers=sharing_mesh["headers"]["friday"],
+        json={
+            "content_text": marker,
+            "target_namespace_path": "memora://friday/private",
+            "shared_with": ["intelx"],
+        },
+    )
+    assert response.status_code == 201, response.text
+    memory_id = response.json()["id"]
+
+    membership = test_db.query(MemorySharedAgent).filter_by(
+        memory_id=memory_id, agent_name="intelx"
+    ).one()
+    membership.tenant_id = "another-tenant"
+    test_db.commit()
+
+    assert client.get(
+        f"/v1/memories/{memory_id}",
+        headers=sharing_mesh["headers"]["intelx"],
+    ).status_code == 404
+    assert SearchService.hybrid_search(
+        db=test_db,
+        query_text=marker,
+        actor_name="intelx",
+        tenant_id="default",
+    ) == []
