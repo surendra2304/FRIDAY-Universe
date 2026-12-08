@@ -27,10 +27,16 @@ from friday.voice import livekit_worker as w  # noqa: E402
 
 
 def test_payload_shape_partial_and_final_share_id():
-    partial = json.loads(w._user_transcript_payload(3, "check Strat", False))
-    final = json.loads(w._user_transcript_payload(3, "check Stratex", True))
-    assert partial == {"id": "u-3", "text": "check Strat", "final": False}
-    assert final == {"id": "u-3", "text": "check Stratex", "final": True}
+    partial = json.loads(w._user_transcript_payload(3, "check Strat", False, "room-a"))
+    final = json.loads(w._user_transcript_payload(3, "check Stratex", True, "room-a"))
+    assert partial == {"id": "u-room-a-3", "text": "check Strat", "final": False}
+    assert final == {"id": "u-room-a-3", "text": "check Stratex", "final": True}
+
+
+def test_same_utterance_sequence_in_different_calls_has_distinct_ids():
+    first_call = json.loads(w._user_transcript_payload(0, "first call", True, "call-a"))
+    second_call = json.loads(w._user_transcript_payload(0, "second call", True, "call-b"))
+    assert first_call["id"] != second_call["id"]
 
 
 def test_payload_keeps_telugu_as_is():
@@ -45,6 +51,7 @@ def test_publish_reliable_on_topic():
         calls.append((data, reliable, topic))
 
     room = SimpleNamespace(
+        name="room-a",
         local_participant=SimpleNamespace(publish_data=publish_data)
     )
     ok = asyncio.run(w._publish_user_transcript(room, 1, "hello", True))
@@ -53,7 +60,7 @@ def test_publish_reliable_on_topic():
     data, reliable, topic = calls[0]
     assert reliable is True
     assert topic == w.USER_TRANSCRIPT_TOPIC == "friday.user_transcript"
-    assert json.loads(data) == {"id": "u-1", "text": "hello", "final": True}
+    assert json.loads(data) == {"id": "u-room-a-1", "text": "hello", "final": True}
 
 
 def test_publish_failure_is_swallowed():

@@ -2429,20 +2429,28 @@ def _append_transcript(transcript: list, role: str, text: str) -> bool:
 USER_TRANSCRIPT_TOPIC = "friday.user_transcript"
 
 
-def _user_transcript_payload(seq: int, text: str, is_final: bool) -> bytes:
+def _user_transcript_payload(
+    seq: int, text: str, is_final: bool, room_name: str = ""
+) -> bytes:
     """One user-transcript data-channel payload (TASK-P18-05).
 
     ``seq`` identifies the utterance: every partial of one utterance
     and its final share the seq, so the page can settle the dimmed
     partial bubble in place instead of stacking duplicates.
     """
+    # The page keeps live turns across calls. Utterance counters restart
+    # for each worker job, so include the per-call room to avoid a later
+    # call upserting over an earlier call's u-0, u-1, ... turns.
+    room_component = room_name or "session"
     return json.dumps(
-        {"id": f"u-{seq}", "text": text, "final": bool(is_final)},
+        {"id": f"u-{room_component}-{seq}", "text": text, "final": bool(is_final)},
         ensure_ascii=False,
     ).encode("utf-8")
 
 
-async def _publish_user_transcript(room, seq: int, text: str, is_final: bool) -> bool:
+async def _publish_user_transcript(
+    room, seq: int, text: str, is_final: bool
+) -> bool:
     """Publish one user transcript turn to the room (TASK-P18-05).
 
     Best-effort by contract: the live transcript is a page surface,
@@ -2452,7 +2460,9 @@ async def _publish_user_transcript(room, seq: int, text: str, is_final: bool) ->
     """
     try:
         await room.local_participant.publish_data(
-            _user_transcript_payload(seq, text, is_final),
+            _user_transcript_payload(
+                seq, text, is_final, getattr(room, "name", "")
+            ),
             reliable=True,
             topic=USER_TRANSCRIPT_TOPIC,
         )
