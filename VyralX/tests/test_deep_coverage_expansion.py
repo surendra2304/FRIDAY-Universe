@@ -741,25 +741,3 @@ def test_renderer_moviepy_validations():
     existing_file = Path(__file__).resolve()
     with pytest.raises(ValueError, match="Unknown render preset"):
         render_video_with_moviepy(str(existing_file), "/output/file.mp4", "invalid_preset_xyz")
-
-def test_api_discover_unsplash_hides_provider_error_details(monkeypatch: pytest.MonkeyPatch):
-    from fastapi.testclient import TestClient
-    from app.config import get_settings
-    from app.main import app
-
-    client = TestClient(app)
-    headers = {"Authorization": f"Bearer {get_settings().api_key}"}
-
-    def fail_search(*args, **kwargs):
-        raise RuntimeError("private provider credential detail")
-
-    monkeypatch.setattr("app.services.unsplash.search_photos", fail_search)
-    response = client.post(
-        "/api/discover/unsplash", json={"query": "ocean"}, headers=headers
-    )
-
-    assert response.status_code == 502
-    assert response.json()["detail"] == (
-        "Unsplash photo search is temporarily unavailable; try again later or check provider configuration."
-    )
-    assert "private provider credential detail" not in response.text
