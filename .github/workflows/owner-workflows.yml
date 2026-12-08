@@ -375,6 +375,7 @@ jobs:
           python -m pytest -q \
             Futuris/tests/test_futuris_health_contract.py \
             Futuris/tests/api/test_health.py \
+            Futuris/tests/test_webhook_json_safe.py \
             Futuris/tests/api/test_hostile_inputs.py \
             Futuris/tests/test_fut030_calendar_context.py \
             Futuris/tests/api/test_market_calendar_context.py \
