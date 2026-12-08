@@ -6,7 +6,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from futuris.connectors.base import BaseConnector, Observation
-from futuris.connectors.market_target import MarketTargetConnector, _market_target
+from futuris.connectors.market_target import (
+    MarketTargetConnector,
+    _fetch_fred_series,
+    _market_target,
+)
 from futuris.connectors.provenance import resolve_provenance
 from futuris.core.enums import EvidenceClass
 from futuris.core.pipeline import IngestionInput, IngestionStage
@@ -62,6 +66,64 @@ class _Backbone:
 ])
 def test_market_target_routing_is_explicit(target, route):
     assert _market_target(target) == route
+
+
+async def test_fred_series_parses_real_observations_and_skips_missing_values(monkeypatch):
+    class _Response:
+        text = "observation_date,DGS10\n2026-01-01,4.25\n2026-01-02,.\n2026-01-05,4.30\n"
+
+        def raise_for_status(self):
+            return None
+
+    class _Client:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url, *, params):
+            assert url.endswith("/fredgraph.csv")
+            assert params["id"] == "DGS10"
+            return _Response()
+
+    monkeypatch.setattr("futuris.connectors.market_target.httpx.AsyncClient", _Client)
+    observations = await _fetch_fred_series(
+        "macro:DGS10:yield_shift_30d", "DGS10", "percent", start=START, end=END
+    )
+    assert [observation.value for observation in observations] == [4.25, 4.30]
+    assert all(observation.source == "fred:DGS10" for observation in observations)
+    assert all(observation.unit == "percent" for observation in observations)
+
+
+async def test_fred_targets_use_fred_observations_with_live_provenance(monkeypatch):
+    fallback = _Fallback()
+
+    async def _observations(target, series_id, unit, *, start, end):
+        return [
+            Observation(
+                observed_at=start + timedelta(days=offset),
+                source=f"fred:{series_id}",
+                series_id=target,
+                value=4.0 + offset / 100,
+                unit=unit,
+            )
+            for offset in range(4)
+        ]
+
+    monkeypatch.setattr(
+        "futuris.connectors.market_target._fetch_fred_series", _observations
+    )
+    connector = MarketTargetConnector(fallback)
+    observations = await connector.fetch_for_target(
+        "macro:DGS10:yield_shift_30d", START, END
+    )
+    assert not fallback.calls
+    assert len(observations) == 4
+    assert resolve_provenance(connector, observations).evidence_class is EvidenceClass.LIVE
 
 
 @pytest.mark.parametrize(("target", "expected"), [

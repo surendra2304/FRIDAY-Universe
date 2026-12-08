@@ -10,10 +10,14 @@ observations, so synthetic input cannot appear as live market data.
 
 from __future__ import annotations
 
+import csv
+import io
 import logging
 import math
 import re
 from datetime import UTC, datetime, timedelta
+
+import httpx
 
 from futuris.connectors.base import BaseConnector, Observation
 from futuris.market_data.models import MarketDataResult
@@ -27,6 +31,11 @@ _TARGETS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"^macro:SPY:return_exceedance_24h$", re.I), "return"),
 )
 _MIN_MARKET_OBSERVATIONS = 4
+_FRED_TARGETS = {
+    "macro:DGS10:yield_shift_30d": ("DGS10", "percent"),
+    "macro:T10Y2Y:curve_inversion_30d": ("T10Y2Y", "percentage_points"),
+    "macro:UNRATE:unemployment_drift_90d": ("UNRATE", "percent"),
+}
 
 
 def _market_target(target: str) -> tuple[str, str] | None:
@@ -58,6 +67,24 @@ class MarketTargetConnector(BaseConnector):
     async def fetch_for_target(
         self, target: str, start: datetime, end: datetime
     ) -> list[Observation]:
+        fred = _FRED_TARGETS.get(target)
+        if fred is not None:
+            try:
+                observations = await _fetch_fred_series(target, *fred, start=start, end=end)
+            except (httpx.HTTPError, ValueError, csv.Error) as exc:
+                logger.warning(
+                    "fred_target_data_unavailable",
+                    extra={"target": target, "error": str(exc)},
+                )
+                observations = []
+            if len(observations) >= 4:
+                return observations
+            logger.warning(
+                "fred_target_series_too_short",
+                extra={"target": target, "count": len(observations)},
+            )
+            return await self.fallback.fetch(_utc(start), _utc(end))
+
         route = _market_target(target)
         if route is None:
             return await self.fallback.fetch(start, end)
@@ -91,6 +118,46 @@ class MarketTargetConnector(BaseConnector):
             },
         )
         return await self.fallback.fetch(start_utc, end_utc)
+
+
+async def _fetch_fred_series(
+    target: str, series_id: str, unit: str, *, start: datetime, end: datetime
+) -> list[Observation]:
+    """Fetch public FRED CSV observations; missing values remain missing."""
+    params = {
+        "id": series_id,
+        "cosd": _utc(start).date().isoformat(),
+        "coed": _utc(end).date().isoformat(),
+    }
+    async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+        response = await client.get(
+            "https://fred.stlouisfed.org/graph/fredgraph.csv", params=params
+        )
+        response.raise_for_status()
+    rows = csv.DictReader(io.StringIO(response.text))
+    output: list[Observation] = []
+    for row in rows:
+        raw_date, raw_value = row.get("observation_date"), row.get(series_id)
+        if not raw_date or not raw_value or raw_value == ".":
+            continue
+        observed_at = datetime.fromisoformat(raw_date).replace(tzinfo=UTC)
+        value = float(raw_value)
+        if math.isfinite(value):
+            output.append(
+                Observation(
+                    observed_at=observed_at,
+                    source=f"fred:{series_id}",
+                    series_id=target,
+                    value=value,
+                    unit=unit,
+                    tags={
+                        "provider": "FRED",
+                        "series_id": series_id,
+                        "frequency": "monthly" if series_id == "UNRATE" else "daily",
+                    },
+                )
+            )
+    return output
 
 
 def _derive_observations(
