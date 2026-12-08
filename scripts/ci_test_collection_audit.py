@@ -47,6 +47,11 @@ import sys
 # path -> reason. A test file listed here passes the guard, and the reason is
 # printed in CI output. Add entries only for files that cannot run in PR CI.
 EXCLUDED = {
+    "Forge/app/services/test_generation_engine.py": (
+        "Production Forge service module for the test-generation API; despite "
+        "its test_ filename it contains no pytest tests and is not a test file. "
+        "The dedicated regression lives in Forge/tests/unit/test_test_generation_engine.py."
+    ),
     "Futuris/scripts/e2e_system_test.py": (
         "Standalone __main__ E2E harness, 0 pytest tests; runs the full "
         "pipeline against the configured database engine and needs "
