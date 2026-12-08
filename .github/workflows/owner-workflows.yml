@@ -449,6 +449,8 @@ jobs:
             Stratex/tests/test_str_daemon_003_startup_pair_throttle.py \
             Stratex/tests/test_str_daemon_004_send_log.py \
             Stratex/tests/test_engine_capability_truthfulness.py \
+            Stratex/tests/test_fwd002_forward_strategies.py \
+            Stratex/tests/test_fwd002_sleeve.py \
             Stratex/tests/test_str_fwd_032_classic_testnet_excision.py \
             Stratex/tests/test_live_trading_guard.py \
             Stratex/tests/test_binance_futures_agent.py \
