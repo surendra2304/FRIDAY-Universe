@@ -264,7 +264,7 @@ def test_tampered_records_discarded_from_hybrid_search(test_db):
     test_db.commit()
 
     # Valid search
-    res = hybrid_vector_relational_search(test_db, "Firewall security", tenant_id="default")
+    res = hybrid_vector_relational_search(test_db, "Firewall security", tenant_id="default", caller_agent="sentinel")
     assert len(res) == 1
     assert res[0]["id"] == "mem_sentinel_sig_1"
 
@@ -273,5 +273,5 @@ def test_tampered_records_discarded_from_hybrid_search(test_db):
     test_db.commit()
 
     # Search should now exclude the tampered record
-    tampered_res = hybrid_vector_relational_search(test_db, "Corrupted policy", tenant_id="default")
+    tampered_res = hybrid_vector_relational_search(test_db, "Corrupted policy", tenant_id="default", caller_agent="sentinel")
     assert len(tampered_res) == 0

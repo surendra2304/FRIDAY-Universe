@@ -30,13 +30,18 @@ def hybrid_vector_relational_search(
     score_threshold: float = 0.30,
     fail_soft: bool = True,
 ) -> List[Dict[str, Any]]:
-    """
-    Execute hybrid vector search with relational SQL filtering:
+    """Execute hybrid vector search with relational SQL filtering:
     1. Generates query vector embedding.
     2. Executes similarity search against Qdrant (fail-soft if warming up).
     3. Merges vector candidate IDs with relational SQL filtering.
     4. Falls back seamlessly to relational SQL search if vector store is unavailable.
     """
+    # This helper is also imported by non-HTTP callers, so API authentication
+    # cannot be assumed here. A missing identity must never turn a scoped search
+    # into a tenant-wide read of PRIVATE memories.
+    if not caller_agent or not str(caller_agent).strip():
+        return []
+
     vector_hits: List[VectorSearchResult] = []
     vector_scores: Dict[str, float] = {}
 
@@ -76,9 +81,8 @@ def hybrid_vector_relational_search(
 
     if memory_types:
         sql_query = sql_query.filter(MemoryRecord.memory_type.in_(memory_types))
-    if caller_agent:
-        # `agent_id` narrows the identity scope; it must never widen visibility.
-        sql_query = sql_query.filter(visible_memory_predicate(caller_agent))
+    # `agent_id` narrows the identity scope; it must never widen visibility.
+    sql_query = sql_query.filter(visible_memory_predicate(caller_agent))
     if namespace_path:
         sql_query = sql_query.filter(Namespace.path == namespace_path)
     if user_id:
