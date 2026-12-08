@@ -66,6 +66,7 @@ async def test_radar_trends_cross_source_topic_first():
     top = topics[0]
     assert top.term == "vector database"
     assert top.mentions == 3
+    assert top.score == 5.0  # mention count plus source diversity; no duplicate recency bonus
     assert set(top.sources) == {"a", "b"}
     assert len(top.examples) == 3
     assert {h.source_id for h in radar.evidence_for_topic(top, now=NOW)} == {"a", "b"}

@@ -173,7 +173,6 @@ class AiRadar:
         """Ranked trending topics over the current buffer."""
         now = now or datetime.now(UTC)
         mentions: Counter[str] = Counter()
-        recent: Counter[str] = Counter()
         sources_by_term: dict[str, set[str]] = defaultdict(set)
         examples: dict[str, list[str]] = defaultdict(list)
         for item in self._items:
@@ -183,7 +182,6 @@ class AiRadar:
             for term in set(extract_terms(item.title)):
                 mentions[term] += 1
                 sources_by_term[term].add(item.source_id)
-                recent[term] += 1
                 if len(examples[term]) < 3:
                     examples[term].append(item.title)
         topics: list[TrendingTopic] = []
@@ -191,7 +189,7 @@ class AiRadar:
             if count < 2:
                 continue  # a single mention is a topic, not a trend
             distinct_sources = len(sources_by_term[term])
-            score = float(count + 2 * (distinct_sources - 1) + recent[term])
+            score = float(count + 2 * (distinct_sources - 1))
             topics.append(TrendingTopic(
                 term=term,
                 score=score,
