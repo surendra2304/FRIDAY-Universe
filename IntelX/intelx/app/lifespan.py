@@ -122,9 +122,13 @@ class HeadlineWatchHook:
         interval = float(get_settings().HEADLINE_WATCH_INTERVAL_S)
 
         async def _loop() -> None:
+            warmed = False
             while True:
                 try:
-                    await watch.poll_once()
+                    # Seed today's feed into the read API without delivering
+                    # every currently listed headline after each restart.
+                    await watch.poll_once(notify_subscribers=warmed)
+                    warmed = True
                 except Exception:  # one bad sweep must not kill the watch
                     logger.exception("headline watch sweep failed")
                 await asyncio.sleep(interval)

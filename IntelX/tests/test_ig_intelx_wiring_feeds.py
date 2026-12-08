@@ -189,12 +189,11 @@ async def test_ai_radar_route_returns_digest(monkeypatch: pytest.MonkeyPatch) ->
 async def test_headline_hook_polls_and_stops(monkeypatch: pytest.MonkeyPatch) -> None:
     from intelx.app import lifespan as lifespan_mod
 
-    polls = 0
+    notify_flags: list[bool] = []
 
     class _CountingWatch:
-        async def poll_once(self) -> list:
-            nonlocal polls
-            polls += 1
+        async def poll_once(self, *, notify_subscribers: bool = True) -> list:
+            notify_flags.append(notify_subscribers)
             return []
 
     monkeypatch.setattr(feed_service, "get_headline_watch", lambda: _CountingWatch())
@@ -209,7 +208,35 @@ async def test_headline_hook_polls_and_stops(monkeypatch: pytest.MonkeyPatch) ->
     await asyncio.sleep(0.055)
     await hook.stop()
     await hook.stop()  # stop is idempotent
-    assert polls >= 2
+    assert len(notify_flags) >= 2
+    assert notify_flags[0] is False
+    assert all(notify_flags[1:])
+
+
+async def test_headline_startup_warmup_buffers_current_feed_without_delivery() -> None:
+    feeds = {SRC.url: RSS_FIXTURE}
+
+    async def fetch(url: str) -> str:
+        return feeds[url]
+
+    watch = HeadlineWatch(sources=[SRC], fetch_text=fetch)
+    delivered: list[list[Headline]] = []
+    watch.subscribe(lambda batch: delivered.append(batch))
+
+    warm = await watch.poll_once(notify_subscribers=False)
+    assert len(warm) == 2
+    assert delivered == []
+    assert len(watch.latest(limit=10)) == 2
+
+    feeds[SRC.url] = RSS_FIXTURE.replace(
+        "</channel>",
+        "<item><title>Fresh Fed decision update</title>"
+        "<link>https://example.com/fed-update</link>"
+        "<pubDate>Mon, 16 Nov 2026 10:01:00 GMT</pubDate></item></channel>",
+    )
+    fresh = await watch.poll_once()
+    assert [item.title for item in fresh] == ["Fresh Fed decision update"]
+    assert delivered == [fresh]
 
 
 async def test_ai_radar_hook_polls_and_stops(monkeypatch: pytest.MonkeyPatch) -> None:
