@@ -702,6 +702,7 @@ jobs:
             tests/unit/test_ig2_cor_agent_budgets.py \
             tests/unit/test_conversational_agents_earn027.py \
             tests/unit/test_risk_assessment_report.py \
+            tests/unit/test_friday_integration.py \
             --deselect tests/unit/test_e2e_tier1.py::test_f16_readme_contains_env_vars_table \
             --deselect tests/unit/test_e2e_tier1.py::test_f16_env_example_contains_all_core_settings \
             --deselect tests/e2e/test_e2e_tier1.py::test_f16_readme_contains_env_vars_table \
