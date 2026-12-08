@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 import subprocess
 import uuid
@@ -1343,6 +1344,12 @@ def render_subtitle_only(
 
     No synthesized speech or narration input is accepted by this API.
     """
+    if not math.isfinite(excerpt_start) or excerpt_start < 0:
+        raise ValueError("subtitle-only excerpt start must be a finite non-negative value")
+    if not math.isfinite(excerpt_seconds) or excerpt_seconds <= 0:
+        raise ValueError("subtitle-only excerpt duration must be a finite positive value")
+    if not cues:
+        raise ValueError("subtitle-only render requires at least one caption cue")
     settings = get_settings()
     output_path.parent.mkdir(parents=True, exist_ok=True)
     bed_path = vr._require_music_bed(music_bed_path)
