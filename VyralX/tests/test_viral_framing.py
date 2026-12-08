@@ -7,6 +7,7 @@ line that cannot fit its duck window is a gate violation, not a ship.
 from __future__ import annotations
 
 import json
+import pytest
 
 from app.services import viral_framing
 
@@ -300,6 +301,48 @@ def test_render_subtitle_only_keeps_source_audio_without_narration(monkeypatch, 
     assert "hook.mp3" not in command and "payoff.mp3" not in command
     filters = command[command.index("-filter_complex") + 1]
     assert "[0:a]" in filters and "[1:a]" in filters and "amix=inputs=2" in filters
+
+
+@pytest.mark.parametrize("start", [-1, float("nan"), float("inf")])
+def test_render_subtitle_only_rejects_invalid_excerpt_start_before_ffmpeg(
+    monkeypatch, tmp_path, start,
+):
+    called = []
+    monkeypatch.setattr(viral_framing.vr, "_run", lambda *a, **k: called.append(a))
+    with pytest.raises(ValueError, match="excerpt start"):
+        viral_framing.render_subtitle_only(
+            Path("source.mp4"), tmp_path / "render.mp4", excerpt_start=start,
+            excerpt_seconds=12, cues=[{"start": 0, "end": 1, "text": "hello"}],
+            category="SPORTS", music_bed_path=Path("bgm.wav"),
+        )
+    assert called == []
+
+
+@pytest.mark.parametrize("duration", [0, -1, float("nan"), float("inf")])
+def test_render_subtitle_only_rejects_invalid_duration_before_ffmpeg(
+    monkeypatch, tmp_path, duration,
+):
+    called = []
+    monkeypatch.setattr(viral_framing.vr, "_run", lambda *a, **k: called.append(a))
+    with pytest.raises(ValueError, match="excerpt duration"):
+        viral_framing.render_subtitle_only(
+            Path("source.mp4"), tmp_path / "render.mp4", excerpt_start=0,
+            excerpt_seconds=duration, cues=[{"start": 0, "end": 1, "text": "hello"}],
+            category="SPORTS", music_bed_path=Path("bgm.wav"),
+        )
+    assert called == []
+
+
+def test_render_subtitle_only_rejects_missing_captions_before_ffmpeg(monkeypatch, tmp_path):
+    called = []
+    monkeypatch.setattr(viral_framing.vr, "_run", lambda *a, **k: called.append(a))
+    with pytest.raises(ValueError, match="at least one caption cue"):
+        viral_framing.render_subtitle_only(
+            Path("source.mp4"), tmp_path / "render.mp4", excerpt_start=0,
+            excerpt_seconds=12, cues=[], category="SPORTS",
+            music_bed_path=Path("bgm.wav"),
+        )
+    assert called == []
 
 
 def test_provenance_record_id_for_candidate(monkeypatch):
