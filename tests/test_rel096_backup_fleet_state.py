@@ -668,6 +668,22 @@ def test_verified_unified_copy_proves_and_discards_staging_bundle(tmp_path):
     assert unified.is_dir()
 
 
+def test_estimated_staging_size_falls_back_to_complete_bundle_manifest(tmp_path):
+    root = tmp_path / "backups"
+    root.mkdir()
+    bundle = _fleetstate_bundle(root, "20261208T100000Z")
+    payload = b"measured-fleet-state"
+    (bundle / "payload.bin").write_bytes(payload)
+    (bundle / "bundle_manifest.json").write_text(json.dumps({
+        "complete": True,
+        "created_at": "2026-12-08T10:00:00Z",
+        "files": [{"path": "payload.bin",
+                   "sha256": hashlib.sha256(payload).hexdigest(),
+                   "bytes": len(payload)}],
+    }) + "\n")
+    assert backup_mod.estimate_latest_fleet_state_bytes(root) == len(payload)
+
+
 def test_preflight_cleanup_preserves_held_and_unmatched_bundles(tmp_path):
     root = tmp_path / "backups"
     root.mkdir()
