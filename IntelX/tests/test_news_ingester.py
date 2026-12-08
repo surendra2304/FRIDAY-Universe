@@ -414,7 +414,11 @@ async def test_crawl_publishes_each_feed_before_fetching_the_next(monkeypatch):
             return None
 
         async def execute(self, _statement):
-            return SimpleNamespace(scalar_one_or_none=lambda: None)
+            sequence.append("db_batch_lookup")
+            return SimpleNamespace(
+                scalar_one_or_none=lambda: None,
+                scalars=lambda: SimpleNamespace(all=lambda: []),
+            )
 
         async def commit(self):
             return None
@@ -427,16 +431,17 @@ async def test_crawl_publishes_each_feed_before_fetching_the_next(monkeypatch):
     monkeypatch.setattr(news_ingester, "publish_research_notice", publish)
     await news_ingester.crawl_once(session_factory=FakeSession)
 
-    assert sequence[:6] == [
+    assert sequence[:7] == [
         "feed_fetch",
+        "db_batch_lookup",
         "article_fetch",
         "article_fetch",
         "article_fetch",
         "article_fetch",
         "article_fetch",
     ]
-    assert sequence[6:9] == [("publish", 5), ("publish", 1), "feed_fetch"]
-    assert sequence[9:] == [
-        "article_fetch",
+    assert sequence[7:10] == [("publish", 5), ("publish", 1), "feed_fetch"]
+    assert sequence[10:12] == ["db_batch_lookup", "article_fetch"]
+    assert sequence[12:] == [
         ("publish", 1),
     ]
