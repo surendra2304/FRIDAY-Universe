@@ -1526,7 +1526,11 @@ def discover_unsplash_route(payload: dict):
         results = search_photos(query, orientation=orientation, per_page=per_page)
         return {"query": query, "count": len(results), "items": results}
     except Exception as exc:
-        raise HTTPException(502, f"Unsplash search failed: {exc}") from exc
+        log.warning("Unsplash search failed: %s", exc)
+        raise HTTPException(
+            502,
+            "Unsplash photo search is temporarily unavailable; try again later or check provider configuration.",
+        ) from None
 
 
 @app.post("/api/assets/import/unsplash", status_code=201, dependencies=[Depends(require_api_key)])
