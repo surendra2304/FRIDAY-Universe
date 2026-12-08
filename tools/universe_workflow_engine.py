@@ -241,6 +241,19 @@ class UniverseWorkflowEngine:
         workflow.status = "running"
 
         for step in workflow.steps:
+            incomplete_dependencies = [
+                dependency_id
+                for dependency_id in step.depends_on
+                if not any(
+                    candidate.step_id == dependency_id and candidate.status == "completed"
+                    for candidate in workflow.steps
+                )
+            ]
+            if incomplete_dependencies:
+                step.status = "blocked"
+                step.error = "Dependencies did not complete: " + ", ".join(incomplete_dependencies)
+                step.completed_at = time.time()
+                continue
             step.status = "running"
             step.started_at = time.time()
             try:
