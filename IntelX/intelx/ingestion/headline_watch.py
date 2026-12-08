@@ -522,8 +522,13 @@ class HeadlineWatch:
         st.headlines_new += len(fresh)
         return fresh
 
-    async def poll_once(self) -> list[Headline]:
-        """One sweep over all sources; returns only NEW headlines."""
+    async def poll_once(self, *, notify_subscribers: bool = True) -> list[Headline]:
+        """One sweep over all sources; optionally suppress delivery callbacks.
+
+        ``notify_subscribers=False`` is for the production startup warm-up:
+        load the current feed into the read buffer and dedupe set without
+        replaying historical headlines to downstream agents.
+        """
         now = datetime.now(UTC)
         batches = await asyncio.gather(*(self._poll_source(s, now) for s in self.sources))
         fresh = [h for batch in batches for h in batch]
@@ -533,13 +538,14 @@ class HeadlineWatch:
             # bound the seen-set (insertion-ordered dict)
             while len(self._seen) > self._seen_size:
                 self._seen.pop(next(iter(self._seen)))
-            for cb in self._subscribers:
-                try:
-                    out = cb(fresh)
-                    if asyncio.iscoroutine(out):
-                        await out
-                except Exception:  # a consumer must not break the watch
-                    logger.exception("headline watch subscriber failed")
+            if notify_subscribers:
+                for cb in self._subscribers:
+                    try:
+                        out = cb(fresh)
+                        if asyncio.iscoroutine(out):
+                            await out
+                    except Exception:  # a consumer must not break the watch
+                        logger.exception("headline watch subscriber failed")
         return fresh
 
     async def run(self, interval_s: float = 60.0, max_sweeps: int | None = None):
