@@ -172,6 +172,22 @@ def test_low_claim_with_unlisted_action_prompts(action, details):
     assert result.category == "action_not_low_risk"
 
 
+@pytest.mark.parametrize("action", [
+    "publish public release",
+    "deploy production build",
+    "grant external account access",
+])
+def test_reversible_attestation_cannot_auto_approve_high_impact_writes(action):
+    result = classify_approval(
+        agent_name="FORGE",
+        action=action,
+        risk_level="LOW",
+        details={"reversible": True},
+    )
+    assert result.tier is ApprovalTier.OWNER_PROMPT
+    assert result.category == "action_not_low_risk"
+
+
 # ----------------------------------------------------------------------
 # Dispatcher integration: auto-approval + audit ledger
 # ----------------------------------------------------------------------

@@ -140,6 +140,13 @@ _WRITE_VERBS = frozenset({
     "run", "apply", "set", "enable", "disable", "configure", "grant",
     "revoke", "approve", "deny", "trigger", "launch", "build", "release",
 })
+# These effects remain owner-gated even when a caller labels the action
+# reversible. Reversibility does not undo external exposure or production
+# impact after publication/deployment has taken effect.
+_HIGH_IMPACT_WRITE_VERBS = frozenset({
+    "publish", "upload", "deploy", "release", "grant", "revoke",
+    "approve", "deny", "configure", "enable", "disable",
+})
 
 # --- Hard bounds ----------------------------------------------------------
 _DESTRUCTIVE_TOKENS = frozenset({
@@ -418,7 +425,11 @@ def _classify_approval_impl(
             category="internal",
             reason=f"Internal housekeeping action ('{leader} ...') with a LOW caller risk claim and no hard-bound pattern.",
         )
-    if isinstance(details, dict) and details.get("reversible") is True:
+    if (
+        isinstance(details, dict)
+        and details.get("reversible") is True
+        and not (set(tokens) & _HIGH_IMPACT_WRITE_VERBS)
+    ):
         return ApprovalClassification(
             tier=ApprovalTier.AUTO_APPROVE,
             category="reversible_attested",
