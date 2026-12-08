@@ -117,7 +117,9 @@ async def test_health_live_mode_without_source_evidence_stays_unknown(
     assert "local-inference-test-key" not in json.dumps(data)
 
 
-async def _insert_source_document(retrieved_at: datetime, *, trust=TrustTier.TRUSTED):
+async def _insert_source_document(
+    retrieved_at: datetime, *, trust=TrustTier.TRUSTED, text="Observed research"
+):
     source_id = uuid.uuid4().hex
     async with get_sessionmaker()() as session:
         session.add(Source(
@@ -126,7 +128,7 @@ async def _insert_source_document(retrieved_at: datetime, *, trust=TrustTier.TRU
             fingerprint=uuid.uuid4().hex, trust_tier=trust, robots_ok=True,
             injection_risk=False,
         ))
-        session.add(Document(id=uuid.uuid4().hex, source_id=source_id, text="Observed research"))
+        session.add(Document(id=uuid.uuid4().hex, source_id=source_id, text=text))
         await session.commit()
 
 
@@ -163,6 +165,7 @@ async def test_health_research_stale_and_unusable_sources_do_not_pass(
     monkeypatch.setattr(health_module, "check_database_health", database_is_healthy)
     await _insert_source_document(datetime.now(UTC) - timedelta(days=3))
     await _insert_source_document(datetime.now(UTC), trust=TrustTier.QUARANTINE)
+    await _insert_source_document(datetime.now(UTC), text="   ")
     response = await client.get("/health")
     assert response.status_code == 503
     assert response.json()["capabilities"]["research"] == {

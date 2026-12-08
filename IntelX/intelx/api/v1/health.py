@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, Response, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 
 from intelx.core.metrics import get_metrics_payload
 from intelx.core.settings import Settings, get_settings
@@ -63,6 +63,7 @@ async def _probe_research() -> dict[str, str]:
                     select(Source.retrieved_at)
                     .join(Document, Document.source_id == Source.id)
                     .where(
+                        func.trim(Document.text) != "",
                         Source.trust_tier.in_([TrustTier.STANDARD, TrustTier.TRUSTED]),
                         Source.robots_ok.is_(True),
                         Source.injection_risk.is_(False),
