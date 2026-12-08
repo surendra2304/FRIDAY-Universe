@@ -391,7 +391,7 @@ jobs:
             Futuris/tests/market_data/test_providers.py \
             Futuris/tests/market_data/test_api.py \
             Futuris/tests/features/test_event_context.py \
-            Futuris/tests/api/test_market_event_context.py
+            Futuris/tests/api/test_market_event_context.py \
             Futuris/tests/test_intelx_and_enhancements.py
       - name: IntelX health-capability contracts (TASK-REL-067)
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.intelx == 'true'
