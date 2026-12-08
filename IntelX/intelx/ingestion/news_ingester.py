@@ -339,7 +339,7 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
     },
     # ── MEMORA: Memory Systems & Information Retrieval ─────────────────────
     {
-        "url": "https://arxiv.org/rss/cs.IR",
+        "url": "https://rss.arxiv.org/rss/cs.IR",
         "publisher": "ArXiv Information Retrieval",
         "agent": "memora",
         "category": "memory_research",

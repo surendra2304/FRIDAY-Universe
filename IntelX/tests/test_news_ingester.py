@@ -110,7 +110,7 @@ def test_news_feed_registry_uses_live_verified_sources_for_failed_feeds():
             "ai_tech",
         ),
         "ArXiv Information Retrieval": (
-            "https://arxiv.org/rss/cs.IR",
+            "https://rss.arxiv.org/rss/cs.IR",
             "memora",
             "memory_research",
         ),
