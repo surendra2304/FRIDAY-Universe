@@ -183,6 +183,21 @@ def test_printer_prefers_output_transcription_when_model_text_is_also_present(ca
     assert out.count("Hello there.") == 1
 
 
+def test_printer_completes_a_truncated_output_transcription(capsys):
+    """A streamed prefix must not hide text present in the completed turn."""
+    from friday.voice.transcripts import LiveTranscriptPrinter
+
+    p = LiveTranscriptPrinter()
+    p.on_server_content(_sc(input_tx="Hi"))
+    p.on_server_content(_sc(output_tx="Hello, "))
+    p.on_server_content(_sc(turn_complete=True))
+    p.on_turn_complete("Hi", "Hello, Surendra.")
+
+    out = capsys.readouterr().out
+    assert "FRIDAY: Hello, Surendra." in out.replace("\n", "")
+    assert out.count("Hello,") == 1
+
+
 # ---------------------------------------------------------------------------
 # CLI stdin listener wiring
 # ---------------------------------------------------------------------------
