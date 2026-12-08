@@ -81,6 +81,39 @@ def test_authorise_denies_offensive_skill_under_defensive_scope(service):
     assert "tier" in decision["reason"]
 
 
+def test_destructive_action_cannot_use_caller_approval_boolean(service, monkeypatch):
+    calls = []
+
+    def deny(*args, **kwargs):
+        calls.append((args, kwargs))
+        return {"authorized": False, "reason": "human approval required"}
+
+    monkeypatch.setattr(service, "authorise", deny)
+    # A forged request field such as approved=true has no service/API authority.
+    result = service.execute_playbook_action(
+        "isolate host", target="host-1", engagement="incident-1"
+    )
+
+    assert result["status"] == "blocked_pending_approval"
+    assert len(calls) == 1
+
+
+def test_destructive_action_checks_authorization_before_reporting_authorized(service, monkeypatch):
+    calls = []
+
+    def allow(*args, **kwargs):
+        calls.append((args, kwargs))
+        return {"authorized": True}
+
+    monkeypatch.setattr(service, "authorise", allow)
+    result = service.execute_playbook_action(
+        "isolate host", target="host-1", engagement="incident-1"
+    )
+
+    assert result["status"] == "authorized"
+    assert len(calls) == 1
+
+
 def _write_skill(root: Path, name: str, tier: str, domain: str) -> None:
     skill_dir = root / name
     skill_dir.mkdir(parents=True)

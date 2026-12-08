@@ -203,13 +203,18 @@ class CyberSkillsService:
         action: str,
         target: str = "",
         engagement: str = "",
-        approved: bool = False,
     ) -> dict[str, Any]:
-        """Execute or gate a containment/remediation action."""
+        """Authorize or gate a containment/remediation action.
+
+        This endpoint currently performs no host-side action, so successful
+        policy evaluation is reported as authorized rather than executed.
+        """
         action_clean = " ".join(action.lower().split())
         is_destructive = self._is_destructive_action(action_clean)
 
-        if is_destructive and not approved:
+        # Approval is server-side policy state. Never accept a caller supplied
+        # boolean as proof of human authorization.
+        if is_destructive:
             decision = self.authorise("action:" + action_clean, target=target, engagement=engagement)
             if not decision.get("authorized", False):
                 return {
@@ -224,7 +229,7 @@ class CyberSkillsService:
         return {
             "action": action,
             "target": target,
-            "status": "executed",
+            "status": "authorized",
             "timestamp": time.time(),
         }
 
@@ -382,7 +387,6 @@ if _ROUTER_AVAILABLE:
         action: str = Field(min_length=1)
         target: str = ""
         engagement: str = ""
-        approved: bool = False
 
     router = APIRouter(prefix="/v1/cyber", tags=["Sentinel Security Skills"])
 
@@ -412,7 +416,6 @@ if _ROUTER_AVAILABLE:
             request.action,
             target=request.target,
             engagement=request.engagement,
-            approved=request.approved,
         )
 
     @router.post("/csf/assess")
