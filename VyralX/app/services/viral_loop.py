@@ -254,7 +254,13 @@ def _guard(settings: Any, force: bool) -> str | None:
     return None
 
 
-def run_viral_loop_cycle(db: Session, *, force: bool = False) -> dict[str, Any]:
+def run_viral_loop_cycle(
+    db: Session,
+    *,
+    force: bool = False,
+    max_attempts: int | None = None,
+    deadline: float | None = None,
+) -> dict[str, Any]:
     """Run one find -> edit -> produce cycle. See module docstring."""
     settings = get_settings()
     started = time.monotonic()
@@ -270,8 +276,16 @@ def run_viral_loop_cycle(db: Session, *, force: bool = False) -> dict[str, Any]:
 
     max_source = float(getattr(settings, "viral_loop_max_source_seconds", 600.0))
     commentary_cap = float(getattr(settings, "viral_max_source_seconds", 58.0))
-    max_attempts = int(getattr(settings, "viral_loop_max_attempts_per_cycle", 24))
+    configured_attempts = int(getattr(settings, "viral_loop_max_attempts_per_cycle", 24))
+    attempt_limit = (
+        configured_attempts
+        if max_attempts is None
+        else min(configured_attempts, max(1, int(max_attempts)))
+    )
     budget = float(getattr(settings, "viral_loop_cycle_budget_seconds", 5400))
+    effective_deadline = started + budget
+    if deadline is not None:
+        effective_deadline = min(effective_deadline, float(deadline))
 
     # TASK-VYR-026: the day's estimated vision-token spend lives in
     # the loop's persisted state so it survives across the separate
@@ -424,10 +438,10 @@ def run_viral_loop_cycle(db: Session, *, force: bool = False) -> dict[str, Any]:
 
     audio_dir = settings.media_dir / "viral_audio_probe"
     for candidate in ranked:
-        if summary["attempts"] >= max_attempts:
+        if summary["attempts"] >= attempt_limit:
             summary["stopped"] = "attempt_budget"
             break
-        if time.monotonic() - started > budget:
+        if time.monotonic() >= effective_deadline:
             summary["stopped"] = "time_budget"
             break
         label = normalise_label(str(getattr(candidate, "category", "") or "VIRAL"))

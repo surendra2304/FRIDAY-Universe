@@ -5,13 +5,11 @@ Each cycle it:
 1. reads the Shorts tabs of the five creators behind the channel's first four
    uploads, then YouTube's recommendation graph rooted at those exact clips, and
    keeps only clips that already prove view potential in the channel's lanes;
-2. auditions each candidate's audio: a silent clip gets fresh commentary, a
-   narrated clip keeps its own audio and gets transcript subtitles (never two
-   voices on top of each other);
-3. edits it into the channel format (1080x1920, impact subtitles, genre
-   thumbnail) and records the rights/attribution record;
-4. hands the queued publish job to the normal worker, which runs the rights,
-   silence and loudness gates before uploading **unlisted**.
+2. auditions each candidate's audio through the subtitles-only production loop;
+3. edits eligible source clips into the channel format (1080x1920, impact
+   subtitles, category-matched BGM) and records rights/attribution evidence;
+4. holds the resulting publish job for approval. The autopilot does not drain
+   the publish queue or upload videos.
 
 Each cycle runs inside a total wall-clock budget
 (``viral_autopilot_cycle_budget_seconds``, default 5400s, TASK-VYR-001):
@@ -42,8 +40,6 @@ from app.services.viral_discovery import (
     discover_candidates_api,
     used_source_video_ids,
 )
-from app.services.viral_remix import produce_viral_short
-from app.services.ytdlp_support import cookies_file
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("vyralx.viral_autopilot")
@@ -119,86 +115,23 @@ def bootstrap() -> Settings:
 
 
 def produce_one(settings: Settings, *, max_candidates: int, deadline: float | None = None) -> dict:
-    """Audition candidates until one is produced or the pool is exhausted.
+    """Run the owner-compliant subtitles-only production loop.
 
-    TASK-VYR-001: ``deadline`` is a ``time.monotonic()`` value bounding
-    the whole cycle. It is checked before every audition; when it has
-    passed the cycle stops with ``CYCLE_BUDGET_EXCEEDED`` instead of
-    starting another download + Whisper + render. A single in-flight
-    audition is a blocking call with no deadline of its own, so it may
-    still overrun the budget — the guarantee is that the cycle starts
-    nothing new past the deadline and therefore terminates.
-    TASK-VYR-035: the same deadline is handed to the MPT lane
-    (``produce_from_briefs``), which checks it before every brief; the
-    MPT branch used to return before the deadline was ever consulted.
+    The legacy autopilot could synthesize commentary and queue it for upload.
+    Scheduled production now uses ``viral_loop``, which requires source speech
+    and a transcript, adds subtitles and matched BGM, and holds publish jobs
+    for review. No result from this path is treated as upload-ready.
     """
-    if str(getattr(settings, "viral_producer_lane", "viral_remix")).lower() == "mpt":
-        # IG2 B7-C1: the MoneyPrinterTurbo producer lane. It works from a
-        # briefs file (no source downloads, so no cookie jar is needed)
-        # and never queues a publish job — a pass is GATED_PASS, so the
-        # publish drain in main() is never triggered by this lane.
-        # TASK-VYR-035: the cycle deadline is passed through, so an
-        # over-budget MPT run stops at the deadline like the native lane.
-        from app.services.mpt_lane import produce_from_briefs
+    from app.services.viral_loop import run_viral_loop_cycle
 
-        return produce_from_briefs(settings, max_candidates=max_candidates, deadline=deadline)
-    if not cookies_file():
-        # Every source download goes through yt-dlp, and YouTube refuses
-        # datacenter IPs without a signed-in jar. Fail fast with a clear reason
-        # instead of auditioning candidates that cannot be fetched.
-        log.warning(
-            "No YouTube cookie jar found (%s); source downloads cannot work on this host",
-            getattr(settings, "youtube_cookies_file", "./data/youtube_cookies.txt"),
-        )
-        return {"status": "NO_COOKIES"}
     with SessionLocal() as db:
-        used = used_source_video_ids(db)
-        rejected = _rejected_ids()
-        pool_kwargs = dict(
-            limit=12,
-            exclude_ids=used | rejected,
-            min_views=int(getattr(settings, "viral_min_source_views", 1_000_000)),
-            max_seconds=float(getattr(settings, "viral_max_source_seconds", 58)),
-            min_seconds=float(getattr(settings, "viral_min_source_seconds", 12)),
+        result = run_viral_loop_cycle(
+            db,
+            force=True,
+            max_attempts=max_candidates,
+            deadline=deadline,
         )
-        # The Data API is the primary path: it answers in seconds, costs a
-        # handful of quota units, and is not subject to the browser bot wall or
-        # to yt-dlp's per-channel JS challenge solves.
-        candidates = []
-        try:
-            candidates = discover_candidates_api(**pool_kwargs)
-        except Exception as exc:
-            log.warning("API discovery failed: %s", exc)
-        if not candidates and cookies_file():
-            log.info("Data API found nothing; falling back to yt-dlp discovery")
-            candidates = discover_candidates(
-                seed_ids=set(list(used)[-4:]) if used else None,
-                **pool_kwargs,
-            )
-        if not candidates:
-            return {"status": "NO_CANDIDATES"}
-
-        attempts: list[dict] = []
-        for candidate in candidates[: max(1, max_candidates)]:
-            if deadline is not None and time.monotonic() >= deadline:
-                log.warning(
-                    "Cycle wall-clock budget exceeded before %s; stopping auditions",
-                    candidate.video_id,
-                )
-                return {"status": "CYCLE_BUDGET_EXCEEDED", "attempts": attempts}
-            log.info(
-                "Trying %s | %.1fs | %s views | score %.2f | %s",
-                candidate.video_id, candidate.duration, candidate.view_count,
-                candidate.score, candidate.title[:70],
-            )
-            result = produce_viral_short(candidate, db, publish=True)
-            attempts.append(result)
-            if result.get("status") in {"QUEUED_FOR_PUBLISH", "RENDERED"}:
-                return {"status": "PRODUCED", "result": result, "attempts": attempts}
-            reason = str(result.get("reason") or result.get("status") or "unknown")
-            _record_rejection(candidate.video_id, reason)
-            log.info("Skipped %s: %s", candidate.video_id, reason)
-        return {"status": "ALL_CANDIDATES_REJECTED", "attempts": attempts}
+    return {"status": "SUBTITLE_ONLY_LOOP", "result": result}
 
 
 def drain_publish_queue(timeout_seconds: int = 1800, *, deadline: float | None = None) -> dict:
