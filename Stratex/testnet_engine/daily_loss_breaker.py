@@ -84,8 +84,9 @@ class DailyLossBreaker:
     def _day_start_equity(self, current_equity: float) -> float:
         state = _load_state()
         today = _today_ist()
-        if state.get("day") == today and finite_float(state.get("day_start_equity")):
-            return float(state["day_start_equity"])
+        stored_baseline = finite_float(state.get("day_start_equity"))
+        if state.get("day") == today and stored_baseline is not None and stored_baseline > 0:
+            return stored_baseline
         # New IST day (or first run): capture the baseline.
         state = {
             "day": today,

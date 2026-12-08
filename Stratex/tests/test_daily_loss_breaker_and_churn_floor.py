@@ -106,6 +106,32 @@ def test_breaker_day_start_equity_persists_across_restart(breaker_env):
     assert is_trading_paused() is True
 
 
+@pytest.mark.parametrize("invalid_baseline", [0, -100, "not-a-number", None])
+def test_breaker_recaptures_invalid_persisted_day_baseline(breaker_env, tmp_path, invalid_baseline):
+    """Corrupt baseline state must not disable the daily loss circuit breaker."""
+    import json
+    from testnet_engine.daily_loss_breaker import _today_ist
+
+    state_file = tmp_path / "breaker_state.json"
+    state_file.write_text(
+        json.dumps({"day": _today_ist(), "day_start_equity": invalid_baseline}),
+        encoding="utf-8",
+    )
+    alerter = _RecordingAlerter()
+    breaker = DailyLossBreaker(0.03, alerter=alerter)
+
+    first = breaker.check(10_000.0)
+    assert first["checked"] is True
+    assert first["day_start_equity"] == 10_000.0
+    assert first["breached"] is False
+
+    result = breaker.check(9_650.0)
+    assert result["breached"] is True
+    assert result["paused"] is True
+    assert is_trading_paused() is True
+    assert len(alerter.messages) == 1
+
+
 def test_breaker_unreadable_equity_never_trips(breaker_env):
     alerter = _RecordingAlerter()
     breaker = DailyLossBreaker(0.03, alerter=alerter)
