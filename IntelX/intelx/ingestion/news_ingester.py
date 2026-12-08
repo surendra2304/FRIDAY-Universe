@@ -88,8 +88,8 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
     # Futuris builds probabilistic forecasts. Needs economic data, earnings
     # calendars, macro shifts, analyst forecasts, upcoming events.
     {
-        "url": "https://www.cnbc.com/id/100003114/device/rss/rss.html",
-        "publisher": "CNBC Markets",
+        "url": "https://feeds.a.dj.com/rss/RSSMarketsMain.xml",
+        "publisher": "Wall Street Journal Markets",
         "agent": "futuris",
         "category": "macro_economics",
     },
@@ -106,8 +106,8 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
         "category": "macro_economics",
     },
     {
-        "url": "https://www.economist.com/finance-and-economics/rss.xml",
-        "publisher": "The Economist",
+        "url": "https://www.bls.gov/feed/bls_latest.rss",
+        "publisher": "US Bureau of Labor Statistics",
         "agent": "futuris",
         "category": "macro_economics",
     },
@@ -157,8 +157,14 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
         "category": "cybersecurity",
     },
     {
-        "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
-        "publisher": "CISA Advisories",
+        "url": "https://www.ncsc.gov.uk/api/1/services/v1/report-rss-feed.xml?type=advisory",
+        "publisher": "UK NCSC Advisories",
+        "agent": "sentinel",
+        "category": "cybersecurity",
+    },
+    {
+        "url": "https://cert.europa.eu/publications/security-advisories-rss",
+        "publisher": "CERT-EU Advisories",
         "agent": "sentinel",
         "category": "cybersecurity",
     },
