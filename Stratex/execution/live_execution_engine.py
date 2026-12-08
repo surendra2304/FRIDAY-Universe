@@ -159,6 +159,16 @@ class LiveExecutionEngine:
         reasons = []
         passed = True
 
+        # This engine's market-data client is a placeholder. A market order
+        # without an explicit reference price cannot be sized against the
+        # account cap, so fail closed instead of treating notional as zero.
+        if order.quantity <= 0:
+            reasons.append("Order quantity must be positive")
+            passed = False
+        if order.price <= 0:
+            reasons.append("A positive reference price is required for risk sizing")
+            passed = False
+
         current_position = self._positions.get(order.symbol)
         current_qty = current_position.quantity if current_position else 0.0
         new_position = current_qty + order.quantity if order.side == "buy" else abs(current_qty - order.quantity)
