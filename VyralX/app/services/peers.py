@@ -127,6 +127,10 @@ def post_friday_task_completion(
             "X-API-Key": api_key,
             "Content-Type": "application/json",
         },
+        # Older FRIDAY deployments expose this callback as query parameters;
+        # the authenticated JSON endpoint ignores these extras. Sending both
+        # keeps mixed-version fleets interoperable during rolling deployment.
+        params={"task_id": task_id, "status": status, "result": result, "error": error},
         json={"task_id": task_id, "status": status, "result": result, "error": error},
         timeout=5.0,
         follow_redirects=False,
