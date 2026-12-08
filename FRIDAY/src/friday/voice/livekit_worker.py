@@ -2475,6 +2475,25 @@ async def _publish_user_transcript(
         return False
 
 
+async def _publish_user_transcript_in_order(
+    previous, room, seq: int, text: str, is_final: bool
+) -> bool:
+    """Publish after the previous owner transcript send has settled.
+
+    Partials and their final share a UI id. Concurrent reliable sends can
+    complete out of order, letting a late partial overwrite the settled
+    final in the conversation view.
+    """
+    if previous is not None:
+        try:
+            await previous
+        except Exception:
+            # The preceding publication is best-effort; it must not prevent
+            # delivery of a later partial/final transcript.
+            pass
+    return await _publish_user_transcript(room, seq, text, is_final)
+
+
 def _turn_unanswered_in_listening(
     turn: dict, now: float, threshold_s: "float | None" = None
 ) -> bool:
@@ -4274,8 +4293,11 @@ async def entrypoint(ctx: JobContext):
         transcript and the wedge detection survive a rebuild.
         """
 
+        user_transcript_publish_tail = None
+
         @sess.on("user_input_transcribed")
         def _on_user_transcribed(ev):
+            nonlocal user_transcript_publish_tail
             logger.info(
                 "VOICE user_input_transcribed final=%s text=%r",
                 getattr(ev, "is_final", None), getattr(ev, "transcript", None),
@@ -4294,10 +4316,10 @@ async def entrypoint(ctx: JobContext):
             _utt_seq = int(turn.get("user_utt_seq") or 0)
             _utt_text = getattr(ev, "transcript", "") or ""
             if _utt_text:
-                asyncio.ensure_future(
-                    _publish_user_transcript(
-                        ctx.room, _utt_seq, _utt_text,
-                        bool(getattr(ev, "is_final", None)),
+                user_transcript_publish_tail = asyncio.ensure_future(
+                    _publish_user_transcript_in_order(
+                        user_transcript_publish_tail, ctx.room, _utt_seq,
+                        _utt_text, bool(getattr(ev, "is_final", None)),
                     )
                 )
             if getattr(ev, "is_final", None):

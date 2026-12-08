@@ -71,3 +71,42 @@ def test_publish_failure_is_swallowed():
         local_participant=SimpleNamespace(publish_data=publish_data)
     )
     assert asyncio.run(w._publish_user_transcript(room, 2, "hi", False)) is False
+
+
+def test_partial_and_final_publish_in_order_even_if_partial_is_slow():
+    async def scenario():
+        first_started = asyncio.Event()
+        release_first = asyncio.Event()
+        sent = []
+
+        async def publish_data(data, reliable=False, topic=None):
+            payload = json.loads(data)
+            if not payload["final"]:
+                first_started.set()
+                await release_first.wait()
+            sent.append(payload)
+
+        room = SimpleNamespace(
+            name="room-order",
+            local_participant=SimpleNamespace(publish_data=publish_data),
+        )
+        partial = asyncio.create_task(
+            w._publish_user_transcript_in_order(
+                None, room, 0, "check Stratex", False
+            )
+        )
+        await first_started.wait()
+        final = asyncio.create_task(
+            w._publish_user_transcript_in_order(
+                partial, room, 0, "check Stratex now", True
+            )
+        )
+        await asyncio.sleep(0)
+        assert sent == []
+        release_first.set()
+        assert await partial is True
+        assert await final is True
+        assert [item["final"] for item in sent] == [False, True]
+        assert sent[-1]["text"] == "check Stratex now"
+
+    asyncio.run(scenario())
