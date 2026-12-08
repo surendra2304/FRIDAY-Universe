@@ -18,7 +18,14 @@ def test_public_subtitle_only_excerpt_requires_all_held_render_gates(monkeypatch
     def qa(path, **kwargs):
         seen["path"] = path
         seen.update(kwargs)
-        return {"passed": True, "failed_gates": []}
+        return {
+            "passed": True,
+            "failed_gates": [],
+            "gates": {
+                name: {"passed": True}
+                for name in ("caption_track", "bgm", "watermark", "loudness")
+            },
+        }
 
     monkeypatch.setattr("app.services.held_render_qa.run_held_render_qa", qa)
     result = worker._public_framed_render_qa(
@@ -31,10 +38,37 @@ def test_public_subtitle_only_excerpt_requires_all_held_render_gates(monkeypatch
         "public",
     )
 
-    assert result == {"passed": True, "failed_gates": []}
+    assert result["passed"] is True
+    assert all(result["gates"][name]["passed"] for name in (
+        "caption_track", "bgm", "watermark", "loudness",
+    ))
     assert seen["path"] == render
     assert seen["duration"] == 24.0
     assert seen["audio_stream_count"] == 1
+
+
+def test_public_excerpt_rejects_pass_report_missing_gate_evidence(monkeypatch, tmp_path):
+    render = tmp_path / "framed.mp4"
+    render.write_bytes(b"fixture")
+    monkeypatch.setattr(
+        worker, "probe_media",
+        lambda path: {"duration_seconds": 24.0, "audio_stream_count": 1},
+    )
+    monkeypatch.setattr(
+        "app.services.held_render_qa.run_held_render_qa",
+        lambda *args, **kwargs: {"passed": True, "failed_gates": []},
+    )
+
+    with pytest.raises(ValueError, match="incomplete gate evidence"):
+        worker._public_framed_render_qa(
+            render,
+            {
+                "edit_mode": "subtitle_only",
+                "source_video_id": "source-123",
+                "bgm_real_track": True,
+            },
+            "public",
+        )
 
 
 @pytest.mark.parametrize("bgm_real_track", [False, None])
