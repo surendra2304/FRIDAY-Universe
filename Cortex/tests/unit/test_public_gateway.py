@@ -107,6 +107,38 @@ def test_public_gateway_leads():
     app.dependency_overrides.clear()
 
 
+def test_public_gateway_leads_requests_newest_first():
+    """The CRM lead inbox must request deterministic newest-first ordering."""
+    from cortex_api.public_gateway import list_leads
+
+    mock_db = AsyncMock()
+    mock_result = MagicMock()
+    newest = LeadModel(
+        id="lead_newest", tenant_id="tenant_default", score=50.0,
+        status="new", source="website", lead_metadata={},
+        created_at=datetime(2026, 12, 8, 12, tzinfo=UTC),
+    )
+    oldest = LeadModel(
+        id="lead_oldest", tenant_id="tenant_default", score=50.0,
+        status="new", source="website", lead_metadata={},
+        created_at=datetime(2026, 12, 7, 12, tzinfo=UTC),
+    )
+    mock_result.scalars.return_value.all.return_value = [newest, oldest]
+    mock_db.execute.return_value = mock_result
+
+    import asyncio
+
+    result = asyncio.run(list_leads(db=mock_db, auth={"tenant_id": "tenant_default"}))
+
+    query = mock_db.execute.await_args.args[0]
+    order_columns = query._order_by_clauses
+    assert len(order_columns) == 2
+    # SQLAlchemy's DESC nodes expose their underlying columns; this catches
+    # regressions even when the mock happens to return rows in desired order.
+    assert [column.element.name for column in order_columns] == ["created_at", "id"]
+    assert [lead["id"] for lead in result["leads"]] == ["lead_newest", "lead_oldest"]
+
+
 def test_public_gateway_agents():
     client = TestClient(app)
     # Audit C4: these endpoints used to be anonymous. They now require a JWT;
