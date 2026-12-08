@@ -400,7 +400,8 @@ def test_lane_tag_mapping():
 def test_forward_guard_hook_pauses_lane_strategy(monkeypatch):
     from measurement import fill_ledger
 
-    base = 1_700_000_000.0
+    # Keep the synthetic fills inside the governed forward window.
+    base = 1_800_000_000.0
     rows = [
         {
             "strategy": "strategy_bollinger_trend",
