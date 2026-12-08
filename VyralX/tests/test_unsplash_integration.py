@@ -184,3 +184,26 @@ def test_api_discover_and_import_unsplash(tmp_path: Path, monkeypatch: pytest.Mo
     import_data = resp_import.json()
     assert import_data["status"] == "imported"
     assert "asset_id" in import_data
+
+
+def test_api_discover_unsplash_hides_provider_error_details(monkeypatch: pytest.MonkeyPatch):
+    from fastapi.testclient import TestClient
+    from app.config import get_settings
+    from app.main import app
+
+    client = TestClient(app)
+    headers = {"Authorization": f"Bearer {get_settings().api_key}"}
+
+    def fail_search(*args, **kwargs):
+        raise RuntimeError("private provider credential detail")
+
+    monkeypatch.setattr("app.services.unsplash.search_photos", fail_search)
+    response = client.post(
+        "/api/discover/unsplash", json={"query": "ocean"}, headers=headers
+    )
+
+    assert response.status_code == 502
+    assert response.json()["detail"] == (
+        "Unsplash photo search is temporarily unavailable; try again later or check provider configuration."
+    )
+    assert "private provider credential detail" not in response.text
