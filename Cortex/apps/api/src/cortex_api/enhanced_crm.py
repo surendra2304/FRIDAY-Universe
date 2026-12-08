@@ -400,12 +400,22 @@ async def score_lead(
     db: AsyncSession = Depends(get_db_session),
     user: dict = Depends(require_role(Role.CORTEX_OPERATOR)),
 ):
-    """Score a lead with the enhanced model."""
+    """Score a lead owned by the authenticated tenant."""
     if payload.get("lead_id") is None:
         raise HTTPException(400, "Missing required field(s): lead_id")
+    tenant_id = str(user.get("tenant_id") or "default")
+    lead_result = await db.execute(
+        select(LeadModel.id).where(
+            LeadModel.id == payload["lead_id"],
+            LeadModel.tenant_id == tenant_id,
+        )
+    )
+    if lead_result.scalar_one_or_none() is None:
+        # Do not disclose whether another tenant owns the supplied lead id.
+        raise HTTPException(404, "Lead not found")
     score = enhanced_crm.score_lead(
         lead_id=payload["lead_id"],
-        tenant_id=payload.get("tenant_id", ""),
+        tenant_id=tenant_id,
         company_size=payload.get("company_size", 0),
         industry=payload.get("industry", ""),
         website_visits=payload.get("website_visits", 0),
