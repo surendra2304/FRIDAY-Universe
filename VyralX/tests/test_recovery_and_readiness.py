@@ -256,6 +256,12 @@ def test_friday_completion_client_uses_vyralx_key_and_json(monkeypatch: pytest.M
     assert captured["url"] == "http://friday:10000/api/v1/dispatch/completions"
     assert captured["headers"]["X-Agent-Name"] == "VyralX"
     assert captured["headers"]["X-API-Key"] == "vyralx-peer-key"
+    assert captured["params"] == {
+        "task_id": "task-vyralx-1",
+        "status": "completed",
+        "result": '{"answer":"done"}',
+        "error": "",
+    }
     assert captured["json"]["task_id"] == "task-vyralx-1"
 
 
