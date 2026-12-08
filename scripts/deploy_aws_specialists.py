@@ -9,6 +9,7 @@ for rollback if the service fails its post-deploy health probe.
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import shutil
 import subprocess
@@ -154,6 +155,7 @@ def _ssh_base() -> list[str]:
 
 REMOTE_TRANSACTION = r'''from __future__ import annotations
 import fcntl
+import base64
 import hashlib
 import json
 import os
@@ -167,7 +169,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path, PurePosixPath
 
-agent, revision, stage_arg, unit, port, service, expected_preimages_json = sys.argv[1:]
+agent, revision, stage_arg, unit, port, service, expected_preimages_b64 = sys.argv[1:]
 root = Path("/opt/friday_universe") / agent
 stage = Path(stage_arg)
 expected_stage = Path("/var/tmp") / f"friday-deploy-{revision}" / agent
@@ -189,7 +191,7 @@ for relative in files:
     rel = PurePosixPath(relative)
     if rel.is_absolute() or ".." in rel.parts or not (stage / rel).is_file():
         raise SystemExit(f"invalid staged path: {relative}")
-expected_preimages = json.loads(expected_preimages_json)
+expected_preimages = json.loads(base64.b64decode(expected_preimages_b64, validate=True))
 if set(files) != set(expected_preimages):
     raise SystemExit("staged file set does not match reviewed deployment delta")
 for relative, expected in expected_preimages.items():
@@ -344,7 +346,9 @@ def deploy_agent(root: Path, agent: str, revision: str) -> None:
                 target["unit"],
                 str(target["port"]),
                 target["service"],
-        json.dumps(EXPECTED_PREIMAGES[agent], sort_keys=True),
+                base64.b64encode(
+                    json.dumps(EXPECTED_PREIMAGES[agent], sort_keys=True, separators=(",", ":")).encode()
+                ).decode("ascii"),
             ],
             input_text=REMOTE_TRANSACTION,
         )

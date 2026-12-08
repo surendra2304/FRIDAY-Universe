@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import importlib.util
 import json
 import subprocess
@@ -105,8 +106,8 @@ def test_deploy_stages_reviewed_delta_then_runs_guarded_remote_transaction(
     assert "set(files) != set(expected_preimages)" in remote_script
     assert "backup_root" in remote_script and "rollback()" in remote_script
     assert 'payload.get("evidence_class") == "capability_report"' in remote_script
-    assert deploy_calls[2][0][-1] == json.dumps(
-        deploy.EXPECTED_PREIMAGES["Futuris"], sort_keys=True
+    assert json.loads(base64.b64decode(deploy_calls[2][0][-1], validate=True)) == (
+        deploy.EXPECTED_PREIMAGES["Futuris"]
     )
     assert git_calls[0] == ("branch", "--show-current")
 
