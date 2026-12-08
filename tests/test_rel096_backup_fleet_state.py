@@ -637,6 +637,76 @@ def test_hold_reason_is_reported(tmp_path):
     assert backup_mod.fleet_state_bundle_held(plain) is None
 
 
+def _write_proof_pair(root: Path, stamp: str, *, hold: bool = False):
+    bundle = _fleetstate_bundle(root, stamp, hold=hold)
+    payload = b"fleet-state-data"
+    payload_path = bundle / "files" / "server1" / "state.json"
+    payload_path.parent.mkdir(parents=True)
+    payload_path.write_bytes(payload)
+    entry = {"path": "files/server1/state.json",
+             "sha256": hashlib.sha256(payload).hexdigest(), "bytes": len(payload)}
+    (bundle / "bundle_manifest.json").write_text(json.dumps({
+        "complete": True, "created_at": stamp, "files": [entry]}) + "\n")
+    unified = root / stamp
+    (unified / "fleet-state").mkdir(parents=True)
+    unified_entry = {**entry, "path": f"fleet-state/{entry['path']}"}
+    (unified / "manifest.json").write_text(json.dumps({
+        "complete": True,
+        "fleet_state": {"complete": True, "bundled_at": stamp,
+                        "files": [unified_entry]},
+        "verify": {"failed": 0}}) + "\n")
+    return bundle, unified
+
+
+def test_verified_unified_copy_proves_and_discards_staging_bundle(tmp_path):
+    root = tmp_path / "backups"
+    root.mkdir()
+    bundle, unified = _write_proof_pair(root, "20261208T100000Z")
+    proof = backup_mod.finalized_bundle_proof(unified)
+    backup_mod.discard_finalized_bundle(bundle, proof, root=root, log=lambda *_: None)
+    assert not bundle.exists()
+    assert unified.is_dir()
+
+
+def test_preflight_cleanup_preserves_held_and_unmatched_bundles(tmp_path):
+    root = tmp_path / "backups"
+    root.mkdir()
+    matching, _ = _write_proof_pair(root, "20261208T100000Z")
+    held, _ = _write_proof_pair(root, "20261208T110000Z", hold=True)
+    unmatched = _fleetstate_bundle(root, "20261208T120000Z")
+    removed = backup_mod.discard_already_finalized_bundles(root, log=lambda *_: None)
+    assert removed == [matching]
+    assert not matching.exists()
+    assert held.is_dir() and unmatched.is_dir()
+
+
+def test_unified_pruner_never_treats_held_staging_as_backup(tmp_path):
+    root = tmp_path / "backups"
+    root.mkdir()
+    held, _ = _write_proof_pair(root, "20261208T100000Z", hold=True)
+    backup_mod.prune_old_backups(root, keep=1, log=lambda *_: None)
+    assert held.is_dir()
+
+
+def test_media_intermediate_cleanup_only_removes_newest_standalone_media_dump(tmp_path):
+    root = tmp_path / "backups"
+    root.mkdir()
+    older = root / "20261208T100000Z"
+    newer = root / "20261208T110000Z"
+    unified = root / "20261208T120000Z"
+    for directory in (older, newer, unified):
+        directory.mkdir()
+    for directory in (older, newer):
+        (directory / "manifest.json").write_text(json.dumps({
+            "complete": True, "agents": [{"agent": "VYRALX_MEDIA"}]}) + "\n")
+    (unified / "manifest.json").write_text(json.dumps({
+        "complete": True, "agents": [{"agent": "VYRALX_MEDIA"}],
+        "fleet_state": {"complete": True}}) + "\n")
+    removed = backup_mod.discard_latest_media_intermediate(root, log=lambda *_: None)
+    assert removed == newer
+    assert older.is_dir() and unified.is_dir() and not newer.exists()
+
+
 def test_fleet_state_only_dry_run_keeps_live_bundles(tmp_path, monkeypatch):
     # The CLI path: --fleet-state-only --dry-run evaluates the HOLD rule
     # against the live root shape and writes/deletes nothing.

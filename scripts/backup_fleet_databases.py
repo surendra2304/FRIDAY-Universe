@@ -1084,7 +1084,10 @@ def prune_old_backups(root: Path, *, keep: int, log=print) -> None:
     """
     if not root.is_dir():
         return
-    dirs = sorted([d for d in root.iterdir() if d.is_dir()], reverse=True)
+    # Fleet-state staging has its own HOLD-aware retention below. Treating
+    # these directories as unjudgeable unified backups could bypass HOLD.
+    dirs = sorted([d for d in root.iterdir()
+                   if d.is_dir() and not d.name.endswith("-fleetstate")], reverse=True)
     judged = {d: backup_completeness(d) for d in dirs}
     complete = [d for d in dirs if judged[d] is True]
     incomplete = [d for d in dirs if judged[d] is False]
@@ -1161,6 +1164,158 @@ def prune_fleet_state_bundles(root: Path, *, keep: int = 2, dry_run: bool = Fals
     return removed
 
 
+def _fleet_state_entry_digest(entries: list[dict], *, strip_prefix: bool = False) -> tuple[int, str]:
+    """Stable digest for a bundle's path/hash/size inventory."""
+    rows = []
+    seen = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError("fleet-state manifest contains a non-object file entry")
+        path = str(entry.get("path") or "")
+        if strip_prefix and path.startswith("fleet-state/"):
+            path = path[len("fleet-state/"):]
+        digest = str(entry.get("sha256") or "")
+        size = entry.get("bytes")
+        if not path or not digest or not isinstance(size, int) or size < 0:
+            raise ValueError("fleet-state manifest has an invalid path/hash/size entry")
+        if path in seen:
+            raise ValueError("fleet-state manifest has duplicate file paths")
+        seen.add(path)
+        rows.append((path, digest, size))
+    rows.sort()
+    encoded = json.dumps(rows, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    return len(rows), hashlib.sha256(encoded).hexdigest()
+
+
+def finalized_bundle_proof(set_dir: Path) -> dict:
+    """Return a small proof that a complete unified set contains a bundle."""
+    manifest = json.loads((set_dir / "manifest.json").read_text())
+    fleet = manifest.get("fleet_state") or {}
+    verify = manifest.get("verify") or {}
+    if manifest.get("complete") is not True or fleet.get("complete") is not True:
+        raise ValueError("unified backup is not complete")
+    if verify.get("failed") != 0:
+        raise ValueError("unified backup has not passed checksum verification")
+    count, digest = _fleet_state_entry_digest(fleet.get("files") or [], strip_prefix=True)
+    if count == 0:
+        raise ValueError("unified backup has no fleet-state files")
+    return {
+        "complete": True,
+        "bundle_created_at": fleet.get("bundled_at"),
+        "file_count": count,
+        "files_digest": digest,
+    }
+
+
+def discard_finalized_bundle(
+    bundle_dir: Path,
+    proof: dict,
+    *,
+    root: Path = Path(DEFAULT_OUT_ROOT),
+    log=print,
+) -> None:
+    """Delete a staging bundle only when a verified unified copy contains it."""
+    root = root.resolve()
+    bundle_dir = bundle_dir.resolve()
+    if bundle_dir.parent != root or not bundle_dir.name.endswith("-fleetstate"):
+        raise ValueError("refusing to discard a bundle outside the backup root")
+    hold_reason = fleet_state_bundle_held(bundle_dir)
+    if hold_reason is not None:
+        raise ValueError(f"refusing to discard held fleet-state bundle: {hold_reason}")
+    bundle_manifest = json.loads((bundle_dir / "bundle_manifest.json").read_text())
+    if bundle_manifest.get("complete") is not True or proof.get("complete") is not True:
+        raise ValueError("staging bundle or unified-set proof is incomplete")
+    count, digest = _fleet_state_entry_digest(bundle_manifest.get("files") or [])
+    if (
+        bundle_manifest.get("created_at") != proof.get("bundle_created_at")
+        or count != proof.get("file_count")
+        or digest != proof.get("files_digest")
+    ):
+        raise ValueError("staging bundle does not match the verified unified backup")
+    shutil.rmtree(bundle_dir)
+    log(f"[BUNDLE] discarded finalized staging copy {bundle_dir}; verified unified copy remains")
+
+
+def estimate_latest_fleet_state_bytes(root: Path) -> int:
+    """Estimate staging space from the latest verified unified fleet backup."""
+    candidates = sorted(
+        (d for d in root.iterdir()
+         if d.is_dir() and not d.name.endswith("-fleetstate")
+         and (d / "manifest.json").is_file()),
+        reverse=True,
+    ) if root.is_dir() else []
+    for directory in candidates:
+        try:
+            manifest = json.loads((directory / "manifest.json").read_text())
+            fleet = manifest.get("fleet_state") or {}
+            verify = manifest.get("verify") or {}
+            if (manifest.get("complete") is not True
+                    or fleet.get("complete") is not True
+                    or verify.get("failed") != 0):
+                continue
+            sizes = [entry.get("bytes") for entry in fleet.get("files", [])]
+            if not sizes or any(not isinstance(size, int) or size < 0 for size in sizes):
+                continue
+            return sum(sizes)
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            continue
+    raise ValueError("no verified unified fleet-state manifest is available for sizing")
+
+
+def discard_already_finalized_bundles(root: Path, *, log=print) -> list[Path]:
+    """Remove only unheld staging bundles already present in a verified set."""
+    if not root.is_dir():
+        return []
+    unified_sets = sorted(
+        (d for d in root.iterdir() if d.is_dir()
+         and not d.name.endswith("-fleetstate") and (d / "manifest.json").is_file()),
+        reverse=True,
+    )
+    removed = []
+    bundles = sorted(
+        (d for d in root.iterdir() if d.is_dir() and d.name.endswith("-fleetstate")),
+        reverse=True,
+    )
+    for bundle in bundles:
+        if fleet_state_bundle_held(bundle) is not None:
+            continue
+        for backup in unified_sets:
+            try:
+                proof = finalized_bundle_proof(backup)
+                discard_finalized_bundle(bundle, proof, root=root, log=log)
+            except (OSError, ValueError, TypeError, json.JSONDecodeError):
+                continue
+            removed.append(bundle)
+            break
+    return removed
+
+
+def discard_latest_media_intermediate(root: Path, *, log=print) -> Path | None:
+    """Remove the newest standalone media dump after the unified copy is proven."""
+    candidates = []
+    if not root.is_dir():
+        return None
+    for directory in root.iterdir():
+        manifest_path = directory / "manifest.json"
+        if not directory.is_dir() or directory.name.endswith("-fleetstate") or not manifest_path.is_file():
+            continue
+        try:
+            manifest = json.loads(manifest_path.read_text())
+            agents = manifest.get("agents") or []
+            if (manifest.get("complete") is True and len(agents) == 1
+                    and agents[0].get("agent") == MEDIA_SCHEMA
+                    and not manifest.get("fleet_state")):
+                candidates.append(directory)
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            continue
+    if not candidates:
+        return None
+    latest = max(candidates)
+    shutil.rmtree(latest)
+    log(f"[PRUNE] removed verified media-only intermediate {latest}")
+    return latest
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--agents", default="", help="comma list (default: all ten)")
@@ -1184,7 +1339,45 @@ def main() -> int:
                     help="(finalize) another backup set whose agent dumps should be merged in")
     ap.add_argument("--prune-only", action="store_true",
                     help="only prune old backups under --out (with --keep)")
+    ap.add_argument("--estimate-fleet-state-bytes", action="store_true",
+                    help="print required staging bytes from the newest verified unified backup")
+    ap.add_argument("--bundle-proof", action="store_true",
+                    help="print JSON proof for the fleet-state bundle in --from-dir")
+    ap.add_argument("--discard-finalized-bundle", action="store_true",
+                    help="remove a staging bundle only when --proof-file matches it")
+    ap.add_argument("--proof-file", default="", help="JSON proof emitted by --bundle-proof")
+    ap.add_argument("--prune-fleet-state-only", action="store_true",
+                    help="only prune fleet-state staging bundles, retaining --keep unheld bundles")
+    ap.add_argument("--discard-finalized-bundles", action="store_true",
+                    help="discard only staging bundles already present in a verified unified set")
+    ap.add_argument("--discard-latest-media-intermediate", action="store_true",
+                    help="discard newest standalone VyralX media dump after unified parity succeeds")
     args = ap.parse_args()
+    if args.estimate_fleet_state_bytes:
+        print(estimate_latest_fleet_state_bytes(Path(args.out)))
+        return 0
+    if args.discard_finalized_bundles:
+        discard_already_finalized_bundles(Path(args.out))
+        return 0
+    if args.discard_latest_media_intermediate:
+        discard_latest_media_intermediate(Path(args.out))
+        return 0
+    if args.bundle_proof:
+        if not args.from_dir:
+            print("BUNDLE-PROOF-ABORT: --bundle-proof needs --from-dir")
+            return 2
+        print(json.dumps(finalized_bundle_proof(Path(args.from_dir)), sort_keys=True))
+        return 0
+    if args.discard_finalized_bundle:
+        if not args.bundle_dir or not args.proof_file:
+            print("BUNDLE-DISCARD-ABORT: needs --bundle-dir and --proof-file")
+            return 2
+        proof = json.loads(Path(args.proof_file).read_text())
+        discard_finalized_bundle(Path(args.bundle_dir), proof, root=Path(args.out))
+        return 0
+    if args.prune_fleet_state_only:
+        prune_fleet_state_bundles(Path(args.out), keep=args.keep)
+        return 0
     if args.prune_only:
         prune_old_backups(Path(args.out), keep=args.keep or 4)
         return 0

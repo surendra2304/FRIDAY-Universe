@@ -263,11 +263,7 @@ jobs:
             cd /opt/friday_universe
             exec > >(tee /tmp/rel096-fleet-state.log) 2>&1
             echo "=== Fleet-state collection $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
-            FREE_KB=$(df --output=avail -k /var | tail -1 | tr -d ' ')
-            if [ "$FREE_KB" -lt 2097152 ]; then
-              echo "::error::Less than 2 GB free on /var — aborting fleet-state collection to protect the server."
-              exit 1
-            fi
+            sudo curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/${{ github.sha }}/scripts/backup_fleet_databases.py" -o /tmp/rel096-backup-script.py || sudo curl -fsSL "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/main/scripts/backup_fleet_databases.py" -o /tmp/rel096-backup-script.py
             # Tooling venv (pymysql only) for the MySQL dump — deliberately
             # OUTSIDE the fleet venv so the backup never mutates the
             # production environment it protects.
@@ -275,7 +271,17 @@ jobs:
               sudo python3 -m venv /var/tmp/rel096-tooling
               sudo /var/tmp/rel096-tooling/bin/pip install -q pymysql
             fi
-            sudo curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/${{ github.sha }}/scripts/backup_fleet_databases.py" -o /tmp/rel096-backup-script.py || sudo curl -fsSL "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/main/scripts/backup_fleet_databases.py" -o /tmp/rel096-backup-script.py
+            # Release only staging bundles already represented byte-for-byte
+            # by a complete, checksum-verified unified backup on this host.
+            sudo /var/tmp/rel096-tooling/bin/python /tmp/rel096-backup-script.py \
+              --discard-finalized-bundles --out /var/backups/friday-universe
+            REQUIRED_KB=$(sudo /var/tmp/rel096-tooling/bin/python /tmp/rel096-backup-script.py --estimate-fleet-state-bytes --out /var/backups/friday-universe)
+            REQUIRED_KB=$(( (REQUIRED_KB + 1023) / 1024 ))
+            FREE_KB=$(df --output=avail -k /var | tail -1 | tr -d ' ')
+            if [ "$FREE_KB" -lt $((REQUIRED_KB + 2097152)) ]; then
+              echo "::error::Fleet-state collection needs about $REQUIRED_KB KB plus 2 GB reserve; only $FREE_KB KB are free on /var. Aborting before collection."
+              exit 1
+            fi
             sudo curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/${{ github.sha }}/scripts/oracle_db.py" -o /tmp/oracle_db.py || sudo curl -fsSL "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/main/scripts/oracle_db.py" -o /tmp/oracle_db.py
             sudo /var/tmp/rel096-tooling/bin/python -u /tmp/rel096-backup-script.py --fleet-state-only
             echo "=== Latest bundles ==="
@@ -331,7 +337,7 @@ jobs:
               --finalize --from-dir "$SET" --bundle-dir /tmp/rel096-bundle \
               --merge-from /tmp/rel096-media-set
 
-      - name: Mirror the unified set to Server 2 + finalize there
+      - name: Mirror the unified set to Server 2 after proving the staged bundle
         timeout-minutes: 75
         uses: appleboy/ssh-action@v1.2.5
         with:
@@ -345,13 +351,21 @@ jobs:
             exec > >(tee /tmp/rel096-unify-s2.log) 2>&1
             ROOT=/var/backups/friday-universe
             SSHOPT="ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key"
+            sudo curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/${{ github.sha }}/scripts/backup_fleet_databases.py" -o /tmp/rel096-backup-script.py || sudo curl -fsSL "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/main/scripts/backup_fleet_databases.py" -o /tmp/rel096-backup-script.py
             SET_NAME=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key ubuntu@${{ secrets.SERVER1_HOST }} "sudo ls -1d $ROOT/[0-9]*/ | sort | tail -1 | xargs -n1 basename")
             BUNDLE=$(sudo ls -1d $ROOT/*-fleetstate/ | sort | tail -1)
             MEDIA_SET=$(sudo ls -1d $ROOT/[0-9]*/ | grep -v fleetstate | sort | tail -1)
             echo "Mirroring unified set $SET_NAME from Server 1"
-            # Size-aware pre-flight gate (TASK-P11-05, WATCH373 §D(c) option B):
-            # do not start the mirror unless Server 2 can hold the incoming
-            # set plus 2 GB. Aborts before any byte is copied.
+            # Server 1 finalized and checksum-verified this exact bundle.
+            # Discard its staging copy on Server 2 only after its inventory
+            # matches the complete unified manifest and no HOLD is present.
+            PROOF=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key ubuntu@${{ secrets.SERVER1_HOST }} "sudo /opt/friday_universe/venv/bin/python /tmp/rel096-backup-script.py --bundle-proof --from-dir $ROOT/$SET_NAME")
+            printf '%s\n' "$PROOF" | sudo tee /tmp/rel096-bundle-proof.json >/dev/null
+            sudo /opt/friday_universe/venv/bin/python /tmp/rel096-backup-script.py \
+              --discard-finalized-bundle --bundle-dir "$BUNDLE" \
+              --proof-file /tmp/rel096-bundle-proof.json --out "$ROOT"
+            # Size-aware pre-flight gate after safely releasing the staged
+            # copy: do not mirror unless the full incoming set plus 2 GB fits.
             SET_KB=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key ubuntu@${{ secrets.SERVER1_HOST }} "sudo du -sb $ROOT/$SET_NAME | cut -f1")
             SET_KB=$((SET_KB / 1024))
             FREE_KB=$(df --output=avail -k /var | tail -1 | tr -d ' ')
@@ -360,19 +374,9 @@ jobs:
               exit 1
             fi
             sudo rsync -az --rsync-path="sudo rsync" -e "$SSHOPT" "ubuntu@${{ secrets.SERVER1_HOST }}:$ROOT/$SET_NAME/" "$ROOT/$SET_NAME/"
-            sudo curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/${{ github.sha }}/scripts/backup_fleet_databases.py" -o /tmp/rel096-backup-script.py || sudo curl -fsSL "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/main/scripts/backup_fleet_databases.py" -o /tmp/rel096-backup-script.py
             sudo curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/${{ github.sha }}/scripts/oracle_db.py" -o /tmp/oracle_db.py || sudo curl -fsSL "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/main/scripts/oracle_db.py" -o /tmp/oracle_db.py
             sudo /opt/friday_universe/venv/bin/python -u /tmp/rel096-backup-script.py \
-              --finalize --from-dir "$ROOT/$SET_NAME" --bundle-dir "$BUNDLE"
-            # The media-only set was an intermediate: its content now lives
-            # inside the unified set, so the standalone copy is removed to
-            # keep Server 2's smaller disk for unified sets.
-            if [ "$MEDIA_SET" != "$ROOT/$SET_NAME/" ] && [ -n "$MEDIA_SET" ]; then
-              echo "Removing merged media-only intermediate $MEDIA_SET"
-              sudo rm -rf "$MEDIA_SET"
-            fi
-            sudo /opt/friday_universe/venv/bin/python -u /tmp/rel096-backup-script.py \
-              --prune-only --out $ROOT --keep 2
+              --verify --from-dir "$ROOT/$SET_NAME"
             echo "=== Server 2 backup root ==="
             sudo ls -lt $ROOT | head -8
 
@@ -385,8 +389,8 @@ jobs:
           ROOT=/var/backups/friday-universe
           SET_NAME=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo ls -1d $ROOT/[0-9]*/ | sort | tail -1 | xargs -n1 basename")
           echo "Comparing unified set $SET_NAME on both Oracle servers"
-          H1=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f ! -name manifest.json -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
-          H2=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER2_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f ! -name manifest.json -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
+          H1=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
+          H2=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER2_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
           echo "Server 1 tree hash: $H1"
           echo "Server 2 tree hash: $H2"
           if [ "$H1" != "$H2" ]; then
@@ -394,6 +398,35 @@ jobs:
             exit 1
           fi
           echo "Unified sets are identical on both Oracle servers."
+
+      - name: Retain verified copies and remove redundant staging data
+        if: success()
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.SERVER2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          command_timeout: 10m
+          script: |
+            set -e
+            ROOT=/var/backups/friday-universe
+            sudo /opt/friday_universe/venv/bin/python /tmp/rel096-backup-script.py --discard-latest-media-intermediate --out "$ROOT"
+            sudo /opt/friday_universe/venv/bin/python /tmp/rel096-backup-script.py --prune-fleet-state-only --out "$ROOT" --keep 0
+            sudo /opt/friday_universe/venv/bin/python /tmp/rel096-backup-script.py --prune-only --out "$ROOT" --keep 2
+            echo "Verified Server 2 retention complete; held bundles remain protected."
+
+      - name: Prune old unified backups on Server 1 after parity proof
+        if: success()
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: ${{ secrets.SERVER1_HOST }}
+          username: ubuntu
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          command_timeout: 10m
+          script: |
+            set -e
+            ROOT=/var/backups/friday-universe
+            sudo /opt/friday_universe/venv/bin/python /tmp/rel096-backup-script.py --prune-only --out "$ROOT" --keep 4
 
       - name: Encrypt newest unified backup for the offsite copy (G3)
         if: success()
