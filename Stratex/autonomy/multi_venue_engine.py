@@ -9,6 +9,7 @@ Unified risk management, balance tracking, and position management across venues
 from __future__ import annotations
 
 import json
+import math
 import os
 import time
 from pathlib import Path
@@ -1064,9 +1065,32 @@ class MultiVenueEngine:
         """
         if self.daily_loss_limit_hit:
             return
+        # JSON state can contain NaN/Infinity (Python's decoder accepts
+        # these non-standard constants). Comparisons with NaN are always
+        # false, so a corrupted risk input must halt new demo entries rather
+        # than silently disable the breaker.
+        risk_inputs = (
+            self.daily_start_equity,
+            self.daily_realized_pnl,
+            self.max_daily_loss_pct,
+        )
+        if not all(math.isfinite(float(value)) for value in risk_inputs):
+            self.daily_loss_limit_hit = True
+            logger.error(
+                "[MULTI_VENUE] DAILY LOSS LIMIT LATCHED: non-finite risk input; "
+                "entries halted until UTC midnight."
+            )
+            return
         if self.daily_start_equity <= 0:
             return
         cap = self.max_daily_loss_pct * self.daily_start_equity
+        if not math.isfinite(cap):
+            self.daily_loss_limit_hit = True
+            logger.error(
+                "[MULTI_VENUE] DAILY LOSS LIMIT LATCHED: invalid loss cap; "
+                "entries halted until UTC midnight."
+            )
+            return
         if cap <= 0:
             return
         if self.daily_realized_pnl <= -cap:
