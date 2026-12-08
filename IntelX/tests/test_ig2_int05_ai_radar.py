@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from intelx.ingestion.ai_radar import AiRadar, extract_terms
+from intelx.ingestion.ai_radar import AiRadar, RADAR_SOURCES, extract_terms
 from intelx.ingestion.headline_watch import HeadlineSource
 
 UTC = timezone.utc
@@ -33,6 +33,19 @@ FEED_B = """<?xml version="1.0"?>
 <item><title>Local bakery wins regional bread award</title>
 <link>https://b.example/2</link><pubDate>Mon, 16 Nov 2026 09:00:00 GMT</pubDate></item>
 </channel></rss>"""
+
+
+def test_default_radar_uses_live_verified_public_feed_routes():
+    """Production defaults must avoid publishers whose robot policies block fetches."""
+    feeds = {source.source_id: source.url for source in RADAR_SOURCES}
+    assert feeds == {
+        "arxiv_cs_ai": "https://rss.arxiv.org/rss/cs.AI",
+        "arxiv_cs_cl": "https://rss.arxiv.org/rss/cs.CL",
+        "hacker_news": "https://hnrss.org/frontpage",
+        "hf_blog": "https://huggingface.co/blog/feed.xml",
+        "openai_blog": "https://openai.com/blog/rss.xml",
+        "google_ai_blog": "https://blog.google/technology/ai/rss/",
+    }
 
 
 def _fetch(mapping: dict[str, str]):

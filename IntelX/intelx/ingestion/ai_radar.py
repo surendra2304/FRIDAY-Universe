@@ -9,8 +9,9 @@ items, and it trends harder when independent sources carry it at once.
 Sources (all free/public RSS/Atom, polled through the same hardened
 ``HttpFetchConnector`` the headline watch uses):
   * arXiv cs.AI and cs.CL listing feeds — research-front signal;
-  * Hacker News front page — practitioner/community signal;
-  * Hugging Face blog — model/tool release signal.
+  * HNRSS front page — practitioner/community signal, through its public RSS
+    mirror because Hacker News' own robots policy denies the crawler;
+  * Hugging Face, OpenAI, and Google AI blogs — model/tool release signal.
 A source that fails to poll is reported in the digest's ``source_status``
 with its error — the radar never fills a gap with invented items.
 
@@ -47,13 +48,17 @@ FetchText = Callable[[str], Awaitable[str]]
 
 RADAR_SOURCES: list[HeadlineSource] = [
     HeadlineSource(source_id="arxiv_cs_ai", name="arXiv cs.AI", kind="rss",
-                   url="https://export.arxiv.org/rss/cs.AI"),
+                   url="https://rss.arxiv.org/rss/cs.AI"),
     HeadlineSource(source_id="arxiv_cs_cl", name="arXiv cs.CL", kind="rss",
-                   url="https://export.arxiv.org/rss/cs.CL"),
+                   url="https://rss.arxiv.org/rss/cs.CL"),
     HeadlineSource(source_id="hacker_news", name="Hacker News (front page)", kind="rss",
-                   url="https://news.ycombinator.com/rss"),
+                   url="https://hnrss.org/frontpage"),
     HeadlineSource(source_id="hf_blog", name="Hugging Face Blog", kind="rss",
                    url="https://huggingface.co/blog/feed.xml"),
+    HeadlineSource(source_id="openai_blog", name="OpenAI Blog", kind="rss",
+                   url="https://openai.com/blog/rss.xml"),
+    HeadlineSource(source_id="google_ai_blog", name="Google AI Blog", kind="rss",
+                   url="https://blog.google/technology/ai/rss/"),
 ]
 
 _STOPWORDS = {
