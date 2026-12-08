@@ -48,8 +48,8 @@ def test_news_feed_registry_uses_live_verified_sources_for_failed_feeds():
             "futuris",
             "macro_economics",
         ),
-        "US Bureau of Labor Statistics": (
-            "https://www.bls.gov/feed/bls_latest.rss",
+        "US Energy Information Administration": (
+            "https://www.eia.gov/rss/todayinenergy.xml",
             "futuris",
             "macro_economics",
         ),
