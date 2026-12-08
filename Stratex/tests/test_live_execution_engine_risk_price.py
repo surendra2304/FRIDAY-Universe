@@ -58,4 +58,3 @@ def test_risk_check_applies_position_cap_with_reference_price():
 
     assert result.passed is False
     assert any("Position size exceeds limit" in reason for reason in result.reasons)
-
