@@ -607,16 +607,28 @@ async def crawl_once(session_factory: Any | None = None) -> dict[str, Any]:
                 articles = _parse_feed(feed_text, feed_config)
                 stats["feeds_crawled"] += 1
 
+            fingerprints = {
+                _fingerprint(article["url"])
+                for article in articles
+                if article.get("url")
+            }
+            if fingerprints:
+                async with factory() as session:
+                    existing_result = await session.execute(
+                        select(Source.fingerprint).where(
+                            Source.fingerprint.in_(fingerprints)
+                        )
+                    )
+                    existing_fingerprints = set(existing_result.scalars().all())
+            else:
+                existing_fingerprints = set()
+
             for article_index, article in enumerate(articles):
                 try:
                     fp = _fingerprint(article["url"])
-                    async with factory() as session:
-                        existing = await session.execute(
-                            select(Source).where(Source.fingerprint == fp)
-                        )
-                        if existing.scalar_one_or_none():
-                            stats["articles_skipped"] += 1
-                            continue
+                    if fp in existing_fingerprints:
+                        stats["articles_skipped"] += 1
+                        continue
 
                     full_text = ""
                     summary = article.get("summary", "").strip()
