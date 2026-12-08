@@ -106,6 +106,15 @@ async def test_health_live_mode_without_source_evidence_stays_unknown(
     )
     monkeypatch.setattr(health_module, "get_settings", lambda: settings)
 
+    async def provider_unknown(_settings):
+        return {
+            "state": "unknown",
+            "detail": "PROVIDER_PROBE_UNAVAILABLE",
+            "evidence": "bounded authenticated provider metadata probe did not complete",
+        }
+
+    monkeypatch.setattr(health_module, "_probe_model_provider", provider_unknown)
+
     async def database_is_healthy():
         return True
 
@@ -123,8 +132,8 @@ async def test_health_live_mode_without_source_evidence_stays_unknown(
     }
     assert data["capabilities"]["model_provider"] == {
         "state": "unknown",
-        "detail": "CONFIG_ONLY",
-        "evidence": "provider config present; no live probe",
+        "detail": "PROVIDER_PROBE_UNAVAILABLE",
+        "evidence": "bounded authenticated provider metadata probe did not complete",
     }
     assert "local-inference-test-key" not in json.dumps(data)
 
@@ -233,8 +242,87 @@ async def test_health_provider_missing_key_stays_unknown_not_ok(
     assert data["capabilities"]["model_provider"] == {
         "state": "unknown",
         "detail": "CONFIG_ONLY",
-        "evidence": "provider key/endpoint missing; no live probe",
+        "evidence": "provider key/endpoint missing; no live probe was possible",
     }
+
+
+@pytest.mark.asyncio
+async def test_health_live_provider_probe_and_recent_research_allow_healthy_report(
+    client: AsyncClient, monkeypatch, tmp_path
+):
+    settings = Settings(
+        MOCK_MODE=False,
+        LLM_PROVIDER="inference",
+        INFERENCE_API_KEY="local-inference-test-key",
+        DATA_DIR=str(tmp_path),
+    )
+    monkeypatch.setattr(health_module, "get_settings", lambda: settings)
+
+    async def database_is_healthy():
+        return True
+
+    async def provider_is_live(_settings):
+        return {
+            "state": "ok",
+            "evidence": "Inference verified at least one configured provider key with an authenticated read-only metadata probe; no completion generated",
+        }
+
+    monkeypatch.setattr(health_module, "check_database_health", database_is_healthy)
+    monkeypatch.setattr(health_module, "_probe_model_provider", provider_is_live)
+    await _insert_source_document(datetime.now(UTC) - timedelta(minutes=5))
+
+    response = await client.get("/health")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["capabilities"]["model_provider"]["state"] == "ok"
+    assert "local-inference-test-key" not in json.dumps(data)
+
+
+@pytest.mark.asyncio
+async def test_probe_model_provider_uses_authenticated_read_only_summary(monkeypatch, tmp_path):
+    settings = Settings(
+        MOCK_MODE=False,
+        LLM_PROVIDER="inference",
+        INFERENCE_URL="https://inference.example/v1",
+        INFERENCE_API_KEY="probe-key-must-not-leak",
+        DATA_DIR=str(tmp_path),
+    )
+    calls = []
+
+    class _Response:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {
+                "state": "ok",
+                "evidence_class": "authenticated_provider_metadata_probes",
+                "live_keys": 2,
+            }
+
+    class _Client:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url, *, headers):
+            calls.append((url, headers))
+            return _Response()
+
+    monkeypatch.setattr("intelx.api.v1.health.httpx.AsyncClient", _Client)
+    result = await health_module._probe_model_provider(settings)
+
+    assert result["state"] == "ok"
+    assert calls == [(
+        "https://inference.example/health/provider-readiness",
+        {"X-API-Key": "probe-key-must-not-leak"},
+    )]
+    assert "probe-key-must-not-leak" not in str(result)
 
 
 @pytest.mark.asyncio
