@@ -250,6 +250,14 @@ class UniverseDispatchBus:
         """Build a configured action URL."""
         from urllib.parse import quote
 
+        if (
+            config.agent_name.lower() == "futuris"
+            and action.strip().lower() in {"forecast", "create_forecast"}
+            and config.action_path.rstrip("/") == "/v1/task/execute"
+        ):
+            # Futuris' generic task route truthfully rejects forecasts; use its
+            # authenticated, evidence-gated API that persists real forecasts.
+            return f"{config.base_url.rstrip('/')}/v1/forecasts"
         path = config.action_path or f"/agent/{config.agent_name.lower()}/{{action}}"
         return f"{config.base_url.rstrip('/')}/{path.lstrip('/').replace('{action}', quote(action, safe=''))}"
 
@@ -263,6 +271,14 @@ class UniverseDispatchBus:
     @staticmethod
     def _request_payload(envelope: TaskEnvelope, config: AgentDispatchConfig) -> dict[str, Any]:
         """Adapt FRIDAY's task envelope to VyralX's documented durable task API."""
+        if (
+            config.agent_name.lower() == "futuris"
+            and envelope.action.strip().lower() in {"forecast", "create_forecast"}
+            and config.action_path.rstrip("/") == "/v1/task/execute"
+        ):
+            # Keep the dedicated forecast API's input validation, evidence,
+            # confidence and persistence gates intact.
+            return envelope.payload
         if config.agent_name.lower() == "vyralx" and config.action_path.rstrip("/") == "/api/v1/tasks":
             return {
                 "task_id": envelope.task_id,
