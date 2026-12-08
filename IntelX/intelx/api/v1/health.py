@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, Response, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, false, func, select, true
 
 from intelx.core.metrics import get_metrics_payload
 from intelx.core.settings import Settings, get_settings
@@ -59,19 +59,8 @@ async def _probe_research() -> dict[str, str]:
     try:
         async def latest_source_time():
             async with get_sessionmaker()() as session:
-                stmt = (
-                    select(Source.retrieved_at)
-                    .join(Document, Document.source_id == Source.id)
-                    .where(
-                        func.trim(Document.text) != "",
-                        Source.trust_tier.in_([TrustTier.STANDARD, TrustTier.TRUSTED]),
-                        Source.robots_ok.is_(True),
-                        Source.injection_risk.is_(False),
-                    )
-                    .order_by(desc(Source.retrieved_at))
-                    .limit(1)
-                )
-                return (await session.execute(stmt)).scalar_one_or_none()
+                statement = _research_probe_statement(dialect_name=session.bind.dialect.name)
+                return (await session.execute(statement)).scalar_one_or_none()
 
         retrieved_at = await asyncio.wait_for(
             latest_source_time(), timeout=_RESEARCH_PROBE_TIMEOUT_SECONDS
@@ -102,6 +91,27 @@ async def _probe_research() -> dict[str, str]:
         "state": "ok",
         "evidence": "persisted usable source-backed research document retrieved within the last 24 hours",
     }
+
+
+def _research_probe_statement(*, dialect_name: str = "sqlite"):
+    """Build a latest usable source query for the selected database dialect."""
+    nonempty_text = (
+        func.dbms_lob.getlength(Document.text) > 0
+        if dialect_name == "oracle"
+        else func.trim(Document.text) != ""
+    )
+    return (
+        select(Source.retrieved_at)
+        .join(Document, Document.source_id == Source.id)
+        .where(
+            nonempty_text,
+            Source.trust_tier.in_([TrustTier.STANDARD, TrustTier.TRUSTED]),
+            Source.robots_ok == true(),
+            Source.injection_risk == false(),
+        )
+        .order_by(desc(Source.retrieved_at))
+        .limit(1)
+    )
 
 
 def _provider_configured(settings: Settings) -> bool:

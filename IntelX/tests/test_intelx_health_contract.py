@@ -17,12 +17,24 @@ UTC = timezone.utc  # noqa: UP017 - keep compatibility with Python 3.10
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.dialects import oracle
 
 import intelx.api.v1.health as health_module
 from intelx.core.enums import SourceKind, TrustTier
 from intelx.core.settings import Settings
 from intelx.db.models import Document, Source
 from intelx.db.session import get_sessionmaker
+
+
+def test_research_probe_boolean_predicates_compile_for_oracle():
+    statement = health_module._research_probe_statement(dialect_name="oracle")
+    compiled = str(statement.compile(dialect=oracle.dialect()))
+
+    assert "sources.robots_ok = 1" in compiled
+    assert "sources.injection_risk = 0" in compiled
+    assert " IS 1" not in compiled
+    assert "dbms_lob.getlength(documents.text) >" in compiled.lower()
+    assert "trim(documents.text)" not in compiled.lower()
 
 
 @pytest.fixture
