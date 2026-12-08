@@ -474,6 +474,7 @@ export function VoiceCall({
       setMessage("I'm listening — give me a second to say hello first.");
     } catch (error) {
       const reason = error instanceof Error ? error.message : "The voice line couldn't open.";
+      const wasIntentionalEnd = intentionalEndRef.current;
       startupFailed = true;
       if (connectingRoomRef.current === room) connectingRoomRef.current = null;
       intentionalEndRef.current = true;
@@ -487,7 +488,7 @@ export function VoiceCall({
       }
       roomRef.current = null;
       clearAudioElements();
-      if (intentionalEndRef.current) {
+      if (wasIntentionalEnd) {
         setStatus("idle");
         setMessage("Line closed. The room is yours again.");
         return;
