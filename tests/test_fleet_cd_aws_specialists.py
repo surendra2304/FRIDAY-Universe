@@ -135,6 +135,8 @@ def test_workflow_routes_live_server6_agents_through_oracle_server2():
     assert "STRATEX_SSH_KEY" not in job
     assert "${{ needs.detect-changes.outputs.server6 }}" in job
     assert workflow.count("script: |") == 3
+    assert workflow.count("!scripts/deploy_aws_specialists.py") == 2
+    assert workflow.count("!tests/test_fleet_cd_aws_specialists.py") == 2
 
 
 def test_relay_contract_runs_in_workflow_contract_suite():

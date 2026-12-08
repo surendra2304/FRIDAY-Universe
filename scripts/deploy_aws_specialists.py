@@ -322,13 +322,13 @@ def deploy_agent(root: Path, agent: str, revision: str) -> None:
         raise DeployError("Oracle Server 2 checkout has tracked modifications")
 
     target = TARGETS[agent]
+    stage_path = f"/var/tmp/friday-deploy-{revision}/{agent}"
     with tempfile.TemporaryDirectory(prefix=f"friday-{agent.lower()}-deploy-") as temporary:
         staged = Path(temporary) / agent
         files = collect_agent_files(root, agent)
         if {Path(path).relative_to(agent).as_posix() for path in files} != set(EXPECTED_PREIMAGES[agent]):
             raise DeployError(f"reviewed deploy delta is incomplete for {agent}")
         _stage_files(root, agent, files, staged)
-        stage_path = f"/var/tmp/friday-deploy-{revision}/{agent}"
         stage_parent = str(Path(stage_path).parent)
         _run(_ssh_base() + [f"mkdir -m 700 -p {stage_parent} && test ! -e {stage_path} && mkdir -m 700 {stage_path}"])
         rsync_ssh = f"ssh -i {SSH_KEY} {SSH_OPTIONS}"
@@ -336,26 +336,28 @@ def deploy_agent(root: Path, agent: str, revision: str) -> None:
             ["rsync", "-a", "--checksum", "-e", rsync_ssh,
              f"{staged}/", f"ubuntu@{HOST}:{stage_path}/"]
         )
-        _run(
-            _ssh_base() + [
-                "python3",
-                "-",
-                agent,
-                revision,
-                stage_path,
-                target["unit"],
-                str(target["port"]),
-                target["service"],
-                base64.b64encode(
-                    json.dumps(EXPECTED_PREIMAGES[agent], sort_keys=True, separators=(",", ":")).encode()
-                ).decode("ascii"),
-            ],
-            input_text=REMOTE_TRANSACTION,
-        )
         try:
-            _run(_ssh_base() + [f"rm -rf -- {stage_path}"])
-        except DeployError as exc:
-            print(f"warning: deployed {agent}, but remote stage cleanup failed: {exc}", file=sys.stderr)
+            _run(
+                _ssh_base() + [
+                    "python3",
+                    "-",
+                    agent,
+                    revision,
+                    stage_path,
+                    target["unit"],
+                    str(target["port"]),
+                    target["service"],
+                    base64.b64encode(
+                        json.dumps(EXPECTED_PREIMAGES[agent], sort_keys=True, separators=(",", ":")).encode()
+                    ).decode("ascii"),
+                ],
+                input_text=REMOTE_TRANSACTION,
+            )
+        finally:
+            try:
+                _run(_ssh_base() + [f"rm -rf -- {stage_path}"])
+            except DeployError as exc:
+                print(f"warning: remote stage cleanup failed for {agent}: {exc}", file=sys.stderr)
 
 
 def main() -> int:
