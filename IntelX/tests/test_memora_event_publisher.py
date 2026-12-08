@@ -72,6 +72,29 @@ async def test_intelx_publishes_signed_idempotent_recipient_notice(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_intelx_does_not_acknowledge_nonaccepted_202_notice(monkeypatch):
+    settings = SimpleNamespace(
+        ENV="development", MOCK_MODE=False, INTELX_API_KEY="intelx-test-key",
+        MEMORA_URL="https://memora.invalid",
+    )
+    monkeypatch.setattr(memora_events, "get_settings", lambda: settings)
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("INTELX_MEMORA_EVENTS_ENABLED", "true")
+
+    async def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(202, json={"status": "queued"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await memora_events.publish_research_notice(
+            target_agent="all", run_id="queued-notice", finding_summary="Research update",
+            category="open_source_intelligence", domain="intelx.news", confidence=0.5,
+            client=client,
+        )
+
+    assert result == {"status": "failed_upstream", "upstream_status": "queued"}
+
+
+@pytest.mark.asyncio
 async def test_intelx_source_references_match_memora_bounded_string_contract(monkeypatch):
     captured = {}
     settings = SimpleNamespace(

@@ -147,8 +147,14 @@ async def publish_research_notice(
             else:
                 if response.status_code == 202:
                     data = response.json()
+                    status = data.get("status", "accepted")
+                    if status != "accepted":
+                        return {
+                            "status": "failed_upstream",
+                            "upstream_status": str(status)[:100],
+                        }
                     return {
-                        "status": data.get("status", "accepted"),
+                        "status": status,
                         "event_id": data.get("event_id"),
                         "cursor": data.get("cursor"),
                     }
