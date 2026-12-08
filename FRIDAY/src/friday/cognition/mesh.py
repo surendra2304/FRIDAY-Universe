@@ -48,7 +48,12 @@ logger = get_logger("cognition.mesh")
 # ─── Inference & Memora Routing Helpers ───────────────────────────────────────
 
 class InferenceRouter:
-    """Route all LLM calls through Inference gateway (/inference/v1/chat/completions)."""
+    """Route FRIDAY mesh LLM calls to Inference's mounted API routes.
+
+    ``base_url`` is the service origin (for example the internal
+    ``http://10.0.0.121:8001``). The public Caddy ``/inference`` prefix is
+    not part of the service's own route table.
+    """
     
     def __init__(self, base_url: str, api_key: str):
         self.base_url = base_url.rstrip("/")
@@ -64,7 +69,7 @@ class InferenceRouter:
     ) -> dict[str, Any]:
         """Call Inference gateway for model completion."""
         import httpx
-        url = f"{self.base_url}/inference/v1/chat/completions"
+        url = f"{self.base_url}/v1/chat/completions"
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
@@ -90,16 +95,18 @@ class InferenceRouter:
     ) -> dict[str, Any]:
         """Call Inference deliberation endpoint for multi-agent reasoning."""
         import httpx
-        url = f"{self.base_url}/inference/v1/ask"
+        url = f"{self.base_url}/v1/friday/ask"
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
         payload = {
-            "prompt": question,
-            "mode": mode,
+            "question": question,
+            "context_data": {"requested_mode": mode, **(context or {})},
+            "max_latency": 60.0,
             "require_evidence": require_evidence,
-            "context": context or {},
+            "caller_id": "friday_mesh",
+            "fast_lane": False,
         }
         async with httpx.AsyncClient(timeout=60.0) as client:
             resp = await client.post(url, json=payload, headers=headers)
