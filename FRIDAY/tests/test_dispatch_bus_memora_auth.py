@@ -138,13 +138,15 @@ def test_completion_http_route_authenticates_before_recording(monkeypatch: pytes
     monkeypatch.setattr(dispatch_module, "engine", bus)
     client = TestClient(app)
 
-    route = "/api/v1/dispatch/completions?task_id=task-forge-1&status=completed&result=ok"
-    missing_key = client.post(route, headers={"X-Agent-Name": "Forge"})
+    route = "/api/v1/dispatch/completions"
+    body = {"task_id": "task-forge-1", "status": "completed", "result": "ok"}
+    missing_key = client.post(route, json=body, headers={"X-Agent-Name": "Forge"})
     assert missing_key.status_code == 401
     assert "task-forge-1" not in bus._receipts
 
     accepted = client.post(
         route,
+        json=body,
         headers={"X-Agent-Name": "Forge", "X-API-Key": "forge-secret"},
     )
     assert accepted.status_code == 200

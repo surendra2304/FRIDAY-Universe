@@ -20,6 +20,7 @@ import threading
 
 import httpx
 from fastapi import APIRouter, Header, HTTPException
+from pydantic import BaseModel, Field
 
 if TYPE_CHECKING:  # runtime import not needed: the store is duck-typed and
     # annotations are lazy (from __future__ import annotations), so loading
@@ -35,6 +36,15 @@ else:
             return None
 
 router = APIRouter()
+
+
+class AgentCompletionRequest(BaseModel):
+    """Terminal execution result reported by an authenticated specialist."""
+
+    task_id: str = Field(min_length=1, max_length=128)
+    status: str = Field(min_length=1, max_length=32)
+    result: str = Field(default="", max_length=20_000)
+    error: str = Field(default="", max_length=3_000)
 
 
 # httpx.post() builds a new client (and a new SSL context) on every call, which costs about 135 ms.
@@ -783,10 +793,7 @@ async def dispatch_report():
 
 @router.post("/dispatch/completions")
 async def record_agent_completion(
-    task_id: str,
-    status: str,
-    result: str = "",
-    error: str = "",
+    body: AgentCompletionRequest,
     agent_name: str = Header(default="", alias="X-Agent-Name"),
     api_key: str = Header(default="", alias="X-API-Key"),
 ):
@@ -796,8 +803,10 @@ async def record_agent_completion(
     outcome here so the shared task record truthfully reaches
     ``completed``/``failed`` instead of lingering at ``dispatched`` forever.
     """
-    engine.authorize_agent_completion(task_id, agent_name, api_key)
-    receipt = engine.record_agent_completion(task_id, status, result, error)
+    engine.authorize_agent_completion(body.task_id, agent_name, api_key)
+    receipt = engine.record_agent_completion(
+        body.task_id, body.status, body.result, body.error,
+    )
     return {
         "task_id": receipt.task_id,
         "agent": receipt.agent,
