@@ -184,30 +184,30 @@ async def test_batch_summary_averages_per_task_latency_not_batch_wall_time(monke
 
 @pytest.mark.asyncio
 async def test_batch_summary_excludes_tasks_aborted_before_execution(monkeypatch):
-    async def _execute_with_aborted_task(task):
-        if task.task_id == "aborted":
-            return TaskResultModel(
-                task_id=task.task_id,
-                status="ABORTED",
-                execution_time_ms=0,
-            )
+    executed = []
+
+    async def _execute_with_failure(task):
+        executed.append(task.task_id)
         return TaskResultModel(
             task_id=task.task_id,
-            status="SUCCESS",
-            execution_time_ms=100,
+            status="ERROR",
+            execution_time_ms=50,
         )
 
-    monkeypatch.setattr(universal_task_routes, "execute_task", _execute_with_aborted_task)
+    monkeypatch.setattr(universal_task_routes, "execute_task", _execute_with_failure)
     batch = BatchTaskEnvelopeModel(
         source_agent="futuris",
         concurrency_limit=1,
+        fail_fast=True,
         tasks=[
-            TaskEnvelopeModel(task_id="completed", payload={"prompt": "run"}),
+            TaskEnvelopeModel(task_id="failed", payload={"prompt": "fail"}),
             TaskEnvelopeModel(task_id="aborted", payload={"prompt": "not run"}),
         ],
     )
 
     result = await universal_task_routes.execute_task_batch(batch)
 
+    assert executed == ["failed"]
+    assert [task.status for task in result.results] == ["ERROR", "ABORTED"]
     assert result.summary["aborted_count"] == 1
-    assert result.summary["avg_task_latency_ms"] == 100
+    assert result.summary["avg_task_latency_ms"] == 50
