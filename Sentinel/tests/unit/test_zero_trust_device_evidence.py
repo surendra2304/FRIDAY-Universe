@@ -25,3 +25,16 @@ def test_healthy_registered_device_can_pass_device_gate():
     decision = enforcer.evaluate_access(identity.identity_id, "secrets", "read")
 
     assert decision.decision == "allow"
+
+
+def test_device_with_encryption_disabled_is_denied():
+    enforcer = ZeroTrustEnforcer()
+    enforcer.register_device("unencrypted-device", encryption_enabled=False)
+    identity = enforcer.verify_identity(
+        "user-3", device_id="unencrypted-device", authentication_level=0.95
+    )
+
+    decision = enforcer.evaluate_access(identity.identity_id, "secrets", "read")
+
+    assert decision.decision == "deny"
+    assert "Require Encryption" in decision.policy_rules
