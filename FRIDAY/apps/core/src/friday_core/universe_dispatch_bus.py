@@ -803,6 +803,10 @@ async def record_agent_completion(
     outcome here so the shared task record truthfully reaches
     ``completed``/``failed`` instead of lingering at ``dispatched`` forever.
     """
+    # Preserve 404 for unknown task IDs before checking callback credentials.
+    # The dispatch map is the authoritative ownership record for callbacks.
+    if body.task_id not in engine._tasks:
+        raise HTTPException(status_code=404, detail="Task not found")
     engine.authorize_agent_completion(body.task_id, agent_name, api_key)
     receipt = engine.record_agent_completion(
         body.task_id, body.status, body.result, body.error,
