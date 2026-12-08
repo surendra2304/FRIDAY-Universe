@@ -67,8 +67,8 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
         "category": "crypto_trading",
     },
     {
-        "url": "https://decrypt.co/feed",
-        "publisher": "Decrypt",
+        "url": "https://thedefiant.io/api/feed",
+        "publisher": "The Defiant",
         "agent": "stratex",
         "category": "crypto_trading",
     },
