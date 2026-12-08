@@ -139,6 +139,27 @@ def test_public_gateway_leads_requests_newest_first():
     assert [lead["id"] for lead in result["leads"]] == ["lead_newest", "lead_oldest"]
 
 
+def test_public_gateway_leads_pagination_is_bounded_and_reported():
+    from cortex_api.public_gateway import list_leads
+
+    mock_db = AsyncMock()
+    mock_result = MagicMock()
+    mock_result.scalars.return_value.all.return_value = []
+    mock_db.execute.return_value = mock_result
+
+    import asyncio
+
+    result = asyncio.run(
+        list_leads(db=mock_db, auth={"tenant_id": "tenant_default"}, limit=25, offset=50)
+    )
+
+    query = mock_db.execute.await_args.args[0]
+    assert query._limit_clause.value == 25
+    assert query._offset_clause.value == 50
+    assert result["limit"] == 25
+    assert result["offset"] == 50
+
+
 def test_public_gateway_agents():
     client = TestClient(app)
     # Audit C4: these endpoints used to be anonymous. They now require a JWT;
