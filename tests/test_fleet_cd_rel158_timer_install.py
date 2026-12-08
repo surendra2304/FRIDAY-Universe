@@ -145,7 +145,7 @@ def test_rel158_confined_to_server1_job() -> None:
 
 def test_timer_install_after_server1_restart_loop() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
-    restart_at = text.index('SERVER1_AGENTS=("Memora" "Forge" "Sentinel")')
+    restart_at = text.index('SERVER1_AGENTS=("Memora" "Forge" "Sentinel" "Cortex")')
     assert restart_at < text.index(BEGIN)
 
 

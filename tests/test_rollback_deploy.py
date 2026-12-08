@@ -218,12 +218,12 @@ def would_restart(res):
 
 
 S1_LOADS = {"FRIDAY": "loaded", "FRIDAY-Voice": "loaded",
-            "Inference": "loaded", "Memora": "loaded",
+            "Inference": "loaded", "Memora": "loaded", "Cortex": "loaded",
             "Stratex": "masked", "Forge": "loaded", "Sentinel": "loaded",
             "Stratex-Daemon": "masked", "Futuris": "masked",
-            "IntelX": "masked", "Cortex": "not-found", "VyralX": "not-found",
+            "IntelX": "masked", "VyralX": "not-found",
             "VyralX-Daemon": "not-found"}
-S2_LOADS = {"VyralX": "masked", "Cortex": "loaded", "IntelX": "loaded",
+S2_LOADS = {"VyralX": "masked", "IntelX": "loaded",
             "Futuris": "loaded", "VyralX-Daemon": "masked",
             "Sentinel": "masked", "FRIDAY": "not-found",
             "Inference": "not-found", "Memora": "not-found",
@@ -244,7 +244,7 @@ class TestObs013DeterministicLoadStateGate:
         # FRIDAY-Server now — even though their S1 units are still
         # LoadState=loaded (disabled, not masked), the map excludes them,
         # so a rollback never revives the sleeping S1 backups.
-        assert sets == {"Memora Forge Sentinel"}
+        assert sets == {"Memora Forge Sentinel Cortex"}
 
     def test_s2_masked_units_never_in_restart_set(self, repo):
         commit_folder(repo, "VyralX")
@@ -254,7 +254,7 @@ class TestObs013DeterministicLoadStateGate:
             res = run_rollback_fake(repo, S2_LOADS, "HEAD~1", "--dry-run")
             assert res.returncode == 0, res.stderr
             sets.add(would_restart(res))
-        assert sets == {"Cortex IntelX Futuris"}
+        assert sets == {"IntelX Futuris"}
 
     def test_daemon_and_voice_follow_parent_agent_folder(self, repo):
         # TASK-REL-098 (2026-11-24 move): Stratex-Daemon moved to
@@ -287,7 +287,7 @@ class TestObs013DeterministicLoadStateGate:
         res = run_rollback_fake(repo, S1_LOADS, "HEAD~1", "--dry-run",
                                 fail_first=2)
         assert res.returncode == 0, res.stderr
-        assert would_restart(res) == "Memora Forge Sentinel"
+        assert would_restart(res) == "Memora Forge Sentinel Cortex"
 
     def test_persistent_show_failure_aborts_before_reset(self, repo):
         commit_folder(repo, "FRIDAY")

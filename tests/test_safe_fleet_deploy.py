@@ -119,7 +119,8 @@ def test_moved_agents_are_never_restarted_on_server1():
     # the worker no longer runs on Server 1 at all.)
     text = WORKFLOW.read_text()
     s1 = text.split("deploy-server2:")[0]
-    assert 'SERVER1_AGENTS=("Memora" "Forge" "Sentinel")' in s1
+    assert 'SERVER1_AGENTS=("Memora" "Forge" "Sentinel" "Cortex")' in s1
+    assert 'SERVER2_AGENTS=("VyralX" "IntelX" "Futuris")' in text
     assert "sudo systemctl restart FRIDAY-Voice.service" not in s1
     assert "sudo systemctl restart Stratex-Daemon.service" not in s1
     assert "- 'FRIDAY/**'" not in s1.split("server2:")[0]
