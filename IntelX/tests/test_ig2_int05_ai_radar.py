@@ -112,6 +112,7 @@ async def test_buffer_interleaves_sources_instead_of_favoring_registry_order():
     source_ids = {item.source_id for item in radar._items}
     assert digest["items_buffered"] == 10
     assert source_ids == {"a", "b"}
+    assert any(set(topic["sources"]) == {"a", "b"} for topic in digest["trending"])
 
 
 def test_extract_terms_drops_stopwords_and_builds_bigrams():
