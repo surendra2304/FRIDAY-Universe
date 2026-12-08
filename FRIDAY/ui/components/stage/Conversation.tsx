@@ -177,6 +177,7 @@ export function Conversation({
         ))}
         {(liveTurns ?? []).map((turn) => (
           <article key={turn.id} className={`bubble ${turn.role}${turn.final ? "" : " is-partial"}`}>
+            <p className="live-speaker-label">{turn.speakerLabel}</p>
             <p className="bubble-text">{turn.text}</p>
           </article>
         ))}

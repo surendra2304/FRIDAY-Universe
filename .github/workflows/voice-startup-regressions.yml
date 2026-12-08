@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'FRIDAY/ui/components/VoiceCall.tsx'
+      - 'FRIDAY/ui/components/stage/Conversation.tsx'
+      - 'FRIDAY/ui/lib/voice-speaker.mjs'
+      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
+      - 'FRIDAY/ui/app/globals.css'
+      - 'FRIDAY/ui/app/ultron.css'
       - 'scripts/verification/runtime_audit/**'
       - '.github/workflows/voice-startup-regressions.yml'
       - 'tests/test_runtime_audit_contract.py'
@@ -10,6 +15,11 @@ on:
     branches: [main]
     paths:
       - 'FRIDAY/ui/components/VoiceCall.tsx'
+      - 'FRIDAY/ui/components/stage/Conversation.tsx'
+      - 'FRIDAY/ui/lib/voice-speaker.mjs'
+      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
+      - 'FRIDAY/ui/app/globals.css'
+      - 'FRIDAY/ui/app/ultron.css'
       - 'scripts/verification/runtime_audit/**'
       - '.github/workflows/voice-startup-regressions.yml'
       - 'tests/test_runtime_audit_contract.py'
@@ -43,6 +53,9 @@ jobs:
       - name: Install dashboard dependencies
         working-directory: FRIDAY/ui
         run: npm ci --no-audit --no-fund
+      - name: Verify live transcript speaker labels
+        working-directory: FRIDAY/ui
+        run: node --test lib/voice-speaker.test.mjs
       - name: Typecheck and build dashboard export
         working-directory: FRIDAY/ui
         env:

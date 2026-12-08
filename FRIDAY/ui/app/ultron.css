@@ -363,6 +363,14 @@
 .ultron-stage .bubble.friday {
   align-self: flex-start; background: var(--u-panel2); border: 1px solid var(--u-line-soft);
 }
+.ultron-stage .bubble.guest,
+.ultron-stage .bubble.speaker {
+  align-self: flex-start; background: #252113; border: 1px solid #8a743a;
+}
+.ultron-stage .live-speaker-label {
+  margin: 0 0 3px; color: var(--u-faint); font-family: var(--u-mono);
+  font-size: 8px; letter-spacing: 0.12em; text-transform: uppercase;
+}
 .ultron-stage .bubble.is-error { border-color: rgba(255, 165, 60, 0.45); }
 .ultron-stage .bubble.is-partial { opacity: 0.55; } /* TASK-P18-05: live turn still being spoken */
 .ultron-stage .bubble-text {
