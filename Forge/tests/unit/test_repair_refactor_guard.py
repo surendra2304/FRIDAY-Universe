@@ -23,8 +23,8 @@ source back to disk:
   the guard on a casing technicality).
 """
 
-import asyncio
 import ast
+import asyncio
 import subprocess
 import sys
 from pathlib import Path
@@ -111,6 +111,20 @@ def test_refactor_project_routes_through_guard(tmp_path: Path):
     rewritten = target.read_text(encoding="utf-8")
     assert rewritten != original
     ast.parse(rewritten)
+
+
+def test_refactor_project_does_not_exclude_workspace_parent_named_build(
+    tmp_path: Path,
+):
+    workspace = tmp_path / "build" / "project"
+    workspace.mkdir(parents=True)
+    source = workspace / "mod.py"
+    source.write_text("def f(items=[]):\n    return items\n", encoding="utf-8")
+
+    report = RefactoringEngine().refactor_project(workspace, dry_run=True)
+
+    assert report.total_files_analyzed == 1
+    assert report.changes_applied
 
 
 def test_selfrepair_candidate_refused_is_recorded_not_raised(tmp_path: Path, monkeypatch):
