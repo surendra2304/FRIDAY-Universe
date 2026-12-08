@@ -57,6 +57,36 @@ def test_public_subtitle_only_excerpt_requires_matched_library_bgm(
         worker._public_framed_render_qa("render.mp4", render_options, "public")
 
 
+@pytest.mark.parametrize(
+    "voiceover_fields",
+    [
+        {"use_voiceover": True},
+        {"voiceover_path": "/tmp/narration.wav"},
+        {"narration": "A generated voiceover."},
+    ],
+)
+def test_public_subtitle_only_excerpt_rejects_voiceover_metadata(
+    monkeypatch, voiceover_fields
+):
+    monkeypatch.setattr(
+        worker,
+        "probe_media",
+        lambda path: pytest.fail("voiceover metadata must fail before media probing"),
+    )
+
+    with pytest.raises(ValueError, match="must not include voiceover or narration"):
+        worker._public_framed_render_qa(
+            "render.mp4",
+            {
+                "edit_mode": "subtitle_only",
+                "source_video_id": "source-123",
+                "bgm_real_track": True,
+                **voiceover_fields,
+            },
+            "public",
+        )
+
+
 def test_public_subtitle_only_excerpt_fails_closed_when_a_gate_fails(monkeypatch, tmp_path):
     render = tmp_path / "framed.mp4"
     render.write_bytes(b"fixture")
