@@ -94,7 +94,7 @@ def test_phonk_preferred_for_high_energy_categories(tmp_path):
     picked_edu = viral_bgm.select_track(
         settings, category="EDUCATION", rotation_key="any", style="phonk",
     )
-    assert picked_edu is not None  # falls back to the whole library
+    assert picked_edu is None  # unrelated categories never supply a real track
 
 
 def test_prepare_music_bed_labels_phonk_and_falls_back(tmp_path, monkeypatch):

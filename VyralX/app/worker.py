@@ -107,7 +107,13 @@ def _public_framed_render_qa(
         or bool(str(render_options.get("narration") or "").strip())
     ):
         raise ValueError("Public subtitle-only excerpts must not include voiceover or narration")
-    if render_options.get("bgm_real_track") is not True:
+    series = str(render_options.get("series") or "").strip().upper()
+    bgm_category = str(render_options.get("bgm_category") or "").strip().upper()
+    if (
+        render_options.get("bgm_real_track") is not True
+        or not series
+        or bgm_category != series
+    ):
         raise ValueError(
             "Public subtitle-only excerpts require a category-matched library music track"
         )

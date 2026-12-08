@@ -34,6 +34,8 @@ def test_public_subtitle_only_excerpt_requires_all_held_render_gates(monkeypatch
             "edit_mode": "subtitle_only",
             "source_video_id": "source-123",
             "bgm_real_track": True,
+            "bgm_category": "SPORTS",
+            "series": "SPORTS",
         },
         "public",
     )
@@ -66,6 +68,8 @@ def test_public_excerpt_rejects_pass_report_missing_gate_evidence(monkeypatch, t
                 "edit_mode": "subtitle_only",
                 "source_video_id": "source-123",
                 "bgm_real_track": True,
+            "bgm_category": "SPORTS",
+            "series": "SPORTS",
             },
             "public",
         )
@@ -89,6 +93,26 @@ def test_public_subtitle_only_excerpt_requires_matched_library_bgm(
 
     with pytest.raises(ValueError, match="category-matched library music track"):
         worker._public_framed_render_qa("render.mp4", render_options, "public")
+
+
+def test_public_excerpt_rejects_bgm_tagged_for_another_category(monkeypatch):
+    monkeypatch.setattr(
+        worker,
+        "probe_media",
+        lambda path: pytest.fail("category mismatch must fail before media probing"),
+    )
+    with pytest.raises(ValueError, match="category-matched library music track"):
+        worker._public_framed_render_qa(
+            "render.mp4",
+            {
+                "edit_mode": "subtitle_only",
+                "source_video_id": "source-123",
+                "bgm_real_track": True,
+                "bgm_category": "GAMING",
+                "series": "SPORTS",
+            },
+            "public",
+        )
 
 
 @pytest.mark.parametrize(
@@ -115,6 +139,8 @@ def test_public_subtitle_only_excerpt_rejects_voiceover_metadata(
                 "edit_mode": "subtitle_only",
                 "source_video_id": "source-123",
                 "bgm_real_track": True,
+            "bgm_category": "SPORTS",
+            "series": "SPORTS",
                 **voiceover_fields,
             },
             "public",
@@ -143,6 +169,8 @@ def test_public_subtitle_only_excerpt_fails_closed_when_a_gate_fails(monkeypatch
                 "edit_mode": "subtitle_only",
                 "source_video_id": "source-123",
                 "bgm_real_track": True,
+            "bgm_category": "SPORTS",
+            "series": "SPORTS",
             },
             "public",
         )
@@ -162,6 +190,8 @@ def test_public_legacy_source_excerpt_is_rejected_before_qa(monkeypatch, edit_mo
                 "edit_mode": edit_mode,
                 "source_video_id": "source-123",
                 "bgm_real_track": True,
+            "bgm_category": "SPORTS",
+            "series": "SPORTS",
             },
             "public",
         )
@@ -192,4 +222,6 @@ def test_source_excerpt_audio_policy_allows_subtitles_only():
         "edit_mode": "subtitle_only",
         "source_video_id": "source-123",
         "bgm_real_track": True,
+            "bgm_category": "SPORTS",
+            "series": "SPORTS",
     })
