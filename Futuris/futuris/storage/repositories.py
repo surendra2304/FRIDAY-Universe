@@ -1,5 +1,6 @@
 """Asynchronous repository pattern implementations for FUTURIS persistence."""
 
+import logging
 from datetime import datetime, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
@@ -39,6 +40,8 @@ from futuris.storage.models import (
     ScenarioModel,
 )
 
+logger = logging.getLogger(__name__)
+
 
 class ReadOnlyAuditViolationError(Exception):
     """Raised when an illegal mutation or deletion is attempted on an append-only audit log."""
@@ -70,16 +73,29 @@ class ForecastRepository:
             )
             for e in model.evidence_refs
         ]
-        drivers_list = [
-            Driver(
-                name=d["name"],
-                direction=d["direction"],
-                strength=d["strength"],
-                leading_or_lagging=d["leading_or_lagging"],
-                evidence_refs=[UUID(ref) for ref in d.get("evidence_refs", [])],
+        available_evidence_ids = {e.evidence_id for e in evidence_list}
+        drivers_list = []
+        for payload in model.drivers:
+            evidence_refs = [UUID(ref) for ref in payload.get("evidence_refs", [])]
+            valid_refs = [ref for ref in evidence_refs if ref in available_evidence_ids]
+            missing_count = len(evidence_refs) - len(valid_refs)
+            if missing_count:
+                logger.warning(
+                    "forecast_driver_evidence_refs_missing forecast_id=%s "
+                    "driver=%s missing_count=%d; dangling references omitted",
+                    model.forecast_id,
+                    payload.get("name", "unknown"),
+                    missing_count,
+                )
+            drivers_list.append(
+                Driver(
+                    name=payload["name"],
+                    direction=payload["direction"],
+                    strength=payload["strength"],
+                    leading_or_lagging=payload["leading_or_lagging"],
+                    evidence_refs=valid_refs,
+                )
             )
-            for d in model.drivers
-        ]
         return Forecast(
             forecast_id=model.forecast_id,
             target=model.target,
