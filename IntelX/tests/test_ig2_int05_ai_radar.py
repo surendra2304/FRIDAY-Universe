@@ -7,7 +7,7 @@ extraction drops stopwords.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from intelx.ingestion.ai_radar import AiRadar, RADAR_SOURCES, extract_terms
 from intelx.ingestion.headline_watch import HeadlineSource
@@ -68,7 +68,7 @@ async def test_radar_trends_cross_source_topic_first():
     assert top.mentions == 3
     assert set(top.sources) == {"a", "b"}
     assert len(top.examples) == 3
-    assert {h.source_id for h in radar.evidence_for_topic(top)} == {"a", "b"}
+    assert {h.source_id for h in radar.evidence_for_topic(top, now=NOW)} == {"a", "b"}
     # single-mention topics never trend
     assert all(t.mentions >= 2 for t in topics)
     assert "bakery" not in {t.term for t in topics}
@@ -81,6 +81,58 @@ async def test_radar_dedupes_across_polls():
     assert len(first) == 2
     assert second == []
     assert radar.digest(now=NOW)["items_buffered"] == 2
+
+
+async def test_radar_does_not_promote_stale_or_future_headlines_as_current_trends():
+    stale = (NOW - timedelta(days=3)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    future = (NOW + timedelta(days=3)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    stale_feed = (
+        "<rss><channel><item><title>Vector database release</title>"
+        f"<link>https://a.example/stale</link><pubDate>{stale}</pubDate></item></channel></rss>"
+    )
+    future_feed = (
+        "<rss><channel><item><title>Vector database release</title>"
+        f"<link>https://b.example/future</link><pubDate>{future}</pubDate></item></channel></rss>"
+    )
+    radar = AiRadar(
+        sources=[SRC_A, SRC_B],
+        fetch_text=_fetch({SRC_A.url: stale_feed, SRC_B.url: future_feed}),
+    )
+
+    await radar.poll_once(now=NOW)
+
+    assert radar.trending(now=NOW) == []
+
+
+async def test_radar_evidence_excludes_old_items_for_a_current_topic():
+    stale = (NOW - timedelta(days=3)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    current = (NOW - timedelta(hours=1)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    feed_a = (
+        "<rss><channel>"
+        "<item><title>Vector database old report</title>"
+        f"<link>https://a.example/old</link><pubDate>{stale}</pubDate></item>"
+        "<item><title>Vector database current report</title>"
+        f"<link>https://a.example/current</link><pubDate>{current}</pubDate></item>"
+        "</channel></rss>"
+    )
+    feed_b = (
+        "<rss><channel><item><title>Vector database new release</title>"
+        f"<link>https://b.example/current</link><pubDate>{current}</pubDate></item></channel></rss>"
+    )
+    radar = AiRadar(
+        sources=[SRC_A, SRC_B],
+        fetch_text=_fetch({SRC_A.url: feed_a, SRC_B.url: feed_b}),
+    )
+
+    await radar.poll_once(now=NOW)
+    topic = next(topic for topic in radar.trending(now=NOW) if topic.term == "vector database")
+    evidence = radar.evidence_for_topic(topic, now=NOW)
+
+    assert {item.source_id for item in evidence} == {"a", "b"}
+    assert all(
+        item.published_at and item.published_at >= NOW - timedelta(hours=48)
+        for item in evidence
+    )
 
 
 async def test_failed_source_is_reported_not_filled():

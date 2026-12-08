@@ -178,12 +178,12 @@ class AiRadar:
         examples: dict[str, list[str]] = defaultdict(list)
         for item in self._items:
             stamp = item.published_at or item.fetched_at
-            is_recent = stamp is not None and (now - stamp) <= self.recency_window
+            if stamp is None or not self._is_current(stamp, now):
+                continue
             for term in set(extract_terms(item.title)):
                 mentions[term] += 1
                 sources_by_term[term].add(item.source_id)
-                if is_recent:
-                    recent[term] += 1
+                recent[term] += 1
                 if len(examples[term]) < 3:
                     examples[term].append(item.title)
         topics: list[TrendingTopic] = []
@@ -222,7 +222,9 @@ class AiRadar:
             ],
         }
 
-    def evidence_for_topic(self, topic: TrendingTopic, limit: int = 12) -> list[Headline]:
+    def evidence_for_topic(
+        self, topic: TrendingTopic, limit: int = 12, now: datetime | None = None
+    ) -> list[Headline]:
         """Return stable, source-diverse headline evidence for one topic.
 
         One deterministic representative per source keeps downstream notices
@@ -230,6 +232,7 @@ class AiRadar:
         """
         if limit <= 0:
             return []
+        now = now or datetime.now(UTC)
         selected: dict[str, Headline] = {}
         allowed_sources = set(topic.sources)
         ordered_items = sorted(
@@ -239,6 +242,14 @@ class AiRadar:
         for item in ordered_items:
             if item.source_id not in allowed_sources or item.source_id in selected:
                 continue
+            stamp = item.published_at or item.fetched_at
+            if stamp is None or not self._is_current(stamp, now):
+                continue
             if topic.term in set(extract_terms(item.title)):
                 selected[item.source_id] = item
         return [selected[source_id] for source_id in sorted(selected)[:limit]]
+
+    def _is_current(self, stamp: datetime, now: datetime) -> bool:
+        """Accept only timestamps in the trailing window, never future-dated data."""
+        age = now - stamp
+        return timedelta(0) <= age <= self.recency_window

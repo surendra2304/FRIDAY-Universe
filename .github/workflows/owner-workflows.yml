@@ -412,13 +412,16 @@ jobs:
             IntelX/tests/test_news_ingester.py \
             IntelX/tests/test_news_memora_broadcast.py \
             IntelX/tests/test_memora_event_publisher.py
-      - name: IntelX synthesis verification contracts
+      - name: IntelX synthesis and AI-radar freshness contracts
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.intelx == 'true'
         env:
           PYTHONPATH: IntelX
         run: |
           python -m pip install -r IntelX/requirements.txt
-          python -m pytest -q IntelX/tests/test_int005_verification_pass.py
+          python -m pytest -q \
+            IntelX/tests/test_int005_verification_pass.py \
+            IntelX/tests/test_ig2_int05_ai_radar.py \
+            IntelX/tests/test_ig_intelx_wiring_feeds.py
       - name: Stratex forward-test and self-experiment contracts
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.stratex == 'true'
         run: |
