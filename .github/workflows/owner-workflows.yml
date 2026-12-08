@@ -319,6 +319,7 @@ jobs:
             Forge/tests/unit/test_orchestrator_task_lesson.py \
             Forge/tests/unit/test_orchestrator_lesson_recall.py \
             Forge/tests/unit/test_unguarded_writers_guard.py \
+            Forge/tests/unit/test_polyglot_compiler.py \
             Forge/tests/unit/test_repair_refactor_guard.py \
             Forge/tests/unit/test_generic_funnel_guard.py
       - name: Direct memory evidence outranks graph-only context

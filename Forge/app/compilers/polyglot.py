@@ -636,11 +636,16 @@ class PolyglotCompilerMatrix:
         results: dict[LanguageTarget, CompilationResult] = {}
         grouped_files: dict[LanguageTarget, list[Path]] = {}
 
+        excluded_dirs = {".venv", "venv", "__pycache__", "node_modules", "target", ".git"}
         for p in workspace.rglob("*"):
             if p.is_file():
-                # Avoid node_modules, .venv, etc.
-                parts = set(p.parts)
-                if parts.intersection({".venv", "venv", "__pycache__", "node_modules", "target", ".git"}):
+                # Match only directories below the workspace. Absolute parent names
+                # (for example /tmp/target/build) must not suppress project sources.
+                try:
+                    relative_parts = p.relative_to(workspace).parts
+                except ValueError:
+                    continue
+                if excluded_dirs.intersection(relative_parts[:-1]):
                     continue
                 lang = self.detect_target(p)
                 if lang:

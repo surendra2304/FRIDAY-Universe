@@ -141,3 +141,16 @@ def test_polyglot_compiler_matrix_workspace_compilation() -> None:
         py_res = results[LanguageTarget.PYTHON]
         assert py_res.is_success is True
         assert py_res.status == CompilationStatus.SUCCESS
+
+
+def test_polyglot_compiler_matrix_ignores_excluded_names_above_workspace() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        workspace = Path(tmp_dir) / "target" / "build" / "project"
+        workspace.mkdir(parents=True)
+        source = workspace / "main.py"
+        source.write_text("value = 42\n", encoding="utf-8")
+
+        results = PolyglotCompilerMatrix().compile_matrix(workspace)
+
+        assert LanguageTarget.PYTHON in results
+        assert results[LanguageTarget.PYTHON].is_success is True
