@@ -84,3 +84,32 @@ def test_cleanup_workspace(temp_dir: Path):
     cleaned = wm.cleanup_workspace(task_id)
     assert cleaned is True
     assert not paths.root.exists()
+
+
+def test_create_workspace_rejects_task_id_path_traversal(tmp_path: Path):
+    settings = Settings()
+    settings.base_dir = tmp_path
+    settings.workspaces_dir = Path("workspaces")
+    wm = WorkspaceManager(settings=settings)
+
+    with pytest.raises(ValueError, match="Invalid task ID"):
+        wm.create_workspace("task/../../outside")
+
+    assert not (tmp_path / "outside").exists()
+
+
+def test_create_workspace_rejects_symlinked_task_root_outside_workspaces(tmp_path: Path):
+    settings = Settings()
+    settings.base_dir = tmp_path
+    settings.workspaces_dir = Path("workspaces")
+    wm = WorkspaceManager(settings=settings)
+    workspaces = tmp_path / "workspaces"
+    workspaces.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (workspaces / "task_escape").symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="escapes trusted workspaces root"):
+        wm.create_workspace("escape")
+
+    assert list(outside.iterdir()) == []

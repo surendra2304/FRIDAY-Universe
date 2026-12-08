@@ -58,11 +58,27 @@ class WorkspaceManager:
         self.settings = settings or get_settings()
 
     def get_task_workspace_dir(self, task_id: str) -> Path:
-        """Return the root path for a given task ID."""
-        # Sanitize task_id prefix if needed
+        """Return a task root confined to the configured workspaces directory."""
+        if not task_id or "/" in task_id or "\\" in task_id or "\x00" in task_id:
+            raise ValueError(f"Invalid task ID for workspace path: {task_id!r}")
+
+        # Sanitize task_id prefix if needed. Resolve after joining as well:
+        # an existing task-root symlink must not redirect workspace creation
+        # or reads outside the trusted workspaces directory.
         folder_name = task_id if task_id.startswith("task") else f"task_{task_id}"
-        base_workspaces = self.settings.base_dir / self.settings.workspaces_dir
-        return base_workspaces / folder_name
+        base_workspaces = canonical_path(
+            self.settings.base_dir / self.settings.workspaces_dir
+        )
+        root_dir = canonical_path(base_workspaces / folder_name)
+        try:
+            root_dir.relative_to(base_workspaces)
+        except ValueError as exc:
+            raise ValueError(
+                f"Task workspace '{task_id}' escapes trusted workspaces root '{base_workspaces}'"
+            ) from exc
+        if root_dir == base_workspaces:
+            raise ValueError("Task workspace cannot be the workspaces root directory")
+        return root_dir
 
     def create_workspace(
         self,
