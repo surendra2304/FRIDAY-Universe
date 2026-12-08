@@ -398,30 +398,31 @@ jobs:
       - name: Encrypt newest unified backup for the offsite copy (G3)
         if: success()
         timeout-minutes: 60
-        uses: appleboy/ssh-action@v1.2.5
         env:
           BACKUP_ARTIFACT_PASSPHRASE: ${{ secrets.BACKUP_ARTIFACT_PASSPHRASE }}
-        with:
-          host: ${{ secrets.SERVER1_HOST }}
-          username: ubuntu
-          key: ${{ secrets.ORACLE_SSH_KEY }}
-          # 45m: successful encrypt steps reached 27m against the old
-          # 30m cap (runs 121-141) — too tight for volume growth.
-          command_timeout: 45m
-          envs: BACKUP_ARTIFACT_PASSPHRASE
-          script: |
-            set -e
-            if [ -z "$BACKUP_ARTIFACT_PASSPHRASE" ]; then
-              echo "::warning::BACKUP_ARTIFACT_PASSPHRASE secret is not set — offsite copy SKIPPED (TASK-SEN-009 G3). Create the secret to enable encrypted offsite artifacts; plaintext is never uploaded."
-              exit 0
-            fi
-            cd /var/backups/friday-universe
-            LATEST=$(sudo ls -1d [0-9]*/ | sort | tail -1)
-            echo "Encrypting newest unified backup: $LATEST"
-            sudo tar czf - "$LATEST" | openssl enc -aes-256-cbc -salt -pbkdf2 \
-              -pass env:BACKUP_ARTIFACT_PASSPHRASE \
-              -out "$HOME/friday-backup-offsite.tar.gz.enc"
-            sha256sum "$HOME/friday-backup-offsite.tar.gz.enc"
+          SERVER1_HOST: ${{ secrets.SERVER1_HOST }}
+        run: |
+          if [ -z "$BACKUP_ARTIFACT_PASSPHRASE" ]; then
+            echo "::warning::BACKUP_ARTIFACT_PASSPHRASE secret is not set — offsite copy SKIPPED (TASK-SEN-009 G3). Create the secret to enable encrypted offsite artifacts; plaintext is never uploaded."
+            exit 0
+          fi
+          mkdir -p ~/.ssh
+          printf '%s' "${{ secrets.ORACLE_SSH_KEY }}" > ~/.ssh/offsite_key
+          chmod 600 ~/.ssh/offsite_key
+          # Send the passphrase only as SSH stdin. Embedding it in a remote
+          # shell export makes it visible in process listings on Server 1.
+          ssh -i ~/.ssh/offsite_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
+            "ubuntu@$SERVER1_HOST" 'set -euo pipefail
+              IFS= read -r BACKUP_ARTIFACT_PASSPHRASE
+              export BACKUP_ARTIFACT_PASSPHRASE
+              cd /var/backups/friday-universe
+              LATEST=$(sudo ls -1d [0-9]*/ | sort | tail -1)
+              echo "Encrypting newest unified backup: $LATEST"
+              sudo tar czf - "$LATEST" | openssl enc -aes-256-cbc -salt -pbkdf2 \
+                -pass env:BACKUP_ARTIFACT_PASSPHRASE \
+                -out "$HOME/friday-backup-offsite.tar.gz.enc"
+              sha256sum "$HOME/friday-backup-offsite.tar.gz.enc"' \
+            <<< "$BACKUP_ARTIFACT_PASSPHRASE"
 
       - name: Download the encrypted offsite copy
         if: success()
