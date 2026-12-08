@@ -477,10 +477,10 @@ async def _health_payload() -> dict[str, Any]:
 
     ``storage`` is a live check: ``verify_schema()`` opens a real
     connection and inspects the live schema on every call (§6 Q6 — no
-    caching). ``forecasting`` separately runs a bounded in-process GARCH
-    volatility-model probe on four deterministic values; it does not access
-    storage, providers, or the network. Storage readiness is never used as
-    evidence of forecasting ability.
+    caching). ``forecasting`` runs a bounded in-process GARCH model probe;
+    in production, its state also reflects whether configured inputs are
+    synthetic or have been verified by a live source probe. Storage readiness
+    is never used as evidence of forecasting ability.
     """
     from futuris.storage.db import verify_schema
 
@@ -521,6 +521,7 @@ async def _health_payload() -> dict[str, Any]:
             "detail": detail,
         }
     forecasting_cap = _probe_forecasting_capability(observed_at)
+    forecasting_cap = _apply_production_input_status(forecasting_cap, observed_at)
     capabilities: dict[str, Any] = {
         "storage": storage_cap,
         "forecasting": forecasting_cap,
@@ -539,6 +540,47 @@ async def _health_payload() -> dict[str, Any]:
         "capabilities": capabilities,
         "dependencies": dependencies,
         "storage": storage,
+    }
+
+
+def _apply_production_input_status(
+    forecasting_cap: dict[str, Any], checked_at: str
+) -> dict[str, Any]:
+    """Do not call forecasting production-ready when its configured inputs are unverified.
+
+    The local model probe is deliberately deterministic and proves only that the
+    model code can fit and predict. Production readiness also depends on the
+    scheduler's telemetry source. Synthetic inputs are explicitly degraded;
+    configured remote sources remain unknown until a live data probe exists.
+    """
+    from futuris.infra.config import settings
+    from futuris.upgrade.safe_config import is_production_environment
+
+    if not is_production_environment(settings.APP_ENV):
+        return forecasting_cap
+    if forecasting_cap.get("state") != "ok":
+        return forecasting_cap
+
+    source = settings.FUTURIS_TELEMETRY_SOURCE
+    if source == "synthetic":
+        detail = "SYNTHETIC_PRODUCTION_INPUTS"
+        evidence = (
+            "local model fit passed, but the production scheduler uses synthetic telemetry; "
+            "real-world forecast inputs are not verified"
+        )
+        state = "degraded"
+    else:
+        detail = "LIVE_INPUTS_UNVERIFIED"
+        evidence = (
+            f"local model fit passed; configured telemetry source '{source}' has no live "
+            "data probe, so real-world forecast inputs remain unverified"
+        )
+        state = "unknown"
+    return {
+        "state": state,
+        "detail": detail,
+        "evidence": evidence,
+        "checked_at": checked_at,
     }
 
 
