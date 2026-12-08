@@ -453,13 +453,20 @@ async def top_level_stream(req: DirectStreamRequest):
     )
 
     async def _token_generator():
+        # SSE clients reconnect after network interruptions. A stable event id
+        # lets clients detect duplicate terminal events without changing the
+        # token payload contract.
+        event_id = 0
         try:
             async for chunk in model_gateway.stream(provider="groq", request=prov_req, stage_name="top_level_stream"):
-                yield f"data: {json.dumps({'token': chunk, 'done': False})}\n\n"
+                event_id += 1
+                yield f"id: {event_id}\ndata: {json.dumps({'token': chunk, 'done': False})}\n\n"
         except Exception as exc:
-            yield f"data: {json.dumps({'error': str(exc), 'done': True})}\n\n"
+            event_id += 1
+            yield f"id: {event_id}\ndata: {json.dumps({'error': str(exc), 'done': True})}\n\n"
             return
-        yield f"data: {json.dumps({'done': True})}\n\n"
+        event_id += 1
+        yield f"id: {event_id}\ndata: {json.dumps({'done': True})}\n\n"
 
     return StreamingResponse(
         _token_generator(),
