@@ -101,6 +101,12 @@ def _public_framed_render_qa(
         return None
     if edit_mode != "subtitle_only":
         raise ValueError("Public source excerpts must use subtitle-only editing")
+    if (
+        render_options.get("use_voiceover") is True
+        or bool(str(render_options.get("voiceover_path") or "").strip())
+        or bool(str(render_options.get("narration") or "").strip())
+    ):
+        raise ValueError("Public subtitle-only excerpts must not include voiceover or narration")
     if render_options.get("bgm_real_track") is not True:
         raise ValueError(
             "Public subtitle-only excerpts require a category-matched library music track"
