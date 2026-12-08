@@ -258,6 +258,7 @@ jobs:
             FRIDAY/tests/test_inference_mesh_router_contract.py \
             FRIDAY/tests/test_friday_health_contract.py \
             FRIDAY/tests/test_futuris_forecast_dispatch_route.py \
+            FRIDAY/tests/test_dispatch_receipt_persistence.py \
             FRIDAY/tests/test_task_records_oracle.py \
             FRIDAY/tests/test_agent_health_proxy.py \
             FRIDAY/tests/test_fleet_probe_labelling.py \
