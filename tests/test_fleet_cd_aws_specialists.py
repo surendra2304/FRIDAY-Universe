@@ -99,6 +99,7 @@ def test_deploy_stages_reviewed_delta_then_runs_guarded_remote_transaction(
     remote_script = deploy_calls[2][1]
     assert remote_script == deploy.REMOTE_TRANSACTION
     assert "target preimage differs" in remote_script
+    assert "target preimage should be absent" in remote_script
     assert "set(files) != set(expected_preimages)" in remote_script
     assert "backup_root" in remote_script and "rollback()" in remote_script
     assert 'payload.get("evidence_class") == "capability_report"' in remote_script

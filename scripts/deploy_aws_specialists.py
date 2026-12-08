@@ -38,9 +38,11 @@ TARGETS = {
 # Any mismatch is unreviewed drift and must stop deployment before writes.
 EXPECTED_PREIMAGES = {
     "Futuris": {
-        "futuris/connectors/market_target.py": "f1514ab357ef212b607a77ffadf6e39ec849393e",
+        # This connector was added after the active source tree was deployed.
+        "futuris/connectors/market_target.py": None,
         "futuris/core/universe_domains.py": "bf2eec205fbb22159671f0e920b0637fec19ec2f",
-        "futuris/infra/scheduler.py": "0a4e3e981c49b619ab75052b73ade5d49d662ea5",
+        # This exact live blob is commit 6d1a8845 (FUT-043), a known repo state.
+        "futuris/infra/scheduler.py": "3d66d6bf37cbe1726ee2da47b6f681973bf7a4f2",
     },
     "IntelX": {
         "intelx/api/v1/health.py": "6eea0c24150caa7e0402797d25728214a860fc6d",
@@ -191,6 +193,10 @@ if set(files) != set(expected_preimages):
     raise SystemExit("staged file set does not match reviewed deployment delta")
 for relative, expected in expected_preimages.items():
     current = root / relative
+    if expected is None:
+        if current.exists() or current.is_symlink():
+            raise SystemExit(f"target preimage should be absent for {relative}; refusing deployment")
+        continue
     if current.is_symlink() or not current.is_file():
         raise SystemExit(f"target preimage is absent or unsafe for {relative}")
     digest = subprocess.run(["sha1sum", str(current)], capture_output=True, text=True, check=True).stdout.split()[0]
