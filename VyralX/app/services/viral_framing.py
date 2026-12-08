@@ -1824,6 +1824,7 @@ def produce_framed_short(
             "tail_trim": tail_trim_reason,
             "hold_for_review": hold_for_review,
             "bgm_source": bgm_source,
+            "bgm_category": category,
             # TASK-VYR-038: the per-job gate field — True only when the bed
             # is a real library track, so a supervised cycle can gate on
             # it without string-matching the label.
@@ -1877,6 +1878,7 @@ def produce_framed_short(
         "tail_trim": tail_trim_reason,
         "hold_for_review": hold_for_review,
         "bgm_source": bgm_source,
+        "bgm_category": category,
         "bgm_real_track": is_real_track_label(bgm_source),
         "excerpt": {"start": excerpt_start, "seconds": excerpt_seconds},
         "series": category,

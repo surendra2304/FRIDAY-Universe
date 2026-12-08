@@ -168,7 +168,12 @@ def select_track(
         return None
     wanted = str(category or "").strip().upper()
     matched = [track for track in tracks if wanted and wanted in track["categories"]]
-    pool = matched or tracks
+    # A category-specific render must never inherit an unrelated track.
+    # Returning None selects the labelled synth fallback; public excerpt QA
+    # then holds it until a real category-matched track is available.
+    if wanted and not matched:
+        return None
+    pool = matched if wanted else tracks
     wanted_style = str(style or "").strip().lower()
     if wanted_style:
         styled = [track for track in pool if wanted_style in track["styles"]]
