@@ -160,8 +160,12 @@ class AiRadarHook:
         async def _loop() -> None:
             while True:
                 try:
-                    fresh = await radar.poll_once()
-                    if fresh and getattr(get_settings(), "AI_RADAR_FUTURIS_DELIVERY", False):
+                    await radar.poll_once()
+                    # Check the shared radar buffer every sweep, even when this
+                    # poll added no headlines. Another caller may have filled
+                    # the buffer first; gating delivery on `fresh` would leave
+                    # an eligible trend stranded until a novel item appears.
+                    if getattr(get_settings(), "AI_RADAR_FUTURIS_DELIVERY", False):
                         from intelx.ingestion.feed_service import deliver_ai_radar_to_futuris
 
                         delivery = await deliver_ai_radar_to_futuris(
