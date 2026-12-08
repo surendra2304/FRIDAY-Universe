@@ -1,18 +1,25 @@
+import asyncio
 import tempfile
-from datetime import datetime, timezone
-UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
+from datetime import datetime, timedelta, timezone
+
+UTC = timezone.utc  # noqa: UP017 - keep compatibility with Python 3.10
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Response, status
 from fastapi.responses import JSONResponse
+from sqlalchemy import desc, func, select
 
 from intelx.core.metrics import get_metrics_payload
 from intelx.core.settings import Settings, get_settings
 from intelx.core.version import PROJECT_NAME, __version__
-from intelx.db.session import check_database_health
+from intelx.db.models import Document, Source, TrustTier
+from intelx.db.session import check_database_health, get_sessionmaker
 
 router = APIRouter(tags=["Health & Telemetry"])
+
+_RESEARCH_FRESHNESS = timedelta(hours=24)
+_RESEARCH_PROBE_TIMEOUT_SECONDS = 1.5
 
 
 async def _probe_database() -> bool:
@@ -38,6 +45,63 @@ async def _probe_storage(settings: Settings) -> bool:
         return True
     except Exception:
         return False
+
+
+async def _probe_research() -> dict[str, str]:
+    """Verify recent IntelX research from persisted, usable source records.
+
+    This is a read-only, single-row query over source-backed documents.
+    Config, seeded examples without a persisted source, quarantined or
+    blocked material, and source records without normalized documents do
+    not count. The query is time bounded so /health cannot wait indefinitely.
+    """
+    observed_at = datetime.now(UTC)
+    try:
+        async def latest_source_time():
+            async with get_sessionmaker()() as session:
+                stmt = (
+                    select(Source.retrieved_at)
+                    .join(Document, Document.source_id == Source.id)
+                    .where(
+                        func.trim(Document.text) != "",
+                        Source.trust_tier.in_([TrustTier.STANDARD, TrustTier.TRUSTED]),
+                        Source.robots_ok.is_(True),
+                        Source.injection_risk.is_(False),
+                    )
+                    .order_by(desc(Source.retrieved_at))
+                    .limit(1)
+                )
+                return (await session.execute(stmt)).scalar_one_or_none()
+
+        retrieved_at = await asyncio.wait_for(
+            latest_source_time(), timeout=_RESEARCH_PROBE_TIMEOUT_SECONDS
+        )
+    except Exception:
+        return {
+            "state": "unavailable",
+            "detail": "RESEARCH_PROBE_UNAVAILABLE",
+            "evidence": "bounded read-only source-backed research probe failed",
+        }
+
+    if retrieved_at is None:
+        return {
+            "state": "unknown",
+            "detail": "INSUFFICIENT_SOURCE_EVIDENCE",
+            "evidence": "no persisted usable source-backed research document was found",
+        }
+    if retrieved_at.tzinfo is None:
+        retrieved_at = retrieved_at.replace(tzinfo=UTC)
+    age = observed_at - retrieved_at.astimezone(UTC)
+    if age < -timedelta(minutes=5) or age > _RESEARCH_FRESHNESS:
+        return {
+            "state": "unknown",
+            "detail": "STALE_SOURCE_EVIDENCE",
+            "evidence": "latest persisted usable source-backed research is outside the 24-hour freshness window",
+        }
+    return {
+        "state": "ok",
+        "evidence": "persisted usable source-backed research document retrieved within the last 24 hours",
+    }
 
 
 def _provider_configured(settings: Settings) -> bool:
@@ -93,13 +157,14 @@ def _capability_report(
     db_healthy: bool,
     storage_healthy: bool,
     provider_configured: bool,
+    research_probe: dict[str, str],
 ) -> dict[str, Any]:
     """Build the REL-004 §2.2 capability report for /health (TASK-REL-067).
 
-    Mapping (design §5, IntelX): capabilities.research (required; no
-    live probe exists today, so unknown / NO_LIVE_PROBE — and degraded /
-    MOCK_MODE in mock mode, because synthetic findings must never
-    present as ok), capabilities.model_provider (required when not
+    Mapping (design §5, IntelX): capabilities.research (required; in
+    live mode this comes from the bounded persisted-source probe, and in
+    mock mode is degraded / MOCK_MODE because synthetic findings must
+    never present as ok), capabilities.model_provider (required when not
     MOCK_MODE; config-only today, so unknown / CONFIG_ONLY per §2.2
     rule 7 — in MOCK_MODE unknown / MOCK_MODE, since there is no live
     provider to report); dependencies.database (required; the live
@@ -124,11 +189,7 @@ def _capability_report(
             "evidence": "provider is a local mock in MOCK_MODE; no live provider to report",
         }
     else:
-        research = {
-            "state": "unknown",
-            "detail": "NO_LIVE_PROBE",
-            "evidence": "no live research probe exists; research ability is not verified by this endpoint",
-        }
+        research = research_probe
         model_provider = {
             "state": "unknown",
             "detail": "CONFIG_ONLY",
@@ -228,13 +289,12 @@ async def health() -> JSONResponse:
     Answers "what can this agent actually do right now?": the §2.2
     capabilities + dependencies block with a derived top-level status
     (ok iff every required entry is ok, else degraded) and HTTP 200
-    iff ok, else 503. Honest consequence, stated plainly: /health is
-    degraded / 503 even with the database and storage ready, because
-    research is required and has no live probe (unknown /
-    NO_LIVE_PROBE; degraded / MOCK_MODE in mock mode). That is the
-    contract's outcome (§2.4 forbids reclassifying a required
+    iff ok, else 503. Research is verified only by fresh persisted
+    source-backed documents; missing/stale evidence remains unknown.
+    In mock mode research is degraded / MOCK_MODE. The contract
+    (§2.4) forbids reclassifying a required
     capability as optional to get a green status); it clears only
-    when a research probe is built. /readyz is unchanged in behaviour
+    when current source-backed evidence exists. /readyz is unchanged in behaviour
     (same 200/503 gates and fields) and shares these probes, so
     /health can never contradict /ready (§2.5).
     """
@@ -242,11 +302,21 @@ async def health() -> JSONResponse:
     db_healthy = await _probe_database()
     storage_healthy = await _probe_storage(settings)
     provider_configured = _provider_configured(settings)
+    research_probe = (
+        {
+            "state": "degraded",
+            "detail": "MOCK_MODE",
+            "evidence": "mock mode: findings are synthetic; research cannot report ok",
+        }
+        if settings.MOCK_MODE
+        else await _probe_research()
+    )
     payload = _capability_report(
         settings,
         db_healthy=db_healthy,
         storage_healthy=storage_healthy,
         provider_configured=provider_configured,
+        research_probe=research_probe,
     )
     status_code = (
         status.HTTP_200_OK

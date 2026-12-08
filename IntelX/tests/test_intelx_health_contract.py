@@ -10,12 +10,19 @@ silently re-merge.
 """
 
 import json
+import uuid
+from datetime import datetime, timedelta, timezone
+
+UTC = timezone.utc  # noqa: UP017 - keep compatibility with Python 3.10
 
 import pytest
 from httpx import AsyncClient
 
 import intelx.api.v1.health as health_module
+from intelx.core.enums import SourceKind, TrustTier
 from intelx.core.settings import Settings
+from intelx.db.models import Document, Source
+from intelx.db.session import get_sessionmaker
 
 
 @pytest.fixture
@@ -73,11 +80,10 @@ async def test_health_mock_mode_is_degraded_with_mock_research(client: AsyncClie
 
 
 @pytest.mark.asyncio
-async def test_health_live_mode_research_unknown_no_live_probe(
+async def test_health_live_mode_without_source_evidence_stays_unknown(
     client: AsyncClient, monkeypatch, tmp_path
 ):
-    """Outside MOCK_MODE with a configured provider, research is still
-    unknown/NO_LIVE_PROBE — no probe exists — so /health stays 503.
+    """A configured provider and empty source store cannot prove research.
     The provider is config-only (CONFIG_ONLY), never ok on config alone,
     and no key material appears anywhere in the payload."""
     settings = Settings(
@@ -100,8 +106,8 @@ async def test_health_live_mode_research_unknown_no_live_probe(
     assert data["mock_mode"] is False
     assert data["capabilities"]["research"] == {
         "state": "unknown",
-        "detail": "NO_LIVE_PROBE",
-        "evidence": "no live research probe exists; research ability is not verified by this endpoint",
+        "detail": "INSUFFICIENT_SOURCE_EVIDENCE",
+        "evidence": "no persisted usable source-backed research document was found",
     }
     assert data["capabilities"]["model_provider"] == {
         "state": "unknown",
@@ -109,6 +115,85 @@ async def test_health_live_mode_research_unknown_no_live_probe(
         "evidence": "provider config present; no live probe",
     }
     assert "local-inference-test-key" not in json.dumps(data)
+
+
+async def _insert_source_document(
+    retrieved_at: datetime, *, trust=TrustTier.TRUSTED, text="Observed research"
+):
+    source_id = uuid.uuid4().hex
+    async with get_sessionmaker()() as session:
+        session.add(Source(
+            id=source_id, kind=SourceKind.WEB, location="https://research.example/item",
+            domain="research.example", title="Persisted source", retrieved_at=retrieved_at,
+            fingerprint=uuid.uuid4().hex, trust_tier=trust, robots_ok=True,
+            injection_risk=False,
+        ))
+        session.add(Document(id=uuid.uuid4().hex, source_id=source_id, text=text))
+        await session.commit()
+
+
+@pytest.mark.asyncio
+async def test_health_research_ok_requires_recent_persisted_source_document(
+    client: AsyncClient, monkeypatch, tmp_path
+):
+    settings = Settings(MOCK_MODE=False, LLM_PROVIDER="inference", DATA_DIR=str(tmp_path))
+    monkeypatch.setattr(health_module, "get_settings", lambda: settings)
+
+    async def database_is_healthy():
+        return True
+
+    monkeypatch.setattr(health_module, "check_database_health", database_is_healthy)
+    await _insert_source_document(datetime.now(UTC) - timedelta(minutes=5))
+    response = await client.get("/health")
+    data = response.json()
+    assert data["capabilities"]["research"] == {
+        "state": "ok",
+        "evidence": "persisted usable source-backed research document retrieved within the last 24 hours",
+    }
+
+
+@pytest.mark.asyncio
+async def test_health_research_stale_and_unusable_sources_do_not_pass(
+    client: AsyncClient, monkeypatch, tmp_path
+):
+    settings = Settings(MOCK_MODE=False, LLM_PROVIDER="inference", DATA_DIR=str(tmp_path))
+    monkeypatch.setattr(health_module, "get_settings", lambda: settings)
+
+    async def database_is_healthy():
+        return True
+
+    monkeypatch.setattr(health_module, "check_database_health", database_is_healthy)
+    await _insert_source_document(datetime.now(UTC) - timedelta(days=3))
+    await _insert_source_document(datetime.now(UTC), trust=TrustTier.QUARANTINE)
+    await _insert_source_document(datetime.now(UTC), text="   ")
+    response = await client.get("/health")
+    assert response.status_code == 503
+    assert response.json()["capabilities"]["research"] == {
+        "state": "unknown",
+        "detail": "STALE_SOURCE_EVIDENCE",
+        "evidence": "latest persisted usable source-backed research is outside the 24-hour freshness window",
+    }
+
+
+@pytest.mark.asyncio
+async def test_health_research_probe_failure_is_non_ok(
+    client: AsyncClient, monkeypatch, tmp_path
+):
+    settings = Settings(MOCK_MODE=False, LLM_PROVIDER="inference", DATA_DIR=str(tmp_path))
+    monkeypatch.setattr(health_module, "get_settings", lambda: settings)
+
+    async def database_is_healthy():
+        return True
+
+    monkeypatch.setattr(health_module, "check_database_health", database_is_healthy)
+    monkeypatch.setattr(health_module, "get_sessionmaker", lambda: (_ for _ in ()).throw(RuntimeError()))
+    response = await client.get("/health")
+    assert response.status_code == 503
+    assert response.json()["capabilities"]["research"] == {
+        "state": "unavailable",
+        "detail": "RESEARCH_PROBE_UNAVAILABLE",
+        "evidence": "bounded read-only source-backed research probe failed",
+    }
 
 
 @pytest.mark.asyncio
