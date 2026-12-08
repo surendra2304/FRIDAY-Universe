@@ -780,12 +780,17 @@ class MultiVenueEngine:
         strategy_name: str = "",
         timeframe: str = "",
     ) -> Optional[UnifiedOrderResult]:
-        """Place order on specific venue with native SL/TP. NO RESTRICTIONS."""
+        """Place an order after venue availability and position-limit checks.
+
+        The venue adapter is called only after ``can_open_position`` approves
+        the entry; rejected entries are logged and returned as ``None``.
+        """
         if venue not in self.venues:
             logger.error(f"[MULTI_VENUE] Venue {venue} not available")
             return None
 
-        # All gates removed for demo testing - unlimited trading
+        # Keep entries bounded even on demo venues: this checks venue and
+        # portfolio position limits plus available margin before submission.
         can_open, reason = self.can_open_position(venue)
         if not can_open:
             logger.warning(f"[MULTI_VENUE] Cannot open position on {venue}: {reason}")
