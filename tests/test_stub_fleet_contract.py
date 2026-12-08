@@ -44,6 +44,17 @@ def test_vyralx_uses_its_own_route_only(stub):
     assert post(stub, "/vyralx/v1/task/execute", envelope("VyralX", "create_content")).status_code == 404
 
 
+def test_futuris_forecast_requires_a_real_target(stub):
+    missing = post(stub, "/futuris/v1/forecasts", {"horizon": "24h"})
+    assert missing.status_code == 422
+    valid = post(stub, "/futuris/v1/forecasts", {
+        "target": "market:crypto:BTCUSDT:volatility_24h", "horizon": "24h",
+    })
+    assert valid.status_code == 201
+    assert valid.json()["target"] == "market:crypto:BTCUSDT:volatility_24h"
+    assert valid.json()["stub"] is True
+
+
 def test_unsupported_action_is_rejected(stub):
     r = post(stub, "/inference/v1/task/execute", envelope(action="definitely_not_an_action"))
     assert r.status_code == 422 and r.json()["error"] == "unsupported_action"

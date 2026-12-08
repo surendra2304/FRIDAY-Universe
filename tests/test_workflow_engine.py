@@ -215,6 +215,34 @@ class TestWorkflowDependencies:
         result = engine.execute_workflow(wf.workflow_id)
         assert result.status == "completed"
 
+    def test_failed_forecast_blocks_dependent_trade(self):
+        from types import SimpleNamespace
+        from universe_workflow_engine import UniverseWorkflowEngine
+
+        engine = UniverseWorkflowEngine()
+        wf = engine.create_workflow("Forecast before trade")
+        forecast = engine.add_step(
+            wf.workflow_id, "Forecast", "Futuris", "forecast",
+            {"target": "market:crypto:BTCUSDT:volatility_24h"},
+        )
+        trade = engine.add_step(
+            wf.workflow_id, "Trade", "Stratex", "trade", {"action": "buy"},
+            depends_on=[forecast.step_id],
+        )
+        dispatched = []
+
+        def fail_forecast(agent, action, payload):
+            dispatched.append((agent, action))
+            return SimpleNamespace(status="failed", result="", error="no forecast")
+
+        engine._dispatch_bus.dispatch = fail_forecast
+        result = engine.execute_workflow(wf.workflow_id)
+
+        assert result.status == "failed"
+        assert forecast.status == "failed"
+        assert trade.status == "blocked"
+        assert dispatched == [("Futuris", "forecast")]
+
     def test_complex_dependency_chain(self):
         """Test a complex dependency chain."""
         from universe_workflow_engine import UniverseWorkflowEngine

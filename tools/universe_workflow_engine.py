@@ -241,6 +241,19 @@ class UniverseWorkflowEngine:
         workflow.status = "running"
 
         for step in workflow.steps:
+            incomplete_dependencies = [
+                dependency_id
+                for dependency_id in step.depends_on
+                if not any(
+                    candidate.step_id == dependency_id and candidate.status == "completed"
+                    for candidate in workflow.steps
+                )
+            ]
+            if incomplete_dependencies:
+                step.status = "blocked"
+                step.error = "Dependencies did not complete: " + ", ".join(incomplete_dependencies)
+                step.completed_at = time.time()
+                continue
             step.status = "running"
             step.started_at = time.time()
             try:
@@ -314,7 +327,7 @@ class UniverseWorkflowEngine:
         """Workflow: Futuris forecasts → Stratex trades → Memora stores."""
         wf = self.create_workflow("Forecast Pipeline", "Forecast and trade on forecast")
         self.add_step(wf.workflow_id, "Forecast market", "Futuris", "forecast",
-                      {"market": "crypto"}, depends_on=[])
+                      {"target": "market:crypto:BTCUSDT:volatility_24h", "horizon": "24h"}, depends_on=[])
         self.add_step(wf.workflow_id, "Execute trade", "Stratex", "trade",
                       {"based_on": "forecast"}, depends_on=[wf.steps[0].step_id])
         self.add_step(wf.workflow_id, "Store results", "Memora", "recall",
