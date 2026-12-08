@@ -20,13 +20,18 @@ async function scenario(name) {
   let status = 'idle', message = '', diagnosticPosts = 0;
   const noop = () => {};
   const roomRef = { current: null };
+  const connectingRoomRef = { current: null };
   const intentionalEndRef = { current: false };
+  const ConnectionState = { Connected: 'connected', Disconnected: 'disconnected' };
   class Room {
     constructor() {
       this.connected = false;
+      this.state = ConnectionState.Disconnected;
       this.disconnects = 0;
+      this.microphoneEnables = 0;
       this.events = new Map();
       this.localParticipant = { setMicrophoneEnabled: async () => {
+        this.microphoneEnables++;
         if (['microphone_denied', 'cleanup_failure'].includes(name)) throw Error('Permission denied');
         if (name === 'microphone_missing') throw Error('Requested device not found');
         if (name === 'startup_disconnect_without_rejection') {
@@ -46,11 +51,20 @@ async function scenario(name) {
         await this.events.get('Disconnected')?.();
         throw Error('Connection failed during startup');
       }
+      if (name === 'end_during_reconnect' && rooms.length === 2) {
+        intentionalEndRef.current = true;
+        status = 'idle';
+        const pending = connectingRoomRef.current;
+        connectingRoomRef.current = null;
+        await pending?.disconnect();
+      }
       this.connected = true;
+      this.state = ConnectionState.Connected;
     }
     async disconnect() {
       this.disconnects++;
       this.connected = false;
+      this.state = ConnectionState.Disconnected;
       await this.events.get('Disconnected')?.();
       if (name === 'cleanup_failure') throw Error('Cleanup failed');
     }
@@ -58,9 +72,9 @@ async function scenario(name) {
   const context = vm.createContext({
     Error, Room, status,
     RoomEvent: new Proxy({}, { get: (_, key) => String(key) }),
-    Track: { Kind: { Audio: 'audio' } },
+    Track: { Kind: { Audio: 'audio' } }, ConnectionState,
     crypto: { randomUUID: () => 'offline-fixture-uuid' },
-    roomRef, intentionalEndRef,
+    roomRef, connectingRoomRef, intentionalEndRef,
     lastActivityRef: { current: Date.now() }, connectedAtRef: { current: 0 },
     sessionIdRef: { current: '' }, sessionStartRef: { current: Date.now() },
     setStatus: value => { status = value; }, setMessage: value => { message = value; },
@@ -78,6 +92,18 @@ async function scenario(name) {
   vm.runInContext(js + '\nglobalThis.runActualStartCall = startCall;', context);
   await context.runActualStartCall();
   await Promise.resolve();
+  if (['reconnect_success', 'reconnect_twice', 'end_during_reconnect'].includes(name)) {
+    const original = rooms[0];
+    original.connected = false;
+    original.state = ConnectionState.Disconnected;
+    await original.events.get('Disconnected')?.();
+    if (name === 'reconnect_twice') {
+      const replacement = roomRef.current;
+      replacement.connected = false;
+      replacement.state = ConnectionState.Disconnected;
+      await replacement.events.get('Disconnected')?.();
+    }
+  }
   const failures = ['microphone_denied', 'microphone_missing', 'token_failure', 'connect_failure', 'startup_disconnect', 'startup_disconnect_without_rejection', 'cleanup_failure'];
   if (failures.includes(name)) {
     assert.equal(status, 'error', name + ': preserve the real setup error');
@@ -87,6 +113,21 @@ async function scenario(name) {
     assert.equal(roomRef.current, null, name + ': no dangling component ref');
     assert.equal(diagnosticPosts, 0, name + ': not a completed voice session');
     if (name === 'cleanup_failure') assert.match(message, /Mic permission denied/, 'Cleanup must not mask the original error');
+  } else if (['reconnect_success', 'reconnect_twice', 'end_during_reconnect'].includes(name)) {
+    assert.equal(status, name === 'end_during_reconnect' ? 'idle' : 'connected');
+    assert.equal(rooms.length, name === 'reconnect_twice' ? 3 : 2);
+    if (name === 'end_during_reconnect') {
+      assert.equal(rooms[1].microphoneEnables, 0, 'End during connect must prevent microphone publication');
+      assert.equal(roomRef.current, null);
+    } else {
+      const current = rooms.at(-1);
+      assert.equal(roomRef.current, current);
+      assert.equal(current.microphoneEnables, 1);
+      for (const event of ['TrackSubscribed', 'TranscriptionReceived', 'DataReceived', 'TrackUnsubscribed', 'ActiveSpeakersChanged', 'ConnectionQualityChanged', 'Disconnected']) {
+        assert.equal(current.events.has(event), true, `replacement room must subscribe to ${event}`);
+      }
+      assert.equal(connectingRoomRef.current, null);
+    }
   } else {
     assert.equal(status, 'connected');
     assert.equal(roomRef.current, rooms[0]);
@@ -103,8 +144,9 @@ async function scenario(name) {
 
 (async () => {
   const tests = [];
-  for (const name of ['microphone_denied', 'microphone_missing', 'token_failure', 'connect_failure', 'startup_disconnect', 'startup_disconnect_without_rejection', 'cleanup_failure', 'successful_startup', 'intentional_end']) {
-    tests.push(await scenario(name));
+  for (const name of ['microphone_denied', 'microphone_missing', 'token_failure', 'connect_failure', 'startup_disconnect', 'startup_disconnect_without_rejection', 'cleanup_failure', 'successful_startup', 'intentional_end', 'reconnect_success', 'reconnect_twice', 'end_during_reconnect']) {
+    const result = await scenario(name);
+    tests.push(result);
   }
   console.log(JSON.stringify({ state: 'passed', network_calls: 0, owner_audio_accepted: false, source_sha256: crypto.createHash('sha256').update(source).digest('hex'), tests }, null, 2));
 })().catch(error => { console.error(error); process.exitCode = 1; });

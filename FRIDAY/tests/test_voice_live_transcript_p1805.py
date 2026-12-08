@@ -110,3 +110,27 @@ def test_partial_and_final_publish_in_order_even_if_partial_is_slow():
         assert sent[-1]["text"] == "check Stratex now"
 
     asyncio.run(scenario())
+
+
+def test_livekit_reconnect_rebinds_media_transcripts_and_disconnect_handlers():
+    voice_call = (
+        Path(__file__).resolve().parents[1] / "ui" / "components" / "VoiceCall.tsx"
+    ).read_text(encoding="utf-8")
+
+    assert "if (roomRef.current === targetRoom) roomRef.current = null;" in voice_call
+    assert "bindRoomMediaHandlers(fresh);" in voice_call
+    assert "bindDisconnectHandler(fresh);" in voice_call
+    assert "connectingRoomRef.current = fresh;" in voice_call
+    assert "connectingRoom?.disconnect();" in voice_call
+    assert voice_call.index(
+        "if (intentionalEndRef.current) {\n                await fresh.disconnect();"
+    ) < voice_call.index("await fresh.localParticipant.setMicrophoneEnabled")
+    for event in (
+        "TrackSubscribed",
+        "TranscriptionReceived",
+        "DataReceived",
+        "TrackUnsubscribed",
+        "ActiveSpeakersChanged",
+        "ConnectionQualityChanged",
+    ):
+        assert f"targetRoom.on(RoomEvent.{event}" in voice_call
