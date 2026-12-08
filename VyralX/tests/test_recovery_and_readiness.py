@@ -217,6 +217,48 @@ def test_terminal_friday_agent_task_reports_completion(monkeypatch: pytest.Monke
                 db.commit()
 
 
+def test_friday_completion_client_uses_vyralx_key_and_json(monkeypatch: pytest.MonkeyPatch):
+    from app.services import peers
+
+    settings_obj = SimpleNamespace(
+        friday_url="http://friday:10000",
+        friday_api_key="friday-owner-key",
+        vyralx_api_key="vyralx-peer-key",
+        api_key="operator-key",
+    )
+    monkeypatch.setattr(peers, "get_settings", lambda: settings_obj)
+    captured = {}
+
+    class Response:
+        content = b'{"status":"completed"}'
+
+        @staticmethod
+        def raise_for_status():
+            return None
+
+        @staticmethod
+        def json():
+            return {"status": "completed"}
+
+    def fake_post(url, **kwargs):
+        captured["url"] = url
+        captured.update(kwargs)
+        return Response()
+
+    monkeypatch.setattr(peers.httpx, "post", fake_post)
+    result = peers.post_friday_task_completion(
+        task_id="task-vyralx-1",
+        status="completed",
+        result='{"answer":"done"}',
+    )
+
+    assert result == {"status": "completed"}
+    assert captured["url"] == "http://friday:10000/api/v1/dispatch/completions"
+    assert captured["headers"]["X-Agent-Name"] == "VyralX"
+    assert captured["headers"]["X-API-Key"] == "vyralx-peer-key"
+    assert captured["json"]["task_id"] == "task-vyralx-1"
+
+
 def test_run_once_cycles_through_queues(monkeypatch: pytest.MonkeyPatch):
     """Test run_once rotating across render, project, and publish queue handlers."""
     # 1. Empty queues -> returns False
