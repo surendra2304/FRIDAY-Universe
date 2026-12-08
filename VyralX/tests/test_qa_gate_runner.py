@@ -151,3 +151,18 @@ def test_caption_gate_failed_on_nonzero_exit():
     res = runner_mod.caption_gate("abc123", "yt-dlp", None, 30.0, runner=fake)
     assert res["status"] == "FAILED"
     assert res["rc"] == 1
+
+
+def test_bgm_gate_failed_on_ffmpeg_nonzero_exit():
+    def fake(cmd, timeout):
+        return subprocess.CompletedProcess(
+            cmd, 1, stdout="mean_volume: -20.0 dB\n", stderr="decode error"
+        )
+
+    res = runner_mod.bgm_gate("broken.mp4", "ffmpeg", 30.0, runner=fake)
+    assert res == {
+        "status": "FAILED",
+        "reason": "ffmpeg_nonzero_exit",
+        "rc": 1,
+        "stderr_tail": "decode error",
+    }

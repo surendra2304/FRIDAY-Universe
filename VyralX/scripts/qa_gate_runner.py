@@ -255,6 +255,13 @@ def bgm_gate(
         proc = runner(cmd, timeout)
     except subprocess.TimeoutExpired:
         return {"status": "FAILED", "reason": "ffmpeg_timeout"}
+    if proc.returncode != 0:
+        return {
+            "status": "FAILED",
+            "reason": "ffmpeg_nonzero_exit",
+            "rc": proc.returncode,
+            "stderr_tail": (proc.stderr or "")[-500:],
+        }
     text = (proc.stderr or "") + (proc.stdout or "")
     mean = _MEAN_VOLUME_RE.search(text)
     peak = _MAX_VOLUME_RE.search(text)
