@@ -615,6 +615,23 @@ button {
   border-bottom-left-radius: 6px;
 }
 
+.stage .bubble.guest,
+.stage .bubble.speaker {
+  align-self: flex-start;
+  background: rgba(36, 31, 15, 0.72);
+  border: 1px solid rgba(245, 199, 91, 0.28);
+  border-bottom-left-radius: 6px;
+}
+
+.stage .live-speaker-label {
+  margin: 0 0 3px;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 /* TASK-P18-05: a live voice turn still being spoken — dimmed
    until its final settles the same bubble. Scoped to .stage per
    TASK-P18-04; the ULTRON twin lives in ultron.css. */

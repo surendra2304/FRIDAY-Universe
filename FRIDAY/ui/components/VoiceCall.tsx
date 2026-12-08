@@ -2,6 +2,7 @@
 
 import { Mic, MicOff, PhoneCall, PhoneOff, Radio } from "lucide-react";
 import { Room, RoomEvent, Track } from "livekit-client";
+import { resolveTranscriptSpeaker } from "@/lib/voice-speaker.mjs";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { apiBase, durationClock, fetchWorker, requestJson, type WorkerStatus } from "@/lib/wire";
 
@@ -43,7 +44,8 @@ export interface VoiceLinkControls {
    in place instead of stacking duplicates. */
 export interface LiveTurn {
   id: string;
-  role: "owner" | "friday";
+  role: "owner" | "friday" | "guest" | "speaker";
+  speakerLabel: string;
   text: string;
   final: boolean;
 }
@@ -273,10 +275,16 @@ export function VoiceCall({
          agent-side transcription only). Both land in the
          conversation panel through onLiveTurn. */
       room.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
-        const role = participant?.identity?.startsWith("owner-") ? "owner" : "friday";
+        const speaker = resolveTranscriptSpeaker(participant?.identity, participant?.name);
         for (const segment of segments) {
           if (!segment.text) continue;
-          onLiveTurn?.({ id: segment.id, role, text: segment.text, final: segment.final });
+          onLiveTurn?.({
+            id: segment.id,
+            role: speaker.role,
+            speakerLabel: speaker.label,
+            text: segment.text,
+            final: segment.final,
+          });
         }
       });
 
@@ -289,7 +297,13 @@ export function VoiceCall({
             final?: unknown;
           };
           if (typeof turn.id === "string" && typeof turn.text === "string" && turn.text) {
-            onLiveTurn?.({ id: turn.id, role: "owner", text: turn.text, final: turn.final === true });
+            onLiveTurn?.({
+              id: turn.id,
+              role: "owner",
+              speakerLabel: "Surendra",
+              text: turn.text,
+              final: turn.final === true,
+            });
           }
         } catch {
           /* a malformed transcript payload is dropped, never fatal */
