@@ -23,7 +23,11 @@ def test_public_subtitle_only_excerpt_requires_all_held_render_gates(monkeypatch
     monkeypatch.setattr("app.services.held_render_qa.run_held_render_qa", qa)
     result = worker._public_framed_render_qa(
         render,
-        {"edit_mode": "subtitle_only", "source_video_id": "source-123"},
+        {
+            "edit_mode": "subtitle_only",
+            "source_video_id": "source-123",
+            "bgm_real_track": True,
+        },
         "public",
     )
 
@@ -31,6 +35,26 @@ def test_public_subtitle_only_excerpt_requires_all_held_render_gates(monkeypatch
     assert seen["path"] == render
     assert seen["duration"] == 24.0
     assert seen["audio_stream_count"] == 1
+
+
+@pytest.mark.parametrize("bgm_real_track", [False, None])
+def test_public_subtitle_only_excerpt_requires_matched_library_bgm(
+    monkeypatch, bgm_real_track
+):
+    monkeypatch.setattr(
+        worker,
+        "probe_media",
+        lambda path: pytest.fail("BGM policy must fail before media probing"),
+    )
+    render_options = {
+        "edit_mode": "subtitle_only",
+        "source_video_id": "source-123",
+    }
+    if bgm_real_track is not None:
+        render_options["bgm_real_track"] = bgm_real_track
+
+    with pytest.raises(ValueError, match="category-matched library music track"):
+        worker._public_framed_render_qa("render.mp4", render_options, "public")
 
 
 def test_public_subtitle_only_excerpt_fails_closed_when_a_gate_fails(monkeypatch, tmp_path):
@@ -51,7 +75,11 @@ def test_public_subtitle_only_excerpt_fails_closed_when_a_gate_fails(monkeypatch
     with pytest.raises(ValueError, match="bgm, watermark"):
         worker._public_framed_render_qa(
             render,
-            {"edit_mode": "subtitle_only", "source_video_id": "source-123"},
+            {
+                "edit_mode": "subtitle_only",
+                "source_video_id": "source-123",
+                "bgm_real_track": True,
+            },
             "public",
         )
 
@@ -66,7 +94,11 @@ def test_public_legacy_source_excerpt_is_rejected_before_qa(monkeypatch, edit_mo
     with pytest.raises(ValueError, match="subtitle-only"):
         worker._public_framed_render_qa(
             "render.mp4",
-            {"edit_mode": edit_mode, "source_video_id": "source-123"},
+            {
+                "edit_mode": edit_mode,
+                "source_video_id": "source-123",
+                "bgm_real_track": True,
+            },
             "public",
         )
 

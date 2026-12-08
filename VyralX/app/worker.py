@@ -101,6 +101,10 @@ def _public_framed_render_qa(
         return None
     if edit_mode != "subtitle_only":
         raise ValueError("Public source excerpts must use subtitle-only editing")
+    if render_options.get("bgm_real_track") is not True:
+        raise ValueError(
+            "Public subtitle-only excerpts require a category-matched library music track"
+        )
     from app.services.held_render_qa import run_held_render_qa
 
     metadata = probe_media(render_path)
