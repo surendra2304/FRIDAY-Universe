@@ -221,8 +221,10 @@ class IntelXContextInjector:
                             report_id=uuid4(),
                             asset_or_sector=asset_or_sector,
                             published_at=ref_time - timedelta(days=1),
-                            summary="IntelX context for {asset_or_sector}: {len(findings)} "
-                                "findings, {len(signals)} signals.",
+                            summary=(
+                                f"IntelX context for {asset_or_sector}: {len(findings)} "
+                                f"findings, {len(signals)} signals."
+                            ),
                             sentiment_score=sentiment,
                             volatility_impact_factor=vol_factor,
                             key_findings=findings_texts,
