@@ -17,6 +17,9 @@ from core.memory.pipeline.write_service import MemoryWriteService
 
 logger = logging.getLogger(__name__)
 
+FAILURE_STATUSES = {"failure", "error", "crashed"}
+SUCCESS_STATUSES = {"success", "passed", "completed"}
+
 class TaskOutcome(BaseModel):
     task_name: str = Field(..., min_length=1, max_length=256, description="Name or domain of the task executed")
     status: str = Field(..., min_length=1, max_length=64, description="Outcome status: 'failure' or 'success'")
@@ -62,8 +65,8 @@ class ExperienceLearnerService:
         """
         Synthesizes failure modes and operational best practices from a batch of outcomes.
         """
-        failures = [o for o in outcomes if o.status.lower() in ["failure", "error", "crashed"]]
-        successes = [o for o in outcomes if o.status.lower() in ["success", "passed", "completed"]]
+        failures = [o for o in outcomes if o.status.lower() in FAILURE_STATUSES]
+        successes = [o for o in outcomes if o.status.lower() in SUCCESS_STATUSES]
 
         lessons = []
         if failures:
@@ -128,8 +131,8 @@ class ExperienceLearnerService:
             provenance={
                 "experience_domains": domains,
                 "outcomes_analyzed": len(outcomes),
-                "failure_count": len([o for o in outcomes if o.status.lower() == "failure"]),
-                "success_count": len([o for o in outcomes if o.status.lower() == "success"]),
+                "failure_count": sum(o.status.lower() in FAILURE_STATUSES for o in outcomes),
+                "success_count": sum(o.status.lower() in SUCCESS_STATUSES for o in outcomes),
                 "learning_timestamp": datetime.now(timezone.utc).isoformat()
             }
         )
