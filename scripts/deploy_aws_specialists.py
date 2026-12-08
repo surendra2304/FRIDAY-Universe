@@ -1,0 +1,373 @@
+"""Safely synchronize IntelX and Futuris from Oracle Server 2 to IntelX-Server.
+
+The active AWS checkout is a plain source tree, not a Git checkout. This
+deploys tracked application files without deleting remote files, touching
+runtime state, or copying environment files. A code-only snapshot is retained
+for rollback if the service fails its post-deploy health probe.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path, PurePosixPath
+
+REPOSITORY_ROOT = Path("/opt/friday_universe")
+HOST = "32.236.185.237"  # IntelX-Server (server 6)
+SSH_KEY = "/home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key"
+SSH_OPTIONS = (
+    "-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10"
+)
+TARGETS = {
+    "Futuris": {
+        "unit": "Futuris.service",
+        "port": 8004,
+        "service": "futuris",
+    },
+    "IntelX": {
+        "unit": "IntelX.service",
+        "port": 8005,
+        "service": "intelx",
+    },
+}
+# Live tree blobs confirmed on IntelX-Server immediately before these changes.
+# Any mismatch is unreviewed drift and must stop deployment before writes.
+EXPECTED_PREIMAGES = {
+    "Futuris": {
+        # This connector was added after the active source tree was deployed.
+        "futuris/connectors/market_target.py": None,
+        "futuris/core/universe_domains.py": "bf2eec205fbb22159671f0e920b0637fec19ec2f",
+        # This exact live blob is commit 6d1a8845 (FUT-043), a known repo state.
+        "futuris/infra/scheduler.py": "3d66d6bf37cbe1726ee2da47b6f681973bf7a4f2",
+    },
+    "IntelX": {
+        "intelx/api/v1/health.py": "6eea0c24150caa7e0402797d25728214a860fc6d",
+    },
+}
+PRESERVED_DIRECTORY_NAMES = {
+    ".data",
+    "data",
+    "diary",
+    "notes",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+}
+PRESERVED_SUFFIXES = {".db", ".sqlite", ".sqlite3", ".log", ".tmp"}
+
+
+class DeployError(RuntimeError):
+    """Raised when a deploy precondition or remote operation fails."""
+
+
+def _run(command: list[str], *, input_text: str | None = None) -> str:
+    result = subprocess.run(
+        command,
+        input=input_text,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode:
+        detail = (result.stderr or result.stdout).strip()
+        raise DeployError(
+            f"command failed ({result.returncode}): {command[0]}"
+            + (f": {detail[-1200:]}" if detail else "")
+        )
+    if result.stdout.strip():
+        print(result.stdout.rstrip())
+    return result.stdout
+
+
+def _git(root: Path, *args: str) -> str:
+    return _run(["git", "-C", str(root), *args]).strip()
+
+
+def _is_preserved(path: str) -> bool:
+    item = PurePosixPath(path)
+    if any(part in PRESERVED_DIRECTORY_NAMES for part in item.parts):
+        return True
+    if item.name == ".env" or item.name.startswith(".env."):
+        return True
+    return item.suffix.lower() in PRESERVED_SUFFIXES
+
+
+def collect_agent_files(root: Path, agent: str) -> list[str]:
+    """Return only reviewed source deltas, excluding files that hold state."""
+    if agent not in TARGETS:
+        raise DeployError(f"unsupported server 6 agent: {agent}")
+    raw = subprocess.run(
+        ["git", "-C", str(root), "ls-files", "-z", "--", f"{agent}/"],
+        check=True,
+        capture_output=True,
+    ).stdout
+    tracked: list[str] = []
+    for encoded in raw.split(b"\0"):
+        if not encoded:
+            continue
+        relative = encoded.decode("utf-8")
+        if "\n" in relative or "\r" in relative:
+            raise DeployError("tracked paths containing line breaks are unsupported")
+        if _is_preserved(relative):
+            continue
+        source = root / relative
+        if source.is_symlink():
+            raise DeployError(f"refusing to deploy symlink: {relative}")
+        if not source.is_file():
+            raise DeployError(f"tracked source file is missing: {relative}")
+        tracked.append(relative)
+    files = [
+        relative for relative in tracked
+        if Path(relative).relative_to(agent).as_posix() in EXPECTED_PREIMAGES[agent]
+    ]
+    if not files:
+        raise DeployError(f"no reviewed deployable source deltas found for {agent}")
+    return files
+
+
+def _stage_files(root: Path, agent: str, files: list[str], destination: Path) -> None:
+    destination.mkdir(parents=True)
+    for relative in files:
+        source = root / relative
+        target = destination / Path(relative).relative_to(agent)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+    (destination / ".codex-files").write_text(
+        "".join(f"{Path(path).relative_to(agent)}\n" for path in files),
+        encoding="utf-8",
+    )
+
+
+def _ssh_base() -> list[str]:
+    return [
+        "ssh",
+        "-i",
+        SSH_KEY,
+        *SSH_OPTIONS.split(),
+        f"ubuntu@{HOST}",
+    ]
+
+
+REMOTE_TRANSACTION = r'''from __future__ import annotations
+import fcntl
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path, PurePosixPath
+
+agent, revision, stage_arg, unit, port, service, expected_preimages_json = sys.argv[1:]
+root = Path("/opt/friday_universe") / agent
+stage = Path(stage_arg)
+expected_stage = Path("/var/tmp") / f"friday-deploy-{revision}" / agent
+manifest_path = stage / ".codex-files"
+if agent not in {"Futuris", "IntelX"} or not (len(revision) == 40 and all(c in "0123456789abcdef" for c in revision)):
+    raise SystemExit("invalid deploy target")
+if stage != expected_stage:
+    raise SystemExit("invalid staging directory")
+if root.is_symlink() or not root.is_dir() or not (root / ".env").is_file():
+    raise SystemExit(f"target preflight failed for {agent}: source root or environment file missing")
+working = subprocess.run(["systemctl", "show", unit, "--property=WorkingDirectory", "--value"], capture_output=True, text=True, check=True).stdout.strip()
+if Path(working) != root:
+    raise SystemExit(f"target preflight failed for {agent}: WorkingDirectory does not match")
+subprocess.run(["systemctl", "is-active", "--quiet", unit], check=True)
+files = manifest_path.read_text(encoding="utf-8").splitlines()
+if not files:
+    raise SystemExit("empty deploy manifest")
+for relative in files:
+    rel = PurePosixPath(relative)
+    if rel.is_absolute() or ".." in rel.parts or not (stage / rel).is_file():
+        raise SystemExit(f"invalid staged path: {relative}")
+expected_preimages = json.loads(expected_preimages_json)
+if set(files) != set(expected_preimages):
+    raise SystemExit("staged file set does not match reviewed deployment delta")
+for relative, expected in expected_preimages.items():
+    current = root / relative
+    if expected is None:
+        if current.exists() or current.is_symlink():
+            raise SystemExit(f"target preimage should be absent for {relative}; refusing deployment")
+        continue
+    if current.is_symlink() or not current.is_file():
+        raise SystemExit(f"target preimage is absent or unsafe for {relative}")
+    contents = current.read_bytes()
+    digest = hashlib.sha1(b"blob " + str(len(contents)).encode() + b"\0" + contents).hexdigest()
+    if digest != expected:
+        raise SystemExit(f"target preimage differs for {relative}; refusing deployment")
+lock_path = Path("/var/tmp") / f"friday-deploy-{agent}.lock"
+lock_handle = lock_path.open("a+")
+fcntl.flock(lock_handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+backup_parent = Path("/home/ubuntu/.friday-deploy-backups") / agent
+backup_parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+os.chmod(backup_parent, 0o700)
+backup_root = backup_parent / f"{revision}-{time.time_ns()}"
+backup_root.mkdir(mode=0o700)
+os.chmod(backup_root, 0o700)
+existing, added = [], []
+for relative in files:
+    current = root
+    for part in PurePosixPath(relative).parts:
+        current = current / part
+        if current.is_symlink():
+            raise SystemExit(f"target contains a symlink at managed path: {relative}")
+    current = root / relative
+    if current.is_file():
+        saved = backup_root / relative
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(current, saved)
+        existing.append(relative)
+    else:
+        added.append(relative)
+(backup_root / ".codex-existing").write_text("".join(f"{p}\n" for p in existing), encoding="utf-8")
+(backup_root / ".codex-added").write_text("".join(f"{p}\n" for p in added), encoding="utf-8")
+changed = False
+def service_action(action):
+    subprocess.run(["sudo", "-n", "systemctl", action, unit], check=True, timeout=45)
+def health_ok():
+    url = f"http://127.0.0.1:{port}/health"
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    for _ in range(12):
+        try:
+            with opener.open(url, timeout=4) as response:
+                code, body = response.status, response.read()
+        except urllib.error.HTTPError as exc:
+            code, body = exc.code, exc.read()
+        except Exception:
+            time.sleep(5)
+            continue
+        if code in {200, 503}:
+            try:
+                payload = json.loads(body)
+            except Exception:
+                payload = {}
+            if payload.get("service") == service and payload.get("evidence_class") == "capability_report":
+                return True
+        time.sleep(5)
+    return False
+def rollback():
+    try:
+        service_action("stop")
+    except Exception:
+        pass
+    for relative in existing:
+        saved, current = backup_root / relative, root / relative
+        current.parent.mkdir(parents=True, exist_ok=True)
+        temp = current.with_name(current.name + ".codex-rollback")
+        shutil.copy2(saved, temp)
+        os.replace(temp, current)
+    for relative in added:
+        current = root / relative
+        if current.is_file() and not current.is_symlink():
+            current.unlink()
+    service_action("start")
+try:
+    service_action("stop")
+    changed = True
+    for relative in files:
+        source, target = stage / relative, root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temp = target.with_name(target.name + ".codex-deploy")
+        shutil.copy2(source, temp)
+        os.replace(temp, target)
+    service_action("start")
+    if not health_ok():
+        raise RuntimeError(f"post-deploy health probe failed for {agent}")
+    snapshots = sorted(
+        (
+            path for path in backup_parent.iterdir()
+            if path.is_dir() and re.fullmatch(r"[0-9a-f]{40}-[0-9]+", path.name)
+        ),
+        key=lambda path: path.stat().st_mtime_ns,
+        reverse=True,
+    )
+    for stale in snapshots[5:]:
+        shutil.rmtree(stale)
+except Exception as exc:
+    if changed:
+        try:
+            rollback()
+        except Exception as rollback_error:
+            raise SystemExit(f"deploy failed for {agent}; rollback also failed: {rollback_error}") from exc
+    raise SystemExit(f"deploy failed for {agent}; code snapshot retained at {backup_root}: {exc}") from exc
+print(f"deployed {agent} revision {revision}; health capability report verified; code rollback at {backup_root}")
+'''
+
+
+def deploy_agent(root: Path, agent: str, revision: str) -> None:
+    if agent not in TARGETS:
+        raise DeployError(f"unsupported server 6 agent: {agent}")
+    if len(revision) != 40 or any(char not in "0123456789abcdef" for char in revision):
+        raise DeployError("revision must be a full 40-character commit SHA")
+    if _git(root, "branch", "--show-current") != "main":
+        raise DeployError("Oracle Server 2 checkout is not on main")
+    if _git(root, "rev-parse", "HEAD") != revision:
+        raise DeployError("Oracle Server 2 checkout does not match deploy revision")
+    if subprocess.run(
+        ["git", "-C", str(root), "diff", "--quiet"], check=False
+    ).returncode or subprocess.run(
+        ["git", "-C", str(root), "diff", "--cached", "--quiet"], check=False
+    ).returncode:
+        raise DeployError("Oracle Server 2 checkout has tracked modifications")
+
+    target = TARGETS[agent]
+    with tempfile.TemporaryDirectory(prefix=f"friday-{agent.lower()}-deploy-") as temporary:
+        staged = Path(temporary) / agent
+        files = collect_agent_files(root, agent)
+        if {Path(path).relative_to(agent).as_posix() for path in files} != set(EXPECTED_PREIMAGES[agent]):
+            raise DeployError(f"reviewed deploy delta is incomplete for {agent}")
+        _stage_files(root, agent, files, staged)
+        stage_path = f"/var/tmp/friday-deploy-{revision}/{agent}"
+        stage_parent = str(Path(stage_path).parent)
+        _run(_ssh_base() + [f"mkdir -m 700 -p {stage_parent} && test ! -e {stage_path} && mkdir -m 700 {stage_path}"])
+        rsync_ssh = f"ssh -i {SSH_KEY} {SSH_OPTIONS}"
+        _run(
+            ["rsync", "-a", "--checksum", "-e", rsync_ssh,
+             f"{staged}/", f"ubuntu@{HOST}:{stage_path}/"]
+        )
+        _run(
+            _ssh_base() + [
+                "python3",
+                "-",
+                agent,
+                revision,
+                stage_path,
+                target["unit"],
+                str(target["port"]),
+                target["service"],
+        json.dumps(EXPECTED_PREIMAGES[agent], sort_keys=True),
+            ],
+            input_text=REMOTE_TRANSACTION,
+        )
+        try:
+            _run(_ssh_base() + [f"rm -rf -- {stage_path}"])
+        except DeployError as exc:
+            print(f"warning: deployed {agent}, but remote stage cleanup failed: {exc}", file=sys.stderr)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--agent", action="append", choices=sorted(TARGETS), required=True)
+    parser.add_argument("--repo-root", type=Path, default=REPOSITORY_ROOT)
+    args = parser.parse_args()
+    try:
+        for agent in dict.fromkeys(args.agent):
+            deploy_agent(args.repo_root, agent, args.revision)
+    except DeployError as exc:
+        print(f"AWS specialist deploy refused: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

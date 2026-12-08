@@ -1,0 +1,141 @@
+"""Contracts for the Oracle Server 2 → IntelX-Server deploy relay."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "deploy_aws_specialists.py"
+WORKFLOW = ROOT / ".github" / "workflows" / "deploy-monorepo.yml"
+OWNER_WORKFLOWS = ROOT / ".github" / "workflows" / "owner-workflows.yml"
+
+spec = importlib.util.spec_from_file_location("deploy_aws_specialists", SCRIPT)
+deploy = importlib.util.module_from_spec(spec)
+assert spec.loader is not None
+spec.loader.exec_module(deploy)
+
+
+def _git(root: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(root), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+def _repo(tmp_path: Path, agent: str = "Futuris") -> tuple[Path, str]:
+    root = tmp_path / "repo"
+    root.mkdir()
+    _git(root, "init", "-b", "main")
+    _git(root, "config", "user.email", "deploy-contract@example.test")
+    _git(root, "config", "user.name", "Deploy Contract")
+    files = {
+        f"{agent}/requirements.lock": "dependency==1\n",
+        f"{agent}/futuris/connectors/market_target.py": "connector = True\n",
+        f"{agent}/futuris/core/universe_domains.py": "domains = True\n",
+        f"{agent}/futuris/infra/scheduler.py": "scheduler = True\n",
+        f"{agent}/.env": "must-not-deploy=private\n",
+        f"{agent}/data/state.json": '{"live": true}\n',
+        f"{agent}/diary/2026-12-08.md": "private local notes\n",
+        f"{agent}/notes/operations.md": "operator state\n",
+        f"{agent}/futuris/.data/forecast_state.json": '{"forecast": 3}\n',
+        f"{agent}/futuris/api/app.py": "app = True\n",
+    }
+    for relative, contents in files.items():
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(contents, encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-m", "fixture")
+    return root, _git(root, "rev-parse", "HEAD")
+
+
+def test_manifest_contains_only_reviewed_files_and_preserves_runtime_state(tmp_path):
+    root, _ = _repo(tmp_path)
+
+    manifest = deploy.collect_agent_files(root, "Futuris")
+
+    assert {Path(path).relative_to("Futuris").as_posix() for path in manifest} == set(
+        deploy.EXPECTED_PREIMAGES["Futuris"]
+    )
+    assert not any(
+        part in path.split("/")
+        for path in manifest
+        for part in (".env", "data", ".data", "notes", "diary")
+    )
+
+
+def test_deploy_stages_reviewed_delta_then_runs_guarded_remote_transaction(
+    tmp_path, monkeypatch
+):
+    root, revision = _repo(tmp_path)
+    git_calls = []
+    deploy_calls = []
+
+    def fake_git(_root, *args):
+        git_calls.append(args)
+        return {
+            ("branch", "--show-current"): "main",
+            ("rev-parse", "HEAD"): revision,
+        }.get(args, "")
+
+    def fake_run(command, *, input_text=None):
+        deploy_calls.append((command, input_text))
+        return ""
+
+    monkeypatch.setattr(deploy, "_git", fake_git)
+    monkeypatch.setattr(deploy, "_run", fake_run)
+
+    deploy.deploy_agent(root, "Futuris", revision)
+
+    assert [call[0][0] for call in deploy_calls] == ["ssh", "rsync", "ssh", "ssh"]
+    transfer = deploy_calls[1][0]
+    assert "--delete" not in transfer
+    assert f"ubuntu@{deploy.HOST}:" in transfer[-1]
+    remote_script = deploy_calls[2][1]
+    assert remote_script == deploy.REMOTE_TRANSACTION
+    assert "target preimage differs" in remote_script
+    assert "target preimage should be absent" in remote_script
+    assert 'hashlib.sha1(b"blob "' in remote_script
+    assert "sha1sum" not in remote_script
+    assert "set(files) != set(expected_preimages)" in remote_script
+    assert "backup_root" in remote_script and "rollback()" in remote_script
+    assert 'payload.get("evidence_class") == "capability_report"' in remote_script
+    assert deploy_calls[2][0][-1] == json.dumps(
+        deploy.EXPECTED_PREIMAGES["Futuris"], sort_keys=True
+    )
+    assert git_calls[0] == ("branch", "--show-current")
+
+
+def test_remote_transaction_restores_only_managed_code_paths():
+    script = deploy.REMOTE_TRANSACTION
+    assert "shutil.copy2(saved, temp)" in script
+    assert "for relative in added" in script
+    assert "current.unlink()" in script
+    assert ".env" not in script.split("def rollback():", 1)[1]
+    assert "data/" not in script.split("def rollback():", 1)[1]
+
+
+def test_workflow_routes_live_server6_agents_through_oracle_server2():
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    assert "server6: ${{ steps.filter.outputs.server6 }}" in workflow
+    assert "server6:\n              - 'IntelX/**'\n              - 'Futuris/**'" in workflow
+    job_start = workflow.index("  deploy-server2:")
+    job_end = workflow.index("\n  deploy-stratex:", job_start)
+    job = workflow[job_start:job_end]
+    assert "${{ secrets.SERVER2_HOST }}" in job
+    assert "${{ secrets.ORACLE_SSH_KEY }}" in job
+    assert "scripts/deploy_aws_specialists.py" in job
+    assert "--agent Futuris" in job and "--agent IntelX" in job
+    assert "STRATEX_SSH_KEY" not in job
+    assert "${{ needs.detect-changes.outputs.server6 }}" in job
+    assert workflow.count("script: |") == 3
+
+
+def test_relay_contract_runs_in_workflow_contract_suite():
+    workflow = OWNER_WORKFLOWS.read_text(encoding="utf-8")
+    assert "tests/test_fleet_cd_aws_specialists.py" in workflow
