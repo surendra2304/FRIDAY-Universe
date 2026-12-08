@@ -406,6 +406,7 @@ jobs:
             IntelX/tests/test_int040_outbox_shipper.py \
             IntelX/tests/test_lifespan.py \
             IntelX/tests/test_news_ingester.py \
+            IntelX/tests/test_news_memora_broadcast.py \
             IntelX/tests/test_memora_event_publisher.py
       - name: IntelX synthesis verification contracts
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.intelx == 'true'
