@@ -114,6 +114,7 @@ def add_header(response):
 from security_hardening import (
     SCOPE_CONTROL,
     SCOPE_READ,
+    SCOPE_FRIDAY,
     control_scope_denial,
     get_security_status_report,
     require_api_scope,
@@ -124,6 +125,58 @@ from security_hardening import (
 def api_v1_security_status():
     """Returns auth configuration, rate limit status, recent auth failures, and webhook verification status."""
     return jsonify(get_security_status_report())
+
+
+@app.route('/api/v1/webhooks/intelx-signal', methods=['POST'])
+@require_api_scope(SCOPE_FRIDAY)
+def receive_intelx_signal():
+    """Durably accept an IntelX notice for advisory review; never place an order."""
+    from atomic_io import StateFileError
+    from intelligence.intelx_signal_inbox import (
+        IntelXSignalConflictError,
+        IntelXSignalValidationError,
+        get_intelx_signal_inbox,
+    )
+
+    if request.content_length is not None and request.content_length > 64 * 1024:
+        return jsonify({"status": "ERROR", "error": "PAYLOAD_TOO_LARGE"}), 413
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"status": "ERROR", "error": "INVALID_JSON_OBJECT"}), 400
+    try:
+        outcome, event = get_intelx_signal_inbox().add(body)
+    except IntelXSignalConflictError as exc:
+        return jsonify({"status": "ERROR", "error": "RUN_ID_CONFLICT", "message": str(exc)}), 409
+    except IntelXSignalValidationError as exc:
+        return jsonify({"status": "ERROR", "error": "INVALID_INTELX_NOTICE", "message": str(exc)}), 400
+    except StateFileError:
+        logger.exception("[INTELX_INBOX] Durable inbox unavailable; notice was not accepted")
+        return jsonify({"status": "ERROR", "error": "INTELX_INBOX_UNAVAILABLE"}), 503
+    status_code = 200 if outcome == "duplicate" else 202
+    return jsonify({
+        "status": "already_received" if outcome == "duplicate" else "accepted",
+        "run_id": event["run_id"],
+        "evidence_status": event["evidence_status"],
+        "trade_authorized": False,
+        "execution_status": "advisory_only",
+    }), status_code
+
+
+@app.route('/api/v1/intelx/signals', methods=['GET'])
+@require_api_scope(SCOPE_READ)
+def list_intelx_signals():
+    """List durable IntelX notices for Stratex's advisory surfaces."""
+    from atomic_io import StateFileError
+    from intelligence.intelx_signal_inbox import get_intelx_signal_inbox
+
+    try:
+        events = get_intelx_signal_inbox().latest(
+            safe_int_param("limit", default=20, min_val=1, max_val=200)
+        )
+    except StateFileError:
+        logger.exception("[INTELX_INBOX] Durable inbox unreadable")
+        return jsonify({"status": "ERROR", "error": "INTELX_INBOX_UNAVAILABLE"}), 503
+    return jsonify({"status": "OK", "count": len(events), "signals": events})
 
 
 @app.route('/telegram-webhook', methods=['POST'])
