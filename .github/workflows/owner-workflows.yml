@@ -461,7 +461,8 @@ jobs:
             Stratex/tests/test_str081_emotion_journal.py \
             Stratex/tests/test_pairs_trading_str068.py \
             Stratex/tests/test_g1_reconcile.py \
-            Stratex/tests/test_mt5_bridge_adapter.py
+            Stratex/tests/test_mt5_bridge_adapter.py \
+            Stratex/tests/test_intelx_signal_inbox.py
       - name: Install ffmpeg for VyralX real-render contracts
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.vyralx == 'true'
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
