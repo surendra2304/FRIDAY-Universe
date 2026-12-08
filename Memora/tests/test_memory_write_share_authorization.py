@@ -11,7 +11,6 @@ from storage.relational.models import (
     MemoryScopeType,
     MemorySharedAgent,
     NamespaceType,
-    MemoryScopeType,
 )
 from storage.relational.access_scope import record_is_visible
 
