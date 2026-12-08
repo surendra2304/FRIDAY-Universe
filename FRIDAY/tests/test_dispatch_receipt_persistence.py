@@ -37,6 +37,43 @@ def test_completed_receipt_is_restored_from_durable_task_record():
     assert receipt == summary
 
 
+def test_async_completion_callback_receipt_is_restored_from_durable_record():
+    store = TaskRecordStore()
+    task_id = "codex-persisted-callback-123"
+    store.create(task_id, owner_agent="IntelX")
+    store.record_dispatch(task_id)
+    store.record_completion(task_id, result={
+        "source": "agent_completion_callback",
+        "result": "research complete",
+        "latency_ms": 250.0,
+    })
+
+    receipt = UniverseDispatchBus(task_records=store).get_receipt(task_id)
+
+    assert receipt["task_id"] == task_id
+    assert receipt["agent"] == "IntelX"
+    assert receipt["status"] == "completed"
+    assert receipt["result"] == "research complete"
+    assert receipt["latency_ms"] == 250.0
+    assert receipt["completed_at"] == store.get(task_id).completed_at
+    assert receipt["error"] == ""
+
+
+def test_failed_receipt_is_restored_with_recorded_error():
+    store = TaskRecordStore()
+    task_id = "codex-persisted-failure-123"
+    store.create(task_id, owner_agent="Futuris")
+    store.record_dispatch(task_id)
+    store.record_failure(task_id, error="forecast backend unavailable")
+
+    receipt = UniverseDispatchBus(task_records=store).get_receipt(task_id)
+
+    assert receipt["task_id"] == task_id
+    assert receipt["agent"] == "Futuris"
+    assert receipt["status"] == "failed"
+    assert receipt["error"] == "forecast backend unavailable"
+
+
 def test_receipt_is_not_reconstructed_from_an_unrelated_or_incomplete_record():
     store = TaskRecordStore()
     store.create("task-in-progress", owner_agent="Futuris")

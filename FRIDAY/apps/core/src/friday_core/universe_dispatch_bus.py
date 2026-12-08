@@ -686,22 +686,40 @@ class UniverseDispatchBus:
         # ledger; return it only when its identity and terminal status agree.
         record = self._task_records.get(task_id) if self._task_records else None
         summary = getattr(record, "result", None)
-        if (
-            record is not None
-            and record.status == "completed"
-            and isinstance(summary, dict)
-            and summary.get("task_id") == task_id
-            and summary.get("agent") == record.owner_agent
-            and summary.get("status") == "completed"
-        ):
+        if record is not None and record.status == "completed" and isinstance(summary, dict):
+            if (
+                summary.get("task_id") == task_id
+                and summary.get("agent") == record.owner_agent
+                and summary.get("status") == "completed"
+            ):
+                return {
+                    "task_id": task_id,
+                    "agent": summary["agent"],
+                    "status": "completed",
+                    "result": summary.get("result", ""),
+                    "latency_ms": summary.get("latency_ms"),
+                    "completed_at": summary.get("completed_at"),
+                    "error": summary.get("error", ""),
+                }
+            if summary.get("source") == "agent_completion_callback" and record.owner_agent:
+                return {
+                    "task_id": task_id,
+                    "agent": record.owner_agent,
+                    "status": "completed",
+                    "result": summary.get("result", ""),
+                    "latency_ms": summary.get("latency_ms"),
+                    "completed_at": record.completed_at,
+                    "error": "",
+                }
+        if record is not None and record.status == "failed" and record.owner_agent:
             return {
                 "task_id": task_id,
-                "agent": summary["agent"],
-                "status": "completed",
-                "result": summary.get("result", ""),
-                "latency_ms": summary.get("latency_ms"),
-                "completed_at": summary.get("completed_at"),
-                "error": summary.get("error", ""),
+                "agent": record.owner_agent,
+                "status": "failed",
+                "result": "",
+                "latency_ms": None,
+                "completed_at": record.completed_at,
+                "error": record.error,
             }
         raise HTTPException(status_code=404, detail="Receipt not found")
 
