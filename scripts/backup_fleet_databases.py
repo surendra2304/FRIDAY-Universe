@@ -1237,7 +1237,7 @@ def discard_finalized_bundle(
 
 
 def estimate_latest_fleet_state_bytes(root: Path) -> int:
-    """Estimate staging space from the latest verified unified fleet backup."""
+    """Estimate staging size from verified unified data or a complete bundle."""
     candidates = sorted(
         (d for d in root.iterdir()
          if d.is_dir() and not d.name.endswith("-fleetstate")
@@ -1259,7 +1259,27 @@ def estimate_latest_fleet_state_bytes(root: Path) -> int:
             return sum(sizes)
         except (OSError, ValueError, TypeError, json.JSONDecodeError):
             continue
-    raise ValueError("no verified unified fleet-state manifest is available for sizing")
+    # A host may retain staging bundles but no unified set (for example, when
+    # an earlier retention run removed all full backups). A complete bundle
+    # manifest is still a measured inventory and is a safe sizing fallback.
+    bundles = sorted(
+        (d for d in root.iterdir()
+         if d.is_dir() and d.name.endswith("-fleetstate")
+         and (d / "bundle_manifest.json").is_file()),
+        reverse=True,
+    ) if root.is_dir() else []
+    for directory in bundles:
+        try:
+            manifest = json.loads((directory / "bundle_manifest.json").read_text())
+            if manifest.get("complete") is not True:
+                continue
+            sizes = [entry.get("bytes") for entry in manifest.get("files", [])]
+            if not sizes or any(not isinstance(size, int) or size < 0 for size in sizes):
+                continue
+            return sum(sizes)
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            continue
+    raise ValueError("no verified unified or complete fleet-state manifest is available for sizing")
 
 
 def discard_already_finalized_bundles(root: Path, *, log=print) -> list[Path]:
