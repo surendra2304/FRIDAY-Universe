@@ -40,6 +40,7 @@ class LiveTranscriptPrinter:
             "user_last": False,
             "friday_streaming": False,
             "friday_turn_streamed": False,
+            "friday_output_transcription_seen": False,
             "friday_last": False,
         }
         self._turn_started_at: float | None = None
@@ -88,11 +89,16 @@ class LiveTranscriptPrinter:
         # 2. FRIDAY's speech: output transcription (preferred)
         out_tx = getattr(server_content, "output_transcription", None)
         if out_tx and getattr(out_tx, "text", None):
+            self._state["friday_output_transcription_seen"] = True
             self._print_friday(out_tx.text)
 
         # 3. Fallback/complement: text parts of the model turn
         model_turn = getattr(server_content, "model_turn", None)
-        if model_turn and getattr(model_turn, "parts", None):
+        if (
+            model_turn
+            and getattr(model_turn, "parts", None)
+            and not self._state["friday_output_transcription_seen"]
+        ):
             for part in model_turn.parts:
                 if getattr(part, "text", None):
                     self._print_friday(part.text)
@@ -105,6 +111,7 @@ class LiveTranscriptPrinter:
             self._state["friday_last"] = self._state["friday_turn_streamed"]
             self._state["user_turn_streamed"] = False
             self._state["friday_turn_streamed"] = False
+            self._state["friday_output_transcription_seen"] = False
 
     def on_turn_complete(self, user_text: str, agent_text: str) -> None:
         """Log the turn and print fallbacks only for content the streams missed."""

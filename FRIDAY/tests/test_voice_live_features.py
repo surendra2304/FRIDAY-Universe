@@ -170,6 +170,19 @@ def test_printer_model_turn_text_fallback_stream(capsys):
     assert "FRIDAY: Speaking via parts." in out.replace("\n", "")
 
 
+def test_printer_prefers_output_transcription_when_model_text_is_also_present(capsys):
+    """Gemini can include speech transcription and its text part together."""
+    from friday.voice.transcripts import LiveTranscriptPrinter
+
+    p = LiveTranscriptPrinter()
+    p.on_server_content(_sc(output_tx="Hello there.", part_text="Hello there."))
+    p.on_server_content(_sc(turn_complete=True))
+    p.on_turn_complete("Hi", "Hello there.")
+
+    out = capsys.readouterr().out
+    assert out.count("Hello there.") == 1
+
+
 # ---------------------------------------------------------------------------
 # CLI stdin listener wiring
 # ---------------------------------------------------------------------------
