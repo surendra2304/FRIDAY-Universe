@@ -147,14 +147,26 @@ class AiRadar:
         now = now or datetime.now(UTC)
         batches = await asyncio.gather(*(self._poll_source(s, now) for s in self.sources))
         fresh: list[Headline] = []
+        fresh_by_source: list[list[Headline]] = []
         for batch in batches:
+            source_fresh: list[Headline] = []
             for item in batch:
                 if item.fingerprint in self._seen:
                     continue
                 self._seen.add(item.fingerprint)
                 fresh.append(item)
+                source_fresh.append(item)
+            fresh_by_source.append(source_fresh)
         if fresh:
-            self._items = (fresh + self._items)[: self.buffer_size]
+            # Interleave source batches before applying the bounded buffer.
+            # Without this, a large first feed can consume all 400 slots and
+            # prevent later feeds from ever contributing to trend scores.
+            interleaved: list[Headline] = []
+            for offset in range(max(map(len, fresh_by_source), default=0)):
+                interleaved.extend(
+                    batch[offset] for batch in fresh_by_source if offset < len(batch)
+                )
+            self._items = (interleaved + self._items)[: self.buffer_size]
         return fresh
 
     def trending(self, limit: int = 10, now: datetime | None = None) -> list[TrendingTopic]:
@@ -187,7 +199,10 @@ class AiRadar:
                 sources=tuple(sorted(sources_by_term[term])),
                 examples=tuple(examples[term]),
             ))
-        topics.sort(key=lambda t: (t.score, t.mentions), reverse=True)
+        topics.sort(
+            key=lambda t: (t.score, len(t.sources), t.mentions, len(t.term.split())),
+            reverse=True,
+        )
         return topics[: max(0, limit)]
 
     def digest(self, limit: int = 10, now: datetime | None = None) -> dict:

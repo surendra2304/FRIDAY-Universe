@@ -92,6 +92,28 @@ async def test_failed_source_is_reported_not_filled():
     assert status["a"]["items_seen"] == 2
 
 
+async def test_buffer_interleaves_sources_instead_of_favoring_registry_order():
+    many_items = "".join(
+        f"<item><title>Vector database report {i}</title>"
+        f"<link>https://a.example/{i}</link>"
+        "<pubDate>Mon, 16 Nov 2026 11:00:00 GMT</pubDate></item>"
+        for i in range(12)
+    )
+    feed_a = f"<rss><channel>{many_items}</channel></rss>"
+    radar = AiRadar(
+        sources=[SRC_A, SRC_B],
+        fetch_text=_fetch({SRC_A.url: feed_a, SRC_B.url: FEED_B}),
+        buffer_size=10,
+    )
+
+    await radar.poll_once(now=NOW)
+
+    digest = radar.digest(now=NOW)
+    source_ids = {item.source_id for item in radar._items}
+    assert digest["items_buffered"] == 10
+    assert source_ids == {"a", "b"}
+
+
 def test_extract_terms_drops_stopwords_and_builds_bigrams():
     terms = extract_terms("The new model for vector search")
     assert "the" not in terms and "new" not in terms and "model" not in terms
