@@ -6,7 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 from futuris.connectors.base import BaseConnector, Observation
-from futuris.connectors.factory import build_scheduler_connector
+from futuris.connectors.factory import build_target_aware_connector
 from futuris.connectors.intelx_context import IntelXContextInjector
 from futuris.connectors.provenance import DataProvenance, resolve_provenance
 from futuris.core.enums import EvidenceClass, ForecastStatus, SignalClass
@@ -54,7 +54,7 @@ class ForecastEngine:
         # (FUTURIS_TELEMETRY_SOURCE via the connector factory), not a
         # hardcoded synthetic generator; provenance is derived per run and
         # labels the forecast honestly either way.
-        self.connector = connector or build_scheduler_connector()
+        self.connector = connector or build_target_aware_connector()
         self.snapshotter = snapshotter or EvidenceSnapshotter()
         self.normalizer = normalizer or Normalizer()
         self.context_layer = context_layer or ContextLayer()
@@ -95,7 +95,7 @@ class ForecastEngine:
         start_time = as_of - timedelta(days=history_lookback_days)
 
         # 1. Ingest raw observations
-        raw_observations = await self.connector.fetch(start_time, as_of)
+        raw_observations = await self.connector.fetch_for_target(target, start_time, as_of)
 
         # TASK-REL-018: provenance is DERIVED from the connector and the
         # observations it actually returned. A caller-supplied

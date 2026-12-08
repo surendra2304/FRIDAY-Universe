@@ -392,6 +392,7 @@ jobs:
             Futuris/tests/api/test_market_calendar_context.py \
             Futuris/tests/test_fut031_reference_only_guardrail.py \
             Futuris/tests/market_data/test_backbone.py \
+            Futuris/tests/market_data/test_target_connector.py \
             Futuris/tests/market_data/test_providers.py \
             Futuris/tests/market_data/test_api.py \
             Futuris/tests/features/test_event_context.py \

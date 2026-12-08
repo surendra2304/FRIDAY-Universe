@@ -12,7 +12,7 @@ import pandas as pd
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from futuris.agents.runner import AgentRunner
-from futuris.connectors.factory import build_scheduler_connector
+from futuris.connectors.factory import build_scheduler_connector, build_target_aware_connector
 from futuris.core.enums import ForecastEventType, ForecastStatus
 from futuris.core.lifecycle import LifecycleManager
 from futuris.core.pipeline import ForecastingPipeline, IngestionStage
@@ -175,7 +175,7 @@ class ForecastScheduler:
         # The unattended pipeline reads from the configured telemetry source
         # (FUTURIS_TELEMETRY_SOURCE), not a hardcoded synthetic generator.
         self.pipeline = pipeline or ForecastingPipeline(
-            ingestion=IngestionStage(connector=build_scheduler_connector())
+            ingestion=IngestionStage(connector=build_target_aware_connector())
         )
         self.agent_runner = agent_runner or AgentRunner()
         self.lifecycle_manager = lifecycle_manager
