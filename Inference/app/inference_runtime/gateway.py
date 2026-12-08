@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from dataclasses import replace
 from typing import Protocol
 
 from app.security.prompt_isolation import scrub_credentials
@@ -10,12 +11,12 @@ from .budget import BudgetLedger
 from .cache import TenantCache
 from .circuit import CircuitBreaker
 from .config import RuntimeConfig
-from .contracts import CompletionRequest, CompletionResult, ProviderEndpoint
+from .contracts import CompletionRequest, CompletionResult, ProviderEndpoint, content_capabilities
 from .dedupe import RequestDeduper
-from .response_cache import CachePolicy, SafeResponseCache
 from .errors import ProviderUnavailable, SchemaViolation
 from .health import ProviderHealth
 from .key_pool import SafeKeyPool
+from .response_cache import CachePolicy, SafeResponseCache
 from .retry import with_retries
 from .router import CapabilityRouter
 from .structured import validate_json
@@ -109,6 +110,14 @@ class HardenedGateway:
         }
 
     async def complete(self, request: CompletionRequest) -> CompletionResult:
+        # A structured modality is a routing requirement, even when a caller
+        # forgot to declare it in ``request.capabilities``. Without this gate,
+        # the default CHAT capability could select a text-only endpoint (notably
+        # Groq) and silently lose or misrepresent image/audio/video input.
+        inferred = frozenset().union(*(content_capabilities(message.content) for message in request.messages))
+        if not inferred.issubset(request.capabilities):
+            request = replace(request, capabilities=request.capabilities | inferred)
+
         self.trace.emit("admission", request.request_id, model=request.model, tenant=request.tenant_id)
         if request.stream:
             raise ValueError("Use stream() for streaming requests")

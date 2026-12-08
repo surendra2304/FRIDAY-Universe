@@ -11,6 +11,8 @@ class Capability(str, Enum):
     JSON = "json"
     TOOLS = "tools"
     VISION = "vision"
+    AUDIO = "audio"
+    VIDEO = "video"
     EMBEDDING = "embedding"
 
 
@@ -19,6 +21,34 @@ class Message:
     role: str
     content: str | list[dict[str, Any]]
     name: str | None = None
+
+
+def content_capabilities(content: str | list[dict[str, Any]]) -> frozenset[Capability]:
+    """Infer required input modalities from structured message content.
+
+    Text-only messages need no extra capability. OpenAI-style structured
+    content blocks must declare their modality explicitly; unknown blocks
+    fail closed so an unfamiliar payload cannot be treated as plain text.
+    """
+    if isinstance(content, str):
+        return frozenset()
+
+    required: set[Capability] = set()
+    for part in content:
+        if not isinstance(part, dict):
+            raise ValueError("Structured message content must contain typed objects")
+        kind = str(part.get("type", "")).strip().lower()
+        if kind == "text":
+            continue
+        if kind in {"image", "image_url"}:
+            required.add(Capability.VISION)
+        elif kind in {"input_audio", "audio", "audio_url"}:
+            required.add(Capability.AUDIO)
+        elif kind in {"video", "video_url", "video_frame"}:
+            required.add(Capability.VIDEO)
+        else:
+            raise ValueError(f"Unsupported structured message content type: {kind or 'missing'}")
+    return frozenset(required)
 
 
 @dataclass(frozen=True)
