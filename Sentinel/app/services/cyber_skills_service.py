@@ -203,6 +203,7 @@ class CyberSkillsService:
         action: str,
         target: str = "",
         engagement: str = "",
+        approved: bool | None = None,
     ) -> dict[str, Any]:
         """Authorize or gate a containment/remediation action.
 
@@ -212,8 +213,9 @@ class CyberSkillsService:
         action_clean = " ".join(action.lower().split())
         is_destructive = self._is_destructive_action(action_clean)
 
-        # Approval is server-side policy state. Never accept a caller supplied
-        # boolean as proof of human authorization.
+        # ``approved`` remains as an inert compatibility parameter for older
+        # internal callers. A caller supplied boolean is never proof of human
+        # authorization; destructive actions always run policy authorization.
         if is_destructive:
             decision = self.authorise("action:" + action_clean, target=target, engagement=engagement)
             if not decision.get("authorized", False):
@@ -387,6 +389,10 @@ if _ROUTER_AVAILABLE:
         action: str = Field(min_length=1)
         target: str = ""
         engagement: str = ""
+        approved: bool = Field(
+            default=False,
+            description="Deprecated compatibility field; never grants authorization.",
+        )
 
     router = APIRouter(prefix="/v1/cyber", tags=["Sentinel Security Skills"])
 

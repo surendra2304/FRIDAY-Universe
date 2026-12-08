@@ -91,7 +91,7 @@ def test_destructive_action_cannot_use_caller_approval_boolean(service, monkeypa
     monkeypatch.setattr(service, "authorise", deny)
     # A forged request field such as approved=true has no service/API authority.
     result = service.execute_playbook_action(
-        "isolate host", target="host-1", engagement="incident-1"
+        "isolate host", target="host-1", engagement="incident-1", approved=True
     )
 
     assert result["status"] == "blocked_pending_approval"
