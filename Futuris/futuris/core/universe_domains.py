@@ -301,6 +301,51 @@ UNIVERSE_TARGETS: dict[str, DomainTargetSpec] = {
         interpretation_template="{probability:.1f}% probability of trading portfolio drawdown "
             "exceeding 5%.",
     ),
+    # 8a. Free, public FRED macroeconomic series. These targets forecast the
+    # observed level of each series; the target names describe the decision
+    # horizon and context, while units remain native to FRED.
+    "macro:DGS10:yield_shift_30d": DomainTargetSpec(
+        target="macro:DGS10:yield_shift_30d",
+        name="10-Year Treasury Yield",
+        domain=UniverseDomain.STRATEX,
+        unit="percent",
+        description=(
+            "Forecast of the observed 10-year Treasury constant-maturity yield level over 30 days."
+        ),
+        high_risk_threshold=5.0,
+        critical_risk_threshold=6.0,
+        is_lower_better=False,
+        interpretation_template=(
+            "10-year Treasury yield projected at {prediction:.2f}% over 30 days."
+        ),
+    ),
+    "macro:T10Y2Y:curve_inversion_30d": DomainTargetSpec(
+        target="macro:T10Y2Y:curve_inversion_30d",
+        name="10-Year / 2-Year Treasury Spread",
+        domain=UniverseDomain.STRATEX,
+        unit="percentage_points",
+        description=(
+            "Forecast of the observed 10-year minus 2-year Treasury spread over 30 days; "
+            "negative values indicate inversion."
+        ),
+        high_risk_threshold=0.0,
+        critical_risk_threshold=-1.0,
+        is_lower_better=False,
+        interpretation_template=(
+            "10Y–2Y Treasury spread projected at {prediction:.2f} percentage points over 30 days."
+        ),
+    ),
+    "macro:UNRATE:unemployment_drift_90d": DomainTargetSpec(
+        target="macro:UNRATE:unemployment_drift_90d",
+        name="US Unemployment Rate",
+        domain=UniverseDomain.STRATEX,
+        unit="percent",
+        description="Forecast of the observed monthly US unemployment rate level over 90 days.",
+        high_risk_threshold=6.0,
+        critical_risk_threshold=8.0,
+        is_lower_better=False,
+        interpretation_template="US unemployment rate projected at {prediction:.1f}% over 90 days.",
+    ),
     # 9. Operational Infrastructure
     "service:checkout:capacity_exceedance_24h": DomainTargetSpec(
         target="service:checkout:capacity_exceedance_24h",

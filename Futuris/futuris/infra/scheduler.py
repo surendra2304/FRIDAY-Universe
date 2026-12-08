@@ -62,6 +62,7 @@ class ForecastSubscription:
     delta_prob_threshold: float = 0.05
     delta_pred_threshold: float = 50.0
     enabled: bool = True
+    lookback_days: int = 14
 
 
 @dataclass
@@ -187,9 +188,21 @@ class ForecastScheduler:
             ForecastSubscription(target="trading:ETHUSDT:price_variance_24h"),
             ForecastSubscription(target="trading:SOLUSDT:price_variance_24h"),
             ForecastSubscription(target="macro:SPY:return_exceedance_24h"),
-            ForecastSubscription(target="macro:DGS10:yield_shift_30d"),
-            ForecastSubscription(target="macro:T10Y2Y:curve_inversion_30d"),
-            ForecastSubscription(target="macro:UNRATE:unemployment_drift_90d"),
+            ForecastSubscription(
+                target="macro:DGS10:yield_shift_30d",
+                horizon=timedelta(days=30),
+                lookback_days=365,
+            ),
+            ForecastSubscription(
+                target="macro:T10Y2Y:curve_inversion_30d",
+                horizon=timedelta(days=30),
+                lookback_days=365,
+            ),
+            ForecastSubscription(
+                target="macro:UNRATE:unemployment_drift_90d",
+                horizon=timedelta(days=90),
+                lookback_days=730,
+            ),
         ]
         self._in_flight_tasks: set[asyncio.Task] = set()
         # TASK-FUT-025: the standalone 30-minute scoring job and a sweep's
@@ -356,7 +369,12 @@ class ForecastScheduler:
                         prev_forecast = active_list[-1]
 
                 try:
-                    res = await self.pipeline.run(target=sub.target, as_of=now, horizon=sub.horizon)
+                    res = await self.pipeline.run(
+                        target=sub.target,
+                        as_of=now,
+                        horizon=sub.horizon,
+                        lookback_days=sub.lookback_days,
+                    )
                 except StatsForecastUnavailableError as exc:
                     # TASK-REL-018: explicit degradation per subscription -- log
                     # and skip; never let a missing model backend abort the
