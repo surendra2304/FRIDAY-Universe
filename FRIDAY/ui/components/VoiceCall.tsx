@@ -72,6 +72,7 @@ export function VoiceCall({
   const [muted, setMuted] = useState(false);
   const [worker, setWorker] = useState<WorkerStatus | null>(null);
   const roomRef = useRef<Room | null>(null);
+  const connectingRoomRef = useRef<Room | null>(null);
   /* Both stamps are set the moment a call connects; nothing reads
      them before that. */
   const lastActivityRef = useRef<number>(0);
@@ -129,8 +130,12 @@ export function VoiceCall({
   const endCall = useCallback(
     (note: string = "Line closed. The room is yours again.") => {
       intentionalEndRef.current = true;
-      roomRef.current?.disconnect();
+      const activeRoom = roomRef.current;
+      const connectingRoom = connectingRoomRef.current;
       roomRef.current = null;
+      connectingRoomRef.current = null;
+      activeRoom?.disconnect();
+      if (connectingRoom !== activeRoom) connectingRoom?.disconnect();
       clearAudioElements();
       setPeerSpeaking(false);
       setMicSpeaking(false);
@@ -171,8 +176,12 @@ export function VoiceCall({
   useEffect(() => {
     return () => {
       intentionalEndRef.current = true;
-      roomRef.current?.disconnect();
+      const activeRoom = roomRef.current;
+      const connectingRoom = connectingRoomRef.current;
       roomRef.current = null;
+      connectingRoomRef.current = null;
+      activeRoom?.disconnect();
+      if (connectingRoom !== activeRoom) connectingRoom?.disconnect();
       document.querySelectorAll("audio[data-livekit]").forEach((el) => el.remove());
     };
   }, []);
@@ -250,6 +259,7 @@ export function VoiceCall({
       const body = await requestJson<{ server_url: string; token: string }>(
         `/api/livekit/token?room=${encodeURIComponent(roomName)}&identity=${encodeURIComponent(identity)}`,
       );
+      if (intentionalEndRef.current) return;
 
       let lastRtt: number | null = null;
       let lastLoss: number | null = null;
@@ -399,19 +409,27 @@ export function VoiceCall({
             await new Promise((r) => window.setTimeout(r, 1000 * reconnectAttempts));
             if (!intentionalEndRef.current && !roomRef.current) {
               const fresh = new Room({ adaptiveStream: true, dynacast: true });
+              connectingRoomRef.current = fresh;
               void fresh.startAudio().catch(() => {});
               bindRoomMediaHandlers(fresh);
               bindDisconnectHandler(fresh);
               await fresh.connect(body.server_url, body.token);
+              if (intentionalEndRef.current) {
+                await fresh.disconnect();
+                if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;
+                return;
+              }
               await fresh.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
               if (intentionalEndRef.current) {
                 await fresh.disconnect();
+                if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;
                 return;
               }
               if (fresh.state !== ConnectionState.Connected) {
                 throw new Error("The replacement room disconnected during reconnect.");
               }
               roomRef.current = fresh;
+              connectingRoomRef.current = null;
               connectedAtRef.current = Date.now();
               lastActivityRef.current = Date.now();
               setStatus("connected");
@@ -422,6 +440,11 @@ export function VoiceCall({
             /* fall through to the honest closed path */
           } finally {
             reconnecting = false;
+            if (connectingRoomRef.current && connectingRoomRef.current !== roomRef.current) {
+              const pendingRoom = connectingRoomRef.current;
+              connectingRoomRef.current = null;
+              void pendingRoom.disconnect();
+            }
           }
         }
         await settleClosed(duration);
@@ -429,12 +452,19 @@ export function VoiceCall({
 
       bindRoomMediaHandlers(room);
       bindDisconnectHandler(room);
+      connectingRoomRef.current = room;
       await room.connect(body.server_url, body.token);
+      if (intentionalEndRef.current || startupDisconnected) {
+        throw new Error("The line was closed while it was opening.");
+      }
       await room.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
-      if (startupDisconnected) throw new Error("The line dropped while it was opening. Try again.");
+      if (intentionalEndRef.current || startupDisconnected) {
+        throw new Error("The line dropped while it was opening. Try again.");
+      }
 
       startupComplete = true;
       roomRef.current = room;
+      connectingRoomRef.current = null;
       connectedAtRef.current = Date.now();
       lastActivityRef.current = Date.now();
       sessionIdRef.current = `voice-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -445,6 +475,7 @@ export function VoiceCall({
     } catch (error) {
       const reason = error instanceof Error ? error.message : "The voice line couldn't open.";
       startupFailed = true;
+      if (connectingRoomRef.current === room) connectingRoomRef.current = null;
       intentionalEndRef.current = true;
       /* roomRef is only assigned once the mic publishes; the
          locally allocated room is cleaned up either way, and a
@@ -456,6 +487,11 @@ export function VoiceCall({
       }
       roomRef.current = null;
       clearAudioElements();
+      if (intentionalEndRef.current) {
+        setStatus("idle");
+        setMessage("Line closed. The room is yours again.");
+        return;
+      }
       setStatus("error");
       setMessage(
         reason.includes("permission") || reason.toLowerCase().includes("denied")

@@ -120,6 +120,11 @@ def test_livekit_reconnect_rebinds_media_transcripts_and_disconnect_handlers():
     assert "if (roomRef.current === targetRoom) roomRef.current = null;" in voice_call
     assert "bindRoomMediaHandlers(fresh);" in voice_call
     assert "bindDisconnectHandler(fresh);" in voice_call
+    assert "connectingRoomRef.current = fresh;" in voice_call
+    assert "connectingRoom?.disconnect();" in voice_call
+    assert voice_call.index(
+        "if (intentionalEndRef.current) {\n                await fresh.disconnect();"
+    ) < voice_call.index("await fresh.localParticipant.setMicrophoneEnabled")
     for event in (
         "TrackSubscribed",
         "TranscriptionReceived",
