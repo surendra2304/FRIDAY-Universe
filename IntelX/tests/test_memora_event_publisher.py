@@ -288,6 +288,7 @@ async def test_futuris_memora_notice_receives_research_source_provenance(monkeyp
                 run_id="futuris-provenance-1",
                 domain="market",
                 extra_context={"sources": sources},
+                forecast_targets=["technology_news:agentic-models"],
                 client=client,
             )
         )
@@ -295,6 +296,7 @@ async def test_futuris_memora_notice_receives_research_source_provenance(monkeyp
     assert result["status"] == "delivered"
     assert captured["target_agent"] == "all"
     assert captured["sources"] == sources
+    assert captured["recommended_targets"] == ["technology_news:agentic-models"]
 
 
 @pytest.mark.asyncio

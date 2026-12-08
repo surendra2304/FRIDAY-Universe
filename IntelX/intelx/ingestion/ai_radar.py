@@ -221,3 +221,24 @@ class AiRadar:
                 for s in self._status.values()
             ],
         }
+
+    def evidence_for_topic(self, topic: TrendingTopic, limit: int = 12) -> list[Headline]:
+        """Return stable, source-diverse headline evidence for one topic.
+
+        One deterministic representative per source keeps downstream notices
+        bounded and makes their idempotency key stable across identical polls.
+        """
+        if limit <= 0:
+            return []
+        selected: dict[str, Headline] = {}
+        allowed_sources = set(topic.sources)
+        ordered_items = sorted(
+            self._items,
+            key=lambda headline: (headline.source_id, headline.fingerprint),
+        )
+        for item in ordered_items:
+            if item.source_id not in allowed_sources or item.source_id in selected:
+                continue
+            if topic.term in set(extract_terms(item.title)):
+                selected[item.source_id] = item
+        return [selected[source_id] for source_id in sorted(selected)[:limit]]

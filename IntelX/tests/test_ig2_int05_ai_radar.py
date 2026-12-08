@@ -68,6 +68,7 @@ async def test_radar_trends_cross_source_topic_first():
     assert top.mentions == 3
     assert set(top.sources) == {"a", "b"}
     assert len(top.examples) == 3
+    assert {h.source_id for h in radar.evidence_for_topic(top)} == {"a", "b"}
     # single-mention topics never trend
     assert all(t.mentions >= 2 for t in topics)
     assert "bakery" not in {t.term for t in topics}

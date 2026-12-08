@@ -147,6 +147,7 @@ class AiRadarHook:
 
     def __init__(self) -> None:
         self._task: asyncio.Task | None = None
+        self._last_futuris_run_id: str | None = None
 
     async def start(self) -> None:
         if self._task is not None:
@@ -159,7 +160,19 @@ class AiRadarHook:
         async def _loop() -> None:
             while True:
                 try:
-                    await radar.poll_once()
+                    fresh = await radar.poll_once()
+                    if fresh and getattr(get_settings(), "AI_RADAR_FUTURIS_DELIVERY", False):
+                        from intelx.ingestion.feed_service import deliver_ai_radar_to_futuris
+
+                        delivery = await deliver_ai_radar_to_futuris(
+                            radar, skip_run_id=self._last_futuris_run_id
+                        )
+                        if delivery and delivery.get("status") in {
+                            "delivered",
+                            "delivered_mock",
+                            "already_received",
+                        }:
+                            self._last_futuris_run_id = delivery.get("run_id")
                 except Exception:  # one bad sweep must not kill the radar
                     logger.exception("ai radar sweep failed")
                 await asyncio.sleep(interval)

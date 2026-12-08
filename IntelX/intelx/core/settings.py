@@ -439,6 +439,25 @@ class Settings(BaseSettings):
         default=900.0,
         description="Seconds between AI-radar sweeps when ENABLE_AI_RADAR is on",
     )
+    AI_RADAR_FUTURIS_DELIVERY: bool = Field(
+        default=False,
+        description=(
+            "Send corroborated AI-radar trends to Futuris and Memora as unverified "
+            "headline evidence; no market trade signal is generated"
+        ),
+    )
+    AI_RADAR_FUTURIS_MIN_SOURCES: int = Field(
+        default=3,
+        ge=2,
+        le=10,
+        description="Minimum distinct public feeds required for an AI-radar forecast notice",
+    )
+    AI_RADAR_FUTURIS_MIN_SCORE: int = Field(
+        default=20,
+        ge=1,
+        le=1000,
+        description="Minimum AI-radar score required before a trend is forwarded to Futuris",
+    )
     ENABLE_TELEGRAM_TOPIC_SEARCH: bool = Field(
         default=False,
         description=(

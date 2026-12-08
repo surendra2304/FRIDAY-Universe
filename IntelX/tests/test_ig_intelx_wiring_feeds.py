@@ -11,6 +11,7 @@ network fetches are fakes.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -19,6 +20,7 @@ from httpx import ASGITransport, AsyncClient
 
 from intelx.app.factory import create_app
 from intelx.ingestion import feed_service
+from intelx.ingestion.ai_radar import TrendingTopic
 from intelx.ingestion.headline_watch import (
     DEFAULT_SOURCES,
     Headline,
@@ -235,6 +237,45 @@ async def test_ai_radar_hook_polls_and_stops(monkeypatch: pytest.MonkeyPatch) ->
     assert polls >= 2
 
 
+async def test_ai_radar_hook_delivers_new_poll_to_futuris_when_enabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from intelx.app import lifespan as lifespan_mod
+
+    polls = 0
+    deliveries: list[dict] = []
+
+    class _OneFreshSweepRadar:
+        async def poll_once(self) -> list:
+            nonlocal polls
+            polls += 1
+            return [object()] if polls == 1 else []
+
+    async def _deliver(_radar, *, skip_run_id=None):
+        deliveries.append({"skip_run_id": skip_run_id})
+        return {"status": "delivered", "run_id": "stable-radar-run"}
+
+    monkeypatch.setattr(feed_service, "get_ai_radar", lambda: _OneFreshSweepRadar())
+    monkeypatch.setattr(feed_service, "deliver_ai_radar_to_futuris", _deliver)
+    monkeypatch.setattr(
+        lifespan_mod,
+        "get_settings",
+        lambda: SimpleNamespace(
+            HEADLINE_WATCH_INTERVAL_S=0.01,
+            AI_RADAR_INTERVAL_S=0.01,
+            AI_RADAR_FUTURIS_DELIVERY=True,
+        ),
+    )
+
+    hook = lifespan_mod.AiRadarHook()
+    await hook.start()
+    await asyncio.sleep(0.035)
+    await hook.stop()
+
+    assert polls >= 2
+    assert deliveries == [{"skip_run_id": None}]
+
+
 # ---------------------------------------------------------------------------
 # Consumer path: StrateX delivery subscriber
 # ---------------------------------------------------------------------------
@@ -296,3 +337,112 @@ async def test_delivery_failure_is_isolated(monkeypatch: pytest.MonkeyPatch) -> 
         [_headline("Fed cuts rates", 90, "fp-err-0123456789abcdef")]
     )
     assert results == [{"fingerprint": "fp-err-0123456789abcdef", "status": "error"}]
+
+
+async def test_ai_radar_sends_corroborated_topics_to_futuris_and_memora(monkeypatch):
+    from intelx.integrations.futuris_context import FuturisContextProvider
+
+    topic = TrendingTopic(
+        term="agentic models",
+        score=24.0,
+        mentions=8,
+        sources=("arxiv", "google", "huggingface"),
+        examples=("Agentic models improve planning",),
+    )
+    evidence = [
+        replace(
+            _headline(f"Agentic models report {source}", 0, f"fp-{source}-12345678"),
+            source_id=source,
+            source_name=name,
+            url=f"https://{source}.example/report",
+        )
+        for source, name in (
+            ("arxiv", "arXiv"),
+            ("google", "Google AI Blog"),
+            ("huggingface", "Hugging Face Blog"),
+        )
+    ]
+
+    class _Radar:
+        def trending(self, limit=50):
+            return [topic]
+
+        def evidence_for_topic(self, _topic, limit=12):
+            return evidence[:limit]
+
+    sent: list[dict] = []
+
+    async def _notify(**kwargs):
+        sent.append(kwargs)
+        return {"status": "delivered"}
+
+    monkeypatch.setattr(FuturisContextProvider, "notify_futuris_research_relevant", _notify)
+    monkeypatch.setattr(
+        feed_service,
+        "get_settings",
+        lambda: SimpleNamespace(
+            AI_RADAR_FUTURIS_DELIVERY=True,
+            AI_RADAR_FUTURIS_MIN_SOURCES=3,
+            AI_RADAR_FUTURIS_MIN_SCORE=20,
+        ),
+    )
+
+    first = await feed_service.deliver_ai_radar_to_futuris(_Radar())
+    duplicate = await feed_service.deliver_ai_radar_to_futuris(
+        _Radar(), skip_run_id=first["run_id"]
+    )
+
+    assert first["status"] == "delivered"
+    assert first["source_ids"] == ["arxiv", "google", "huggingface"]
+    assert duplicate["status"] == "unchanged"
+    assert len(sent) == 1
+    assert sent[0]["domain"] == "technology_news"
+    assert sent[0]["confidence"] == 0.5
+    assert sent[0]["forecast_targets"] == ["technology_news:agentic-models"]
+    assert sent[0]["extra_context"]["evidence_status"] == "unverified_headline_trend"
+    assert len(sent[0]["extra_context"]["sources"]) == 3
+    assert sent[0]["extra_context"]["sources"][0]["domain"] == "arxiv.example"
+    assert sent[0]["extra_context"]["sources"][0]["publisher"] == "arXiv"
+
+
+async def test_ai_radar_does_not_forward_uncorroborated_topics(monkeypatch):
+    from intelx.integrations.futuris_context import FuturisContextProvider
+
+    topic = TrendingTopic("single-source topic", 50.0, 5, ("arxiv",), ("Example",))
+
+    class _Radar:
+        def trending(self, limit=50):
+            return [topic]
+
+        def evidence_for_topic(self, _topic, limit=12):
+            return [_headline("Example", 0, "fp-arxiv-12345678")]
+
+    async def _unexpected(**_kwargs):
+        raise AssertionError("uncorroborated topics must not be delivered")
+
+    monkeypatch.setattr(FuturisContextProvider, "notify_futuris_research_relevant", _unexpected)
+    monkeypatch.setattr(
+        feed_service,
+        "get_settings",
+        lambda: SimpleNamespace(
+            AI_RADAR_FUTURIS_DELIVERY=True,
+            AI_RADAR_FUTURIS_MIN_SOURCES=3,
+            AI_RADAR_FUTURIS_MIN_SCORE=20,
+        ),
+    )
+
+    assert await feed_service.deliver_ai_radar_to_futuris(_Radar()) is None
+
+
+async def test_ai_radar_futuris_delivery_remains_opt_in(monkeypatch):
+    class _Radar:
+        def trending(self, _limit=50):
+            raise AssertionError("disabled delivery must not inspect or publish trends")
+
+    monkeypatch.setattr(
+        feed_service,
+        "get_settings",
+        lambda: SimpleNamespace(AI_RADAR_FUTURIS_DELIVERY=False),
+    )
+
+    assert await feed_service.deliver_ai_radar_to_futuris(_Radar()) is None

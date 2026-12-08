@@ -537,6 +537,7 @@ class ResearchTriggeredForecasting:
         webhook_url: str | None = None,
         client: httpx.AsyncClient | None = None,
         extra_context: dict[str, Any] | None = None,
+        forecast_targets: list[str] | None = None,
     ) -> dict[str, Any]:
         """Notify Futuris via webhook that relevant research was identified to trigger re-forecasting.
 
@@ -552,6 +553,13 @@ class ResearchTriggeredForecasting:
         )
 
         is_sig, category, targets = cls.detect_significant_trigger(finding_text, domain=domain)
+        if forecast_targets:
+            explicit_targets = [
+                target.strip()[:100]
+                for target in forecast_targets[:10]
+                if isinstance(target, str) and target.strip()
+            ]
+            targets = list(dict.fromkeys([*targets, *explicit_targets]))[:20]
         data_block: dict[str, Any] = {
             "run_id": run_id,
             "finding_summary": finding_text,
