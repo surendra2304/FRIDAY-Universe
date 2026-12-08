@@ -119,7 +119,9 @@ class TestCrossAgentDispatch:
             {"agent": "Forge", "action": "build", "payload": {"q": "test"}},
             {"agent": "Sentinel", "action": "scan", "payload": {"q": "test"}},
             {"agent": "IntelX", "action": "analyze", "payload": {"q": "test"}},
-            {"agent": "Futuris", "action": "forecast", "payload": {"q": "test"}},
+            {"agent": "Futuris", "action": "forecast", "payload": {
+                "target": "market:crypto:BTCUSDT:volatility_24h", "horizon": "24h",
+            }},
             {"agent": "VyralX", "action": "create", "payload": {"q": "test"}},
         ])
         assert len(batch) == 9

@@ -176,7 +176,9 @@ async def api_dispatch_batch():
         {"agent": "Forge", "action": "build", "payload": {}},
         {"agent": "Sentinel", "action": "scan", "payload": {}},
         {"agent": "IntelX", "action": "analyze", "payload": {}},
-        {"agent": "Futuris", "action": "forecast", "payload": {}},
+        {"agent": "Futuris", "action": "forecast", "payload": {
+            "target": "market:crypto:BTCUSDT:volatility_24h", "horizon": "24h",
+        }},
         {"agent": "VyralX", "action": "create", "payload": {}},
     ])
     return {"count": len(batch), "receipts": [

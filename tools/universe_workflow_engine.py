@@ -314,7 +314,7 @@ class UniverseWorkflowEngine:
         """Workflow: Futuris forecasts → Stratex trades → Memora stores."""
         wf = self.create_workflow("Forecast Pipeline", "Forecast and trade on forecast")
         self.add_step(wf.workflow_id, "Forecast market", "Futuris", "forecast",
-                      {"market": "crypto"}, depends_on=[])
+                      {"target": "market:crypto:BTCUSDT:volatility_24h", "horizon": "24h"}, depends_on=[])
         self.add_step(wf.workflow_id, "Execute trade", "Stratex", "trade",
                       {"based_on": "forecast"}, depends_on=[wf.steps[0].step_id])
         self.add_step(wf.workflow_id, "Store results", "Memora", "recall",

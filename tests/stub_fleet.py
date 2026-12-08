@@ -92,11 +92,9 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": "invalid_json", "stub": True})
             if not isinstance(body, dict):
                 return self._send(422, {"error": "forecast_target_required", "stub": True})
-            # Older workflow fixtures only sent an arbitrary query/market
-            # payload. Keep those plumbing tests representative by assigning
-            # a clearly synthetic target; live forecasts must supply a real
-            # target through Futuris' API validation.
-            target = body.get("target") or "test:synthetic:forecast"
+            target = body.get("target")
+            if not isinstance(target, str) or not target.strip():
+                return self._send(422, {"error": "forecast_target_required", "stub": True})
             self._send(201, {
                 "forecast_id": "stub-forecast-1", "target": target,
                 "status": "active", "evidence_class": "synthetic", "stub": True,

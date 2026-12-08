@@ -381,7 +381,9 @@ class TestUltimateIntegration:
 
         # Step 1: Dispatch a forecast task
         bus = dispatch.UniverseDispatchBus()
-        bus.dispatch("Futuris", "forecast", {"market": "crypto"})
+        bus.dispatch("Futuris", "forecast", {
+            "target": "market:crypto:BTCUSDT:volatility_24h", "horizon": "24h",
+        })
 
         # Step 2: Run forecast workflow
         eng = workflow.UniverseWorkflowEngine()
