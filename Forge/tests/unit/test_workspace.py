@@ -113,3 +113,23 @@ def test_create_workspace_rejects_symlinked_task_root_outside_workspaces(tmp_pat
         wm.create_workspace("escape")
 
     assert list(outside.iterdir()) == []
+
+
+def test_get_workspace_paths_rejects_project_symlink_outside_task_root(tmp_path: Path):
+    settings = Settings()
+    settings.base_dir = tmp_path
+    settings.workspaces_dir = Path("workspaces")
+    wm = WorkspaceManager(settings=settings)
+    paths = wm.create_workspace("project_escape")
+    outside = tmp_path / "outside_project"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("outside data", encoding="utf-8")
+
+    project = paths.root / "project"
+    project.rmdir()
+    project.symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="Workspace project path escapes task root"):
+        wm.get_workspace_paths("project_escape")
+
+    assert (outside / "keep.txt").read_text(encoding="utf-8") == "outside data"

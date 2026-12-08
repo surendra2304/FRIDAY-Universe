@@ -183,13 +183,29 @@ class WorkspaceManager:
         if not root_dir.exists():
             return None
 
+        # Existing task roots are confined above, but any workspace child can
+        # still be replaced by a symlink after creation. In particular,
+        # TerminalTool uses ``project`` as its subprocess cwd, so accepting an
+        # external project symlink would escape the task workspace boundary.
+        subdirs = {
+            name: canonical_path(root_dir / name)
+            for name in ("project", "artifacts", "logs", "state", "cache")
+        }
+        for name, path in subdirs.items():
+            try:
+                path.relative_to(root_dir)
+            except ValueError as exc:
+                raise ValueError(
+                    f"Workspace {name} path escapes task root '{root_dir}'"
+                ) from exc
+
         return WorkspacePaths(
             root=canonical_path(root_dir),
-            project=canonical_path(root_dir / "project"),
-            artifacts=canonical_path(root_dir / "artifacts"),
-            logs=canonical_path(root_dir / "logs"),
-            state=canonical_path(root_dir / "state"),
-            cache=canonical_path(root_dir / "cache"),
+            project=subdirs["project"],
+            artifacts=subdirs["artifacts"],
+            logs=subdirs["logs"],
+            state=subdirs["state"],
+            cache=subdirs["cache"],
         )
 
     def write_project_file(self, task_id: str, relative_path: str, content: str) -> Path:

@@ -272,7 +272,8 @@ jobs:
           PYTHONPATH: Forge
         run: |
           python -m pip install -r Forge/requirements-verification.txt
-          python -m pytest -q Forge/tests/unit/test_response_parser.py \
+          python -m pytest -q Forge/tests/unit/test_workspace.py \
+            Forge/tests/unit/test_response_parser.py \
             Forge/tests/unit/test_parser_and_webstudio_regressions.py \
             Forge/tests/unit/test_generated_test_ingestion.py \
             Forge/tests/unit/test_gate_blocked_rel026.py \
