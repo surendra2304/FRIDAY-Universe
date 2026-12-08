@@ -120,8 +120,25 @@ def _public_framed_render_qa(
         audio_stream_count=int(metadata.get("audio_stream_count") or 0),
         ffmpeg_bin=settings.ffmpeg_bin,
     )
-    if report.get("passed") is not True:
-        failures = ", ".join(report.get("failed_gates") or [])
+    required_gates = {"caption_track", "bgm", "watermark", "loudness"}
+    gates = report.get("gates") if isinstance(report, dict) else None
+    gates_complete = isinstance(gates, dict) and required_gates.issubset(gates)
+    gates_passed = gates_complete and all(
+        isinstance(gates[name], dict) and gates[name].get("passed") is True
+        for name in required_gates
+    )
+    if (
+        not isinstance(report, dict)
+        or report.get("passed") is not True
+        or not gates_passed
+    ):
+        failures = (
+            ", ".join(report.get("failed_gates") or [])
+            if isinstance(report, dict)
+            else ""
+        )
+        if not gates_passed and not failures:
+            failures = "incomplete gate evidence"
         raise ValueError(
             "Public excerpt render failed machine QA"
             + (f": {failures}" if failures else ".")
