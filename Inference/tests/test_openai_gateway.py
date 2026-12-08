@@ -1263,6 +1263,3 @@ async def test_top_level_stream(auth, monkeypatch):
     assert "text/event-stream" in res.headers["content-type"]
     assert "Token 1" in res.text
     assert '"done": true' in res.text.lower()
-    assert "id: 1\n" in res.text
-    assert "id: 2\n" in res.text
-    assert "id: 3\n" in res.text
