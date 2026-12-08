@@ -90,12 +90,17 @@ def _public_framed_render_qa(
     render_options: dict,
     privacy_status: str,
 ) -> dict | None:
-    """Require measured VYR-044 gates before a narrated or subtitle-only excerpt goes public."""
-    if (
-        str(privacy_status or "").lower() != "public"
-        or render_options.get("edit_mode") not in {"framed", "subtitle_only"}
-    ):
+    """Only subtitle-only source excerpts may pass the public render gate."""
+    if str(privacy_status or "").lower() != "public":
         return None
+    edit_mode = str(render_options.get("edit_mode") or "").lower()
+    is_source_excerpt = bool(render_options.get("source_video_id")) or edit_mode in {
+        "framed", "commentary", "subtitle_only",
+    }
+    if not is_source_excerpt:
+        return None
+    if edit_mode != "subtitle_only":
+        raise ValueError("Public source excerpts must use subtitle-only editing")
     from app.services.held_render_qa import run_held_render_qa
 
     metadata = probe_media(render_path)
@@ -600,16 +605,14 @@ def process_publish_job(job_id: int) -> None:
             # finished render. The renderer's earlier caption check is not a
             # substitute for verifying the exact file that will be uploaded.
             render_options = json.loads(render.options_json or "{}")
-            if (
-                str(job.privacy_status or "").lower() == "public"
-                and render_options.get("edit_mode") in {"framed", "subtitle_only"}
-            ):
+            if str(job.privacy_status or "").lower() == "public":
                 qa_report = _public_framed_render_qa(
                     render.output_path, render_options, job.privacy_status
                 )
-                render_options["public_publish_qa"] = qa_report
-                render.options_json = json.dumps(render_options, ensure_ascii=False)
-                db.commit()
+                if qa_report is not None:
+                    render_options["public_publish_qa"] = qa_report
+                    render.options_json = json.dumps(render_options, ensure_ascii=False)
+                    db.commit()
 
             # If signal analysis ran on valid decoded media, enforce quality criteria
             if signal_analysis and signal_analysis.get("status") == "analyzed":
