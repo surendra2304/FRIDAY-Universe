@@ -104,6 +104,44 @@ def test_cross_tenant_lead_follow_up_is_404(api_client, session_factory):
             enhanced_crm._lead_scores[LEAD_ID] = previous
 
 
+def test_cross_tenant_lead_clv_is_404(api_client):
+    """CLV must not disclose a score-derived forecast across tenants."""
+    from cortex_api.enhanced_crm import LeadScore, enhanced_crm
+
+    score = LeadScore(
+        lead_id=LEAD_ID,
+        tenant_id=OWN_TENANT,
+        total_score=86.0,
+        grade="A",
+        behavior_score=30.0,
+        firmographic_score=25.0,
+        engagement_score=18.0,
+        source_score=8.0,
+        factors={},
+        predicted_value=8600.0,
+        churn_risk=0.1,
+        segment="Enterprise Hot Lead",
+    )
+    previous = enhanced_crm._lead_scores.get(LEAD_ID)
+    enhanced_crm._lead_scores[LEAD_ID] = score
+    try:
+        own = api_client.post(
+            f"/api/v1/leads/{LEAD_ID}/clv", headers=auth_headers(tenant_id=OWN_TENANT), json={}
+        )
+        assert own.status_code == 200
+
+        other = api_client.post(
+            f"/api/v1/leads/{LEAD_ID}/clv", headers=auth_headers(tenant_id=OTHER_TENANT), json={}
+        )
+        assert other.status_code == 404
+        assert "predicted_clv" not in other.text
+    finally:
+        if previous is None:
+            enhanced_crm._lead_scores.pop(LEAD_ID, None)
+        else:
+            enhanced_crm._lead_scores[LEAD_ID] = previous
+
+
 def test_lead_lists_are_tenant_scoped(api_client, session_factory):
     _seed_with(session_factory)
 

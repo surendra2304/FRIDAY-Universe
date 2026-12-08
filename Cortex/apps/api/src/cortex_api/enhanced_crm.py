@@ -502,10 +502,11 @@ async def predict_clv(
     user: dict = Depends(require_role(Role.CORTEX_OPERATOR)),
 ):
     """Predict Customer Lifetime Value for a lead."""
-    if lead_id not in enhanced_crm._lead_scores:
+    tenant_id = str(user.get("tenant_id") or "default")
+    score = enhanced_crm._lead_scores.get(lead_id)
+    if score is None or score.tenant_id != tenant_id:
         raise HTTPException(404, "Lead not found")
     payload = payload or {}
-    score = enhanced_crm._lead_scores[lead_id]
     clv = enhanced_crm.predict_clv(
         score,
         avg_order_value=payload.get("avg_order_value", 1000.0),
