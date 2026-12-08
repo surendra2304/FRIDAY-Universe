@@ -33,6 +33,8 @@ from __future__ import annotations
 import threading
 import time
 import json
+import os
+import sys
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -293,9 +295,24 @@ class OracleTaskRecordStore(TaskRecordStore):
 
     def __init__(self, engine: Any = None) -> None:
         super().__init__()
-        from friday.core.oracle import get_engine, task_records_table
-        self._engine = engine or get_engine()
-        self._table = task_records_table
+        self._engine = engine
+        self._table = None
+        self._ready = engine is not None
+        self._ready_lock = threading.Lock()
+        if engine is not None:
+            from friday.core.oracle import task_records_table
+            self._table = task_records_table
+
+    def _ensure_ready(self) -> None:
+        if self._ready:
+            return
+        with self._ready_lock:
+            if not self._ready:
+                from friday.core.oracle import ensure_schema, get_engine, task_records_table
+                self._engine = self._engine or get_engine(create_schema=False)
+                self._table = task_records_table
+                ensure_schema(self._engine)
+                self._ready = True
 
     @staticmethod
     def _decode(row: Any) -> TaskRecord:
@@ -323,6 +340,7 @@ class OracleTaskRecordStore(TaskRecordStore):
 
     def _mutate(self, task_id: str, method: str, *args: Any, **kwargs: Any) -> TaskRecord:
         from sqlalchemy import select, update
+        self._ensure_ready()
         with self._engine.begin() as conn:
             row = conn.execute(select(self._table).where(
                 self._table.c.task_id == task_id).with_for_update()).mappings().first()
@@ -339,6 +357,7 @@ class OracleTaskRecordStore(TaskRecordStore):
     def create(self, task_id: str, description: str = "", owner_agent: str = "",
                rationale: str | None = None) -> TaskRecord:
         from sqlalchemy import insert
+        self._ensure_ready()
         record = TaskRecord(task_id, description, owner_agent, rationale=rationale)
         try:
             with self._engine.begin() as conn:
@@ -370,6 +389,7 @@ class OracleTaskRecordStore(TaskRecordStore):
 
     def get(self, task_id: str) -> TaskRecord | None:
         from sqlalchemy import select
+        self._ensure_ready()
         with self._engine.connect() as conn:
             row = conn.execute(select(self._table).where(
                 self._table.c.task_id == task_id)).mappings().first()
@@ -378,6 +398,7 @@ class OracleTaskRecordStore(TaskRecordStore):
     def list(self, status: str | None = None,
              agent: str | None = None) -> list[TaskRecord]:
         from sqlalchemy import select
+        self._ensure_ready()
         if status is not None and status not in VALID_STATUSES:
             raise ValueError(f"Invalid status filter {status!r}; expected one of {sorted(VALID_STATUSES)}")
         query = select(self._table).order_by(self._table.c.created_at, self._table.c.task_id)
@@ -428,7 +449,10 @@ def get_shared_task_records() -> "TaskRecordStore":
             if _SHARED_STORE is None:
                 # Unit tests remain isolated and deterministic. Runtime always
                 # uses FRIDAY's Oracle schema; no process-local fallback.
-                from friday.core.oracle import ephemeral_backend_allowed
-                _SHARED_STORE = (TaskRecordStore() if ephemeral_backend_allowed()
+                ephemeral = (
+                    os.getenv("FRIDAY_ENV", "").strip().lower() in {"testing", "test"}
+                    or "pytest" in sys.modules
+                )
+                _SHARED_STORE = (TaskRecordStore() if ephemeral
                                  else OracleTaskRecordStore())
     return _SHARED_STORE
