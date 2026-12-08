@@ -145,8 +145,14 @@ class RefactoringEngine:
         python_files: list[Path] = []
         for p in target_dir.rglob(file_pattern):
             # Check exclusions
-            parts = set(p.parts)
-            if parts.intersection(excludes):
+            # Exclusions describe directories inside the target workspace.
+            # Absolute ancestors such as /tmp/build must not hide every file
+            # in a project rooted beneath them.
+            try:
+                relative_parts = p.relative_to(target_dir).parts
+            except ValueError:
+                continue
+            if set(relative_parts[:-1]).intersection(excludes):
                 continue
             if p.is_file():
                 python_files.append(p)
