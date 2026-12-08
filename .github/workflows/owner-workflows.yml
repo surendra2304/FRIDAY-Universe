@@ -336,6 +336,8 @@ jobs:
             Memora/tests/test_oracle_vector_tenant_isolation.py \
             Memora/tests/test_cross_tenant_context_isolation.py \
             Memora/tests/test_memory_access_controller_auth.py \
+            Memora/tests/test_downstream_event_streams_and_hardening.py \
+            Memora/tests/test_hybrid_vector_relational.py \
             Memora/tests/test_health_observation_metadata.py \
             Memora/tests/test_health_readiness_truth.py
       - name: Goal-specific code and honest generated-test contracts
