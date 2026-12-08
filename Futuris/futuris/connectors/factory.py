@@ -26,3 +26,10 @@ def build_scheduler_connector() -> BaseConnector:
     from futuris.connectors.synthetic_telemetry import SyntheticTelemetryConnector
 
     return SyntheticTelemetryConnector(seed=42)
+
+
+def build_target_aware_connector() -> BaseConnector:
+    """Build the configured connector with real market-target routing."""
+    from futuris.connectors.market_target import MarketTargetConnector
+
+    return MarketTargetConnector(build_scheduler_connector())

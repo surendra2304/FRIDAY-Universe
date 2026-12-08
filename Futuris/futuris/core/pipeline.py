@@ -12,7 +12,7 @@ from uuid import uuid4
 import pandas as pd
 
 from futuris.connectors.base import BaseConnector, Observation
-from futuris.connectors.factory import build_scheduler_connector
+from futuris.connectors.factory import build_target_aware_connector
 from futuris.connectors.provenance import DataProvenance, resolve_provenance
 from futuris.core.decision import (
     ActionSuggestion,
@@ -121,10 +121,12 @@ class IngestionStage:
         # generator. With nothing configured the factory still returns the
         # synthetic connector, but the forecast then LABELS itself synthetic
         # via the derived provenance instead of passing as measured data.
-        self.connector = connector or build_scheduler_connector()
+        self.connector = connector or build_target_aware_connector()
 
     async def execute(self, inp: IngestionInput) -> list[Observation]:
-        return await self.connector.fetch(inp.start_time, inp.end_time)
+        return await self.connector.fetch_for_target(
+            inp.target, inp.start_time, inp.end_time
+        )
 
 
 class NormalizationStage:
