@@ -154,6 +154,7 @@ def _ssh_base() -> list[str]:
 
 REMOTE_TRANSACTION = r'''from __future__ import annotations
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -199,7 +200,8 @@ for relative, expected in expected_preimages.items():
         continue
     if current.is_symlink() or not current.is_file():
         raise SystemExit(f"target preimage is absent or unsafe for {relative}")
-    digest = subprocess.run(["sha1sum", str(current)], capture_output=True, text=True, check=True).stdout.split()[0]
+    contents = current.read_bytes()
+    digest = hashlib.sha1(b"blob " + str(len(contents)).encode() + b"\0" + contents).hexdigest()
     if digest != expected:
         raise SystemExit(f"target preimage differs for {relative}; refusing deployment")
 lock_path = Path("/var/tmp") / f"friday-deploy-{agent}.lock"
