@@ -58,3 +58,17 @@ def test_risk_check_applies_position_cap_with_reference_price():
 
     assert result.passed is False
     assert any("Position size exceeds limit" in reason for reason in result.reasons)
+
+
+def test_demo_position_gate_blocks_venue_submission():
+    from autonomy.multi_venue_engine import MultiVenueEngine
+
+    class Venue:
+        def place_order(self, **kwargs):
+            pytest.fail("venue submission must be blocked")
+
+    engine = MultiVenueEngine.__new__(MultiVenueEngine)
+    engine.venues = {"binance": Venue()}
+    engine.can_open_position = lambda venue: (False, "venue position limit (5/5)")
+
+    assert engine.place_order("binance", "BTCUSDT", "BUY", "MARKET", 0.01) is None
