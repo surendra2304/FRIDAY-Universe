@@ -32,12 +32,12 @@ _TOKEN_RE = re.compile(r"[a-z0-9]+")
 def tokenize(text: str) -> List[str]:
     """Lowercase alphanumeric tokens.
 
-    Single-character tokens are dropped (they are almost never content
-    terms and were the LIKE-wildcard hazard the search service already
-    guards against), except single digits, which can be meaningful
-    (versions, counts).
+    Single-character alphabetic tokens and digits are retained because
+    they can be meaningful identifiers (for example, the R language or
+    C APIs). LIKE wildcard characters are escaped by the search layer,
+    so token length is not a security boundary here.
     """
-    return [tok for tok in _TOKEN_RE.findall((text or "").lower()) if len(tok) > 1 or tok.isdigit()]
+    return _TOKEN_RE.findall((text or "").lower())
 
 
 def squash(score: float) -> float:

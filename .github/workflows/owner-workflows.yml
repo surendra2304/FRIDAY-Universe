@@ -333,6 +333,7 @@ jobs:
         run: |
           python -m pip install -r Memora/requirements.txt
           python -m pytest -q Memora/tests/test_direct_evidence_ranking.py \
+            Memora/tests/test_ig2_mem01_bm25_capture.py \
             Memora/tests/test_hybrid_search.py \
             Memora/tests/test_oracle_vector_tenant_isolation.py \
             Memora/tests/test_cross_tenant_context_isolation.py \
