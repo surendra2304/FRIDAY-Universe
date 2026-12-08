@@ -73,6 +73,16 @@ def test_news_feed_registry_uses_live_verified_sources_for_failed_feeds():
             "cortex",
             "web_intelligence",
         ),
+        "HubSpot Sales": (
+            "https://blog.hubspot.com/sales/rss.xml",
+            "cortex",
+            "crm_business",
+        ),
+        "Salesforce Blog": (
+            "https://www.salesforce.com/blog/feed/",
+            "cortex",
+            "crm_business",
+        ),
         "TechCrunch Startups": (
             "https://techcrunch.com/category/startups/feed/",
             "cortex",
@@ -83,6 +93,26 @@ def test_news_feed_registry_uses_live_verified_sources_for_failed_feeds():
             "https://www.technologyreview.com/topic/artificial-intelligence/feed/",
             "friday",
             "ai_tech",
+        ),
+        "ArXiv Information Retrieval": (
+            "https://arxiv.org/rss/cs.IR",
+            "memora",
+            "memory_research",
+        ),
+        "Bellingcat": (
+            "https://www.bellingcat.com/feed/",
+            "intelx",
+            "open_source_intelligence",
+        ),
+        "Variety": (
+            "https://variety.com/feed/",
+            "vyralx",
+            "video_content_trends",
+        ),
+        "Tubefilter": (
+            "https://www.tubefilter.com/feed/",
+            "vyralx",
+            "creator_video_industry",
         ),
     }
 
@@ -115,6 +145,32 @@ def test_news_feed_registry_uses_live_verified_sources_for_failed_feeds():
             "https://feeds.feedburner.com/aiweekly",
         )
     )
+
+
+def test_news_feed_registry_covers_all_ten_agents_and_user_domains():
+    agents = {feed["agent"] for feed in news_ingester.FRIDAY_UNIVERSE_FEEDS}
+    assert agents == {
+        "friday",
+        "inference",
+        "memora",
+        "stratex",
+        "futuris",
+        "intelx",
+        "forge",
+        "sentinel",
+        "cortex",
+        "vyralx",
+    }
+
+    categories = {
+        (feed["agent"], feed["category"])
+        for feed in news_ingester.FRIDAY_UNIVERSE_FEEDS
+    }
+    assert ("cortex", "crm_business") in categories
+    assert ("vyralx", "video_content_trends") in categories
+    assert ("vyralx", "creator_video_industry") in categories
+    assert ("memora", "memory_research") in categories
+    assert ("intelx", "open_source_intelligence") in categories
 
 
 def test_strip_html_and_unescape():

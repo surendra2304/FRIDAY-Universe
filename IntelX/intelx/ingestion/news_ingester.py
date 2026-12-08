@@ -1,6 +1,8 @@
 """INTELX — FRIDAY Universe Intelligence Ingestion Engine.
 
-Collects targeted intelligence for all 9 FRIDAY Universe agents:
+Collects domain-targeted intelligence for all 10 FRIDAY Universe agents.
+Every notice is shared with the whole Universe; each feed's target marks
+the specialist for which it is especially relevant.
 
   Stratex   → Crypto prices, Binance signals, trading news, market moves
   Futuris   → Economic forecasts, macro trends, upcoming events, earnings
@@ -9,8 +11,9 @@ Collects targeted intelligence for all 9 FRIDAY Universe agents:
   Cortex    → Web trends, competitor moves, marketing intelligence
   Forge     → Dev tools, GitHub releases, framework updates, APIs
   Inference → AI model releases, research papers, benchmarks
-  Memora    → N/A (memory store, no external feeds needed)
-  IntelX    → Self-improvement: research methodology news
+  Memora    → Information retrieval and memory-system research
+  IntelX    → Open-source investigation and research methods
+  VyralX    → Audience trends and creator/video industry news
 
 All feeds are curated for signal quality — no noise, only actionable intel.
 Deduplication by URL fingerprint. Runs every 5 minutes, 24/7.
@@ -250,6 +253,18 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
         "agent": "cortex",
         "category": "web_intelligence",
     },
+    {
+        "url": "https://blog.hubspot.com/sales/rss.xml",
+        "publisher": "HubSpot Sales",
+        "agent": "cortex",
+        "category": "crm_business",
+    },
+    {
+        "url": "https://www.salesforce.com/blog/feed/",
+        "publisher": "Salesforce Blog",
+        "agent": "cortex",
+        "category": "crm_business",
+    },
     # ── FORGE: Software Engineering & Dev Tools ────────────────────────────
     # Forge builds software autonomously. Needs framework releases,
     # language updates, GitHub trending, dev tools, API changes.
@@ -315,6 +330,33 @@ FRIDAY_UNIVERSE_FEEDS: list[dict[str, str]] = [
         "publisher": "ArXiv ML",
         "agent": "inference",
         "category": "ai_research",
+    },
+    # ── MEMORA: Memory Systems & Information Retrieval ─────────────────────
+    {
+        "url": "https://arxiv.org/rss/cs.IR",
+        "publisher": "ArXiv Information Retrieval",
+        "agent": "memora",
+        "category": "memory_research",
+    },
+    # ── INTELX: Open-Source Investigation & Research Methods ───────────────
+    {
+        "url": "https://www.bellingcat.com/feed/",
+        "publisher": "Bellingcat",
+        "agent": "intelx",
+        "category": "open_source_intelligence",
+    },
+    # ── VYRALX: Audience Trends & Creator/Video Industry ────────────────────
+    {
+        "url": "https://variety.com/feed/",
+        "publisher": "Variety",
+        "agent": "vyralx",
+        "category": "video_content_trends",
+    },
+    {
+        "url": "https://www.tubefilter.com/feed/",
+        "publisher": "Tubefilter",
+        "agent": "vyralx",
+        "category": "creator_video_industry",
     },
 ]
 
