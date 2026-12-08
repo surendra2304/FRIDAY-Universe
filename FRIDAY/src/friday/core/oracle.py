@@ -463,6 +463,24 @@ deals_table = Table(
 _index("ix_deals_contact", deals_table, "contact_id")
 _index("ix_deals_stage", deals_table, "stage")
 
+task_records_table = Table(
+    "friday_task_records",
+    metadata,
+    Column("task_id", UUID, primary_key=True),
+    Column("description", BODY),
+    Column("owner_agent", NAME),
+    Column("status", SHORT, nullable=False),
+    Column("result_json", BODY),
+    Column("error_text", BODY),
+    Column("rationale", BODY),
+    Column("created_at", Float, nullable=False),
+    Column("updated_at", Float, nullable=False),
+    Column("assigned_at", Float),
+    Column("completed_at", Float),
+    Column("history_json", BODY, nullable=False),
+)
+_index("ix_ftr_status_updated", task_records_table, "status", "updated_at")
+
 
 # ---------------------------------------------------------------------------
 # DSN resolution

@@ -9,11 +9,11 @@ lifecycle audit trail — so FRIDAY can assign work, track it and report
 completion (the TASK-ORCH-002 dependency).
 
 Design notes:
-- In-memory only, by design, for this pass. Production storage is Oracle-only
-  and fail-closed; introducing any persistence/DB layer here is out of scope.
-  The ``TaskRecordStore`` interface is deliberately clean (create / record_*
-  / get / list / report) so a durable backend can be swapped in later without
-  touching the router or the bus.
+- ``TaskRecordStore`` is the isolated in-memory implementation used by tests.
+  Production uses ``OracleTaskRecordStore`` in FRIDAY's own Oracle schema and
+  fails closed when that durable backend is unavailable.
+- Both backends implement the same create / record_* / get / list / report
+  interface, so the router and dispatch bus do not depend on storage details.
 - Thread-safe: every store method takes a lock because the dispatch bus can be
   called from worker threads. Mutation methods raise ``KeyError`` on unknown
   task IDs (fail loud, never silently no-op).
@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import threading
 import time
+import json
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -283,6 +284,126 @@ class TaskRecordStore:
             }
 
 
+class OracleTaskRecordStore(TaskRecordStore):
+    """Oracle-backed task ledger using FRIDAY's own schema.
+
+    The in-memory implementation remains the isolated test backend. Production
+    uses Oracle and fails closed if the FRIDAY schema cannot be reached.
+    """
+
+    def __init__(self, engine: Any = None) -> None:
+        super().__init__()
+        from friday.core.oracle import get_engine, task_records_table
+        self._engine = engine or get_engine()
+        self._table = task_records_table
+
+    @staticmethod
+    def _decode(row: Any) -> TaskRecord:
+        return TaskRecord(
+            task_id=row["task_id"], description=row["description"] or "",
+            owner_agent=row["owner_agent"] or "", status=row["status"],
+            result=json.loads(row["result_json"]) if row["result_json"] else None,
+            error=row["error_text"] or "", rationale=row["rationale"],
+            created_at=float(row["created_at"]), updated_at=float(row["updated_at"]),
+            assigned_at=row["assigned_at"], completed_at=row["completed_at"],
+            history=[tuple(item) for item in json.loads(row["history_json"])],
+        )
+
+    @staticmethod
+    def _values(record: TaskRecord) -> dict[str, Any]:
+        return {
+            "task_id": record.task_id, "description": record.description,
+            "owner_agent": record.owner_agent, "status": record.status,
+            "result_json": json.dumps(record.result, ensure_ascii=False) if record.result is not None else None,
+            "error_text": record.error or None, "rationale": record.rationale,
+            "created_at": record.created_at, "updated_at": record.updated_at,
+            "assigned_at": record.assigned_at, "completed_at": record.completed_at,
+            "history_json": json.dumps(record.history),
+        }
+
+    def _mutate(self, task_id: str, method: str, *args: Any, **kwargs: Any) -> TaskRecord:
+        from sqlalchemy import select, update
+        with self._engine.begin() as conn:
+            row = conn.execute(select(self._table).where(
+                self._table.c.task_id == task_id).with_for_update()).mappings().first()
+            if row is None:
+                raise KeyError(f"Unknown task_id {task_id!r}: no task record exists")
+            record = self._decode(row)
+            temporary = TaskRecordStore()
+            temporary._records[task_id] = record
+            changed = getattr(temporary, method)(task_id, *args, **kwargs)
+            conn.execute(update(self._table).where(
+                self._table.c.task_id == task_id).values(**self._values(changed)))
+            return changed
+
+    def create(self, task_id: str, description: str = "", owner_agent: str = "",
+               rationale: str | None = None) -> TaskRecord:
+        from sqlalchemy import insert
+        record = TaskRecord(task_id, description, owner_agent, rationale=rationale)
+        try:
+            with self._engine.begin() as conn:
+                conn.execute(insert(self._table).values(**self._values(record)))
+        except Exception as exc:
+            # Keep duplicate IDs distinguishable while not masking connectivity
+            # failures as successful writes.
+            from sqlalchemy.exc import IntegrityError
+            if isinstance(exc, IntegrityError):
+                raise ValueError(f"Task record already exists for task_id {task_id!r}") from exc
+            raise
+        return record
+
+    def record_assignment(self, task_id: str, owner_agent: str,
+                          rationale: str | None = None) -> TaskRecord:
+        return self._mutate(task_id, "record_assignment", owner_agent, rationale)
+
+    def record_dispatch(self, task_id: str) -> TaskRecord:
+        return self._mutate(task_id, "record_dispatch")
+
+    def record_completion(self, task_id: str, result: Any = None) -> TaskRecord:
+        return self._mutate(task_id, "record_completion", result)
+
+    def record_failure(self, task_id: str, error: str = "") -> TaskRecord:
+        return self._mutate(task_id, "record_failure", error)
+
+    def record_routing_failed(self, task_id: str, reason: str = "") -> TaskRecord:
+        return self._mutate(task_id, "record_routing_failed", reason)
+
+    def get(self, task_id: str) -> TaskRecord | None:
+        from sqlalchemy import select
+        with self._engine.connect() as conn:
+            row = conn.execute(select(self._table).where(
+                self._table.c.task_id == task_id)).mappings().first()
+        return self._decode(row) if row else None
+
+    def list(self, status: str | None = None,
+             agent: str | None = None) -> list[TaskRecord]:
+        from sqlalchemy import select
+        if status is not None and status not in VALID_STATUSES:
+            raise ValueError(f"Invalid status filter {status!r}; expected one of {sorted(VALID_STATUSES)}")
+        query = select(self._table).order_by(self._table.c.created_at, self._table.c.task_id)
+        if status is not None:
+            query = query.where(self._table.c.status == status)
+        if agent is not None:
+            query = query.where(self._table.c.owner_agent == agent)
+        with self._engine.connect() as conn:
+            rows = conn.execute(query).mappings().all()
+        return [self._decode(row) for row in rows]
+
+    def report(self) -> dict[str, Any]:
+        records = self.list()
+        by_status = {status.value: 0 for status in TaskStatus}
+        by_agent: dict[str, int] = {}
+        unassigned = 0
+        for record in records:
+            by_status[record.status] += 1
+            if record.owner_agent:
+                by_agent[record.owner_agent] = by_agent.get(record.owner_agent, 0) + 1
+            else:
+                unassigned += 1
+        return {"total": len(records), "by_status": by_status,
+                "by_agent": by_agent, "unassigned": unassigned}
+
+
 # ----------------------------------------------------------------------
 # shared process-wide store (TASK-ORCH-002)
 # ----------------------------------------------------------------------
@@ -305,5 +426,9 @@ def get_shared_task_records() -> "TaskRecordStore":
     if _SHARED_STORE is None:
         with _SHARED_STORE_LOCK:
             if _SHARED_STORE is None:
-                _SHARED_STORE = TaskRecordStore()
+                # Unit tests remain isolated and deterministic. Runtime always
+                # uses FRIDAY's Oracle schema; no process-local fallback.
+                from friday.core.oracle import ephemeral_backend_allowed
+                _SHARED_STORE = (TaskRecordStore() if ephemeral_backend_allowed()
+                                 else OracleTaskRecordStore())
     return _SHARED_STORE
