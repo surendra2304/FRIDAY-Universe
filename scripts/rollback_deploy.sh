@@ -36,8 +36,8 @@ RECEIPTS_DIR="/var/lib/friday-universe/rollback-receipts"
 # workflow map). They are removed from this list with the daemon/voice
 # units that moved with them; a rollback affecting their folders restarts
 # nothing on Server 1, which is correct — they deploy nowhere on Oracle now.
-SERVER1_SERVICES=(Memora Forge Sentinel)
-SERVER2_SERVICES=(VyralX Cortex IntelX Futuris VyralX-Daemon)
+SERVER1_SERVICES=(Memora Forge Sentinel Cortex)
+SERVER2_SERVICES=(VyralX IntelX Futuris VyralX-Daemon)
 # Ports for health checks of units that expose one (daemon units have none).
 declare -A PORTS=( [FRIDAY]=10000 [Inference]=8001 [Memora]=8002 [Stratex]=8003
                    [Futuris]=8004 [IntelX]=8005 [Forge]=8006 [Sentinel]=8008

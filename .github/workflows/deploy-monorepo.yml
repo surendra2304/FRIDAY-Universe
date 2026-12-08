@@ -35,6 +35,7 @@ jobs:
               - 'Memora/**'
               - 'Forge/**'
               - 'Sentinel/**'
+              - 'Cortex/**'
               - 'mesh/**'
               - 'deploy/**'
               - 'scripts/**'
@@ -42,7 +43,6 @@ jobs:
               - '.github/workflows/**'
             server2:
               - 'VyralX/**'
-              - 'Cortex/**'
               - 'IntelX/**'
               - 'Futuris/**'
               - 'mesh/**'
@@ -179,7 +179,7 @@ jobs:
             # job must NEVER restart them (systemctl restart overrides the
             # disabled state and revives the backup copy — it did exactly
             # that to FRIDAY + FRIDAY-Voice on 2026-11-24 after the move).
-            SERVER1_AGENTS=("Memora" "Forge" "Sentinel")
+            SERVER1_AGENTS=("Memora" "Forge" "Sentinel" "Cortex")
             RESTARTED_AGENTS=""
             # ── TASK-REL-098 failed-deploy recovery guard ──────────────────
             # A failed S1 deploy on 2026-11-24 left Memora stopped: under
@@ -281,7 +281,7 @@ jobs:
               PROBES=12   # 12 x 5s = 60s is enough for the lightweight agents
               case "$AGENT" in
                 FRIDAY) PORT=10000; PROBES=36;;   # FRIDAY boots the full FastAPI graph on 2 cores — measured slower than the old 60s window
-                Inference) PORT=8001;; Memora) PORT=8002;;
+                Inference) PORT=8001;; Memora) PORT=8002;; Cortex) PORT=8009;;
                 Stratex) PORT=8003;; Forge) PORT=8006;; Sentinel) PORT=8008;;
               esac
               [ -n "$PORT" ] || continue
@@ -331,7 +331,7 @@ jobs:
               for AGENT in $FAILED_HEALTH; do
                 PORT=""
                 case "$AGENT" in
-                  FRIDAY) PORT=10000;; Inference) PORT=8001;; Memora) PORT=8002;;
+                  FRIDAY) PORT=10000;; Inference) PORT=8001;; Memora) PORT=8002;; Cortex) PORT=8009;;
                   Stratex) PORT=8003;; Forge) PORT=8006;; Sentinel) PORT=8008;;
                 esac
                 [ -n "$PORT" ] || continue
@@ -468,7 +468,7 @@ jobs:
             CHANGED_AGENTS=$(git diff --name-only $OLD_REV HEAD 2>/dev/null | awk -F/ '{print $1}' | sort -u)
             echo "Changed folders detected: $CHANGED_AGENTS"
             
-            SERVER2_AGENTS=("VyralX" "Cortex" "IntelX" "Futuris")
+            SERVER2_AGENTS=("VyralX" "IntelX" "Futuris")
             # ── TASK-REL-098 failed-deploy recovery guard ──────────────────
             # A failed S1 deploy on 2026-11-24 left Memora stopped: under
             # `set -e` a failing `systemctl restart` (or any later step)
@@ -516,7 +516,7 @@ jobs:
             for AGENT in "${SERVER2_AGENTS[@]}"; do
               PORT=""
               case "$AGENT" in
-                Futuris) PORT=8004;; IntelX) PORT=8005;; Cortex) PORT=8009;; VyralX) PORT=8010;;
+                Futuris) PORT=8004;; IntelX) PORT=8005;; VyralX) PORT=8010;;
               esac
               [ -n "$PORT" ] || continue
               if [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = "masked" ] || [ "$(systemctl show "${AGENT}.service" --property=LoadState --value)" = "not-found" ]; then
@@ -568,7 +568,7 @@ jobs:
             for AGENT in "${SERVER2_AGENTS[@]}"; do
               PORT=""
               case "$AGENT" in
-                Futuris) PORT=8004;; IntelX) PORT=8005;; Cortex) PORT=8009;; VyralX) PORT=8010;;
+                Futuris) PORT=8004;; IntelX) PORT=8005;; VyralX) PORT=8010;;
               esac
               [ -n "$PORT" ] || continue
               # BEGIN MASKED/ABSENT UNIT SKIP (TASK-OBS-006) — the restart
@@ -609,7 +609,7 @@ jobs:
               for AGENT in $FAILED_HEALTH; do
                 PORT=""
                 case "$AGENT" in
-                  Futuris) PORT=8004;; IntelX) PORT=8005;; Cortex) PORT=8009;; VyralX) PORT=8010;;
+                  Futuris) PORT=8004;; IntelX) PORT=8005;; VyralX) PORT=8010;;
                 esac
                 [ -n "$PORT" ] || continue
                 OK=""

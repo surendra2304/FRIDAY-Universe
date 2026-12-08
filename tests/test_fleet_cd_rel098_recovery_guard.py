@@ -242,12 +242,12 @@ def _run_job(tmp_path, local, target, job, **fake_kwargs):
 S1_LOADS = {"Memora": "loaded", "Forge": "loaded", "Sentinel": "loaded",
             "FRIDAY": "loaded", "Inference": "loaded", "Stratex": "loaded",
             "FRIDAY-Voice": "loaded", "Stratex-Daemon": "loaded"}
-S1_ACTIVE = ["Memora", "Forge", "Sentinel"]
+S1_ACTIVE = ["Memora", "Forge", "Sentinel", "Cortex"]
 
 # Server 2: VyralX is masked (moved to AWS U2); daemon unit still loaded.
-S2_LOADS = {"VyralX": "masked", "Cortex": "loaded", "IntelX": "loaded",
+S2_LOADS = {"VyralX": "masked", "IntelX": "loaded",
             "Futuris": "loaded", "VyralX-Daemon": "loaded"}
-S2_ACTIVE = ["Cortex", "IntelX", "Futuris", "VyralX-Daemon"]
+S2_ACTIVE = ["IntelX", "Futuris", "VyralX-Daemon"]
 
 
 # -- structural pins: the merged CD map (PR #1642) + the guard ------------
@@ -260,8 +260,8 @@ def test_guard_blocks_identical_and_placed():
     s1 = text.split("deploy-server2:")[0]
     s2 = text.split("deploy-server2:")[1]
     for job_text, agents in (
-            (s1, 'SERVER1_AGENTS=("Memora" "Forge" "Sentinel")'),
-            (s2, 'SERVER2_AGENTS=("VyralX" "Cortex" "IntelX" "Futuris")')):
+            (s1, 'SERVER1_AGENTS=("Memora" "Forge" "Sentinel" "Cortex")'),
+            (s2, 'SERVER2_AGENTS=("VyralX" "IntelX" "Futuris")')):
         assert agents in job_text
         assert job_text.index(agents) < job_text.index(GUARD_BEGIN)
         assert job_text.index(GUARD_BEGIN) < job_text.index(
@@ -283,6 +283,9 @@ def test_cd_map_verification_pr1642():
     assert "- 'Inference/**'" not in server1_filter
     assert "- 'Stratex/**'" not in server1_filter
     assert "- 'Memora/**'" in server1_filter
+    assert "- 'Cortex/**'" in server1_filter
+    server2_filter = filters.split("server2:")[1]
+    assert "- 'Cortex/**'" not in server2_filter
     # No moved-agent restart survives in the Server 1 job.
     assert "sudo systemctl restart FRIDAY-Voice.service" not in s1
     assert "sudo systemctl restart Stratex-Daemon.service" not in s1
@@ -293,8 +296,8 @@ def test_cd_map_verification_pr1642():
     assert text.count('RESTART_ATTEMPTED="$RESTART_ATTEMPTED') == 5
     # Rollback script mirrors the same map (PR #1642 follow-up 2).
     rb = ROLLBACK.read_text(encoding="utf-8")
-    assert "SERVER1_SERVICES=(Memora Forge Sentinel)" in rb
-    assert "SERVER2_SERVICES=(VyralX Cortex IntelX Futuris VyralX-Daemon)" in rb
+    assert "SERVER1_SERVICES=(Memora Forge Sentinel Cortex)" in rb
+    assert "SERVER2_SERVICES=(VyralX IntelX Futuris VyralX-Daemon)" in rb
 
 
 # -- behavioural proof: Server 1 -------------------------------------------

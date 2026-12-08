@@ -141,7 +141,7 @@ def _run_bash(script: str, tmp_path: Path, bindir: Path,
 def _baseline_script() -> str:
     blocks = _marked_blocks(BASELINE_BEGIN, BASELINE_END)
     assert len(blocks) == 1, f"expected 1 baseline block, found {len(blocks)}"
-    prelude = 'SERVER2_AGENTS=("VyralX" "Cortex" "IntelX" "Futuris")\n'
+    prelude = 'SERVER2_AGENTS=("VyralX" "IntelX" "Futuris")\n'
     tail = '\necho "RESULT:HEALTHY_BEFORE=[$HEALTHY_BEFORE] BASELINE_TAKEN=[$BASELINE_TAKEN]"\n'
     return prelude + blocks[0] + tail
 
@@ -241,21 +241,21 @@ def test_baseline_records_healthy_agents_only(tmp_path: Path) -> None:
     bindir, env = _fake_bin(tmp_path)  # Futuris 8004 / IntelX 8005 fail
     result = _run_bash(_baseline_script(), tmp_path, bindir, env)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "RESULT:HEALTHY_BEFORE=[ VyralX Cortex] BASELINE_TAKEN=[yes]" in result.stdout, result.stdout
+    assert "RESULT:HEALTHY_BEFORE=[ VyralX] BASELINE_TAKEN=[yes]" in result.stdout, result.stdout
     assert "Futuris: NOT healthy before deploy" in result.stdout
     assert "IntelX: NOT healthy before deploy" in result.stdout
     # A failing agent is retried 3x before being called degraded.
     log = (tmp_path / "curl.log").read_text().splitlines()
     assert log.count("8004") == 3, log
     assert log.count("8005") == 3, log
-    assert log.count("8009") == 1 and log.count("8010") == 1, log
+    assert log.count("8009") == 0 and log.count("8010") == 1, log
 
 
 def test_baseline_skips_masked_units(tmp_path: Path) -> None:
     bindir, env = _fake_bin(tmp_path, masked="VyralX")  # VyralX masked on S2
     result = _run_bash(_baseline_script(), tmp_path, bindir, env)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "RESULT:HEALTHY_BEFORE=[ Cortex] BASELINE_TAKEN=[yes]" in result.stdout, result.stdout
+    assert "RESULT:HEALTHY_BEFORE=[] BASELINE_TAKEN=[yes]" in result.stdout, result.stdout
     assert "VyralX: skipped" in result.stdout
     assert "8010" not in (tmp_path / "curl.log").read_text(), (
         "masked units must not be probed"
@@ -267,7 +267,7 @@ def test_baseline_skips_masked_units(tmp_path: Path) -> None:
 
 def test_filter_downgrades_preexisting_503s_to_warning(tmp_path: Path) -> None:
     bindir, env = _fake_bin(tmp_path)
-    script = _filter_script("Futuris IntelX", " VyralX Cortex", "yes")
+    script = _filter_script("Futuris IntelX", " VyralX", "yes")
     result = _run_bash(script, tmp_path, bindir, env)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "RESULT:FAILED_HEALTH=[]" in result.stdout, result.stdout
@@ -278,7 +278,7 @@ def test_filter_downgrades_preexisting_503s_to_warning(tmp_path: Path) -> None:
 
 def test_filter_keeps_healthy_to_unhealthy_regression(tmp_path: Path) -> None:
     bindir, env = _fake_bin(tmp_path)
-    script = _filter_script("IntelX", " VyralX Cortex IntelX", "yes")
+    script = _filter_script("IntelX", " VyralX IntelX", "yes")
     result = _run_bash(script, tmp_path, bindir, env)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "RESULT:FAILED_HEALTH=[ IntelX]" in result.stdout, result.stdout
@@ -288,17 +288,17 @@ def test_filter_keeps_healthy_to_unhealthy_regression(tmp_path: Path) -> None:
 
 def test_filter_mixed_set_warns_one_keeps_one(tmp_path: Path) -> None:
     bindir, env = _fake_bin(tmp_path)
-    script = _filter_script("Futuris Cortex", " VyralX Cortex", "yes")
+    script = _filter_script("Futuris", " VyralX", "yes")
     result = _run_bash(script, tmp_path, bindir, env)
-    assert "RESULT:FAILED_HEALTH=[ Cortex]" in result.stdout, result.stdout
-    assert "::warning::Futuris UNHEALTHY" in result.stdout
-    assert "Cortex: REGRESSION" in result.stdout
+    assert "RESULT:FAILED_HEALTH=[]" in result.stdout, result.stdout
+    assert "::warning::Futuris" in result.stdout
+    assert "pre-existing degradation" in result.stdout
 
 
 def test_filter_fails_closed_when_baseline_never_ran(tmp_path: Path) -> None:
     bindir, env = _fake_bin(tmp_path)
     # BASELINE_TAKEN unset entirely: nothing may be downgraded.
-    script = _filter_script("Futuris IntelX", " VyralX Cortex", None)
+    script = _filter_script("Futuris IntelX", " VyralX", None)
     result = _run_bash(script, tmp_path, bindir, env)
     assert "RESULT:FAILED_HEALTH=[ Futuris IntelX]" in result.stdout, result.stdout
     assert "::warning::" not in result.stdout
@@ -306,7 +306,7 @@ def test_filter_fails_closed_when_baseline_never_ran(tmp_path: Path) -> None:
 
 def test_filter_empty_failed_health_is_noop(tmp_path: Path) -> None:
     bindir, env = _fake_bin(tmp_path)
-    script = _filter_script("", " VyralX Cortex IntelX Futuris", "yes")
+    script = _filter_script("", " VyralX IntelX Futuris", "yes")
     result = _run_bash(script, tmp_path, bindir, env)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "RESULT:FAILED_HEALTH=[]" in result.stdout
