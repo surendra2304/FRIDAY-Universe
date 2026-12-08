@@ -60,6 +60,7 @@ def visible_memory_predicate(caller_agent: Optional[str]):
     shared_with_caller = exists().where(
         and_(
             MemorySharedAgent.memory_id == MemoryRecord.id,
+            MemorySharedAgent.tenant_id == MemoryRecord.tenant_id,
             MemorySharedAgent.agent_name.in_((caller, SHARED_WITH_ALL_AGENTS)),
         )
     )
@@ -117,7 +118,9 @@ def record_is_visible(record: MemoryRecord, caller_agent: Optional[str]) -> bool
         if members is None:
             return False
         allowed = {
-            normalize_agent_name(member.agent_name) for member in members
+            normalize_agent_name(member.agent_name)
+            for member in members
+            if getattr(member, "tenant_id", None) == getattr(record, "tenant_id", None)
         }
         return SHARED_WITH_ALL_AGENTS in allowed or caller in allowed
     return False

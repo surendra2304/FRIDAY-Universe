@@ -703,7 +703,9 @@ async def _publish_news_digest(agent: str, agent_articles: list[dict[str, Any]])
                 "published_at": (
                     article["published_at"].isoformat() if article.get("published_at") else None
                 ),
-                "trust_tier": "LIKELY_RELIABLE",
+                # Preserve the persisted provenance tier; ingestion is not
+                # an independent source validation step.
+                "trust_tier": TrustTier.STANDARD.value,
             }
             for article in articles
         ]

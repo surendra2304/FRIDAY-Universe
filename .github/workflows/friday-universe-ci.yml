@@ -704,6 +704,7 @@ jobs:
             tests/unit/test_conversational_agents_earn027.py \
             tests/unit/test_risk_assessment_report.py \
             tests/unit/test_friday_integration.py \
+            tests/unit/test_tenant_isolation_reads.py \
             --deselect tests/unit/test_e2e_tier1.py::test_f16_readme_contains_env_vars_table \
             --deselect tests/unit/test_e2e_tier1.py::test_f16_env_example_contains_all_core_settings \
             --deselect tests/e2e/test_e2e_tier1.py::test_f16_readme_contains_env_vars_table \
@@ -1176,7 +1177,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-inference" \
             -- .venv-inference-ci/bin/python -m pytest -q $TESTMON \
-            tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py tests/test_inf_canon_03_vision_capability.py app/services/test_generation.py
+            tests/test_health_security.py tests/test_module_importability.py tests/test_monitoring_health_evidence.py tests/test_discovery_feed.py tests/test_ig_inf01_long_context_routing.py tests/test_inf022_routing_receipts.py tests/test_provider_gateway_deadlines.py tests/test_inf_canon_03_vision_capability.py tests/test_batch_task_engine.py app/services/test_generation.py
 
       # TASK-REL-088: Sentinel tier-1 set (health-contract + durability +
       # foundation core files; no tier-1-named suite exists). Own venv
@@ -1291,7 +1292,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-sentinel" \
             -- .venv-sentinel-ci/bin/python -m pytest -q $TESTMON \
-            tests/security/test_health_readiness.py tests/security/test_health_durability_truthfulness.py tests/unit/test_foundation.py tests/unit/test_ig_sen_device_posture.py tests/test_ig2_sen_extortion_mail_triage.py tests/security/test_sen033_sentinel_repo_implement.py
+            tests/security/test_health_readiness.py tests/security/test_health_durability_truthfulness.py tests/unit/test_foundation.py tests/unit/test_ig_sen_device_posture.py tests/test_ig2_sen_extortion_mail_triage.py tests/security/test_sen033_sentinel_repo_implement.py tests/unit/test_zero_trust_device_evidence.py
 
       # TASK-REL-088: IntelX tier-1 set (health-contract core files; no
       # tier-1-named suite exists). Own venv from IntelX/requirements.txt
@@ -1540,7 +1541,7 @@ jobs:
             --workflow ".github/workflows/friday-universe-ci.yml" \
             --job "test-futuris" \
             -- .venv-futuris-ci/bin/python -m pytest -q $TESTMON \
-            tests/test_futuris_health_contract.py tests/api/test_health.py tests/integrations/test_memora_cloud_fallback_keys_futuris.py tests/api/test_hostile_inputs.py
+            tests/test_futuris_health_contract.py tests/api/test_health.py tests/integrations/test_memora_cloud_fallback_keys_futuris.py tests/api/test_hostile_inputs.py tests/test_intelx_and_enhancements.py
 
       # TASK-REL-088: VyralX tier-1 set (recovery + health-labelling core
       # files; no tier-1-named suite exists). VyralX has no

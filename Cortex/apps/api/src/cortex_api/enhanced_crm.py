@@ -483,9 +483,10 @@ async def suggest_follow_up(
     user: dict = Depends(require_role(Role.CORTEX_VIEWER)),
 ):
     """Suggest a follow-up action for a lead."""
-    if lead_id not in enhanced_crm._lead_scores:
+    score = enhanced_crm._lead_scores.get(lead_id)
+    tenant_id = str(user.get("tenant_id") or "default")
+    if score is None or score.tenant_id != tenant_id:
         raise HTTPException(404, "Lead not found")
-    score = enhanced_crm._lead_scores[lead_id]
     suggestion = enhanced_crm.suggest_follow_up(score)
     # TASK-COR-002: the suggestion is only as good as the score behind it —
     # carry the score's provenance so a follow-up driven mostly by

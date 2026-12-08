@@ -19,6 +19,10 @@ class _Session:
             def scalar_one_or_none():
                 return None
 
+            @staticmethod
+            def scalars():
+                return type("_Scalars", (), {"all": staticmethod(lambda: [])})()
+
         return _Result()
 
     async def commit(self):
@@ -78,6 +82,7 @@ async def test_new_feed_article_is_broadcast_once_after_successful_ingestion(mon
     assert notice["category"] == "crypto_trading"
     assert notice["recommended_targets"] == ["stratex"]
     assert notice["sources"][0]["url"] == article["url"]
+    assert notice["sources"][0]["trust_tier"] == "STANDARD"
     assert "not been independently verified" in notice["finding_summary"]
 
 

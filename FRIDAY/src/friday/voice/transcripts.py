@@ -42,6 +42,8 @@ class LiveTranscriptPrinter:
             "friday_turn_streamed": False,
             "friday_output_transcription_seen": False,
             "friday_last": False,
+            "friday_streamed_text": "",
+            "friday_last_text": "",
         }
         self._turn_started_at: float | None = None
         self._last_latency_ms: float | None = None
@@ -70,6 +72,7 @@ class LiveTranscriptPrinter:
         self._print(text, end="", flush=True)
         self._state["friday_streaming"] = True
         self._state["friday_turn_streamed"] = True
+        self._state["friday_streamed_text"] += text
 
     # -- public callbacks ----------------------------------------------------
 
@@ -106,12 +109,13 @@ class LiveTranscriptPrinter:
         # 4. Turn boundary: close open lines, latch what streamed
         if getattr(server_content, "turn_complete", False):
             self._close_user_line()
-            self._close_friday_line()
             self._state["user_last"] = self._state["user_turn_streamed"]
             self._state["friday_last"] = self._state["friday_turn_streamed"]
+            self._state["friday_last_text"] = self._state["friday_streamed_text"]
             self._state["user_turn_streamed"] = False
             self._state["friday_turn_streamed"] = False
             self._state["friday_output_transcription_seen"] = False
+            self._state["friday_streamed_text"] = ""
 
     def on_turn_complete(self, user_text: str, agent_text: str) -> None:
         """Log the turn and print fallbacks only for content the streams missed."""
@@ -125,10 +129,21 @@ class LiveTranscriptPrinter:
             self._print(f"\nYou: {user_text or '(untranscribed)'}")
         if agent_text and not self._state["friday_last"]:
             self._print(f"FRIDAY: {(agent_text or '').strip() or '(untranscribed)'}")
+        elif agent_text and self._state["friday_last"]:
+            # Transcription streams can omit a trailing segment. Complete the
+            # visible line only when the authoritative turn text confirms the
+            # streamed text is an exact prefix; otherwise avoid duplicating or
+            # rewriting bilingual/transcription variants.
+            streamed = self._state["friday_last_text"]
+            final = agent_text.strip()
+            if streamed and final.startswith(streamed):
+                self._print(final[len(streamed):], end="", flush=True)
+        self._close_friday_line()
         self._state["user_last"] = False
         self._state["friday_last"] = False
         self._state["friday_streaming"] = False
         self._state["user_streaming"] = False
+        self._state["friday_last_text"] = ""
         if user_text or agent_text:
             try:
                 from friday.cli.main import _console, render_status_panel

@@ -3,6 +3,7 @@ Unit tests for WorkspaceManager (app/core/workspace.py).
 """
 
 from pathlib import Path
+import subprocess
 
 import pytest
 
@@ -113,3 +114,110 @@ def test_create_workspace_rejects_symlinked_task_root_outside_workspaces(tmp_pat
         wm.create_workspace("escape")
 
     assert list(outside.iterdir()) == []
+
+
+def test_get_workspace_paths_rejects_project_symlink_outside_task_root(tmp_path: Path):
+    settings = Settings()
+    settings.base_dir = tmp_path
+    settings.workspaces_dir = Path("workspaces")
+    wm = WorkspaceManager(settings=settings)
+    paths = wm.create_workspace("project_escape")
+    outside = tmp_path / "outside_project"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("outside data", encoding="utf-8")
+
+    project = paths.root / "project"
+    project.rmdir()
+    project.symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="Workspace project path escapes task root"):
+        wm.get_workspace_paths("project_escape")
+
+    assert (outside / "keep.txt").read_text(encoding="utf-8") == "outside data"
+
+
+@pytest.mark.parametrize("child", ["project", "artifacts", "logs", "state", "cache"])
+def test_create_workspace_rejects_child_symlink_before_writing(tmp_path: Path, child: str):
+    settings = Settings()
+    settings.base_dir = tmp_path
+    settings.workspaces_dir = Path("workspaces")
+    wm = WorkspaceManager(settings=settings)
+    root = tmp_path / "workspaces" / f"task_{child}_escape"
+    root.mkdir(parents=True)
+    outside = tmp_path / f"outside_{child}"
+    outside.mkdir()
+    (root / child).symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(ValueError, match=rf"Workspace {child} path escapes task root"):
+        wm.create_workspace(f"{child}_escape")
+
+    assert list(outside.iterdir()) == []
+
+
+def test_create_workspace_stages_clone_when_project_symlink_is_swapped(
+    tmp_path: Path, monkeypatch
+):
+    settings = Settings()
+    settings.base_dir = tmp_path
+    settings.workspaces_dir = Path("workspaces")
+    wm = WorkspaceManager(settings=settings)
+    task_id = "clone_symlink_race"
+    root = tmp_path / "workspaces" / f"task_{task_id}"
+    outside = tmp_path / "outside_clone"
+    outside.mkdir()
+
+    def fake_clone(command, **_kwargs):
+        destination = Path(command[-1])
+        assert destination != root / "project"
+        (root / "project").symlink_to(outside, target_is_directory=True)
+        (destination / "cloned.txt").write_text("staged", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_clone)
+    paths = wm.create_workspace(task_id, repo_url="https://github.com/example/repo.git")
+
+    assert not (root / "project").is_symlink()
+    assert (paths.project / "cloned.txt").read_text(encoding="utf-8") == "staged"
+    assert list(outside.iterdir()) == []
+
+
+def test_create_workspace_replaces_manifest_symlink_without_following_it(tmp_path: Path):
+    settings = Settings()
+    settings.base_dir = tmp_path
+    settings.workspaces_dir = Path("workspaces")
+    wm = WorkspaceManager(settings=settings)
+    root = tmp_path / "workspaces" / "task_manifest_escape"
+    root.mkdir(parents=True)
+    outside = tmp_path / "outside_manifest"
+    outside.write_text("preserve", encoding="utf-8")
+    (root / ".forge_workspace").symlink_to(outside)
+
+    wm.create_workspace("manifest_escape")
+
+    assert outside.read_text(encoding="utf-8") == "preserve"
+    assert not (root / ".forge_workspace").is_symlink()
+    assert "task_id: manifest_escape" in (root / ".forge_workspace").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_create_workspace_manifest_swap_is_replaced_atomically(tmp_path: Path, monkeypatch):
+    settings = Settings()
+    settings.base_dir = tmp_path
+    settings.workspaces_dir = Path("workspaces")
+    wm = WorkspaceManager(settings=settings)
+    root = tmp_path / "workspaces" / "task_manifest_swap"
+    outside = tmp_path / "outside_manifest_swap"
+    outside.write_text("preserve", encoding="utf-8")
+    real_replace = __import__("os").replace
+
+    def swap_then_replace(source, destination):
+        if Path(destination) == root / ".forge_workspace":
+            (root / ".forge_workspace").symlink_to(outside)
+        return real_replace(source, destination)
+
+    monkeypatch.setattr("os.replace", swap_then_replace)
+    wm.create_workspace("manifest_swap")
+
+    assert outside.read_text(encoding="utf-8") == "preserve"
+    assert not (root / ".forge_workspace").is_symlink()
