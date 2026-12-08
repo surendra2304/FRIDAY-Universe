@@ -547,7 +547,10 @@ async def friday_priority_leads(
         leads = res.scalars().all()
     except Exception as exc:
         logger.warning(f"DB query for priority leads failed: {exc}")
-        leads = []
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Priority leads are temporarily unavailable.",
+        ) from exc
 
     result: list[PriorityLead] = []
     for lead in leads:
