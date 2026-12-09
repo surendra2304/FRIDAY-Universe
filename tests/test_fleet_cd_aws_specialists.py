@@ -139,6 +139,9 @@ def test_vyralx_uses_live_server_and_process_liveness_health_contract():
     assert set(deploy.EXPECTED_PREIMAGES["VyralX"]) == {
         "app/services/viral_framing.py"
     }
+    assert deploy.EXPECTED_PREIMAGES["VyralX"]["app/services/viral_framing.py"] == (
+        "52da5efd9395a99ae0c366da3dcb874e413d1247"
+    )
 
 
 def test_remote_stage_is_cleaned_when_transaction_fails(tmp_path, monkeypatch):
@@ -206,6 +209,7 @@ def test_workflow_routes_live_server6_agents_through_oracle_server2():
     assert "--agent VyralX" in job
     assert 'grep -qw "VyralX"' in job
     assert "VyralX-Server (server 5)" in job
+    assert 'grep -qx "scripts/deploy_aws_specialists.py"' not in job
     assert "STRATEX_SSH_KEY" not in job
     assert "${{ needs.detect-changes.outputs.server6 }}" in job
     assert workflow.count("script: |") == 3
