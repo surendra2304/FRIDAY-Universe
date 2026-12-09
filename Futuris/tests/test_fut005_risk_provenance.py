@@ -9,7 +9,7 @@ Stratex never answered (production-verified 2026-11-15). These tests pin
 the labels: synthetic stays synthetic, measured stays live.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -106,18 +106,30 @@ async def test_portfolio_payload_labels_synthetic_assets():
 
 
 @pytest.mark.asyncio
-async def test_risk_pulse_fan_chart_labels_hardcoded_price(monkeypatch):
-    """No verified position price -> fan chart must not call 67000 'live'."""
+async def test_risk_pulse_skips_fan_chart_when_market_price_is_unavailable(monkeypatch):
+    """No measured position or market price -> do not publish a made-up chart."""
     import futuris.api.routers.risk as risk_module
     import futuris.api.routers.streaming as streaming_module
     from futuris.infra.scheduler import ForecastScheduler
+    from futuris.market_data.service import MarketDataBackbone
 
     async def fake_payload(obs_repo=None, window_days=30, confidence_level=0.95):
         return {
             "portfolio_summary": {"highest_risk_asset": "BTCUSDT"},
             "positions": [],
-            "assets": [{"symbol": "BTCUSDT", "var_95": 0.04}],
+            "assets": [{
+                "symbol": "BTCUSDT",
+                "var_95": 0.04,
+                "returns_source": "synthetic_calibrated_simulation",
+            }],
         }
+
+    class UnavailableMarketData:
+        status = "unavailable"
+        bars = []
+
+    async def unavailable_price(self, **kwargs):
+        return UnavailableMarketData()
 
     broadcasts: list[dict] = []
 
@@ -127,14 +139,71 @@ async def test_risk_pulse_fan_chart_labels_hardcoded_price(monkeypatch):
 
     monkeypatch.setattr(risk_module, "calculate_portfolio_risk_payload", fake_payload)
     monkeypatch.setattr(streaming_module.stream_hub, "broadcast", fake_broadcast)
+    monkeypatch.setattr(MarketDataBackbone, "get_ohlcv", unavailable_price)
 
     scheduler = ForecastScheduler()
-    await scheduler.stream_risk_pulse_job()
+    result = await scheduler.stream_risk_pulse_job()
 
-    fan = next(b for b in broadcasts if b["type"] == "fan_chart_simulation")
-    assert fan["data"]["current_price"] == 67000.0
-    assert fan["data"]["price_source"] == "hardcoded_fallback_estimate"
-    assert fan["data"]["evidence_class"] == "synthetic"
+    assert result["status"] == "market_price_unavailable"
+    assert result["fan_chart"] is None
+    assert {b["type"] for b in broadcasts} == {"risk_portfolio_update"}
+
+
+@pytest.mark.asyncio
+async def test_risk_pulse_uses_fresh_backbone_price_and_labels_synthetic_returns(monkeypatch):
+    """A real price replaces the constant; synthetic volatility stays labelled."""
+    from types import SimpleNamespace
+
+    import futuris.api.routers.risk as risk_module
+    import futuris.api.routers.streaming as streaming_module
+    from futuris.infra.scheduler import ForecastScheduler
+    from futuris.market_data.service import MarketDataBackbone
+
+    async def fake_payload(obs_repo=None, window_days=30, confidence_level=0.95):
+        return {
+            "portfolio_summary": {"highest_risk_asset": "ETHUSDT"},
+            "positions": [{
+                "symbol": "ETHUSDT",
+                "current_price": 2600.0,
+                "price_observed_at": (datetime.now(UTC) - timedelta(days=1)).isoformat(),
+            }],
+            "assets": [{
+                "symbol": "ETHUSDT",
+                "var_95": 0.04,
+                "returns_source": "synthetic_calibrated_simulation",
+            }],
+        }
+
+    async def live_price(self, **kwargs):
+        return SimpleNamespace(
+            status="ok",
+            bars=[SimpleNamespace(
+                timestamp=datetime.now(UTC) - timedelta(seconds=1),
+                close=1417.33,
+                source="market_data:yahoo_chart:ETH-USD",
+                provider="yahoo_chart",
+            )],
+        )
+
+    broadcasts: list[dict] = []
+
+    async def fake_broadcast(event_type, payload, target=None):
+        broadcasts.append({"type": event_type, "data": payload})
+        return 0
+
+    monkeypatch.setattr(risk_module, "calculate_portfolio_risk_payload", fake_payload)
+    monkeypatch.setattr(streaming_module.stream_hub, "broadcast", fake_broadcast)
+    monkeypatch.setattr(MarketDataBackbone, "get_ohlcv", live_price)
+
+    result = await ForecastScheduler().stream_risk_pulse_job()
+    fan = result["fan_chart"]
+    assert fan["current_price"] == 1417.33
+    assert fan["price_source"] == "market_data:yahoo_chart:ETH-USD"
+    assert fan["price_provider"] == "yahoo_chart"
+    assert fan["price_observed_at"] is not None
+    assert fan["volatility_source"] == "synthetic_calibrated_simulation"
+    assert fan["evidence_class"] == "synthetic"
+    assert any(event["type"] == "fan_chart_simulation" for event in broadcasts)
 
 
 @pytest.mark.asyncio

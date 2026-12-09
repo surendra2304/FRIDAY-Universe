@@ -1,6 +1,7 @@
 """Continuous autonomous forecasting scheduler with APScheduler and noise suppression."""
 
 import asyncio
+import math
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -926,40 +927,107 @@ class ForecastScheduler:
             summary = risk_payload.get("portfolio_summary", {})
             highest_risk = summary.get("highest_risk_asset", "BTCUSDT")
 
-            # Determine base mark price for highest risk asset
+            # Determine the base mark price for the highest-risk asset. A
+            # Stratex position snapshot can carry a measured current price;
+            # otherwise use the same free, provenance-labelled market-data
+            # backbone as forecast ingestion. Never turn a stale constant into
+            # a current price when live market data is unavailable.
             positions = risk_payload.get("positions", [])
             matching_pos = next(
                 (p for p in positions if p.get("symbol") == highest_risk), None
             )
-            # TASK-FUT-005: the fallback constants below are stale hardcoded
-            # estimates, not a price feed. When no verified position carries
-            # a current price the fan chart must say so: broadcasting 67000
-            # as "current_price" for BTC presented an invented price as live
-            # (production positions were unauthorized on 2026-11-15, so this
-            # fallback was the live path).
-            has_verified_price = bool(
-                matching_pos and float(matching_pos.get("current_price", 0.0)) > 0
-            )
-            price_source = (
-                "verified_position_price" if has_verified_price else "hardcoded_fallback_estimate"
-            )
-            base_price = (
-                float(matching_pos.get("current_price", 0.0))
-                if has_verified_price
-                else (
-                    67000.0
-                    if "BTC" in highest_risk
-                    else 2600.0
-                    if "ETH" in highest_risk
-                    else 170.0
+            base_price: float | None = None
+            price_source: str | None = None
+            price_observed_at: datetime | None = None
+            price_provider: str | None = None
+            if matching_pos:
+                try:
+                    position_price = float(matching_pos.get("current_price", 0.0))
+                except (TypeError, ValueError):
+                    position_price = 0.0
+                raw_price_time = (
+                    matching_pos.get("price_observed_at")
+                    or matching_pos.get("current_price_timestamp")
+                    or matching_pos.get("last_update_time")
                 )
-            )
+                position_time: datetime | None = None
+                try:
+                    if isinstance(raw_price_time, datetime):
+                        position_time = raw_price_time
+                    elif isinstance(raw_price_time, (int, float)):
+                        position_time = datetime.fromtimestamp(raw_price_time, tz=UTC)
+                    elif isinstance(raw_price_time, str) and raw_price_time.strip():
+                        position_time = datetime.fromisoformat(
+                            raw_price_time.strip().replace("Z", "+00:00")
+                        )
+                    if position_time is not None and position_time.tzinfo is None:
+                        position_time = position_time.replace(tzinfo=UTC)
+                except (OverflowError, OSError, TypeError, ValueError):
+                    position_time = None
+                position_age = (
+                    (datetime.now(UTC) - position_time).total_seconds()
+                    if position_time is not None
+                    else float("inf")
+                )
+                if (
+                    math.isfinite(position_price)
+                    and position_price > 0
+                    and 0 <= position_age <= 2 * 60 * 60
+                ):
+                    base_price = position_price
+                    price_source = "stratex_position_snapshot"
+                    price_observed_at = position_time
+
+            if base_price is None:
+                from futuris.market_data.service import MarketDataBackbone
+
+                fetched_at = datetime.now(UTC)
+                market_data = await MarketDataBackbone.from_settings().get_ohlcv(
+                    symbol=highest_risk,
+                    start=fetched_at - timedelta(days=2),
+                    end=fetched_at,
+                    interval="1h",
+                )
+                bars = sorted(market_data.bars, key=lambda item: item.timestamp)
+                latest_bar = bars[-1] if market_data.status == "ok" and bars else None
+                if latest_bar is not None:
+                    observed_at = latest_bar.timestamp
+                    if observed_at.tzinfo is None:
+                        observed_at = observed_at.replace(tzinfo=UTC)
+                    age_seconds = (fetched_at - observed_at).total_seconds()
+                    try:
+                        live_price = float(latest_bar.close)
+                    except (TypeError, ValueError):
+                        live_price = 0.0
+                    if (
+                        0 <= age_seconds <= 2 * 60 * 60
+                        and math.isfinite(live_price)
+                        and live_price > 0
+                    ):
+                        base_price = live_price
+                        price_source = latest_bar.source
+                        price_observed_at = observed_at
+                        price_provider = latest_bar.provider
+
+            if base_price is None or price_source is None:
+                logger.warning(
+                    "fan_chart_skipped_no_fresh_market_price",
+                    asset=highest_risk,
+                )
+                return {
+                    "risk_payload": risk_payload,
+                    "fan_chart": None,
+                    "status": "market_price_unavailable",
+                }
 
             # Assets risk report to get cvar_95 or var_95 for hourly volatility
             assets = risk_payload.get("assets", [])
             matching_asset = next((a for a in assets if a.get("symbol") == highest_risk), None)
             vol_daily = (
                 float(matching_asset.get("var_95", 0.03)) if matching_asset else 0.03
+            )
+            volatility_source = (
+                matching_asset.get("returns_source", "unknown") if matching_asset else "unknown"
             )
             vol_hourly = max(0.005, vol_daily / (24.0**0.5))
 
@@ -984,7 +1052,15 @@ class ForecastScheduler:
                 "asset": highest_risk,
                 "current_price": round(base_price, 2),
                 "price_source": price_source,
-                "evidence_class": "live" if has_verified_price else "synthetic",
+                "price_provider": price_provider,
+                "price_observed_at": price_observed_at.isoformat() if price_observed_at else None,
+                "volatility_source": volatility_source,
+                "evidence_class": (
+                    "synthetic"
+                    if "synthetic" in str(volatility_source).lower()
+                    or volatility_source == "unknown"
+                    else "derived"
+                ),
                 "horizon_hours": 24,
                 "quantiles": {
                     "p10": p10,
