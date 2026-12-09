@@ -15,7 +15,9 @@ statsforecast is absent (this sandbox and the pre-py3.12 live venv).
 
 from __future__ import annotations
 
+import ast
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -77,6 +79,26 @@ def test_intelx_news_category_volume_targets_have_measured_providers():
         assert spec.series_provider == f"intelx_category_{category}"
         assert spec.series_provider in SERIES_PROVIDERS
         assert "not the probability or severity" in spec.description
+
+
+def test_every_intelx_ingestion_category_has_a_futuris_forecast_target():
+    """Keep Futuris's category targets in sync with IntelX's actual feeds."""
+    repo_root = Path(__file__).resolve().parents[2]
+    source = repo_root / "IntelX" / "intelx" / "ingestion" / "news_ingester.py"
+    module = ast.parse(source.read_text(encoding="utf-8"))
+    feeds = next(
+        ast.literal_eval(node.value)
+        for node in module.body
+        if isinstance(node, ast.AnnAssign)
+        and isinstance(node.target, ast.Name)
+        and node.target.id == "FRIDAY_UNIVERSE_FEEDS"
+    )
+    feed_categories = {feed["category"] for feed in feeds}
+
+    assert feed_categories <= set(INTELX_NEWS_CATEGORIES)
+    for category in feed_categories:
+        spec = get_target_spec(f"intelx:signals:{category}_volume_24h", strict=True)
+        assert spec.series_provider == f"intelx_category_{category}"
 
 
 def test_existing_targets_have_no_provider():

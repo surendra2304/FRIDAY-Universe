@@ -49,6 +49,7 @@ def _repo(tmp_path: Path, agent: str = "Futuris") -> tuple[Path, str]:
         f"{agent}/futuris/connectors/vyralx.py": "connector = True\n",
         f"{agent}/futuris/core/resolution.py": "resolution = True\n",
         f"{agent}/futuris/core/series_providers.py": "series = True\n",
+        f"{agent}/futuris/core/intelx_categories.py": "categories = ()\n",
         f"{agent}/.env": "must-not-deploy=private\n",
         f"{agent}/data/state.json": '{"live": true}\n',
         f"{agent}/diary/2026-12-08.md": "private local notes\n",
@@ -147,6 +148,12 @@ def test_vyralx_uses_live_server_and_process_liveness_health_contract():
     assert deploy.EXPECTED_PREIMAGES["VyralX"]["app/services/viral_framing.py"] == (
         "310bbe45f14b20af567598fa955795a7c0e61a32"
     )
+
+
+def test_futuris_category_registry_is_deployable_from_confirmed_live_preimage():
+    assert deploy.EXPECTED_PREIMAGES["Futuris"][
+        "futuris/core/intelx_categories.py"
+    ] == "68b9d770580d0d24ca1331728a0d55dc330a912a"
 
 
 def test_remote_stage_is_cleaned_when_transaction_fails(tmp_path, monkeypatch):
