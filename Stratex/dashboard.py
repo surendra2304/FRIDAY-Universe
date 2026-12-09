@@ -2419,8 +2419,52 @@ def sync_binance_futures_trades_to_ledger(force: bool = False):
     except Exception as e:
         logger.error(f"[DASHBOARD] Error in sync_binance_futures_trades_to_ledger: {e}")
 
+def _read_live_demo_fills():
+    """Read complete, broker-backed fills from the live Binance demo daemon.
+
+    The older testnet execution ledger is still maintained for recovery and
+    migration. It is not the source of truth for the current multi-venue
+    daemon, which writes its measured closes to ``state/fill_ledger.jsonl``.
+    Return ``None`` only when that file is absent; an existing but unreadable
+    ledger must not silently fall back to stale history.
+    """
+    try:
+        from measurement import fill_ledger
+
+        path = fill_ledger.fill_ledger_path()
+        if not path.is_file():
+            return None
+        rows = []
+        with path.open("r", encoding="utf-8") as handle:
+            for line_number, line in enumerate(handle, 1):
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(
+                        f"invalid fill-ledger JSON at line {line_number}"
+                    ) from exc
+                if not isinstance(row, dict):
+                    raise ValueError(
+                        f"invalid fill-ledger record at line {line_number}"
+                    )
+                if (
+                    row.get("record_type") == "FILL"
+                    and str(row.get("engine", "")).lower() == "daemon"
+                    and str(row.get("venue", "")).lower() == "binance_futures"
+                ):
+                    rows.append(row)
+        return rows
+    except Exception:
+        logger.error(
+            "[TELEMETRY] Live demo fill ledger unavailable", exc_info=True
+        )
+        return []
+
+
 def _get_trades_data():
-    """Parses trade ledgers, merges Binance live execution history, and deduplicates."""
+    """Return the live demo fill ledger, or legacy ledger data when absent."""
     net_pnl = 0.0
     wins = 0
     losses = 0
@@ -2429,19 +2473,33 @@ def _get_trades_data():
     positions = []
     seen_trade_keys = set()
     
-    # 1. Parse closed trades from ledger (both paper and testnet)
+    # 1. Prefer the current demo daemon's measured execution ledger. Explicit
+    # TESTNET_LEDGER_FILE overrides and the test client keep their hermetic
+    # legacy-ledger behavior.
     ledger_files = []
     custom_ledger = os.getenv("TESTNET_LEDGER_FILE")
+    trading_mode = getattr(config, "TRADING_MODE", "TESTNET").upper()
+    measured_demo_fills = None
+    if (
+        not custom_ledger
+        and not app.config.get("TESTING")
+        and trading_mode == "FUTURES"
+    ):
+        measured_demo_fills = _read_live_demo_fills()
+
     if custom_ledger:
         ledger_files.append(custom_ledger)
     else:
-        trading_mode = getattr(config, "TRADING_MODE", "TESTNET").upper()
         target_l = "testnet_trade_ledger.jsonl" if trading_mode in ["TESTNET", "FUTURES"] else "paper_trade_ledger.jsonl"
-        if os.path.exists(target_l):
+        if measured_demo_fills is None and os.path.exists(target_l):
             ledger_files.append(target_l)
 
     # Sync live trades from Binance if in Futures mode
-    if not custom_ledger and not app.config.get("TESTING"):
+    if (
+        not custom_ledger
+        and measured_demo_fills is None
+        and not app.config.get("TESTING")
+    ):
         try:
             sync_binance_futures_trades_to_ledger()
         except Exception:
@@ -2461,6 +2519,15 @@ def _get_trades_data():
             baseline_iso = getattr(config, "TESTNET_BASELINE_RESET_ISO", "2026-09-01T00:00:00Z")
 
     raw_candidates = []
+    for trade in measured_demo_fills or []:
+        trade = dict(trade)
+        trade["timestamp"] = _epoch_to_iso(trade.get("exit_time")) or ""
+        if baseline_iso and trade["timestamp"] and trade["timestamp"] < baseline_iso:
+            continue
+        trade["source"] = "BINANCE_DEMO_FILL_LEDGER"
+        trade["provenance"] = "BINANCE_EXECUTION"
+        raw_candidates.append(trade)
+
     for ledger_file in ledger_files:
         if not os.path.exists(ledger_file):
             continue
@@ -2495,7 +2562,9 @@ def _get_trades_data():
         try:
             symbol = trade.get("symbol", "")
             strategy = str(trade.get("strategy", "")).upper()
-            trade_id = str(trade.get("trade_id") or trade.get("id") or "")
+            trade_id = str(
+                trade.get("trade_id") or trade.get("id") or trade.get("order_id") or ""
+            )
             entry_oid = str(trade.get("entry_order_id", ""))
             exit_oid = str(trade.get("exit_order_id", ""))
             signal_id = str(trade.get("signal_id") or "")
@@ -2542,7 +2611,7 @@ def _get_trades_data():
                 
             entry_p = float(trade.get("entry_price", 0.0))
             exit_p = float(trade.get("exit_price", 0.0))
-            qty_val = float(trade.get("quantity", trade.get("entry_executed_quantity", 0.0)))
+            qty_val = float(trade.get("quantity", trade.get("qty", trade.get("entry_executed_quantity", 0.0))))
             gross_pnl_val = float(trade.get("gross_pnl", pnl))
             
             # Mathematical derivation fallback if entry_price is missing or 0.0
@@ -5101,7 +5170,7 @@ def _normalize_ledger_trade(record):
         "strategy": record.get("strategy"),
         "timeframe": record.get("timeframe"),
         "status": str(record.get("status") or "CLOSED").upper(),
-        "quantity": record.get("quantity"),
+        "quantity": record.get("quantity", record.get("qty")),
         "entry_price": record.get("entry_price"),
         "exit_price": record.get("exit_price"),
         "net_pnl": float(net_pnl),
