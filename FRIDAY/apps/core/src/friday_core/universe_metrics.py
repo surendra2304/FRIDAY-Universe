@@ -24,9 +24,9 @@ class AgentMetrics:
     request_count: int = 0
     error_count: int = 0
     total_latency_ms: float = 0.0
-    health_score: float = 100.0
+    health_score: float | None = None
     last_request: float = 0.0
-    status: str = "healthy"
+    status: str = "unknown"
 
 
 @dataclass
@@ -38,7 +38,8 @@ class UniverseMetrics:
     p50_latency_ms: float = 0.0
     p95_latency_ms: float = 0.0
     p99_latency_ms: float = 0.0
-    overall_health_score: float = 100.0
+    overall_health_score: float | None = None
+    observed_agents: int = 0
     alert_count: int = 0
     last_updated: float = field(default_factory=time.time)
 
@@ -67,9 +68,7 @@ class UniverseMetricsCollector:
 
     def register_agent(self, agent_name: str) -> AgentMetrics:
         """Register an agent for metrics collection."""
-        metrics = AgentMetrics(agent_name=agent_name)
-        self._agents[agent_name] = metrics
-        return metrics
+        return self._agents.setdefault(agent_name, AgentMetrics(agent_name=agent_name))
 
     def record_request(self, agent_name: str, latency_ms: float = 0.0,
                        error: bool = False) -> None:
@@ -78,11 +77,15 @@ class UniverseMetricsCollector:
         metrics.request_count += 1
         metrics.total_latency_ms += latency_ms
         metrics.last_request = time.time()
+        if metrics.health_score is None:
+            metrics.health_score = 100.0
         self._latencies.append(latency_ms)
         if error:
             metrics.error_count += 1
             metrics.health_score = max(0, metrics.health_score - 5)
             metrics.status = "degraded"
+        else:
+            metrics.status = "healthy"
         # Keep latency list bounded
         if len(self._latencies) > 10000:
             self._latencies = self._latencies[-5000:]
@@ -99,7 +102,8 @@ class UniverseMetricsCollector:
         p95 = sorted_lat[int(len(sorted_lat) * 0.95)] if sorted_lat else 0
         p99 = sorted_lat[int(len(sorted_lat) * 0.99)] if sorted_lat else 0
 
-        health = sum(m.health_score for m in self._agents.values()) / max(1, len(self._agents))
+        measured_health = [m.health_score for m in self._agents.values() if m.health_score is not None]
+        health = sum(measured_health) / len(measured_health) if measured_health else None
 
         return UniverseMetrics(
             total_requests=total_req,
@@ -108,7 +112,8 @@ class UniverseMetricsCollector:
             p50_latency_ms=round(p50, 2),
             p95_latency_ms=round(p95, 2),
             p99_latency_ms=round(p99, 2),
-            overall_health_score=round(health, 1),
+            overall_health_score=round(health, 1) if health is not None else None,
+            observed_agents=len(measured_health),
             alert_count=len(self._alerts),
             last_updated=time.time(),
         )
@@ -127,7 +132,7 @@ class UniverseMetricsCollector:
                 "severity": "warning",
                 "message": f"Error rate {error_rate:.1%} exceeds 5%",
             })
-        if metrics.overall_health_score < 70:
+        if metrics.overall_health_score is not None and metrics.overall_health_score < 70:
             self._alerts.append({
                 "alert_id": f"alert_{uuid.uuid4().hex[:8]}",
                 "metric": "health_score",
@@ -162,12 +167,15 @@ class UniverseMetricsCollector:
             lines.append(f'agent_requests_total{{agent="{name}"}} {m.request_count}')
             lines.append(f'# TYPE agent_errors_total counter')
             lines.append(f'agent_errors_total{{agent="{name}"}} {m.error_count}')
-            lines.append(f'# TYPE agent_health_score gauge')
-            lines.append(f'agent_health_score{{agent="{name}"}} {m.health_score}')
+            if m.health_score is not None:
+                lines.append('# TYPE agent_health_score gauge')
+                lines.append(f'agent_health_score{{agent="{name}"}} {m.health_score}')
         lines.append(f'# TYPE universe_total_requests counter')
         lines.append(f"universe_total_requests {sum(m.request_count for m in self._agents.values())}")
-        lines.append(f'# TYPE universe_overall_health gauge')
-        lines.append(f"universe_overall_health {self.calculate_metrics().overall_health_score}")
+        metrics = self.calculate_metrics()
+        if metrics.overall_health_score is not None:
+            lines.append('# TYPE universe_overall_health gauge')
+            lines.append(f"universe_overall_health {metrics.overall_health_score}")
         return "\n".join(lines)
 
     def get_report(self) -> dict[str, Any]:
@@ -175,6 +183,7 @@ class UniverseMetricsCollector:
         metrics = self.calculate_metrics()
         return {
             "total_agents": len(self._agents),
+            "observed_agents": metrics.observed_agents,
             "total_requests": metrics.total_requests,
             "total_errors": metrics.total_errors,
             "overall_health_score": metrics.overall_health_score,
@@ -202,6 +211,7 @@ async def universe_metrics():
         "p95_latency_ms": metrics.p95_latency_ms,
         "p99_latency_ms": metrics.p99_latency_ms,
         "overall_health_score": metrics.overall_health_score,
+        "observed_agents": metrics.observed_agents,
         "alert_count": metrics.alert_count,
     }
 

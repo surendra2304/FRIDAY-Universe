@@ -64,6 +64,30 @@ class TestFRIDAYHTTP:
         assert report.total_requests == 2
         assert report.total_errors == 1
 
+    def test_unobserved_agents_do_not_create_perfect_health(self):
+        collector_type = _load("metrics", "FRIDAY/apps/core/src/friday_core/universe_metrics.py").UniverseMetricsCollector
+        metrics = collector_type()
+        metrics.register_agent("FRIDAY")
+        metrics.register_agent("Futuris")
+
+        report = metrics.calculate_metrics()
+
+        assert report.observed_agents == 0
+        assert report.overall_health_score is None
+        assert "universe_overall_health" not in metrics.get_prometheus_metrics()
+
+    def test_metrics_health_counts_only_agents_with_observations(self):
+        collector_type = _load("metrics", "FRIDAY/apps/core/src/friday_core/universe_metrics.py").UniverseMetricsCollector
+        metrics = collector_type()
+        metrics.register_agent("FRIDAY")
+        metrics.register_agent("Futuris")
+        metrics.record_request("FRIDAY", 25.0)
+
+        report = metrics.calculate_metrics()
+
+        assert report.observed_agents == 1
+        assert report.overall_health_score == 100.0
+
     def test_auth_api(self):
         """Test auth API via engine."""
         auth = _load("auth", "FRIDAY/apps/core/src/friday_core/universe_auth.py").engine
@@ -254,6 +278,33 @@ class TestHealthMonitorHTTP:
             health.register_agent(agent)
         snapshot = health.get_universe_health()
         assert snapshot.total_agents >= 9
+
+    def test_unprobed_agents_are_unknown_not_healthy(self):
+        monitor_type = _load("health", "FRIDAY/apps/core/src/friday_core/universe_health_monitor.py").UniverseHealthMonitor
+        monitor = monitor_type()
+        monitor.register_agent("FRIDAY")
+        monitor.register_agent("Futuris")
+
+        snapshot = monitor.get_universe_health()
+
+        assert snapshot.total_agents == 2
+        assert snapshot.observed_agents == 0
+        assert snapshot.healthy_agents == 0
+        assert snapshot.overall_score is None
+        assert snapshot.agents["FRIDAY"].status == "unknown"
+
+    def test_health_score_uses_only_observed_agents(self):
+        monitor_type = _load("health", "FRIDAY/apps/core/src/friday_core/universe_health_monitor.py").UniverseHealthMonitor
+        monitor = monitor_type()
+        monitor.register_agent("FRIDAY")
+        monitor.register_agent("Futuris")
+        monitor.check_agent_health("FRIDAY", "healthy")
+
+        snapshot = monitor.get_universe_health()
+
+        assert snapshot.observed_agents == 1
+        assert snapshot.healthy_agents == 1
+        assert snapshot.overall_score == 100.0
 
 
 # ── Test 8: Task Router ──────────────────────────────────────────────────────

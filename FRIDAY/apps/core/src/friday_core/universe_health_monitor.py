@@ -24,7 +24,7 @@ class AgentHealth:
     last_check: float = 0.0
     response_time_ms: float = 0.0
     error_count: int = 0
-    health_score: float = 100.0
+    health_score: float | None = None
     alerts: list[str] = field(default_factory=list)
     recovery_attempts: int = 0
 
@@ -35,8 +35,9 @@ class UniverseHealthSnapshot:
     snapshot_id: str
     timestamp: float = field(default_factory=time.time)
     agents: dict[str, AgentHealth] = field(default_factory=dict)
-    overall_score: float = 100.0
+    overall_score: float | None = None
     total_agents: int = 0
+    observed_agents: int = 0
     healthy_agents: int = 0
     alerts: list[str] = field(default_factory=list)
 
@@ -68,9 +69,7 @@ class UniverseHealthMonitor:
 
     def register_agent(self, agent_name: str) -> AgentHealth:
         """Register an agent for monitoring."""
-        health = AgentHealth(agent_name=agent_name)
-        self._agents[agent_name] = health
-        return health
+        return self._agents.setdefault(agent_name, AgentHealth(agent_name=agent_name))
 
     def check_agent_health(self, agent_name: str, status: str,
                            response_time_ms: float = 0.0,
@@ -127,7 +126,11 @@ class UniverseHealthMonitor:
             snapshot.agents[name] = health
         snapshot.total_agents = len(self._agents)
         snapshot.healthy_agents = sum(1 for h in self._agents.values() if h.status == "healthy")
-        snapshot.overall_score = sum(h.health_score for h in self._agents.values()) / max(1, len(self._agents))
+        measured_health = [h.health_score for h in self._agents.values() if h.health_score is not None]
+        snapshot.observed_agents = len(measured_health)
+        snapshot.overall_score = (
+            sum(measured_health) / len(measured_health) if measured_health else None
+        )
         snapshot.alerts = [a.alert_id for a in self._alerts.values() if not a.acknowledged]
         self._snapshots.append(snapshot)
         return snapshot
@@ -161,6 +164,7 @@ class UniverseHealthMonitor:
         """Get engine report."""
         return {
             "total_agents": len(self._agents),
+            "observed_agents": sum(1 for h in self._agents.values() if h.health_score is not None),
             "healthy_agents": sum(1 for h in self._agents.values() if h.status == "healthy"),
             "total_alerts": len(self._alerts),
             "unacknowledged_alerts": sum(1 for a in self._alerts.values() if not a.acknowledged),
@@ -203,6 +207,7 @@ async def universe_health():
     return {
         "overall_score": snap.overall_score,
         "total_agents": snap.total_agents,
+        "observed_agents": snap.observed_agents,
         "healthy_agents": snap.healthy_agents,
         "alerts": len(snap.alerts),
     }
