@@ -96,6 +96,20 @@ async def session_factory(
     await engine.dispose()
 
 
+@pytest.mark.asyncio
+async def test_session_backed_scheduler_builds_lifecycle_manager_without_injection(
+    session_factory,
+) -> None:
+    """Production's session-factory wiring must not silently disable sweeps."""
+    scheduler = ForecastScheduler(session_factory=session_factory)
+
+    async with scheduler._job_scope() as scope:
+        assert scope.lifecycle_manager is not None
+        assert scope.lifecycle_manager.forecast_repo is scope.forecast_repo
+        assert scope.lifecycle_manager.outcome_repo is scope.outcome_repo
+        assert scope.lifecycle_manager.event_repo is scope.event_repo
+
+
 def _forecast(
     *,
     target: str = TARGET,

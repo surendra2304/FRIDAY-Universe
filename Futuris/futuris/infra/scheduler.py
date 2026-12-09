@@ -287,15 +287,18 @@ class ForecastScheduler:
             event_repo = EventRepository(session)
             observation_repo = ObservationRepository(session)
             evaluation_repo = EvaluationRepository(session)
-            lifecycle_manager = None
-            if self.lifecycle_manager is not None:
-                lifecycle_manager = LifecycleManager(
-                    forecast_repo=forecast_repo,
-                    outcome_repo=outcome_repo,
-                    event_repo=event_repo,
-                    resolver=getattr(self.lifecycle_manager, "resolver", None),
-                    emitter=self.emitter,
-                )
+            # A session-backed scheduler owns the repositories needed for a
+            # lifecycle manager.  Do not require a separately injected manager:
+            # the production app supplies only ``session_factory``, so gating
+            # this construction on ``self.lifecycle_manager`` silently disabled
+            # every scheduled lifecycle sweep.
+            lifecycle_manager = LifecycleManager(
+                forecast_repo=forecast_repo,
+                outcome_repo=outcome_repo,
+                event_repo=event_repo,
+                resolver=getattr(self.lifecycle_manager, "resolver", None),
+                emitter=self.emitter,
+            )
             yield _JobScope(
                 session=session,
                 forecast_repo=forecast_repo,
@@ -568,8 +571,6 @@ class ForecastScheduler:
     async def lifecycle_sweep_job(self) -> Any:
         """Scheduled lifecycle resolution and invalidation sweep."""
         logger.info("lifecycle_sweep_job_started")
-        if not self.lifecycle_manager:
-            return None
         # TASK-FUT-025: the sweep runs on its own session. Its outcomes
         # are committed before the tail-call scoring pass, so scoring
         # reads committed resolutions, not this session's uncommitted
