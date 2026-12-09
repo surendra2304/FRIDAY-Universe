@@ -1451,12 +1451,8 @@ def _provenance_record_id_for(candidate: Any) -> str | None:
     by platform + source page URL, so the candidate is matched on
     its video id appearing in the record's source page or media URL.
 
-    Returns None, with a warning, when no record matches — the render
-    then ships without a marker and the watermark gate fails it
-    honestly, as today. A missing match is a registry gap to fix,
-    not a reason to fail the render closed here: the candidate
-    already passed the provenance gate at discovery, and the gate
-    suite is the place that rejects an unmarked render.
+    Returns None when no record matches or the matching record fails
+    the provenance/licence gate. Neither case may create a render.
     """
     video_id = str(getattr(candidate, "video_id", "") or "")
     if not video_id:
@@ -1473,6 +1469,14 @@ def _provenance_record_id_for(candidate: Any) -> str | None:
         return None
     for record in records:
         if video_id in str(record.source_page_url or "") or video_id in str(record.media_url or ""):
+            try:
+                record.require_candidate()
+            except ValueError as exc:
+                log.warning(
+                    "Provenance record for %s is not eligible (%s)",
+                    video_id, str(exc)[:160],
+                )
+                return None
             return record.record_id
     log.warning(
         "No provenance record for candidate %s — render ships without "
@@ -1656,7 +1660,7 @@ def produce_framed_short(
     if not provenance_record_id:
         return {
             "status": "SKIPPED",
-            "reason": "provenance_record_missing",
+            "reason": "provenance_missing_or_ineligible",
             "video_id": candidate.video_id,
         }
 

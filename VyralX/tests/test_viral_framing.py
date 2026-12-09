@@ -360,10 +360,16 @@ def test_provenance_record_id_for_candidate(monkeypatch):
         source_page_url="https://www.youtube.com/watch?v=REZwUljF8cc",
         media_url="https://example.invalid/REZwUljF8cc.mp4",
         license_name="CC BY",
+        license_url="https://creativecommons.org/licenses/by/4.0/",
+        retrieved_at="2026-12-09T00:00:00Z",
+        license_class="cc_by",
+        allowed=True,
     )
     monkeypatch.setattr(remix_flow, "load_provenance", lambda: [record])
     candidate = SimpleNamespace(video_id="REZwUljF8cc")
     assert viral_framing._provenance_record_id_for(candidate) == record.record_id
+    record.allowed = False
+    assert viral_framing._provenance_record_id_for(candidate) is None
     assert viral_framing._provenance_record_id_for(SimpleNamespace(video_id="other")) is None
     assert viral_framing._provenance_record_id_for(SimpleNamespace(video_id="")) is None
 
@@ -1483,7 +1489,7 @@ def test_produce_framed_short_records_bgm_real_track(monkeypatch, tmp_path):
     blocked = viral_framing.produce_framed_short(candidate, FakeSession(), publish=False)
     assert blocked == {
         "status": "SKIPPED",
-        "reason": "provenance_record_missing",
+        "reason": "provenance_missing_or_ineligible",
         "video_id": "dQw4w9WgXcQ",
     }
 
