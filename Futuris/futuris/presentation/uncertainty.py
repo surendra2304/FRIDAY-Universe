@@ -65,9 +65,9 @@ _ADAPTER_METHODS: dict[str, tuple[str, str]] = {
     ),
 }
 
-_HEURISTIC_METHOD = "Deterministic telemetry rule"
+_HEURISTIC_METHOD = "Deterministic market-data rule"
 _HEURISTIC_DETAIL = (
-    "a hand-rolled deterministic formula over live Stratex telemetry — "
+    "a deterministic formula over attributed market OHLCV — "
     "not a statistical forecasting model, and not a statsforecast or GARCH run"
 )
 
@@ -85,7 +85,7 @@ def adapter_key(model_version: Any) -> str | None:
 
     Labels look like ``seasonal_naive@v1:c8f93a`` (optionally suffixed with
     ``:fallback_after_candidate_failures``) or
-    ``heuristic:telemetry_vol_rule@v2``.
+    ``heuristic:market_volatility_rule@v1``.
     """
     if not model_version:
         return None

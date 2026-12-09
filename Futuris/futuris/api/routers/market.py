@@ -1,4 +1,4 @@
-"""Market forecasting: Stratex telemetry, IntelX context and Memora persistence."""
+"""Market forecasting: real market data, IntelX context and Memora persistence."""
 
 import asyncio
 from datetime import datetime, timedelta, timezone
@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from futuris.api.deps import get_db_session, get_forecast_repo
 from futuris.api.errors import FuturisAPIError
 from futuris.connectors.intelx_context import IntelXContextInjector, IntelXResearchReport
-from futuris.connectors.trading_bot import TradingBotConnector
+from futuris.market_data.service import MarketDataBackbone
 from futuris.core.enums import (
     ConfidenceLevel,
     EvidenceClass,
@@ -420,34 +420,57 @@ async def _generate_market_prediction(
         refresh_attempted=calendar_context_model.refresh_attempted,
     )
 
-    # 2. Ingest Stratex Market Telemetry
-    trading_connector = TradingBotConnector(
-        base_url=settings.STRATEX_URL,
-        api_key=settings.STRATEX_API_KEY,
-    )
-    equity_val: float | None = None
-    volatility_metric: float | None = None
-    drawdown_metric: float | None = None
+    # 2. Ingest real market OHLCV. MarketDataBackbone records the provider
+    # and has no synthetic fallback; an unavailable or stale feed fails closed.
+    market_data = None
     try:
-        telemetry_obs = await trading_connector.fetch(start=now - timedelta(hours=48), end=now)
-        for obs in telemetry_obs:
-            if "volatility" in obs.series_id:
-                volatility_metric = float(obs.value)
-            elif "drawdown" in obs.series_id:
-                drawdown_metric = float(obs.value)
-            elif "equity" in obs.series_id:
-                equity_val = float(obs.value)
+        market_data = await MarketDataBackbone.from_settings().get_ohlcv(
+            clean_sym,
+            start=now - timedelta(days=14),
+            end=now,
+            interval="1h",
+        )
     except Exception as exc:
-        logger.warning("stratex_telemetry_unavailable", error=type(exc).__name__)
-
-    if volatility_metric is None or drawdown_metric is None:
+        logger.warning("market_data_unavailable", error=type(exc).__name__)
+    bars = sorted(
+        market_data.bars if market_data and market_data.status == "ok" else [],
+        key=lambda bar: bar.timestamp,
+    )
+    # Need 24 hourly returns for a daily realized-vol estimate and a week of
+    # closes to measure the observed peak-to-current drawdown.
+    closes = [float(bar.close) for bar in bars if float(bar.close) > 0]
+    fresh = bool(bars and (now - bars[-1].timestamp).total_seconds() <= 3 * 3600)
+    if len(closes) < 169 or not fresh:
         raise HTTPException(
             status_code=503,
-            detail=(
-                "Fresh Stratex volatility and drawdown telemetry are required. "
-                "No market forecast was generated from placeholder values."
-            ),
+            detail="Fresh market OHLCV history is required; no placeholder forecast was generated.",
         )
+    import math
+
+    returns = [math.log(closes[i] / closes[i - 1]) for i in range(1, len(closes))]
+    daily_returns = returns[-24:]
+    daily_mean = sum(daily_returns) / len(daily_returns)
+    daily_std = math.sqrt(
+        sum((value - daily_mean) ** 2 for value in daily_returns)
+        / (len(daily_returns) - 1)
+    )
+    volatility_metric = daily_std * math.sqrt(365)
+    peak = max(closes[-168:])
+    drawdown_metric = max(0.0, (peak - closes[-1]) / peak * 100.0)
+    equity_val: float | None = None
+    telemetry_evidence = {
+        "symbol": clean_sym,
+        "as_of": now.isoformat(),
+        "provider": market_data.provider,
+        "source": market_data.source,
+        "interval": market_data.interval,
+        "bar_count": len(bars),
+        "first_bar_at": bars[0].timestamp.isoformat(),
+        "last_bar_at": bars[-1].timestamp.isoformat(),
+        "recent_24h_log_return_std_annualized": volatility_metric,
+        "observed_7d_peak_drawdown_pct": drawdown_metric,
+        "bars": [bar.model_dump(mode="json") for bar in bars],
+    }
     # 3. Compute Volatility Forecast
     sentiment = float(exogenous_adj.get("sentiment_multiplier", 1.0))
     vol_mult = float(exogenous_adj.get("volatility_multiplier", 1.0))
@@ -467,7 +490,7 @@ async def _generate_market_prediction(
     # hash below), not a driver; and when IntelX returned no findings there
     # is no IntelX driver -- the previous code appended a filler
     # "intelx:market_liquidity_baseline" in exactly that case.
-    drivers_list = [f"stratex_volatility_idx:{volatility_metric:.2f}"]
+    drivers_list = [f"market_annualized_volatility:{volatility_metric:.2f}"]
     # Strength carried into the persisted forecast, per driver: for the
     # volatility driver it is the computed spike probability itself; for
     # the IntelX driver it is the magnitude of the exogenous adjustment
@@ -541,12 +564,10 @@ async def _generate_market_prediction(
                 point_estimate=volatility_metric,
                 range_lower=lower_pct,
                 range_upper=upper_pct,
-                # TASK-FUT-008: this label claimed a statsforecast + GARCH
-                # run. Neither ran — the numbers come from the deterministic
-                # telemetry rule below (persisted honestly as
-                # "heuristic:telemetry_vol_rule@v2" since TASK-TRUST-001).
-                # The label sent to Inference must be the same honest one.
-                model_used="heuristic:telemetry_vol_rule@v2",
+                # TASK-FUT-008: record the deterministic market-data rule honestly;
+                # no statsforecast or GARCH model runs on this path.
+                # The label sent to Inference names the actual deterministic method.
+                model_used="heuristic:market_volatility_rule@v1",
                 probability=vol_prob,
                 contextual_factors=[
                     rationale,
@@ -571,23 +592,13 @@ async def _generate_market_prediction(
                 else (ConfidenceLevel.MEDIUM if confidence_score >= 0.70 else ConfidenceLevel.LOW)
             )
             ev_id = uuid4()
-            # The numbers come from the Stratex telemetry read above, so the
-            # evidence hash is taken over exactly those observations.
-            telemetry_evidence = {
-                "symbol": clean_sym,
-                "as_of": now.isoformat(),
-                "volatility": volatility_metric,
-                "drawdown": drawdown_metric,
-                "equity": equity_val,
-                "observations": [o.model_dump(mode="json") for o in telemetry_obs],
-            }
             evidence_item = EvidenceRef(
                 evidence_id=ev_id,
-                source="stratex:telemetry",
+                source=market_data.source or f"market_data:{market_data.provider}",
                 source_trust=SourceTrust.HIGH,
                 signal_class=SignalClass.TELEMETRY,
                 as_of=now,
-                snapshot_path=f"inline://market/{clean_sym}/stratex-telemetry.json",
+                snapshot_path=f"inline://market/{clean_sym}/{market_data.provider}-ohlcv.json",
                 content_hash=content_hash_of(telemetry_evidence),
                 evidence_class=EvidenceClass.LIVE,
             )
@@ -616,14 +627,14 @@ async def _generate_market_prediction(
                 evidence=[evidence_item],
                 assumptions=[rationale],
                 # TASK-TRUST-001 honest attribution: this forecast is a
-                # deterministic rule over LIVE Stratex telemetry (the 503 gate
+                # deterministic rule over LIVE market data (the 503 gate
                 # above guarantees fresh inputs), NOT a statsforecast run. The
                 # previous label claimed "statsforecast:...@v2" for numbers
                 # computed by a hand-rolled formula.
-                model_version="heuristic:telemetry_vol_rule@v2",
+                model_version="heuristic:market_volatility_rule@v1",
                 status=ForecastStatus.ACTIVE,
                 evidence_class=EvidenceClass.LIVE,
-                evidence_source="stratex_telemetry",
+                evidence_source="market_data_backbone",
             )
             await forecast_repo.create(db_forecast)
             await AuditLogger(forecast_repo.session).log_mutation(
@@ -734,7 +745,7 @@ async def _generate_market_prediction(
             range_lower=float(lower_pct),
             range_upper=float(upper_pct),
             probability=vol_prob,
-            model_version="heuristic:telemetry_vol_rule@v2",
+            model_version="heuristic:market_volatility_rule@v1",
             evidence_class=(
                 persisted_forecast.evidence_class
                 if persisted_forecast
@@ -757,7 +768,7 @@ async def _generate_market_prediction(
         evidence_source=(
             persisted_forecast.evidence_source
             if persisted_forecast
-            else "stratex_telemetry"
+            else "market_data_backbone"
         ),
     )
 

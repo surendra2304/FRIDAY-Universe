@@ -63,9 +63,9 @@ def test_method_names_statsforecast_only_when_installed():
 
 def test_method_heuristic_and_unknown_labels_are_not_invented():
     heuristic = describe_method(
-        "heuristic:telemetry_vol_rule@v2", statsforecast_available=False
+        "heuristic:market_volatility_rule@v1", statsforecast_available=False
     )
-    assert heuristic["method"] == "Deterministic telemetry rule"
+    assert heuristic["method"] == "Deterministic market-data rule"
     assert "not a statsforecast or GARCH run" in heuristic["method_detail"]
 
     unknown = describe_method("quantum_foo@v9:abc", statsforecast_available=True)
@@ -228,7 +228,7 @@ def test_market_router_no_longer_claims_statsforecast_garch():
     for line in source.splitlines():
         if "statsforecast_garch_intelx" in line:
             assert line.strip().startswith("#"), line
-    assert 'model_used="heuristic:telemetry_vol_rule@v2"' in source
+    assert 'model_used="heuristic:market_volatility_rule@v1"' in source
 
 
 def test_no_surface_reintroduces_unlabelled_confidence_language():

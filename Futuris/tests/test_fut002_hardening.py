@@ -407,29 +407,25 @@ async def test_friday_scenario_does_not_invent_probability_and_carries_provenanc
 @pytest.mark.asyncio
 async def test_market_forecast_has_no_filler_driver_or_invented_confidence(monkeypatch):
     from futuris.api.routers import market as market_module
-    from futuris.connectors.base import Observation
+    from datetime import timedelta
+    from futuris.market_data.models import MarketDataResult, OHLCVBar
 
-    def _obs(series_id: str, value: float) -> Observation:
-        return Observation(
-            observed_at=datetime.now(UTC),
-            source="stratex",
-            series_id=series_id,
-            value=value,
-            unit="ratio",
-        )
+    class FakeBackbone:
+        @classmethod
+        def from_settings(cls):
+            return cls()
 
-    class FakeTradingConnector:
-        def __init__(self, **kwargs):
-            pass
+        async def get_ohlcv(self, symbol, start, end, interval):
+            bars = [OHLCVBar(
+                symbol=symbol, provider_symbol="BTC-USD", timestamp=end-timedelta(hours=h),
+                open=100.0, high=101.0, low=99.0, close=100.0 + h * 0.01,
+                provider="fixture", source="market_data:fixture:BTC-USD",
+            ) for h in range(200, -1, -1)]
+            return MarketDataResult(status="ok", symbol=symbol, interval=interval,
+                provider="fixture", source="market_data:fixture:BTC-USD", bars=bars,
+                fetched_at=end)
 
-        async def fetch(self, start, end):
-            return [
-                _obs("trading:volatility:btc", 0.50),
-                _obs("trading:drawdown", 3.0),
-                _obs("trading:equity", 10000.0),
-            ]
-
-    monkeypatch.setattr(market_module, "TradingBotConnector", FakeTradingConnector)
+    monkeypatch.setattr(market_module, "MarketDataBackbone", FakeBackbone)
     monkeypatch.setattr(
         market_module.ecosystem_adapter,
         "dispatch_market_forecast_to_stratex",
