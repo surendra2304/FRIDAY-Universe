@@ -133,7 +133,41 @@ async def test_pipeline_forecast_is_labelled_synthetic_when_telemetry_is_synthet
         lookback_days=5,
     )
     assert result.forecast.evidence_class == EvidenceClass.SYNTHETIC
-    assert result.forecast.evidence_source == "telemetry:synthetic"
+    assert "telemetry:synthetic" in result.forecast.evidence_source
+    assert "SYNTHETIC data" in result.forecast.evidence_source
+
+
+@pytest.mark.asyncio
+async def test_universe_pipeline_preserves_live_connector_provenance(monkeypatch):
+    """The universe wrapper must not relabel measured pipeline inputs synthetic."""
+    from types import SimpleNamespace
+
+    from futuris.core.universe_domains import get_target_spec
+    from futuris.core.universe_forecasting import _forecast_from_pipeline
+
+    live = _forecast(
+        evidence_class=EvidenceClass.LIVE,
+        evidence_source="fred:DGS10 via MarketTargetConnector [LIVE data]",
+    )
+
+    class _Pipeline:
+        def __init__(self):
+            pass
+
+        async def run(self, **_kwargs):
+            return SimpleNamespace(forecast=live, stage_durations_ms={"ingestion": 1})
+
+    monkeypatch.setattr("futuris.core.pipeline.ForecastingPipeline", _Pipeline)
+    forecast = await _forecast_from_pipeline(
+        get_target_spec("service:checkout:capacity_exceedance_24h", strict=True),
+        "service:checkout:capacity_exceedance_24h",
+        datetime.now(UTC),
+        [],
+    )
+
+    assert forecast.evidence_class is EvidenceClass.LIVE
+    assert forecast.evidence_source == "fred:DGS10 via MarketTargetConnector [LIVE data]"
+    assert not any("synthetic" in item.lower() for item in forecast.assumptions)
 
 
 @pytest.mark.asyncio
@@ -217,7 +251,8 @@ async def test_universe_forecast_without_context_is_labelled_and_computed():
     )
     assert computed.status.value == "active"
     assert computed.evidence_class == EvidenceClass.SYNTHETIC
-    assert computed.evidence_source == "synthetic_telemetry_generator"
+    assert "telemetry:synthetic" in computed.evidence_source
+    assert "SYNTHETIC data" in computed.evidence_source
     assert computed.evidence, "a served forecast must carry its evidence"
 
 

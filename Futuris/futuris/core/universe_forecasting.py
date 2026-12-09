@@ -384,13 +384,15 @@ async def _forecast_from_pipeline(
         return _insufficient_data_forecast(spec, now, error=exc, intelx_reports=intelx_reports)
 
     forecast = result.forecast
-    forecast.evidence_class = EvidenceClass.SYNTHETIC
-    forecast.evidence_source = "synthetic_telemetry_generator"
-    forecast.assumptions = [
-        *forecast.assumptions,
-        "numbers derived from the configured telemetry generator, not from measured production "
-            "telemetry",
-    ]
+    # ForecastingPipeline derives these fields from the connector and the
+    # observations it actually consumed. Preserve that provenance here: a
+    # blanket synthetic label hid valid live inputs (for example FRED) and
+    # described configured remote sources as generated data.
+    if forecast.evidence_class == EvidenceClass.SYNTHETIC:
+        forecast.assumptions = [
+            *forecast.assumptions,
+            "inputs include synthetic or generated data; this forecast is not a live measurement",
+        ]
     forecast.model_metadata = {
         **forecast.model_metadata,
         "intelx_context_included": bool(intelx_reports),
