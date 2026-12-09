@@ -181,7 +181,7 @@
       "pass": "Every new task has a unique ID, one index entry, no missing dependency or cycle, a source or documented gap, a normal entry point and an observable failure condition. Record mismatches and keep affected entries out of dispatch.",
       "fail": "A deliberately duplicated ID and a missing dependency cause validation failure.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-014",

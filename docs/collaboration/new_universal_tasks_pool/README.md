@@ -14,4 +14,8 @@ All exchange testing is offline/demo only. No live trading, paid spend, producti
 
 ## Initial batch
 
-15 proposed assignments: 9 redesigns, 6 newly scoped tasks. This is a first wave, not a verdict on every legacy record. No production test is reported as complete. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
+15 assignments: 9 redesigns, 6 newly scoped tasks. This is a first wave, not a verdict on every legacy record. UTP-013 is implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
+
+## Verify the pool offline
+
+From this directory run `python3 validate_pool.py` and `python3 -m unittest -v test_validate_pool.py`. No external dependency or network is required.

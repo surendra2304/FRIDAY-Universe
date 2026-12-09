@@ -11,6 +11,6 @@ UTP-009,Cortex,new,proposed,"Complete a tenant-scoped lead follow-up through FRI
 UTP-010,VyralX,redesign,proposed,"Render one reviewable subtitle-first short"
 UTP-011,Integration,new,proposed,"Resume a specialist task without running it twice"
 UTP-012,Integration,new,proposed,"Make readiness evidence distinguish health from results"
-UTP-013,Integration,new,proposed,"Reconcile task source, definition and routing before dispatch"
+UTP-013,Integration,new,implemented,"Reconcile task source, definition and routing before dispatch"
 UTP-014,Integration,new,proposed,"Carry source corrections through the decision trail"
 UTP-015,FRIDAY,new,proposed,"Prove one safe, reversible voice action on the owner path"
