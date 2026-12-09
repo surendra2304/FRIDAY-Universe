@@ -154,16 +154,12 @@
   source_id: TASK-EARN-ANNA
   title: 'EARN: Anna Founding Builder Program - feasibility + packaging plan (REPO-ONLY first leg)'
   owner_lane: Earning
-  assignment: reconcile successor
-  outcome: Repo-only feasibility/packaging study. EARN record — disposition PROVISIONAL pending the separate EARN
-    extraction (see earn_provisional_note).
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Feasibility note in earning/ — which FRIDAY components port to an Anna App, what UI the Anna edition
-    needs, auth/runtime/memory requirements from the Developer Hub (Build on Anna 101/102), and the review checklist.
-    No exclusivity; IP stays the owner's; anti-cheat noted (internal usage does not count toward Qualified MAU).
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the RESEARCH_CLOSED disposition of TASK-EARN-ANNA."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-ANNA has a recorded RESEARCH_CLOSED disposition backed by RESEARCH_CLOSED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/45
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -175,16 +171,12 @@
   source_id: TASK-EARN-050
   title: 'Earning: dropshipping, free-only way - Meesho/GlowRoad reseller account + first 5 products with margins'
   owner_lane: Earning
-  assignment: reconcile successor
-  outcome: Blocked dropshipping (Meesho/GlowRoad) — deprioritized outside active earning agents. EARN record — disposition
-    PROVISIONAL pending the separate EARN extraction (see earn_provisional_note).
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Meesho/GlowRoad reseller account created (free, no store fee, no ads) + first 5 products picked with
-    margins set; live reseller link(s) filed as docs/collaboration/TASK-EARN-050-EVIDENCE.md. Any paid gate kills
-    the route on sight.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-EARN-050."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-050 has a recorded CLOSE_DEAD disposition backed by CLOSE_DEAD. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/46
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -381,41 +373,34 @@
   source_id: TASK-EARN-001
   title: Recover acceptance evidence for TASK-EARN-001
   owner_lane: Earning
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-EARN-001
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-EARN-001 from TASK-EARN-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-001."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-001 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-076. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/10
 - id: FU-0522
   source_id: TASK-EARN-003
   title: Recover acceptance evidence for TASK-EARN-003
   owner_lane: Earning
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-EARN-003
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-EARN-003 from TASK-EARN-003. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-003."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-003 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-076. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/11
 - id: FU-0523
   source_id: TASK-EARN-032
   title: 'EARN: Level-1 gig pack - Resume & LinkedIn Profile Writing gig copy (Gig Pack #2, Gig 6)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: Level-1 gig pack - Resume & LinkedIn Profile Writing gig copy (Gig Pack #2, Gig 6)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Publish-ready copy pack from earning-project/fiverr-gig-pack-2.md Gig 6: title, tags, $20/$35/$60
-    tiers per the owner''s 2026-11-23 restructure, description, plus 2 sample resume/LinkedIn samples; deliverable
-    committed via PR under earning/.
-
-    FREE-ONLY; copy only - no publish until Level 1 (10 slots).'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-032."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-032 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-076. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/12
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -425,18 +410,12 @@
   source_id: TASK-EARN-040
   title: 'EARN: Fiverr Gig Pack #2 - email-sequences copy pack (earning lane)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: Fiverr Gig Pack #2 - email-sequences copy pack (earning lane)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Email-sequences copy pack filed under earning/ (5-sequence nurture + launch sequence, Fiverr-tiered:
-    Basic/Standard/Premium lengths per the $20/$35/$60 tiers); sales copy is public-facing, safe for the public
-    repo.
-
-    Pack is drafted, not published: Fiverr new-seller limit is 4 gigs (all used) until Level 1; publishing waits
-    on Level 1.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-040."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-040 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-076. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/13
   inspect: 'earning/
 
@@ -446,17 +425,12 @@
   source_id: TASK-EARN-041
   title: 'EARN: Fiverr Gig Pack #2 - podcast scripts/show-notes copy pack (earning lane)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: Fiverr Gig Pack #2 - podcast scripts/show-notes copy pack (earning lane)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Podcast scripts/show-notes copy pack filed under earning/ (episode script template + show-notes template
-    + 2 worked samples, Fiverr-tiered lengths); sales copy is public-facing, safe for the public repo.
-
-    Pack is drafted, not published: Fiverr new-seller limit is 4 gigs (all used) until Level 1; publishing waits
-    on Level 1.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-041."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-041 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-076. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/14
   inspect: 'earning/
 
@@ -466,17 +440,12 @@
   source_id: TASK-EARN-043
   title: 'EARN: Fiverr Gig Pack #2 - sales-page copy pack (earning lane)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: Fiverr Gig Pack #2 - sales-page copy pack (earning lane)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Sales-page copy pack filed under earning/ (long-form sales page template + 2 worked samples, Fiverr-tiered
-    lengths); sales copy is public-facing, safe for the public repo.
-
-    Pack is drafted, not published: Fiverr new-seller limit is 4 gigs (all used) until Level 1; publishing waits
-    on Level 1.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-043."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-043 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-076. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/15
   inspect: 'earning/
 
@@ -486,17 +455,12 @@
   source_id: TASK-EARN-044
   title: 'EARN: Fiverr Gig Pack #2 - resume/LinkedIn copy pack (earning lane)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: Fiverr Gig Pack #2 - resume/LinkedIn copy pack (earning lane)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Resume/LinkedIn copy pack filed under earning/ (resume rewrite template + LinkedIn headline/summary
-    templates + 2 worked samples, Fiverr-tiered lengths); sales copy is public-facing, safe for the public repo.
-
-    Pack is drafted, not published: Fiverr new-seller limit is 4 gigs (all used) until Level 1; publishing waits
-    on Level 1.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-044."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-044 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-076. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/16
   inspect: 'earning/
 
@@ -506,25 +470,23 @@
   source_id: TASK-EARN-046
   title: Recover acceptance evidence for TASK-EARN-046
   owner_lane: Earning
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-EARN-046
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-EARN-046 from TASK-EARN-046. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-046."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-046 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-076. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/17
 - id: FU-0529
   source_id: TASK-EARN-047
   title: Recover acceptance evidence for TASK-EARN-047
   owner_lane: Earning
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-EARN-047
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-EARN-047 from TASK-EARN-047. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-047."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-047 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-076. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/18
 - id: FU-0530
   source_id: TASK-EARN-077
@@ -552,20 +514,12 @@
   source_id: TASK-EARN-015
   title: 'EARN: Contra lane launch - CometWorks profile pack live (owner account step only)'
   owner_lane: Earning
-  assignment: implement or repair
-  outcome: 'EARN: Contra lane launch - CometWorks profile pack live (owner account step only)'
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Contra profile pack is complete under earning/contra/ (headline, about, 4 service listings, rate
-    card, portfolio blurbs, owner setup checklist) - filed in PR #1722.
-
-    The ONLY remaining step is the owner one-time action: create the free Contra account (CometWorks Gmail, name
-    Surendra), paste the pack blocks in, add the 4 portfolio samples and the Payhip link.
-
-    First-money path: a client books a Service or sends a project brief; deliver in 2-3 days; Contra pays out after
-    client approval minus its commission. No upfront spend at any point (free-only).'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-015."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-015 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-077. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/20
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -575,22 +529,12 @@
   title: 'EARN: Contra lane start (owner order 2026-11-25: implement all) - owner creates the account, Muse builds
     the full CometWorks profile + services'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: Contra lane start (owner order 2026-11-25: implement all) - owner creates the account, Muse builds
-    the full CometWorks profile + services'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'OWNER ONE-TIME: create the Contra account with cometbrowser001@gmail.com (Contra was GAP-LIST owner-decision
-    item 4 on 2026-11-24; the owner ordered all lanes implemented on 2026-11-25).
-
-    Profile completed by Muse: CometWorks services mirroring the 4 live Fiverr gigs (SEO blog posts, YouTube scripts,
-    social media content, product descriptions) at matching rates, portfolio built from the existing gig packs under
-    earning/, profile copy filed via PR under earning/.
-
-    Record Contra''s current payout terms and timeline in the task evidence at setup (do not assume). First-money
-    path: the first Contra project payment - Contra has no 14-day new-seller hold of the Fiverr kind.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-030."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-030 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-077. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/21
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -601,22 +545,12 @@
   title: 'EARN: Contra portfolio sample 2 - social pack (local business, 5-day Instagram), per profile-pack section
     5.3'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: Contra portfolio sample 2 - social pack (local business, 5-day Instagram), per profile-pack section
-    5.3'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Draft the sample social-pack file under earning/contra/samples/ (five days of Instagram captions
-    with hashtag sets and calendar placement, written for a local services business) per earning/contra/profile-pack.md
-    section 5 item 3, ready to attach as a Contra portfolio item.
-
-    Verify first against the live Contra profile (https://contra.com/comet_5iw52nen) whether this sample is already
-    live; if it is, close this task with that evidence instead of duplicating it.
-
-    Free-only: no paid tools. Deliverable is committed via PR into the repo under earning/ (sales copy is public-facing,
-    safe for the public repo).'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-035."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-035 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-077. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/22
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -626,16 +560,12 @@
   source_id: TASK-EARN-037
   title: 'Earning: Contra YouTube-script portfolio sample (follow-up EARN-034/036)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'Earning: Contra YouTube-script portfolio sample (follow-up EARN-034/036)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Draft a second Contra portfolio sample pack (YouTube scripts: BEFORE -> AFTER -> what changed, and
-    why), Starter-tier length, no invented claims.
-
-    Deliverable committed via PR into the repo under earning/.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-037."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-037 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-077. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/23
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -645,16 +575,12 @@
   source_id: TASK-EARN-038
   title: 'EARN: Contra portfolio sample 2 - SEO blog-post sample (sequel to EARN-034 YouTube-script sample)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: Contra portfolio sample 2 - SEO blog-post sample (sequel to EARN-034 YouTube-script sample)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'One SEO blog-post portfolio sample drafted (brief + finished sample, committed under earning/) and
-    listed on the Contra profile, with the listing link filed as docs/collaboration/TASK-EARN-038-EVIDENCE.md.
-
-    Queue position 3 only; never displaces a FRIDAY queue head.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-038."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-038 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-077. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/24
   inspect: 'earning/
 
@@ -666,14 +592,12 @@
   source_id: TASK-EARN-039
   title: 'EARN: Contra portfolio sample 3 - YouTube script sample (earning lane, pos 3 only)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: Contra portfolio sample 3 - YouTube script sample (earning lane, pos 3 only)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: One YouTube-script portfolio sample drafted (brief + finished sample, committed under earning/) and
-    listed on the Contra profile, with the listing link filed as docs/collaboration/TASK-EARN-039-EVIDENCE.md.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-039."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-039 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-077. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/25
   inspect: 'earning/
 
@@ -685,16 +609,12 @@
   source_id: TASK-EARN-042
   title: 'EARN: Contra portfolio sample 4 - SEO-posts sample (earning lane)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: Contra portfolio sample 4 - SEO-posts sample (earning lane)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Contra portfolio sample 4 (SEO posts) filed under earning/ (3 worked SEO-post samples + profile blurb);
-    Contra profile is live (cometworks); sample 3 (YouTube script) is TASK-EARN-039.
-
-    Sample is drafted for the Contra profile; no paid promotion, free-only.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-042."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-042 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-077. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/26
   inspect: 'earning/
 
@@ -704,16 +624,12 @@
   source_id: TASK-EARN-045
   title: 'EARN: Contra portfolio sample 5 - podcast-scripts sample (earning lane)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: Contra portfolio sample 5 - podcast-scripts sample (earning lane)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Podcast-scripts sample delivered under earning/contra/sample-5/ (script + show notes), ready to list
-    on Contra.
-
-    Brief is self-contained; free-only, no paid tools.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-045."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-045 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-077. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/27
   inspect: 'earning/contra/sample-5/
 
@@ -723,14 +639,12 @@
   source_id: TASK-EARN-049
   title: 'EARN: Contra portfolio sample 6 - product-descriptions sample (earning lane)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: Contra portfolio sample 6 - product-descriptions sample (earning lane)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Finished e-commerce product-descriptions sample (3 products, $20/$45/$85 tiers style) committed under
-    earning/, listed on the Contra profile, link filed as docs/collaboration/TASK-EARN-049-EVIDENCE.md.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-049."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-049 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-077. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/28
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -759,22 +673,12 @@
   title: 'EARN: KDP ebook (owner order 2026-11-25: implement all) - owner KDP account + tax interview, full short
     ebook built from the EARN-004 lead magnet, listing live'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: KDP ebook (owner order 2026-11-25: implement all) - owner KDP account + tax interview, full short
-    ebook built from the EARN-004 lead magnet, listing live'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'OWNER ONE-TIME: create the Amazon KDP account and complete the tax interview (lane was GAP-LIST owner-decision
-    item 6 on 2026-11-24; owner ordered implementation 2026-11-25).
-
-    Manuscript completed from TASK-EARN-004''s lead-magnet eBook (outline + first chapter already exist): full short
-    ebook + cover + listing copy filed under earning/; the AI-content disclosure is made in the KDP publishing flow
-    (Amazon requires it).
-
-    Honest timeline, to be stated in the listing pack: KDP royalties pay about 60 days after the month of sale -
-    seed lane, December money NOT expected.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-022."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-022 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-073. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/30
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -784,14 +688,12 @@
   source_id: TASK-EARN-064
   title: 'Earning Round 2 item 11: ebook distribution - Draft2Digital + Google Books (owner book)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'Earning Round 2 item 11: ebook distribution - Draft2Digital + Google Books (owner book)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Ebook distribution set up on Draft2Digital and Google Books (free); owner book listed; live listing
-    links filed as docs/collaboration/TASK-EARN-064-EVIDENCE.md. KDP sitting is owner-side when the book is ready.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-064."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-064 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-073. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/31
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -823,22 +725,12 @@
   title: 'EARN: itch.io Direct second product (owner order 2026-11-25: implement all) - owner account + tax interview,
     product page live from existing packs'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: itch.io Direct second product (owner order 2026-11-25: implement all) - owner account + tax interview,
-    product page live from existing packs'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'OWNER ONE-TIME: create the itch.io account and complete the itch.io Direct tax interview (lane was
-    GAP-LIST owner-decision item 5 on 2026-11-24; owner ordered implementation 2026-11-25).
-
-    Product page live: a second digital product built from existing material (the lead-magnet eBook from TASK-EARN-004,
-    or the 30-day social content pack), with files, page copy and pricing filed via PR under earning/.
-
-    First-money path: the first Direct sale (itch.io Direct pays the seller directly, no platform hold). If payout
-    turns out to need a gateway the owner has not connected, record that blocker honestly in evidence - do not claim
-    the lane is buyable until a test checkout proves it.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-020."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-020 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-070. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/33
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -854,26 +746,23 @@
   source_id: TASK-EARN-033
   title: Recover acceptance evidence for TASK-EARN-033
   owner_lane: Earning
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-EARN-033
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-EARN-033 from TASK-EARN-033. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-033."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-033 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-070. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/34
 - id: FU-0546
   source_id: TASK-EARN-051
   title: 'Earning: Ko-fi Shop - account + both digital products listed'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'Earning: Ko-fi Shop - account + both digital products listed'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Ko-fi Shop account created (free) + both digital products (YouTube Creator Starter Pack, social content
-    pack) listed; live shop/listing links filed as docs/collaboration/TASK-EARN-051-EVIDENCE.md.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-051."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-051 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-070. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/35
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -883,13 +772,12 @@
   source_id: TASK-EARN-052
   title: 'Earning: PromptBase - account + first prompt pack listed'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'Earning: PromptBase - account + first prompt pack listed'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: PromptBase account created (free) + first prompt pack listed; live listing link filed as docs/collaboration/TASK-EARN-052-EVIDENCE.md.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-052."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-052 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-070. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/36
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -899,14 +787,12 @@
   source_id: TASK-EARN-063
   title: 'Earning Round 2 item 10: Creative Market - shop + first digital products listed'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'Earning Round 2 item 10: Creative Market - shop + first digital products listed'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Creative Market shop opened (free); first digital products listed; live shop/listing links filed as
-    docs/collaboration/TASK-EARN-063-EVIDENCE.md.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-063."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-063 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-070. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/37
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -916,14 +802,12 @@
   source_id: TASK-EARN-068
   title: 'Earning Round 3: Whop - storefront + first digital product listed (from existing packs)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'Earning Round 3: Whop - storefront + first digital product listed (from existing packs)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Whop storefront live (free) + first digital product listed from the existing packs; storefront + listing
-    links filed as docs/collaboration/TASK-EARN-068-EVIDENCE.md.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-068."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-068 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-070. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/38
   inspect: docs/collaboration/WORK_BOARD.yaml
   prior_pr: '2366'
@@ -949,24 +833,12 @@
   source_id: TASK-EARN-017
   title: 'EARN: Adobe Stock labelled-AI lane - batch 1 upload (owner contributor account step only)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: Adobe Stock labelled-AI lane - batch 1 upload (owner contributor account step only)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Adobe Stock lane is fully prepared under earning/adobe-stock/: starter batch plan (labelling rules,
-    Adobe-only because Shutterstock/Getty/Freepik prohibit AI uploads), 20 generation-ready asset briefs, and spreadsheet-ready
-    titles/keywords for all 20 assets - filed in PR #1725.
-
-    The ONLY remaining owner step is one-time: create the free Adobe Stock Contributor account (CometWorks Gmail,
-    name Surendra) and complete the tax form it presents. The team then generates the 20 assets from the briefs
-    with free tools and prepares the upload set.
-
-    Every upload carries the generative-AI declaration - no exceptions; an unlabelled AI upload risks the account.
-
-    First-money path: assets pass review, a buyer licences one, royalties accrue (33% standard for images) toward
-    the $25 payout threshold, paid via the owner payout method. This is the slow compounding lane by design.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-017."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-017 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-079. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/40
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -981,22 +853,12 @@
   title: 'EARN: Adobe Stock labelled-AI seeding (owner order 2026-11-25: implement all) - owner contributor account,
     compliant AI-labelled asset batch uploaded'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: Adobe Stock labelled-AI seeding (owner order 2026-11-25: implement all) - owner contributor account,
-    compliant AI-labelled asset batch uploaded'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'OWNER ONE-TIME: create the Adobe Stock contributor account and complete its tax form (lane was GAP-LIST
-    owner-decision item 6 on 2026-11-24; owner ordered implementation 2026-11-25).
-
-    First batch prepared and uploaded from the existing gig-image pipeline: every AI asset labelled as AI-generated
-    in the Adobe Stock flow (labelled AI is allowed; UNLABELLED AI uploads are a ban offence - the label is part
-    of acceptance), titles and keywords written per asset.
-
-    Honest timeline, to be stated in the upload pack: Adobe Stock pays 45 days after the first sale - this is a
-    seed lane and December money is NOT expected from it.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-021."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-021 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-079. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/41
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -1006,14 +868,12 @@
   source_id: TASK-EARN-053
   title: 'Earning: Shutterstock Contributor - account + first batch submitted'
   owner_lane: Earning
-  assignment: implement or repair
-  outcome: 'Earning: Shutterstock Contributor - account + first batch submitted'
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Shutterstock Contributor account created (free) + first batch of images submitted; live contributor
-    link / submission receipt filed as docs/collaboration/TASK-EARN-053-EVIDENCE.md.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-053."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-053 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-079. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/42
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -1022,15 +882,12 @@
   source_id: TASK-EARN-061
   title: 'Earning Round 2 item 8: Wirestock + Freepik + Pond5 - stock contributor accounts + first uploads'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'Earning Round 2 item 8: Wirestock + Freepik + Pond5 - stock contributor accounts + first uploads'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Contributor accounts created (free) on Wirestock, Freepik and Pond5; first assets uploaded to each;
-    live contributor/upload links filed as docs/collaboration/TASK-EARN-061-EVIDENCE.md. Any paid gate kills the
-    route on sight.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-061."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-061 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-079. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/43
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -1040,14 +897,12 @@
   source_id: TASK-EARN-069
   title: 'Earning Round 3: Shutterstock Contributor - free contributor account + first upload batch with metadata'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'Earning Round 3: Shutterstock Contributor - free contributor account + first upload batch with metadata'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Shutterstock Contributor account live (free) + first upload batch with metadata filed; contributor
-    dashboard + upload links filed as docs/collaboration/TASK-EARN-069-EVIDENCE.md.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-069."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-069 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-079. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/44
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -1079,14 +934,12 @@
   source_id: TASK-EARN-062
   title: 'Earning Round 2 item 9: print-on-demand wave 2 - three more POD stores (free-only)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'Earning Round 2 item 9: print-on-demand wave 2 - three more POD stores (free-only)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Three more print-on-demand stores opened (free, no store fee, no ads); first designs listed on each;
-    live store/listing links filed as docs/collaboration/TASK-EARN-062-EVIDENCE.md.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-062."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-062 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-071. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/46
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -1133,26 +986,12 @@
   source_id: TASK-EARN-019
   title: 'EARN: bug-bounty lane - 30-day legal practice plan, then first programme (owner accounts step only)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: 'EARN: bug-bounty lane - 30-day legal practice plan, then first programme (owner accounts step only)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Methodology pack is complete under earning/bug-bounty/ in PR #1728: platform comparison (HackerOne,
-    Bugcrowd, Intigriti, YesWeHack - free-only signup facts), legal scope rules (only in-scope targets, never test
-    outside a programme scope), free tooling list, 30-day learning and practice plan using only legal practice targets
-    (PortSwigger Academy, Hack The Box free tier), and the exact owner account list.
-
-    NO testing of any live target is part of this task or has been done. Practice is labs only; live work begins
-    only after the day-30 go/no-go review, inside one named programme scope.
-
-    The ONLY owner step is one-time: create the free accounts listed in earning/bug-bounty/README.md (HackerOne,
-    Bugcrowd, PortSwigger Academy, Hack The Box; Intigriti and YesWeHack later).
-
-    First-money path: 30-day plan completes, go decision at review, one beginner-friendly public programme is hunted
-    within its scope, first valid report pays the first bounty (realistically 2-4 months; duplicates and out-of-scope
-    findings pay zero).'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-019."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-019 has a recorded CLOSE_SUPERSEDED disposition backed by TASK-EARN-026. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/48
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -1170,16 +1009,12 @@
   source_id: TASK-EARN-055
   title: 'Earning Round 3 route 16: Test IO + TesterWork + Testbirds - crowdtesting, per-bug pay via Payoneer/Wise'
   owner_lane: Earning
-  assignment: implement or repair
-  outcome: Explicitly names Payoneer ('per-bug pay via Payoneer/Wise'). Surendra has NOT adopted Payoneer and has
-    ordered it never to be re-raised — permanently dead regardless of its crowdtesting content. Gemini confirmed
-    this disposition on the record; it matches the owner's rule, so no coordinator override was needed.
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Crowdtesting accounts created (free) on Test IO + TesterWork + Testbirds; first paid test or bug filed;
-    live links filed as docs/collaboration/TASK-EARN-055-EVIDENCE.md.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-EARN-055."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-055 has a recorded CLOSE_DEAD disposition backed by Explicitly names Payoneer ('per-bug pay via Payoneer/Wise'). Surendra has NOT adopted Payoneer and has ordered it never to be re-raised — permanently dead regardless of its crowdtesting content. Gemini confirmed this disposition on the record; it matches the owner's rule, so no coordinator override was needed.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/49
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -1190,15 +1025,12 @@
   source_id: TASK-EARN-050
   title: 'Earning: dropshipping, free-only way - Meesho/GlowRoad reseller account + first 5 products with margins'
   owner_lane: Earning
-  assignment: implement or repair
-  outcome: Blocked Meesho/GlowRoad dropshipping outside the 4 active earning agents and live storefronts.
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Meesho/GlowRoad reseller account created (free, no store fee, no ads) + first 5 products picked with
-    margins set; live reseller link(s) filed as docs/collaboration/TASK-EARN-050-EVIDENCE.md. Any paid gate kills
-    the route on sight.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-EARN-050."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-050 has a recorded CLOSE_DEAD disposition backed by Blocked Meesho/GlowRoad dropshipping outside the 4 active earning agents and live storefronts.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/50
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -1210,14 +1042,12 @@
   source_id: TASK-EARN-005
   title: 'EARN: sales page copy pack for the 19-dollar digital product'
   owner_lane: Earning
-  assignment: implement or repair
-  outcome: Blocked early $19 sales-page draft; Payhip $19 listing is already live (TASK-EARN-078 / TASK-EARN-056).
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Sales page copy (headline, benefits, FAQ, call to action) committed under earning/, ready for the
-    owner to approve.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-005."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-005 has a recorded CLOSE_SUPERSEDED disposition backed by Blocked early $19 sales-page draft; Payhip $19 listing is already live (TASK-EARN-078 / TASK-EARN-056).. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/51
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -1227,41 +1057,12 @@
   title: 'EARN: clipping-campaign lane - join Content Rewards / Whop / clip.tech campaigns for GTA 6 clips, campaign
     tracker, first approved campaign payout'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: GTA 6 clipping-campaign lane; VyralX GTA 6 series (TASK-VYR-081) is blocked and superseded by the standing
-    pet/funny POV & anime subtitle-Shorts format.
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Method (watches Df5V_2anUAj @murphmaxxing, Df-NMPUFbEx @startclipping, Df6oHpmJ5Yz): clippers join
-    campaigns on Content Rewards (contentrewards.com), Whop and clip.tech, cut clips from the streams each campaign
-    brief allows, post them, and are paid per approved view by the platform - not by YouTube.
-
-    Honest limits from the source post itself (Df5V_2anUAj did the math so we do not have to guess): the best real
-    GTA 6 campaign it found pays $2 per 1,000 views, caps at $150 per clip, and takes a 10% platform fee; influencer
-    claims of $5K per million views are called false by that same post. Other campaigns in its table pay $0.70-$1.00
-    per 1K with $35-$100 caps. Volume is the whole game; per-clip money is small.
-
-    Rights limits, binding on this lane: YouTube pays nothing on raw compiled clips (reused-content policy); Rockstar/Take-Two
-    fan-content rules are non-commercial with takedown at will; Rockstar runs NONE of these campaigns. Income exists
-    only under each campaign platform''s own terms, and clips are made ONLY from the streams/footage a live campaign
-    brief explicitly allows. Clips are produced by the TASK-VYR-081 pipeline in VyralX''s model (narration, subtitles,
-    BGM) - never raw re-uploads.
-
-    Worker deliverables: (1) a campaigns tracker under earning/ in the Df5V_2anUAj pattern - per campaign: platform,
-    pay per 1K views, cap per clip, budget left, rules, ranked by budget left, refreshed on a stated cadence; (2)
-    the hand-off flow from tracker to TASK-VYR-081 production to campaign submission; (3) first campaign clip submitted
-    under a live brief once accounts exist.
-
-    OWNER ONE-TIME (exact steps): (1) create a Whop account with cometbrowser001@gmail.com and complete its payout
-    setup in Whop settings; (2) create a Content Rewards account with the same email and complete its payout setup;
-    (3) create a clip.tech account with the same email and complete its payout setup; (4) in each platform, connect
-    the payout method it requires - the owner does this himself inside the platform; Muse never sees or handles
-    payout credentials. Until the accounts exist the worker builds everything else.
-
-    Done = tracker live with current campaigns ranked + first clip submitted under a live campaign brief. First-money
-    path: the first approved campaign payout (small dollars by design - see the rate table above).'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-EARN-024."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-024 has a recorded CLOSE_DEAD disposition backed by GTA 6 clipping-campaign lane; VyralX GTA 6 series (TASK-VYR-081) is blocked and superseded by the standing pet/funny POV & anime subtitle-Shorts format.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/52
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -1271,14 +1072,12 @@
   source_id: TASK-EARN-065
   title: 'Earning Round 2 item 12: uTest - crowdtesting account + first paid test cycle'
   owner_lane: Earning
-  assignment: implement or repair
-  outcome: Blocked uTest crowdtesting, owner-account-gated distraction from live revenue assets.
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: uTest account created (free); first paid test cycle completed or first bug filed; live links filed
-    as docs/collaboration/TASK-EARN-065-EVIDENCE.md.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-EARN-065."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-065 has a recorded CLOSE_DEAD disposition backed by Blocked uTest crowdtesting, owner-account-gated distraction from live revenue assets.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/53
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -1288,15 +1087,12 @@
   source_id: TASK-EARN-066
   title: 'Earning Round 2 item 13: DataAnnotation + Outlier - paid AI-training work, accounts + first tasks'
   owner_lane: Earning
-  assignment: implement or repair
-  outcome: Owner-gated DataAnnotation/Outlier AI-training outside the 4 earning agents (superseded by India-direct
-    TASK-EARN-074 Mercor if pursued).
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Accounts created (free) on DataAnnotation and Outlier; first paid tasks completed; live links filed
-    as docs/collaboration/TASK-EARN-066-EVIDENCE.md.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-EARN-066."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-066 has a recorded CLOSE_DEAD disposition backed by Owner-gated DataAnnotation/Outlier AI-training outside the 4 earning agents (superseded by India-direct TASK-EARN-074 Mercor if pursued).. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/54
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -1305,15 +1101,12 @@
   source_id: TASK-EARN-ANNA
   title: 'EARN: Anna Founding Builder Program - feasibility + packaging plan (REPO-ONLY first leg)'
   owner_lane: Earning
-  assignment: verify existing behavior
-  outcome: Repo-only feasibility and packaging study.
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Feasibility note in earning/ — which FRIDAY components port to an Anna App, what UI the Anna edition
-    needs, auth/runtime/memory requirements from the Developer Hub (Build on Anna 101/102), and the review checklist.
-    No exclusivity; IP stays the owner's; anti-cheat noted (internal usage does not count toward Qualified MAU).
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the RESEARCH_CLOSED disposition of TASK-EARN-ANNA."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-ANNA has a recorded RESEARCH_CLOSED disposition backed by Repo-only feasibility and packaging study.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/55
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
