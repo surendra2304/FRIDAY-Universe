@@ -210,6 +210,10 @@ def fleet(tmp_path):
                    "Cortex", "Futuris"):
         (origin / folder).mkdir()
         (origin / folder / "app.py").write_text("version=1\n")
+    (origin / "deploy").mkdir()
+    (origin / "deploy" / "configure_server2_inference_tunnel.sh").write_text(
+        "#!/usr/bin/env bash\n# Fixture stub: deployment tunnel setup is outside this guard test.\nexit 0\n"
+    )
     _git(origin, "add", ".")
     _git(origin, "commit", "-m", "initial")
     local = tmp_path / "local"
