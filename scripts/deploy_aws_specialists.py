@@ -235,9 +235,10 @@ for relative in files:
 changed = False
 def service_action(action):
     subprocess.run(["sudo", "-n", "systemctl", action, unit], check=True, timeout=45)
-def health_ok():
+def health_probe():
     url = f"http://127.0.0.1:{port}/health"
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    last = "no-response"
     for _ in range(12):
         try:
             with opener.open(url, timeout=4) as response:
@@ -245,17 +246,40 @@ def health_ok():
         except urllib.error.HTTPError as exc:
             code, body = exc.code, exc.read()
         except Exception:
+            last = "no-response"
             time.sleep(5)
             continue
+        valid_json = False
+        service_match = False
+        capability_report = False
+        try:
+            payload = json.loads(body)
+            valid_json = isinstance(payload, dict)
+            service_match = valid_json and payload.get("service") == service
+            capability_report = valid_json and payload.get("evidence_class") == "capability_report"
+        except Exception:
+            pass
+        last = (
+            f"http={code};json={valid_json};service_match={service_match};"
+            f"capability_report={capability_report}"
+        )
         if code in {200, 503}:
-            try:
-                payload = json.loads(body)
-            except Exception:
-                payload = {}
-            if payload.get("service") == service and payload.get("evidence_class") == "capability_report":
-                return True
+            if service_match and capability_report:
+                return True, last
         time.sleep(5)
-    return False
+    state = subprocess.run(
+        [
+            "systemctl", "show", unit,
+            "--property=ActiveState,SubState,Result,ExecMainCode,ExecMainStatus,MainPID,NRestarts",
+            "--value",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=5,
+    )
+    fields = ";".join(state.stdout.splitlines())[:240] or "unit-state-unavailable"
+    return False, f"{last};unit={fields}"
 def rollback():
     try:
         service_action("stop")
@@ -282,8 +306,9 @@ try:
         shutil.copy2(source, temp)
         os.replace(temp, target)
     service_action("start")
-    if not health_ok():
-        raise RuntimeError(f"post-deploy health probe failed for {agent}")
+    healthy, probe_detail = health_probe()
+    if not healthy:
+        raise RuntimeError(f"post-deploy health probe failed for {agent}: {probe_detail}")
     snapshots = sorted(
         (
             path for path in backup_parent.iterdir()
@@ -366,11 +391,15 @@ def main() -> int:
     parser.add_argument("--agent", action="append", choices=sorted(TARGETS), required=True)
     parser.add_argument("--repo-root", type=Path, default=REPOSITORY_ROOT)
     args = parser.parse_args()
-    try:
-        for agent in dict.fromkeys(args.agent):
+    failures = []
+    for agent in dict.fromkeys(args.agent):
+        try:
             deploy_agent(args.repo_root, agent, args.revision)
-    except DeployError as exc:
-        print(f"AWS specialist deploy refused: {exc}", file=sys.stderr)
+        except DeployError as exc:
+            failures.append(agent)
+            print(f"AWS specialist deploy refused for {agent}: {exc}", file=sys.stderr)
+    if failures:
+        print(f"AWS specialist deploy incomplete: failed targets {', '.join(failures)}", file=sys.stderr)
         return 1
     return 0
 

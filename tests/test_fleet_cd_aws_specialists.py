@@ -6,6 +6,7 @@ import base64
 import importlib.util
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -108,6 +109,7 @@ def test_deploy_stages_reviewed_delta_then_runs_guarded_remote_transaction(
     assert "set(files) != set(expected_preimages)" in remote_script
     assert "backup_root" in remote_script and "rollback()" in remote_script
     assert 'payload.get("evidence_class") == "capability_report"' in remote_script
+    assert 'unit={fields}' in remote_script
     assert json.loads(base64.b64decode(deploy_calls[2][0][-1], validate=True)) == (
         deploy.EXPECTED_PREIMAGES["Futuris"]
     )
@@ -149,6 +151,31 @@ def test_remote_stage_is_cleaned_when_transaction_fails(tmp_path, monkeypatch):
     assert commands[-1][0][-1].startswith("rm -rf -- /var/tmp/friday-deploy-")
 
 
+def test_one_agent_failure_does_not_skip_the_next_agent(tmp_path, monkeypatch):
+    attempted = []
+
+    def deploy_agent(_root, agent, _revision):
+        attempted.append(agent)
+        if agent == "Futuris":
+            raise deploy.DeployError("simulated Futuris health failure")
+
+    monkeypatch.setattr(deploy, "deploy_agent", deploy_agent)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "deploy_aws_specialists.py",
+            "--revision", "a" * 40,
+            "--agent", "Futuris",
+            "--agent", "IntelX",
+            "--repo-root", str(tmp_path),
+        ],
+    )
+
+    assert deploy.main() == 1
+    assert attempted == ["Futuris", "IntelX"]
+
+
 def test_workflow_routes_live_server6_agents_through_oracle_server2():
     workflow = WORKFLOW.read_text(encoding="utf-8")
     assert "server6: ${{ steps.filter.outputs.server6 }}" in workflow
@@ -165,6 +192,7 @@ def test_workflow_routes_live_server6_agents_through_oracle_server2():
     assert workflow.count("script: |") == 3
     assert workflow.count("!scripts/deploy_aws_specialists.py") == 2
     assert workflow.count("!tests/test_fleet_cd_aws_specialists.py") == 2
+    assert "predicate-quantifier: some-with-excludes" in workflow
 
 
 def test_relay_contract_runs_in_workflow_contract_suite():
