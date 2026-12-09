@@ -1,12 +1,11 @@
 - id: FU-0002
   source_id: TASK-STR-094
-  title: Recover acceptance evidence for TASK-STR-094
+  title: "Reconcile the source requirements for TASK-STR-094"
   owner_lane: Stratex
-  assignment: recover source
+  assignment: "verify existing behavior"
   outcome: A reviewable source decision for TASK-STR-094
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-094 from TASK-STR-094. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Find the deploy_proof receipt for TASK-STR-094, match it to the revision in the existing evidence pack and verify that all five references resolve."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /exempt_evidence_packs/outcome/packs_at_4_of_5/0
@@ -18,16 +17,12 @@
   title: 'Prove the governed forward-trading loop live: a governed Stratex demo entrant opens, closes, and books
     to the fill ledger end-to-end'
   owner_lane: Stratex
-  assignment: reconcile successor
-  outcome: At least one governed demo position is opened by a governed entrant's own signal, closed under the entrant's
-    unified exit, and both events are read back from the MySQL fill ledger with the strategy tag, inside the standing
-    risk bounds.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Core behavioural claim unproven (no live fill ever flowed through the wired entrants); missing non-author
-    verdict; missing CI link.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-STR-FWD-002-R1."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-FWD-002-R1 has a recorded CLOSE_SUPERSEDED disposition backed by /sections/batch_1a_stratex/batch. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1a_stratex/batch/records/0
   inspect: 'Stratex daemon (Stratex-Server)
 
@@ -71,17 +66,12 @@
   title: 'Prove the governed OANDA loop live: a governed strategy fills, closes, and books strategy-tagged in the
     ledger on the OANDA practice venue'
   owner_lane: Stratex
-  assignment: reconcile successor
-  outcome: 'FWD-004 proved the OANDA venue could be unpaused under governance, but its own evidence records zero
-    trades: the governed OANDA entry -> close -> strategy-tagged ledger booking path for the activated entrant was
-    never demonstrated with a real practice fill. The venue was then retired by owner decision (2026-11-19), so
-    the unproven loop can never be proven — the record closes dead with its history intact.'
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Governed OANDA fill/close/ledger loop unproven for the activated entrant; missing non-author verdict;
-    missing CI link. (Gap is now moot — the venue itself was retired; see closure.)
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-STR-FWD-004-R1."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-FWD-004-R1 has a recorded CLOSE_DEAD disposition backed by /sections/batch_1a_stratex/batch. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1a_stratex/batch/records/1
   evidence_gap: Governed OANDA fill/close/ledger loop unproven for the activated entrant; missing non-author verdict;
     missing CI link. (Gap is now moot — the venue itself was retired; see closure.)
@@ -294,8 +284,7 @@
     on IntelX-Server and Stratex-Server.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: CI run URL missing; deploy & live probe stale on client hosts (probed Nov 17 on Oracle Server 1 —
-    Futuris is now on IntelX-Server, Stratex on Stratex-Server); independent verdict missing (muse_ai self-reported).
+  acceptance: "Match the repaired evidence pack to TASK-MEM-005-R2 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing; deploy & live probe stale on client hosts (probed Nov 17 on Oracle Server 1 — Futuris is now on IntelX-Server, Stratex on Stratex-Server); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Valid today (re-verify on current hosts) — {AGENT}_MEMORA_API_KEY fallback resolution order still applies on IntelX-Server and Stratex-Server."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/1/records/6
@@ -364,13 +353,12 @@
   source_id: TASK-STR-089
   title: Recover acceptance evidence for TASK-STR-089
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-089
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-089 from TASK-STR-089. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-STR-089."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-089 has a recorded MERGE_DUPLICATE disposition backed by Duplicate of the Family 1 ledger-audit run series: TASK-STR-089 (already CLOSED on the board) repeats the same forward-window fill-ledger audit/reconciliation check as its 87 CLOSE_SUPERSEDED siblings; Gemini designated it the family's single MERGE_DUPLICATE, absorbed into STR-CANON-01.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/0/members_merge_duplicate/0
 - id: FU-0446
   source_id: TASK-STR-CANON-02
@@ -396,14 +384,12 @@
   title: Family 3 — strategy R&D, backtest studies, indicator evaluations & corpus/repo research (no canonical production
     task)
   owner_lane: Stratex
-  assignment: reconcile successor
-  outcome: Family 3 — strategy R&D, backtest studies, indicator evaluations & corpus/repo research (no canonical
-    production task)
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "All 23 member IDs resolve to RESEARCH_CLOSED with their study or research references retained."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the RESEARCH_CLOSED disposition of STR-F3-RESEARCH-CLOSED."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "STR-F3-RESEARCH-CLOSED has a recorded RESEARCH_CLOSED disposition backed by RESEARCH_CLOSED — every member below is closed as research; no canonical production task is created from this family and no member is recreated as production work.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/2
 - id: FU-0448
   source_id: TASK-STR-BT-001
@@ -553,13 +539,12 @@
   source_id: STR-F4-OANDA-CLOSE-DEAD
   title: Family 4 — retired OANDA venue records (never recreated)
   owner_lane: Stratex
-  assignment: reconcile successor
-  outcome: Family 4 — retired OANDA venue records (never recreated)
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "Every OANDA-dependent member is marked CLOSE_DEAD with the venue retirement decision linked."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of STR-F4-OANDA-CLOSE-DEAD."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "STR-F4-OANDA-CLOSE-DEAD has a recorded CLOSE_DEAD disposition backed by CLOSE_DEAD — every member below is closed permanently; no canonical task is created and no member is ever recreated.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/3
 - id: FU-0455
   source_id: TASK-STR-CANON-03
@@ -1382,277 +1367,254 @@
   source_id: TASK-STR-SAFETY-001
   title: Recover acceptance evidence for TASK-STR-SAFETY-001
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-SAFETY-001
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-SAFETY-001 from TASK-STR-SAFETY-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-SAFETY-001."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-SAFETY-001 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/36
 - id: FU-0488
   source_id: TASK-STR-PHASE2-001
   title: Recover acceptance evidence for TASK-STR-PHASE2-001
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-PHASE2-001
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-PHASE2-001 from TASK-STR-PHASE2-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-PHASE2-001."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-PHASE2-001 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/37
 - id: FU-0489
   source_id: TASK-STR-RETIRE-001
   title: Recover acceptance evidence for TASK-STR-RETIRE-001
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-RETIRE-001
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-RETIRE-001 from TASK-STR-RETIRE-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-RETIRE-001."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-RETIRE-001 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/38
 - id: FU-0490
   source_id: TASK-STR-CLEANUP-001
   title: Recover acceptance evidence for TASK-STR-CLEANUP-001
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-CLEANUP-001
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-CLEANUP-001 from TASK-STR-CLEANUP-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-CLEANUP-001."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-CLEANUP-001 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/39
 - id: FU-0491
   source_id: TASK-STR-CLEANUP-002
   title: Recover acceptance evidence for TASK-STR-CLEANUP-002
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-CLEANUP-002
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-CLEANUP-002 from TASK-STR-CLEANUP-002. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-CLEANUP-002."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-CLEANUP-002 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/40
 - id: FU-0492
   source_id: TASK-STR-ANS-001
   title: Recover acceptance evidence for TASK-STR-ANS-001
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-ANS-001
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-ANS-001 from TASK-STR-ANS-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-ANS-001."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-ANS-001 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/41
 - id: FU-0493
   source_id: TASK-STR-FWD-002
   title: Recover acceptance evidence for TASK-STR-FWD-002
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-FWD-002
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-FWD-002 from TASK-STR-FWD-002. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-FWD-002."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-FWD-002 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/42
 - id: FU-0494
   source_id: TASK-STR-FWD-004
   title: Recover acceptance evidence for TASK-STR-FWD-004
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-FWD-004
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-FWD-004 from TASK-STR-FWD-004. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-FWD-004."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-FWD-004 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/43
 - id: FU-0495
   source_id: TASK-STR-RD-013
   title: Recover acceptance evidence for TASK-STR-RD-013
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-RD-013
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-RD-013 from TASK-STR-RD-013. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-RD-013."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-RD-013 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/44
 - id: FU-0496
   source_id: TASK-STR-RD-007
   title: Recover acceptance evidence for TASK-STR-RD-007
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-RD-007
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-RD-007 from TASK-STR-RD-007. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-RD-007."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-RD-007 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/45
 - id: FU-0497
   source_id: TASK-STR-RD-011
   title: Recover acceptance evidence for TASK-STR-RD-011
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-RD-011
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-RD-011 from TASK-STR-RD-011. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-RD-011."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-RD-011 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/46
 - id: FU-0498
   source_id: TASK-STR-RD-012
   title: Recover acceptance evidence for TASK-STR-RD-012
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-RD-012
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-RD-012 from TASK-STR-RD-012. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-RD-012."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-RD-012 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/47
 - id: FU-0499
   source_id: TASK-STR-RD-016
   title: Recover acceptance evidence for TASK-STR-RD-016
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-RD-016
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-RD-016 from TASK-STR-RD-016. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-RD-016."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-RD-016 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/48
 - id: FU-0500
   source_id: TASK-STR-RD-014
   title: Recover acceptance evidence for TASK-STR-RD-014
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-RD-014
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-RD-014 from TASK-STR-RD-014. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-RD-014."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-RD-014 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/49
 - id: FU-0501
   source_id: TASK-IG-STR-06
   title: Recover acceptance evidence for TASK-IG-STR-06
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-IG-STR-06
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-IG-STR-06 from TASK-IG-STR-06. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-IG-STR-06."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-IG-STR-06 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/50
 - id: FU-0503
   source_id: TASK-STR-RD-006
   title: Recover acceptance evidence for TASK-STR-RD-006
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-RD-006
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-RD-006 from TASK-STR-RD-006. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-RD-006."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-RD-006 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/52
 - id: FU-0504
   source_id: TASK-STR-FWD-007
   title: Recover acceptance evidence for TASK-STR-FWD-007
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-FWD-007
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-FWD-007 from TASK-STR-FWD-007. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-FWD-007."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-FWD-007 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/53
 - id: FU-0505
   source_id: TASK-IG2-STR-13
   title: Recover acceptance evidence for TASK-IG2-STR-13
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-IG2-STR-13
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-IG2-STR-13 from TASK-IG2-STR-13. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-IG2-STR-13."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-IG2-STR-13 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/54
 - id: FU-0506
   source_id: TASK-IG2-STR-14
   title: Recover acceptance evidence for TASK-IG2-STR-14
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-IG2-STR-14
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-IG2-STR-14 from TASK-IG2-STR-14. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-IG2-STR-14."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-IG2-STR-14 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/55
 - id: FU-0507
   source_id: TASK-STR-FWD-009
   title: Recover acceptance evidence for TASK-STR-FWD-009
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-FWD-009
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-FWD-009 from TASK-STR-FWD-009. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-FWD-009."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-FWD-009 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/56
 - id: FU-0508
   source_id: TASK-STR-RD-018
   title: Recover acceptance evidence for TASK-STR-RD-018
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-RD-018
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-RD-018 from TASK-STR-RD-018. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-RD-018."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-RD-018 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/57
 - id: FU-0509
   source_id: TASK-STR-FWD-028
   title: Recover acceptance evidence for TASK-STR-FWD-028
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-FWD-028
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-FWD-028 from TASK-STR-FWD-028. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-FWD-028."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-FWD-028 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/58
 - id: FU-0510
   source_id: TASK-STR-094
   title: Recover acceptance evidence for TASK-STR-094
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-094
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-STR-094 from TASK-STR-094. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-STR-094."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-STR-094 has a recorded KEPT_SEPARATE disposition backed by EXEMPT_CONFIRMED — one of the 6 audit-confirmed records (Stratex forward-window fill/close ledger reconciliation, production-verified 2026-11-27); do not recreate. THE 25th VERIFIED RECORD: the export holds 25 VERIFIED Stratex-lane records but Batch 1a cycled only 24 — this is the extra one, identified by set difference (export VERIFIED 25 minus Batch 1a legacy VERIFIED 24 = {TASK-STR-094} exactly). It was never in Batch 1a's audit-WEAK recreation pool because it is audit-CONFIRMED, not WEAK; it is filed here as kept-separate and is NOT forced into Batch 1a's set.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/59
   related_assignments:
   - FU-0002
@@ -2871,15 +2833,14 @@
   - FU-0448
 - id: FU-0738
   source_id: TASK-STR-094
-  title: Recover acceptance evidence for TASK-STR-094
+  title: "Reconcile the source requirements for TASK-STR-094"
   owner_lane: Stratex
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-STR-094
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-STR-094 are traceable."
+  instructions: "Recover the per-record source for TASK-STR-094 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-STR-094 from TASK-STR-094. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/ver_ttl_suite/records/1/entries/0
   related_assignments:
   - FU-0002
@@ -5794,11 +5755,10 @@
   source_id: TASK-STR-069
   title: 'Stratex: harden the research-to-backtest-to-incubate checklist'
   owner_lane: Stratex
-  assignment: verify existing behavior
+  assignment: "verify existing behavior"
   outcome: 'Stratex: harden the research-to-backtest-to-incubate checklist'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: "Recover the approved criteria for TASK-STR-069 from TASK-STR-069. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "The checklist gains the named items: mandatory clean-data / unseen-data re-test after any big backtest, a >=50-trade minimum, a drawdown-vs-return robustness gate, tiny-size incubation before any scale-up, a repainting warning, and 'never run a bot you did not build'.\nThe hardened checklist is recorded in the research desk alongside the existing two-tier admission / self-experiment loop discipline."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/all_tasks_surge_2026_12_05/records/736
@@ -5810,12 +5770,11 @@
   title: 'PRODUCTION-VERIFY: Stratex corpus items IG2-STR-09, IG2-STR-10, IG2-STR-11, IG2-STR-12, IG2-STR-13 - live
     extreme-condition verification (wave 1)'
   owner_lane: Stratex
-  assignment: verify existing behavior
+  assignment: "verify existing behavior"
   outcome: 'PRODUCTION-VERIFY: Stratex corpus items IG2-STR-09, IG2-STR-10, IG2-STR-11, IG2-STR-12, IG2-STR-13 -
     live extreme-condition verification (wave 1)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: "Recover the approved criteria for TASK-STR-074 from TASK-STR-074. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "PRODUCTION-VERIFY (owner standard 2026-11-24: merged code is NOT implemented): live extreme-condition verification of TASK-IG2-STR-09, TASK-IG2-STR-10, TASK-IG2-STR-11, TASK-IG2-STR-12, TASK-IG2-STR-13.\nExtreme-condition test: live demo-daemon cycle on Stratex-Server on real market data + failure injection (venue disconnect, stale feed) + full-allowlist load scan; results filed from the live ledger\nFor EACH item: run it in the live agent on a real task, file the live evidence (what ran, on which server, with what result, incl. the failure case). A code-only report is rejected - the task closes only on live evidence per item.\nAny item that fails live gets a named fix task filed from this record; do not mark a failing item verified."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/all_tasks_surge_2026_12_05/records/737
@@ -5843,11 +5802,10 @@
   source_id: TASK-STR-098
   title: 'Stratex: forward-window fill/close ledger run 6 - live reconciliation evidence'
   owner_lane: Stratex
-  assignment: verify existing behavior
+  assignment: "verify existing behavior"
   outcome: 'Stratex: forward-window fill/close ledger run 6 - live reconciliation evidence'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: "Recover the approved criteria for TASK-STR-098 from TASK-STR-098. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Read the daemon fill/close ledger on the live service end-to-end, reconcile against venue positions/history, and file the forward-window state (fills, closes, net P&L) as evidence.\nFollow-up run to STR-092 (run 2), STR-093 (run 4), STR-094 (run 5)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/all_tasks_surge_2026_12_05/records/739
@@ -5860,11 +5818,10 @@
   source_id: TASK-STR-099
   title: 'Stratex: forward-window fill-ledger audit run 6 (follow-up STR-092 run 3 + STR-097 trial 3980 proven)'
   owner_lane: Stratex
-  assignment: verify existing behavior
+  assignment: "verify existing behavior"
   outcome: 'Stratex: forward-window fill-ledger audit run 6 (follow-up STR-092 run 3 + STR-097 trial 3980 proven)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: "Recover the approved criteria for TASK-STR-099 from TASK-STR-099. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Reconcile the next forward window fills/closes against the venue positions/history end-to-end and file fills, closes, net P&L.\nFollow-up to STR-092 (run 3) and STR-097 (trial 3980 PROVEN, counter 4000)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/all_tasks_surge_2026_12_05/records/740
@@ -5894,11 +5851,10 @@
   source_id: TASK-STR-101
   title: 'Stratex: forward-window fills audit run 8 - ledger reconciliation + net P&L'
   owner_lane: Stratex
-  assignment: verify existing behavior
+  assignment: "verify existing behavior"
   outcome: 'Stratex: forward-window fills audit run 8 - ledger reconciliation + net P&L'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: "Recover the approved criteria for TASK-STR-101 from TASK-STR-101. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Daemon fill/close ledger read end-to-end and reconciled against venue positions/history; forward-window state (fills, closes, net P&L) filed as evidence."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/all_tasks_surge_2026_12_05/records/742
@@ -5927,12 +5883,11 @@
   title: 'Stratex: forward-window fills audit run 10 - ledger reconciliation + net P&L evidence (follow-up STR-102
     run 9)'
   owner_lane: Stratex
-  assignment: verify existing behavior
+  assignment: "verify existing behavior"
   outcome: 'Stratex: forward-window fills audit run 10 - ledger reconciliation + net P&L evidence (follow-up STR-102
     run 9)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: "Recover the approved criteria for TASK-STR-103 from TASK-STR-103. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Read the Stratex daemon fill/close ledger on Stratex-Server end to end, reconcile against the venue positions/history, and file the forward-window state (fills, closes, net P&L) as evidence."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/all_tasks_surge_2026_12_05/records/744
@@ -5943,11 +5898,10 @@
   source_id: TASK-STR-104
   title: 'Stratex: reconciler run 11 - carry aged-out missing closes in the identity (follow-up STR-103 ruling)'
   owner_lane: Stratex
-  assignment: verify existing behavior
+  assignment: "verify existing behavior"
   outcome: 'Stratex: reconciler run 11 - carry aged-out missing closes in the identity (follow-up STR-103 ruling)'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: "Recover the approved criteria for TASK-STR-104 from TASK-STR-104. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Implement the WATCH242 ruling in the reconciler: carry aged-out missing closes in the window identity using income-endpoint realised P&L as the carry source; run the live audit (run 11) and file the residual, matching classes, and missing-close table as evidence.\nBound-to-window is rejected - it would drop real P&L."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/all_tasks_surge_2026_12_05/records/745
@@ -5976,12 +5930,11 @@
   title: 'Stratex: self-experiment judgement support - verify trial counter 3980 if landed, else file load-gate
     evidence + smallest safe fix'
   owner_lane: Stratex
-  assignment: verify existing behavior
+  assignment: "verify existing behavior"
   outcome: 'Stratex: self-experiment judgement support - verify trial counter 3980 if landed, else file load-gate
     evidence + smallest safe fix'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: "Recover the approved criteria for TASK-STR-106 from TASK-STR-106. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Trial counter 3980 verified and filed if landed; if still starved, load-gate evidence + smallest safe fix proposal filed as docs/collaboration/TASK-STR-106-EVIDENCE.md. No env flips without coordinator hub clearance."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/all_tasks_surge_2026_12_05/records/747
