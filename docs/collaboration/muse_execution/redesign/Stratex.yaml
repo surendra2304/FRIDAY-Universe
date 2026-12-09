@@ -315,8 +315,7 @@
     record, not a scoring run.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Fail closed on unavailable Stratex positions and funding telemetry — a distinct fail-closed behaviour
-    record, not a scoring run.
+  acceptance: "With positions or funding telemetry unavailable, inspect the Stratex-facing response. It must distinguish unavailable inputs from zero exposure or zero funding and decline a forecast requiring the missing input."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/13/records/4
@@ -1619,7 +1618,7 @@
     guard (container)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: AC-01..AC-06 (see STR126_DESIGN.md)
+  acceptance: "For STR-126, match independent receipts to AC-01 through AC-06 in STR126_DESIGN.md, including single demo daemon, immutable snapshots, venue reconciliation, idempotent promotion, accounting and safeguards. Any uncovered child criterion leaves the parent open."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/21/records/0
@@ -2733,8 +2732,7 @@
     and TASK-STR-CANON-03 (decl_0044 on demo-fapi)
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Historical research/PR item closed under RESEARCH_CLOSED; Stratex live verification centers on TASK-STR-CANON-01
-    and TASK-STR-CANON-03 (decl_0044 on demo-fapi)
+  acceptance: "Inspect the referenced board disposition and successor evidence for TASK-IG2-STR-19. Confirm the following disposition and that this legacy item has no independent production claim: Historical research/PR item closed under RESEARCH_CLOSED; Stratex live verification centers on TASK-STR-CANON-01 and TASK-STR-CANON-03 (decl_0044 on demo-fapi)"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_2_false_16/sub_slices/0/records/6
@@ -2750,8 +2748,7 @@
     and TASK-STR-CANON-03
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Offline/research R&D record closed as RESEARCH_CLOSED; live Stratex trading proof belongs to TASK-STR-CANON-01
-    and TASK-STR-CANON-03
+  acceptance: "Inspect the referenced board disposition and successor evidence for TASK-STR-RD-001. Confirm the following disposition and that this legacy item has no independent production claim: Offline/research R&D record closed as RESEARCH_CLOSED; live Stratex trading proof belongs to TASK-STR-CANON-01 and TASK-STR-CANON-03"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_2_false_16/sub_slices/0/records/7
@@ -2765,7 +2762,7 @@
   outcome: Offline/research R&D record closed as RESEARCH_CLOSED; live demo ledger/trade proof is owned by TASK-STR-CANON-01/03
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Offline/research R&D record closed as RESEARCH_CLOSED; live demo ledger/trade proof is owned by TASK-STR-CANON-01/03
+  acceptance: "Inspect the referenced board disposition and successor evidence for TASK-STR-RD-002. Confirm the following disposition and that this legacy item has no independent production claim: Offline/research R&D record closed as RESEARCH_CLOSED; live demo ledger/trade proof is owned by TASK-STR-CANON-01/03"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_2_false_16/sub_slices/0/records/8
@@ -2779,7 +2776,7 @@
   outcome: Offline/research R&D record closed as RESEARCH_CLOSED
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Offline/research R&D record closed as RESEARCH_CLOSED
+  acceptance: "Inspect the referenced board disposition and successor evidence for TASK-STR-RD-003. Confirm the following disposition and that this legacy item has no independent production claim: Offline/research R&D record closed as RESEARCH_CLOSED"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_2_false_16/sub_slices/0/records/9
@@ -2793,7 +2790,7 @@
   outcome: Offline/research R&D record closed as RESEARCH_CLOSED
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Offline/research R&D record closed as RESEARCH_CLOSED
+  acceptance: "Inspect the referenced board disposition and successor evidence for TASK-STR-RD-005. Confirm the following disposition and that this legacy item has no independent production claim: Offline/research R&D record closed as RESEARCH_CLOSED"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_2_false_16/sub_slices/0/records/10
