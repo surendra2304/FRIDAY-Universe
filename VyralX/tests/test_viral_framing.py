@@ -1479,6 +1479,18 @@ def test_produce_framed_short_records_bgm_real_track(monkeypatch, tmp_path):
         hook="WAIT FOR IT",
     )
 
+    monkeypatch.setattr(viral_framing, "_provenance_record_id_for", lambda _candidate: None)
+    blocked = viral_framing.produce_framed_short(candidate, FakeSession(), publish=False)
+    assert blocked == {
+        "status": "SKIPPED",
+        "reason": "provenance_record_missing",
+        "video_id": "dQw4w9WgXcQ",
+    }
+
+    monkeypatch.setattr(
+        viral_framing, "_provenance_record_id_for", lambda _candidate: "abc123def456"
+    )
+
     def _run(label):
         monkeypatch.setattr(
             viral_bgm, "prepare_music_bed",

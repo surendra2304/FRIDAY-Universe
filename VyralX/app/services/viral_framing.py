@@ -1649,11 +1649,22 @@ def produce_framed_short(
     else:
         from app.services.viral_bgm import is_real_track_label
 
+    # The watermark is a required release gate. Do not create renders
+    # that cannot carry the provenance marker and will therefore be
+    # held unconditionally by machine QA.
+    provenance_record_id = _provenance_record_id_for(candidate)
+    if not provenance_record_id:
+        return {
+            "status": "SKIPPED",
+            "reason": "provenance_record_missing",
+            "video_id": candidate.video_id,
+        }
+
     render_path = settings.render_dir / f"{project_key}.mp4"
     render_subtitle_only(
         source_path, render_path, excerpt_start=excerpt_start,
         excerpt_seconds=excerpt_seconds, cues=cues, category=category,
-        music_bed_path=bed_path, record_id=_provenance_record_id_for(candidate),
+        music_bed_path=bed_path, record_id=provenance_record_id,
     )
 
     # Render binding (TASK-VYR-024): probe the finished file and prove
