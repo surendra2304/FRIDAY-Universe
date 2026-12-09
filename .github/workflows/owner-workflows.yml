@@ -431,6 +431,7 @@ jobs:
           python -m pip install 'pandas>=2.2,<4' requests flask flask-cors python-binance
           python -m pytest -q \
             Stratex/tests/test_forward_mysql_persistence.py \
+            Stratex/tests/test_opportunity_decision_funnel.py \
             Stratex/tests/test_fwd018_bollinger_variants.py \
             Stratex/tests/test_fwd018_ichimoku_variants.py \
             Stratex/tests/test_fwd018_lane_visibility.py \
