@@ -57,16 +57,16 @@ EXPECTED_PREIMAGES = {
         "app/services/viral_framing.py": "96283ee9cd100b64753ca2c7efc8b33ef0823bb4",
     },
     "Futuris": {
-        # Live API file re-read immediately before the production-status wording change.
-        "futuris/api/app.py": "942e03f78b139bf5bf083901b17f75f7873238e4",
+        # Exact Futuris files from the last production-verified rollout.
+        "futuris/api/app.py": "85fc61ce7e66bfffb2ae97726a91326622fd4069",
         # Exact live blob re-read from IntelX-Server after a previous deploy;
         # the active scheduler imports build_target_aware_connector from it.
-        "futuris/connectors/factory.py": "d4450793459783c179dd43d702e8160936ce03d5",
+        "futuris/connectors/factory.py": "aea8fe19d183e9081c4ef19c1a290b144b76e9fd",
         # Exact live blob re-read from IntelX-Server before the fail-closed update.
         "futuris/connectors/market_target.py": "5a7848428ce09896c3186f94e42f7de9fb3f01a5",
         # Live copy matches the tracked main blob; production synthetic
         # fallback must be replaced together with the source factory.
-        "futuris/connectors/synthetic_telemetry.py": "7abb4c10c61b32660e258b64a4c6ba69095a9744",
+        "futuris/connectors/synthetic_telemetry.py": "da57c95c35e3de0defc9836811c0e4d10f30c54f",
         "futuris/core/universe_domains.py": "beed0ce0729798132ea43dc4c84727f944397f65",
         # Re-read immediately before this change: the live engine matches
         # current main, so stale preimage e2b1e6bd must not block deployment.

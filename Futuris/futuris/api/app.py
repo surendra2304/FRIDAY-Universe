@@ -565,8 +565,9 @@ def _apply_production_input_status(
     if source == "synthetic":
         detail = "SYNTHETIC_SOURCE_DISABLED"
         evidence = (
-            "local model fit passed, but synthetic telemetry is disabled in production; "
-            "scheduled forecasts have no real input until a live source is configured"
+            "local model fit passed, but the configured general telemetry source is synthetic "
+            "and disabled in production; targets without a dedicated verified source are "
+            "unavailable"
         )
         state = "degraded"
     else:

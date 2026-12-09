@@ -27,8 +27,8 @@ def test_production_synthetic_telemetry_downgrades_forecasting(monkeypatch):
     )
     assert cap["state"] == "degraded"
     assert cap["detail"] == "SYNTHETIC_SOURCE_DISABLED"
-    assert "synthetic telemetry is disabled in production" in cap["evidence"]
-    assert "scheduled forecasts have no real input" in cap["evidence"]
+    assert "configured general telemetry source is synthetic" in cap["evidence"]
+    assert "targets without a dedicated verified source are unavailable" in cap["evidence"]
 
 
 def test_production_remote_telemetry_source_stays_unknown_without_live_probe(monkeypatch):
