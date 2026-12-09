@@ -214,6 +214,109 @@
         "UTP-008"
       ],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-016",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Reject background noise without losing a genuine interruption",
+      "source": "FU-0355 (TASK-VOI-019)",
+      "fixture": "Local voice playback adapter with deterministic fan-noise and spoken-interruption fixtures",
+      "procedure": "Play an audible reply during the fan fixture. Then replay with a clear spoken interruption at the same point.",
+      "pass": "Noise leaves the current turn playing and creates zero user turns. Speech stops the old reply and creates exactly one new turn with the intended transcript. Capture playback and turn timestamps.",
+      "fail": "When no speech is confidently recognized, retain the original turn rather than sending a phantom turn.",
+      "depends_on": [
+        "UTP-001"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-017",
+      "lane": "Memora",
+      "origin": "redesign",
+      "title": "Keep a permission boundary during memory promotion",
+      "source": "FU-0069 (TASK-MEM-005-R1); FU-0072 (TASK-IG2-MEM-01)",
+      "fixture": "Local Memora API with synthetic private, explicitly shared, and universal fixtures",
+      "procedure": "Promote one eligible episode to semantic memory, replay it, and read from the owner, intended collaborator and unrelated identity.",
+      "pass": "One promotion has a provenance link to its episode; exact allowed/denied matrix matches each scope; unauthorized identity cannot read either representation. Replay creates no duplicate.",
+      "fail": "Conflicting or unavailable scope information must deny promotion rather than make a private record universal.",
+      "depends_on": [
+        "UTP-002"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-018",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Route a long request above the configured small-context limit",
+      "source": "FU-0233 and FU-0590 (TASK-INF-CANON-01); FU-0642 (TASK-INF-002)",
+      "fixture": "Offline gateway tests with provider token-count fixtures and configured provider routing limits",
+      "procedure": "Submit one request below and one above the configured context limit, and simulate a rate limit on the preferred route.",
+      "pass": "The small-context provider is not called for the oversized request. The larger provider sees the full fixture exactly once, and the receipt identifies actual model, input count and finish status. Missing fallback returns typed failure.",
+      "fail": "Do not claim success after truncation, an unhandled rate limit, or missing fallback.",
+      "depends_on": [
+        "UTP-003"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-019",
+      "lane": "Futuris",
+      "origin": "redesign",
+      "title": "Measure forecasting accuracy separately from successful scoring jobs",
+      "source": "FU-0866 (TASK-FUT-059); FU-0867 (TASK-FUT-060); FU-0981 (TASK-P15-14)",
+      "fixture": "Versioned holdout fixture of binary forecasts and time-stamped outcomes, with a fixed reference forecast",
+      "procedure": "Score a versioned holdout by horizon against the reference. Replay the scoring job with the same IDs and add one unresolved outcome.",
+      "pass": "Report sample count, coverage, Brier scores and delta to baseline for each horizon. Scores match hand-calculated fixture values, are unchanged on replay, and exclude unresolved outcomes. Report a worse-than-baseline result without claiming skill.",
+      "fail": "A scoring job that ran without measurable outcomes reports insufficient evidence, not predictive quality.",
+      "depends_on": [
+        "UTP-005"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-020",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Keep the demo loss breaker active after restart",
+      "source": "FU-0467 and FU-0695 (TASK-STR-FWD-021); FU-X15",
+      "fixture": "Offline demo executor, synthetic market/ledger events and durable temporary state; no venue credentials",
+      "procedure": "Cross a configured loss threshold using fixture events; restart the local worker and replay the signal with the same ID.",
+      "pass": "Persisted breaker state remains tripped, no new demo entry is admitted before reset, and the trace states the threshold and reason without an extra ledger event.",
+      "fail": "Missing breaker state prevents entries pending reconciliation; a live-mode fixture is rejected before any adapter call.",
+      "depends_on": [
+        "UTP-006"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-021",
+      "lane": "VyralX",
+      "origin": "redesign",
+      "title": "Filter candidate clips before spending a render slot",
+      "source": "FU-0277 (TASK-P22-462); FU-0949 (TASK-P11-16); FU-0950 (TASK-P12-01)",
+      "fixture": "Five permitted fixture candidates, including duplicates and one with burned-in captions; no real publication",
+      "procedure": "Scan only the authorized candidates and run the existing pre-render checks before submitting any clip.",
+      "pass": "Return candidate decisions and evidence reasons. Reject missing rights, unsuitable subtitle overlays and duplicates; submit no more than one eligible clip per candidate ID. An empty eligible set is valid and triggers zero renders.",
+      "fail": "A popular candidate with missing permission does not bypass the gate.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-022",
+      "lane": "Cortex",
+      "origin": "redesign",
+      "title": "Reconcile escalation decisions with delivery receipts",
+      "source": "FU-0261 (TASK-COR-CANON-01); FU-1311 (TASK-CTX-016)",
+      "fixture": "48-hour redacted synthetic escalation log and a local delivery sink",
+      "procedure": "Compare decisions and delivered receipts by tenant and ID in the same window, including duplicates, a pending delivery and a zero-decision tenant.",
+      "pass": "Return counts and an explicit undefined ratio for a zero denominator; distinguish pending and failed from delivered; duplicate retries cannot inflate deliveries.",
+      "fail": "A missing transport receipt is never counted as a delivered customer message. No real customer contact.",
+      "depends_on": [
+        "UTP-008"
+      ],
+      "status": "proposed"
     }
   ]
 }
