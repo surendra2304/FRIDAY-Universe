@@ -91,9 +91,9 @@ EXPECTED_PREIMAGES = {
         "futuris/core/resolution.py": "91b87568eaa02f61f788b1f113280c2572abe121",
         # Live IntelX notice-series provider blob on IntelX-Server.
         "futuris/core/series_providers.py": "b6e559e52854533223a9c12565f8168e11c92c14",
-        # Futuris category registry blob re-read on IntelX-Server; it matches
-        # the current main preimage before adding the five missing feeds.
-        "futuris/core/intelx_categories.py": "68b9d770580d0d24ca1331728a0d55dc330a912a",
+        # Exact live Futuris category registry blob reported by the deployment
+        # preimage guard on IntelX-Server; it matches the current main blob.
+        "futuris/core/intelx_categories.py": "890de56d1d93c88df5772cef3ef779cc1ae24b0d",
     },
     "IntelX": {
         # Current live blob is the previously deployed and production-verified

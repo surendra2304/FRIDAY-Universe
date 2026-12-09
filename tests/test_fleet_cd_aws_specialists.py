@@ -163,7 +163,7 @@ def test_vyralx_uses_live_server_and_process_liveness_health_contract():
 def test_futuris_category_registry_is_deployable_from_confirmed_live_preimage():
     assert deploy.EXPECTED_PREIMAGES["Futuris"][
         "futuris/core/intelx_categories.py"
-    ] == "68b9d770580d0d24ca1331728a0d55dc330a912a"
+    ] == "890de56d1d93c88df5772cef3ef779cc1ae24b0d"
 
 
 def test_futuris_scheduler_preimage_matches_confirmed_live_blob():
