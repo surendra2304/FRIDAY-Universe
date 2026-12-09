@@ -855,15 +855,12 @@
   source_id: TASK-VYR-034
   title: TASK-VYR-034
   owner_lane: VyralX
-  assignment: recover source
-  outcome: TASK-VYR-034
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: 'Exempted as one of the 6 audit-confirmed records (merged 0d2d8559, deployed on AWS U2, live re-render
-    vyralx-commentary-sOZrJUkCLYU.mp4, independent end-to-end watch PASS by Muse != muse_5 in issue #35 comment
-    7075907547). Do not recreate.'
+  assignment: "verify registry entry"
+  outcome: "Verify registry entry for TASK-VYR-034"
+  instructions: "Read the registry entry for TASK-VYR-034; it must have TOMBSTONE status, no proof class and no renewal TTL."
+  acceptance: "Read the registry entry for TASK-VYR-034; it must have TOMBSTONE status, no proof class and no renewal TTL."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching source entry and its observed receipt."
   source_location: /sections/ver_ttl_suite/records/1/entries/5
   related_assignments:
   - FU-0001
