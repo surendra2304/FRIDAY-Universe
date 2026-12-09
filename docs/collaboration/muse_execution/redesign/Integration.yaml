@@ -21,9 +21,7 @@
   outcome: TASK-REL-020
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'CI run URL missing (prose only, no Actions link); deploy proof & live probes stale-host (probed on
-    Oracle Server 2 Nov 14–15 — VyralX is now on VyralX-Server and Cortex is live on Oracle Server 1); independent
-    verdict missing (owner: muse_ai, self-reported).'
+  acceptance: "Match the repaired evidence pack to TASK-REL-020 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing (prose only, no Actions link); deploy proof & live probes stale-host (probed on Oracle Server 2 Nov 14–15 — VyralX is now on VyralX-Server and Cortex is live on Oracle Server 1); independent verdict missing (owner: muse_ai, self-reported)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/0/records/0
@@ -40,8 +38,7 @@
     (BATCH_CERTIFY candidate).
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'CI run URL missing (prose only); independent verdict missing (owner: muse_ai, self-reported). Merged
-    (3058b718), deployed & live-probed on Oracle Server 1 (Nov 14).'
+  acceptance: "Match the repaired evidence pack to TASK-REL-013 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing (prose only); independent verdict missing (owner: muse_ai, self-reported). Merged (3058b718), deployed & live-probed on Oracle Server 1 (Nov 14). Verify the recorded behavior: Valid today — Oracle 23ai native vector search & /health readiness underpin all three-section recall (BATCH_CERTIFY candidate)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/1/records/0
@@ -57,8 +54,7 @@
     lag later closed by MEM-009; BATCH_CERTIFY candidate).
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: CI run URL missing; independent verdict missing (muse_ai self-reported). Merged (d7625d6b), deployed
-    & live-probed on Oracle Server 1 (Nov 14).
+  acceptance: "Match the repaired evidence pack to TASK-REL-015 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing; independent verdict missing (muse_ai self-reported). Merged (d7625d6b), deployed & live-probed on Oracle Server 1 (Nov 14). Verify the recorded behavior: Valid today — Alembic logging preservation + event_log.cloud_synced schema integrity (alembic_version lag later closed by MEM-009; BATCH_CERTIFY candidate)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/1/records/1
@@ -74,8 +70,7 @@
     ranking (BATCH_CERTIFY candidate).
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: CI run URL missing (workflow_dispatch deploy ID 43616544913 cited without URL); independent verdict
-    missing (muse_ai self-reported). Merged (b9a33fb8), deployed & live-probed on Oracle Server 1 (Nov 14).
+  acceptance: "Match the repaired evidence pack to TASK-REL-024 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing (workflow_dispatch deploy ID 43616544913 cited without URL); independent verdict missing (muse_ai self-reported). Merged (b9a33fb8), deployed & live-probed on Oracle Server 1 (Nov 14). Verify the recorded behavior: Valid today — hybrid RRF graph-boost damping in search_service.py directly governs three-section search ranking (BATCH_CERTIFY candidate)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/1/records/3
@@ -87,16 +82,12 @@
     replaced by REL-043's never-outside-catalogue rule; /v1/models + 503 degraded invariants can fold into the REL-043
     / adaptive-routing proof (CLOSE_SUPERSEDED candidate).
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: Partially superseded by REL-043 & adaptive routing (INF-016) — out-of-catalogue serve-with-provenance
-    was replaced by REL-043's never-outside-catalogue rule; /v1/models + 503 degraded invariants can fold into the
-    REL-043 / adaptive-routing proof (CLOSE_SUPERSEDED candidate).
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'CI run URL missing (and both repo-policy validation jobs FAILED on PR #229); deploy & live probe
-    stale-host (Oracle Server 1, Nov 14–15); independent verdict missing (muse_ai self-reported).'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-REL-032."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-REL-032 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED candidate — partially superseded by TASK-REL-043 containment and adaptive routing (INF-016); fold its /v1/models + 503 degraded checks into the REL-043 / adaptive-routing proof on FRIDAY-Server.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/2/records/1
   evidence_gap: 'CI run URL missing (and both repo-policy validation jobs FAILED on PR #229); deploy & live probe
     stale-host (Oracle Server 1, Nov 14–15); independent verdict missing (muse_ai self-reported).'
@@ -105,15 +96,12 @@
   title: 'Superseded by TASK-REL-052 — exact same AST boundary broke again 3 days later and was re-fixed in PR #871.
     CLOSE_SUPERSEDED — do not recreate.'
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: 'Superseded by TASK-REL-052 — exact same AST boundary broke again 3 days later and was re-fixed in PR
-    #871. CLOSE_SUPERSEDED — do not recreate.'
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: CI run URLs missing (raw run IDs 43663080097 / 43663080091 only, merge push runs cancelled); independent
-    verdict missing (muse_ai self-reported). ci_only (no deploy/live probe owed).
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-REL-042."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-REL-042 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED — superseded by TASK-REL-052; do not recreate.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/2/records/2
   evidence_gap: CI run URLs missing (raw run IDs 43663080097 / 43663080091 only, merge push runs cancelled); independent
     verdict missing (muse_ai self-reported). ci_only (no deploy/live probe owed).
@@ -127,8 +115,7 @@
     confirmation both validate jobs pass on current main.
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: CI run URLs missing (raw run IDs 44028593923 / 44028593961 only, post-merge main runs prose-only);
-    independent verdict missing (muse_ai self-reported). ci_only (no deploy/live probe owed).
+  acceptance: "Match the repaired evidence pack to TASK-REL-052 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URLs missing (raw run IDs 44028593923 / 44028593961 only, post-merge main runs prose-only); independent verdict missing (muse_ai self-reported). ci_only (no deploy/live probe owed). Verify the recorded behavior: Valid ci_only record (BATCH_CERTIFY) — supersedes TASK-REL-042; just attach clickable CI URLs + independent confirmation both validate jobs pass on current main."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/2/records/6
@@ -142,9 +129,7 @@
   outcome: Valid & confirmed on Oracle Server 1:8009 — closes escalation-ratio verification on the live host.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Exempted as one of the 6 audit-confirmed records (PR #2606 merged 1016138f, CI 15/15, live on Oracle
-    Server 1 34h 49m journal, independent non-author review 6109497764 by M4 != muse_10 + coordinator live probe).
-    Do not recreate.'
+  acceptance: "Match the repaired evidence pack to TASK-P14-10 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Exempted as one of the 6 audit-confirmed records (PR #2606 merged 1016138f, CI 15/15, live on Oracle Server 1 34h 49m journal, independent non-author review 6109497764 by M4 != muse_10 + coordinator live probe). Do not recreate. Verify the recorded behavior: Valid & confirmed on Oracle Server 1:8009 — closes escalation-ratio verification on the live host."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/6/records/5
@@ -158,61 +143,56 @@
   source_id: TASK-P22-158
   title: Recover acceptance evidence for TASK-P22-158
   owner_lane: Integration
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-P22-158
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-P22-158 from TASK-P22-158. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-P22-158."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P22-158 has a recorded MERGE_DUPLICATE disposition backed by VOID duplicate of TASK-P22-177 (per its board title). Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/7/records/0/members_merge_duplicate/0
 - id: FU-0112
   source_id: TASK-P22-163
   title: Recover acceptance evidence for TASK-P22-163
   owner_lane: Integration
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-P22-163
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-P22-163 from TASK-P22-163. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-P22-163."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P22-163 has a recorded MERGE_DUPLICATE disposition backed by VOID duplicate of TASK-P22-49 (per its board title). Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/7/records/0/members_merge_duplicate/1
 - id: FU-0113
   source_id: TASK-P22-186
   title: Recover acceptance evidence for TASK-P22-186
   owner_lane: Integration
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-P22-186
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-P22-186 from TASK-P22-186. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-P22-186."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P22-186 has a recorded MERGE_DUPLICATE disposition backed by VOID duplicate of TASK-P22-49 (per its board title). Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/7/records/0/members_merge_duplicate/2
 - id: FU-0114
   source_id: TASK-P22-195
   title: Recover acceptance evidence for TASK-P22-195
   owner_lane: Integration
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-P22-195
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-P22-195 from TASK-P22-195. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-P22-195."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P22-195 has a recorded MERGE_DUPLICATE disposition backed by VOID duplicate of TASK-P22-62 (per its board title). Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/7/records/0/members_merge_duplicate/3
 - id: FU-0116
   source_id: TASK-P22-429
   title: Recover acceptance evidence for TASK-P22-429
   owner_lane: Integration
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-P22-429
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-P22-429 from TASK-P22-429. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-P22-429."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P22-429 has a recorded MERGE_DUPLICATE disposition backed by CLOSED record carrying the identical run-5 title as MERGED TASK-P22-410 (duplicate inferred from title + CLOSED status). Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/7/records/1/members_merge_duplicate/0
 - id: FU-0119
   source_id: TASK-WF-015
@@ -359,10 +339,7 @@
     supersession check.
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
-    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
-    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
-    lane pass.'
+  acceptance: "Match the repaired evidence pack to TASK-WF-011 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha, no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this lane pass. Verify the recorded behavior: Real source-backed debugger repair with immutable tests, API guards and complete failure evidence (owner arena_engineering_01) — grouped by Gemini lane 2 into BATCH_CERTIFY_B; certification conditional on the FRG-013/014/016 supersession check."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/0
@@ -382,10 +359,7 @@
     check.
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
-    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
-    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
-    lane pass.'
+  acceptance: "Match the repaired evidence pack to TASK-WF-012 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha, no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this lane pass. Verify the recorded behavior: Report existing artifact paths and real test command/exit code to owner (owner arena_engineering_01) — grouped by Gemini lane 2 into BATCH_CERTIFY_B; certification conditional on the FRG-013/014/016 supersession check."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/1
@@ -403,10 +377,7 @@
     by Gemini lane 2 into BATCH_CERTIFY_B; certification conditional on the FRG-013/014/016 supersession check.
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
-    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
-    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
-    lane pass.'
+  acceptance: "Match the repaired evidence pack to TASK-WF-013 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha, no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this lane pass. Verify the recorded behavior: Complete portable source-backed repair without weakening test logic (owner arena_engineering_01) — grouped by Gemini lane 2 into BATCH_CERTIFY_B; certification conditional on the FRG-013/014/016 supersession check."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/2
@@ -424,10 +395,7 @@
     by Gemini lane 2 into BATCH_CERTIFY_B; certification conditional on the FRG-013/014/016 supersession check.
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
-    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
-    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
-    lane pass.'
+  acceptance: "Match the repaired evidence pack to TASK-WF-014 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha, no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this lane pass. Verify the recorded behavior: Bind completed software receipts to actually verified project bytes (owner arena_engineering_01) — grouped by Gemini lane 2 into BATCH_CERTIFY_B; certification conditional on the FRG-013/014/016 supersession check."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/3
@@ -447,10 +415,7 @@
     hosts, so no single-host probe can certify it as filed.'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
-    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
-    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
-    lane pass.'
+  acceptance: "Match the repaired evidence pack to TASK-REL-022 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha, no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this lane pass. Verify the recorded behavior: Memory-answer integrity bundle: LLM-path recall crash (Groq tool_use_failed 400), raw provider error leaked to chat, hallucinated safe word after a confirmed forget — one record spanning several components and hosts, so no single-host probe can certify it as filed."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/5
@@ -462,15 +427,12 @@
   source_id: TASK-OPS-002
   title: Verify OCI capacity sniper authenticates and can allocate
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: Verify OCI capacity sniper authenticates and can allocate
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Merged commit SHA missing; CI run URL missing (raw Actions run ID 42761923442 only); live behavioral
-    probe partial (proved OCI auth via 429/ Capacity full, never proved allocation); independent verdict missing
-    (owner: zai self-verified the 2026-11-10 log; claude only inspected earlier IN_PROGRESS runs).'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-OPS-002."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-OPS-002 has a recorded CLOSE_SUPERSEDED disposition backed by BATCH_CERTIFY — only if scoped honestly to auth-only; otherwise CLOSE_SUPERSEDED into TASK-OPS-003 / TASK-OPS-005. Allocation was never proven.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/9/records/0
   inspect: '.github/workflows/oracle-capacity-sniper.yml
 
@@ -488,9 +450,7 @@
   outcome: Remove exposed historical secrets from Git history
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'ops_only git-history rewrite (no PR/CI by design — needs explicit ops_only exemption); independent
-    verdict unrecorded (owner: claude, executed by zai, re-verified by unnamed "post-merge pass session", no verifier
-    field).'
+  acceptance: "Match the repaired evidence pack to TASK-SEC-002 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: ops_only git-history rewrite (no PR/CI by design — needs explicit ops_only exemption); independent verdict unrecorded (owner: claude, executed by zai, re-verified by unnamed \"post-merge pass session\", no verifier field). Verify the recorded behavior: Valid historical ops_only milestone (BATCH_CERTIFY) — one-time git-filter-repo purge; certify with one read-only secret-history scan + independent sign-off (never re-run rewrite)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/9/records/1
@@ -503,14 +463,12 @@
   source_id: TASK-CI-002
   title: Get current main and required validation fully green
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: Get current main and required validation fully green
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'CI run URLs missing (raw run IDs from 2026-11-10 only, no clickable links); independent verdict missing
-    (owner: claude, executed by zai, no verifier field). ci_only (no deploy/live probe owed).'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-CI-002."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-CI-002 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED — superseded by TASK-REL-042 / TASK-REL-052; do not recreate.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/9/records/2
   inspect: 'requirements-ci.txt
 
@@ -587,10 +545,7 @@
     alerting should be verified from Oracle Server 1:8008 across all 6 hosts.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'CI run URL missing (validate pair RED on PR #754, plus PR body claimed 2 nonexistent route tests);
-    deploy & live probe stale 2-host topology (staged on Oracle Server 2 AlertEngine + Oracle Server 1 Nov 16–17;
-    Sentinel now runs on Oracle Server 1:8008 and fleet is 6 hosts); independent verdict missing for live leg (supervisor
-    reviewed code only).'
+  acceptance: "Match the repaired evidence pack to TASK-OBS-004 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing (validate pair RED on PR #754, plus PR body claimed 2 nonexistent route tests); deploy & live probe stale 2-host topology (staged on Oracle Server 2 AlertEngine + Oracle Server 1 Nov 16–17; Sentinel now runs on Oracle Server 1:8008 and fleet is 6 hosts); independent verdict missing for live leg (supervisor reviewed code only). Verify the recorded behavior: Valid today (needs Oracle Server 1:8008 + 6-host re-verification) — deployed-HEAD-vs-main divergence alerting should be verified from Oracle Server 1:8008 across all 6 hosts."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/9/records/4
@@ -778,37 +733,34 @@
   source_id: TASK-P22-174
   title: Recover acceptance evidence for TASK-P22-174
   owner_lane: Integration
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-P22-174
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-P22-174 from TASK-P22-174. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-P22-174."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P22-174 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/13/records/0/filed_separately/0
 - id: FU-0220
   source_id: TASK-P22-169
   title: Recover acceptance evidence for TASK-P22-169
   owner_lane: Integration
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-P22-169
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-P22-169 from TASK-P22-169. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-P22-169."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P22-169 has a recorded MERGE_DUPLICATE disposition backed by TASK-P22-192. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/13/records/0/filed_separately/1
 - id: FU-0262
   source_id: TASK-P9-04
   title: Recover acceptance evidence for TASK-P9-04
   owner_lane: Integration
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-P9-04
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-P9-04 from TASK-P9-04. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-P9-04."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P9-04 has a recorded MERGE_DUPLICATE disposition backed by Duplicate escalation-ratio check record: TASK-P9-04 (CLOSED, \"Cortex: verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually sent - file the ratio evidence\") carries the same measurement execution as its sibling family runs (TASK-CTX-016, TASK-CTX-017, TASK-P22-100 and the rest of the series); Gemini designated TASK-P9-04 the family's single MERGE_DUPLICATE.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/0/members_merge_duplicate/0
 - id: FU-0267
   source_id: TASK-REL-161
@@ -953,15 +905,12 @@
   source_id: TASK-P14-10
   title: Valid & confirmed on Oracle Server 1:8009 — closes escalation-ratio verification on the live host.
   owner_lane: Integration
-  assignment: recover source
-  outcome: Valid & confirmed on Oracle Server 1:8009 — closes escalation-ratio verification on the live host.
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: 'Exempted as one of the 6 audit-confirmed records (PR #2606 merged 1016138f, CI 15/15, live on Oracle
-    Server 1 34h 49m journal, independent non-author review 6109497764 by M4 != muse_10 + coordinator live probe).
-    Do not recreate.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-P14-10."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P14-10 has a recorded KEPT_SEPARATE disposition backed by EXEMPT — audit-confirmed production-verified record; do not recreate. Graded in cortex_verified_pre_audit above; it is also the anchor the TASK-COR-CANON-01 family stands alongside.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/8
   related_assignments:
   - FU-0109
@@ -971,16 +920,12 @@
   title: Valid today (needs Oracle Server 1:8009 re-probe, timeout >= 30s) — pooled z-test & Bayesian A/B stats
     honesty on Cortex's CRM analytics API still applies.
   owner_lane: Integration
-  assignment: recover source
-  outcome: Valid today (needs Oracle Server 1:8009 re-probe, timeout >= 30s) — pooled z-test & Bayesian A/B stats
-    honesty on Cortex's CRM analytics API still applies.
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: 'CI run URL missing (prose only); deploy & live probes stale-host (probed Nov 15 on Oracle Server
-    2 — Cortex now runs on Oracle Server 1:8009, Oracle Server 2 is masked; FRIDAY delegation probed from old S1);
-    independent verdict missing (owner: muse_ai, self-reported).'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-REL-030."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-REL-030 has a recorded KEPT_SEPARATE disposition backed by ACTIVE_RECREATE — graded in cortex_verified_pre_audit above (Cortex A/B statistics honesty; live re-probe on Oracle Server 1:8009 with timeout >= 30s, one of the 2 tight re-verification probes). Kept separate from the churn family.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/9
   related_assignments:
   - FU-0104
@@ -988,13 +933,12 @@
   source_id: TASK-P22-185
   title: Recover acceptance evidence for TASK-P22-185
   owner_lane: Integration
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-P22-185
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-P22-185 from TASK-P22-185. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-P22-185."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P22-185 has a recorded MERGE_DUPLICATE disposition backed by TASK-P22-149. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/0/filed_separately/0
 - id: FU-0294
   source_id: TASK-RATCHET-AGENT2
@@ -1954,13 +1898,12 @@
   source_id: TASK-OBS-001
   title: Crash-loop and health alerting (Restart=always makes crash loops silent)
   owner_lane: Integration
-  assignment: verify existing behavior
-  outcome: Crash-loop and health alerting (Restart=always makes crash loops silent)
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Crash-loop and health alerting.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-OBS-001."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-OBS-001 has a recorded KEPT_SEPARATE disposition backed by ACTIVE_RECREATE — carried forward by the full-bucket map (Gemini lane 1, §0) as one of its 3 canonical tasks: active 6-host re-verification of crash-loop & health alerting. Graded WEAK in other_verified_pre_audit above.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/0
   inspect: 'scripts/fleet_health_watcher.py
 
@@ -1980,21 +1923,12 @@
   source_id: TASK-OBS-004
   title: Prove continuous deploy-versus-HEAD drift detection across all six hosts
   owner_lane: Integration
-  assignment: recover source
-  outcome: Prove continuous deploy-versus-HEAD drift detection across all six hosts
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: 'It obtains the desired SHA and the actual deployed SHA independently for each of the six hosts.
-
-    It identifies the mismatch and issues an alert containing the affected host, expected SHA and actual deployed
-    SHA.
-
-    The host is reported aligned and the previous drift alert is resolved appropriately.
-
-    The system continues to compare the designated target SHA with actual deployment state and preserves timestamped
-    results.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-OBS-004."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-OBS-004 has a recorded KEPT_SEPARATE disposition backed by ACTIVE_RECREATE — carried forward by the full-bucket map (Gemini lane 1, §0) as one of its 3 canonical tasks: active 6-host re-verification of deploy-HEAD divergence alerting from Oracle Server 1:8008. Graded WEAK in other_verified_pre_audit above.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/1
   related_assignments:
   - FU-0151
@@ -2003,13 +1937,12 @@
   source_id: TASK-SEC-002
   title: Remove exposed historical secrets from Git history
   owner_lane: Integration
-  assignment: verify existing behavior
-  outcome: Remove exposed historical secrets from Git history
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: "Verify the secret-removal evidence against a fresh full-history scan and record the scanned refs and finding count. The exposed values must be absent from the scanned history; redact values in the receipt."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-SEC-002."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-SEC-002 has a recorded KEPT_SEPARATE disposition backed by BATCH_CERTIFY — carried forward by the full-bucket map (Gemini lane 1, §0) as one of its 3 canonical tasks: ops_only git-history purge, certified with one read-only secret-history scan + independent sign-off; never re-run the history rewrite. Graded WEAK in other_verified_pre_audit above.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/2
   related_assignments:
   - FU-0148
@@ -2017,13 +1950,12 @@
   source_id: TASK-CI-002
   title: Get current main and required validation fully green
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: Get current main and required validation fully green
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "At the current main SHA, list every required validation and its completed successful result. A missing, skipped required, or failing run leaves the gate open."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-CI-002."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-CI-002 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED — superseded by TASK-REL-042 / TASK-REL-052; do not recreate. Agrees with the grading in other_verified_pre_audit above.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/3
   inspect: 'requirements-ci.txt
 
@@ -2063,13 +1995,12 @@
   source_id: TASK-OPS-002
   title: Verify OCI capacity sniper authenticates and can allocate
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: Verify OCI capacity sniper authenticates and can allocate
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "Inspect the OCI allocation receipt for an authenticated request and successful capacity allocation; an authentication-only receipt cannot establish allocation."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-OPS-002."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-OPS-002 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED — auth-only sniper check superseded by family F15 (canonical TASK-OPS-005 / member TASK-OPS-003). Graded WEAK in other_verified_pre_audit above.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/4
   inspect: '.github/workflows/oracle-capacity-sniper.yml
 
@@ -2610,23 +2541,12 @@
   title: 'REPO-IMPLEMENT: laptop/phone repos - ULTRON / arditbe UltronAI (reference-only), ULTRON / AbuZar-Ansarii
     (reference-o... (wave 2)'
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: Reference-only laptop/phone repo study.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'REPO-IMPLEMENT (owner order 2026-11-24: implement ALL 102 scouted repos): ULTRON / arditbe UltronAI
-    (reference-only), ULTRON / AbuZar-Ansarii (reference-only), Escrcpy (adapt) - target Laptop-Phone-control.
-
-    For adopt/adapt entries: the adapted component must run in the target agent''s live production path, proven
-    by one real end-to-end use filed as evidence incl. a failure case.
-
-    For reference-only/reject entries: a paper judgement is NOT a result - prove with live evidence whether it works
-    in the agent or not (live trial or guardrail proof of absence from every production path), and file that evidence
-    per repo.
-
-    real device task executed via the bridge on the real laptop/phone path + disconnect/reconnect failure case'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the RESEARCH_CLOSED disposition of TASK-LAP-004."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-LAP-004 has a recorded RESEARCH_CLOSED disposition backed by RESEARCH_CLOSED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/44
   inspect: docs/collaboration/WORK_BOARD.yaml
   prior_pr: '1918'
@@ -2634,26 +2554,23 @@
   source_id: TASK-OBS-021
   title: Already CLOSED (legacy U2 SSH unreachable).
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: Already CLOSED (legacy U2 SSH unreachable).
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "Confirm the legacy U2 SSH incident has a closed board entry and no active repair assignment."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-OBS-021."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-OBS-021 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/47
 - id: FU-0437
   source_id: TASK-OBS-022
   title: 'Reliability: crash-loop and health alerting re-probe - fleet health watcher + alert delivery live'
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: Crash-loop alerting re-probe folded into TASK-OBS-001 6-host re-verify.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Fleet health watcher + alert delivery re-probed live: a real alert end-to-end or the armed-state
-    evidence and wait state, filed as docs/collaboration/TASK-OBS-022-EVIDENCE.md.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-OBS-022."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-OBS-022 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/48
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -2663,17 +2580,12 @@
   source_id: TASK-DOC-SYNC-001
   title: Synchronize Master Plan, handoff and as-built architecture
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: Nov 10 doc sync superseded by Dec 2026 live architecture.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Merged work and open PR ownership reflect current GitHub evidence.
-
-    Implementation, test, merge, deployment and production verification remain distinct.
-
-    All known blockers and overlapping work are recorded.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-DOC-SYNC-001."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-DOC-SYNC-001 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/49
   inspect: 'docs/MASTER_PLAN.md
 
@@ -2686,28 +2598,12 @@
   title: Repair committed merge-conflict markers + stranded task records in the collaboration registry (ZAI Agent
     1)
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: 'Two registry defects on main HEAD (993a6d6): (1) merge commit 2d5e2a6 committed unresolved conflict
-    markers into docs/collaboration/ACTIVITY_LOG.md lines 569-613 (Arena Agent 1''s WF011/WF012/WF013 entries vs
-    ZAI Agent 2''s TASK-STRATEX-TG409 entry). (2) WORK_BOARD.yaml carried a DUPLICATE top-level ''(TASK-REL-017:
-    IntelX threat-intel honesty — fabricators admit no source, simulations labelled, real engines mounted)'
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'All three ACTIVITY_LOG conflict markers removed; BOTH sides retained (append-only log; no entries
-    deleted); chronological order preserved (2026-11-12 Arena entries before the 2026-11-13 01:20 IST ZAI Agent
-    2 TG409 entry).
-
-    Inline repair note recorded at the ACTIVITY_LOG repair site.
-
-    Stranded duplicate block removed; single task_id_warnings key remains (WARN-TASK-ID-001/002 intact); task count
-    preserved (81 + 2 new = 83) with no duplicate ids under tasks:.
-
-    Merge-damage audit of the other touched registry files: no duplicate handoff rows, FILE_OWNERSHIP/WORK_BOARD/TEAM_ROSTER
-    YAML-valid, strict-parse shows no duplicate keys.
-
-    scripts/validate_collaboration.py passes.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-REGISTRY-001."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-REGISTRY-001 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/50
   inspect: 'docs/collaboration/ACTIVITY_LOG.md
 
@@ -2723,30 +2619,12 @@
   title: Repair main's red Secret Scanning check — gitleaks false positive on labeled SHA256 content digests (ZAI
     Agent 1)
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: 'Main head 9544300 (Arena Agent 1''s WF-014 receipt docs commit) failed the Secret Scanning workflow
-    (run 43315210361, job ''Scan changed commits for secrets'', step ''Scan changed commits with Gitleaks''): docs/verification/WF014_SOURCE_BOUND_RECEIPTS.md
-    line 30 contains a labeled `Source SHA256:`<64-hex> verified-project content digest in the same line as the
-    words ''owner credential'' — gitleaks 8.30.1''s generic-api-key rule treats any high-entropy hex near a secret
-    keyword as a leak. The digest is a project artifact, not a credential. Fingerprint 9544300…:docs/verification/WF014_SOURCE_BOUND_RECEIPTS.md:generic-api-key:30.'
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Repo-root .gitleaks.toml added with [extend] useDefault = true (ALL default gitleaks rules stay loaded
-    — the pre-fix action behavior) plus exactly one line-targeted allowlist regex: a finding is suppressed only
-    when its own line carries an explicit sha256/sha-256 label immediately followed by a full 64-char hex digest.
-
-    Regression tests added (tests/test_gitleaks_config.py) pinning: useDefault under [extend] (top-level useDefault
-    is silently ignored by gitleaks 8.30.1 and disables all rules), line-targeting, coverage of every labeled digest
-    line under docs/verification/, non-suppression of unlabeled hex secrets, narrowness (MD5/SHA-1/SHA-512/label-less
-    hex not covered).
-
-    Local A/B proof with the CI-pinned gitleaks 8.30.1 binary: fa9257d..9544300 range — baseline 1 finding (the
-    false positive), with config 0 findings; live-binary integration test green (labeled digest allowed, bare api_key
-    flagged).
-
-    Secret Scanning green on the new main head; other five workflows unaffected.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-CI-SECRETSCAN-002."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-CI-SECRETSCAN-002 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/51
   inspect: '.gitleaks.toml
 
@@ -2755,17 +2633,12 @@
   source_id: TASK-REL-115
   title: 'Reliability: re-validate REL-053 staggered-restart need on the current fleet layout'
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: Staggered-restart check for the retired 2-server layout.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Re-validation verdict filed: whether staggered restarts are still needed on the current layout (gateway
-    on Oracle Server 2 since 2026-11-25; FRIDAY on FRIDAY-Server; Oracle Server 1 Caddy stopped).
-
-    REL-053 closes as moot only if the re-validation shows it moot; otherwise the staggered-restart change is re-scoped
-    to the current layout.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-REL-115."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-REL-115 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/52
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -2775,13 +2648,12 @@
   source_id: TASK-P11-19
   title: gateway/agent-port flap root-cause - services up, stale probe target (Muse 7)
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: One-off stale-probe-target flap diagnosis.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Flap root-caused from live logs; services shown up, probe target shown stale; finding filed.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-P11-19."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P11-19 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/53
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -2791,14 +2663,12 @@
   source_id: TASK-P21-10
   title: 'REL-167 follow-up: restore test for the ratified tunnel'
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: Legacy Oracle Server 1:8001 SSH tunnel restore test (Inference now on FRIDAY-Server).
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Restore test for the TP13-ratified tunnel (REL-167 cp2): prove the tunnel restores from the backup
-    manifest; file evidence of the restore run. Owner-gated steps excluded, not worked around.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-P21-10."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P21-10 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/54
   inspect: docs/collaboration/WORK_BOARD.yaml
   prior_pr: '3167'
@@ -2806,25 +2676,23 @@
   source_id: TASK-REL-007
   title: Recover acceptance evidence for TASK-REL-007
   owner_lane: Integration
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-REL-007
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-REL-007 from TASK-REL-007. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-REL-007."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-REL-007 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/35
 - id: FU-0502
   source_id: TASK-REL-047
   title: Recover acceptance evidence for TASK-REL-047
   owner_lane: Integration
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-REL-047
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-REL-047 from TASK-REL-047. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-REL-047."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-REL-047 has a recorded KEPT_SEPARATE disposition backed by Kept separate — one of the 24 VERIFIED records cycled through Batch 1a; its recreation/disposition lives in the batch_1a_stratex section and is not re-dispositioned in this map.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/51
 - id: FU-0597
   source_id: TASK-OBS-001
@@ -2903,11 +2771,10 @@
   source_id: TASK-PRB-001
   title: Shared probe runner (probe-as-code) for the VER-TTL suite
   owner_lane: Integration
-  assignment: implement or repair
+  assignment: "verify existing behavior"
   outcome: Shared probe runner (probe-as-code) for the VER-TTL suite
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: "Recover the approved criteria for TASK-PRB-001 from TASK-PRB-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Run a VER-TTL suite using the released shared runner and verify that its result includes the individual probe outcomes and overall verdict."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/ver_ttl_suite/records/0
@@ -2920,13 +2787,12 @@
   - FU-0779
 - id: FU-0737
   source_id: TASK-VER-TTL-000
-  title: Recover acceptance evidence for TASK-VER-TTL-000
+  title: "One-Time Verification Registry Bootstrap"
   owner_lane: Integration
-  assignment: recover source
+  assignment: "verify existing behavior"
   outcome: A reviewable source decision for TASK-VER-TTL-000
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-VER-TTL-000 from TASK-VER-TTL-000. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Inspect the bootstrap receipt. All six source registry entries have recorded initial states and the pack has five independently checkable evidence references."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/ver_ttl_suite/records/1
@@ -2974,11 +2840,10 @@
   source_id: TASK-PRB-001
   title: Shared probe runner (probe-as-code) for the VER-TTL suite
   owner_lane: Integration
-  assignment: recover source
+  assignment: "verify existing behavior"
   outcome: Shared probe runner (probe-as-code) for the VER-TTL suite
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-PRB-001 from TASK-PRB-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Verify the dependency TASK-PRB-001 against its recorded requirement: Shared runner built, merged, and available. Attach the matching revision or run receipt before releasing its dependent."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/ver_ttl_suite/records/1/dependencies/0
@@ -3252,11 +3117,10 @@
   source_id: TASK-PRB-001
   title: Shared probe runner (probe-as-code) for the VER-TTL suite
   owner_lane: Integration
-  assignment: recover source
+  assignment: "verify existing behavior"
   outcome: Shared probe runner (probe-as-code) for the VER-TTL suite
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-PRB-001 from TASK-PRB-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Verify the dependency TASK-PRB-001 against its recorded requirement: Merged and deployed. Attach the matching revision or run receipt before releasing its dependent."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/ver_ttl_suite/records/2/dependencies/direct_prerequisite
@@ -3269,13 +3133,12 @@
   - FU-0779
 - id: FU-0752
   source_id: TASK-VER-TTL-000
-  title: Recover acceptance evidence for TASK-VER-TTL-000
+  title: "Reconcile the source requirements for TASK-VER-TTL-000"
   owner_lane: Integration
-  assignment: recover source
+  assignment: "verify existing behavior"
   outcome: A reviewable source decision for TASK-VER-TTL-000
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-VER-TTL-000 from TASK-VER-TTL-000. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Verify the dependency TASK-VER-TTL-000 against its recorded requirement: VER-TTL-001 merged and deployed, with the initialization rule codified in the schema. Attach the matching revision or run receipt before releasing its dependent."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/ver_ttl_suite/records/2/dependencies/downstream_consumers/0
@@ -3506,11 +3369,10 @@
   source_id: TASK-PRB-001
   title: Shared probe runner (probe-as-code) for the VER-TTL suite
   owner_lane: Integration
-  assignment: recover source
+  assignment: "verify existing behavior"
   outcome: Shared probe runner (probe-as-code) for the VER-TTL suite
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-PRB-001 from TASK-PRB-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Verify the dependency TASK-PRB-001 against its recorded requirement: Merged and deployed. Attach the matching revision or run receipt before releasing its dependent."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/ver_ttl_suite/records/3/dependencies/required_prerequisites/0
@@ -3565,13 +3427,12 @@
   - FU-0780
 - id: FU-0760
   source_id: TASK-VER-TTL-000
-  title: Recover acceptance evidence for TASK-VER-TTL-000
+  title: "Reconcile the source requirements for TASK-VER-TTL-000"
   owner_lane: Integration
-  assignment: recover source
+  assignment: "verify existing behavior"
   outcome: A reviewable source decision for TASK-VER-TTL-000
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-VER-TTL-000 from TASK-VER-TTL-000. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Verify the dependency TASK-VER-TTL-000 against its recorded requirement: PASS, all six entries evaluated and initial state recorded. Attach the matching revision or run receipt before releasing its dependent."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/ver_ttl_suite/records/3/dependencies/required_prerequisites/2
@@ -3774,11 +3635,10 @@
   source_id: TASK-PRB-001
   title: Shared probe runner (probe-as-code) for the VER-TTL suite
   owner_lane: Integration
-  assignment: recover source
+  assignment: "verify existing behavior"
   outcome: Shared probe runner (probe-as-code) for the VER-TTL suite
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-PRB-001 from TASK-PRB-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Verify the dependency TASK-PRB-001 against its recorded requirement: PASS, merged and deployed Attach the matching revision or run receipt before releasing its dependent."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/ver_ttl_suite/records/4/dependencies/direct_prerequisite/0
@@ -3833,13 +3693,12 @@
   - FU-0780
 - id: FU-0767
   source_id: TASK-VER-TTL-000
-  title: Recover acceptance evidence for TASK-VER-TTL-000
+  title: "Reconcile the source requirements for TASK-VER-TTL-000"
   owner_lane: Integration
-  assignment: recover source
+  assignment: "verify existing behavior"
   outcome: A reviewable source decision for TASK-VER-TTL-000
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-VER-TTL-000 from TASK-VER-TTL-000. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Verify the dependency TASK-VER-TTL-000 against its recorded requirement: PASS; all six entries evaluated and initial state recorded Attach the matching revision or run receipt before releasing its dependent."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/ver_ttl_suite/records/4/dependencies/direct_prerequisite/2
@@ -4032,11 +3891,10 @@
   source_id: TASK-PRB-001
   title: Shared probe runner (probe-as-code) for the VER-TTL suite
   owner_lane: Integration
-  assignment: recover source
+  assignment: "verify existing behavior"
   outcome: Shared probe runner (probe-as-code) for the VER-TTL suite
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-PRB-001 from TASK-PRB-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Verify the dependency TASK-PRB-001 against its recorded requirement: Merged and deployed. Attach the matching revision or run receipt before releasing its dependent."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/ver_ttl_suite/records/5/dependencies/direct_prerequisite/0
@@ -4091,13 +3949,12 @@
   - FU-0780
 - id: FU-0774
   source_id: TASK-VER-TTL-000
-  title: Recover acceptance evidence for TASK-VER-TTL-000
+  title: "Reconcile the source requirements for TASK-VER-TTL-000"
   owner_lane: Integration
-  assignment: recover source
+  assignment: "verify existing behavior"
   outcome: A reviewable source decision for TASK-VER-TTL-000
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-VER-TTL-000 from TASK-VER-TTL-000. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Verify the dependency TASK-VER-TTL-000 against its recorded requirement: PASS, initial registry records established. Attach the matching revision or run receipt before releasing its dependent."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/ver_ttl_suite/records/5/dependencies/direct_prerequisite/2
@@ -4305,11 +4162,10 @@
   source_id: TASK-PRB-001
   title: Shared probe runner (probe-as-code) for the VER-TTL suite
   owner_lane: Integration
-  assignment: recover source
+  assignment: "verify existing behavior"
   outcome: Shared probe runner (probe-as-code) for the VER-TTL suite
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-PRB-001 from TASK-PRB-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Verify the dependency TASK-PRB-001 against its recorded requirement: PASS, merged and deployed Attach the matching revision or run receipt before releasing its dependent."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/ver_ttl_suite/records/6/dependencies/direct_prerequisite/0
@@ -4364,13 +4220,12 @@
   - FU-0773
 - id: FU-0781
   source_id: TASK-VER-TTL-000
-  title: Recover acceptance evidence for TASK-VER-TTL-000
+  title: "Reconcile the source requirements for TASK-VER-TTL-000"
   owner_lane: Integration
-  assignment: recover source
+  assignment: "verify existing behavior"
   outcome: A reviewable source decision for TASK-VER-TTL-000
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-VER-TTL-000 from TASK-VER-TTL-000. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  instructions: "Check the referenced requirement against the actual evidence and record each observed result."
+  acceptance: "Verify the dependency TASK-VER-TTL-000 against its recorded requirement: PASS; all six entries evaluated and initial state recorded Attach the matching revision or run receipt before releasing its dependent."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/ver_ttl_suite/records/6/dependencies/direct_prerequisite/2
@@ -5781,14 +5636,12 @@
   source_id: TASK-WEB-007
   title: 'REPO-IMPLEMENT: website repos - Toprank, Diagram Design, ULTRON Orb UI (wave 2)'
   owner_lane: Integration
-  assignment: reconcile successor
-  outcome: Integrates and verifies the WEB-007 repository adaptations (Toprank, Diagram Design, ULTRON Orb UI) cleanly
-    into the web application without breaking existing UI surfaces.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "TASK-WEB-007-AC-01\nDescription: Integrates and verifies the WEB-007 repository adaptations (Toprank, Diagram Design, ULTRON Orb UI) cleanly into the web application without breaking existing UI surfaces.\n\nTASK-WEB-007-AC-02\nDescription: The live proof route loads and interacts with the live web surface exercising the WEB-007 components/views rather than checking an HTTP health endpoint.\n\nTASK-WEB-007-AC-03\nDescription: To complete, the task must file a merged commit SHA, CI run URL, deploy proof on the web host, a live behavioural probe verifying WEB-007 rendering/interaction in a real browser/page check, and a non-author independent verdict."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-WEB-007."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-WEB-007 has a recorded CLOSE_SUPERSEDED disposition backed by /sections/surge_2026_12_05. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: 'Dependencies: TASK-WEB-002 / TASK-WEB-003 web UI foundation.'
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/surge_2026_12_05/records/502
   inspect: docs/collaboration/WORK_BOARD.yaml
   prior_pr: '2075'
@@ -6668,17 +6521,14 @@
   pool_reference: TASK-REL-173
 - id: FU-2029
   source_id: TASK-RP-REL-167
-  title: BLOCKED_SOURCE — per-record title not in extract (lives only in the ChatGPT conversation)
+  title: "Reconcile the source requirements for TASK-RP-REL-167"
   owner_lane: Integration
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-REL-167 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-REL-167 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-REL-167 from TASK-RP-REL-167. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/721
 - id: FU-2079
   source_id: TASK-UI-FONTS-001
