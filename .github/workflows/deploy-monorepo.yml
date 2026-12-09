@@ -681,13 +681,16 @@ jobs:
               exit 1
             fi
             echo "=== Health gate passed on Server 2 ==="
-            # IntelX and Futuris live on IntelX-Server (server 6), not this
-            # Oracle Server 2 checkout host. Reuse the universal fleet key
+            # VyralX lives on VyralX-Server (server 5); IntelX and Futuris
+            # live on IntelX-Server (server 6). Reuse the universal fleet key
             # already held on Oracle Server 2; do not add AWS private keys to
             # GitHub Actions secrets. The relay syncs tracked application
             # files only and preserves each live host's environment and data.
-            if [ "${{ needs.detect-changes.outputs.server6 }}" = "true" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ needs.detect-changes.outputs.server6 }}" = "true" ] || echo "$CHANGED_AGENTS" | grep -qw "VyralX" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
               SPECIALIST_ARGS=()
+              if echo "$CHANGED_AGENTS" | grep -qw "VyralX" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+                SPECIALIST_ARGS+=(--agent VyralX)
+              fi
               if echo "$CHANGED_AGENTS" | grep -qw "Futuris" || echo "$CHANGED_FILES" | grep -qx "scripts/deploy_aws_specialists.py" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
                 SPECIALIST_ARGS+=(--agent Futuris)
               fi
@@ -695,10 +698,10 @@ jobs:
                 SPECIALIST_ARGS+=(--agent IntelX)
               fi
               if [ "${#SPECIALIST_ARGS[@]}" -gt 0 ]; then
-                echo "=== Deploying specialists to IntelX-Server (server 6): ${SPECIALIST_ARGS[*]} ==="
+                echo "=== Deploying AWS agents: ${SPECIALIST_ARGS[*]} ==="
                 python3 scripts/deploy_aws_specialists.py --revision "$DEPLOY_REV" "${SPECIALIST_ARGS[@]}"
               else
-                echo "=== No IntelX-Server agent source changed; specialist deploy skipped. ==="
+                echo "=== No AWS agent source changed; specialist deploy skipped. ==="
               fi
             fi
 

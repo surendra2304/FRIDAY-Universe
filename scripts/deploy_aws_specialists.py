@@ -1,4 +1,4 @@
-"""Safely synchronize IntelX and Futuris from Oracle Server 2 to IntelX-Server.
+"""Safely synchronize AWS agents from Oracle Server 2 to their live hosts.
 
 The active AWS checkout is a plain source tree, not a Git checkout. This
 deploys tracked application files without deleting remote files, touching
@@ -18,26 +18,44 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 REPOSITORY_ROOT = Path("/opt/friday_universe")
-HOST = "32.236.185.237"  # IntelX-Server (server 6)
 SSH_KEY = "/home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key"
 SSH_OPTIONS = (
     "-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10"
 )
 TARGETS = {
+    "VyralX": {
+        "host": "13.211.162.71",  # VyralX-Server (server 5)
+        "unit": "VyralX.service",
+        "port": 8010,
+        "service": "vyralx",
+        "health_evidence_class": "process_liveness",
+        "health_success_codes": [200],
+    },
     "Futuris": {
+        "host": "32.236.185.237",
         "unit": "Futuris.service",
         "port": 8004,
         "service": "futuris",
+        "health_evidence_class": "capability_report",
+        "health_success_codes": [200, 503],
     },
     "IntelX": {
+        "host": "32.236.185.237",
         "unit": "IntelX.service",
         "port": 8005,
         "service": "intelx",
+        "health_evidence_class": "capability_report",
+        "health_success_codes": [200, 503],
     },
 }
 # Live tree blobs confirmed on IntelX-Server immediately before these changes.
 # Any mismatch is unreviewed drift and must stop deployment before writes.
 EXPECTED_PREIMAGES = {
+    "VyralX": {
+        # Live blob read from VyralX-Server before adding the mandatory
+        # provenance pre-render gate.
+        "app/services/viral_framing.py": "87bb6151b9bb3d782e7d7d01f23232e4723bdb3b",
+    },
     "Futuris": {
         # Exact live blob re-read from IntelX-Server after a previous deploy;
         # the active scheduler imports build_target_aware_connector from it.
@@ -107,7 +125,7 @@ def _is_preserved(path: str) -> bool:
 def collect_agent_files(root: Path, agent: str) -> list[str]:
     """Return only reviewed source deltas, excluding files that hold state."""
     if agent not in TARGETS:
-        raise DeployError(f"unsupported server 6 agent: {agent}")
+        raise DeployError(f"unsupported AWS agent: {agent}")
     raw = subprocess.run(
         ["git", "-C", str(root), "ls-files", "-z", "--", f"{agent}/"],
         check=True,
@@ -150,13 +168,13 @@ def _stage_files(root: Path, agent: str, files: list[str], destination: Path) ->
     )
 
 
-def _ssh_base() -> list[str]:
+def _ssh_base(host: str) -> list[str]:
     return [
         "ssh",
         "-i",
         SSH_KEY,
         *SSH_OPTIONS.split(),
-        f"ubuntu@{HOST}",
+        f"ubuntu@{host}",
     ]
 
 
@@ -176,12 +194,13 @@ import urllib.error
 import urllib.request
 from pathlib import Path, PurePosixPath
 
-agent, revision, stage_arg, unit, port, service, expected_preimages_b64 = sys.argv[1:]
+agent, revision, stage_arg, unit, port, service, health_evidence_class, health_success_codes_b64, expected_preimages_b64 = sys.argv[1:]
+health_success_codes = set(json.loads(base64.b64decode(health_success_codes_b64, validate=True)))
 root = Path("/opt/friday_universe") / agent
 stage = Path(stage_arg)
 expected_stage = Path("/var/tmp") / f"friday-deploy-{revision}" / agent
 manifest_path = stage / ".codex-files"
-if agent not in {"Futuris", "IntelX"} or not (len(revision) == 40 and all(c in "0123456789abcdef" for c in revision)):
+if agent not in {"VyralX", "Futuris", "IntelX"} or not (len(revision) == 40 and all(c in "0123456789abcdef" for c in revision)):
     raise SystemExit("invalid deploy target")
 if stage != expected_stage:
     raise SystemExit("invalid staging directory")
@@ -263,15 +282,19 @@ def health_probe():
             payload = json.loads(body)
             valid_json = isinstance(payload, dict)
             service_match = valid_json and payload.get("service") == service
-            capability_report = valid_json and payload.get("evidence_class") == "capability_report"
+        capability_report = valid_json and payload.get("evidence_class") == health_evidence_class
         except Exception:
             pass
         last = (
             f"http={code};json={valid_json};service_match={service_match};"
             f"capability_report={capability_report}"
         )
-        if code in {200, 503}:
-            if service_match and capability_report:
+        if code in health_success_codes:
+            process_ok = (
+                health_evidence_class != "process_liveness"
+                or (valid_json and payload.get("status") == "ok")
+            )
+            if service_match and capability_report and process_ok:
                 return True, last
         time.sleep(5)
     state = subprocess.run(
@@ -333,13 +356,13 @@ except Exception as exc:
         except Exception as rollback_error:
             raise SystemExit(f"deploy failed for {agent}; rollback also failed: {rollback_error}") from exc
     raise SystemExit(f"deploy failed for {agent}; code snapshot retained at {backup_root}: {exc}") from exc
-print(f"deployed {agent} revision {revision}; health capability report verified; code rollback at {backup_root}")
+print(f"deployed {agent} revision {revision}; health contract verified; code rollback at {backup_root}")
 '''
 
 
 def deploy_agent(root: Path, agent: str, revision: str) -> None:
     if agent not in TARGETS:
-        raise DeployError(f"unsupported server 6 agent: {agent}")
+        raise DeployError(f"unsupported AWS agent: {agent}")
     if len(revision) != 40 or any(char not in "0123456789abcdef" for char in revision):
         raise DeployError("revision must be a full 40-character commit SHA")
     if _git(root, "branch", "--show-current") != "main":
@@ -354,6 +377,7 @@ def deploy_agent(root: Path, agent: str, revision: str) -> None:
         raise DeployError("Oracle Server 2 checkout has tracked modifications")
 
     target = TARGETS[agent]
+    host = target["host"]
     stage_path = f"/var/tmp/friday-deploy-{revision}/{agent}"
     with tempfile.TemporaryDirectory(prefix=f"friday-{agent.lower()}-deploy-") as temporary:
         staged = Path(temporary) / agent
@@ -362,15 +386,15 @@ def deploy_agent(root: Path, agent: str, revision: str) -> None:
             raise DeployError(f"reviewed deploy delta is incomplete for {agent}")
         _stage_files(root, agent, files, staged)
         stage_parent = str(Path(stage_path).parent)
-        _run(_ssh_base() + [f"mkdir -m 700 -p {stage_parent} && test ! -e {stage_path} && mkdir -m 700 {stage_path}"])
+        _run(_ssh_base(host) + [f"mkdir -m 700 -p {stage_parent} && test ! -e {stage_path} && mkdir -m 700 {stage_path}"])
         rsync_ssh = f"ssh -i {SSH_KEY} {SSH_OPTIONS}"
         _run(
             ["rsync", "-a", "--checksum", "-e", rsync_ssh,
-             f"{staged}/", f"ubuntu@{HOST}:{stage_path}/"]
+             f"{staged}/", f"ubuntu@{host}:{stage_path}/"]
         )
         try:
             _run(
-                _ssh_base() + [
+                _ssh_base(host) + [
                     "python3",
                     "-",
                     agent,
@@ -379,6 +403,10 @@ def deploy_agent(root: Path, agent: str, revision: str) -> None:
                     target["unit"],
                     str(target["port"]),
                     target["service"],
+                    target["health_evidence_class"],
+                    base64.b64encode(
+                        json.dumps(target["health_success_codes"]).encode()
+                    ).decode("ascii"),
                     base64.b64encode(
                         json.dumps(EXPECTED_PREIMAGES[agent], sort_keys=True, separators=(",", ":")).encode()
                     ).decode("ascii"),
@@ -387,7 +415,7 @@ def deploy_agent(root: Path, agent: str, revision: str) -> None:
             )
         finally:
             try:
-                _run(_ssh_base() + [f"rm -rf -- {stage_path}"])
+                _run(_ssh_base(host) + [f"rm -rf -- {stage_path}"])
             except DeployError as exc:
                 print(f"warning: remote stage cleanup failed for {agent}: {exc}", file=sys.stderr)
 

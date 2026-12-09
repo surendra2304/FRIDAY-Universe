@@ -101,7 +101,7 @@ def test_deploy_stages_reviewed_delta_then_runs_guarded_remote_transaction(
     assert [call[0][0] for call in deploy_calls] == ["ssh", "rsync", "ssh", "ssh"]
     transfer = deploy_calls[1][0]
     assert "--delete" not in transfer
-    assert f"ubuntu@{deploy.HOST}:" in transfer[-1]
+    assert f"ubuntu@{deploy.TARGETS['Futuris']['host']}:" in transfer[-1]
     remote_script = deploy_calls[2][1]
     assert remote_script == deploy.REMOTE_TRANSACTION
     assert "target preimage differs" in remote_script
@@ -110,7 +110,7 @@ def test_deploy_stages_reviewed_delta_then_runs_guarded_remote_transaction(
     assert "sha1sum" not in remote_script
     assert "set(files) != set(expected_preimages)" in remote_script
     assert "backup_root" in remote_script and "rollback()" in remote_script
-    assert 'payload.get("evidence_class") == "capability_report"' in remote_script
+    assert 'payload.get("evidence_class") == health_evidence_class' in remote_script
     assert 'unit={fields}' in remote_script
     assert json.loads(base64.b64decode(deploy_calls[2][0][-1], validate=True)) == (
         deploy.EXPECTED_PREIMAGES["Futuris"]
@@ -125,6 +125,19 @@ def test_remote_transaction_restores_only_managed_code_paths():
     assert "current.unlink()" in script
     assert ".env" not in script.split("def rollback():", 1)[1]
     assert "data/" not in script.split("def rollback():", 1)[1]
+
+
+def test_vyralx_uses_live_server_and_process_liveness_health_contract():
+    target = deploy.TARGETS["VyralX"]
+    assert target["host"] == "13.211.162.71"
+    assert target["unit"] == "VyralX.service"
+    assert target["port"] == 8010
+    assert target["service"] == "vyralx"
+    assert target["health_evidence_class"] == "process_liveness"
+    assert target["health_success_codes"] == [200]
+    assert set(deploy.EXPECTED_PREIMAGES["VyralX"]) == {
+        "app/services/viral_framing.py"
+    }
 
 
 def test_remote_stage_is_cleaned_when_transaction_fails(tmp_path, monkeypatch):
@@ -189,6 +202,9 @@ def test_workflow_routes_live_server6_agents_through_oracle_server2():
     assert "${{ secrets.ORACLE_SSH_KEY }}" in job
     assert "scripts/deploy_aws_specialists.py" in job
     assert "--agent Futuris" in job and "--agent IntelX" in job
+    assert "--agent VyralX" in job
+    assert 'grep -qw "VyralX"' in job
+    assert "VyralX-Server (server 5)" in job
     assert "STRATEX_SSH_KEY" not in job
     assert "${{ needs.detect-changes.outputs.server6 }}" in job
     assert workflow.count("script: |") == 3
