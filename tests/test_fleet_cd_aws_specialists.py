@@ -156,6 +156,12 @@ def test_futuris_category_registry_is_deployable_from_confirmed_live_preimage():
     ] == "68b9d770580d0d24ca1331728a0d55dc330a912a"
 
 
+def test_futuris_scheduler_preimage_matches_confirmed_live_blob():
+    assert deploy.EXPECTED_PREIMAGES["Futuris"][
+        "futuris/infra/scheduler.py"
+    ] == "c37feb6dbed86fc492daa23a2650b0f8d50fd701"
+
+
 def test_remote_stage_is_cleaned_when_transaction_fails(tmp_path, monkeypatch):
     root, revision = _repo(tmp_path)
     commands = []
