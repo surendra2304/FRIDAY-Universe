@@ -242,6 +242,61 @@ async def test_scheduler_repeated_unavailable_cycles_skip_cleanly(monkeypatch):
     assert recorder.warnings == ["forecast_refresh_skipped_statsforecast_unavailable"] * 4
 
 
+@pytest.mark.asyncio
+async def test_scheduler_continues_after_one_target_has_no_measured_data():
+    from types import SimpleNamespace
+
+    from futuris.features.normalize import InsufficientDataError
+    from futuris.infra.scheduler import ForecastScheduler, ForecastSubscription
+
+    class PartialPipeline:
+        def __init__(self):
+            self.targets = []
+
+        async def run(self, *, target, **kwargs):
+            self.targets.append(target)
+            if target == "service:checkout:capacity_exceedance_24h":
+                raise InsufficientDataError("no measured checkout observations")
+            return SimpleNamespace(
+                forecast=_forecast(
+                    target=target,
+                    evidence=[
+                        EvidenceRef(
+                            evidence_id=uuid4(),
+                            source="market_data:yahoo_chart:BTC-USD",
+                            source_trust=SourceTrust.HIGH,
+                            signal_class=SignalClass.TELEMETRY,
+                            as_of=AS_OF,
+                            snapshot_path="/tmp/market-snapshot.parquet",
+                            content_hash="a" * 64,
+                            evidence_class=EvidenceClass.LIVE,
+                        )
+                    ],
+                    evidence_class=EvidenceClass.LIVE,
+                    evidence_source="market_data_backbone",
+                )
+            )
+
+    pipeline = PartialPipeline()
+    scheduler = ForecastScheduler(pipeline=pipeline)
+    scheduler.subscriptions = [
+        ForecastSubscription(target="service:checkout:capacity_exceedance_24h"),
+        ForecastSubscription(target="trading:BTCUSDT:price_variance_24h"),
+    ]
+    scheduler.sync_dynamic_trading_subscriptions = AsyncMock(return_value=[])
+
+    refreshed = await scheduler.forecast_refresh_job()
+
+    assert pipeline.targets == [
+        "service:checkout:capacity_exceedance_24h",
+        "trading:BTCUSDT:price_variance_24h",
+    ]
+    assert [forecast.target for forecast in refreshed] == [
+        "trading:BTCUSDT:price_variance_24h"
+    ]
+    assert refreshed[0].evidence_class is EvidenceClass.LIVE
+
+
 # ---------------------------------------------------------------------------
 # 4. FRIDAY forecast response: no 0.5, no fabricated lead time
 # ---------------------------------------------------------------------------

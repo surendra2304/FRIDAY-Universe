@@ -1,10 +1,11 @@
 """Connector factory: the telemetry source the unattended scheduler reads from.
 
-The scheduler used to hardcode ``SyntheticTelemetryConnector``, so the
-"autonomous" loop only ever forecast synthetic data no matter what was
-configured. The source is now a configuration decision
-(``FUTURIS_TELEMETRY_SOURCE``): the deterministic synthetic generator by
-default, or the NEXUS telemetry broker when one is configured.
+The source is a configuration decision (``FUTURIS_TELEMETRY_SOURCE``):
+NEXUS or VyralX when explicitly configured. The synthetic generator remains
+available for nonproduction demo work; production receives an empty
+synthetic connector until a real general telemetry source is configured.
+``MarketTargetConnector`` independently routes supported market and FRED
+targets to their measured providers.
 """
 
 from __future__ import annotations

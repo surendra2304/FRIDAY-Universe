@@ -118,9 +118,10 @@ class IngestionStage:
         # TASK-REL-018: the default is the CONFIGURED telemetry source
         # (FUTURIS_TELEMETRY_SOURCE via the connector factory -- the same
         # source the unattended scheduler uses), not a hardcoded synthetic
-        # generator. With nothing configured the factory still returns the
-        # synthetic connector, but the forecast then LABELS itself synthetic
-        # via the derived provenance instead of passing as measured data.
+        # generator. A missing source uses deterministic synthetic data only
+        # outside production; production returns no rows and leaves the target
+        # unavailable. The target-aware wrapper still routes supported market
+        # and FRED targets to their dedicated measured providers.
         self.connector = connector or build_target_aware_connector()
 
     async def execute(self, inp: IngestionInput) -> list[Observation]:

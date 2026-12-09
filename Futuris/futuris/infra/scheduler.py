@@ -19,6 +19,7 @@ from futuris.core.pipeline import ForecastingPipeline, IngestionStage
 from futuris.core.schemas import Forecast, ForecastEvent
 from futuris.evaluation.backtest import BacktestEngine
 from futuris.evaluation.drift import DriftMonitor
+from futuris.features.normalize import InsufficientDataError
 from futuris.infra.events import EventEmitter, event_emitter
 from futuris.infra.logging import get_logger
 from futuris.models.adapters import StatsForecastUnavailableError
@@ -381,6 +382,17 @@ class ForecastScheduler:
                     # whole refresh cycle or, worse, substitute a mock forecast.
                     logger.warning(
                         "forecast_refresh_skipped_statsforecast_unavailable",
+                        target=sub.target,
+                        error=str(exc),
+                    )
+                    continue
+                except InsufficientDataError as exc:
+                    # A target without enough measured observations must not
+                    # abort the remaining subscriptions. The target-aware
+                    # connector can legitimately return no rows for one
+                    # domain while later subscriptions have verified inputs.
+                    logger.warning(
+                        "forecast_refresh_skipped_insufficient_data",
                         target=sub.target,
                         error=str(exc),
                     )
