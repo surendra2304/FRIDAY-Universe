@@ -53,19 +53,19 @@ TARGETS = {
 EXPECTED_PREIMAGES = {
     "VyralX": {
         # VyralX live app preimages re-read on VyralX-Server (server 5),
-        # 2026-12-09; deployment refuses any mismatch before writing.
-        "app/main.py": "7f6954236c46af19915517bb8fb2196868a9fd0a",
-        "app/models.py": "a3661095cf99cc50122d8a71f39c5a7038740485",
-        "app/schemas.py": "2ef2f74e61e6c4a0765f459df02189a460ef6ef4",
-        "app/worker.py": "832f35c88355eb6c03b718f396cff8d0bddf2ad6",
-        "app/services/autonomous_daemon.py": "b2dc228d3b9f5da79359b52abfb0fa59a6c3e182",
-        "app/services/autonomous_orchestrator.py": "6e7592929111383ea2444503d8008ffe63f1ce7b",
-        "app/services/project_pipeline.py": "b616a7f01fb6fcdabcf26859195e0dbab11c8025",
-        "app/services/remix_flow.py": "c1f7b2c13d9b35ccf0a00e39353dc959bf021689",
-        "app/services/shorts_live_path.py": "db972dd0b70d624ac083ade1d880998a8a976143",
-        "app/services/task_dispatch.py": "fbc9ba041dfbbf0d5473e525d7657c3ff3accaeb",
-        "app/services/viral_longform.py": "edbd2cdd1ae6730ee328a5226dad67ce4352d9ff",
-        "app/services/viral_remix.py": "0f49cc61ff5ebe449ab94c0889c261921fc712ed",
+        # 2026-12-09; these match the deployed source at 34250bbfa.
+        "app/main.py": "a3e2357c5d6773abb2ba180d539c23c2b4d707e9",
+        "app/models.py": "cbc2bf652ea6e0b3c3d29eecff3da171547fe7dd",
+        "app/schemas.py": "06b242d0c285cdf8908ea1a50f61d37750ac14dd",
+        "app/worker.py": "9e5947da18e4ae09c1143a8f3ddef03a1972ca20",
+        "app/services/autonomous_daemon.py": "387deb61e26dce786ea9b14cc662a58b25c7e34b",
+        "app/services/autonomous_orchestrator.py": "370730c950d224790a78171f9f4518277fe2d3ed",
+        "app/services/project_pipeline.py": "744709864de25a2359ef7cd3f08dd367c29a9d7a",
+        "app/services/remix_flow.py": "7355ccf660c97250a23e79a0f06b066b130ff44a",
+        "app/services/shorts_live_path.py": "2aa1b6aeac02d1642e010dae2d71e09736ddad98",
+        "app/services/task_dispatch.py": "d7286f6ea9bca1e38f501d4a479a2144a56b80c6",
+        "app/services/viral_longform.py": "1eb10756bc85d8d848c833ddd0991cf059e6a17b",
+        "app/services/viral_remix.py": "f099876d413d1bbdc87f15b0bd1c034a024261aa",
         "app/services/viral_framing.py": "310bbe45f14b20af567598fa955795a7c0e61a32",
     },
     "Futuris": {
