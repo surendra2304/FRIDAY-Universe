@@ -37,20 +37,20 @@ from futuris.upgrade.scheduler import DistributedLeaseTable, SafeScheduler
 logger = get_logger("futuris.scheduler")
 
 
-def _derive_trading_target_observations(observations, target: str):
-    """Convert Stratex price history to the squared daily-return target."""
+def _derive_trading_target_observations(observations: list[Observation], target: str) -> list[Observation]:
+    """Convert Stratex price points into the target's squared return series."""
     import math
 
     ordered = sorted(observations, key=lambda item: item.observed_at)
-    output = []
-    previous = None
+    derived: list[Observation] = []
+    previous: Observation | None = None
     for item in ordered:
         if item.value <= 0 or (previous is not None and previous.value <= 0):
             previous = item
             continue
         if previous is not None and item.observed_at > previous.observed_at:
             return_pct = math.log(item.value / previous.value) * 100.0
-            output.append(
+            derived.append(
                 Observation(
                     observed_at=item.observed_at,
                     source=item.source,
@@ -61,7 +61,7 @@ def _derive_trading_target_observations(observations, target: str):
                 )
             )
         previous = item
-    return output
+    return derived
 
 
 async def _recover_scheduler_session(session: Any) -> None:
@@ -584,10 +584,38 @@ class ForecastScheduler:
                     first_as_of = min(f.as_of for f in unresolved)
                     observations = []
                     base_connector = build_target_aware_connector()
+                    capacity_connector = build_scheduler_connector()
                     for target in sorted({f.target for f in unresolved}):
+                        if target == "service:checkout:capacity_exceedance_24h":
+                            observations.extend(
+                                Observation(
+                                    observed_at=item.observed_at,
+                                    source=item.source,
+                                    series_id=target,
+                                    value=item.value,
+                                    unit=item.unit,
+                                    tags=item.tags,
+                                )
+                                for item in await capacity_connector.fetch(earliest, now)
+                            )
+                            continue
+                        if target == "friday:fleet:forecast_demand_24h":
+                            continue
                         if target not in {"service:checkout:capacity_exceedance_24h", "friday:fleet:forecast_demand_24h"}:
                             outcome_resolver.register_target_value_resolution(target)
-                        if target.startswith("trading:"):
+                        if target == "service:checkout:capacity_exceedance_24h":
+                            target_observations = [
+                                Observation(
+                                    observed_at=item.observed_at,
+                                    source=item.source,
+                                    series_id=target,
+                                    value=item.value,
+                                    unit=item.unit,
+                                    tags=item.tags,
+                                )
+                                for item in await capacity_connector.fetch(first_as_of, now)
+                            ]
+                        elif target.startswith("trading:"):
                             from futuris.connectors.market_target import MarketTargetConnector
                             from futuris.market_data.service import MarketDataBackbone
                             from futuris.infra.config import settings
@@ -610,18 +638,11 @@ class ForecastScheduler:
                                         )
                                     )
                                     continue
-                        if target == "service:checkout:capacity_exceedance_24h":
-                            target_observations = [
-                                Observation(
-                                    observed_at=item.observed_at,
-                                    source=item.source,
-                                    series_id=target,
-                                    value=item.value,
-                                    unit=item.unit,
-                                    tags=item.tags,
-                                )
-                                for item in await build_scheduler_connector().fetch(first_as_of, now)
-                            ]
+                            target_observations = await connector.fetch_for_target(
+                                target, first_as_of, now
+                            )
+                        elif target == "friday:fleet:forecast_demand_24h":
+                            target_observations = []
                         else:
                             target_observations = await connector.fetch_for_target(
                                 target, first_as_of, now
