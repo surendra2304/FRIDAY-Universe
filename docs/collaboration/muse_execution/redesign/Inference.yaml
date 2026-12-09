@@ -26,10 +26,7 @@
   outcome: 'Inference quota accounting: per-provider daily usage vs free-tier limits, warning before exhaustion'
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Merged commit SHA missing (only base b00f46fb + PR #314 cited); CI run URL missing (local pytest
-    only); deploy & live probe stale-host (Oracle Server 1, Nov 16 — .data/ JSONL lives locally on FRIDAY-Server);
-    80% warning & 429 lockout untested live (max bucket 5%); independent verdict unconfirmed (owner: claude, unnamed
-    inf-proofs crew, no verifier field).'
+  acceptance: "Match the repaired evidence pack to TASK-INF-007 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Merged commit SHA missing (only base b00f46fb + PR #314 cited); CI run URL missing (local pytest only); deploy & live probe stale-host (Oracle Server 1, Nov 16 — .data/ JSONL lives locally on FRIDAY-Server); 80% warning & 429 lockout untested live (max bucket 5%); independent verdict unconfirmed (owner: claude, unnamed inf-proofs crew, no verifier field). Verify the recorded behavior: Valid today (needs FRIDAY-Server re-probe) — per-provider daily/RPM quota accounting & GET /v1/quota still govern free-tier safety on FRIDAY-Server:8001."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/2/records/4
@@ -59,13 +56,12 @@
   source_id: TASK-INF-046
   title: Recover acceptance evidence for TASK-INF-046
   owner_lane: Inference
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-INF-046
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-INF-046 from TASK-INF-046. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-INF-046."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-INF-046 has a recorded MERGE_DUPLICATE disposition backed by Duplicate INF-019 follow-up timing record: TASK-INF-046 (CLOSED, \"Inference: Gemini completion time on ~9k-token prompts (INF-019 follow-up) - set the routing deadline from the evidence\") carries the same measurement execution as its sibling F1 runs (TASK-INF-047, TASK-INF-023, TASK-P9-09 and the rest of the series); Gemini designated TASK-INF-046 the family's single MERGE_DUPLICATE.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/14/records/0/members_merge_duplicate/0
 - id: FU-0235
   source_id: TASK-INF-CANON-02
@@ -2338,169 +2334,134 @@
   pool_reference: TASK-P22-794
 - id: FU-2014
   source_id: TASK-RP-IG-INF-01
-  title: BLOCKED_SOURCE — per-record title not in extract (lives only in the ChatGPT conversation)
+  title: "Reconcile the source requirements for TASK-RP-IG-INF-01"
   owner_lane: Inference
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-IG-INF-01 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-IG-INF-01 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-IG-INF-01 from TASK-RP-IG-INF-01. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/706
 - id: FU-2015
   source_id: TASK-RP-IG-INF-03
-  title: BLOCKED_SOURCE — per-record title not in extract (lives only in the ChatGPT conversation)
+  title: "Reconcile the source requirements for TASK-RP-IG-INF-03"
   owner_lane: Inference
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-IG-INF-03 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-IG-INF-03 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-IG-INF-03 from TASK-RP-IG-INF-03. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/707
 - id: FU-2016
   source_id: TASK-RP-IG-INF-06
-  title: BLOCKED_SOURCE — per-record title not in extract (lives only in the ChatGPT conversation)
+  title: "Reconcile the source requirements for TASK-RP-IG-INF-06"
   owner_lane: Inference
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-IG-INF-06 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-IG-INF-06 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-IG-INF-06 from TASK-RP-IG-INF-06. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/708
 - id: FU-2017
   source_id: TASK-RP-INF-001
   title: Audit both Oracle VMs and service/resource posture
   owner_lane: Inference
-  assignment: verify existing behavior
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract beyond title/probe
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
-    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-INF-001 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-INF-001 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-INF-001 from TASK-RP-INF-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/709
 - id: FU-2018
   source_id: TASK-RP-INF-002
-  title: BLOCKED_SOURCE — per-record title not in extract (lives only in the ChatGPT conversation)
+  title: "Reconcile the source requirements for TASK-RP-INF-002"
   owner_lane: Inference
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-INF-002 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-INF-002 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-INF-002 from TASK-RP-INF-002. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/710
 - id: FU-2019
   source_id: TASK-RP-INF-003-W5
   title: 'Wave 5: Inference key-pool health monitor — per-key live/dead/exhausted probing, third-party pool separate,
     fingerprints only'
   owner_lane: Inference
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract beyond title/probe
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-INF-003-W5 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-INF-003-W5 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-INF-003-W5 from TASK-RP-INF-003-W5. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/711
 - id: FU-2020
   source_id: TASK-RP-INF-005
   title: 'Inference model quality benchmark: fixed test set scored across the verified catalogue'
   owner_lane: Inference
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract beyond title/probe
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-INF-005 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-INF-005 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-INF-005 from TASK-RP-INF-005. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/712
 - id: FU-2021
   source_id: TASK-RP-INF-006
-  title: BLOCKED_SOURCE — per-record title not in extract (lives only in the ChatGPT conversation)
+  title: "Reconcile the source requirements for TASK-RP-INF-006"
   owner_lane: Inference
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-INF-006 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-INF-006 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-INF-006 from TASK-RP-INF-006. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/713
 - id: FU-2022
   source_id: TASK-RP-INF-008
-  title: BLOCKED_SOURCE — per-record title not in extract (lives only in the ChatGPT conversation)
+  title: "Reconcile the source requirements for TASK-RP-INF-008"
   owner_lane: Inference
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-INF-008 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-INF-008 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-INF-008 from TASK-RP-INF-008. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/714
 - id: FU-2023
   source_id: TASK-RP-INF-009
-  title: BLOCKED_SOURCE — per-record title not in extract (lives only in the ChatGPT conversation)
+  title: "Reconcile the source requirements for TASK-RP-INF-009"
   owner_lane: Inference
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-INF-009 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-INF-009 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-INF-009 from TASK-RP-INF-009. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/715
 - id: FU-2024
   source_id: TASK-RP-INF-049
-  title: BLOCKED_SOURCE — per-record title not in extract (lives only in the ChatGPT conversation)
+  title: "Reconcile the source requirements for TASK-RP-INF-049"
   owner_lane: Inference
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-INF-049 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-INF-049 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-INF-049 from TASK-RP-INF-049. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/716
 - id: FU-2030
   source_id: TASK-RP-WF-015-INFERENCE-001
   title: Preserve explicit inference model and honest completion metadata through cache
   owner_lane: Inference
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract beyond title/probe
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-WF-015-INFERENCE-001 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-WF-015-INFERENCE-001 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-WF-015-INFERENCE-001 from TASK-RP-WF-015-INFERENCE-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/722
