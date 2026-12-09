@@ -39,7 +39,7 @@ keeps manifests and rebuilds honest from here on.
 | FRIDAY | FRIDAY/requirements.txt | `FRIDAY/requirements.lock` | full resolver snapshot | 133 pins (cp311-target) |
 | Inference | Inference/requirements.txt | `Inference/requirements.lock` | full resolver snapshot | 32 pins (cp311-target) |
 | Memora | Memora/requirements.txt | `Memora/requirements.lock` | full resolver snapshot | 52 pins (cp311-target) |
-| Stratex | Stratex/requirements.txt | `Stratex/requirements.lock` | full resolver snapshot | 90 pins (cp311-target) |
+| Stratex | Stratex/requirements.txt | `Stratex/requirements.lock` | full resolver snapshot | 94 pins (cp311-target) |
 | Futuris | Futuris/requirements.txt | `Futuris/requirements.lock` | full resolver snapshot | 69 pins (cp311-target) |
 | IntelX | IntelX/requirements.txt | `IntelX/requirements.lock` | full resolver snapshot | 41 pins (cp311-target) |
 | Forge | Forge/requirements.txt | `Forge/requirements.lock` | full resolver snapshot | 46 pins (cp311-target) |
@@ -72,7 +72,7 @@ Python 3.12 installs neither a single agent's manifest nor its cp311
 lock — it installs the **per-server union lock**:
 
 - `deploy/requirements-server1.lock` — FRIDAY, Inference, Memora,
-  Stratex, Futuris, IntelX, Forge (198 packages).
+  Stratex, Futuris, IntelX, Forge (199 packages).
 - `deploy/requirements-server2.lock` — Sentinel, Cortex, VyralX
   (123 packages).
 

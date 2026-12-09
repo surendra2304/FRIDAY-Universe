@@ -53,6 +53,7 @@ jobs:
               - 'VyralX/**'
               - 'IntelX/**'
               - 'Futuris/**'
+              - 'Stratex/deployment/stratex-heatwave-reverse-tunnel.service'
               - 'mesh/**'
               - 'deploy/**'
               - 'scripts/**'
@@ -80,6 +81,7 @@ jobs:
               - '!tests/test_fleet_cd_aws_specialists.py'
               - '!deploy/friday-inference-tunnel.service'
               - '!deploy/configure_server2_inference_tunnel.sh'
+              - '!Stratex/deployment/stratex-heatwave-reverse-tunnel.service'
               - '!.github/workflows/deploy-monorepo.yml'
               - '!.github/workflows/owner-workflows.yml'
 
@@ -495,6 +497,26 @@ jobs:
             echo "Changed folders detected: $CHANGED_AGENTS"
 
             bash deploy/configure_server2_inference_tunnel.sh
+
+            if printf '%s\n' "$CHANGED_FILES" | grep -Fxq 'Stratex/deployment/stratex-heatwave-reverse-tunnel.service'; then
+              echo "=== Installing loopback-only Stratex HeatWave SSH tunnel ==="
+              sudo install -m 0644 Stratex/deployment/stratex-heatwave-reverse-tunnel.service /etc/systemd/system/Stratex-HeatWave-Tunnel.service
+              sudo systemctl daemon-reload
+              sudo systemctl enable --now Stratex-HeatWave-Tunnel.service
+              MYSQL_TUNNEL_READY=""
+              for _ in $(seq 1 8); do
+                if ssh -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5 ubuntu@13.211.78.20 "timeout 4 bash -c 'echo > /dev/tcp/127.0.0.1/13306' >/dev/null 2>&1"; then
+                  MYSQL_TUNNEL_READY=yes
+                  break
+                fi
+                sleep 2
+              done
+              if [ "$MYSQL_TUNNEL_READY" != yes ]; then
+                echo "::error::Stratex HeatWave reverse tunnel did not reach MySQL through Stratex-Server loopback port 13306."
+                exit 1
+              fi
+              echo "Stratex HeatWave MySQL handshake path verified through Oracle Server 2; remote bind is loopback-only."
+            fi
             
             SERVER2_AGENTS=("VyralX" "IntelX" "Futuris")
             # ── TASK-REL-098 failed-deploy recovery guard ──────────────────
@@ -866,6 +888,19 @@ jobs:
 
             CHANGED_AGENTS=$(git diff --name-only $OLD_REV HEAD 2>/dev/null | awk -F/ '{print $1}' | sort -u)
             echo "Changed folders detected: $CHANGED_AGENTS"
+
+            if echo "$CHANGED_AGENTS" | grep -qw "Stratex"; then
+              PYMYSQL_VERSION=$(awk -F'==' '$1 == "pymysql" {print $2}' Stratex/requirements.lock)
+              if [ -z "$PYMYSQL_VERSION" ]; then
+                echo "::error::PyMySQL is missing from the Stratex dependency lock."
+                exit 1
+              fi
+              INSTALLED_PYMYSQL_VERSION=$(/opt/friday_universe/venv/bin/python -c 'import pymysql; print(pymysql.__version__)' 2>/dev/null || true)
+              if [ "$INSTALLED_PYMYSQL_VERSION" != "$PYMYSQL_VERSION" ]; then
+                echo "=== Installing Stratex's locked PyMySQL driver ==="
+                /opt/friday_universe/venv/bin/python -m pip install --disable-pip-version-check --no-deps "PyMySQL==$PYMYSQL_VERSION"
+              fi
+            fi
 
             # Fleet layout since 2026-11-24: Stratex lives on Stratex-Server (AWS).
             # The Server 1 Stratex units are stopped + disabled sleeping backups;

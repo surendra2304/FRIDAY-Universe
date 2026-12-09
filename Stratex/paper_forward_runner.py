@@ -646,7 +646,7 @@ class ForwardHealth:
         self.portfolio = "MISSING"
         self.persistence = "LOCAL_EPHEMERAL_ONLY"
         self.reconciliation = "OK"
-        self.storage_scope = "CONTAINER_LOCAL_EPHEMERAL"
+        self.storage_scope = "HOST_LOCAL_UNREPLICATED"
         self.cloud_persistence_status = "NOT_CONFIGURED"
         self.portfolio_file_status = "MISSING"
         self.ledger_file_status = "MISSING"
@@ -655,6 +655,17 @@ class ForwardHealth:
         self.persistence_failure_latched = False
         self.experiment_started_at = experiment_started_at
         self.last_update = time.time()
+        self._cloud_mirror = None
+        self._cloud_mirror_misconfigured = False
+        self._cloud_retry_after = 0.0
+        try:
+            from stratex_agents.forward_mysql_persistence import ForwardMySQLMirror
+
+            self._cloud_mirror = ForwardMySQLMirror.from_env()
+        except ValueError as exc:
+            self._cloud_mirror_misconfigured = True
+            self.cloud_persistence_status = "MISCONFIGURED"
+            logger.error("Forward MySQL persistence configuration invalid: %s", exc)
 
     def set(self, component: str, state: str):
         setattr(self, component, state)
@@ -662,7 +673,7 @@ class ForwardHealth:
         return self._persist()
 
     def refresh_local_storage_status(self, portfolio_path, ledger_path, signal_path):
-        """Verify local artifacts without describing them as cloud-durable."""
+        """Verify local artifacts and mirror them to HeatWave when configured."""
         self.portfolio_file_status = _verify_json_file(portfolio_path)
         self.ledger_file_status = _verify_jsonl_file(ledger_path)
         self.signal_log_file_status = _verify_jsonl_file(signal_path)
@@ -680,10 +691,60 @@ class ForwardHealth:
         if self.persistence_failure_latched:
             self.persistence = "WRITE_FAILED"
             self.portfolio = "WRITE_FAILED"
+        if self._cloud_mirror is not None and time.monotonic() >= self._cloud_retry_after:
+            previous = (self.persistence, self.storage_scope, self.cloud_persistence_status)
+            self.persistence = "OK" if not self.persistence_failure_latched else "WRITE_FAILED"
+            self.storage_scope = "MYSQL_HEATWAVE_AND_HOST_LOCAL_RECOVERY"
+            self.cloud_persistence_status = "OK"
+            try:
+                result = self._cloud_mirror.sync(
+                    ledger_path=ledger_path,
+                    signal_path=signal_path,
+                    equity_path=EQUITY_CURVE_FILE,
+                    portfolio_path=portfolio_path,
+                    health=self._health_snapshot(),
+                )
+                logger.info(
+                    "Forward artifacts mirrored to MySQL HeatWave: events=%d states=%d",
+                    result["events_synced"],
+                    result["states_synced"],
+                )
+                self._cloud_retry_after = 0.0
+            except Exception as exc:
+                _, self.storage_scope, _ = previous
+                self.persistence = (
+                    "WRITE_FAILED" if self.persistence_failure_latched
+                    else "CLOUD_UNAVAILABLE"
+                )
+                self.cloud_persistence_status = "UNAVAILABLE"
+                self._cloud_retry_after = time.monotonic() + 15.0
+                logger.warning(
+                    "Forward MySQL persistence unavailable (%s); local evidence retained",
+                    type(exc).__name__,
+                )
+        elif self._cloud_mirror_misconfigured:
+            self.cloud_persistence_status = "MISCONFIGURED"
         if not self._persist():
             self.portfolio = "WRITE_FAILED"
             return False
         return True
+
+    def _health_snapshot(self):
+        return {
+            "market_data": self.market_data,
+            "strategy": self.strategy,
+            "portfolio": self.portfolio,
+            "persistence": self.persistence,
+            "reconciliation": self.reconciliation,
+            "storage_scope": self.storage_scope,
+            "cloud_persistence_status": self.cloud_persistence_status,
+            "portfolio_file_status": self.portfolio_file_status,
+            "ledger_file_status": self.ledger_file_status,
+            "signal_log_file_status": self.signal_log_file_status,
+            "local_write_status": self.local_write_status,
+            "experiment_started_at": self.experiment_started_at,
+            "last_update": self.last_update,
+        }
 
     def mark_persistence_failure(self):
         self.persistence_failure_latched = True

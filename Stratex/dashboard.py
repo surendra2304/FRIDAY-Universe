@@ -3207,6 +3207,7 @@ def api_paper_forward_status():
         and health_data.get("portfolio_file_status") == "VALID"
         and health_data.get("ledger_file_status") == "VALID"
         and health_data.get("persistence") == "OK"
+        and health_data.get("cloud_persistence_status") in ("OK", "NOT_CONFIGURED")
         and portfolio is not None
         and ledger is not None
     ):
@@ -3219,6 +3220,8 @@ def api_paper_forward_status():
         validation_reasons.append("RUNNER_HEALTH_EVIDENCE_MISSING")
     elif runner_status != "HEALTHY":
         validation_reasons.append("RUNNER_NOT_HEALTHY")
+    if health_data and health_data.get("cloud_persistence_status") not in ("OK", "NOT_CONFIGURED"):
+        validation_reasons.append("CLOUD_PERSISTENCE_UNAVAILABLE")
     if portfolio is None:
         validation_reasons.append("PAPER_PORTFOLIO_MISSING")
     if ledger is None:
@@ -3253,9 +3256,19 @@ def api_paper_forward_status():
     return jsonify({
         "status": "AVAILABLE" if available else "UNAVAILABLE",
         "runner_status": runner_status,
-        "storage_scope": "CONTAINER_LOCAL_EPHEMERAL",
-        "durability_status": "NON_DURABLE_LOCAL_FILESYSTEM",
-        "cloud_persistence_status": "NOT_CONFIGURED",
+        "storage_scope": (
+            health_data.get("storage_scope", "HOST_LOCAL_UNREPLICATED")
+            if health_data else "HOST_LOCAL_UNREPLICATED"
+        ),
+        "durability_status": (
+            "DURABLE_CLOUD_AND_HOST_LOCAL"
+            if health_data and health_data.get("cloud_persistence_status") == "OK"
+            else "NON_DURABLE_LOCAL_FILESYSTEM"
+        ),
+        "cloud_persistence_status": (
+            health_data.get("cloud_persistence_status", "NOT_CONFIGURED")
+            if health_data else "NOT_CONFIGURED"
+        ),
         "local_write_status": health_data.get("local_write_status") if health_data else "UNKNOWN",
         "artifact_statuses": {
             "health": "VALID" if health_data is not None else "MISSING_OR_INVALID",

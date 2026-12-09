@@ -43,3 +43,5 @@ google-genai>=2.0.0,<4.0.0
 
 # Oracle Autonomous Database driver for the durable order-intent ledger.
 oracledb>=2.5.0,<27.0.0
+# Pure-Python MySQL driver for the Stratex HeatWave paper-forward evidence mirror.
+PyMySQL>=1.1.1,<2.0.0

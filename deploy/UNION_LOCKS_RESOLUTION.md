@@ -1,6 +1,6 @@
 # Per-server union locks — resolution table & proof (Python 3.12 upgrade)
 
-Artifacts: `deploy/requirements-server1.lock` (198 packages) and
+Artifacts: `deploy/requirements-server1.lock` (199 packages) and
 `deploy/requirements-server2.lock` (123 packages). These are the frozen
 union sets the cutover windows build `venv312` from (PLAN.md §5 step 2;
 plan work item W5, coordinator brief W2).
