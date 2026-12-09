@@ -12,7 +12,9 @@
       "procedure": "Speak the same bounded Telugu–English research question twice, including once after reconnect.",
       "pass": "Both turns return one audible answer, at least one citation that supports the answer, and one correlated FRIDAY→IntelX→FRIDAY receipt. Record speech-end to first-audio time for both.",
       "fail": "Disconnect before completion. No false success and no duplicate specialist dispatch after retry.",
-      "depends_on": [],
+      "depends_on": [
+        "UTP-023"
+      ],
       "status": "proposed"
     },
     {
@@ -316,6 +318,149 @@
       "depends_on": [
         "UTP-008"
       ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-023",
+      "lane": "FRIDAY",
+      "origin": "new",
+      "title": "Separate hearing, understanding, and speaking in the voice baseline",
+      "source": "Owner reports FRIDAY sometimes hears him but replies are unreliable; UTP-001 and UTP-016 test different later behaviors",
+      "fixture": "Scripted LiveKit test room with short synthetic or consented Telugu, English and mixed-language audio; independent output capture",
+      "procedure": "Run two fixed utterances per language condition in quiet, then repeat with a bounded noise fixture. Save input playback receipt, transcript, extracted intent and returned audio independently.",
+      "pass": "Each quiet fixture recognizes the intended request, emits one intelligible audible response, and records speech-end to first-audio delay. Record transcript/intent accuracy and audio failures separately for noise; do not pool them into one pass.",
+      "fail": "Missing transcript, wrong intent, empty output stream or no playback are distinct failures. Do not count a text-only response as voice success.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-024",
+      "lane": "Memora",
+      "origin": "redesign",
+      "title": "Prove deletion propagates to recall, including after restart",
+      "source": "FU-X27; UTP-017 covers promotion, not revocation",
+      "fixture": "Disposable owner and guest scopes, synthetic value, disposable cache and replica fixtures",
+      "procedure": "Prime recall with a synthetic value, revoke it as the owner, then query using FRIDAY, direct retrieval and warmed cache after restart.",
+      "pass": "Owner-visible completion requires no recall of the removed value through any tested path; the receipt lists each affected replica/cache and its actual status. Guest cannot read the value at any point.",
+      "fail": "A lagging replica reports pending and may not expose data through recall while revoked.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-025",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Prevent fallback and cache results from crossing tenant boundaries",
+      "source": "FU-X10; UTP-003 checks model identity and deadline but not isolation",
+      "fixture": "Offline gateway with two synthetic tenants and distinct cached summaries using the same prompt key",
+      "procedure": "Warm both tenant caches, simulate a provider outage for one tenant, then issue overlapping retries through the standard gateway route.",
+      "pass": "Each response uses only its own fixture and identifies the actual fallback or typed failure. No other tenant's cached text or receipt is returned, even when request keys overlap.",
+      "fail": "Missing tenant context fails closed instead of selecting a shared cache entry.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-026",
+      "lane": "IntelX",
+      "origin": "new",
+      "title": "Resume one interrupted source intake without false freshness",
+      "source": "Gap: live IntelX report establishes a recent document but not replay/restart behavior; UTP-004 covers normal delivery",
+      "fixture": "Local source fixture with two dated observations and a durable intake cursor",
+      "procedure": "Ingest the first observation, stop the fixture between persist and cursor update, then resume and fetch both observations with overlapping page tokens.",
+      "pass": "One logical record and one delivery per observation; the cursor progresses only after persistence, and freshness timestamps reflect the observation time and last successful fetch separately.",
+      "fail": "When the fixture is unavailable, report stale/unavailable, not zero findings or fresh data.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-027",
+      "lane": "Futuris",
+      "origin": "redesign",
+      "title": "Tell an upstream outage from a genuinely empty observation window",
+      "source": "FU-X14; distinct from the synthetic-source condition in UTP-005",
+      "fixture": "Disposable forecast input with one complete quiet window and one deliberate IntelX intake outage",
+      "procedure": "Score both labeled windows through the normal forecast API and compare dashboard coverage and downstream advisory fields.",
+      "pass": "The complete quiet window reports measured zero with full coverage. The outage reports incomplete coverage and abstains when evidence is insufficient. Mirrored fields agree and include timestamps.",
+      "fail": "If an ingestion watermark is unavailable, it cannot be silently replaced by a current timestamp or treated as a measured zero.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-028",
+      "lane": "Stratex",
+      "origin": "new",
+      "title": "Handle a delayed demo fill without double-booking fees",
+      "source": "Gap: UTP-006 reconciles a completed demo window; UTP-020 tests the breaker, not out-of-order fill completion",
+      "fixture": "Offline demo ledger and mock venue fixture, no exchange credentials or order submission",
+      "procedure": "Deliver a fee-bearing fill after the first reconciliation; deliver the same fill twice and re-run the original window.",
+      "pass": "First run explicitly marks an unresolved fill. After the delayed fill, the two reruns produce the same single fill, fees and P&L, traceable to the venue fixture ID.",
+      "fail": "Conflicting duplicates go to reconciliation instead of replacing the earlier fill silently; reject live-mode inputs.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-029",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Restore a working tool revision and retain a scoped lesson",
+      "source": "FU-X30; distinct from UTP-007's initial consumer integration",
+      "fixture": "Disposable versioned Forge tool and consumer fixture, plus test-only Memora identity",
+      "procedure": "Run a known working tool revision, introduce a synthetic consumer regression, then use the ordinary local rollback path and record the outcome.",
+      "pass": "The original consumer input passes again on the prior revision. A redacted lesson references both revisions and the failing/passing receipt; an unrelated identity cannot read the private fixture.",
+      "fail": "A missing prior revision stops the rollback and reports blocked without claiming restored service.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-030",
+      "lane": "Sentinel",
+      "origin": "redesign",
+      "title": "Recover approval state without duplicating a notification or action",
+      "source": "FU-X17 adapted to approval handling; UTP-008 already covers exact-action binding",
+      "fixture": "Disposable approval store, mock notification sink, fake clock and counted no-op executor",
+      "procedure": "Start an approval, simulate notification sink outage and restart, replay the same receipt after recovery, and advance the fake clock beyond expiry.",
+      "pass": "At most one logical notification is linked to the decision; a valid test approval executes the no-op once, expired approval executes zero times, and state persists consistently across restart.",
+      "fail": "No real notification, external message, or high-risk operation is sent. An unknown approval remains non-executable.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-031",
+      "lane": "Cortex",
+      "origin": "new",
+      "title": "Record one tenant-scoped outcome after an interrupted call",
+      "source": "Gap: FU-0801 and FU-0802 lack full historical criteria; independent requirement, not a claim to have restored them",
+      "fixture": "Two disposable tenant identity fixtures, synthetic call outcome and local call delivery stub",
+      "procedure": "Send a tenant-scoped completion event twice across a simulated disconnect, read the outcome through the normal CRM surface, and query from an unrelated tenant.",
+      "pass": "One outcome retains the expected lead ID, time, disposition and follow-up state; unrelated tenant sees nothing. A recoverable retry does not create a second outcome.",
+      "fail": "Missing tenant identity prevents write; partial input marks the outcome incomplete instead of filling fields with guesses.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-032",
+      "lane": "VyralX",
+      "origin": "new",
+      "title": "Recover a failed render without losing permissions or duplicating output",
+      "source": "Gap: UTP-010 validates one healthy render; UTP-021 pre-renders eligibility",
+      "fixture": "Authorized local footage and music fixtures, render queue and offline storage sink",
+      "procedure": "Interrupt a synthetic job before final output is stored, retry using the same job ID, and compare rights/caption metadata with the original input.",
+      "pass": "Exactly one playable final render, one final receipt and preserved rights/caption metadata. Partial output is not visible as complete and can be cleaned safely.",
+      "fail": "If rights or audio rights metadata is withdrawn before retry, block finalization and make no platform request.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-033",
+      "lane": "Integration",
+      "origin": "new",
+      "title": "Prove independent agent work continues when one lane is blocked",
+      "source": "Gap: owner requires all ten lanes to advance where independent; prior queue emphasized one voice journey",
+      "fixture": "Disposable fleet harness with one harmless synthetic assignment per lane and one injected failure",
+      "procedure": "Start all ten fixtures, block one specialist, and repeat with a different blocked lane. Inspect the common task ledger and user-visible status.",
+      "pass": "Independent work completes with its own receipts. Only actual dependents wait; failed or missing evidence is shown accurately by lane. No task is credited solely from reachability.",
+      "fail": "A failed queue or shared dependency has an explicit shared impact; never pretend downstream work completed.",
+      "depends_on": [],
       "status": "proposed"
     }
   ]

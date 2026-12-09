@@ -5,7 +5,7 @@ This separate queue is for selected, redesigned work and new assignments that cl
 ## Start here
 
 1. Open [the index](index.csv) and [task definitions](tasks.json).
-2. First wave: UTP-001 sourced voice, UTP-002 scoped recall, UTP-003 routing, UTP-004 cited inputs, UTP-008 safe approvals and UTP-011 retry behavior. Run disposable baselines; only repair what demonstrably fails. Keep all ten agents represented as later waves unblock.
+2. Advance the ten independent lanes together. [Batch 03](review-batch-03.md) gives each agent an isolated first stress scenario. Voice reliability (UTP-023) gates the sourced voice journey, not independent specialist work. Begin agent execution and behavioral testing after the task-design phase.
 3. A task counts as implemented only with a revision and a passing check. Production-verified is separate and requires evidence from the normal entry point. A health response is not a completed journey. The owner microphone session and deployments are not implied by these proposals.
 
 Each row specifies an input/entry point, expected output, failure case, dependencies, and source or documented gap. Attach sanitized evidence with actual result, target, time, and revision. Keep repeats as receipts, not new tasks, unless they prove a different behavior. Illustrative source links are in the original [assignment index](../muse_execution/redesign/index.csv) and [dispatch notes](../muse_execution/START_HERE.md).
@@ -14,7 +14,7 @@ All exchange testing is offline/demo only. No live trading, paid spend, producti
 
 ## Initial batch
 
-22 assignments: 16 redesigns and 6 newly scoped tasks. See [the second source review batch](review-batch-02.md) for what was combined and why. This is a first wave, not a verdict on every legacy record. UTP-013 is implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
+33 assignments: 21 redesigns and 12 newly scoped tasks. See [the second source review batch](review-batch-02.md) for what was combined and why. This is a first wave, not a verdict on every legacy record. UTP-013 is implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
 
 ## Verify the pool offline
 
