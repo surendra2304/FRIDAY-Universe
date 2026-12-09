@@ -32,3 +32,7 @@ UTP-030,Sentinel,redesign,proposed,"Recover approval state without duplicating a
 UTP-031,Cortex,new,proposed,"Record one tenant-scoped outcome after an interrupted call"
 UTP-032,VyralX,new,proposed,"Recover a failed render without losing permissions or duplicating output"
 UTP-033,Integration,new,proposed,"Prove independent agent work continues when one lane is blocked"
+UTP-034,Inference,redesign,proposed,"Enforce provider quota without spending real quota"
+UTP-035,Forge,redesign,proposed,"Do not complete a build from a missing task graph"
+UTP-036,IntelX,redesign,proposed,"Keep unsynthesized evidence without presenting it as a verified answer"
+UTP-037,Cortex,redesign,proposed,"Reject incomplete recommendation inputs instead of inventing scores"

@@ -12,9 +12,9 @@ Each row specifies an input/entry point, expected output, failure case, dependen
 
 All exchange testing is offline/demo only. No live trading, paid spend, production restarts, publication, outside messaging, or access to personal accounts is authorized by a task definition. Use disposable tenants, sources with permission, and no-op execution sinks where needed.
 
-## Initial batch
+## Current queue
 
-33 assignments: 21 redesigns and 12 newly scoped tasks. See [the second source review batch](review-batch-02.md) for what was combined and why. This is a first wave, not a verdict on every legacy record. UTP-013 is implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
+37 assignments: 25 redesigns and 12 newly scoped tasks. [Batch 04](review-batch-04.md) records the latest source decisions. See [the second source review batch](review-batch-02.md) for what was combined and why. This is a first wave, not a verdict on every legacy record. UTP-013 is implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
 
 ## Verify the pool offline
 

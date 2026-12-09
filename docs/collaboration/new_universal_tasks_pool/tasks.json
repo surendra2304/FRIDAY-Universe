@@ -462,6 +462,58 @@
       "fail": "A failed queue or shared dependency has an explicit shared impact; never pretend downstream work completed.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-034",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Enforce provider quota without spending real quota",
+      "source": "FU-0081 (TASK-INF-007)",
+      "fixture": "Local quota store, injected clock, and two stub providers; no real keys or network",
+      "procedure": "Configure provider A with a daily cap of 10 and warning threshold of 80%, and provider B with an independent cap. Read GET /v1/quota at 7, 8, and 10 successful A calls. Attempt an 11th A call, then advance the test clock across the configured reset.",
+      "pass": "A reports 7, 8, and 10 used, first warns at 8, and the pinned 11th A request returns 429 without reaching the provider. B remains available and unchanged by A’s usage. After reset A accepts one new request and records one used.",
+      "fail": "If a request is not admitted, no provider stub call may be recorded; the quota view must not claim a reset before the configured boundary.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-035",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Do not complete a build from a missing task graph",
+      "source": "FU-0142 (TASK-FRG-012)",
+      "fixture": "Local Forge worker and disposable graph store; use the same persistence interface as a worker restart",
+      "procedure": "Save a dependency graph whose serialized representation exceeds the store’s documented single-bind boundary. Complete the first node, reload the worker, and drain the graph. Separately reload missing, malformed, and unexpectedly empty stored graphs for an in-progress task.",
+      "pass": "After reload the valid graph retains exactly the original node IDs and edges, each remaining dependent node runs once in order, and the task completes only after its last required node. Invalid graphs produce identifiable failure or blocked receipts and execute no additional nodes.",
+      "fail": "A missing or partial graph may not be treated as an empty successful build. If a fixture cannot exercise the production persistence adapter, report adapter coverage as unverified.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-036",
+      "lane": "IntelX",
+      "origin": "redesign",
+      "title": "Keep unsynthesized evidence without presenting it as a verified answer",
+      "source": "FU-0096 (TASK-REL-016); FU-0100 (TASK-INT-009)",
+      "fixture": "Local IntelX research entry point with allowed dated source fixtures and a stub synthesis adapter",
+      "procedure": "Submit a question with one supported quote and one plausible but unsupported quote. Check the grounded result, then repeat with a synthesis failure after intake and read back the research receipt.",
+      "pass": "The normal result links the supported quote to its source and excludes the unsupported quote from verified claims. On synthesis failure the receipt retains the raw findings with their original source IDs and an explicit unsynthesized state, and supplies zero newly verified claims downstream.",
+      "fail": "Neither a stale prior summary nor raw search text is presented as a new verified synthesis. A recovered attempt is counted separately from the failed receipt.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-037",
+      "lane": "Cortex",
+      "origin": "redesign",
+      "title": "Reject incomplete recommendation inputs instead of inventing scores",
+      "source": "FU-0013 (TASK-REL-047-D)",
+      "fixture": "Local Cortex recommendation entry point and disposable decision-log store",
+      "procedure": "Submit a complete matrix with two choices and predetermined valid scores, then repeat with a required cell removed. Read back both decision receipts.",
+      "pass": "The complete input returns its expected choice. The incomplete input returns HTTP 422 identifying the missing cell, logs exactly one rejected_incomplete decision for that request ID, and emits no selection or score.",
+      "fail": "The missing cell must not be silently imputed or converted to zero. Record the tested service revision; a local pass does not reconcile the live host.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }
