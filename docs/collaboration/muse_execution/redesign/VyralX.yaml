@@ -89,9 +89,7 @@
     batch note.'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Forecasts-everything: open target registry + measured-series provider path (VyralX domain, IntelX/VyralX
-    volume + fleet forecast-demand targets) — a distinct registry build, prioritised by Gemini in the futuris_verified_pre_audit
-    batch note.'
+  acceptance: "Register a non-market measured-series target and run a forecast against its stored observations. Verify source and units on the result; insufficient history produces an explicit refusal."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/13/records/11
