@@ -118,3 +118,21 @@ class SyntheticTelemetryConnector(BaseConnector):
             observations.append(obs)
 
         return observations
+
+
+class ProductionSyntheticTelemetryDisabledConnector(SyntheticTelemetryConnector):
+    """Keep the synthetic connector's fail-closed provenance in production.
+
+    The production scheduler must not turn an unconfigured telemetry source
+    into plausible-looking forecasts. Returning no rows leaves callers to
+    report that the input is unavailable. Explicit synthetic use remains
+    available to demos, tests, and backtests outside this production factory.
+    """
+
+    async def fetch(self, start: datetime, end: datetime) -> list[Observation]:
+        return []
+
+    def generate_series(
+        self, start: datetime, end: datetime, step_minutes: int = 5
+    ) -> list[Observation]:
+        return []

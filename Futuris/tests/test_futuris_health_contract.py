@@ -26,8 +26,9 @@ def test_production_synthetic_telemetry_downgrades_forecasting(monkeypatch):
         "2026-12-08T00:00:00+00:00",
     )
     assert cap["state"] == "degraded"
-    assert cap["detail"] == "SYNTHETIC_PRODUCTION_INPUTS"
-    assert "real-world forecast inputs are not verified" in cap["evidence"]
+    assert cap["detail"] == "SYNTHETIC_SOURCE_DISABLED"
+    assert "synthetic telemetry is disabled in production" in cap["evidence"]
+    assert "scheduled forecasts have no real input" in cap["evidence"]
 
 
 def test_production_remote_telemetry_source_stays_unknown_without_live_probe(monkeypatch):
@@ -111,7 +112,7 @@ async def test_production_synthetic_input_makes_health_degraded(
     assert data["capabilities"]["forecasting"]["state"] == "degraded"
     assert (
         data["capabilities"]["forecasting"]["detail"]
-        == "SYNTHETIC_PRODUCTION_INPUTS"
+        == "SYNTHETIC_SOURCE_DISABLED"
     )
 
 

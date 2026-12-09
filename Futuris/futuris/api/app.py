@@ -550,7 +550,7 @@ def _apply_production_input_status(
 
     The local model probe is deliberately deterministic and proves only that the
     model code can fit and predict. Production readiness also depends on the
-    scheduler's telemetry source. Synthetic inputs are explicitly degraded;
+    scheduler's telemetry source. A synthetic source is disabled and degraded;
     configured remote sources remain unknown until a live data probe exists.
     """
     from futuris.infra.config import settings
@@ -563,10 +563,10 @@ def _apply_production_input_status(
 
     source = settings.FUTURIS_TELEMETRY_SOURCE
     if source == "synthetic":
-        detail = "SYNTHETIC_PRODUCTION_INPUTS"
+        detail = "SYNTHETIC_SOURCE_DISABLED"
         evidence = (
-            "local model fit passed, but the production scheduler uses synthetic telemetry; "
-            "real-world forecast inputs are not verified"
+            "local model fit passed, but synthetic telemetry is disabled in production; "
+            "scheduled forecasts have no real input until a live source is configured"
         )
         state = "degraded"
     else:

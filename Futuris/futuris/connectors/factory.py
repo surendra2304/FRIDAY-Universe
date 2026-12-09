@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from futuris.connectors.base import BaseConnector
 from futuris.infra.config import settings
+from futuris.upgrade.safe_config import is_production_environment
 
 
 def build_scheduler_connector() -> BaseConnector:
@@ -23,7 +24,13 @@ def build_scheduler_connector() -> BaseConnector:
         from futuris.connectors.vyralx import VyralXConnector
 
         return VyralXConnector(base_url=settings.VYRALX_URL, api_key=settings.VYRALX_API_KEY)
-    from futuris.connectors.synthetic_telemetry import SyntheticTelemetryConnector
+    from futuris.connectors.synthetic_telemetry import (
+        ProductionSyntheticTelemetryDisabledConnector,
+        SyntheticTelemetryConnector,
+    )
+
+    if is_production_environment(settings.APP_ENV):
+        return ProductionSyntheticTelemetryDisabledConnector(seed=42)
 
     return SyntheticTelemetryConnector(seed=42)
 

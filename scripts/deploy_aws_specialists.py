@@ -57,15 +57,20 @@ EXPECTED_PREIMAGES = {
         "app/services/viral_framing.py": "96283ee9cd100b64753ca2c7efc8b33ef0823bb4",
     },
     "Futuris": {
+        # Live API file re-read immediately before the production-status wording change.
+        "futuris/api/app.py": "942e03f78b139bf5bf083901b17f75f7873238e4",
         # Exact live blob re-read from IntelX-Server after a previous deploy;
         # the active scheduler imports build_target_aware_connector from it.
         "futuris/connectors/factory.py": "d4450793459783c179dd43d702e8160936ce03d5",
         # Exact live blob re-read from IntelX-Server before the fail-closed update.
         "futuris/connectors/market_target.py": "5a7848428ce09896c3186f94e42f7de9fb3f01a5",
+        # Live copy matches the tracked main blob; production synthetic
+        # fallback must be replaced together with the source factory.
+        "futuris/connectors/synthetic_telemetry.py": "7abb4c10c61b32660e258b64a4c6ba69095a9744",
         "futuris/core/universe_domains.py": "beed0ce0729798132ea43dc4c84727f944397f65",
-        # The live forecast API still uses this older engine; include it so
-        # target-aware ingestion reaches user-requested forecasts as well.
-        "futuris/core/engine.py": "e2b1e6bd8b8914ec21791954a074dc8047a4d5fb",
+        # Re-read immediately before this change: the live engine matches
+        # current main, so stale preimage e2b1e6bd must not block deployment.
+        "futuris/core/engine.py": "b76334a7eb916a1461a9db5000c8d6f349b4e163",
         "futuris/infra/scheduler.py": "0e898ad2a6c25bb3a3d851ece7bc0392152e53d2",
     },
     "IntelX": {

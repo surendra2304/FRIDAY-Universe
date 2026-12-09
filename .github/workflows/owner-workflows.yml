@@ -387,6 +387,7 @@ jobs:
           python -m pip install -r Futuris/requirements.txt aiosqlite
           python -m pytest -q \
             Futuris/tests/test_futuris_health_contract.py \
+            Futuris/tests/test_production_synthetic_connector_fail_closed.py \
             Futuris/tests/api/test_health.py \
             Futuris/tests/test_webhook_json_safe.py \
             Futuris/tests/api/test_hostile_inputs.py \
