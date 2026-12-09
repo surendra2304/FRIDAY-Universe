@@ -8,9 +8,7 @@
     boundary; re-probe on Oracle Server 1:8002.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'CI run URLs missing (3 PRs: #807/#824/#826); deploy & live matrix stale across migrated topology
-    (probed Nov 17 on S1/S2 before AWS migration; 3 P19-22 / P22-10 / P22-317 confirm drift); independent verdict
-    missing (muse_ai self-reported).'
+  acceptance: "Match the repaired evidence pack to TASK-MEM-005-R1 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URLs missing (3 PRs: #807/#824/#826); deploy & live matrix stale across migrated topology (probed Nov 17 on S1/S2 before AWS migration; 3 P19-22 / P22-10 / P22-317 confirm drift); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Valid today (re-verify live) — per-agent keys & scoped delegation enforce the three-section private/inter-agent/universal boundary; re-probe on Oracle Server 1:8002."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/1/records/5
@@ -27,9 +25,7 @@
     -> SEMANTIC promotion composes cleanly with three-section promotion sweeps.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'CI run URLs missing (validate pair failed as "flake"); PR #829 merge SHA omitted; independent verdict
-    missing for post-fix live leg (supervisor review predated broken PR #829 and its re-run). Probed on Oracle Server
-    1 (Nov 17).'
+  acceptance: "Match the repaired evidence pack to TASK-IG2-MEM-01 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URLs missing (validate pair failed as \"flake\"); PR #829 merge SHA omitted; independent verdict missing for post-fix live leg (supervisor review predated broken PR #829 and its re-run). Probed on Oracle Server 1 (Nov 17). Verify the recorded behavior: Valid today (partially overlaps promotion) — BM25 + /v1/capture/* loop remains active; verify its EPISODIC -> SEMANTIC promotion composes cleanly with three-section promotion sweeps."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/1/records/8
@@ -46,9 +42,7 @@
     not superseded, lower priority than core recall/promotion work.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'CI run URLs missing (validate pair failed as "flake"); PR #819 merge SHA omitted; independent verdict
-    missing for post-fix live leg (supervisor review predated PR #819 and its re-run). Probed on Oracle Server 1
-    (Nov 17).'
+  acceptance: "Match the repaired evidence pack to TASK-IG2-MEM-02 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URLs missing (validate pair failed as \"flake\"); PR #819 merge SHA omitted; independent verdict missing for post-fix live leg (supervisor review predated PR #819 and its re-run). Probed on Oracle Server 1 (Nov 17). Verify the recorded behavior: Valid today (P1 / orthogonal) — procedural /v1/skills/* loop is independent of three-section memory, not superseded, lower priority than core recall/promotion work."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/1/records/9
@@ -63,8 +57,7 @@
   outcome: Valid today — systemic deploy/boot Alembic migration guard on Oracle Server 1 (BATCH_CERTIFY candidate).
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: CI run URL missing; independent verdict missing (muse_ai self-reported). Merged (eb6d74ca), deployed
-    (mem009.conf ExecStartPre) & live-probed on Oracle Server 1 (Nov 17).
+  acceptance: "Match the repaired evidence pack to TASK-MEM-009 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing; independent verdict missing (muse_ai self-reported). Merged (eb6d74ca), deployed (mem009.conf ExecStartPre) & live-probed on Oracle Server 1 (Nov 17). Verify the recorded behavior: Valid today — systemic deploy/boot Alembic migration guard on Oracle Server 1 (BATCH_CERTIFY candidate)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/1/records/10
@@ -80,9 +73,7 @@
     prove live with a read-only --dry-run against Oracle Server 1 DB (0 writes).
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: CI run URL missing; deploy proof missing (no Oracle Server 1 file/checkout check); live behavioral
-    probe missing (skipped entirely — not even a read-only --dry-run on Oracle Server 1); independent verdict missing
-    (muse_ai self-reported).
+  acceptance: "Match the repaired evidence pack to TASK-MEM-010 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing; deploy proof missing (no Oracle Server 1 file/checkout check); live behavioral probe missing (skipped entirely — not even a read-only --dry-run on Oracle Server 1); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Valid today (full recreation — needs live --dry-run) — durable provenance re-signing CLI (resign_provenance.py); prove live with a read-only --dry-run against Oracle Server 1 DB (0 writes)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/1/records/11
@@ -99,9 +90,7 @@
     Oracle Server 1; only needs CI URLs + independent sign-off.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'CI run URLs missing for PRs #633/#654/#657 (and #633 merge SHA omitted); independent verdict missing
-    (owner: muse_ai, unnamed sen003-reverify3 crew). Deployed (e631c2e4) & live-probed 13/13 Oracle Server 1 (Memora''s
-    live host).'
+  acceptance: "Match the repaired evidence pack to TASK-SEN-003 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URLs missing for PRs #633/#654/#657 (and #633 merge SHA omitted); independent verdict missing (owner: muse_ai, unnamed sen003-reverify3 crew). Deployed (e631c2e4) & live-probed 13/13 Oracle Server 1 (Memora's live host). Verify the recorded behavior: Valid today (BATCH_CERTIFY candidate — Memora code) — Oracle FK-cascade hard-delete fix still runs on Oracle Server 1; only needs CI URLs + independent sign-off."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/3/records/7
@@ -686,19 +675,12 @@
   source_id: TASK-MEM-005
   title: Checklist B9/B10 — forget command + correction-supersede memory edit
   owner_lane: Memora
-  assignment: reconcile successor
-  outcome: Checklist B9/B10 — forget command + correction-supersede memory edit
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: '''forget about X'' removes the matching fact; recall returns nothing afterwards.
-
-    A correction supersedes the old fact; recall returns ONLY the corrected version.
-
-    Soft transitions only: deleted/superseded records stay in the audit trail.
-
-    Conversational sentences are never intercepted as commands.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-MEM-005."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-MEM-005 has a recorded CLOSE_SUPERSEDED disposition backed by /sections/batch_1c_onwards_weak_rest/sub_slices/26. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/26/records/7
   inspect: 'FRIDAY/src/friday/memory/memora_client.py
 
@@ -729,14 +711,12 @@
   source_id: TASK-P19-22
   title: 'Memora: 401 Invalid-agent-credentials defect - repair leg (F2)'
   owner_lane: Memora
-  assignment: reconcile successor
-  outcome: 'Memora: 401 Invalid-agent-credentials defect - repair leg (F2)'
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Memora 401 Invalid-agent-credentials defect (F2) repaired: caller key only (FRIDAY_DISPATCH_MEMORA_API_KEY
-    or FRIDAY_API_KEY, fail closed), X-Agent-Name: FRIDAY by default; end-to-end hops pass.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-P19-22."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P19-22 has a recorded MERGE_DUPLICATE disposition backed by TASK-P22-10. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/26/records/9
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -749,15 +729,12 @@
   title: 'Memora: repair the persistent HTTP 401 Invalid agent credentials blocking the united end-to-end chain
     (P20-07)'
   owner_lane: Memora
-  assignment: reconcile successor
-  outcome: 'Memora: repair the persistent HTTP 401 Invalid agent credentials blocking the united end-to-end chain
-    (P20-07)'
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Root cause of the 401 found and fixed against the live Memora service; TP8 re-runs the P20-07 chain
-    and hops 3-4 complete; evidence filed.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-P22-10."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P22-10 has a recorded CLOSE_SUPERSEDED disposition backed by /sections/batch_1c_onwards_weak_rest/sub_slices/26. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/26/records/10
   inspect: docs/collaboration/WORK_BOARD.yaml
   prior_pr: '2777'
@@ -767,14 +744,12 @@
   source_id: TASK-P22-01
   title: 'Memora: proactive cross-session recall re-probe (PLAN M2 MEM-003)'
   owner_lane: Memora
-  assignment: reconcile successor
-  outcome: 'Memora: proactive cross-session recall re-probe (PLAN M2 MEM-003)'
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'FRIDAY uses memory proactively across sessions, re-probed live: a real cross-session recall cycle
-    with before/after evidence; PLAN M2 MEM-003 STALE-UNVERIFIED since 2026-11-14.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-P22-01."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P22-01 has a recorded CLOSE_SUPERSEDED disposition backed by /sections/batch_1c_onwards_weak_rest/sub_slices/26. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/26/records/11
   inspect: docs/collaboration/WORK_BOARD.yaml
   prior_pr: '2835'
