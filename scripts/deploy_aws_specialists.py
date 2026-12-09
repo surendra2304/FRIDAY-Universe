@@ -57,8 +57,8 @@ EXPECTED_PREIMAGES = {
         "app/services/viral_framing.py": "96283ee9cd100b64753ca2c7efc8b33ef0823bb4",
     },
     "Futuris": {
-        # Exact Futuris files from the last production-verified rollout.
-        "futuris/api/app.py": "85fc61ce7e66bfffb2ae97726a91326622fd4069",
+        # Live Futuris API blob re-read on IntelX-Server; it matches main.
+        "futuris/api/app.py": "789b97aab458b4cb059e5aaca6e8c31964ec8906",
         # Exact live blob re-read from IntelX-Server after a previous deploy;
         # the active scheduler imports build_target_aware_connector from it.
         "futuris/connectors/factory.py": "aea8fe19d183e9081c4ef19c1a290b144b76e9fd",
