@@ -331,9 +331,7 @@
     pre-audit scope interactions).'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Golden-value verification: generated tests must not carry golden values invented from recall (GoldenValueChecker
-    executes golden pairs against the implementation) — unique feature work; it also widens TASK-FRG-010 (see the
-    pre-audit scope interactions).'
+  acceptance: "Carry a generated test with an unsupported golden value through verification. The receipt flags the unsupported value; a value backed by the approved reference passes the same check."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/10
@@ -364,9 +362,7 @@
     record.'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Completeness backstop diagnosis: why the backstop does not block a short settle on the run_task/delegate
-    path (G5 acceptance re-run settled 5/10 declared files, package unimportable), then fix — a unique diagnosis-and-fix
-    record.'
+  acceptance: "Reconstruct the recorded 5-of-10 short settle. Identify the run_task/delegate branch that allowed termination with declared files absent and attach the manifest, actual paths and resulting import status."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/11
@@ -380,8 +376,7 @@
     production (11 stop-timeout SIGKILLs in 24h); a unique production defect fix.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Delete the log-only SIGTERM handler so uvicorn owns shutdown — Forge's graceful drain has never run
-    in production (11 stop-timeout SIGKILLs in 24h); a unique production defect fix.
+  acceptance: "On the normal service-manager shutdown path, a bounded in-flight Forge task reaches its documented drain state and the journal shows uvicorn completing the shutdown without the old SIGKILL timeout."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/12
@@ -396,9 +391,7 @@
     — a unique fix.'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Completeness heal fix: the RecoveryEngine create route must accept the path-shaped targets the completeness
-    gate passes (TASK-FRG-014 diagnosis verdict (d)) and its failure message must name the actual rejection reason
-    — a unique fix.'
+  acceptance: "Pass a missing module as the same path-shaped target supplied by the completeness gate. Verify that the create route handles it and that a failed repair reports the actual target and failure."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/13
