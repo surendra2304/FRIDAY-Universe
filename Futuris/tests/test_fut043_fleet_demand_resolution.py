@@ -203,7 +203,7 @@ def test_capacity_target_still_resolves_by_window_max() -> None:
 
 def test_unknown_target_raises_instead_of_silent_fallthrough() -> None:
     telemetry = _telemetry_frame(start=AS_OF)
-    forecast = _forecast(target="trading:BTCUSDT:price_variance_24h")
+    forecast = _forecast(target="unmapped:arbitrary:series")
     with pytest.raises(ValueError, match="No resolution rule"):
         outcome_resolver.resolve_forecast(forecast, telemetry)
 
@@ -216,6 +216,31 @@ def test_resolver_registry_holds_both_rules() -> None:
         resolver.rules["fleet_forecast_demand"],
         FleetForecastDemandResolutionRuleV1,
     )
+
+
+def test_target_value_rule_resolves_latest_matching_measurement_and_defers_missing():
+    resolver = OutcomeResolver()
+    target = "trading:BTCUSDT:price_variance_24h"
+    resolver.register_target_value_resolution(target)
+    forecast = _forecast(target=target)
+    records = pd.DataFrame([
+        {"timestamp": AS_OF + timedelta(hours=1), "series_id": target, "value": 3.25},
+        {"timestamp": AS_OF + timedelta(hours=2), "series_id": "trading:ETHUSDT:price_variance_24h", "value": 900.0},
+        {"timestamp": EXPIRES, "series_id": target, "value": 4.75},
+    ])
+    outcome = resolver.resolve_forecast(forecast, records)
+    assert outcome.observed_value == pytest.approx(4.75)
+    assert outcome.resolution_rule_version == "rule:target_value:v1.0"
+
+    with pytest.raises(ResolutionNotReadyError, match="no measured observation"):
+        resolver.resolve_forecast(forecast, records.iloc[[1]])
+
+
+def test_unregistered_targets_remain_rejected():
+    with pytest.raises(ValueError, match="No resolution rule"):
+        OutcomeResolver().resolve_forecast(
+            _forecast(target="unmapped:series:value"), _telemetry_frame(start=AS_OF)
+        )
 
 
 # ---------------------------------------------------------------------------

@@ -13,6 +13,7 @@ import pandas as pd
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from futuris.agents.runner import AgentRunner
+from futuris.connectors.base import Observation
 from futuris.connectors.factory import build_scheduler_connector, build_target_aware_connector
 from futuris.core.enums import ForecastEventType, ForecastStatus
 from futuris.core.lifecycle import LifecycleManager
@@ -34,6 +35,33 @@ from futuris.storage.repositories import (
 from futuris.upgrade.scheduler import DistributedLeaseTable, SafeScheduler
 
 logger = get_logger("futuris.scheduler")
+
+
+def _derive_trading_target_observations(observations, target: str):
+    """Convert Stratex price history to the squared daily-return target."""
+    import math
+
+    ordered = sorted(observations, key=lambda item: item.observed_at)
+    output = []
+    previous = None
+    for item in ordered:
+        if item.value <= 0 or (previous is not None and previous.value <= 0):
+            previous = item
+            continue
+        if previous is not None and item.observed_at > previous.observed_at:
+            return_pct = math.log(item.value / previous.value) * 100.0
+            output.append(
+                Observation(
+                    observed_at=item.observed_at,
+                    source=item.source,
+                    series_id=target,
+                    value=return_pct * return_pct,
+                    unit="percent_squared",
+                    tags={**item.tags, "metric": "variance", "derived_from": item.series_id},
+                )
+            )
+        previous = item
+    return output
 
 
 async def _recover_scheduler_session(session: Any) -> None:
@@ -132,7 +160,6 @@ async def _daily_forecast_counts_frame(
     if session is None:
         return None
     from futuris.core.series_providers import forecast_request_series
-
     series = await forecast_request_series(session, days=days, now=now)
     return pd.DataFrame(
         [
@@ -547,10 +574,74 @@ class ForecastScheduler:
         # sweep's resolutions back with it.
         async with self._job_scope() as scope:
             now = datetime.now(UTC)
-            connector = build_scheduler_connector()
-            obs = await connector.fetch(now - timedelta(days=2), now)
-            df = pd.DataFrame([{"timestamp": o.observed_at, "value": o.value} for o in obs])
+            df = pd.DataFrame()
             counts_df = await _daily_forecast_counts_frame(scope, now=now)
+            if scope.lifecycle_manager is not None and scope.outcome_repo is not None:
+                from futuris.core.resolution import outcome_resolver
+
+                unresolved = await scope.outcome_repo.list_unresolved(past_horizon=True)
+                if unresolved:
+                    first_as_of = min(f.as_of for f in unresolved)
+                    observations = []
+                    base_connector = build_target_aware_connector()
+                    for target in sorted({f.target for f in unresolved}):
+                        if target not in {"service:checkout:capacity_exceedance_24h", "friday:fleet:forecast_demand_24h"}:
+                            outcome_resolver.register_target_value_resolution(target)
+                        if target.startswith("trading:"):
+                            from futuris.connectors.market_target import MarketTargetConnector
+                            from futuris.market_data.service import MarketDataBackbone
+                            from futuris.infra.config import settings
+
+                            connector = MarketTargetConnector(
+                                base_connector.fallback, backbone=MarketDataBackbone.from_settings()
+                            )
+                            if settings.STRATEX_API_KEY:
+                                from futuris.connectors.trading_bot import TradingBotConnector
+
+                                ticker_connector = TradingBotConnector()
+                                symbol = target.split(":")[1]
+                                ticker_observations = await ticker_connector.fetch_ticker_series(
+                                    symbol, first_as_of, now
+                                )
+                                if ticker_observations:
+                                    observations.extend(
+                                        _derive_trading_target_observations(
+                                            ticker_observations, target
+                                        )
+                                    )
+                                    continue
+                        if target == "service:checkout:capacity_exceedance_24h":
+                            target_observations = [
+                                Observation(
+                                    observed_at=item.observed_at,
+                                    source=item.source,
+                                    series_id=target,
+                                    value=item.value,
+                                    unit=item.unit,
+                                    tags=item.tags,
+                                )
+                                for item in await build_scheduler_connector().fetch(first_as_of, now)
+                            ]
+                        else:
+                            target_observations = await connector.fetch_for_target(
+                                target, first_as_of, now
+                            )
+                        observations.extend(target_observations)
+                    if observations:
+                        df = pd.DataFrame(
+                            [
+                                {
+                                    "timestamp": o.observed_at,
+                                    "series_id": o.series_id,
+                                    "value": o.value,
+                                }
+                                for o in observations
+                            ]
+                        )
+                    if scope.observation_repo is not None and observations:
+                        await scope.observation_repo.record_batch(observations)
+                    # The lifecycle resolver gets measured target-specific rows;
+                    # provider outages defer resolution instead of creating bad labels.
             report = await scope.lifecycle_manager.run_lifecycle_sweep(
                 observations_df=df, as_of=now, daily_counts_df=counts_df
             )
@@ -629,6 +720,7 @@ class ForecastScheduler:
 
         now = datetime.now(UTC)
         resolved_count = 0
+        committed_resolution_count = 0
 
         # TASK-FUT-025: the sweep runs on its own session. Before this
         # task it shared the scheduler's single session with the scoring
@@ -640,13 +732,65 @@ class ForecastScheduler:
             if scope.outcome_repo:
                 unresolved = await scope.outcome_repo.list_unresolved(past_horizon=True)
                 if unresolved:
-                    connector = build_scheduler_connector()
                     earliest = min(f.as_of for f in unresolved)
-                    obs = await connector.fetch(earliest, now)
-                    df = pd.DataFrame([{"timestamp": o.observed_at, "value": o.value} for o in obs])
-                    # TASK-FUT-043: the fleet target resolves against daily
-                    # forecast counts, not the telemetry frame.
+                    base_connector = build_target_aware_connector()
+                    capacity_connector = build_scheduler_connector()
+                    observations = []
                     counts_df = await _daily_forecast_counts_frame(scope, now=now)
+                    has_capacity_target = False
+                    for target in sorted({f.target for f in unresolved}):
+                        if target == "service:checkout:capacity_exceedance_24h":
+                            has_capacity_target = True
+                            observations.extend(
+                                Observation(
+                                    observed_at=item.observed_at,
+                                    source=item.source,
+                                    series_id=target,
+                                    value=item.value,
+                                    unit=item.unit,
+                                    tags=item.tags,
+                                )
+                                for item in await capacity_connector.fetch(earliest, now)
+                            )
+                            continue
+                        if target == "friday:fleet:forecast_demand_24h":
+                            continue
+                        outcome_resolver.register_target_value_resolution(target)
+                        connector = base_connector
+                        if target.startswith("trading:"):
+                            from futuris.connectors.market_target import MarketTargetConnector
+                            from futuris.market_data.service import MarketDataBackbone
+                            from futuris.infra.config import settings
+
+                            connector = MarketTargetConnector(
+                                base_connector.fallback,
+                                backbone=MarketDataBackbone.from_settings(),
+                            )
+                            if settings.STRATEX_API_KEY:
+                                from futuris.connectors.trading_bot import TradingBotConnector
+
+                                ticker_observations = await TradingBotConnector().fetch_ticker_series(
+                                    target.split(":")[1], earliest, now
+                                )
+                                if ticker_observations:
+                                    observations.extend(
+                                        _derive_trading_target_observations(ticker_observations, target)
+                                    )
+                                    continue
+                        observations.extend(await connector.fetch_for_target(target, earliest, now))
+                    df = pd.DataFrame(
+                        [
+                            {
+                                "timestamp": o.observed_at,
+                                "series_id": o.series_id,
+                                "value": o.value,
+                            }
+                            for o in observations
+                        ]
+                    )
+                    counts_df = await _daily_forecast_counts_frame(scope, now=now)
+                    if scope.observation_repo is not None and observations:
+                        await scope.observation_repo.record_batch(observations)
 
                     for f in unresolved:
                         try:
@@ -662,6 +806,7 @@ class ForecastScheduler:
                             # pending-rollback state).
                             await scope.commit()
                             resolved_count += 1
+                            committed_resolution_count += 1
                         except ResolutionNotReadyError:
                             # TASK-FUT-043: the forecast's ground truth is
                             # not complete yet (e.g. the fleet target's
@@ -685,7 +830,7 @@ class ForecastScheduler:
             # TASK-FUT-017: the sweep just recorded outcomes for matured
             # forecasts; score them in this same cycle, so a forecast whose
             # horizon passed is scored by the cycle that resolved it.
-            if resolved_count:
+            if committed_resolution_count:
                 await self._score_matured_forecasts(source="calibration_sweep_job", _scope=scope)
 
             # 2. Compute Brier calibration metrics across resolved pairs

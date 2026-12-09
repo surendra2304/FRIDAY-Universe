@@ -1,7 +1,7 @@
 """Outcome resolution rules and snapshot-anchored ground truth verification."""
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 import fnmatch
 from pathlib import Path
@@ -74,41 +74,30 @@ class CapacityExceedanceResolutionRuleV1:
     ) -> Outcome:
         as_of = pd.to_datetime(forecast.as_of, utc=True)
         expires_at = pd.to_datetime(forecast.expires_at, utc=True)
-
-        # Ensure datetime index in UTC
-        df = observation_records.copy()
-        if not isinstance(df.index, pd.DatetimeIndex):
-            if "timestamp" in df.columns:
-                df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
-                df.set_index("timestamp", inplace=True)
-            elif "observed_at" in df.columns:
-                df["observed_at"] = pd.to_datetime(df["observed_at"], utc=True)
-                df.set_index("observed_at", inplace=True)
+        df = _timestamp_index(observation_records)
+        if "series_id" in df.columns:
+            df = df[df["series_id"] == forecast.target]
 
         # Slice exact window [as_of, expires_at]
         window_df = df[(df.index > as_of) & (df.index <= expires_at)]
 
-        # Calculate expected number of 5m steps
+        if window_df.empty:
+            raise ResolutionNotReadyError("capacity target has no measurements in forecast window")
         total_seconds = (expires_at - as_of).total_seconds()
         expected_points = max(1, int(total_seconds // 300))
-        actual_points = len(window_df)
-
-        gap_pct = max(0.0, (1.0 - (actual_points / expected_points)) * 100.0)
-
-        # 1. Ambiguity handling for missing data
-        if gap_pct > max_allowed_gap_pct or window_df.empty:
-            msg = (
-                f"Excessive observation gaps ({gap_pct:.1f}% > {max_allowed_gap_pct}%) "
-                "in evaluation window"
-            )
+        gap_pct = max(0.0, (1.0 - (len(window_df) / expected_points)) * 100.0)
+        if gap_pct > max_allowed_gap_pct:
             return Outcome(
                 outcome_id=uuid4(),
                 forecast_id=forecast.forecast_id,
-                observed_value=float(window_df["value"].max()) if not window_df.empty else None,
+                observed_value=float(window_df["value"].max()),
                 event_occurred=None,
                 resolved_at=datetime.now(UTC),
                 resolution_method=ResolutionMethod.AMBIGUOUS,
-                ambiguity_note=msg,
+                ambiguity_note=(
+                    f"Excessive observation gaps ({gap_pct:.1f}% > "
+                    f"{max_allowed_gap_pct}%) in evaluation window"
+                ),
                 resolution_rule_version=f"{self.meta.rule_id}:{self.meta.version}",
             )
 
@@ -208,6 +197,75 @@ class FleetForecastDemandResolutionRuleV1:
         )
 
 
+class TargetValueResolutionRuleV1:
+    """Resolve a measured-series forecast against its latest value at expiry.
+
+    Only observations for the forecast's own series and strictly inside its
+    forecast window count. A missing endpoint measurement defers resolution;
+    it never substitutes a different target or the pre-horizon value.
+    """
+
+    def __init__(self, target: str) -> None:
+        self.meta = ResolutionRuleMeta(
+            rule_id="rule:target_value",
+            version="v1.0",
+            target_pattern=target,
+            description="Resolves to the latest matching measured target value at horizon expiry.",
+        )
+
+    def resolve(
+        self,
+        forecast: Forecast,
+        observation_records: pd.DataFrame,
+        evidence_snapshot_data: pd.DataFrame | None = None,
+        *,
+        max_observation_age: timedelta = timedelta(days=365),
+    ) -> Outcome:
+        df = _timestamp_index(observation_records)
+
+        if "series_id" in df.columns:
+            df = df[df["series_id"] == forecast.target]
+        as_of = pd.to_datetime(forecast.as_of, utc=True)
+        expires_at = pd.to_datetime(forecast.expires_at, utc=True)
+        window = df[(df.index > as_of) & (df.index <= expires_at)].sort_index()
+        if window.empty:
+            raise ResolutionNotReadyError(
+                f"no measured observation for {forecast.target!r} in forecast window"
+            )
+        observed_at = window.index[-1]
+        age = expires_at - observed_at
+        if age < pd.Timedelta(0) or age > max_observation_age:
+            raise ResolutionNotReadyError(
+                f"latest observation for {forecast.target!r} is outside the allowed expiry window"
+            )
+        value = float(window["value"].iloc[-1])
+        return Outcome(
+            outcome_id=uuid4(),
+            forecast_id=forecast.forecast_id,
+            observed_value=value,
+            event_occurred=None,
+            resolved_at=datetime.now(UTC),
+            resolution_method=ResolutionMethod.AUTOMATIC,
+            ambiguity_note=None,
+            resolution_rule_version=f"{self.meta.rule_id}:{self.meta.version}",
+        )
+
+
+def _timestamp_index(records: pd.DataFrame) -> pd.DataFrame:
+    """Return a copy indexed by UTC observation timestamps."""
+    df = records.copy()
+    if isinstance(df.index, pd.DatetimeIndex):
+        df.index = pd.to_datetime(df.index, utc=True)
+        return df
+    timestamp_column = next(
+        (name for name in ("timestamp", "observed_at") if name in df.columns), None
+    )
+    if timestamp_column is None:
+        raise ResolutionNotReadyError("target observations have no timestamps")
+    df[timestamp_column] = pd.to_datetime(df[timestamp_column], utc=True)
+    return df.set_index(timestamp_column)
+
+
 class OutcomeResolver:
     """Registry and executor for versioned target resolution rules.
 
@@ -224,6 +282,10 @@ class OutcomeResolver:
             "capacity_exceedance": CapacityExceedanceResolutionRuleV1(),
             "fleet_forecast_demand": FleetForecastDemandResolutionRuleV1(),
         }
+
+    def register_target_value_resolution(self, target: str) -> None:
+        """Explicitly enable endpoint-value resolution for a measured target."""
+        self.rules.setdefault(f"target_value:{target}", TargetValueResolutionRuleV1(target))
 
     def _rule_for(self, target: str) -> ResolutionRule:
         for rule in self.rules.values():
@@ -261,6 +323,12 @@ class OutcomeResolver:
                     evidence_df = None
 
         rule = self._rule_for(forecast.target)
+        if isinstance(rule, TargetValueResolutionRuleV1):
+            return rule.resolve(
+                forecast=forecast,
+                observation_records=observations,
+                evidence_snapshot_data=evidence_df,
+            )
         if isinstance(rule, FleetForecastDemandResolutionRuleV1):
             if daily_counts is None:
                 msg = (
@@ -272,6 +340,15 @@ class OutcomeResolver:
             return rule.resolve(
                 forecast=forecast,
                 observation_records=daily_counts,
+                evidence_snapshot_data=evidence_df,
+            )
+        if isinstance(rule, CapacityExceedanceResolutionRuleV1):
+            target_records = observations
+            if "series_id" in observations.columns:
+                target_records = observations[observations["series_id"] == forecast.target]
+            return rule.resolve(
+                forecast=forecast,
+                observation_records=target_records,
                 evidence_snapshot_data=evidence_df,
             )
 
