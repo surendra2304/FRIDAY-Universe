@@ -24,10 +24,7 @@
   outcome: TASK-VYR-002
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: CI run URL missing; deploy proof stale-host (deployed on Oracle Server 1 FRIDAY + Oracle Server 2
-    VyralX — now FRIDAY-Server + VyralX-Server, and VyralX is now file-based / no DB); live behavioral probe defective
-    (both real business dispatches failed on upstream JSONDecodeError / invalid YOUTUBE_DATA_API_KEY, and autopilot
-    publish-gate check returned NEGATIVE); independent verdict missing (muse_ai self-reported).
+  acceptance: "Match the repaired evidence pack to TASK-VYR-002 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing; deploy proof stale-host (deployed on Oracle Server 1 FRIDAY + Oracle Server 2 VyralX — now FRIDAY-Server + VyralX-Server, and VyralX is now file-based / no DB); live behavioral probe defective (both real business dispatches failed on upstream JSONDecodeError / invalid YOUTUBE_DATA_API_KEY, and autopilot publish-gate check returned NEGATIVE); independent verdict missing (muse_ai self-reported)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/0/records/1
@@ -39,15 +36,12 @@
   source_id: TASK-VYR-003
   title: TASK-VYR-003
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: TASK-VYR-003
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: CI run URL missing; deploy proof stale-host (Oracle Server 2, Nov 15); live behavioral probe targets
-    a retired format (per-scene voiceover-timed assembly in viral_remix.py; OAuth & Data API checks were report-only
-    failures); independent verdict missing (muse_ai self-reported).
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-VYR-003."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-003 has a recorded CLOSE_DEAD disposition backed by CLOSE_SUPERSEDED / CLOSE_DEAD — retired format, do not recreate.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/0/records/2
   evidence_gap: CI run URL missing; deploy proof stale-host (Oracle Server 2, Nov 15); live behavioral probe targets
     a retired format (per-scene voiceover-timed assembly in viral_remix.py; OAuth & Data API checks were report-only
@@ -56,15 +50,12 @@
   source_id: TASK-VYR-004
   title: TASK-VYR-004
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: TASK-VYR-004
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: CI run URL missing; deploy proof stale-host (Oracle Server 2, Nov 15); live behavioral probe targets
-    a retired format (NASA PD + edge-tts voiceover remix; REMIX_POLICY.md also explicitly excluded anime/movie clips);
-    independent verdict missing (muse_ai self-reported).
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-VYR-004."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-004 has a recorded CLOSE_DEAD disposition backed by CLOSE_DEAD / CLOSE_SUPERSEDED — retired format, do not recreate.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/0/records/3
   evidence_gap: CI run URL missing; deploy proof stale-host (Oracle Server 2, Nov 15); live behavioral probe targets
     a retired format (NASA PD + edge-tts voiceover remix; REMIX_POLICY.md also explicitly excluded anime/movie clips);
@@ -77,9 +68,7 @@
   outcome: TASK-VYR-034
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Exempted as one of the 6 audit-confirmed records (merged 0d2d8559, deployed on AWS U2, live re-render
-    vyralx-commentary-sOZrJUkCLYU.mp4, independent end-to-end watch PASS by Muse != muse_5 in issue #35 comment
-    7075907547). Do not recreate.'
+  acceptance: "Match the repaired evidence pack to TASK-VYR-034 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Exempted as one of the 6 audit-confirmed records (merged 0d2d8559, deployed on AWS U2, live re-render vyralx-commentary-sOZrJUkCLYU.mp4, independent end-to-end watch PASS by Muse != muse_5 in issue #35 comment 7075907547). Do not recreate."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/0/records/4
@@ -134,44 +123,24 @@
   source_id: TASK-VYR-066
   title: Long-form AI story-video pipeline (ChatGPT script, Gemini TTS, Hark AI images) is retired.
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: Long-form AI story-video pipeline (ChatGPT script, Gemini TTS, Hark AI images) is retired.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "The source disposition records the long-form story-video pipeline as retired and the execution queue contains no production run for it."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-VYR-066."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-066 has a recorded CLOSE_DEAD disposition backed by CLOSE_DEAD. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/2
 - id: FU-0279
   source_id: TASK-VYR-081
   title: 'VyralX: GTA 6 content series in her existing model - short excerpts, her English narration, subtitles,
     BGM, unlisted review-first (growth play, NOT a YouTube-revenue play)'
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: GTA 6 series specifying 'her English narration' violates the no-voiceover-ever rule.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Series spec - VyralX''s existing model only, unchanged: short excerpts, her English narration over
-    the clip, source voice ducked under hers, subtitles ALWAYS on, BGM mandatory and ducked, unlisted + review-first,
-    renders held for the owner. Loop stays OFF, uploader stays paused - nothing uploads without the owner''s word.
-
-    Pipeline work: moment-finding on permitted footage (audio-spike + scene detection, the PySceneDetect / faster-whisper
-    pattern from Df5V_2anUAj missions 3-5), vertical cut, pre-post self-check, then the standing machine-QA gates
-    (caption-track count, BGM presence, watermark, loudness) before any human review. Builds on the clipping-toolchain
-    evaluation already filed from Df0B9Z4n4BU - do not duplicate it.
-
-    Footage rule: ONLY footage VyralX is permitted to use - her own gameplay capture, or campaign-supplied footage
-    under a live TASK-EARN-024 campaign brief. No third-party streamer footage outside a campaign brief.
-
-    Honest limits, written into the series record so nobody overclaims later: YouTube pays NOTHING on raw compiled
-    clips (reused-content policy), and Rockstar/Take-Two fan-content rules are non-commercial with takedown at will.
-    This series is a growth/audience play for the channel; any money attached to GTA 6 clips comes only through
-    TASK-EARN-024 campaign platforms under their own terms, never from YouTube revenue on the clips themselves.
-
-    Done = series registered in channel_strategy + first 3 episodes rendered, machine-QA passed, held unlisted for
-    owner review with the QA evidence filed.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-VYR-081."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-081 has a recorded CLOSE_DEAD disposition backed by CLOSE_DEAD. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/3
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -182,29 +151,12 @@
     scene record + consistency/structure/length gates, per-beat TTS prosody, synthesized music bed, event-arc selection;
     invented narration, cut-off endings, repeated actions and static clips are SKIPPED, never shipped'
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: 'Full-watch of the channel''s output (2026-11-17, six records: job 683 BROKEN; 701/721/741/761/781 WEAK;
-    zero GOOD) proved the autopilot ships invented narration (a light-skinned woman called ''a black woman'', ''pink-haired''
-    for a pink shirt, ''eyes closed'' when open, ''nighttime panic'' over daylight footage of a laughing man), narration
-    ending mid-sentence (683: ''Now again, about''), scripts with no hook/payoff that repeat one action and close
-    on filler, one flat TTS voice with [music] caption tags but no audible music, and near-static source clips.
-    Root causes in code: scene description was free-text best-effort (empty on any failure, pipeline proceeded),
-    the only check was >=2 shared words, the word budget was a prompt hint, template fallbacks invented plots unchecked,
-    and selection scored reach only. Owner ordered all 37 unlisted videos deleted and uploads paused until this
-    rebuild lands.'
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Full-watch of the channel''s output (2026-11-17, six records: job 683 BROKEN; 701/721/741/761/781
-    WEAK; zero GOOD) proved the autopilot ships invented narration (a light-skinned woman called ''a black woman'',
-    ''pink-haired'' for a pink shirt, ''eyes closed'' when open, ''nighttime panic'' over daylight footage of a
-    laughing man), narration ending mid-sentence (683: ''Now again, about''), scripts with no hook/payoff that repeat
-    one action and close on filler, one flat TTS voice with [music] caption tags but no audible music, and near-static
-    source clips. Root causes in code: scene description was free-text best-effort (empty on any failure, pipeline
-    proceeded), the only check was >=2 shared words, the word budget was a prompt hint, template fallbacks invented
-    plots unchecked, and selection scored reach only. Owner ordered all 37 unlisted videos deleted and uploads paused
-    until this rebuild lands.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-VYR-014."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-014 has a recorded CLOSE_DEAD disposition backed by CLOSE_DEAD. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/4
   prior_pr: '884'
 - id: FU-0281
@@ -216,13 +168,12 @@
     = YouTube library), synth bed only as a labelled fallback; long-form compilation lane at low cadence; loop defaults
     OFF'
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: Specifies commentary for voiceless sources and framing narration/commentary loops.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Specifies commentary for voiceless sources and framing narration/commentary loops.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-VYR-019."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-019 has a recorded CLOSE_DEAD disposition backed by CLOSE_DEAD. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/5
   inspect: 'VyralX/app/config.py
 
@@ -261,13 +212,12 @@
     (framed on the second pass''s transcript, else skip); a single positive still routes voiced; both verdicts +
     the agreement outcome are logged per candidate and disagreements are counted in the cycle summary'
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: Hardens the autonomous loop's commentary route (detect_speech before narration).
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Hardens the autonomous loop's commentary route (detect_speech before narration).
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-VYR-020."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-020 has a recorded CLOSE_DEAD disposition backed by CLOSE_DEAD. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/6
   inspect: 'VyralX/app/services/source_analysis.py
 
@@ -282,13 +232,12 @@
   source_id: TASK-VYR-015
   title: 'VyralX Oracle additive migration ORA-01758 hotfix (PR #882 follow-up)'
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: Oracle ORA-01758 hotfix (VyralX is file-based with no DB).
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Oracle ORA-01758 hotfix (VyralX is file-based with no DB).
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-VYR-015."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-015 has a recorded CLOSE_DEAD disposition backed by CLOSE_DEAD. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/7
   prior_pr: '900'
 - id: FU-0284
@@ -296,13 +245,12 @@
   title: 'VyralX metrics-sync fix: the Oracle '''' IS NULL predicate selects zero videos so the scheduled sync SKIPs
     forever, and the sync must also cover channel uploads (the surviving videos have no publish_jobs rows)'
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: Oracle '' IS NULL / publish_jobs table sync fix (VyralX is file-based with no DB).
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Oracle '' IS NULL / publish_jobs table sync fix (VyralX is file-based with no DB).
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-VYR-018."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-018 has a recorded CLOSE_DEAD disposition backed by CLOSE_DEAD. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/8
   inspect: 'VyralX/scripts/sync_youtube_metrics.py
 
@@ -314,13 +262,12 @@
     production data; lane title/thumbnail/hook packaging system with pre-publish checklist (VYR-003 sync gates +
     VYR-004 provenance gates)
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: Remix-era 29-unlisted autopilot autopsy / packaging tied to retired flow.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Remix-era 29-unlisted autopilot autopsy / packaging tied to retired flow.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-VYR-005."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-005 has a recorded CLOSE_DEAD disposition backed by CLOSE_DEAD. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/9
   prior_pr: '292'
 - id: FU-0286
@@ -328,13 +275,12 @@
   title: VyralX publish-priority model — ranks the ready pool (29 unlisted + 17 upload-failed) from stored production
     data so the strongest videos publish first when the owner's YouTube re-auth lands
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: Publish-priority ranking of the old 29-unlisted / 17-upload-failed pool.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Publish-priority ranking of the old 29-unlisted / 17-upload-failed pool.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-VYR-010."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-010 has a recorded CLOSE_DEAD disposition backed by CLOSE_DEAD. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/10
   prior_pr: '335'
 - id: FU-0287
@@ -342,26 +288,24 @@
   title: 'VyralX hook-length gate convergence: the script generator must converge to the structure gate''s hook
     cap within its retry budget (the gate itself is unchanged and stays fail-closed)'
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: Script-generator hook-length gate convergence tied to old script/narration pipeline.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Script-generator hook-length gate convergence tied to old script/narration pipeline.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-VYR-017."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-017 has a recorded CLOSE_DEAD disposition backed by CLOSE_DEAD. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/11
 - id: FU-0288
   source_id: TASK-VYR-021
   title: 'VyralX render-fit: the framed render path gets a measured encode profile (720x1280, fps cap 30, libx264
     ultrafast/crf23, threads 2) so framed renders fit the unchanged 2,400s production timeout on Server 2'
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: Framed render 2,400s timeout encode profile on Server 2.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Framed render 2,400s timeout encode profile on Server 2.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-VYR-021."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-021 has a recorded CLOSE_DEAD disposition backed by CLOSE_DEAD. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/12
   inspect: 'VyralX/app/services/viral_framing.py
 
@@ -373,13 +317,12 @@
   title: 'VyralX watch fixes: framing captions move to their own top band, hook/payoff/title are grounding-checked
     against the transcript and vision record, still-insert excerpt tails are trimmed'
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: Framed-render watch fixes / still-insert excerpt tails.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Framed-render watch fixes / still-insert excerpt tails.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_DEAD disposition of TASK-VYR-022."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-022 has a recorded CLOSE_DEAD disposition backed by CLOSE_DEAD. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/13
   inspect: 'VyralX/app/services/viral_framing.py
 
@@ -392,40 +335,34 @@
   source_id: TASK-VYR-063
   title: Closed/superseded channel-strategy list recording.
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: Closed/superseded channel-strategy list recording.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "Trace the channel-strategy list entry to its recorded closure or successor and confirm that it has no independent work claim."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-VYR-063."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-063 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/14
 - id: FU-0291
   source_id: TASK-VYR-056
   title: Closed/superseded media-QA/yt-dlp unblock ticket.
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: Closed/superseded media-QA/yt-dlp unblock ticket.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "Trace the media-QA/yt-dlp unblock entry to its recorded closure or successor and confirm that it has no independent work claim."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-VYR-056."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VYR-056 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/15
 - id: FU-0292
   source_id: TASK-P19-09
   title: 'VyralX: re-source renders 821/825 to clean excerpts + re-render + machine QA'
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: Legacy 821/825 re-source/re-render claim.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Renders 821/825 re-sourced to clean excerpts (or new candidates from most-popular discovery), re-rendered,
-    and passing machine QA gates (caption-track count, BGM, watermark, loudness). Pipeline fix (single-track framed_cues,
-    watermark marker in render_framed, BGM gaps via framing windows) lands for future renders. Renders stay held
-    unlisted until QA passes.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-P19-09."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P19-09 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/16
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -434,14 +371,12 @@
   source_id: TASK-EARN-048
   title: 'EARN: VyralX Instagram 14-day content calendar (Nov 29-Dec 12) + first 3 posts drafted'
   owner_lane: VyralX
-  assignment: reconcile successor
-  outcome: Instagram 14-day content calendar (off-core Shorts lane; handle in earning lane if needed).
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 14-day VyralX Instagram posting plan (Nov 29-Dec 12) + first 3 posts fully drafted, committed under
-    earning/; QA-PASS-only rule, loop OFF; publishing rides the account signup.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-EARN-048."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-EARN-048 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/17
   inspect: 'earning/VYRALX-INSTAGRAM-14-DAY-CALENDAR.md
 
