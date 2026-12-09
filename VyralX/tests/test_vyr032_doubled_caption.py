@@ -288,6 +288,7 @@ def test_framed_path_skips_single_beat_captioned_source(monkeypatch, tmp_path):
         video_id="Pfxp6mysc90", title="Can You Beat The Fastest Mascot?",
         channel="BoltMotivation", duration=30.0, category="SPORTS",
     )
+    monkeypatch.setattr(viral_framing, "_provenance_record_id_for", lambda _candidate: "valid-test-record")
     result = viral_framing.produce_framed_short(candidate, None, publish=False)
     assert result["status"] == "SKIPPED"
     assert result["reason"] == "source_captioned"

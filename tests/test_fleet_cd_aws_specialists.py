@@ -140,7 +140,7 @@ def test_vyralx_uses_live_server_and_process_liveness_health_contract():
         "app/services/viral_framing.py"
     }
     assert deploy.EXPECTED_PREIMAGES["VyralX"]["app/services/viral_framing.py"] == (
-        "52da5efd9395a99ae0c366da3dcb874e413d1247"
+        "96283ee9cd100b64753ca2c7efc8b33ef0823bb4"
     )
 
 

@@ -374,6 +374,24 @@ def test_provenance_record_id_for_candidate(monkeypatch):
     assert viral_framing._provenance_record_id_for(SimpleNamespace(video_id="")) is None
 
 
+def test_framed_path_rejects_ineligible_source_before_settings_or_downloads(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(viral_framing, "_provenance_record_id_for", lambda _candidate: None)
+    monkeypatch.setattr(
+        viral_framing, "get_settings",
+        lambda: pytest.fail("settings and remote-media work must not start"),
+    )
+    result = viral_framing.produce_framed_short(
+        SimpleNamespace(video_id="unlicensed-source"), None, publish=False
+    )
+    assert result == {
+        "status": "SKIPPED",
+        "reason": "provenance_missing_or_ineligible",
+        "video_id": "unlicensed-source",
+    }
+
+
 def test_base_video_filter_defaults_are_the_channel_format():
     # The commentary renderers share this helper and must keep the
     # historical 1080x1920 chain byte-for-byte; only the framed
@@ -1400,6 +1418,7 @@ def test_framed_path_skips_a_captioned_source_before_editorial(monkeypatch, tmp_
         video_id="Pfxp6mysc90", title="Can You Beat The Fastest Mascot?",
         channel="BoltMotivation", duration=30.0, category="SPORTS",
     )
+    monkeypatch.setattr(viral_framing, "_provenance_record_id_for", lambda _candidate: "valid-test-record")
     result = viral_framing.produce_framed_short(candidate, None, publish=False)
     assert result["status"] == "SKIPPED"
     assert result["reason"] == "source_captioned"

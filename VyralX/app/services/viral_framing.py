@@ -1502,6 +1502,16 @@ def produce_framed_short(
     approval timestamp, so nothing can upload it before the owner
     reviews it.
     """
+    # Check source rights before touching remote media: an ineligible or
+    # unregistered source is not a candidate and must not be downloaded.
+    provenance_record_id = _provenance_record_id_for(candidate)
+    if not provenance_record_id:
+        return {
+            "status": "SKIPPED",
+            "reason": "provenance_missing_or_ineligible",
+            "video_id": candidate.video_id,
+        }
+
     settings = get_settings()
     category = normalise_label(str(getattr(candidate, "category", "") or "VIRAL"))
     settings.prepare_directories()
@@ -1652,17 +1662,6 @@ def produce_framed_short(
         )
     else:
         from app.services.viral_bgm import is_real_track_label
-
-    # The watermark is a required release gate. Do not create renders
-    # that cannot carry the provenance marker and will therefore be
-    # held unconditionally by machine QA.
-    provenance_record_id = _provenance_record_id_for(candidate)
-    if not provenance_record_id:
-        return {
-            "status": "SKIPPED",
-            "reason": "provenance_missing_or_ineligible",
-            "video_id": candidate.video_id,
-        }
 
     render_path = settings.render_dir / f"{project_key}.mp4"
     render_subtitle_only(

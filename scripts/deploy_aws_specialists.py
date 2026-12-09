@@ -54,7 +54,7 @@ EXPECTED_PREIMAGES = {
     "VyralX": {
         # Live blob read from VyralX-Server before adding the mandatory
         # provenance pre-render gate.
-        "app/services/viral_framing.py": "52da5efd9395a99ae0c366da3dcb874e413d1247",
+        "app/services/viral_framing.py": "96283ee9cd100b64753ca2c7efc8b33ef0823bb4",
     },
     "Futuris": {
         # Exact live blob re-read from IntelX-Server after a previous deploy;

@@ -560,6 +560,10 @@ def test_produce_passes_single_track_render(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------- #
 def _drive_framed(monkeypatch, tmp_path, *, gate):
     monkeypatch.setattr(
+        viral_framing, "_provenance_record_id_for",
+        lambda _candidate: "valid-test-record",
+    )
+    monkeypatch.setattr(
         viral_framing, "get_settings", lambda: _fake_settings(tmp_path))
     monkeypatch.setattr(vr, "download_audio_only",
                         lambda video_id, dest: tmp_path / "probe.webm")
