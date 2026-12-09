@@ -40,7 +40,7 @@ from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
@@ -108,6 +108,38 @@ async def test_session_backed_scheduler_builds_lifecycle_manager_without_injecti
         assert scope.lifecycle_manager.forecast_repo is scope.forecast_repo
         assert scope.lifecycle_manager.outcome_repo is scope.outcome_repo
         assert scope.lifecycle_manager.event_repo is scope.event_repo
+
+
+@pytest.mark.asyncio
+async def test_lifecycle_sweep_uses_target_aware_connector_for_other_targets(
+    session_factory,
+) -> None:
+    """Non-trading resolutions use the connector created for the sweep."""
+    from datetime import UTC, datetime, timedelta
+
+    target = "intelx:research:finding_volume_24h"
+    as_of = datetime.now(UTC) - timedelta(days=2)
+    async with session_factory() as session:
+        await ForecastRepository(session).create(
+            _forecast(
+                target=target,
+                as_of=as_of,
+                horizon_hours=24,
+            )
+        )
+        await session.commit()
+
+    connector = MagicMock()
+    connector.fetch_for_target = AsyncMock(return_value=[])
+    scheduler = ForecastScheduler(session_factory=session_factory)
+    with patch(
+        "futuris.infra.scheduler.build_target_aware_connector",
+        return_value=connector,
+    ):
+        await scheduler.lifecycle_sweep_job()
+
+    connector.fetch_for_target.assert_awaited_once()
+    assert connector.fetch_for_target.await_args.args[0] == target
 
 
 def _forecast(

@@ -71,7 +71,7 @@ EXPECTED_PREIMAGES = {
         # current main, so stale preimage e2b1e6bd must not block deployment.
         "futuris/core/engine.py": "b76334a7eb916a1461a9db5000c8d6f349b4e163",
         # Current live scheduler blob on IntelX-Server after the lifecycle fix.
-        "futuris/infra/scheduler.py": "eb647a024124ef2028b6d95210643cc4af84ff12",
+        "futuris/infra/scheduler.py": "22c600cff0cb485f3c921a47789c3043179a6d82",
         # Current live VyralX connector blob after the fail-closed outage fix.
         "futuris/connectors/vyralx.py": "a48622568ae8a727ef00d54a10fa0a6182e95dd2",
         # Live resolution-rule registry blob on IntelX-Server.

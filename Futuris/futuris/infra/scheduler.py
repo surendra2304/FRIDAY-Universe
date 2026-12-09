@@ -664,7 +664,7 @@ class ForecastScheduler:
                         elif target == "friday:fleet:forecast_demand_24h":
                             target_observations = []
                         else:
-                            target_observations = await connector.fetch_for_target(
+                            target_observations = await base_connector.fetch_for_target(
                                 target, first_as_of, now
                             )
                         observations.extend(target_observations)
