@@ -70,9 +70,9 @@ EXPECTED_PREIMAGES = {
         # Re-read immediately before this change: the live engine matches
         # current main, so stale preimage e2b1e6bd must not block deployment.
         "futuris/core/engine.py": "b76334a7eb916a1461a9db5000c8d6f349b4e163",
-        # Live scheduler blob re-read on IntelX-Server; it matches the parent
-        # revision immediately before the measured-price risk-pulse change.
-        "futuris/infra/scheduler.py": "1cbd8970a59964825b46ab90e5f759fc1785214c",
+        # Live scheduler blob re-read on IntelX-Server; it matches the
+        # deployed main blob immediately before target-resolution changes.
+        "futuris/infra/scheduler.py": "9e69968627ed16db15892f94bbce0c6bc693771e",
     },
     "IntelX": {
         # Current live blob is the previously deployed and production-verified
