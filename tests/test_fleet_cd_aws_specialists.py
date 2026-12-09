@@ -108,6 +108,7 @@ def test_deploy_stages_reviewed_delta_then_runs_guarded_remote_transaction(
     assert "set(files) != set(expected_preimages)" in remote_script
     assert "backup_root" in remote_script and "rollback()" in remote_script
     assert 'payload.get("evidence_class") == "capability_report"' in remote_script
+    assert 'unit={fields}' in remote_script
     assert json.loads(base64.b64decode(deploy_calls[2][0][-1], validate=True)) == (
         deploy.EXPECTED_PREIMAGES["Futuris"]
     )
@@ -165,6 +166,7 @@ def test_workflow_routes_live_server6_agents_through_oracle_server2():
     assert workflow.count("script: |") == 3
     assert workflow.count("!scripts/deploy_aws_specialists.py") == 2
     assert workflow.count("!tests/test_fleet_cd_aws_specialists.py") == 2
+    assert "predicate-quantifier: some-with-excludes" in workflow
 
 
 def test_relay_contract_runs_in_workflow_contract_suite():
