@@ -151,15 +151,12 @@
   title: 'Batch-certify seven legacy FRIDAY chat & core fixes on FRIDAY-Server (split A of TASK-FRD-CERT-B1B-01):
     fresh per-task behavioural assertions, CI links, and independent verdicts'
   owner_lane: FRIDAY
-  assignment: reconcile successor
-  outcome: A single host JSON receipt on FRIDAY-Server asserts every one of this split's seven legacy IDs individually
-    against a fresh behavioural probe, each member gains its CI link, and a non-author verifier signs the batch
-    — or names the members that fail and must be split out.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "AC-01\nDescription: Every member assertion is executed fresh against the live host\nGiven: The live FRIDAY services on FRIDAY-Server\nWhen: The certification probe suite runs\nThen: Each of the seven legacy IDs receives an explicit PASS or FAIL with its probe output recorded\nMeasurable assertion: The host JSON receipt contains exactly 7 per-legacy_id entries, each with assertion text, probe output excerpt, and PASS/FAIL; no entry rests on /health, process state, or legacy evidence alone\nEvidence to capture: The JSON receipt file (path + hash) and the probe suite output\nFailure condition: Any member missing from the receipt, asserted without fresh probe output, or passed on a health/process signal\n\nAC-02\nDescription: CI links backfilled for every member\nGiven: The thirteen legacy PRs on GitHub\nWhen: The read-only GitHub API backfill runs\nThen: Each member record gains a real CI run URL for a real Actions run that tested that member's merged implementation SHA\nMeasurable assertion: 7 of 7 members carry a valid actions/runs URL for a run that tested their merged implementation SHA; a member with no run is INCOMPLETE, never certified\nEvidence to capture: Per-member CI link list\nFailure condition: Any member without a real CI run URL for its merged implementation SHA, an unrelated run, or an unverified SHA — the member stays INCOMPLETE\n\nAC-03\nDescription: Independent verdicts recorded; failures split out, never papered over\nGiven: The completed receipt and CI list\nWhen: A non-author verifier reviews the batch\nThen: Each PASS member gains its independent verdict; each FAIL member is split into its own named fix task and stays uncertified\nMeasurable assertion: Verdict count == 7; FAIL members have spawned fix-task IDs recorded in the batch record\nEvidence to capture: Verdict lines per member; fix-task IDs for any FAIL\nFailure condition: Any member certified by its own author, or any FAIL silently carried as PASS"
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-FRD-CERT-B1B-01A."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-FRD-CERT-B1B-01A has a recorded CLOSE_SUPERSEDED disposition backed by /sections/batch_1b_friday_voice/batch. Verify the referenced decision and that this occurrence has no separate execution claim. Historical criteria for checking the successor evidence:\nAC-01\nDescription: Every member assertion is executed fresh against the live host\nGiven: The live FRIDAY services on FRIDAY-Server\nWhen: The certification probe suite runs\nThen: Each of the seven legacy IDs receives an explicit PASS or FAIL with its probe output recorded\nMeasurable assertion: The host JSON receipt contains exactly 7 per-legacy_id entries, each with assertion text, probe output excerpt, and PASS/FAIL; no entry rests on /health, process state, or legacy evidence alone\nEvidence to capture: The JSON receipt file (path + hash) and the probe suite output\nFailure condition: Any member missing from the receipt, asserted without fresh probe output, or passed on a health/process signal\n\nAC-02\nDescription: CI links backfilled for every member\nGiven: The thirteen legacy PRs on GitHub\nWhen: The read-only GitHub API backfill runs\nThen: Each member record gains a real CI run URL for a real Actions run that tested that member's merged implementation SHA\nMeasurable assertion: 7 of 7 members carry a valid actions/runs URL for a run that tested their merged implementation SHA; a member with no run is INCOMPLETE, never certified\nEvidence to capture: Per-member CI link list\nFailure condition: Any member without a real CI run URL for its merged implementation SHA, an unrelated run, or an unverified SHA — the member stays INCOMPLETE\n\nAC-03\nDescription: Independent verdicts recorded; failures split out, never papered over\nGiven: The completed receipt and CI list\nWhen: A non-author verifier reviews the batch\nThen: Each PASS member gains its independent verdict; each FAIL member is split into its own named fix task and stays uncertified\nMeasurable assertion: Verdict count == 7; FAIL members have spawned fix-task IDs recorded in the batch record\nEvidence to capture: Verdict lines per member; fix-task IDs for any FAIL\nFailure condition: Any member certified by its own author, or any FAIL silently carried as PASS"
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1b_friday_voice/batch/records/7
   inspect: 'FRIDAY chat service (FRIDAY-Server)
 
@@ -173,15 +170,12 @@
   title: 'Batch-certify six legacy FRIDAY chat & core fixes on FRIDAY-Server (split B of TASK-FRD-CERT-B1B-01):
     fresh per-task behavioural assertions, CI links, and independent verdicts'
   owner_lane: FRIDAY
-  assignment: reconcile successor
-  outcome: A single host JSON receipt on FRIDAY-Server asserts every one of this split's six legacy IDs individually
-    against a fresh behavioural probe, each member gains its CI link, and a non-author verifier signs the batch
-    — or names the members that fail and must be split out.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "AC-01\nDescription: Every member assertion is executed fresh against the live host\nGiven: The live FRIDAY services on FRIDAY-Server\nWhen: The certification probe suite runs\nThen: Each of the six legacy IDs receives an explicit PASS or FAIL with its probe output recorded\nMeasurable assertion: The host JSON receipt contains exactly 6 per-legacy_id entries, each with assertion text, probe output excerpt, and PASS/FAIL; no entry rests on /health, process state, or legacy evidence alone\nEvidence to capture: The JSON receipt file (path + hash) and the probe suite output\nFailure condition: Any member missing from the receipt, asserted without fresh probe output, or passed on a health/process signal\n\nAC-02\nDescription: CI links backfilled for every member\nGiven: The thirteen legacy PRs on GitHub\nWhen: The read-only GitHub API backfill runs\nThen: Each member record gains a real CI run URL for a real Actions run that tested that member's merged implementation SHA\nMeasurable assertion: 6 of 6 members carry a valid actions/runs URL for a run that tested their merged implementation SHA; a member with no run is INCOMPLETE, never certified\nEvidence to capture: Per-member CI link list\nFailure condition: Any member without a real CI run URL for its merged implementation SHA, an unrelated run, or an unverified SHA — the member stays INCOMPLETE\n\nAC-03\nDescription: Independent verdicts recorded; failures split out, never papered over\nGiven: The completed receipt and CI list\nWhen: A non-author verifier reviews the batch\nThen: Each PASS member gains its independent verdict; each FAIL member is split into its own named fix task and stays uncertified\nMeasurable assertion: Verdict count == 6; FAIL members have spawned fix-task IDs recorded in the batch record\nEvidence to capture: Verdict lines per member; fix-task IDs for any FAIL\nFailure condition: Any member certified by its own author, or any FAIL silently carried as PASS"
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-FRD-CERT-B1B-01B."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-FRD-CERT-B1B-01B has a recorded CLOSE_SUPERSEDED disposition backed by /sections/batch_1b_friday_voice/batch. Verify the referenced decision and that this occurrence has no separate execution claim. Historical criteria for checking the successor evidence:\nAC-01\nDescription: Every member assertion is executed fresh against the live host\nGiven: The live FRIDAY services on FRIDAY-Server\nWhen: The certification probe suite runs\nThen: Each of the six legacy IDs receives an explicit PASS or FAIL with its probe output recorded\nMeasurable assertion: The host JSON receipt contains exactly 6 per-legacy_id entries, each with assertion text, probe output excerpt, and PASS/FAIL; no entry rests on /health, process state, or legacy evidence alone\nEvidence to capture: The JSON receipt file (path + hash) and the probe suite output\nFailure condition: Any member missing from the receipt, asserted without fresh probe output, or passed on a health/process signal\n\nAC-02\nDescription: CI links backfilled for every member\nGiven: The thirteen legacy PRs on GitHub\nWhen: The read-only GitHub API backfill runs\nThen: Each member record gains a real CI run URL for a real Actions run that tested that member's merged implementation SHA\nMeasurable assertion: 6 of 6 members carry a valid actions/runs URL for a run that tested their merged implementation SHA; a member with no run is INCOMPLETE, never certified\nEvidence to capture: Per-member CI link list\nFailure condition: Any member without a real CI run URL for its merged implementation SHA, an unrelated run, or an unverified SHA — the member stays INCOMPLETE\n\nAC-03\nDescription: Independent verdicts recorded; failures split out, never papered over\nGiven: The completed receipt and CI list\nWhen: A non-author verifier reviews the batch\nThen: Each PASS member gains its independent verdict; each FAIL member is split into its own named fix task and stays uncertified\nMeasurable assertion: Verdict count == 6; FAIL members have spawned fix-task IDs recorded in the batch record\nEvidence to capture: Verdict lines per member; fix-task IDs for any FAIL\nFailure condition: Any member certified by its own author, or any FAIL silently carried as PASS"
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1b_friday_voice/batch/records/8
   inspect: 'FRIDAY chat service (FRIDAY-Server)
 
@@ -397,15 +391,12 @@
   title: 'Batch-certify three legacy FRIDAY voice fixes in a live acceptance battery on FRIDAY-Server (split A of
     TASK-VOI-CERT-B1B-02): fresh per-task behavioural assertions, CI links, and independent verdicts'
   owner_lane: FRIDAY
-  assignment: reconcile successor
-  outcome: One acceptance battery on FRIDAY-Server asserts all three of this split's legacy IDs individually from
-    live call behaviour (plus the token read-back), each member gains its CI link, and a non-author verifier signs
-    the batch — or names the failures.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "AC-01\nDescription: Every member assertion is executed fresh in the live battery\nGiven: The live FRIDAY voice line on FRIDAY-Server in a calm window\nWhen: The acceptance battery runs\nThen: Each of the three legacy IDs receives an explicit PASS or FAIL with its call/journal evidence recorded\nMeasurable assertion: The host JSON receipt contains exactly 3 per-legacy_id entries, each with assertion text, evidence excerpt (transcript lines, journal lines, timings) and PASS/FAIL; no entry rests on /health, process state, or legacy evidence alone\nEvidence to capture: The JSON receipt file (path + hash); battery transcripts and timing table\nFailure condition: Any member missing from the receipt, asserted without fresh live-call evidence, or passed on a health/process signal\n\nAC-02\nDescription: CI links backfilled for every member\nGiven: The six legacy PRs on GitHub\nWhen: The read-only GitHub API backfill runs\nThen: Each member record gains a real CI run URL for a real Actions run that tested that member's merged implementation SHA\nMeasurable assertion: 3 of 3 members carry a valid actions/runs URL for a run that tested their merged implementation SHA; a member with no run is INCOMPLETE, never certified\nEvidence to capture: Per-member CI link list\nFailure condition: Any member without a real CI run URL for its merged implementation SHA, an unrelated run, or an unverified SHA — the member stays INCOMPLETE\n\nAC-03\nDescription: Independent verdicts recorded; failures split out, never papered over\nGiven: The completed receipt and CI list\nWhen: A non-author verifier reviews the batch\nThen: Each PASS member gains its independent verdict; each FAIL member is split into its own named fix task and stays uncertified\nMeasurable assertion: Verdict count == 3; FAIL members have spawned fix-task IDs recorded in the batch record\nEvidence to capture: Verdict lines per member; fix-task IDs for any FAIL\nFailure condition: Any member certified by its own author, or any FAIL silently carried as PASS"
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-VOI-CERT-B1B-02A."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VOI-CERT-B1B-02A has a recorded CLOSE_SUPERSEDED disposition backed by /sections/batch_1b_friday_voice/batch. Verify the referenced decision and that this occurrence has no separate execution claim. Historical criteria for checking the successor evidence:\nAC-01\nDescription: Every member assertion is executed fresh in the live battery\nGiven: The live FRIDAY voice line on FRIDAY-Server in a calm window\nWhen: The acceptance battery runs\nThen: Each of the three legacy IDs receives an explicit PASS or FAIL with its call/journal evidence recorded\nMeasurable assertion: The host JSON receipt contains exactly 3 per-legacy_id entries, each with assertion text, evidence excerpt (transcript lines, journal lines, timings) and PASS/FAIL; no entry rests on /health, process state, or legacy evidence alone\nEvidence to capture: The JSON receipt file (path + hash); battery transcripts and timing table\nFailure condition: Any member missing from the receipt, asserted without fresh live-call evidence, or passed on a health/process signal\n\nAC-02\nDescription: CI links backfilled for every member\nGiven: The six legacy PRs on GitHub\nWhen: The read-only GitHub API backfill runs\nThen: Each member record gains a real CI run URL for a real Actions run that tested that member's merged implementation SHA\nMeasurable assertion: 3 of 3 members carry a valid actions/runs URL for a run that tested their merged implementation SHA; a member with no run is INCOMPLETE, never certified\nEvidence to capture: Per-member CI link list\nFailure condition: Any member without a real CI run URL for its merged implementation SHA, an unrelated run, or an unverified SHA — the member stays INCOMPLETE\n\nAC-03\nDescription: Independent verdicts recorded; failures split out, never papered over\nGiven: The completed receipt and CI list\nWhen: A non-author verifier reviews the batch\nThen: Each PASS member gains its independent verdict; each FAIL member is split into its own named fix task and stays uncertified\nMeasurable assertion: Verdict count == 3; FAIL members have spawned fix-task IDs recorded in the batch record\nEvidence to capture: Verdict lines per member; fix-task IDs for any FAIL\nFailure condition: Any member certified by its own author, or any FAIL silently carried as PASS"
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1b_friday_voice/batch/records/23
   inspect: 'FRIDAY voice worker / LiveKit (FRIDAY-Server)
 
@@ -419,15 +410,12 @@
   title: 'Batch-certify three legacy FRIDAY voice fixes in a live acceptance battery on FRIDAY-Server (split B of
     TASK-VOI-CERT-B1B-02): fresh per-task behavioural assertions, CI links, and independent verdicts'
   owner_lane: FRIDAY
-  assignment: reconcile successor
-  outcome: One acceptance battery on FRIDAY-Server asserts all three of this split's legacy IDs individually from
-    live call behaviour (plus the token read-back), each member gains its CI link, and a non-author verifier signs
-    the batch — or names the failures.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "AC-01\nDescription: Every member assertion is executed fresh in the live battery\nGiven: The live FRIDAY voice line on FRIDAY-Server in a calm window\nWhen: The acceptance battery runs\nThen: Each of the three legacy IDs receives an explicit PASS or FAIL with its call/journal evidence recorded\nMeasurable assertion: The host JSON receipt contains exactly 3 per-legacy_id entries, each with assertion text, evidence excerpt (transcript lines, journal lines, timings) and PASS/FAIL; no entry rests on /health, process state, or legacy evidence alone\nEvidence to capture: The JSON receipt file (path + hash); battery transcripts and timing table\nFailure condition: Any member missing from the receipt, asserted without fresh live-call evidence, or passed on a health/process signal\n\nAC-02\nDescription: CI links backfilled for every member\nGiven: The six legacy PRs on GitHub\nWhen: The read-only GitHub API backfill runs\nThen: Each member record gains a real CI run URL for a real Actions run that tested that member's merged implementation SHA; for TASK-VOI-007 (live-test record, no code change) use the deployed voice implementation's merged SHA and run its relevant test suite against that SHA\nMeasurable assertion: 3 of 3 members carry a valid actions/runs URL for a run that tested their merged implementation SHA; a member with no run is INCOMPLETE, never certified\nEvidence to capture: Per-member CI link list\nFailure condition: Any member without a real CI run URL for its merged implementation SHA, an unrelated run, or an unverified SHA — the member stays INCOMPLETE\n\nAC-03\nDescription: Independent verdicts recorded; failures split out, never papered over\nGiven: The completed receipt and CI list\nWhen: A non-author verifier reviews the batch\nThen: Each PASS member gains its independent verdict; each FAIL member is split into its own named fix task and stays uncertified\nMeasurable assertion: Verdict count == 3; FAIL members have spawned fix-task IDs recorded in the batch record\nEvidence to capture: Verdict lines per member; fix-task IDs for any FAIL\nFailure condition: Any member certified by its own author, or any FAIL silently carried as PASS"
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-VOI-CERT-B1B-02B."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-VOI-CERT-B1B-02B has a recorded CLOSE_SUPERSEDED disposition backed by /sections/batch_1b_friday_voice/batch. Verify the referenced decision and that this occurrence has no separate execution claim. Historical criteria for checking the successor evidence:\nAC-01\nDescription: Every member assertion is executed fresh in the live battery\nGiven: The live FRIDAY voice line on FRIDAY-Server in a calm window\nWhen: The acceptance battery runs\nThen: Each of the three legacy IDs receives an explicit PASS or FAIL with its call/journal evidence recorded\nMeasurable assertion: The host JSON receipt contains exactly 3 per-legacy_id entries, each with assertion text, evidence excerpt (transcript lines, journal lines, timings) and PASS/FAIL; no entry rests on /health, process state, or legacy evidence alone\nEvidence to capture: The JSON receipt file (path + hash); battery transcripts and timing table\nFailure condition: Any member missing from the receipt, asserted without fresh live-call evidence, or passed on a health/process signal\n\nAC-02\nDescription: CI links backfilled for every member\nGiven: The six legacy PRs on GitHub\nWhen: The read-only GitHub API backfill runs\nThen: Each member record gains a real CI run URL for a real Actions run that tested that member's merged implementation SHA; for TASK-VOI-007 (live-test record, no code change) use the deployed voice implementation's merged SHA and run its relevant test suite against that SHA\nMeasurable assertion: 3 of 3 members carry a valid actions/runs URL for a run that tested their merged implementation SHA; a member with no run is INCOMPLETE, never certified\nEvidence to capture: Per-member CI link list\nFailure condition: Any member without a real CI run URL for its merged implementation SHA, an unrelated run, or an unverified SHA — the member stays INCOMPLETE\n\nAC-03\nDescription: Independent verdicts recorded; failures split out, never papered over\nGiven: The completed receipt and CI list\nWhen: A non-author verifier reviews the batch\nThen: Each PASS member gains its independent verdict; each FAIL member is split into its own named fix task and stays uncertified\nMeasurable assertion: Verdict count == 3; FAIL members have spawned fix-task IDs recorded in the batch record\nEvidence to capture: Verdict lines per member; fix-task IDs for any FAIL\nFailure condition: Any member certified by its own author, or any FAIL silently carried as PASS"
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1b_friday_voice/batch/records/24
   inspect: 'FRIDAY voice worker / LiveKit (FRIDAY-Server)
 
@@ -652,8 +640,7 @@
     FRIDAY-Server → Oracle Server 1:8002 under three-section scoping.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: CI run URL missing; deploy & live probe stale on client host (probed via localhost:10000/api/chat
-    on Oracle Server 1 — FRIDAY has since moved to FRIDAY-Server); independent verdict missing (muse_ai self-reported).
+  acceptance: "Match the repaired evidence pack to TASK-REL-014 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing; deploy & live probe stale on client host (probed via localhost:10000/api/chat on Oracle Server 1 — FRIDAY has since moved to FRIDAY-Server); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Valid today (needs cross-host re-probe) — forget-by-subject echo/duplicate suppression must be re-verified FRIDAY-Server → Oracle Server 1:8002 under three-section scoping."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/1/records/2
@@ -669,9 +656,7 @@
     & per-agent scoping must be re-verified FRIDAY-Server → Oracle Server 1:8002.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: CI run URL missing; deploy & live probe stale on client host (probed loopback 127.0.0.1:8002 on Oracle
-    Server 1 — FRIDAY now calls Oracle Server 1:8002 over the network from FRIDAY-Server, changing timeout/retry
-    dynamics); independent verdict missing (muse_ai self-reported).
+  acceptance: "Match the repaired evidence pack to TASK-REL-031 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing; deploy & live probe stale on client host (probed loopback 127.0.0.1:8002 on Oracle Server 1 — FRIDAY now calls Oracle Server 1:8002 over the network from FRIDAY-Server, changing timeout/retry dynamics); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Valid today (high priority, full re-probe) — FRIDAY → Memora shared-store write budget, idempotency rules & per-agent scoping must be re-verified FRIDAY-Server → Oracle Server 1:8002."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/1/records/4
@@ -688,9 +673,7 @@
     handling still active.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'CI run URL missing (prose only; Fleet CD ID 43625662707 unlinked); deploy & live probe stale-host
-    (probed on Oracle Server 1 Nov 15 — Inference now runs on FRIDAY-Server:8001, making Forge→Inference cross-host);
-    Forge BLOCKED deferral never fired live; independent verdict missing (owner: muse_ai, self-reported).'
+  acceptance: "Match the repaired evidence pack to TASK-REL-026 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing (prose only; Fleet CD ID 43625662707 unlinked); deploy & live probe stale-host (probed on Oracle Server 1 Nov 15 — Inference now runs on FRIDAY-Server:8001, making Forge→Inference cross-host); Forge BLOCKED deferral never fired live; independent verdict missing (owner: muse_ai, self-reported). Verify the recorded behavior: Valid today (needs FRIDAY-Server re-probe) — test-generation attempt ladder + honest 503 + Forge cross-host handling still active."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/2/records/0
@@ -708,9 +691,7 @@
     on FRIDAY-Server:8001.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'CI run URLs missing (prose only for PRs #278 / #291); deploy & live probe stale-host (Oracle Server
-    1, Nov 15); containment/breach 503 leg never fired live (explicit split verdict); independent verdict missing
-    (muse_ai self-reported).'
+  acceptance: "Match the repaired evidence pack to TASK-REL-043 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URLs missing (prose only for PRs #278 / #291); deploy & live probe stale-host (Oracle Server 1, Nov 15); containment/breach 503 leg never fired live (explicit split verdict); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Core invariant valid, routing layer extended by INF-016 — verified-catalogue containment & downgrade provenance still govern, now beneath adaptive routing (complex -> quality, simple -> fast); needs live re-probe on FRIDAY-Server:8001."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/2/records/3
@@ -727,8 +708,7 @@
     with REL-047-A and adaptive routing.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: CI run URL missing; deploy & live probe stale-host (Oracle Server 1, Nov 17 — mechanism proof was
-    strong, but on the old host); independent verdict missing (muse_ai self-reported).
+  acceptance: "Match the repaired evidence pack to TASK-INF-012 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing; deploy & live probe stale-host (Oracle Server 1, Nov 17 — mechanism proof was strong, but on the old host); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Valid today (needs FRIDAY-Server re-probe) — Groq >7,000-token guard-aware selection still composes directly with REL-047-A and adaptive routing."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/2/records/5
@@ -744,9 +724,7 @@
     but model-hint routing now rides FRIDAY-Server:8001 adaptive routing; re-probe cross-host.
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'CI run URLs missing for PRs #164/#170/#175 (prose only; Fleet CD IDs unlinked); deploy & live probe
-    stale-host (Oracle Server 1, Nov 14 — now cross-host IntelX → FRIDAY-Server:8001); independent verdict missing
-    (muse_ai self-reported).'
+  acceptance: "Match the repaired evidence pack to TASK-REL-021 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URLs missing for PRs #164/#170/#175 (prose only; Fleet CD IDs unlinked); deploy & live probe stale-host (Oracle Server 1, Nov 14 — now cross-host IntelX → FRIDAY-Server:8001); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Partially superseded / stale routing — 16k char prompt budget & grounded synthesis completion still hold, but model-hint routing now rides FRIDAY-Server:8001 adaptive routing; re-probe cross-host."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/5/records/1
@@ -758,17 +736,12 @@
   title: SUPERSEDED — local-file outbox tailing broke on the IntelX-Server ↔ FRIDAY-Server split (superseded by
     cross-host transport TASK-P20-21 / INT-060 / INT-063 and instant-break/digest policy TASK-INT-015).
   owner_lane: FRIDAY
-  assignment: reconcile successor
-  outcome: SUPERSEDED — local-file outbox tailing broke on the IntelX-Server ↔ FRIDAY-Server split (superseded by
-    cross-host transport TASK-P20-21 / INT-060 / INT-063 and instant-break/digest policy TASK-INT-015).
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Merged commit SHA missing (PR #805 / replacement #851, no SHA); CI run URL missing (local pytest
-    blocked EPERM); deploy & live probe stale-host & broken by topology split (built as a local outbox.jsonl file
-    tail when IntelX & FRIDAY shared Oracle Server 1; now IntelX is on IntelX-Server and FRIDAY on FRIDAY-Server);
-    independent verdict missing (muse_ai self-reported).'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-PRO-002."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-PRO-002 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED — do not recreate.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/5/records/7
   evidence_gap: 'Merged commit SHA missing (PR #805 / replacement #851, no SHA); CI run URL missing (local pytest
     blocked EPERM); deploy & live probe stale-host & broken by topology split (built as a local outbox.jsonl file
@@ -830,10 +803,7 @@
     READY forever — Forge-core record grouped by Gemini lane 2 into BATCH_CERTIFY_A.'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
-    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
-    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
-    lane pass.'
+  acceptance: "Match the repaired evidence pack to TASK-REL-011 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha, no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this lane pass. Verify the recorded behavior: Forge round-2 defects: FRIDAY shared HTTP pool cross-loop failure + Forge delegate parking tasks in READY forever — Forge-core record grouped by Gemini lane 2 into BATCH_CERTIFY_A."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/4
@@ -3546,13 +3516,12 @@
   source_id: TASK-P22-400
   title: 'FRIDAY: VOI-027 calm-window acceptance run 49'
   owner_lane: FRIDAY
-  assignment: reconcile successor
-  outcome: 'FRIDAY: VOI-027 calm-window acceptance run 49'
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "AC-01\nDescription: Probes run in the next calm window; per-probe latency + pass/fail filed as evidence.\nGiven: The live target named by the board entry for this task (board status BLOCKED; live-proof route recorded in the board entry: ‘Live FRIDAY voice service in a calm window (per-probe latency + pass/fail).’)\nWhen: A non-author verifier re-executes the behaviour named in this acceptance line against the live target\nThen: The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)\nMeasurable assertion: The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution\nEvidence to capture: The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack\nFailure condition: The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response\n\nAC-02\nDescription: Duplicate finding resolved by disposition decision at the dual re-gate\nGiven: The board entry’s own next_action records this task as a duplicate under a DO NOT ASSIGN hold (quoted in next_action_reconciliation)\nWhen: The dual re-gate (ChatGPT + Gemini) reviews this record\nThen: A disposition decision for this record is recorded by the gaters and this record is not executed as independent work\nMeasurable assertion: The re-gate verdict for this record addresses the duplicate relationship recorded in the verbatim; no claim or execution of this record occurs in the meantime\nEvidence to capture: The dual re-gate verdict reference for this record\nFailure condition: This record is claimed, assigned or executed as independent work, or the re-gate passes it without addressing the recorded duplicate finding\n\nAC-03\nDescription: Evidence filing completeness: the recreation's evidence pack is filed with all five pieces\nGiven: The outstanding TASK-STANDARD-v1 re-proof of this record, gated on a complete five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe, independent verdict)\nWhen: The recreation’s evidence pack is filed\nThen: The filed pack contains all five pieces as checkable references\nMeasurable assertion: The filed evidence pack contains merged_commit_sha and ci_run_url for the evidence filing, deploy_proof, live_behavioral_probe and independent_verdict references; a pack missing merged_commit_sha or ci_run_url fails this AC.\nEvidence to capture: The filed evidence pack itself, checked field by field against the five required pieces\nFailure condition: The filed pack lacks merged_commit_sha or ci_run_url for the evidence filing, or any of deploy_proof, live_behavioral_probe or independent_verdict is missing\n\nAC-04\nDescription: Independent verdict on this recreation’s evidence pack\nGiven: This recreation’s five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe)\nWhen: A reviewer who is not the task’s author examines the pack\nThen: The reviewer files an explicit pass/fail independent verdict\nMeasurable assertion: evidence.independent_verdict names a non-author reviewer and an explicit outcome; production_verified remains false until the verdict passes\nEvidence to capture: The verdict reference filed as this record’s evidence.independent_verdict\nFailure condition: The verdict is authored by the task author, is missing, or production_verified is set before it passes"
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-P22-400."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P22-400 has a recorded MERGE_DUPLICATE disposition backed by TASK-P22-385. Verify the referenced decision and that this occurrence has no separate execution claim. Historical criteria for checking the successor evidence:\nAC-01\nDescription: Probes run in the next calm window; per-probe latency + pass/fail filed as evidence.\nGiven: The live target named by the board entry for this task (board status BLOCKED; live-proof route recorded in the board entry: ‘Live FRIDAY voice service in a calm window (per-probe latency + pass/fail).’)\nWhen: A non-author verifier re-executes the behaviour named in this acceptance line against the live target\nThen: The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)\nMeasurable assertion: The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution\nEvidence to capture: The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack\nFailure condition: The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response\n\nAC-02\nDescription: Duplicate finding resolved by disposition decision at the dual re-gate\nGiven: The board entry’s own next_action records this task as a duplicate under a DO NOT ASSIGN hold (quoted in next_action_reconciliation)\nWhen: The dual re-gate (ChatGPT + Gemini) reviews this record\nThen: A disposition decision for this record is recorded by the gaters and this record is not executed as independent work\nMeasurable assertion: The re-gate verdict for this record addresses the duplicate relationship recorded in the verbatim; no claim or execution of this record occurs in the meantime\nEvidence to capture: The dual re-gate verdict reference for this record\nFailure condition: This record is claimed, assigned or executed as independent work, or the re-gate passes it without addressing the recorded duplicate finding\n\nAC-03\nDescription: Evidence filing completeness: the recreation's evidence pack is filed with all five pieces\nGiven: The outstanding TASK-STANDARD-v1 re-proof of this record, gated on a complete five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe, independent verdict)\nWhen: The recreation’s evidence pack is filed\nThen: The filed pack contains all five pieces as checkable references\nMeasurable assertion: The filed evidence pack contains merged_commit_sha and ci_run_url for the evidence filing, deploy_proof, live_behavioral_probe and independent_verdict references; a pack missing merged_commit_sha or ci_run_url fails this AC.\nEvidence to capture: The filed evidence pack itself, checked field by field against the five required pieces\nFailure condition: The filed pack lacks merged_commit_sha or ci_run_url for the evidence filing, or any of deploy_proof, live_behavioral_probe or independent_verdict is missing\n\nAC-04\nDescription: Independent verdict on this recreation’s evidence pack\nGiven: This recreation’s five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe)\nWhen: A reviewer who is not the task’s author examines the pack\nThen: The reviewer files an explicit pass/fail independent verdict\nMeasurable assertion: evidence.independent_verdict names a non-author reviewer and an explicit outcome; production_verified remains false until the verdict passes\nEvidence to capture: The verdict reference filed as this record’s evidence.independent_verdict\nFailure condition: The verdict is authored by the task author, is missing, or production_verified is set before it passes"
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/all_tasks_surge_2026_12_05/records/235
   inspect: docs/collaboration/WORK_BOARD.yaml
 - id: FU-1557
@@ -4076,57 +4045,45 @@
   pool_reference: TASK-P22-93
 - id: FU-2025
   source_id: TASK-RP-P22-03-FIX
-  title: BLOCKED_SOURCE — per-record title not in extract (lives only in the ChatGPT conversation)
+  title: "Reconcile the source requirements for TASK-RP-P22-03-FIX"
   owner_lane: FRIDAY
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-P22-03-FIX are traceable."
+  instructions: "Recover the per-record source for TASK-RP-P22-03-FIX and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-P22-03-FIX from TASK-RP-P22-03-FIX. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/717
 - id: FU-2026
   source_id: TASK-RP-P22-14
-  title: BLOCKED_SOURCE — per-record title not in extract (lives only in the ChatGPT conversation)
+  title: "Reconcile the source requirements for TASK-RP-P22-14"
   owner_lane: FRIDAY
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-P22-14 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-P22-14 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-P22-14 from TASK-RP-P22-14. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/718
 - id: FU-2027
   source_id: TASK-RP-P22-15
-  title: BLOCKED_SOURCE — per-record title not in extract (lives only in the ChatGPT conversation)
+  title: "Reconcile the source requirements for TASK-RP-P22-15"
   owner_lane: FRIDAY
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-P22-15 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-P22-15 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-P22-15 from TASK-RP-P22-15. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/719
 - id: FU-2028
   source_id: TASK-RP-P22-27
-  title: BLOCKED_SOURCE — per-record title not in extract (lives only in the ChatGPT conversation)
+  title: "Reconcile the source requirements for TASK-RP-P22-27"
   owner_lane: FRIDAY
-  assignment: implement or repair
-  outcome: BLOCKED_SOURCE — per-record problem text not in extract
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
-    change.
+  assignment: "recover source"
+  outcome: "Approved source criteria for TASK-RP-P22-27 are traceable."
+  instructions: "Recover the per-record source for TASK-RP-P22-27 and verify the original acceptance before engineering starts."
   acceptance: "Recover the approved criteria for TASK-RP-P22-27 from TASK-RP-P22-27. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Record the source revision and criterion IDs, or keep the task blocked."
   source_location: /sections/all_tasks_surge_2026_12_05/records/720
