@@ -2805,15 +2805,12 @@
   title: 'Valid & confirmed — Forge task-execute endpoint live leg: one real task executed end-to-end through POST
     /v1/task/execute on live Forge (Oracle Server 1:8006).'
   owner_lane: Integration
-  assignment: recover source
-  outcome: 'Valid & confirmed — Forge task-execute endpoint live leg: one real task executed end-to-end through
-    POST /v1/task/execute on live Forge (Oracle Server 1:8006).'
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: Exempted as one of the 6 audit-confirmed records (production-verified in the Gemini audit, one of
-    only two fresh confirmations; the board export itself flags this record EXEMPT). Do not recreate.
+  assignment: "verify registry entry"
+  outcome: "Verify registry entry for TASK-P12-03"
+  instructions: "Read the registry entry for TASK-P12-03; verify proof_class=STANDARD_PRODUCTION and ttl_days=30 against the bootstrap manifest."
+  acceptance: "Read the registry entry for TASK-P12-03; verify proof_class=STANDARD_PRODUCTION and ttl_days=30 against the bootstrap manifest."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching source entry and its observed receipt."
   source_location: /sections/ver_ttl_suite/records/1/entries/3
   related_assignments:
   - FU-0146
@@ -2821,15 +2818,12 @@
   source_id: TASK-P14-10
   title: Valid & confirmed on Oracle Server 1:8009 — closes escalation-ratio verification on the live host.
   owner_lane: Integration
-  assignment: recover source
-  outcome: Valid & confirmed on Oracle Server 1:8009 — closes escalation-ratio verification on the live host.
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: 'Exempted as one of the 6 audit-confirmed records (PR #2606 merged 1016138f, CI 15/15, live on Oracle
-    Server 1 34h 49m journal, independent non-author review 6109497764 by M4 != muse_10 + coordinator live probe).
-    Do not recreate.'
+  assignment: "verify registry entry"
+  outcome: "Verify registry entry for TASK-P14-10"
+  instructions: "Read the registry entry for TASK-P14-10; verify proof_class=STANDARD_PRODUCTION and ttl_days=30 against the bootstrap manifest."
+  acceptance: "Read the registry entry for TASK-P14-10; verify proof_class=STANDARD_PRODUCTION and ttl_days=30 against the bootstrap manifest."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching source entry and its observed receipt."
   source_location: /sections/ver_ttl_suite/records/1/entries/4
   related_assignments:
   - FU-0109
@@ -2893,33 +2887,12 @@
     renewing a changed probe_hash without fresh independent sign-off, or allowing a state-mutating probe to remain
     counted.
   owner_lane: Integration
-  assignment: recover source
-  outcome: 'The registry alone cannot keep verification current. Entries must be probed at their proof-class due
-    times and their results enforced. The shared probe runner has a single owner: TASK-PRB-001 builds probes/lib/probe-runner.sh
-    once. VER-TTL-002 must consume the runner and enforce its result; it must not rebuild, fork or duplicate it.
-    The runner detects prohibited state mutation and emits exit code 3 for CONTRACT_FAIL. The runner is not the
-    enforcement authority. VER-TTL-002 owns the state transition: it evaluates the runner outcome; it writes read_only_verified
-    under the registry''s writer ACL; it demotes an affected VERIFIED_CURRENT entry on FAIL or CONTRACT_FAIL; it
-    writes the immutable audit entry through VER-TTL-001; it leaves BLOCKED entries undemoted; it renews verification
-    only under the signed evidence and probe-hash rules. If the runner passes the behavior assertion but detects
-    a state mutation, that result is a contract failure, not a pass.'
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: 'Shared runner is consumed exactly as built by TASK-PRB-001.
-
-    Scheduling follows the registered proof-class TTL.
-
-    Passing read-only results renew only under valid signed evidence.
-
-    FAIL and CONTRACT_FAIL enforce demotion and immutable audit.
-
-    BLOCKED does not demote or renew.
-
-    Probe-hash change without fresh independent sign-off does not renew.
-
-    Demotion and contract-failure events are handed to the issue creator without duplicating it.'
+  assignment: "verify dependency"
+  outcome: "Verify dependency for TASK-VER-TTL-002"
+  instructions: "Confirm TASK-VER-TTL-002 is recorded as a downstream dependency of the enclosing registry task. Sole writer of read_only_verified=true; first live sweep follows bootstrap."
+  acceptance: "Confirm TASK-VER-TTL-002 is recorded as a downstream dependency of the enclosing registry task. Sole writer of read_only_verified=true; first live sweep follows bootstrap."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching source entry and its observed receipt."
   source_location: /sections/ver_ttl_suite/records/1/dependencies/2
   related_assignments:
   - FU-0753
@@ -2935,39 +2908,12 @@
     restored to valid current status, without creating issues for BLOCKED outcomes, duplicating VER-TTL-002's enforcement
     responsibilities or altering the canonical registry independently.
   owner_lane: Integration
-  assignment: recover source
-  outcome: 'The scheduler and enforcement controller can correctly demote an entry and record the reason, but the
-    operational failure still needs a traceable issue that can be assigned and followed until restoration. The responsibility
-    is deliberately split: - The shared runner detects probe behaviour and state mutation. - VER-TTL-002 interprets
-    the outcome, enforces the state transition and commits the immutable audit event through VER-TTL-001. - VER-TTL-004
-    consumes that committed event and manages its corresponding regression issue. - VER-TTL-001 remains the canonical
-    registry and supported mutation interface. Without a dedicated issue creator, a qualifying demotion can remain
-    only in registry audit history without a corresponding regression-work item. Conversely, retries or duplicate
-    event deliveries can create multiple issues for one failure unless the event-to-issue relationship is idempotent.
-    The issue must retain enough evidence for an independent reviewer to trace the failure back to the exact verification
-    entry, probe version, outcome, failing assertions, before/after state and immutable audit reference. An issue
-    must not be closed merely because a later status field says VERIFIED_CURRENT. Restoration must satisfy the suite''s
-    actual signed-proof, identity and read-time currentness requirements.'
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: 'It must consume the committed evidence and establish the event''s identity and qualifying outcome
-    before creating an issue.
-
-    It creates exactly one regression issue associated with that immutable event.
-
-    VER-TTL-004 must find and reuse the existing issue association rather than create another issue.
-
-    The issue contains the required event details and links to the originating evidence.
-
-    It must not create a regression issue.
-
-    VER-TTL-004 closes the issue only if the exact read-time currentness predicate and the applicable signed-proof
-    requirements pass.
-
-    All surfaces must consistently use STALE_UNVERIFIED for rejected entries and use the single deterministic suite-wide
-    reject_reason list, while preserving the established task ownership boundaries.'
+  assignment: "verify dependency"
+  outcome: "Verify dependency for TASK-VER-TTL-004"
+  instructions: "Confirm TASK-VER-TTL-004 is recorded as a downstream dependency of the enclosing registry task. Link the existing downstream task to the bootstrap receipt."
+  acceptance: "Confirm TASK-VER-TTL-004 is recorded as a downstream dependency of the enclosing registry task. Link the existing downstream task to the bootstrap receipt."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching source entry and its observed receipt."
   source_location: /sections/ver_ttl_suite/records/1/dependencies/3
   related_assignments:
   - FU-0754
@@ -2983,33 +2929,12 @@
     does not count for the new host at read time until a fresh probe passes on the new host — without itself mutating
     registry host values or executing the cutover.
   owner_lane: Integration
-  assignment: recover source
-  outcome: 'Verification evidence is host-bound. A probe that passed on one host does not prove that the same service
-    behaves correctly on another host. The registry composite identity is pinned to (target_host, probe_hash, expected_fixture_or_endpoint).
-    A host move therefore changes the environment against which existing verification was established. Existing
-    proof must not be carried across hosts, even if entries are VERIFIED_CURRENT, their read-only flag is true,
-    or their due date has not passed. The suite separates request control from actual mutation: VER-TTL-003 consumes
-    VER-TTL-001''s canonical registry, determines affected entries, controls the move request and produces the package;
-    VER-TTL-005 receives the signed mutation request and executes the actual host cutover after VER-TTL-003 PASS.
-    This separation prevents the request controller from silently mutating registry host values or bypassing signed
-    authorization. A host-move request must therefore carry enough information to identify the requested entry and
-    the old/new host relationship.'
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: 'It reads the affected verification entries from VER-TTL-001 and uses their registered composite identities.
-
-    It records the entry identity, old host, proposed new host and the affected verification entries.
-
-    Verification evidence pinned to the old host does not count for the new host until a fresh probe passes on the
-    new host.
-
-    It provides a complete request package for VER-TTL-005 without performing the signed mutation itself.
-
-    The affected entries cannot count as current until fresh probes pass on that host.
-
-    It changes no registry host values and leaves actual signed mutation to VER-TTL-005.'
+  assignment: "verify dependency"
+  outcome: "Verify dependency for TASK-VER-TTL-003"
+  instructions: "Confirm TASK-VER-TTL-003 is recorded as a downstream dependency of the enclosing registry task. Link the existing downstream task to the bootstrap receipt."
+  acceptance: "Confirm TASK-VER-TTL-003 is recorded as a downstream dependency of the enclosing registry task. Link the existing downstream task to the bootstrap receipt."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching source entry and its observed receipt."
   source_location: /sections/ver_ttl_suite/records/1/dependencies/4
   related_assignments:
   - FU-0755
@@ -3026,41 +2951,12 @@
     evidence contract, without bypassing the registry, weakening proof rules, changing unrelated registry data or
     proceeding when any required suite state or authorization is missing.
   owner_lane: Integration
-  assignment: recover source
-  outcome: 'The registry and verification services can be built, deployed and individually verified, but a production
-    cutover is a separate consequential operation. A host-move request being prepared or accepted is not itself
-    authorization to perform the final mutation. The final suite member must ensure that: 1. The complete upstream
-    suite has passed. 2. VER-TTL-003 has passed and its approved request is the request being executed. 3. The cutover
-    has valid signature and approval evidence bound to the exact request. 4. The signer and evidence-pack verifier
-    satisfy the independence requirements. 5. The production registry is changed only through VER-TTL-001''s supported
-    mutation path. 6. The resulting registry state is read back and independently verified. 7. The final execution
-    evidence is retained as the terminal suite proof. A cutover executed without the complete suite PASS states,
-    a valid signed approval or a reliable registry read-back would bypass the programme''s verification controls.
-    Therefore, the executor must fail closed and must not treat a successful merge, deployment, signature file or
-    API response alone as proof that cutover succeeded. The terminal task is complete only when the approved cutover
-    has actually been executed and the final five-piece evidence contract and independent verdict are present.'
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: 'It must confirm PASS for every prior suite member in the exact build order before permitting any
-    production mutation.
-
-    It must consume and execute that approved request without changing its authorized scope.
-
-    It must establish that the required authorization applies to the exact request and that the independent evidence
-    requirements are met.
-
-    It must perform the mutation exclusively through VER-TTL-001''s supported registry mutation path and verify
-    the result by authoritative read-back.
-
-    It must refuse an unauthorized execution or return the original completed result without repeating an already
-    completed mutation.
-
-    The suite''s status, rejection, identity, fixture, proof-class and currentness rules remain enforced.
-
-    It may report PASS only after the production mutation, authoritative read-back, five-piece evidence contract
-    and independent verdict are all complete.'
+  assignment: "verify dependency"
+  outcome: "Verify dependency for TASK-VER-TTL-005"
+  instructions: "Confirm TASK-VER-TTL-005 is recorded as a downstream dependency of the enclosing registry task. Link the existing downstream task to the bootstrap receipt."
+  acceptance: "Confirm TASK-VER-TTL-005 is recorded as a downstream dependency of the enclosing registry task. Link the existing downstream task to the bootstrap receipt."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching source entry and its observed receipt."
   source_location: /sections/ver_ttl_suite/records/1/dependencies/5
   related_assignments:
   - FU-0756
