@@ -167,8 +167,7 @@
   outcome: Sentinel fail-closed status task API — a distinct deployed API surface, not an approval-path proof run.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Sentinel fail-closed status task API — a distinct deployed API surface, not an approval-path proof
-    run.
+  acceptance: "Query the deployed Sentinel status-task API on success and with its dependency unavailable. The failure response must expose the unavailable state and must not assert a successful task."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/2
@@ -246,8 +245,7 @@
     + Wi-Fi posture via the existing wireless adapter — a distinct IG workstream record, not approval-path churn.'
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'IG corpus: attacker-view self-audit — recurring exposure/auth/camera checks on Sentinel''s own surface
-    + Wi-Fi posture via the existing wireless adapter — a distinct IG workstream record, not approval-path churn.'
+  acceptance: "For the owner-authorized Sentinel surface, compare two scheduled posture reports. Each records exposure, authentication, camera and wireless-adapter checks with observed state or explicit unavailability."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/6
@@ -271,8 +269,7 @@
     grants, untrusted pairings) + recurring credential-file mode checks — a distinct IG workstream record.'
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'IG corpus: owner device & account posture checks — Android posture evaluator (fraud surface, dangerous
-    grants, untrusted pairings) + recurring credential-file mode checks — a distinct IG workstream record.'
+  acceptance: "For an authorized owner-device fixture, read back the posture report covering app grants, pairings and fraud indicators. Verify the recurring credential-file check reports the effective mode without disclosing contents."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/7
@@ -290,8 +287,7 @@
     IOC extraction, fail-closed — a distinct IG workstream record.'
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'IG corpus: Telegram public channels as a threat-intel source — watchlist monitor over t.me/s previews,
-    IOC extraction, fail-closed — a distinct IG workstream record.'
+  acceptance: "On a permitted public Telegram watchlist item, verify the monitor preserves the source preview and extracts the indicators present. An unavailable preview yields no invented indicators."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/8
@@ -310,9 +306,7 @@
     — a distinct IG workstream record.'
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'IG corpus: Sentinel security reference — curated learning list, OSINT/recon capability registry (Shodan/Maltego/Nmap/Sherlock
-    mapped to existing adapters + gaps), Qubes-style compartmentalisation assessment, PentAGI role-design notes
-    — a distinct IG workstream record.'
+  acceptance: "Inspect the published security reference. The named tools map to an existing adapter or an explicit gap, and the compartmentalization guidance is present."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/9
