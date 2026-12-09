@@ -246,6 +246,10 @@ class ForecastScheduler:
         # with a savepoint, so a loser that does slip through still
         # cannot report the winner's rows as its own).
         self._scoring_lock = asyncio.Lock()
+        # Lifecycle and calibration sweeps independently resolve matured
+        # forecasts. Serialize them so they cannot both observe the same
+        # unresolved row and violate outcomes.forecast_id's unique constraint.
+        self._resolution_lock = asyncio.Lock()
         self._mae_history: dict[str, list[float]] = {}
         # TASK-FUT-017: the standing per-cycle scoring record. Every cycle
         # that resolves matured forecasts scores them in the same pass
@@ -569,6 +573,10 @@ class ForecastScheduler:
             return refreshed
 
     async def lifecycle_sweep_job(self) -> Any:
+        async with self._resolution_lock:
+            return await self._run_lifecycle_sweep()
+
+    async def _run_lifecycle_sweep(self) -> Any:
         """Scheduled lifecycle resolution and invalidation sweep."""
         logger.info("lifecycle_sweep_job_started")
         # TASK-FUT-025: the sweep runs on its own session. Its outcomes
@@ -752,6 +760,10 @@ class ForecastScheduler:
                     )
 
     async def calibration_sweep_job(self) -> dict[str, Any]:
+        async with self._resolution_lock:
+            return await self._run_calibration_sweep()
+
+    async def _run_calibration_sweep(self) -> dict[str, Any]:
         """Scheduled calibration sweep comparing realized outcomes with historical forecasts.
 
         Enforces Safety Invariant 3 (Brier Score Penalization):

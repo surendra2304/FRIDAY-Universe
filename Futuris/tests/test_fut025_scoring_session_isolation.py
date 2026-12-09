@@ -142,6 +142,37 @@ async def test_lifecycle_sweep_uses_target_aware_connector_for_other_targets(
     assert connector.fetch_for_target.await_args.args[0] == target
 
 
+@pytest.mark.asyncio
+async def test_lifecycle_and_calibration_resolution_sweeps_are_serialized() -> None:
+    import asyncio
+
+    scheduler = ForecastScheduler()
+    entered: list[str] = []
+    release = asyncio.Event()
+
+    async def lifecycle_body() -> None:
+        entered.append("lifecycle")
+        await release.wait()
+
+    async def calibration_body() -> dict[str, int]:
+        entered.append("calibration")
+        await release.wait()
+        return {"resolved_count": 0}
+
+    scheduler._run_lifecycle_sweep = AsyncMock(side_effect=lifecycle_body)
+    scheduler._run_calibration_sweep = AsyncMock(side_effect=calibration_body)
+
+    lifecycle = asyncio.create_task(scheduler.lifecycle_sweep_job())
+    await asyncio.sleep(0)
+    calibration = asyncio.create_task(scheduler.calibration_sweep_job())
+    await asyncio.sleep(0)
+    assert entered == ["lifecycle"]
+
+    release.set()
+    await asyncio.gather(lifecycle, calibration)
+    assert entered == ["lifecycle", "calibration"]
+
+
 def _forecast(
     *,
     target: str = TARGET,
