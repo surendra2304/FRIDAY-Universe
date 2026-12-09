@@ -39,6 +39,7 @@ def _repo(tmp_path: Path, agent: str = "Futuris") -> tuple[Path, str]:
     _git(root, "config", "user.name", "Deploy Contract")
     files = {
         f"{agent}/requirements.lock": "dependency==1\n",
+        f"{agent}/futuris/connectors/factory.py": "factory = True\n",
         f"{agent}/futuris/connectors/market_target.py": "connector = True\n",
         f"{agent}/futuris/core/universe_domains.py": "domains = True\n",
         f"{agent}/futuris/infra/scheduler.py": "scheduler = True\n",

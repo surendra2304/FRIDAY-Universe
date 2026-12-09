@@ -490,7 +490,8 @@ jobs:
             [ "$(git rev-parse HEAD)" = "$DEPLOY_REV" ]
             # END SAFE CHECKOUT
             
-            CHANGED_AGENTS=$(git diff --name-only $OLD_REV HEAD 2>/dev/null | awk -F/ '{print $1}' | sort -u)
+            CHANGED_FILES=$(git diff --name-only "$OLD_REV" HEAD 2>/dev/null)
+            CHANGED_AGENTS=$(printf '%s\n' "$CHANGED_FILES" | awk -F/ '{print $1}' | sort -u)
             echo "Changed folders detected: $CHANGED_AGENTS"
 
             bash deploy/configure_server2_inference_tunnel.sh
@@ -686,11 +687,19 @@ jobs:
             # GitHub Actions secrets. The relay syncs tracked application
             # files only and preserves each live host's environment and data.
             if [ "${{ needs.detect-changes.outputs.server6 }}" = "true" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-              echo "=== Deploying IntelX and Futuris to IntelX-Server (server 6) ==="
-              python3 scripts/deploy_aws_specialists.py \
-                --revision "$DEPLOY_REV" \
-                --agent Futuris \
-                --agent IntelX
+              SPECIALIST_ARGS=()
+              if echo "$CHANGED_AGENTS" | grep -qw "Futuris" || echo "$CHANGED_FILES" | grep -qx "scripts/deploy_aws_specialists.py" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+                SPECIALIST_ARGS+=(--agent Futuris)
+              fi
+              if echo "$CHANGED_AGENTS" | grep -qw "IntelX" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+                SPECIALIST_ARGS+=(--agent IntelX)
+              fi
+              if [ "${#SPECIALIST_ARGS[@]}" -gt 0 ]; then
+                echo "=== Deploying specialists to IntelX-Server (server 6): ${SPECIALIST_ARGS[*]} ==="
+                python3 scripts/deploy_aws_specialists.py --revision "$DEPLOY_REV" "${SPECIALIST_ARGS[@]}"
+              else
+                echo "=== No IntelX-Server agent source changed; specialist deploy skipped. ==="
+              fi
             fi
 
   deploy-stratex:

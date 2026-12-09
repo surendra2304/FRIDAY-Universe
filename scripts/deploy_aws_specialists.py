@@ -39,6 +39,10 @@ TARGETS = {
 # Any mismatch is unreviewed drift and must stop deployment before writes.
 EXPECTED_PREIMAGES = {
     "Futuris": {
+        # The active connector factory predates the target-aware scheduler.
+        # Its exact live blob is guarded because the updated scheduler imports
+        # build_target_aware_connector from this file.
+        "futuris/connectors/factory.py": "d511a3acb974266cccf279c549fc9d6c3e8d9a58",
         # This connector was added after the active source tree was deployed.
         "futuris/connectors/market_target.py": None,
         "futuris/core/universe_domains.py": "bf2eec205fbb22159671f0e920b0637fec19ec2f",
@@ -46,7 +50,9 @@ EXPECTED_PREIMAGES = {
         "futuris/infra/scheduler.py": "3d66d6bf37cbe1726ee2da47b6f681973bf7a4f2",
     },
     "IntelX": {
-        "intelx/api/v1/health.py": "6eea0c24150caa7e0402797d25728214a860fc6d",
+        # Current live blob is the previously deployed and production-verified
+        # capability report; future specialist deploys must start from it.
+        "intelx/api/v1/health.py": "c923e5cb3cdf084610e57baafbff3dd217bb70bf",
     },
 }
 PRESERVED_DIRECTORY_NAMES = {
