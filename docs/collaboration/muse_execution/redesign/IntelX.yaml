@@ -241,8 +241,7 @@
     distinct service-hygiene change, not a fast-lane proof run.'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'IntelX /healthz hygiene: process-only liveness (no per-call Oracle query) with /readyz unchanged
-    — a distinct service-hygiene change, not a fast-lane proof run.'
+  acceptance: "Call /healthz while the Oracle dependency is unavailable in a controlled fixture. It still reports process liveness without opening an Oracle query. Check that /readyz continues reporting database readiness separately."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/3
@@ -266,8 +265,7 @@
     2026-11-18) — a distinct build and one of the canonical anchors the churn collapses into, not a proof run.'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'IntelX researches everything: configurable topic domains on the standing-watch machinery (owner decision
-    2026-11-18) — a distinct build and one of the canonical anchors the churn collapses into, not a proof run.'
+  acceptance: "Change the watch domain in the supported configuration and run the same watch machinery. The query and returned findings identify the selected domain without a code change."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/4
@@ -295,9 +293,7 @@
     pre-audit; a distinct build, not a fast-lane run.'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Universe intel feed: IntelX publishes every verified finding once to all agents (Memora mesh broadcast)
-    with per-agent domain subscriptions (owner decision 2026-11-18) — one of the two canonical proofs named in the
-    pre-audit; a distinct build, not a fast-lane run.'
+  acceptance: "Trace one verified finding through the Memora mesh and replay its event. Verify the intended agent feeds can retrieve the same attributed finding once, with its provenance intact."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/5
@@ -325,8 +321,7 @@
     policy build itself and the Family A anchor, not one of its proof runs.'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Alert policy: instant alert for big breaks, one digest for the rest (owner decision 2026-11-18) —
-    the policy build itself and the Family A anchor, not one of its proof runs.'
+  acceptance: "Classify a breaking item and a routine item under the configured policy. Inspect delivery receipts: the breaking item is sent immediately and the routine item appears in the digest without a second instant alert."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/6
@@ -573,8 +568,7 @@
     IG workstream record.'
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'IG corpus: geopolitical/event context in Futuris market outlooks (cited IntelX events) — a distinct
-    IG workstream record.'
+  acceptance: "For a market outlook using a geopolitical event, match the cited event and timestamp to the original IntelX finding. An absent event cannot be reported as a verified catalyst."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/13/records/8
