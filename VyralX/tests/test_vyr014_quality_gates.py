@@ -1,12 +1,8 @@
 """TASK-VYR-014: fail-closed quality gates for the viral autopilot.
 
-The fixtures are the six full-watch records of 2026-11-17 (jobs 683, 701,
-721, 741, 761, 781 — graded BROKEN/WEAK, zero GOOD) reduced to the vision
-records and copy the old pipeline actually shipped. Every defect the owner
-watched must trip a named gate; a grounded package must pass all of them.
-
-On clean main every test here fails: app.services.viral_quality does not
-exist and produce_viral_short has no gates to skip with.
+The fixtures exercise narration-script quality helpers retained for
+validation and historical analysis. The legacy narrator-first producer is
+disabled; its entry point is covered by a fail-closed regression test.
 """
 from __future__ import annotations
 
@@ -543,166 +539,9 @@ def test_metadata_dedupes_hashtags():
 # --------------------------------------------------------------------------- #
 # produce_viral_short: the fail-closed wiring itself
 # --------------------------------------------------------------------------- #
-class _FakeSession:
-    def __init__(self):
-        self.added: list = []
-        self._next_id = 1
-
-    def add(self, obj):
-        self.added.append(obj)
-
-    def flush(self):
-        for obj in self.added:
-            if getattr(obj, "id", None) is None:
-                obj.id = self._next_id
-                self._next_id += 1
-
-    def commit(self):
-        pass
-
-
-def _wire_common(monkeypatch, tmp_path):
-    monkeypatch.setattr(vr, "download_audio_only",
-                        lambda video_id, dest: tmp_path / "probe.webm")
-    monkeypatch.setattr(vr, "detect_speech", lambda path: _speech())
-    monkeypatch.setattr(vr, "download_source_video",
-                        lambda video_id, dest: tmp_path / "source.mp4")
-    monkeypatch.setattr(vr, "probe_media", lambda path: SimpleNamespace(
-        duration=21.0, width=1080, height=1920, has_audio=True))
-    monkeypatch.setattr(vr, "existing_upload_titles", lambda db: set())
-    # VYR-045: the post-render caption gate is a real dependency of
-    # produce_viral_short now. These fixtures mock the pre-render vision
-    # leg (analyze_scene), and CI has no vision key, so the gate would
-    # return unmeasured and fail closed; mock it as a passing
-    # single-track verdict here. Fail-closed unmeasured behaviour stays
-    # covered by test_vyr045_caption_wiring.test_check_unmeasured_is_fail_closed.
-    monkeypatch.setattr(vr, "check_render_caption_tracks", lambda *a, **k: (True, "single_caption_track", [{"y": 0.85, "start": 0.0, "end": 1.0, "text": "hello"}, {"y": 0.85, "start": 1.0, "end": 2.0, "text": "goodbye"}]))
-
-
-def test_produce_skips_static_clip_before_vision(monkeypatch, tmp_path):
-    _wire_common(monkeypatch, tmp_path)
-    monkeypatch.setattr(vq, "measure_event_arc", lambda *a, **k: vq.EventArc(
-        samples=10, mean_change=0.0005, max_change=0.001,
-        static_ratio=1.0, peak_position=0.5, changes=(0.001,) * 9))
-    vision_calls = []
-    monkeypatch.setattr(vr, "analyze_scene",
-                        lambda *a, **k: vision_calls.append(1) or RECORD_761)
-    result = vr.produce_viral_short(_candidate(), _FakeSession(), publish=False)
-    assert result["status"] == "SKIPPED" and result["reason"] == "static_scene"
-    assert vision_calls == []  # rejected before any model spend
-
-
-def test_produce_skips_when_vision_unavailable(monkeypatch, tmp_path):
-    _wire_common(monkeypatch, tmp_path)
-    monkeypatch.setattr(vq, "measure_event_arc", lambda *a, **k: None)
-    monkeypatch.setattr(vr, "analyze_scene", lambda *a, **k: None)
-    result = vr.produce_viral_short(_candidate(), _FakeSession(), publish=False)
-    assert result["status"] == "SKIPPED"
-    assert result["reason"] == "vision_unavailable"
-
-
-def test_produce_skips_unverifiable_script_after_one_retry(monkeypatch, tmp_path):
-    _wire_common(monkeypatch, tmp_path)
-    monkeypatch.setattr(vq, "measure_event_arc", lambda *a, **k: None)
-    monkeypatch.setattr(vr, "analyze_scene", lambda *a, **k: RECORD_761)
-    calls = []
-
-    def bad_editorial(*args, **kwargs):
-        calls.append(kwargs.get("feedback"))
-        return {
-            "commentary": (
-                "A man in a light blue shirt sits outdoors at night clutching "
-                "his phone. The pink-haired woman on the screen holds a cookie "
-                "and stares at him. He covers his mouth and nose with both "
-                "hands in total panic."
-            ),
-            "title": "Nighttime Phone Panic Under String Lights",
-            "description": "A man sits with his phone.",
-            "hashtags": "",
-        }
-
-    monkeypatch.setattr(vr, "generate_editorial", bad_editorial)
-    result = vr.produce_viral_short(_candidate(), _FakeSession(), publish=False)
-    assert result["status"] == "SKIPPED"
-    assert result["reason"] == "script_unverifiable"
-    assert len(calls) == 3 and calls[1] and calls[2]  # retries carry feedback
-    assert "unverified_hair" in result["violations"]
-
-
-def test_produce_renders_grounded_package_with_music_bed(monkeypatch, tmp_path):
-    _wire_common(monkeypatch, tmp_path)
-    monkeypatch.setattr(vq, "measure_event_arc", lambda *a, **k: vq.EventArc(
-        samples=10, mean_change=0.05, max_change=0.2,
-        static_ratio=0.1, peak_position=0.8, changes=(0.05,) * 9))
-    monkeypatch.setattr(vr, "analyze_scene", lambda *a, **k: RECORD_761)
-    monkeypatch.setattr(vr, "generate_editorial", lambda *a, **k: {
-        "commentary": (
-            "Watch his face when the phone photo appears in bright daylight. "
-            "She laughs and runs right past him under the string lights. "
-            "He just stands there grinning with both hands over his mouth."
-        ),
-        "title": "He Was Not Ready for That Photo Reveal",
-        "description": (
-            "A daylight phone photo, a run past under the string lights, and "
-            "one priceless reaction.\n\nDid you spot the phone?"
-        ),
-        "hashtags": "",
-    })
-    monkeypatch.setattr(vr, "build_scene_tracks", lambda *a, **k: {
-        "total_seconds": 19.5, "narration_path": tmp_path / "narration.wav",
-        "beats": [],
-    })
-    monkeypatch.setattr(vr, "_last_sentence_coverage", lambda *a, **k: 1.0)
-    monkeypatch.setattr(vr, "build_commentary_cues", lambda tracks, script: [
-        {"start": 0.0, "end": 2.0, "text": "Watch his face"}])
-    monkeypatch.setattr(vr, "build_music_bed",
-                        lambda path, seconds: Path(path))
-    render_kwargs = {}
-    monkeypatch.setattr(vr, "render_scene_timed",
-                        lambda *a, **k: render_kwargs.update(k))
-    result = vr.produce_viral_short(_candidate(), _FakeSession(), publish=False)
-    assert result["status"] == "RENDERED"
-    assert render_kwargs.get("music_bed_path") is not None
-
-
-def test_produce_repairs_an_ungrounded_description_question(monkeypatch, tmp_path):
-    # The staging self-test's real outcome (2026-11-17): the model's draft
-    # was fully grounded and died only on the description's question. That
-    # one defect is repaired deterministically; the video renders.
-    _wire_common(monkeypatch, tmp_path)
-    monkeypatch.setattr(vq, "measure_event_arc", lambda *a, **k: None)
-    monkeypatch.setattr(vr, "analyze_scene", lambda *a, **k: RECORD_761)
-    monkeypatch.setattr(vr, "generate_editorial", lambda *a, **k: {
-        "commentary": (
-            "Watch his face when the phone photo appears in bright daylight. "
-            "She laughs and runs right past him under the string lights. "
-            "He just stands there grinning with both hands over his mouth."
-        ),
-        "title": "He Was Not Ready for That Photo Reveal",
-        "description": (
-            "A daylight phone photo and one priceless reaction.\n\n"
-            "Did you see the elephant?"
-        ),
-        "hashtags": "",
-    })
-    monkeypatch.setattr(vr, "build_scene_tracks", lambda *a, **k: {
-        "total_seconds": 19.5, "narration_path": tmp_path / "narration.wav",
-        "beats": [],
-    })
-    monkeypatch.setattr(vr, "_last_sentence_coverage", lambda *a, **k: 1.0)
-    monkeypatch.setattr(vr, "build_commentary_cues", lambda tracks, script: [
-        {"start": 0.0, "end": 2.0, "text": "Watch his face"}])
-    monkeypatch.setattr(vr, "build_music_bed", lambda path, seconds: Path(path))
-    monkeypatch.setattr(vr, "render_scene_timed", lambda *a, **k: None)
-    session = _FakeSession()
-    result = vr.produce_viral_short(_candidate(), session, publish=True)
-    assert result["status"] == "QUEUED_FOR_PUBLISH"
-    assert result["description_repaired"] is True
-    publish_jobs = [o for o in session.added if type(o).__name__ == "PublishJob"]
-    assert len(publish_jobs) == 1
-    assert "elephant" not in publish_jobs[0].description
-    assert "Did you spot the" in publish_jobs[0].description
-
+def test_legacy_narrated_commentary_producer_is_disabled():
+    with pytest.raises(RuntimeError, match="Narrated commentary production is disabled"):
+        vr.produce_viral_short(None, None, publish=False)
 
 # --------------------------------------------------------------------------- #
 # hook-length convergence — a grounded draft must not die on hook length
@@ -786,74 +625,8 @@ def test_repaired_long_hook_package_passes_every_gate():
     assert vq.check_script_length(commentary=repaired, duration=21.0) == []
 
 
-def test_produce_repairs_an_overlong_hook_and_renders(monkeypatch, tmp_path):
-    # The production failure shape (2026-11-17): every model attempt returns
-    # the same grounded package whose only defect is an over-cap hook. On
-    # the old code this skipped as script_unverifiable after three attempts;
-    # the deterministic hook repair must drive it to a render in-budget.
-    _wire_common(monkeypatch, tmp_path)
-    monkeypatch.setattr(vq, "measure_event_arc", lambda *a, **k: None)
-    monkeypatch.setattr(vr, "analyze_scene", lambda *a, **k: RECORD_761)
-    calls = []
-
-    def long_hook_editorial(*args, **kwargs):
-        calls.append(1)
-        return {
-            "commentary": (
-                "Watch his face when the phone photo appears in bright "
-                "daylight, the exact moment the photo appears on his phone. "
-                "She laughs and runs right past him under the string lights. "
-                "He just stands there grinning with both hands over his mouth."
-            ),
-            "title": "He Was Not Ready for That Photo Reveal",
-            "description": (
-                "A daylight phone photo, a run past under the string lights, "
-                "and one priceless reaction.\n\nDid you spot the phone?"
-            ),
-            "hashtags": "",
-        }
-
-    monkeypatch.setattr(vr, "generate_editorial", long_hook_editorial)
-    monkeypatch.setattr(vr, "build_scene_tracks", lambda *a, **k: {
-        "total_seconds": 19.5, "narration_path": tmp_path / "narration.wav",
-        "beats": [],
-    })
-    monkeypatch.setattr(vr, "_last_sentence_coverage", lambda *a, **k: 1.0)
-    monkeypatch.setattr(vr, "build_commentary_cues", lambda tracks, script: [
-        {"start": 0.0, "end": 2.0, "text": "Watch his face"}])
-    monkeypatch.setattr(vr, "build_music_bed", lambda path, seconds: Path(path))
-    monkeypatch.setattr(vr, "render_scene_timed", lambda *a, **k: None)
-    session = _FakeSession()
-    result = vr.produce_viral_short(_candidate(), session, publish=True)
-    assert result["status"] == "QUEUED_FOR_PUBLISH"
-    assert result["hook_repaired"] is True
-    # Repaired on the first attempt — no extra model spend was needed.
-    assert len(calls) == 1
-    assert result["narration"].startswith(
-        "Watch his face when the phone photo appears in bright daylight.")
-    publish_jobs = [o for o in session.added if type(o).__name__ == "PublishJob"]
-    assert len(publish_jobs) == 1
-
-
 # --- TASK-VYR-025: the remix path honours the source-captioned gate --- #
 # Same pre-render rejection as the framed path: a source that already
 # carries a full burned-in caption track is skipped with
 # source_captioned before any editorial or render work, because the
 # remix's own caption track would double it (cycle 6, job 841).
-
-
-def test_produce_skips_a_captioned_source_before_editorial(monkeypatch, tmp_path):
-    _wire_common(monkeypatch, tmp_path)
-    monkeypatch.setattr(vq, "measure_event_arc", lambda *a, **k: None)
-    captioned = dict(RECORD_761)
-    captioned["source_caption_track"] = True
-    captioned["caption_beats"] = 3
-    monkeypatch.setattr(vr, "analyze_scene", lambda *a, **k: captioned)
-    editorial_calls = []
-    monkeypatch.setattr(vr, "generate_editorial",
-                        lambda *a, **k: editorial_calls.append(1) or {})
-    result = vr.produce_viral_short(_candidate(), _FakeSession(), publish=False)
-    assert result["status"] == "SKIPPED"
-    assert result["reason"] == "source_captioned"
-    assert result["visual_defects"] == ["source_captioned"]
-    assert editorial_calls == []  # rejected before any editorial/render work

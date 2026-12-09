@@ -92,48 +92,6 @@ def _captioned_payload(flags):
     }
 
 
-class _FakeSession:
-    def __init__(self):
-        self.added: list = []
-        self._next_id = 1
-
-    def add(self, obj):
-        self.added.append(obj)
-
-    def flush(self):
-        for obj in self.added:
-            if getattr(obj, "id", None) is None:
-                obj.id = self._next_id
-                self._next_id += 1
-
-    def commit(self):
-        pass
-
-
-def _candidate():
-    return SimpleNamespace(
-        video_id="Pfxp6mysc90",
-        title="Can You Beat The Fastest Mascot?",
-        channel="BoltMotivation",
-        duration=21.0,
-        category="SPORTS",
-        hook="WAIT FOR IT",
-    )
-
-
-def _wire_common(monkeypatch, tmp_path):
-    monkeypatch.setattr(vr, "download_audio_only",
-                        lambda video_id, dest: tmp_path / "probe.webm")
-    monkeypatch.setattr(vr, "detect_speech",
-                        lambda path: SimpleNamespace(
-                            has_speech=False, text="", speech_seconds=0.0))
-    monkeypatch.setattr(vr, "download_source_video",
-                        lambda video_id, dest: tmp_path / "source.mp4")
-    monkeypatch.setattr(vr, "probe_media", lambda path: SimpleNamespace(
-        duration=21.0, width=1080, height=1920, has_audio=True))
-    monkeypatch.setattr(vr, "existing_upload_titles", lambda db: set())
-
-
 def _capture_scene_timed(monkeypatch, tmp_path, *, source_has_audio=True,
                          bed="real"):
     captured = {}
@@ -229,28 +187,9 @@ def test_record_flags_a_single_captioned_beat():
     assert scene_analysis.record_visual_defects(record) == ["source_captioned"]
 
 
-def test_produce_skips_single_beat_captioned_source(monkeypatch, tmp_path):
-    # The commentary path's gate end to end: a source whose captions show
-    # in only one sampled beat is skipped before any editorial work.
-    _wire_common(monkeypatch, tmp_path)
-    monkeypatch.setattr(vq, "measure_event_arc", lambda *a, **k: None)
-    record = scene_analysis._coerce_record(_captioned_payload([True, False, False]))
-    monkeypatch.setattr(vr, "analyze_scene", lambda *a, **k: record)
-    editorial_calls = []
-    monkeypatch.setattr(vr, "generate_editorial",
-                        lambda *a, **k: editorial_calls.append(1) or {
-                            "commentary": "A chef flips pancakes in a busy "
-                                          "kitchen while the crowd cheers.",
-                            "title": "Pancake Flip Chaos",
-                            "description": "Pancakes fly.",
-                            "hashtags": "",
-                        })
-    result = vr.produce_viral_short(_candidate(), _FakeSession(), publish=False)
-    assert result["status"] == "SKIPPED"
-    assert result["reason"] == "source_captioned"
-    assert result["visual_defects"] == ["source_captioned"]
-    assert editorial_calls == []  # rejected before any editorial/render work
-
+def test_legacy_narrated_commentary_producer_is_disabled():
+    with pytest.raises(RuntimeError, match="Narrated commentary production is disabled"):
+        vr.produce_viral_short(None, None, publish=False)
 
 def test_framed_path_skips_single_beat_captioned_source(monkeypatch, tmp_path):
     # The framed path's gate end to end, same single-beat record.

@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import json
 import subprocess
+
+import pytest
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -108,19 +110,6 @@ def _render(tmp_path):
     path = tmp_path / "render.mp4"
     path.touch()
     return path
-
-
-def _wire_common(monkeypatch, tmp_path):
-    monkeypatch.setattr(vr, "download_audio_only",
-                        lambda video_id, dest: tmp_path / "probe.webm")
-    monkeypatch.setattr(vr, "detect_speech",
-                        lambda path: SimpleNamespace(
-                            has_speech=False, text="", speech_seconds=0.0))
-    monkeypatch.setattr(vr, "download_source_video",
-                        lambda video_id, dest: tmp_path / "source.mp4")
-    monkeypatch.setattr(vr, "probe_media", lambda path: SimpleNamespace(
-        duration=21.0, width=1080, height=1920, has_audio=True))
-    monkeypatch.setattr(vr, "existing_upload_titles", lambda db: set())
 
 
 def _fake_settings(tmp_path):
@@ -479,81 +468,9 @@ def test_check_unmeasured_is_fail_closed(tmp_path):
 # --------------------------------------------------------------------------- #
 # commentary path: gate runs after the render, before persistence
 # --------------------------------------------------------------------------- #
-def _drive_commentary(monkeypatch, tmp_path, *, gate):
-    monkeypatch.setattr(vr, "get_settings", lambda: _fake_settings(tmp_path))
-    _wire_common(monkeypatch, tmp_path)
-    monkeypatch.setattr(vq, "measure_event_arc", lambda *a, **k: None)
-    record = scene_analysis._coerce_record(_clean_payload())
-    monkeypatch.setattr(vr, "analyze_scene", lambda *a, **k: record)
-    monkeypatch.setattr(vr, "generate_editorial", lambda *a, **k: {
-        "commentary": "A mascot races a runner down the track.",
-        "title": "Mascot Race",
-        "description": "A mascot races.",
-        "hashtags": "",
-    })
-    monkeypatch.setattr(vq, "check_consistency", lambda **k: [])
-    monkeypatch.setattr(vq, "check_structure", lambda **k: [])
-    monkeypatch.setattr(vq, "check_script_length", lambda **k: [])
-    monkeypatch.setattr(vr, "build_scene_tracks", lambda *a, **k: {
-        "beats": [_beat(0, 0.0, 21.0, 21.0)],
-        "narration_path": tmp_path / "narration.wav",
-        "total_seconds": 21.0,
-    })
-    monkeypatch.setattr(vr, "_last_sentence_coverage", lambda *a, **k: 1.0)
-    monkeypatch.setattr(vr, "build_commentary_cues", lambda *a, **k: [
-        {"start": 0.0, "end": 2.0, "text": "HELLO WORLD"},
-    ])
-    monkeypatch.setattr(
-        "app.services.viral_bgm.prepare_music_bed",
-        lambda *a, **k: (_make_bed(tmp_path), "synth-bed"),
-    )
-
-    def _fake_render(*args, **kwargs):
-        out = Path(args[1])
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.touch()
-        return out
-
-    monkeypatch.setattr(vr, "render_scene_timed", _fake_render)
-    monkeypatch.setattr(vr, "check_render_caption_tracks", gate)
-    monkeypatch.setattr(vr, "build_metadata", lambda *a, **k: {
-        "title": "T", "description": "D", "tags": [], "category_id": "",
-    })
-    session = _FakeSession()
-    result = vr.produce_viral_short(
-        _candidate(), session, publish=True, hold_for_review=True,
-    )
-    return result, session
-
-
-def test_produce_rejects_doubled_render(monkeypatch, tmp_path):
-    doubled = [
-        {"y": 0.85, "start": 0.0, "end": 1.0, "text": "hello"},
-        {"y": 0.50, "start": 0.0, "end": 1.0, "text": "source line"},
-    ]
-    result, session = _drive_commentary(
-        monkeypatch, tmp_path,
-        gate=lambda *a, **k: (False, "multiple_caption_tracks:2", doubled),
-    )
-    assert result["status"] == "SKIPPED"
-    assert result["reason"] == "multiple_caption_tracks:2"
-    assert result["caption_tracks"] == 2
-    assert session.added == []  # nothing persisted, no publish job
-
-
-def test_produce_passes_single_track_render(monkeypatch, tmp_path):
-    single = [
-        {"y": 0.85, "start": 0.0, "end": 1.0, "text": "hello"},
-        {"y": 0.85, "start": 1.0, "end": 2.0, "text": "goodbye"},
-    ]
-    result, session = _drive_commentary(
-        monkeypatch, tmp_path,
-        gate=lambda *a, **k: (True, "single_caption_track", single),
-    )
-    assert result["status"] == "QUEUED_FOR_PUBLISH"
-    assert result["publish_job_id"] is not None
-    assert any(isinstance(o, PublishJob) for o in session.added)
-
+def test_legacy_narrated_commentary_producer_is_disabled():
+    with pytest.raises(RuntimeError, match="Narrated commentary production is disabled"):
+        vr.produce_viral_short(None, None, publish=False)
 
 # --------------------------------------------------------------------------- #
 # framed path: same gate, same placement
