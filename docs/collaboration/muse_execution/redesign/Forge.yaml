@@ -10,10 +10,7 @@
     preserved by TASK-FRG-011.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
-    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
-    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
-    lane pass.'
+  acceptance: "Match the repaired evidence pack to TASK-REL-019 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha, no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this lane pass. Verify the recorded behavior: Forge task-status truthfulness across ALL modes (plan_only / verify_only / status polling / cancel) — Forge-core record grouped by Gemini lane 2 into BATCH_CERTIFY_A; its unexplained-failure guard is expressly preserved by TASK-FRG-011."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/6
@@ -33,10 +30,7 @@
     so no single-host probe can certify it as filed.'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
-    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
-    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
-    lane pass.'
+  acceptance: "Match the repaired evidence pack to TASK-REL-023 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha, no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this lane pass. Verify the recorded behavior: Console round-3 residuals bundle: history restore fetch cap, Forge outcomes never reach chat, agents-live flapping, simple-question latency — one record spanning console, chat and Forge surfaces on more than one host, so no single-host probe can certify it as filed."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/7
@@ -56,10 +50,7 @@
     lane 2 into BATCH_CERTIFY_A.'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
-    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
-    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
-    lane pass.'
+  acceptance: "Match the repaired evidence pack to TASK-REL-028 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha, no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this lane pass. Verify the recorded behavior: Forge synthesis escaping defect: synthesized modules persisted with literal backslash-n text instead of newlines (plus the three sibling seams the acceptance runs exposed) — Forge-core record grouped by Gemini lane 2 into BATCH_CERTIFY_A."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/8
@@ -81,10 +72,7 @@
     only the narrowed remainder.'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
-    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
-    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
-    lane pass.'
+  acceptance: "Match the repaired evidence pack to TASK-FRG-011 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha, no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this lane pass. Verify the recorded behavior: Forge verdict-surface consistency: one authoritative verdict derivation (Forge/app/verification/verdict.py) settled at finalization via OrchestratorCore.apply_final_verdict — grouped into BATCH_CERTIFY_A, but its scope is NARROWED by TASK-FRG-013 / TASK-FRG-014 / TASK-P12-03 (later work overlaps the same verdict surface); certify only the narrowed remainder."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/9
@@ -104,10 +92,7 @@
     zero-node guard in OrchestratorCore.step_task) — Forge-core record grouped by Gemini lane 2 into BATCH_CERTIFY_A.'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
-    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
-    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
-    lane pass.'
+  acceptance: "Match the repaired evidence pack to TASK-FRG-012 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha, no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this lane pass. Verify the recorded behavior: Forge DAG drain: Oracle CLOB bind corruption of large task graphs + silent empty-graph load fake-completed builds after one node (chunked TO_CLOB binds in Forge/app/memory/db.py, strict nodes/edges parse in StateStore.get_task_graph, zero-node guard in OrchestratorCore.step_task) — Forge-core record grouped by Gemini lane 2 into BATCH_CERTIFY_A."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/10
@@ -127,10 +112,7 @@
     / TASK-FRG-014 / TASK-FRG-016, which is exactly why group B certifies only after the supersession check.'
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
-    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
-    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
-    lane pass.'
+  acceptance: "Match the repaired evidence pack to TASK-FRG-003 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha, no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this lane pass. Verify the recorded behavior: Forge build reliability round 2: 5-goal acceptance battery, grounded test synthesis, sys.modules impersonation guard, unparseable-module regeneration — grouped into BATCH_CERTIFY_B, and its scope is WIDENED by TASK-FRG-013 / TASK-FRG-014 / TASK-FRG-016, which is exactly why group B certifies only after the supersession check."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/11
@@ -152,10 +134,7 @@
     FAILED tasks and declared test files).'
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
-    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
-    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
-    lane pass.'
+  acceptance: "Match the repaired evidence pack to TASK-FRG-010 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha, no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this lane pass. Verify the recorded behavior: Forge module-completeness gate: goal/manifest modules must exist as real files before the tester gate; create-route healing; honest FAILED naming the rest — grouped into BATCH_CERTIFY_B, and its scope is WIDENED by TASK-FRG-013 / TASK-FRG-014 / TASK-FRG-016 (FRG-013 expressly widens the FRG-010 completeness backstop to FAILED tasks and declared test files)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/12
@@ -173,8 +152,7 @@
     slice with live proof (follow-up of TASK-FRG-036).
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Exempted as one of the 6 audit-confirmed records (production-verified in the Gemini audit; the board
-    export itself flags this record EXEMPT). Do not recreate.
+  acceptance: "Match the repaired evidence pack to TASK-FRG-037 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Exempted as one of the 6 audit-confirmed records (production-verified in the Gemini audit; the board export itself flags this record EXEMPT). Do not recreate. Verify the recorded behavior: Valid & confirmed — Forge shipped the tool the highest-priority stuck task was blocked on / next self-upgrade slice with live proof (follow-up of TASK-FRG-036)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/13
@@ -192,8 +170,7 @@
     POST /v1/task/execute on live Forge (Oracle Server 1:8006).'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Exempted as one of the 6 audit-confirmed records (production-verified in the Gemini audit, one of
-    only two fresh confirmations; the board export itself flags this record EXEMPT). Do not recreate.
+  acceptance: "Match the repaired evidence pack to TASK-P12-03 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Exempted as one of the 6 audit-confirmed records (production-verified in the Gemini audit, one of only two fresh confirmations; the board export itself flags this record EXEMPT). Do not recreate. Verify the recorded behavior: Valid & confirmed — Forge task-execute endpoint live leg: one real task executed end-to-end through POST /v1/task/execute on live Forge (Oracle Server 1:8006)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/14
@@ -261,14 +238,12 @@
   source_id: TASK-P22-433
   title: 'Forge: FRG-039 fix-leg verification round 2'
   owner_lane: Forge
-  assignment: verify existing behavior
-  outcome: 'Forge: FRG-039 fix-leg verification round 2'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Live probe of the fixed matrix module on Server 1 (import-safe, guard behaviour) + full dummy-env
-    pass; 2 pre-existing neighbor errors filed as out-of-scope.
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-P22-433."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P22-433 has a recorded MERGE_DUPLICATE disposition backed by The FRG-039 fix-leg line (TASK-P22-187) — TASK-P22-433 is its verification round 2 (board state IN_REVIEW, owner muse_002), not a separate task.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/2/members_merge_duplicate/0
   inspect: docs/collaboration/WORK_BOARD.yaml
   prior_pr: '3379'
