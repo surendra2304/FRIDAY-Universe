@@ -167,7 +167,7 @@ def build_factory_render_plan(
         "subtitle_cues": cues,
         "duplicated_cues_removed": removed,
         "voiceover_path": None,
-        "voiceover_note": "edge_tts_pending: voice plan is EdgeTTS, synthesised at render time",
+        "voiceover_note": "disabled: VyralX is subtitles-only",
         "bgm_path": bgm["bgm_path"],
         "bgm_fallback": bgm["fallback"],
         "mix_plan": job.get("mix_plan"),
@@ -257,6 +257,8 @@ def execute_render_plan(
         raise LivePathError(f"plan is not planned: {plan.get('status')!r}")
     if plan.get("publish") is not False:
         raise LivePathError("plan must not publish")
+    if plan.get("voiceover_path") or plan.get("narration"):
+        raise LivePathError("VyralX render plans must not include narration")
     destination = Path(plan["destination"])
     subtitle_file = Path(plan["subtitle_file"])
     captions.write_srt(plan["subtitle_cues"], subtitle_file)

@@ -225,7 +225,7 @@ def produce_compilation(
         scene_count=len(clips),
         confirm_pexels_license=False,
         confirm_pexels_repeat_use=False,
-        use_voiceover=True,
+        use_voiceover=False,
         status="completed",
         primary_asset_id=asset.id,
         asset_ids_json=json.dumps([asset.id]),

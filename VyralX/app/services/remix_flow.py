@@ -775,6 +775,10 @@ def produce_remix_short(
     failing render is queued ``blocked_compliance`` and NO publish job is
     created — it cannot be marked ready to upload.
     """
+    raise RuntimeError(
+        "Narrated remix production is disabled; VyralX renders subtitles with matched background music only"
+    )
+
     # Gates first, before any heavy import or network: a source without
     # provenance (or with a failing licence) never reaches the pipeline.
     record.require_candidate()

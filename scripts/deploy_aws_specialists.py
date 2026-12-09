@@ -52,7 +52,20 @@ TARGETS = {
 # Any mismatch is unreviewed drift and must stop deployment before writes.
 EXPECTED_PREIMAGES = {
     "VyralX": {
-        # Live VyralX framing blob re-read on VyralX-Server; it matches main.
+        # VyralX live app preimages re-read on VyralX-Server (server 5),
+        # 2026-12-09; deployment refuses any mismatch before writing.
+        "app/main.py": "7f6954236c46af19915517bb8fb2196868a9fd0a",
+        "app/models.py": "a3661095cf99cc50122d8a71f39c5a7038740485",
+        "app/schemas.py": "2ef2f74e61e6c4a0765f459df02189a460ef6ef4",
+        "app/worker.py": "832f35c88355eb6c03b718f396cff8d0bddf2ad6",
+        "app/services/autonomous_daemon.py": "b2dc228d3b9f5da79359b52abfb0fa59a6c3e182",
+        "app/services/autonomous_orchestrator.py": "6e7592929111383ea2444503d8008ffe63f1ce7b",
+        "app/services/project_pipeline.py": "b616a7f01fb6f6cdabcf26859195e0dbab11c8025",
+        "app/services/remix_flow.py": "c1f7b2c13d9b35ccf0a00e39353dc959bf021689",
+        "app/services/shorts_live_path.py": "db972dd0b70d624ac083ade1d880998a8a976143",
+        "app/services/task_dispatch.py": "fbc9ba041dfbbf0d5473e525d7657c3ff3accaeb",
+        "app/services/viral_longform.py": "edbd2cdd1ae6730ee328a5226dad67ce4352d9ff",
+        "app/services/viral_remix.py": "0f49cc61ff5ebe449ab94c0889c261921fc712ed",
         "app/services/viral_framing.py": "310bbe45f14b20af567598fa955795a7c0e61a32",
     },
     "Futuris": {

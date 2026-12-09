@@ -2509,6 +2509,10 @@ def produce_viral_short(
     kept) while a meaning REJECT still skips outright. The commentary
     lane passes nothing and the gate is a no-op.
     """
+    raise RuntimeError(
+        "Narrated commentary production is disabled; use VyralX's subtitle-only excerpt lane"
+    )
+
     settings = get_settings()
     category = str(candidate.category or "VIRAL").upper()
     settings.prepare_directories()

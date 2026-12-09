@@ -142,9 +142,15 @@ def test_vyralx_uses_live_server_and_process_liveness_health_contract():
     assert target["service"] == "vyralx"
     assert target["health_evidence_class"] == "process_liveness"
     assert target["health_success_codes"] == [200]
-    assert set(deploy.EXPECTED_PREIMAGES["VyralX"]) == {
-        "app/services/viral_framing.py"
-    }
+    assert {
+        "app/main.py", "app/models.py", "app/schemas.py", "app/worker.py",
+        "app/services/autonomous_daemon.py",
+        "app/services/autonomous_orchestrator.py",
+        "app/services/project_pipeline.py", "app/services/remix_flow.py",
+        "app/services/shorts_live_path.py", "app/services/task_dispatch.py",
+        "app/services/viral_longform.py", "app/services/viral_remix.py",
+        "app/services/viral_framing.py",
+    } == set(deploy.EXPECTED_PREIMAGES["VyralX"])
     assert deploy.EXPECTED_PREIMAGES["VyralX"]["app/services/viral_framing.py"] == (
         "310bbe45f14b20af567598fa955795a7c0e61a32"
     )

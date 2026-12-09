@@ -193,7 +193,6 @@ class AgentTaskRequest(BaseModel):
         "discover.youtube",
         "discover.pexels",
         "content.generate",
-        "content.voiceover",
         "project.create",
         "render.create",
         "publish.request",
@@ -204,10 +203,6 @@ class AgentTaskRequest(BaseModel):
 
 class AgentTaskCancelRequest(BaseModel):
     reason: str = Field(default="cancelled_by_requester", max_length=200)
-
-
-class ContentVoiceoverRequest(BaseModel):
-    content_pack_id: int = Field(gt=0)
 
 
 class UniverseTaskEnvelope(BaseModel):
@@ -274,7 +269,14 @@ class VideoProjectCreateRequest(BaseModel):
     confirm_pexels_repeat_use: bool = False
     # Explicit per-project boundary; global autonomous settings cannot override it.
     review_required: bool = False
-    use_voiceover: bool = True
+    use_voiceover: bool = False
+
+    @field_validator("use_voiceover")
+    @classmethod
+    def reject_voiceover(cls, value: bool) -> bool:
+        if value:
+            raise ValueError("VyralX renders are subtitle-only; voiceover and narration are disabled")
+        return False
 
 
 class VideoProjectRetryRequest(BaseModel):

@@ -229,7 +229,7 @@ class VideoProject(Base):
     confirm_pexels_license: Mapped[bool] = mapped_column(Boolean, default=False)
     confirm_pexels_repeat_use: Mapped[bool] = mapped_column(Boolean, default=False)
     review_required: Mapped[bool] = mapped_column(Boolean, default=False)
-    use_voiceover: Mapped[bool] = mapped_column(Boolean, default=True)
+    use_voiceover: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(40), default="queued", index=True)
     content_pack_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     render_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)

@@ -105,6 +105,7 @@ def _public_framed_render_qa(
         render_options.get("use_voiceover") is True
         or bool(str(render_options.get("voiceover_path") or "").strip())
         or bool(str(render_options.get("narration") or "").strip())
+        or bool(str(render_options.get("narration_path") or "").strip())
     ):
         raise ValueError("Public subtitle-only excerpts must not include voiceover or narration")
     series = str(render_options.get("series") or "").strip().upper()
@@ -153,12 +154,19 @@ def _public_framed_render_qa(
 
 
 def _enforce_source_excerpt_audio_policy(render_options: dict) -> None:
-    """Reject narrated source excerpts for every visibility setting.
+    """Reject all VyralX render jobs that carry generated narration.
 
     The public QA gate also measures the final media. This metadata policy is
     applied to unlisted jobs too, so legacy queued renders cannot bypass the
     owner's subtitles-only rule by changing visibility.
     """
+    if (
+        render_options.get("use_voiceover") is True
+        or bool(str(render_options.get("voiceover_path") or "").strip())
+        or bool(str(render_options.get("narration") or "").strip())
+        or bool(str(render_options.get("narration_path") or "").strip())
+    ):
+        raise ValueError("VyralX renders must not include voiceover or narration")
     edit_mode = str(render_options.get("edit_mode") or "").lower()
     is_source_excerpt = bool(render_options.get("source_video_id")) or edit_mode in {
         "framed", "commentary", "subtitle_only",
@@ -167,12 +175,6 @@ def _enforce_source_excerpt_audio_policy(render_options: dict) -> None:
         return
     if edit_mode != "subtitle_only":
         raise ValueError("Source excerpts must use subtitle-only editing")
-    if (
-        render_options.get("use_voiceover") is True
-        or bool(str(render_options.get("voiceover_path") or "").strip())
-        or bool(str(render_options.get("narration") or "").strip())
-    ):
-        raise ValueError("Source excerpts must not include voiceover or narration")
 
 
 def claim_render_job(db: Session) -> int | None:
@@ -462,6 +464,7 @@ def process_render_job(job_id: int) -> None:
             _heartbeat("busy", f"render:{job.id}")
             caption_path: Path | None = None
             try:
+                _enforce_source_excerpt_audio_policy(options)
                 segments = options.get("subtitle_segments") or []
                 if segments:
                     caption_path = write_srt(segments, settings.data_dir / f"captions-job-{job.id}.srt")
@@ -473,7 +476,8 @@ def process_render_job(job_id: int) -> None:
                     target_seconds=target_sec,
                     fit_mode=str(options.get("fit_mode", "pad")),
                     subtitle_file=caption_path,
-                    voiceover_path=options.get("voiceover_path") or None,
+                    voiceover_path=None,
+                    bgm_path=options.get("bgm_path") or None,
                     cpu_threads=settings.render_max_cpu_threads,
                     max_memory_mb=settings.render_max_memory_mb,
                     normalize_loudness=True,
@@ -543,6 +547,7 @@ def process_render_job(job_id: int) -> None:
         _heartbeat("busy", f"render:{job.id}")
         caption_path = None
         try:
+            _enforce_source_excerpt_audio_policy(options)
             segments = options.get("subtitle_segments") or []
             if segments:
                 caption_path = write_srt(segments, settings.data_dir / f"captions-job-{job.id}.srt")
@@ -554,7 +559,7 @@ def process_render_job(job_id: int) -> None:
                 trim_end_seconds=options.get("trim_end_seconds"),
                 fit_mode=str(options.get("fit_mode", "pad")),
                 subtitle_file=caption_path,
-                voiceover_path=options.get("voiceover_path") or None,
+                voiceover_path=None,
                 cpu_threads=settings.render_max_cpu_threads,
                 max_memory_mb=settings.render_max_memory_mb,
                 normalize_loudness=True,
