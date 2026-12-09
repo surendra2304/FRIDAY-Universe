@@ -54,7 +54,8 @@ EXPECTED_PREIMAGES = {
     "VyralX": {
         # VyralX live app preimages re-read on VyralX-Server (server 5),
         # 2026-12-09; deployment refuses any mismatch before writing.
-        "app/main.py": "7f6954236c46af19915517bb8fb2196868a9fd0a",
+        # Refreshed after the subtitle-only application rollout (commit 1a1c40b17).
+        "app/main.py": "e237ea8376dcede4fe2d455a51e9d48875459618",
         "app/models.py": "a3661095cf99cc50122d8a71f39c5a7038740485",
         "app/schemas.py": "2ef2f74e61e6c4a0765f459df02189a460ef6ef4",
         "app/worker.py": "832f35c88355eb6c03b718f396cff8d0bddf2ad6",
