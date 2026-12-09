@@ -582,6 +582,7 @@ class ForecastScheduler:
                 unresolved = await scope.outcome_repo.list_unresolved(past_horizon=True)
                 if unresolved:
                     first_as_of = min(f.as_of for f in unresolved)
+                    earliest = first_as_of
                     observations = []
                     base_connector = build_target_aware_connector()
                     capacity_connector = build_scheduler_connector()
