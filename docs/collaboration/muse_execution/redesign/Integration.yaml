@@ -1863,7 +1863,7 @@
   outcome: Reject zero-test false acceptance and preserve timeout uncertainty
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Reject zero-test false acceptance and preserve timeout uncertainty
+  acceptance: "FRIDAY-Server:10000 — live zero-test rejection + timeout-uncertainty probe."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/17/records/76/extra_verified_records/0
@@ -2016,7 +2016,7 @@
   outcome: Remove exposed historical secrets from Git history
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Remove exposed historical secrets from Git history
+  acceptance: "Verify the secret-removal evidence against a fresh full-history scan and record the scanned refs and finding count. The exposed values must be absent from the scanned history; redact values in the receipt."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/2
@@ -2030,7 +2030,7 @@
   outcome: Get current main and required validation fully green
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Get current main and required validation fully green
+  acceptance: "At the current main SHA, list every required validation and its completed successful result. A missing, skipped required, or failing run leaves the gate open."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/3
@@ -2076,7 +2076,7 @@
   outcome: Verify OCI capacity sniper authenticates and can allocate
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Verify OCI capacity sniper authenticates and can allocate
+  acceptance: "Inspect the OCI allocation receipt for an authenticated request and successful capacity allocation; an authentication-only receipt cannot establish allocation."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/4
@@ -2292,8 +2292,7 @@
     (the OBS-004 watchdog stays alert-only) (board state IN_REVIEW)'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Fleet CD cannot heal a checkout parked on a non-main branch: assert main-branch state before fast-forward
-    (the OBS-004 watchdog stays alert-only) (board state IN_REVIEW)'
+  acceptance: "Verify that fleet CD checks the branch before fast-forwarding and refuses a checkout on another branch. Confirm the OBS-004 watchdog only alerts."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/17
@@ -2648,7 +2647,7 @@
   outcome: Already CLOSED (legacy U2 SSH unreachable).
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Already CLOSED (legacy U2 SSH unreachable).
+  acceptance: "Confirm the legacy U2 SSH incident has a closed board entry and no active repair assignment."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/47
@@ -2903,7 +2902,7 @@
   outcome: one-time Git history secret-purge verification
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: one-time Git history secret-purge verification
+  acceptance: "When an independent security verifier scans the complete reachable Git history of surendra2304/FRIDAY-Universe after the recorded git-filter-repo purge, the system must produce a redacted history-scan report demonstrating zero confirmed live secrets … [truncated in page view]\nOPS-SEC-002-01; REPRODUCIBLE_ARTIFACT; GitHub-CI - single read-only full-history Gitleaks scan of a fresh full-depth clone of https://github.com/surendra2304/FRIDAY-Universe.git over fetched branches, tags, and accessible PR refs; redacted report must show zero confirmed live secrets; the exact Gitleaks command is pending recovery from the full source text; evidence docs/collaboration/TASK-SEC-002-CERTIFY-R1-EVIDENCE.md. Full structured route in the proof_route field."
   dependencies: 'read access to the exact repository
 
     a full-depth clone with access to the relevant refs

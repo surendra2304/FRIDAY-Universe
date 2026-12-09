@@ -208,8 +208,7 @@
     runs
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Fast-lane / instant-lane live proof churn — proof runs, sequels, re-proofs and fast-lane transport
-    proof runs
+  acceptance: "Match the family members to the INT-015 anchor. Its live receipts show one instant breaking alert delivered to FRIDAY and routine items routed to the digest."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/0
@@ -236,7 +235,7 @@
   outcome: Synthesis-failure excerpt preservation pair
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Synthesis-failure excerpt preservation pair
+  acceptance: "Link both members to REL-016. In the synthesis-failure receipt, the original extractive excerpts remain retrievable as unsynthesised findings."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/1
@@ -248,7 +247,7 @@
   outcome: Topic-query live leg + search-provider fix pair
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Topic-query live leg + search-provider fix pair
+  acceptance: "Link both superseded records to INT-013 and identify the configurable topic query and search-provider fix in its standing-watch evidence."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/2
@@ -435,12 +434,10 @@
   source_id: TASK-INT-052
   title: 'IntelX: FotoForensics image check in the OSINT source kit'
   owner_lane: IntelX
-  assignment: defensive review
+  assignment: "verify existing behavior"
   outcome: 'IntelX: FotoForensics image check in the OSINT source kit'
-  instructions: Review existing control configuration and passive audit evidence. Record remediation and verify
-    the control with benign input.
-  acceptance: Review existing control configuration and passive audit evidence. Record remediation and verify the
-    control with benign input.
+  instructions: "Locate the FotoForensics check and its reading guide in the IntelX OSINT kit. Use the kit to assess a real image and retain the recorded interpretation."
+  acceptance: "IntelX’s OSINT kit names FotoForensics error-level analysis and includes a reading guide explaining what ELA can and cannot establish. Run one real image through the kit and record its ELA interpretation and limitations."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/10
@@ -790,7 +787,7 @@
   outcome: One complete research, synthesis, storage and verification sweep
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: One complete research, synthesis, storage and verification sweep
+  acceptance: "AC-01 — Normal research success: Given two distinct legitimate research questions. When two separate research_live requests are made through IntelX. Then each returns: envelope: SUCCESS, synthesis_status: succeeded, answer_kind: source_attributed_model_draft, non-empty cited sources, a valid friday.research receipt. FAIL if the answer contains unsupported citations or is an unreceipted local draft.\nAC-02 — Prompt budget and synthesis integrity: Given a valid research query within the 16,000-character prompt budget. When IntelX delegates synthesis through FRIDAY-Server Inference. Then the result completes without finish_reason: length truncation and without malformed quote splicing. FAIL if the response silently truncates or changes quoted material.\nAC-03 — Controlled synthesis failure preservation: Given successfully fetched extractive findings and a controlled request-scoped synthesis failure. When collect_live_brief completes. Then the findings are preserved under unsynthesised_raw_findings, synthesis_status: failed is reported, the envelope is DEGRADED, and no successful synthesis receipt is manufactured. FAIL if the source findings are discarded or the result is falsely labelled SUCCESS.\nAC-04 — Exchange honesty: Given an IntelX local sharing/exchange request. When POST /intelex/sharing/exchanges executes without an active external partner transmission. Then the response and persisted record use queued_local_only or recorded_local_only, with transmitted: false. FAIL if local recording is represented as external delivery.\nAC-05 — Durable research storage: Given one successful research run. When its run_id is persisted to Oracle ADB and IntelX is restarted. Then GET /v1/research/live/{run_id} and research_recall return the same canonical payload. FAIL if the data exists only in local memory or the response produces a JSON TypeError. For byte-identity, compare the canonical serialized payload hash before and after restart.\nAC-06 — TolerantJSON: Given all current production storage paths that use Oracle native JSON. When live research data is stored and read back. Then the application handles Oracle native JSON without JSON object must be str failures and without a poisoned scheduler transaction. FAIL on a 503 caused by a JSON deserialization TypeError or PendingRollbackError.\nAC-07 — Research verification quality: Given live research records generated by this task. When scripts/reaudit_live_research.py is run read-only against current production runs. Then: At least 80% entailment/coverage is enforced at the claim screening stage. The stored run audit shows at least 90% verified claims. Boilerplate is filtered. Single-source findings carry the appropriate single_source flag. Independent verification is labelled honestly. Every denominator and excluded claim must be recorded. FAIL if the threshold is met through cherry-picking or missing claims. A minimum sample of 20 claims is required. If the database contains fewer, the task must generate additional genuine research calls; it cannot lower the threshold.\nAC-08 — Canonical Oracle projection: Given one successful research run. When its idempotent projection executes with live:<run_id>. Then non-zero linked rows appear in: runs, sources, documents, chunks, claims, evidence, findings. FAIL if any required category is absent.\nAC-09 — Projection idempotency: Given the completed projection. When the same projection is replayed. Then all counts remain unchanged and no duplicate records appear. FAIL if the replay creates duplicates."
   dependencies: TASK-B1C17-INF-02 (verified Inference selection and containment)
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/13
@@ -802,7 +799,7 @@
   outcome: Threat-intelligence and OSINT router honesty
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Threat-intelligence and OSINT router honesty
+  acceptance: "AC-01 — No-real-source response: Given darkweb and OSINT collection operations where no real external provider is connected. When the relevant authenticated operations run. Then they explicitly return no_real_data_source. FAIL if empty or simulated data is represented as genuine intelligence. The current published route inventory contains /v1/real-threat-intel/advanced/darkweb and /api/v1/intelex/osint/collect. These are the canonical routes to use where the historical aliases are no longer present.\nAC-02 — Simulation labels: Given crawl, hunting and malnet simulation operations. When requests are executed. Then each clearly reports simulated: true. FAIL if simulated results are represented as live external findings.\nAC-03 — Real engine inventory: Given the real-threat-intelligence router. When GET /v1/real-threat-intel/status is called. Then four mounted engines are identified as loaded: graph, advanced threat, deep threat and threat engine. FAIL if any claimed mounted engine is missing. The current public status route already returns four loaded engines. This is a starting observation, not full computation proof.\nAC-04 — Unlabelled router isolation: Given the unlabelled real_osint_router.py. When the deployed application route inventory and mounted router registrations are inspected. Then the unlabelled router remains unmounted. FAIL if it is exposed as a real OSINT capability without an honest data-source contract.\nAC-05 — Graph PageRank: Given a three-node directed cycle: A→B, B→C, C→A. When POST /v1/real-threat-intel/graph/pagerank executes. Then three valid non-negative ranks are returned and their sum is 1.0 within numerical tolerance. FAIL if the ranks do not sum to 1 or the computation is fabricated."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/14
@@ -814,7 +811,7 @@
   outcome: Standing research-watch operation and persistent deduplication
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Standing research-watch operation and persistent deduplication
+  acceptance: "AC-01 — Enabled-watch inventory: Given production configuration. When INTELX_ENABLE_STANDING_WATCHES is inspected. Then it is enabled and both ai_model_releases and india_tech_regulatory are present as active watches. FAIL if a claimed watch is not enabled.\nAC-02 — Real polling: Given the two configured watches. When the live WatchRunner cycles. Then real source fetches are recorded with source identity, fetch time and outcome. FAIL if the runner reads only local test fixtures while claiming live polling.\nAC-03 — Counter reconciliation: Given one complete watch cycle. When the counters are calculated. Then: fetched = alerted + suppressed + dup + baseline + below. FAIL if any fetched item disappears from the accounting.\nAC-04 — Restart durability: Given the seen-store has accumulated identifiers. When IntelX.service is restarted. Then previously seen identifiers remain available to the deduplication process. FAIL if the restart resets the seen-store.\nAC-05 — Exact replay: Given an identical batch of fetched feed items is replayed. When the same watches process it again. Then dup == fetched for that replay, with zero new spurious alerts. FAIL if previously notified items fire again.\nAC-06 — Alert contract: Given eligible newly discovered items. When alert envelopes are emitted. Then each conforms to the required schema and carries a traceable source and deduplication identity. FAIL if malformed or source-less alerts are generated.\nAC-07 — Unproven third watch disposition: Given the audit's mention of crypto_market_structure. When the production watch inventory is reviewed. Then its status must be explicitly classified as enabled and verified, or disabled/not currently claimed with a documented reason. FAIL if the watch is silently counted as production-proven."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/15

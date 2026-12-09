@@ -141,8 +141,7 @@
     messages actually sent, 48h live logs)'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Cortex post-#1054 escalation behaviour — the one canonical verification (escalation ratio: fires
-    vs messages actually sent, 48h live logs)'
+  acceptance: "From the same 48-hour Cortex log window, count escalation fires and actual messages sent. Record both counts and the ratio, identifying a zero denominator explicitly."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/0
@@ -353,7 +352,7 @@
   outcome: A/B statistical correctness and FRIDAY delegation
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: A/B statistical correctness and FRIDAY delegation
+  acceptance: "AC-01 — Close, non-significant groups: Given variant A with 55 successes/550 trials and variant B with 56 successes/550 trials. When the pooled two-proportion z-test runs. Then the reported p-value is approximately 0.920 and significant: false. FAIL if Cortex reports a significant result or a fabricated p-value.\nAC-02 — Identical groups: Given A and B both have 100 successes/1,000 trials. When the A/B test runs. Then p = 1.0 within numerical tolerance and neither group is declared a winner. FAIL if an arbitrary winner is chosen.\nAC-03 — Clear B improvement: Given A with 100/1,000 and B with 200/1,000. When the pooled two-proportion test runs. Then HTTP 200 reports p approximately 3.79×10⁻¹⁰ and winner B. FAIL if the winner is reversed or the p-value is materially incorrect.\nAC-04 — Bayesian results: Given the same test populations and the framework's declared Beta prior. When Bayesian analysis is run. Then the prior and posterior are reported, and the results agree with an independent implementation using that same prior. FAIL if the prior is omitted, probabilities are fabricated or the winner is inverted.\nAC-05 — FRIDAY website-health delegation: Given a website-health question submitted through FRIDAY. When FRIDAY delegates to Cortex using the cortex_web_ops capability. Then the returned result corresponds to the real Cortex invocation, with a trace ID and accurate completion/error reporting. FAIL if FRIDAY substitutes a locally generated answer."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/19
@@ -365,7 +364,7 @@
   outcome: One folded controlled Cortex budget-breach drill
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: One folded controlled Cortex budget-breach drill
+  acceptance: "AC-01 — Controlled budget breach: Given a dedicated synthetic agent budget. When an over-limit request is submitted to POST /api/v1/cortex/budgets/usage. Then HTTP 429 is returned and the response identifies paused: true. FAIL if the breach succeeds as a normal usage request or affects unrelated owner budgets.\nAC-02 — Durable database state: Given the returned paused state. When the canonical Oracle ADB agent_budget_state record is queried. Then the correct state is persisted with durable: true and save_errors: 0. FAIL if only in-memory state was changed.\nAC-03 — Cold restart persistence: Given the database confirms the paused record. When the actual deployed Cortex runtime is cold-restarted. Then the service reloads the same state and still reports paused: true. FAIL if the budget resumes automatically or disappears. The current Cortex systemd unit inspection reports a masked unit, so the worker must establish whether the deployed application is container-managed before selecting the restart procedure. Do not blindly restart an unrelated systemd unit.\nAC-04 — Telegram escalation: Given the controlled budget breach. When the escalation dispatcher runs. Then Telegram sendMessage returns HTTP 200 with a positive delivered receipt. The result must explicitly identify the Telegram delivery channel. FAIL if the task is reported delivered solely because an escalation record exists.\nAC-05 — Escalation record redaction: Given the Telegram escalation record. When its stored payload and metadata are inspected. Then bot tokens, raw URLs containing tokens and API keys are fully redacted. FAIL if any credential survives in the record.\nAC-06 — HTTP journal redaction: Given the controlled HTTPX Telegram call. When Oracle Server 2 journal entries are inspected. Then zero raw bot-token occurrences exist. Only masked patterns such as api.telegram.org/bot*** are allowed. FAIL if the full token is present in any request, exception or logging record.\nAC-07 — Drill cleanup: Given all dispatch and persistence checks have completed. When the synthetic budget state is reset. Then the drill's pause does not affect subsequent real agent budgets, and the reset is verifiable in Oracle ADB. FAIL if the synthetic paused state remains or the reset damages unrelated budgets."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/20
@@ -379,8 +378,7 @@
     by live traffic)
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Cortex COR-009 logging/oversight behaviour under live traffic (audit-FALSE — logging never exercised
-    by live traffic)
+  acceptance: "Accept coverage only when the covering evidence demonstrates the following. On the actual production Cortex host: submit a real authenticated request that fails the property-scope gate; verify the actual HTTP rejection; read back the corresponding production journal entry matching caller, action, property, gate, status and reason; repeat for an approval rejection; verify the successful control request produces no rejection event; check credentials and sensitive payload data are not exposed in logs."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_2_false_16/sub_slices/0/records/1
@@ -519,16 +517,7 @@
   outcome: 'Cortex: escalation-ratio live check run 7 (follow-up CTX-012 run 6)'
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs: fires vs messages actually
-    sent; file the ratio evidence.
-
-    Deploy proof (live target): the Cortex service that produced the logs is identified and shown live.
-
-    Deploy proof (evidence filing): the merged evidence artefact is present on main.
-
-    Independent verdict on this recreation''s evidence pack
-
-    Independent verdict on this recreation''s evidence pack'
+  acceptance: "Verify post-#1054 escalation behaviour over the last 48h of live logs: fires vs messages actually sent; file the ratio evidence.\nDeploy proof (live target): the Cortex service that produced the logs is identified and shown live.\nDeploy proof (evidence filing): the merged evidence artefact is present on main.\nIndependent verdict on this recreation's evidence pack"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/all_tasks_surge_2026_12_05/records/0

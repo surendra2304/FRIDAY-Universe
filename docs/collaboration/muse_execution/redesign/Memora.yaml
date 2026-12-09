@@ -466,7 +466,7 @@
   outcome: Cross-host durable memory write and deletion foundation
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Cross-host durable memory write and deletion foundation
+  acceptance: "AC-01 — Write and idempotency: Given a unique synthetic phrase and a tagged memory request. When FRIDAY submits POST /api/chat and the Memora write encounters a controlled retry condition. Then the write uses the dedicated 20-second timeout, retries with the same idempotency key and eventually records exactly one shared memory. FAIL if repeated attempts create duplicate records or the write is silently acknowledged without persistence.\nAC-02 — Shared-store correctness: Given the accepted memory. When the Oracle ADB shared store and local FRIDAY memory store are queried independently. Then the shared store contains exactly one matching record and the local store contains zero duplicate twins. FAIL if there are zero shared records, multiple shared records or a local duplicate.\nAC-03 — Restart durability: Given the memory has been confirmed in Oracle ADB. When Memora.service is restarted on Oracle Server 1. Then FRIDAY recalls the exact synthetic phrase through /api/chat. FAIL if the result depends on an in-memory cache or disappears after restart.\nAC-04 — Forget: Given the recalled synthetic phrase. When FRIDAY receives a forget command through /api/chat. Then Oracle ADB and the local store both return zero matching records, and another recall returns no result. FAIL if either store retains the record."
   dependencies: TASK-B1C17-MEM-03A (authentication and key-resolution sweep — R1 identity matrix, AC-01..04 + FRIDAY
     recall)
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
@@ -479,7 +479,7 @@
   outcome: Forget correctness, duplicate twins and genuine ambiguity
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Forget correctness, duplicate twins and genuine ambiguity
+  acceptance: "AC-01 — Single fact: Given one unique stored synthetic fact and possible dialogue echoes of that fact. When FRIDAY receives a forget instruction. Then the actual stored fact is deleted, the result reports successful deletion, and recall returns zero. FAIL if dialogue echoes cause false ambiguity.\nAC-02 — Identical twins: Given two deliberately planted identical memory records. When FRIDAY receives one matching forget instruction. Then both identical records are deleted in that single operation. FAIL if one twin survives or the operation asks unnecessary clarification.\nAC-03 — Genuinely distinct facts: Given two separately stored facts sharing the same subject but containing different information. When FRIDAY receives an ambiguous forget instruction. Then it returns needs_clarification, deletes neither record and preserves both until the owner gives a specific instruction. FAIL if it deletes both or arbitrarily chooses one.\nAC-04 — Cleanup: Given completion of all three controls. When the test namespace is inspected. Then all test records have been removed and ordinary unrelated memories remain unchanged. FAIL if the drill changes another record."
   dependencies: 'TASK-B1C17-MEM-03A
 
     TASK-B1C17-MEM-01'
@@ -493,7 +493,7 @@
   outcome: Memora credential boundary and client-key resolution sweep
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Memora credential boundary and client-key resolution sweep
+  acceptance: "AC-01 — Own-key authentication: Given each active agent's dedicated {AGENT}_MEMORA_API_KEY. When that agent accesses Memora using its own key. Then its authorized operation returns HTTP 200. FAIL if a valid active agent receives 401 or 403. The worker must build the matrix from the actual current fleet, rather than assume a historical six-host deployment remains unchanged.\nAC-02 — Cross-agent impersonation: Given an agent's own valid credential. When it attempts to authenticate as another agent. Then the operation returns 401. FAIL if cross-agent impersonation succeeds.\nAC-03 — Retired credentials: Given a retired shared key. When it is submitted to Memora. Then it returns 401. FAIL if retired credentials remain accepted.\nAC-04 — OBO privilege matrix: Given the configured on-behalf-of delegation permissions. When the following cases are executed: Master credential attempting OBO: HTTP 403. Granted FRIDAY OBO read: HTTP 200. FRIDAY OBO write without write permission: HTTP 403. Ungranted OBO read: HTTP 403. Then every result matches its authorization boundary. FAIL if a forbidden operation succeeds or a granted read is unnecessarily denied.\nAC-05 — Client-key precedence: Given the actual Futuris and Stratex client environments. When their memora_cloud_fallback code resolves credentials. Then {AGENT}_MEMORA_API_KEY takes precedence over {AGENT}_API_KEY. FAIL if the generic API key is selected when the dedicated Memora key is present.\nAC-06 — Live polling and FRIDAY recall: Given the deployed Futuris and Stratex clients. When they perform an active polling window against Memora. Then there are zero authentication 401 retry loops. A labelled inert probe.coordinator envelope must produce HTTP 200 feed and HTTP 200 acknowledgement, with the Futuris /v1/events cursor advancing. FRIDAY must also complete one shared-store recall without 401."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/2
@@ -505,7 +505,7 @@
   outcome: Memora credential boundary and client-key resolution sweep — Part A (MEM-005-R1)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Memora credential boundary and client-key resolution sweep — Part A (MEM-005-R1)
+  acceptance: "AC-01 — Own-key authentication: Given each active agent's dedicated {AGENT}_MEMORA_API_KEY. When that agent accesses Memora using its own key. Then its authorized operation returns HTTP 200. FAIL if a valid active agent receives 401 or 403. The worker must build the matrix from the actual current fleet, rather than assume a historical six-host deployment remains unchanged.\nAC-02 — Cross-agent impersonation: Given an agent's own valid credential. When it attempts to authenticate as another agent. Then the operation returns 401. FAIL if cross-agent impersonation succeeds.\nAC-03 — Retired credentials: Given a retired shared key. When it is submitted to Memora. Then it returns 401. FAIL if retired credentials remain accepted.\nAC-04 — OBO privilege matrix: Given the configured on-behalf-of delegation permissions. When the following cases are executed: Master credential attempting OBO: HTTP 403. Granted FRIDAY OBO read: HTTP 200. FRIDAY OBO write without write permission: HTTP 403. Ungranted OBO read: HTTP 403. Then every result matches its authorization boundary. FAIL if a forbidden operation succeeds or a granted read is unnecessarily denied.\nOne FRIDAY shared-store recall succeeds without HTTP 401."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/3
@@ -517,7 +517,7 @@
   outcome: Memora credential boundary and client-key resolution sweep — Part B (MEM-005-R2)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Memora credential boundary and client-key resolution sweep — Part B (MEM-005-R2)
+  acceptance: "AC-05 — Client-key precedence: Given the actual Futuris and Stratex client environments. When their memora_cloud_fallback code resolves credentials. Then {AGENT}_MEMORA_API_KEY takes precedence over {AGENT}_API_KEY. FAIL if the generic API key is selected when the dedicated Memora key is present.\nAC-06 — Live polling and FRIDAY recall: Given the deployed Futuris and Stratex clients. When they perform an active polling window against Memora. Then there are zero authentication 401 retry loops. A labelled inert probe.coordinator envelope must produce HTTP 200 feed and HTTP 200 acknowledgement, with the Futuris /v1/events cursor advancing."
   dependencies: TASK-B1C17-MEM-03A
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/4
@@ -529,7 +529,7 @@
   outcome: Provenance re-signing CLI safe dry-run
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Provenance re-signing CLI safe dry-run
+  acceptance: "AC-01 — Correct deployed revision: Given the production operator CLI. When its deployment revision is inspected. Then it matches the expected revision prefix bee0ac20, with the complete deployed SHA recorded. FAIL if the CLI is missing or belongs to a different revision.\nAC-02 — Dry-run classifications: Given the current Oracle ADB provenance records. When Memora/scripts/resign_provenance.py --dry-run executes without rotation. Then it separately reports counts for: verified_under_new, needs_resign, unsigned, invalid. FAIL if any classification is absent or records are mutated.\nAC-03 — Database immutability: Given a before-execution database snapshot. When the dry-run completes. Then database record IDs, signature values and relevant row counts remain unchanged. FAIL on any database write or changed record.\nAC-04 — Unsafe input refusal: Given the old key is missing. When the operator attempts to arm the tool. Then execution refuses safely. Given old and new master keys are identical. When execution is attempted. Then it also refuses safely. FAIL if either unsafe configuration proceeds."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/5
@@ -541,7 +541,7 @@
   outcome: Memora resident working set and non-blocking consolidation
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Memora resident working set and non-blocking consolidation
+  acceptance: "AC-01 — Active systemd configuration: Given the running Memora service. When its active drop-ins are inspected. Then mem011.conf is present with: MemorySwapMax=33554432, TimeoutStopSec=60. FAIL if the values exist only in an unreferenced file or inactive configuration.\nAC-02 — Process swap: Given the running Memora PID. When /proc/<pid>/status is read repeatedly during the test. Then VmSwap never exceeds 32 MiB. FAIL if the observed limit is exceeded.\nAC-03 — Background consolidation: Given the scheduler is operating normally. When at least two consecutive approximately five-minute consolidation passes run. Then both complete successfully outside the HTTP request event loop. FAIL if the passes block request handling or fail to complete.\nAC-04 — Concurrent HTTP behaviour: Given the background passes are running. When bounded concurrent read requests are issued against Oracle Server 1:8002. Then zero requests stall for 25 seconds or longer. FAIL if even one request crosses the threshold.\nAC-05 — OOM safety: Given a before-test kernel/systemd OOM baseline. When the two consolidation passes and concurrent HTTP workload finish. Then zero new OOM-kill events are recorded for Memora or related processes. FAIL if an OOM event occurs."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/6
@@ -553,7 +553,7 @@
   outcome: Memora leg of the unified owner workflow
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Memora leg of the unified owner workflow
+  acceptance: "When the approved WF-015 workflow submits a memory operation to Memora under its defined owner and recipient identities, Memora must durably store the approved content and return the same record to the authorized reader, satisfying the workflow shared-memory contract, without exposing the owner private record to an unauthorized reader.\nPROOF-WF015-MEM-R1 — actual WF-015 Memora writer → POST /v1/memories → authenticated read-back; proof_mode PRODUCTION_LIVE; synthetic owner-workflow fixture; outsider denial checked."
   dependencies: 'WF-015 source contract (authoritative workflow steps, payload, expected result — BLOCKS ALL TASK
     EXECUTION)
 
@@ -572,7 +572,7 @@
   outcome: Identity and brain-memory continuity across chat and voice
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Identity and brain-memory continuity across chat and voice
+  acceptance: "When FRIDAY chat and voice store and retrieve the same owner-approved identity/context fixture through Memora under separate sessions, both surfaces must return the current canonical value, satisfying the identity contract precedence and consistency assertions, without exposing credentials or reviving superseded values.\nPROOF-BRAIN002-R1 — chat write → new voice session read → correction → chat and voice re-read; proof_mode PRODUCTION_LIVE; synthetic non-sensitive identity fixture; transcript results matched to Memora record IDs + audit trail."
   dependencies: 'TASK-BRAIN-001 (canonical boss-identity contract, exact fields, precedence — NOT available, NOT
     invented; blocks expected-value assertions)
 
@@ -591,7 +591,7 @@
   outcome: Memora F821 gate plus deployed memory operation
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Memora F821 gate plus deployed memory operation
+  acceptance: "When CI checks the merged Memora source and the deployed Memora service executes a real memory write/read, the static gate must report zero F821 findings in the approved Memora source set and the service must return the exact persisted test memory, without an undefined-name failure or silent local fallback.\nPROOF-F821-MEM-R1 — exact-head F821 CI workflow, then POST /v1/memories → GET by ID → search → cleanup; proof_mode PRODUCTION_LIVE; unique synthetic marker with test_data: true provenance."
   dependencies: 'TASK-CI-F821-MAIN (authoritative F821 workflow/check invocation + exact source paths — blocks CI
     acceptance)
 
@@ -610,7 +610,7 @@
   outcome: Cross-agent memory access matrix after credential remediation
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Cross-agent memory access matrix after credential remediation
+  acceptance: "When Memora authenticates each approved agent identity with its dedicated credential and processes PRIVATE, SHARED and UNIVERSAL test records, it must enforce the approved owner/recipient access matrix, satisfy the post-remediation identity rules, and deny invalid identity substitution, without exposing credentials or leaking private memory content.\nPROOF-MEM005-W5-R1 — scripted identity/scope matrix: /v1/memories, /v1/memories/{id}, /v1/memories/search, /v1/promotion/promote, /audit; proof_mode PRODUCTION_LIVE; unique owner-tagged synthetic PRIVATE/SHARED/UNIVERSAL records; no credential values in evidence."
   dependencies: 'TASK-MEM-005-R1 (dedicated per-agent keys + scoped delegation deployed)
 
     TASK-MEM-005-R2 (correct fallback-key resolution deployed for applicable callers)
@@ -633,7 +633,7 @@
   outcome: Memora production write-path audit
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Memora production write-path audit
+  acceptance: "When each caller in the owner-approved Memora write-path inventory performs its actual production write operation, Memora must persist the submitted record and return it on authenticated read-back, satisfying the inventory scope and durability assertions, without silently dropping the write or substituting local-only storage.\nPROOF-MEM008-R1 — each inventoried caller executes its real write + read-back; proof_mode PRODUCTION_LIVE; unique synthetic marker per caller/path; per-path correlation of caller, record ID, backend, content, retrieval."
   dependencies: 'MEM-008 source inventory (original list of every caller + API path — NOT present in the board export;
     blocks exact coverage assertion)
 
@@ -652,7 +652,7 @@
   outcome: Memory Galaxy browser data contract
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Memory Galaxy browser data contract
+  acceptance: "When the Memory Galaxy browser requests the approved memory dataset, the FRIDAY browser endpoint must return actual Memora-backed records with truthful source/thread labels and no placeholder records, satisfying the exact browser response schema, without fabricating data or exposing private content.\nPROOF-IGWEB03-R1 — create marker via Memora write API, query real /api/memory/browser, delete marker, query again; proof_mode PRODUCTION_LIVE; target Oracle Server 1 subject to source-host confirmation; browser response IDs correlated with Memora record IDs + provenance."
   dependencies: '/api/memory/browser owner (FRIDAY — verify endpoint current host + deployed revision; blocks current
     target-host route)
 
@@ -671,7 +671,7 @@
   outcome: Three consecutive cross-session recall runs
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Three consecutive cross-session recall runs
+  acceptance: "When FRIDAY stores a unique synthetic memory in session A and retrieves it in a later session through the actual Memora path, the system must return that exact memory in each of three consecutive independent runs, satisfying the three-run requirement, without local-only fallback, stale substitution or cross-owner leakage.\nPROOF-MEM017-R1 — three separate session-A stores followed by session-B recalls via FRIDAY chat memory tool → Memora write/search/read APIs; proof_mode PRODUCTION_LIVE; three unique synthetic owner-private markers; expected 3/3 exact cross-session recalls."
   dependencies: 'TASK-MEM-CANON-01 (three-section/write-read canonical rules — NOT found in connector workspace)
 
     TASK-MEM-CANON-04 (recall/cross-session contract — NOT found in connector workspace)
@@ -805,7 +805,7 @@
   outcome: Oracle 23ai native vector search + /health readiness underpin three-section recall
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Oracle 23ai native vector search + /health readiness underpin three-section recall
+  acceptance: "When Memora performs three-section recall on Oracle Server 1:8002, the system must produce recall underpinned by Oracle 23ai native vector search, satisfying the three-section recall assertion, without falling back to a non-vector path; /health readiness is checked only as preflight/supporting context and is not behavioural proof.\nLive vector-search recall probe on Oracle Server 1:8002 asserting three-section recall; backfill the CI run URL."
   dependencies: 'Memora live on Oracle Server 1:8002
 
     Oracle 23ai vector search
@@ -823,7 +823,7 @@
   outcome: Alembic logging preservation + event_log.cloud_synced schema integrity
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Alembic logging preservation + event_log.cloud_synced schema integrity
+  acceptance: "When Memora runs on Oracle Server 1:8002, the system must preserve Alembic logging and maintain event_log.cloud_synced schema integrity, satisfying the schema-integrity assertions, without losing log records or corrupting the schema.\nLive check of Alembic logging and the event_log.cloud_synced schema on Oracle Server 1:8002; backfill the CI run URL."
   dependencies: 'Memora live on Oracle Server 1:8002
 
     Alembic logging
@@ -843,7 +843,7 @@
   outcome: Hybrid RRF graph-boost damping governs three-section search ranking
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Hybrid RRF graph-boost damping governs three-section search ranking
+  acceptance: "When Memora ranks three-section search results on Oracle Server 1:8002, the system must apply hybrid RRF graph-boost damping in search_service.py so that the damping directly governs ranking, satisfying the ranking assertion, without ranking that ignores the damping.\nLive search-ranking probe on Oracle Server 1:8002 asserting the RRF graph-boost damping governs ranking; backfill the CI run URL."
   dependencies: 'Memora live on Oracle Server 1:8002
 
     search_service.py RRF damping
@@ -861,7 +861,7 @@
   outcome: One-time futuris / sentinel / cortex Agent rows exist in Oracle ADB (READ-ONLY row check)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: One-time futuris / sentinel / cortex Agent rows exist in Oracle ADB (READ-ONLY row check)
+  acceptance: "When the verifier performs a read-only row check against Oracle ADB on Oracle Server 1:8002, the system must show that the one-time futuris, sentinel and cortex Agent rows exist, satisfying the row-existence assertion, without any code change, write, or seeding.\nRead-only row check against Oracle ADB on Oracle Server 1:8002; assert the three Agent rows exist; record the ops_only exemption explicitly. (Executed and probed 403 -> 200 on Oracle Server 1, Nov 17, as stated in the pre-audit — to be reconciled, not trusted as proof.) Gate revision (GATE_CERTIFY.md lane 2): proof_mode PRODUCTION_LIVE and task_class ops_only confirmed as set; expected rows are futuris, sentinel, cortex; verification method is the raw read-only row-check output with timestamps."
   dependencies: 'Read-only Oracle ADB access on Oracle Server 1:8002
 
     the three Agent row identities'
@@ -875,7 +875,7 @@
   outcome: BM25 + /v1/capture/* loop; EPISODIC -> SEMANTIC promotion composes with three-section sweeps
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: BM25 + /v1/capture/* loop; EPISODIC -> SEMANTIC promotion composes with three-section sweeps
+  acceptance: "When Memora captures via BM25 and /v1/capture/* on Oracle Server 1:8002, the system must keep the capture loop active and its EPISODIC -> SEMANTIC promotion must compose cleanly with three-section promotion sweeps, satisfying the composition assertion, without breaking either promotion path.\nLive BM25 + /v1/capture/* probe on Oracle Server 1:8002 asserting EPISODIC -> SEMANTIC promotion composes with three-section sweeps; backfill CI URLs and the merge SHA."
   dependencies: 'Memora live on Oracle Server 1:8002
 
     BM25 + /v1/capture/* loop
@@ -893,7 +893,7 @@
   outcome: Procedural /v1/skills/* loop independent of three-section memory (P1 orthogonal, lower priority)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Procedural /v1/skills/* loop independent of three-section memory (P1 orthogonal, lower priority)
+  acceptance: "When Memora exercises the procedural /v1/skills/* loop on Oracle Server 1:8002, the system must run it independently of three-section memory, satisfying the independence assertion, without the skills loop being superseded by or interfering with three-section memory.\nLive /v1/skills/* probe on Oracle Server 1:8002 asserting the procedural loop runs independently of three-section memory; backfill CI URLs and the merge SHA."
   dependencies: 'Memora live on Oracle Server 1:8002
 
     /v1/skills/* loop
@@ -911,7 +911,7 @@
   outcome: Systemic deploy/boot Alembic migration guard on Oracle Server 1
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Systemic deploy/boot Alembic migration guard on Oracle Server 1
+  acceptance: "When Memora deploys or boots on Oracle Server 1, the system must run the Alembic migration guard, satisfying the migration-guard assertion, without booting on an unmigrated schema.\nLive deploy/boot probe on Oracle Server 1:8002 asserting the Alembic migration guard runs; backfill the CI run URL."
   dependencies: 'Memora live on Oracle Server 1:8002
 
     mem009.conf ExecStartPre

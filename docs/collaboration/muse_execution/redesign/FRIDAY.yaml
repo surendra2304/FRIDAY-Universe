@@ -718,8 +718,7 @@
     from TASK-VOI-CERT-B1B-02)'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'V1-AC-04 — owner language and real-use acceptance: standalone MANUAL_OWNER_OBSERVATION item (decoupled
-    from TASK-VOI-CERT-B1B-02)'
+  acceptance: "The owner observes FRIDAY answering per the language spec and the script step expectations, and files the observation receipt (the acceptance script verdict set: VOICE WORKS / VOICE WORKS WITH DEFECTS / VOICE DOES NOT WORK)"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1b_friday_voice/batch/records/40
@@ -863,7 +862,7 @@
   outcome: FRIDAY → Inference → Memora/IntelX timed end-to-end — the one canonical verification
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: FRIDAY → Inference → Memora/IntelX timed end-to-end — the one canonical verification
+  acceptance: "One real request returns through FRIDAY, Inference and Memora/IntelX. Match its receipts and elapsed time at each hop on current hosts."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/7/records/1
@@ -1370,7 +1369,7 @@
   outcome: Warm friend + Jarvis persona for FRIDAY.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Warm friend + Jarvis persona for FRIDAY.
+  acceptance: "In a real conversation, record FRIDAY’s greeting and reply and compare both with the owner’s warm-friend and Jarvis persona requirements. Record the observed phrases and verdict."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/17/records/20
@@ -2301,7 +2300,7 @@
   outcome: Shared TaskRecordStore and task-tracking plumbing (audit-FALSE — unit tests against a double only)
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Shared TaskRecordStore and task-tracking plumbing (audit-FALSE — unit tests against a double only)
+  acceptance: "Accept coverage only when the covering evidence demonstrates the following. On FRIDAY-Server, one real task must traverse: router (real submission/assignment), shared TaskRecordStore (same task ID), actual dispatch bus (real HTTP request to the real target agent), actual receipt (real completion or failure), live status query (same task ID, correct terminal status, actual result/error and lifecycle history). Both a real successful execution and a real failed execution."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_2_false_16/sub_slices/0/records/2

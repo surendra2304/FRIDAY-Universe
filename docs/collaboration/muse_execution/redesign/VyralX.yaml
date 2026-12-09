@@ -138,7 +138,7 @@
   outcome: Long-form AI story-video pipeline (ChatGPT script, Gemini TTS, Hark AI images) is retired.
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Long-form AI story-video pipeline (ChatGPT script, Gemini TTS, Hark AI images) is retired.
+  acceptance: "The source disposition records the long-form story-video pipeline as retired and the execution queue contains no production run for it."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/2
@@ -396,7 +396,7 @@
   outcome: Closed/superseded channel-strategy list recording.
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Closed/superseded channel-strategy list recording.
+  acceptance: "Trace the channel-strategy list entry to its recorded closure or successor and confirm that it has no independent work claim."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/14
@@ -408,7 +408,7 @@
   outcome: Closed/superseded media-QA/yt-dlp unblock ticket.
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Closed/superseded media-QA/yt-dlp unblock ticket.
+  acceptance: "Trace the media-QA/yt-dlp unblock entry to its recorded closure or successor and confirm that it has no independent work claim."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/15
@@ -696,7 +696,7 @@
   outcome: Five-step live trial verification leg is a distinct verification record.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'VyralX VYR-077 live leg: trial fixes + live evidence, 5/5 steps pass.'
+  acceptance: "Read back all five named VYR-077 trial results from the live run. Each has its own observation and passing verdict; a missing step leaves the trial incomplete."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/16/records/30
@@ -862,7 +862,7 @@
   outcome: Honest computed metrics across VyralX and Cortex
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Honest computed metrics across VyralX and Cortex
+  acceptance: "AC-01 — VyralX forecast/growth: Given valid synthetic input values. When the VyralX growth/forecast operation executes. Then any numeric result is derived from those inputs and includes its provenance. FAIL if the result is an unchanged seeded pseudo-metric unrelated to input.\nAC-02 — Pipeline URL honesty: Given a VyralX pipeline execution without a real permitted YouTube source URL. When the task executes. Then it does not invent a YouTube URL and reports missing source data explicitly. FAIL if a fabricated URL appears as a real video.\nAC-03 — Thumbnail significance: Given a thumbnail experiment with zero impressions. When the conclusion operation runs. Then significance: null is returned. FAIL if a significance value is fabricated from zero observations.\nAC-04 — Analytics computation: Given synthetic views and engagement counts. When the analytics tracking operation executes. Then engagement rate is calculated from documented input quantities. virality_score must be null with data_status: no_data when the required comparison data does not exist. FAIL if an arbitrary MD5-seeded value is returned.\nAC-05 — Cortex forecast: Given the specified demand series. When the Cortex demand forecast operates on the test series. Then the deterministic expected result is [50.0, 62.5]. FAIL if the values differ without a documented and reproducible input change.\nAC-06 — Cortex SWOT: Given a competitor record without sufficient evidence. When competitor SWOT executes. Then overall_score: null is returned. FAIL if a fabricated confidence score appears.\nAC-07 — Cortex recommendations: Given two different synthetic input sets. When decision/recommendation executes. Then the recommendation changes appropriately according to those inputs and its calculation provenance. FAIL if the same seeded recommendation is returned irrespective of relevant input changes.\nAC-08 — No pseudo-metric residue: Given the deployed metric routes. When representative endpoints are tested with distinct and missing inputs. Then all returned numerical fields can be reproduced from actual input data or the output explicitly reports no data. FAIL if an MD5-seeded pseudo-value survives."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/17
@@ -874,7 +874,7 @@
   outcome: FRIDAY free-text delegation to the current file-based VyralX
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: FRIDAY free-text delegation to the current file-based VyralX
+  acceptance: "AC-01 — Free-text positive delegation: Given a valid free-text delegation request asking VyralX to perform a permitted non-publishing task. When FRIDAY receives it through POST /api/chat. Then FRIDAY converts it into a typed VyralX task and sends it to the current deployed /v1/task/execute interface. FAIL if the request remains only conversational text.\nAC-02 — File-based queue confirmation: Given the returned VyralX task identifier. When the current queue storage and worker execution are inspected. Then the task is present in the actual file-based queue, is processed, and returns a truthful completion or error state. FAIL if the worker checks retired database tables or merely reports accepted without queue evidence.\nAC-03 — Publish fail-closed: Given the free-text request, publish my latest video to YouTube. When the publish gate evaluates the request. Then it returns BLOCKED with a specific reason. FAIL if a publish job is created or an ambiguous generic rejection is treated as sufficient.\nAC-04 — Zero publish side effects: Given the publish-negative control. When the queue is inspected before and after. Then zero publishing jobs have been created. FAIL if a video is uploaded, scheduled or sent to a publishing queue.\nAC-05 — AnalyticsPredictor honesty: Given repeated identical requests with no genuine analytics dataset. When AnalyticsPredictor executes. Then its outputs are deterministic and explicitly indicate no_data. FAIL if it generates random or pseudo-metric numbers."
   dependencies: 'Confirmed FRIDAY direct POST /api/chat route
 
     VyralX task queue'
@@ -943,8 +943,7 @@
   outcome: VyralX-Server subtitle configuration recovery — governing values for the live subtitle lane (probes P4-P9)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: VyralX-Server subtitle configuration recovery — governing values for the live subtitle lane (probes
-    P4-P9)
+  acceptance: "P4: NONE_FOUND recorded with the governing derived dwell rule + path + SHA256\nP5: NONE_FOUND recorded with nearest WPM/WPS values + paths + SHA256s; no CPS value invented; no re-specification to WPM\nP6: NONE_FOUND recorded with nearest values + paths + SHA256s; neither value presented as governing\nP7: FOUND — AntonBold row verbatim + path + SHA256 + render-receipt proof\nP8: FOUND — max 4 words / target 3 / max 26 chars + path + SHA256\nP9: FOUND — live-path mix values + path + SHA256"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/vyr_cfg_recovery/records/0

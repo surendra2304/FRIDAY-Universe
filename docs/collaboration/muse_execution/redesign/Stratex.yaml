@@ -449,8 +449,7 @@
     production task)
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Family 3 — strategy R&D, backtest studies, indicator evaluations & corpus/repo research (no canonical
-    production task)
+  acceptance: "All 23 member IDs resolve to RESEARCH_CLOSED with their study or research references retained."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/2
@@ -606,7 +605,7 @@
   outcome: Family 4 — retired OANDA venue records (never recreated)
   instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
     Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: Family 4 — retired OANDA venue records (never recreated)
+  acceptance: "Every OANDA-dependent member is marked CLOSE_DEAD with the venue retirement decision linked."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Attach successor and closure evidence.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/3
@@ -618,7 +617,7 @@
   outcome: Stratex decl_0044 fresh-fill ledger proof — the one canonical verification
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Stratex decl_0044 fresh-fill ledger proof — the one canonical verification
+  acceptance: "Match the identified fresh decl_0044 demo fill to its Stratex-Server ledger entry by execution identity; attach one reconciliation receipt covering both source tickets."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/4
@@ -634,8 +633,7 @@
     proof rather than sitting CLOSED unverified
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Second validated engine (breakout-d1 + meanrev-d1) and deployed-service pricing fix need live demo-fapi
-    proof rather than sitting CLOSED unverified
+  acceptance: "For breakout-d1 and meanrev-d1, compare the deployed service’s prices with the matching demo-fapi venue observations; attach both comparisons and the corresponding engine receipts."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/6
@@ -1769,7 +1767,7 @@
   outcome: STR-126 sequence B — venue ground-truth build (AC-03)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: STR-126 sequence B — venue ground-truth build (AC-03)
+  acceptance: "Reconcile the demo venue export against STR126_DESIGN AC-03. Verify window pagination, boundary deduplication, exact execution IDs and the classification of all four named S1 closes; unresolved venue identity remains unreconciled."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/21/records/2
@@ -1781,7 +1779,7 @@
   outcome: STR-126 sequence C1 — canonical reconstruction and staging validation (AC-04 staging half)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: STR-126 sequence C1 — canonical reconstruction and staging validation (AC-04 staging half)
+  acceptance: "Build a separate staged JSONL from the immutable snapshots; establish execution identity from exact venue IDs; eliminate duplicate economic executions; correct only venue-proven records; append each approved S1-only execution exactly once with reconciled_from provenance; validate all records (row-count identities N_FINAL = N4 + N1_append, N1_unreconcilable = 0) and prove idempotency with a second dry run. NO canonical file is replaced in C1."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/21/records/3
@@ -1793,7 +1791,7 @@
   outcome: STR-126 sequence C2 — controlled canonical promotion (AC-04 promotion half)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: STR-126 sequence C2 — controlled canonical promotion (AC-04 promotion half)
+  acceptance: "Enter a controlled maintenance window; prevent new ledger writes; verify last pre-promotion source hash and row count; promote atomically via file replacement; recompute final hash and row count; verify the row-count identity again; independently read back the canonical file; restart exactly one canonical daemon on Stratex-Server; never start the S1 daemon."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/21/records/4
@@ -1805,7 +1803,7 @@
   outcome: STR-126 sequence D1 — independent accounting and position reconciliation (AC-05)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: STR-126 sequence D1 — independent accounting and position reconciliation (AC-05)
+  acceptance: "Fresh independent reconciliation from the promoted canonical ledger: verdict RECONCILED, ABS(unexplained_residual) <= 0.50 USDT, missing/unreconcilable/aged-out-unconfirmed close counts all 0; dynamic P&L bridge computed from raw ledger + realized_pnl.json + venue sums (no hardcoded figures); forward-window statement re-filed on the 2026-11-15T11:29:49+05:30 boundary; open positions match Binance positionRisk one-to-one; a second independent calculation in a separate process reproduces the report."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/21/records/5
@@ -1817,8 +1815,7 @@
   outcome: STR-126 sequence D2 — permanent single-host safeguards and production verification (AC-06 + AC-01 re-verification)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: STR-126 sequence D2 — permanent single-host safeguards and production verification (AC-06 + AC-01
-    re-verification)
+  acceptance: "Remove S1 Binance credentials (key names only in evidence); fail-closed canonical hostname lock before venue initialization; automatic OS-sourced host/PID attribution on new ledger rows; single-instance daemon lock; fleet watchdog treating unreachable hosts as UNKNOWN and failing closed; merge and deploy; verify exactly one production daemon remains on Stratex-Server with demo-only flags and demo endpoint in force."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/21/records/6
@@ -1830,7 +1827,7 @@
   outcome: STR-126 sequence C — ledger merge under venue truth (AC-04)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: STR-126 sequence C — ledger merge under venue truth (AC-04)
+  acceptance: "[C1] Build a separate staged JSONL from the immutable snapshots; establish execution identity from exact venue IDs; eliminate duplicate economic executions; correct only venue-proven records; append each approved S1-only execution exactly once with reconciled_from provenance; validate all records (row-count identities N_FINAL = N4 + N1_append, N1_unreconcilable = 0) and prove idempotency with a second dry run. NO canonical file is replaced in C1. [C2] Enter a controlled maintenance window; prevent new ledger writes; verify last pre-promotion source hash and row count; promote atomically via file replacement; recompute final hash and row count; verify the row-count identity again; independently read back the canonical file; restart exactly one canonical daemon on Stratex-Server; never start the S1 daemon. [Dec-4 addition — Gemini reconciliation 2026-12-04, reviews/gemini-str126-reconciliation-2026-12-04.md sha d770c935, confirmed by reviews/chatgpt-next3-upgrade-designs-2026-12-04.md sha bfab10a2] C additionally covers fee/funding attribution and the fail-closed close writer including the append_fill() empty-order_id fix. Filed design basis: every close is supported by identifiable venue evidence or explicitly classified as UNRECONCILABLE (STR126_DESIGN.md overall requirement); an unexplained zero-booked close is a failure condition (STR126_DESIGN.md failure conditions). The close-writer implementation pin is BLOCKED_SOURCE: no definition of append_fill exists in any filed source; the executing worker must pin it from the Stratex codebase before claiming that element, or the element returns for a lane re-output of the AC text."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/21/records/7
@@ -1842,7 +1839,7 @@
   outcome: STR-126 sequence D — re-filed P&L, archive and single-daemon guard (AC-05 + AC-06)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: STR-126 sequence D — re-filed P&L, archive and single-daemon guard (AC-05 + AC-06)
+  acceptance: "[D1] Fresh independent reconciliation from the promoted canonical ledger: verdict RECONCILED, ABS(unexplained_residual) <= 0.50 USDT, missing/unreconcilable/aged-out-unconfirmed close counts all 0; dynamic P&L bridge computed from raw ledger + realized_pnl.json + venue sums (no hardcoded figures); forward-window statement re-filed on the 2026-11-15T11:29:49+05:30 boundary; open positions match Binance positionRisk one-to-one; a second independent calculation in a separate process reproduces the report. [D2] Remove S1 Binance credentials (key names only in evidence); fail-closed canonical hostname lock before venue initialization; automatic OS-sourced host/PID attribution on new ledger rows; single-instance daemon lock; fleet watchdog treating unreachable hosts as UNKNOWN and failing closed; merge and deploy; verify exactly one production daemon remains on Stratex-Server with demo-only flags and demo endpoint in force. [Dec-4 addition — Gemini reconciliation 2026-12-04, reviews/gemini-str126-reconciliation-2026-12-04.md sha d770c935] D is the hard profit-reportability gate: no profit figure is reportable until D produces verdict RECONCILED with residual at most 0.50 USDT, missing and unreconcilable close counts zero, open positions matching positionRisk one-to-one, and Gemini issues an independent final PASS (STR126_DESIGN.md section 9, Definition of DONE). The 0.50 USDT tolerance applies ONLY to the one-time historical reconciliation before 2026-11-15T11:29:49+05:30; ongoing trades require absolute equality at venue precision."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/21/records/8
@@ -1999,7 +1996,7 @@
   outcome: Breakout and mean-reversion engine pricing
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Breakout and mean-reversion engine pricing
+  acceptance: "When the breakout-d1 and meanrev-d1 engines evaluate and execute approved demo-fapi test signals, Stratex must produce prices and fill observations consistent with the venue's current symbol filters and returned venue data, without substituting stale or internally fabricated prices.\nLIVE-PORTFOLIO-002; SANDBOX_LIVE; Stratex-Server; single approved daemon; demo-fapi only; entrypoint is each strategy's live signal/order path; trigger is a controlled demo-fapi engine cycle; fixture is live demo-fapi market metadata and strategy configs; expected result is venue-consistent pricing/fill behaviour; verification is venue response comparison; evidence is docs/evidence/set3/TASK-STRATEX-PORTFOLIO-002/; safety is demo-only with no production egress; cleanup closes test demo orders/positions and disables test signals."
   dependencies: TASK-STR-126 — owning lane STRATEX; resource Stratex demo-fapi fill/ledger reconciliation; required
     state merged, deployed and run successfully on the same demo-fapi evidence window; exact prerequisite the reconciliation
     output must demonstrate the approved venue-to-fill identity and residual rules before any ledger-truth or P&L
@@ -2083,7 +2080,7 @@
   outcome: RD-009 s7 funding-carry forward paper simulation
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: RD-009 s7 funding-carry forward paper simulation
+  acceptance: "When the running daemon advances an approved RD-009 s7 paper-simulation step using demo-fapi funding observations, Stratex must compute and persist the funding-carry position/record from the observed inputs, without submitting real-money orders or fabricating funding data.\nLIVE-RD-017; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is the RD-009 s7 forward paper runner; trigger is a live forward paper-simulation step; fixture is real demo-fapi funding data and approved RD-009 s7 parameters; expected result is a persisted simulated funding-carry record; verification is venue input, calculation trace and persisted record; evidence is docs/evidence/set3/TASK-STR-RD-017/; safety forbids live-money order placement; cleanup removes only the identified test run if policy allows."
   dependencies: 'source brief states “complete in-progress TASK-STR-RD-017 work”, which is a self-dependency on
     the same ID. This is invalid as an independent prerequisite. Required resolution: Muse must identify the distinct
     implementing PR/branch/commit or earlier work item that the brief refers to; its owner is STRATEX, resource
@@ -2159,7 +2156,7 @@
   outcome: Independent daemon heartbeat pulse
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Independent daemon heartbeat pulse
+  acceptance: "When the daemon is active on demo-fapi and a scan cycle is still running or has not completed, the heartbeat writer must continue updating daemon_heartbeat.json according to the configured approximately 15-second pulse, without falsely indicating liveness after the daemon has stopped.\nLIVE-FWD-015; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is heartbeat writer plus daemon scan loop; trigger is a long-running scan with heartbeat observation; fixture is a controlled delayed scan and heartbeat snapshots; expected result is periodic ~15s updates independent of scan completion; verification is heartbeat timestamps versus scan timestamps; evidence is docs/evidence/set3/TASK-STR-FWD-015/; safety forbids duplicate daemon startup; cleanup removes only the controlled delay."
   dependencies: single Stratex daemon must be running; duplicate daemon processes must be stopped. No separate task
     ID is stated.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
@@ -2176,7 +2173,7 @@
   outcome: RD-019 missing-bars runner compatibility
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: RD-019 missing-bars runner compatibility
+  acceptance: "When run_xsrev.py consumes a provenance-backed demo-fapi test input using the current missing_bars data shape, the runner must complete its expected path without raising KeyError: 'missing', while leaving the RD-019 declaration bytes unchanged.\nLIVE-RD019-FIX; SANDBOX_LIVE; Stratex-Server; single daemon and Gate-C runner; demo-fapi only; entrypoint run_xsrev.py through the pinned Gate-C RUNBOOK; trigger one provenance-backed input; fixture is live demo-fapi-derived missing_bars input; expected result is clean execution and unchanged declaration; verification includes runtime fingerprint and declaration checksum; evidence is docs/evidence/set3/TASK-STR-RD-019-FIX/; safety forbids declaration edits; cleanup removes only test-run artifacts."
   dependencies: the brief says “depends on finishing TASK-STR-RD-019-FIX on Stratex-Server”, which is a self-dependency
     and therefore invalid. Muse must identify the distinct implementation PR/commit or a separate predecessor record.
     Required owner lane STRATEX; resource RD-019 runner; required state merged/deployed; exact prerequisite is the
@@ -2193,7 +2190,7 @@
   outcome: DISC-004 pagination token correction
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: DISC-004 pagination token correction
+  acceptance: "When pull_orb_panel.py retrieves paginated demo-fapi data, it must pass the server-issued continuation value using the expected page_token request parameter and retrieve the subsequent page, without modifying the DISC-004 declaration.\nLIVE-DISC-004-FIX; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint pull_orb_panel.py and its paginated endpoint; trigger a real multi-page retrieval; fixture is venue response with continuation token; expected result is correct page_token use and complete retrieval; verification is raw request/response plus declaration checksum; evidence is docs/evidence/set3/TASK-STR-DISC-004-FIX/; safety forbids live-money orders; cleanup removes only the test output."
   dependencies: no separate task dependency stated. Must run without live trading on the single Stratex-Server daemon.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/29/records/8
@@ -2211,7 +2208,7 @@
   outcome: Matched-close false-alert suppression
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Matched-close false-alert suppression
+  acceptance: "When a demo-fapi venue close matches the recorded close by the same order ID and the reconciled funds difference is zero under the approved venue reconciliation rules, Stratex must suppress the unrecorded_close alert, without suppressing a genuine unmatched close.\nLIVE-FWD-017; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is the deployed close sweep/alert path; trigger is matched and unmatched demo-fapi close cases; fixture is venue close and recorded close data; expected result is no false alert for matched closes and an alert for the unmatched control; verification is alert output and reconciliation trace; evidence is docs/evidence/set3/TASK-STR-FWD-017/; safety forbids changing historical venue records; cleanup removes only test-generated demo activity."
   dependencies: TASK-STR-126 — owner lane STRATEX; resource demo-fapi venue/fill/ledger reconciler; required state
     merged, deployed and passing its current reconciliation; exact prerequisite same-window venue close and recorded
     close reconciliation must be proven before the matched-close result is considered final; independence the reconciliation
@@ -2234,7 +2231,7 @@
   outcome: Sleeve-versus-DOW timeframe confluence
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Sleeve-versus-DOW timeframe confluence
+  acceptance: "When sleeve and DOW signals conflict across the configured timeframes, Stratex must preserve the signal selected by the approved timeframe-precedence rule and defer the lower-precedence sleeve entry, without deleting both decisions or creating a contradictory entry.\nLIVE-FWD-016; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is the deployed sleeve/DOW confluence resolver; trigger is a live demo-fapi confluence case; fixture is a known contradictory sleeve/DOW pair and precedence config; expected result is higher-precedence preservation and sleeve deferral; verification is resolver output and deferred-state trace; evidence is docs/evidence/set3/TASK-STR-FWD-016/; safety forbids production orders and precedence-policy edits; cleanup removes test signal state."
   dependencies: no separate task ID stated. The deployed timeframe-precedence policy must be available as the source
     of truth.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
@@ -2254,7 +2251,7 @@
   outcome: RD-014 two-tier overlay and drawdown brake
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: RD-014 two-tier overlay and drawdown brake
+  acceptance: "When the RD-014 overlay loads the approved set of 21 two-tier rows and processes demo-fapi data, Stratex must produce FORWARD_TEST decisions with volatility-targeted sizing and apply the configured drawdown brake when its approved trigger is reached, without dropping rows or bypassing risk controls.\nLIVE-FWD-021; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is RD-014 overlay load/evaluation and risk brake; trigger is a live overlay run on demo-fapi data; fixture is the 21-row manifest and demo-fapi data; expected result is complete row loading, vol-target sizing and brake intervention; verification is registry export, sizing trace and brake decision; evidence is docs/evidence/set3/TASK-STR-FWD-021/; safety forbids bypassing the brake; cleanup disables test entries and restores the pre-test registry."
   dependencies: TASK-STR-126 — owner lane STRATEX; resource demo-fapi venue/fill/equity reconciliation; required
     state merged, deployed and successfully reconciled on the same test window; exact prerequisite current equity/P&L
     values used by the drawdown brake must be reconciled against venue fills; independence reconciliation output
@@ -2281,7 +2278,7 @@
   outcome: Appendix-A walk-forward selection
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Appendix-A walk-forward selection
+  acceptance: "When the WF-selection service evaluates ts_momentum @ CRYPTO30 1d using the approved Appendix-A procedure, it must select and log FORWARD_TEST entrants using only data available at the selection timestamp, without lookahead.\nLIVE-FWD-022; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is the deployed WF-selection cycle; trigger is a live ts_momentum @ CRYPTO30 1d selection; fixture is demo-fapi bars and pinned Appendix-A procedure; expected result is past-only selection with logged decisions; verification is input timestamps and selection log; evidence is docs/evidence/set3/TASK-STR-FWD-022/; safety forbids future data or live-money orders; cleanup removes only the test entrant if not approved for retention."
   dependencies: exact Appendix-A procedure is a required source artifact; no separate task ID is supplied in the
     brief. Owner lane STRATEX; resource WF-selection procedure definition; required state version-pinned and approved;
     exact prerequisite is the procedure text and version used by the service; independence means the procedure source
@@ -2310,7 +2307,7 @@
   outcome: 'Self-experimentation slice 1: ledger, stream, counter and Memora'
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Self-experimentation slice 1: ledger, stream, counter and Memora'
+  acceptance: "When Stratex starts a pre-declared experiment using a provenance-verified demo-fapi stream, it must enforce the experiment ledger, persist exactly one trial completion, admit only qualifying passers to FORWARD_TEST, and write the linked lesson to Memora, without bypassing preregistration or creating unsupported lessons.\nLIVE-EXP-001; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is preregistration -> stream reader -> experiment runner -> admission -> Memora write; trigger is a pre-declared live experiment; fixture is the approved ledger entry and provenance-verified stream; expected result is ledger enforcement, counter increment, admission and Memora lesson; verification is ledger, counter, admission and Memora read-back; evidence is docs/evidence/set3/TASK-STR-EXP-001/; safety forbids live trading and requires least-privilege Memora credentials; cleanup stops the test experiment and preserves audit history."
   dependencies: 'Stream-store provenance gate — owner lane STRATEX; resource provenance-verified stream store; required
     state source records are verified with the approved provenance rule; exact prerequisite is a valid provenance
     record for the experiment''s input window; independence means the experiment must not produce its own evidence
@@ -2366,7 +2363,7 @@
   outcome: 'Self-experimentation slice 2: eight PROVEN books in ensemble'
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Self-experimentation slice 2: eight PROVEN books in ensemble'
+  acceptance: "When the approved eight-book PROVEN manifest is loaded into the Stratex ensemble on demo-fapi, the daemon must evaluate those books as FORWARD_TEST entries and emit traceable ensemble signal/order observations, without including unproven books or using live-money execution.\nLIVE-EXP-002; SANDBOX_LIVE; Stratex-Server; single approved daemon; demo-fapi only; entrypoint is the ensemble signal/order path; trigger one controlled ensemble cycle with the approved manifest; fixture is the provenance-verified stream plus the eight-book manifest; expected result is traceable FORWARD_TEST ensemble signals and demo-fapi orders; verification is manifest-to-runtime mapping plus venue fill/order comparison; evidence path docs/evidence/set3/TASK-STR-EXP-002/; safety is demo-only, no live money, no unproven book; cleanup disables the test ensemble entries and closes test demo orders."
   dependencies: 'TASK-STR-EXP-001 — lane STRATEX; resource experiment ledger/counter and Memora lesson flow; required
     state merged/deployed and first slice verified; exact prerequisite is the first-slice preregistration/provenance/counter
     pipeline; independence means this task''s ensemble path must be separately tested.
@@ -2418,7 +2415,7 @@
   outcome: Panel-signal machinery and daemon ranking
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Panel-signal machinery and daemon ranking
+  acceptance: "When the live Stratex daemon evaluates xs_momentum and xs_lowvol panel inputs using demo-fapi data, it must compute both panel signals, pass their registry context to the ranking layer and produce traceable rankings, without dropping or fabricating a panel result.\nLIVE-FWD-024; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is panel-signal computation plus daemon ranking; trigger one live panel-signal cycle with xs_momentum and xs_lowvol; fixture is live demo-fapi market inputs plus registry entries; expected result is both panel signals and a traceable ranking; verification is input-to-signal and signal-to-ranking comparison; evidence path docs/evidence/set3/TASK-STR-FWD-024/; safety forbids live orders and registry writes without approval; cleanup disables the test panel entries and restores the pre-test registry state."
   dependencies: no separate task ID stated; requires the current FORWARD_TEST registry and single daemon as environment
     preconditions.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
@@ -2449,7 +2446,7 @@
   outcome: Resolution-independent forming-bar filter
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Resolution-independent forming-bar filter
+  acceptance: "When any registered Stratex lane module filters demo-fapi bars through _closed_frame, it must use resolution-independent epoch-second semantics compatible with pandas 3 and exclude the currently forming bar, without raising pandas-3 type errors or leaking an incomplete bar into downstream calculations.\nLIVE-FWD-025; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is _closed_frame across lane modules; trigger one live demo-fapi bar series through deployed callers; fixture is current demo-fapi bars and caller inventory; expected result is consistent epoch-second filtering and exclusion of the forming bar; verification compares filtered outputs per caller; evidence path docs/evidence/set3/TASK-STR-FWD-025/; safety forbids live orders; cleanup removes test input state."
   dependencies: full _closed_frame caller/module inventory is required to prove coverage. No independent task ID
     is supplied for that inventory. Owner lane STRATEX; resource code caller inventory; required state complete
     and version-pinned; exact prerequisite is the list of all production callers; independence means the code change
@@ -2546,7 +2543,7 @@
   outcome: Pytest collection and Stratex suite execution
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Pytest collection and Stratex suite execution
+  acceptance: "When the Stratex test suites are run on GitHub-CI, pytest must collect and execute the declared target suites without import or collection drops, while reporting the complete collected and executed test outcomes rather than silently omitting tests.\nCI-REL-053; proof_mode=REPRODUCIBLE_ARTIFACT; target_server=GitHub-CI; target_service=pytest workflow; target_environment=CI runner with demo-fapi-only fixtures where required; entrypoint=pytest --collect-only followed by the target suites; trigger=workflow run on the target commit; input_fixture=repository test modules and unit-test fixtures; expected_observable_result=all named suites collected and execution outcomes fully accounted for; verification_method=CI run URL, collection output and test report; evidence_destination=docs/evidence/set3/TASK-REL-053/; safety_constraints=no live-money execution; fixtures do not count as integration proof; cleanup_procedure=remove temporary CI artifacts according to retention policy."
   dependencies: 'TASK-STR-FWD-021, TASK-STR-FWD-024, TASK-STR-EXP-001, TASK-STR-EXP-002 — lane STRATEX; resource
     their test modules; required state present and importable on the branch being tested; exact prerequisite is
     that the module files and declared suites exist; independence means each task''s code/test changes are committed
@@ -2570,7 +2567,7 @@
   outcome: Adopted position original entry timestamp restoration
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Adopted position original entry timestamp restoration
+  acceptance: "When Stratex adopts a demo-fapi position whose tag stream contains its original entry timestamp, the daemon must restore position_opened_at from that original timestamp and calculate holding duration from it, without resetting the clock to the adoption or re-tag time.\nLIVE-FWD-026; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is adopted-position restore and time-exit evaluation; trigger one adopted-position time-exit check; fixture is the adopted demo-fapi position and tag stream; expected result is restored original entry timestamp and correct holding duration; verification compares tag-stream timestamp to restored record and exit calculation; evidence path docs/evidence/set3/TASK-STR-FWD-026/; safety forbids live orders and historical timestamp edits; cleanup removes only the test adoption state."
   dependencies: conditional TASK-STR-126 — lane STRATEX; resource demo-fapi fill/ledger reconciliation; required
     state merged/deployed with reconciled fills; exact prerequisite applies if adoption truth is derived from venue
     fill identity; independence means reconciler output must be independently generated. For tag-stream-only timestamp
@@ -3094,7 +3091,7 @@
   outcome: Independent daemon heartbeat pulse
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Independent daemon heartbeat pulse
+  acceptance: "FWD015-AC-01 — Pulse updates independently. Given: the daemon is active and a scan cycle spans more than one configured heartbeat interval. When: the cycle remains incomplete. Then: heartbeat timestamps continue advancing at the configured approximately 15-second cadence. [Cited values: pulse cadence default 15s (run_daemon.py:3684); pulse median 15.3s, p90 17.2s, normal load.] measurable_assertion: multiple heartbeat updates occur during the same incomplete scan and their intervals match the configured pulse cadence. evidence_to_capture: timestamped heartbeat snapshots and scan-cycle timestamps. failure_condition: heartbeat advances only when a scan completes.\nFWD015-AC-02 — Heartbeat identifies the active process. Given: the daemon process is active. When: a heartbeat is written. Then: its process identity and timestamp correspond to the currently running daemon instance. measurable_assertion: the heartbeat's process identity maps to the active service instance. evidence_to_capture: heartbeat file, process table and service journal. [Cited evidence: heartbeat file /opt/friday_universe/Stratex/state/daemon_heartbeat.json; gate includes recorded pid alive (daemon_book.py:87–103).] failure_condition: heartbeat references a stale or different process.\nFWD015-AC-03 — Stopped daemon does not appear live (resolved via stopped-heartbeat-file consumer check; the live daemon is NOT stopped or restarted). Given: the exact configured stale-heartbeat threshold [COORDINATOR AMENDMENT: 600s — HEARTBEAT_MAX_AGE_SECONDS=600 (Stratex/daemon_book.py:35); dashboard _multi_venue_daemon_snapshot(max_age_seconds: int = 600) (Stratex/dashboard.py:1069) passes it to daemon_book.read_daemon_heartbeat(max_age_seconds) (:1093); the pack's \"e.g. 60s\" example is wrong and is NOT restored; the 120s at dashboard.py:3098–3104 is the FORWARD-RUNNER health threshold, a different surface, and is not conflated here] and a stopped-heartbeat file whose timestamp is older than that threshold. When: the heartbeat consumer evaluates that stopped-heartbeat file. Then: the consumer reports the heartbeat as stale/not-live and does not represent it as a current live pulse. measurable_assertion: the consumer's freshness verdict is consistent with the configured stale-heartbeat threshold for the file's age. evidence_to_capture: stopped-heartbeat file, its timestamp, the configured threshold, and the consumer's freshness verdict. failure_condition: the consumer represents a heartbeat older than the threshold as fresh liveness, or the threshold cannot be cited from the deployed config / STATE.md."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/set_3_stratex/records/2
@@ -3110,7 +3107,7 @@
   outcome: Sleeve-versus-DOW timeframe confluence
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Sleeve-versus-DOW timeframe confluence
+  acceptance: "FWD016-AC-01 — Exclusively-sleeve 1wk side wins (corrected). Given: a live demo-fapi evaluation produces a conflicting exclusively-sleeve 1wk side and an exclusively non-sleeve non-1wk side covered by the board rule. When: the confluence resolver runs. Then: the exclusively-sleeve 1wk side wins and remains in the decision state, and neither side is deleted. measurable_assertion: the retained signal is the exclusively-sleeve 1wk side, matching the board rule (an exclusively-sleeve 1wk side wins over an exclusively non-sleeve non-1wk side). evidence_to_capture: both inputs, board rule/precedence config and resolver output. failure_condition: both signals are deleted, or the exclusively non-sleeve non-1wk side wins. [Evidence / failure condition within AC-01 and AC-02: delete-both for non-exempt shapes is kept here as a failure condition / evidence, not as a replacement AC-02.]\nFWD016-AC-02 — Sleeve entry is deferred under the exact PR condition (corrected). Given: the exact deferred sleeve entry condition defined in the IN_REVIEW PR (TO_BE_CITED — exact deferred-sleeve-entry predicate). [Cited values: run_daemon.py _sleeve_deferral_state:445, _resolve_contradictions:460; deferred-sleeve-entry predicate as quoted verbatim in Round 2; PR #911 merged, merge fe616402; retry-through-_execute_signal and weekly-bucket expiry facts filed as evidence inside this AC.] When: the sleeve entry is evaluated under that condition. Then: the sleeve entry is held in the configured deferred state rather than removed, and no contradictory entry is submitted. measurable_assertion: the deferred decision remains traceable to the original signal and follows the PR's exact deferral predicate. evidence_to_capture: sleeve signal ID, deferred-state transition, and the IN_REVIEW PR predicate reference. failure_condition: sleeve state is deleted, an immediate contradictory entry is submitted, or the deferral follows a condition other than the PR's exact predicate. [Evidence / failure condition within AC-02: delete-both for non-exempt shapes is kept here as a failure condition / evidence, not as a replacement AC-02.]\nFWD016-AC-03 — Resolution is deterministic. Given: the confluence condition clears on a subsequent demo-fapi evaluation. When: the resolver runs again. Then: it follows the configured resume/discard rule without resurrecting a stale contradictory signal. measurable_assertion: subsequent state follows the policy and retains signal lineage. evidence_to_capture: sequential evaluation traces. failure_condition: stale or duplicate signal is reintroduced."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/set_3_stratex/records/3
@@ -3129,7 +3126,7 @@
   outcome: Panel-signal machinery and daemon ranking
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Panel-signal machinery and daemon ranking
+  acceptance: "FWD024-AC-01 — xs_momentum signal is computed. Given xs_momentum is registered as a FORWARD_TEST panel and demo-fapi inputs are available, when the daemon evaluates the panel, then it emits a signal with source and input lineage. measurable_assertion: output identifies xs_momentum and its input window. evidence_to_capture: input data and signal output. failure_condition: no signal is produced or the output is untraceable.\nFWD024-AC-02 — xs_lowvol signal is computed. Given xs_lowvol is registered and demo-fapi inputs are available, when the daemon evaluates the panel, then it emits a signal with source and input lineage. measurable_assertion: output identifies xs_lowvol and its input window. evidence_to_capture: input data and signal output. failure_condition: no signal is produced or the output is untraceable.\nFWD024-AC-03 — Registry context reaches ranking. Given both panel signals are emitted, when the daemon ranking step runs, then it receives the correct registry context and outputs corresponding rankings. [Cited evidence: daemon ranking hook executes once per scan; tests 21/21; 456/906 entries bit-identical, pooled metrics exact — filed as evidence inside this AC.] measurable_assertion: both panel IDs appear in the ranking input/output trace with consistent identity. evidence_to_capture: registry payload, handoff trace and ranking result. failure_condition: signal is calculated but lost before ranking, or mismatched registry metadata is used."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/set_3_stratex/records/4
@@ -3159,7 +3156,7 @@
   outcome: Resolution-independent forming-bar filter
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Resolution-independent forming-bar filter
+  acceptance: "FWD025-AC-01 — Forming bar is excluded. Given a live demo-fapi bar series containing a current incomplete bar, when _closed_frame filters it, then the forming bar is excluded from the returned closed-bar frame. measurable_assertion: no returned bar has a close time later than the approved current closed-bar cutoff. evidence_to_capture: raw bars, cutoff and filtered frame. [Evidence: forming bars dropped at every resolution, 13/13 tests.] failure_condition: current forming bar appears in the output.\nFWD025-AC-02 — Time conversion is resolution-independent. Given the deployed caller inventory pinned by the run-dir files + SHAs cited in deploy_proof contains multiple bar resolutions, when each caller filters the corresponding live series, then timestamp handling follows the same epoch-second semantics. [Cited values / AMENDMENT SET3-R3-A: caller inventory pinned by run-dir files + SHAs in deploy_proof above — fwd025_closed_frame_lane_modules_origin_main_a7331788.txt sha256 ffa34b38727d9a4ad61fc09cd76755413e2876e9e7afb413ed77f3ced46ca0ad; definitions file sha256 23c2a05ddc52b9d70e418732ef7285b1849c058853cde4488630a04392cd9883. The 80 individual module names need NOT be pasted into the record as text and are NOT reproduced from memory.] measurable_assertion: all callers use compatible conversion and no resolution-specific offset/error is observed. evidence_to_capture: caller list, input/output timestamps and conversion trace. failure_condition: a caller uses incompatible units or includes a forming bar. [Evidence, not AC-02: grep result — 0 buggy-pattern files; 42 files use the fixed computation.]\nFWD025-AC-03 — pandas 3 execution is clean. Given the production pandas 3 runtime and live demo-fapi bar payloads, when each caller in the pinned inventory runs _closed_frame, then it completes without pandas-3 type/comparison errors. measurable_assertion: every inventoried caller completes the filtering path. evidence_to_capture: runtime version, command/cycle logs and per-caller output. failure_condition: any caller raises an exception or is omitted from coverage. [Evidence, not AC-03: rings 133 passed.]"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/set_3_stratex/records/5

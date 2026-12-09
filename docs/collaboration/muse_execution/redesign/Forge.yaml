@@ -281,7 +281,7 @@
     security review, not a slice or proof run.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Security review of the Forge code-execution sandbox (prerequisite for M2 code tasks).
+  acceptance: "The sandbox review records which execution boundaries were checked, its findings and the resulting M2 prerequisite verdict; open findings remain visible to M2."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/5
@@ -853,7 +853,7 @@
   outcome: Shared HTTP pool cross-loop failure + delegate READY parking
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Shared HTTP pool cross-loop failure + delegate READY parking
+  acceptance: "When the FRIDAY shared HTTP pool … [truncated in page view]\nOn live Forge at Oracle Server 1:8006, exercise the shared HTTP pool path and the delegate READY→running transition; assert no cross-loop failure and no task parked in READY forever."
   dependencies: 'Forge live on Oracle Server 1:8006
 
     access to the shared HTTP pool path and delegate READY→running transition
@@ -869,7 +869,7 @@
   outcome: Task-status truthfulness across all modes
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Task-status truthfulness across all modes
+  acceptance: "When a Forge task is driven through plan_only, verify_only, status polling and cancel, the system must report the task's real state in every mode, satisfying the status-truthfulness assertion in each mode, without masking an unexplained failure.\nDrive a real task through plan_only, verify_only, status polling and cancel live on Oracle Server 1:8006; assert the reported status matches real state in every mode, including the unexplained-failure guard firing."
   dependencies: 'Forge live on Oracle Server 1:8006
 
     ability to drive a real task through all four modes
@@ -887,7 +887,7 @@
   outcome: 'Synthesis escaping: real newlines, not literal \n'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Synthesis escaping: real newlines, not literal \n'
+  acceptance: "When Forge synthesizes a module live, the system must persist it with real newlines, satisfying the byte-level newline assertion, without literal backslash-n text or any of the three sibling-seam defects.\nRun a live synthesis on Oracle Server 1:8006 and read back the persisted module bytes; assert real newlines and no literal \\n text, and assert each sibling seam."
   dependencies: 'Forge live on Oracle Server 1:8006
 
     a live synthesis path
@@ -903,7 +903,7 @@
   outcome: 'DAG drain: CLOB bind corruption + silent empty-graph fake-complete'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'DAG drain: CLOB bind corruption + silent empty-graph fake-complete'
+  acceptance: "When Forge executes a large task graph and an empty task graph live, the system must persist and load the large graph whole and must not fake-complete the empty graph, satisfying the DAG-drain assertions, without silent corruption or silent completion.\nExecute a large-graph task live on Oracle Server 1:8006 and assert the graph persists/loads whole; execute an empty-graph task and assert it does NOT fake-complete."
   dependencies: 'Forge live on Oracle Server 1:8006
 
     large-graph and empty-graph task fixtures
@@ -920,7 +920,7 @@
   outcome: Authoritative verdict derivation/stamping invariant ONLY (narrowed)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Authoritative verdict derivation/stamping invariant ONLY (narrowed)
+  acceptance: "When Forge finalizes a task, the system must derive and stamp exactly one authoritative verdict from Forge/app/verification/verdict.py via OrchestratorCore.apply_final_verdict, satisfying the verdict-invariant assertions, without a competing verdict surfacing.\nExercise verdict derivation/stamping live on Oracle Server 1:8006 and assert the invariant: one authoritative verdict, propagation, stricter precedence, PARTIAL never SUCCESS, FAILED→SUCCESS only for positively-identified superseded gate verdicts, REL-019 guard + FORGE-002 demotion preserved."
   dependencies: 'Forge live on Oracle Server 1:8006
 
     verdict.py and OrchestratorCore.apply_final_verdict
@@ -941,7 +941,7 @@
   outcome: Real source-backed debugger repair with immutable tests (owner arena_engineering_01)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Real source-backed debugger repair with immutable tests (owner arena_engineering_01)
+  acceptance: "When the debugger repair is exercised live on Oracle Server 1:8006, the system must produce a real source-backed repair with immutable tests and API guards, satisfying the repair assertions, without weakening test logic or fabricating failure evidence.\nExercise the debugger repair live on Oracle Server 1:8006; assert the repair, the immutable tests, and the API guards on real behaviour."
   dependencies: 'Forge live on Oracle Server 1:8006
 
     the debugger repair path
@@ -959,7 +959,7 @@
   outcome: Truthful artifact-path / test-exit reporting (owner arena_engineering_01)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Truthful artifact-path / test-exit reporting (owner arena_engineering_01)
+  acceptance: "When a Forge task completes live, the system must report artifact paths that exist and the real test command and exit code, satisfying the truthful-reporting assertion, without reporting a non-existent path or a fabricated exit code.\nRun a real task live on Oracle Server 1:8006 and assert the reported artifact path exists and the reported test command/exit code are the real ones."
   dependencies: 'Forge live on Oracle Server 1:8006
 
     a real task with artifacts and tests'
@@ -973,7 +973,7 @@
   outcome: Portable source-backed repair without weakening test logic (owner arena_engineering_01)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Portable source-backed repair without weakening test logic (owner arena_engineering_01)
+  acceptance: "When the repaired path is executed live on Oracle Server 1:8006, the system must produce a complete portable source-backed repair, satisfying the repair assertions, without weakening test logic. Distinct from FRG-013's golden-literal work — do not fold the two together.\nExecute the repaired path live on Oracle Server 1:8006; assert the repair holds and test logic is unweakened."
   dependencies: 'Forge live on Oracle Server 1:8006
 
     the repaired path
@@ -991,7 +991,7 @@
   outcome: Receipt-to-byte binding (owner arena_engineering_01)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Receipt-to-byte binding (owner arena_engineering_01)
+  acceptance: "When a Forge task completes live, the system must bind its completed software receipt to the actually verified project bytes, satisfying the receipt-to-byte binding assertion, without binding a receipt to unverified or different bytes.\nComplete a real task live on Oracle Server 1:8006 and assert its receipt binds to the actually verified bytes."
   dependencies: 'Forge live on Oracle Server 1:8006
 
     a real completable task
@@ -1009,8 +1009,7 @@
     regeneration (partially narrowed)'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Build reliability round 2: 5-goal battery, grounded synthesis, impersonation guard, unparseable-module
-    regeneration (partially narrowed)'
+  acceptance: "When the 5-goal acceptance battery is run live on Oracle Server 1:8006, the system must produce grounded test synthesis, enforce the sys.modules impersonation guard, and regenerate unparseable modules, satisfying the build-reliability assertions, without golden-value widening (which belongs to FRG-013).\nRun the 5-goal acceptance battery live on Oracle Server 1:8006; assert grounded test synthesis, the impersonation guard, and unparseable-module regeneration on real behaviour."
   dependencies: 'Forge live on Oracle Server 1:8006
 
     the 5-goal acceptance battery
@@ -1032,7 +1031,7 @@
   outcome: Module-completeness gate, create-route healing, honest FAILED (widened; SEQUENCED)
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Module-completeness gate, create-route healing, honest FAILED (widened; SEQUENCED)
+  acceptance: "When a live build with a missing goal/manifest module is run on Oracle Server 1:8006 after the companion fixes settle, the system must block at the module-completeness gate before the tester, heal via the create-route, and report FAILED naming the rest honestly, satisfying the completeness-gate assertions, without letting a missing module reach the tester or fake-passing.\nRun a live build with a missing goal/manifest module on Oracle Server 1:8006 (only after FRG-013/014/016 settle); assert the gate blocks before the tester, create-route healing works, and FAILED names the rest honestly, including the FRG-013 widening to FAILED tasks and declared test files."
   dependencies: 'Forge live on Oracle Server 1:8006
 
     FRG-013 settled, FRG-014 settled, FRG-016 settled (all deployed to live:8006)

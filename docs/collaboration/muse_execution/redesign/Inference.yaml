@@ -322,8 +322,7 @@
     standard applied to the prompt layer) — a distinct IG workstream build.'
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Prompt-engineering discipline: versioned prompts, changelog, bench-before/after admission (the INF-005
-    standard applied to the prompt layer) — a distinct IG workstream build.'
+  acceptance: "For a prompt revision, compare its version and changelog entry with the before/after benchmark runs. The admission decision must reference both results for that revision."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/14/records/16
@@ -620,7 +619,7 @@
   outcome: Genuine test generation and Forge BLOCKED deferral
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Genuine test generation and Forge BLOCKED deferral
+  acceptance: "AC-01 — Real generated test suite: Given a real Python module with deterministic functions. When POST /v1/forge/generate-tests is submitted to Inference. Then HTTP 200 returns generation_status=generated and actual parseable pytest functions beginning with def test_. FAIL if HTTP 200 contains an empty suite, explanatory prose instead of code or invalid Python.\nAC-02 — Execute generated tests: Given the returned test file. When pytest runs against the original module in an isolated directory. Then the generated suite executes successfully and produces a real pytest result. FAIL if the suite cannot be collected or executed.\nAC-03 — Cross-host invocation: Given Forge on Oracle Server 1:8006. When Forge requests generated tests through FRIDAY-Server Inference. Then the actual cross-host invocation completes with a correlated result. FAIL if the worker substitutes a local mock.\nAC-04 — All-rungs-unavailable control: Given a request-scoped condition that makes every model attempt unavailable. When test generation runs. Then Inference returns HTTP 503 with per-attempt accounting. FAIL if it reports HTTP 200 with an empty or fabricated suite.\nAC-05 — Forge behaviour: Given that 503 response. When Forge processes the generation result. Then Forge parks the task as BLOCKED, with an explicit dependency/retry reason, rather than marking it FAILED. FAIL if infrastructure unavailability is reported as an application test failure."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/7
@@ -632,7 +631,7 @@
   outcome: Verified catalogue selection and Groq context guard
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Verified catalogue selection and Groq context guard
+  acceptance: "AC-01 — Catalogue truth: Given an authenticated request to GET /v1/models. When the currently verified model catalogue is retrieved. Then only verified, actually servable catalogue entries are returned. FAIL if retired, unconnected or configuration-only models are represented as verified. The current unauthenticated request returns HTTP 401. The worker must use a legitimate active Inference credential.\nAC-02 — Retired model substitution: Given a retired or non-catalogue requested model ID. When POST /v1/chat/completions is called. Then Inference selects a verified in-catalogue substitute and discloses: selected_as, selected_model, served_by_model, downgrade. FAIL if it serves an out-of-catalogue model or hides a material downgrade.\nAC-03 — Degraded containment: Given a controlled provider-degraded condition or containment refusal. When no eligible provider can answer. Then Inference returns HTTP 503 with explicit degradation information and no fabricated choices. FAIL if it manufactures a successful completion.\nAC-04 — Large-prompt Groq guard: Given a prompt exceeding 28,000 characters and requesting Groq. When routing occurs. Then Groq candidates are excluded before provider invocation using the chars // 4 guard, and a verified non-Groq catalogue model serves the request with fallback_reason: null. FAIL if Groq is attempted or an out-of-catalogue model is used.\nAC-05 — Normal-size control: Given a prompt below the 7,000-token estimate. When the same routing interface is used. Then ordinary suitability ranking applies without a false guard exclusion. FAIL if normal-size requests are incorrectly rejected.\nAC-06 — Regression: Given all cases above. When selection and containment tests run. Then the surviving catalogue-honesty and 503 assertions from REL-032, plus REL-043 and INF-012 assertions, all pass. FAIL if any historical control is omitted."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/8
@@ -644,7 +643,7 @@
   outcome: Quota ledger accuracy, persistence and enforcement
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Quota ledger accuracy, persistence and enforcement
+  acceptance: "AC-01 — Usage recording: Given one or two authenticated real chat requests. When they are processed by Inference. Then the correct provider/model JSONL quota bucket increments by the exact measured usage. FAIL if the wrong model bucket increments or no usage is recorded.\nAC-02 — Data minimization: Given the persisted JSONL records and authenticated quota response. When key identity information is inspected. Then only hashed key fingerprints are visible and persist_failures equals zero. FAIL if plaintext keys or unmasked credentials appear.\nAC-03 — Persistence: Given recorded usage. When Inference restarts. Then the ledger replays the stored usage and returns the same bucket counts. FAIL if restart resets usage.\nAC-04 — Threshold warning: Given a dedicated test quota. When usage crosses 80%. Then the authenticated quota endpoint exposes the expected warning. FAIL if the warning is absent or triggered at an incorrect threshold.\nAC-05 — Lockout: Given the test bucket has exhausted its permitted quota. When an additional request is attempted. Then HTTP 429 is returned and the appropriate lockout is recorded. FAIL if additional usage is silently accepted.\nAC-06 — Authorization: Given no authentication key. When GET /v1/quota is requested. Then HTTP 401 is returned. FAIL if private quota details are exposed."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/9
@@ -656,7 +655,7 @@
   outcome: Preserve caller token budgets for model="auto"
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Preserve caller token budgets for model="auto"
+  acceptance: "When a caller submits a completion request with model=\"auto\" and an explicit approved token budget greater than the implicit fast-lane cap, Inference must preserve that budget through selection and generation and return a completion consistent with the fixture's expected minimum, without silently applying a 60-token default or misreporting the selected provider/model.\nLIVE-INF-013-01 — direct POST /v1/chat/completions; proof_mode PRODUCTION_LIVE; target FRIDAY-Server:Inference:8001; trigger: one real request with model=\"auto\" and explicit approved max_tokens"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/27/records/0
@@ -673,7 +672,7 @@
   outcome: Let uvicorn own graceful SIGTERM shutdown
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Let uvicorn own graceful SIGTERM shutdown
+  acceptance: "When the Inference service receives SIGTERM while an approved real request is in flight, uvicorn must perform its normal shutdown lifecycle, complete or safely terminate the request according to the approved drain policy, and exit without a log-only handler trapping the signal or requiring a forced kill.\nLIVE-INF-014-01 — real completion request on POST /v1/chat/completions, followed by service-manager SIGTERM; proof_mode PRODUCTION_LIVE; target FRIDAY-Server:Inference:8001 under systemd/uvicorn; trigger: hold one approved request in flight, issue controlled service stop, observe drain, then restart"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/27/records/1
@@ -690,7 +689,7 @@
   outcome: Support both Gemini Flash-Lite model IDs
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Support both Gemini Flash-Lite model IDs
+  acceptance: "When a caller selects either approved Flash-Lite model ID on Inference, the Gemini adapter must accept and execute that model, return truthful model/provider attribution, and preserve the other approved model's availability, without rejecting either as unsupported.\nLIVE-INF-015-01 — POST /v1/chat/completions; catalogue/capability query for selection evidence; proof_mode PRODUCTION_LIVE; target FRIDAY-Server:Inference:8001 with Gemini adapter; trigger: request first model ID, then second model ID using actual configured credentials"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/27/records/2
@@ -707,7 +706,7 @@
   outcome: Enforce the 2026-11-18 adaptive routing policy
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Enforce the 2026-11-18 adaptive routing policy
+  acceptance: "When Inference receives a prompt classified by the approved 2026-11-18 policy as complex or simple, it must select the corresponding approved quality or fast tier and return a valid completion with an auditable decision, without silently routing both categories to one tier or misreporting the served model.\nLIVE-INF-016-01 — POST /v1/chat/completions; proof_mode PRODUCTION_LIVE; target FRIDAY-Server:Inference:8001; trigger: submit the canonical complex fixture and the canonical simple fixture"
   dependencies: 'TASK-INF-013
 
     TASK-INF-015'
@@ -747,7 +746,7 @@
   outcome: Prove reliable core chat and completion execution
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Prove reliable core chat and completion execution
+  acceptance: "When a caller sends a valid core chat/completion request to the live Inference API with an approved model and valid credentials, Inference must return a non-empty valid completion with accurate provider/model attribution and a safe error envelope when the request cannot be served, without exposing secrets or raw provider failures.\nLIVE-INF-001-01 — POST /v1/chat/completions; proof_mode PRODUCTION_LIVE; target FRIDAY-Server:Inference:8001; trigger: valid real prompt, followed by a safe negative request"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/27/records/5
@@ -763,7 +762,7 @@
   outcome: Handle real provider errors, rate limits and fallback safely
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Handle real provider errors, rate limits and fallback safely
+  acceptance: "When a live completion encounters a genuine provider error or approved rate-limit condition, Inference must either complete through an approved available fallback or return a sanitized error, while preserving worker availability and request attribution, without crashing or exposing raw provider failures.\nLIVE-INF-002-01 — POST /v1/chat/completions; proof_mode PRODUCTION_LIVE; target FRIDAY-Server:Inference:8001; trigger: real error and rate-limit responses from the permitted test provider path"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/27/records/6
@@ -802,7 +801,7 @@
   outcome: Verify Wave 5 routing and completion under approved live load
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Verify Wave 5 routing and completion under approved live load
+  acceptance: "When Inference receives the owner-approved Wave 5 live request profile, it must route and complete requests with observable latency and completion results meeting the approved Wave 5 requirements, without unreported truncation, misleading telemetry, or service instability.\nLIVE-INF-003-W5-01 — live completion endpoint; proof_mode PRODUCTION_LIVE; target FRIDAY-Server:Inference:8001; trigger: run the exact approved Wave 5 load profile"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/27/records/8
@@ -840,7 +839,7 @@
   outcome: Integrate IG-INF-03 into live Inference
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Integrate IG-INF-03 into live Inference
+  acceptance: "Trace a candidate model from its spec through the INF-005 serve check and benchmark to the recorded ADMIT or REJECT decision; a candidate missing credentials remains blocked."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/27/records/10
@@ -857,7 +856,7 @@
   outcome: Integrate IG-INF-04 with truthful output semantics
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Integrate IG-INF-04 with truthful output semantics
+  acceptance: "Read the local inference assessment against its recorded host capacity and owner-hardware result. The reported availability distinguishes the unsupported server rung from the existing local provider."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/27/records/11
@@ -874,7 +873,7 @@
   outcome: Integrate IG-INF-05 in live operation
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Integrate IG-INF-05 in live operation
+  acceptance: "Check the corpus disposition against the code references for the seven existing capabilities; the free-token cluster is unwired and subscription pooling is recorded as unadopted."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/27/records/12
@@ -890,7 +889,7 @@
   outcome: Integrate IG-INF-06 without degrading reliability
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Integrate IG-INF-06 without degrading reliability
+  acceptance: "Trace a versioned prompt change through the changelog, before/after benchmark and admission decision. Verify the real IG-INF-06 request still satisfies the approved reliability checks and a failed request reports failure."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/27/records/13
@@ -1165,7 +1164,7 @@
   outcome: 'current-main CI validation after PR #871'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'current-main CI validation after PR #871'
+  acceptance: "When GitHub Actions validates the FRIDAY Universe main branch after the PR #871 AST-boundary fix has … [truncated in page view]\nCI-REL-052-01; REPRODUCIBLE_ARTIFACT; GitHub-CI - inspect GitHub Actions runs 44028593923 and 44028593961 (or re-run on current main); both named checks must pass on the same current-main head SHA containing PR #871; evidence docs/collaboration/TASK-REL-052-CERTIFY-R1-EVIDENCE.md. Full structured route in the proof_route field."
   dependencies: 'PR #871 merged
 
     its full merge SHA resolved

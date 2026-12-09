@@ -65,15 +65,13 @@
   source_id: TASK-EARN-055
   title: 'Earning Round 3 route 16: Test IO + TesterWork + Testbirds - crowdtesting, per-bug pay via Payoneer/Wise'
   owner_lane: Earning
-  assignment: implement or repair
+  assignment: "reconcile closure"
   outcome: CLOSE_DEAD — cites Payoneer, violating the owner's no-Payoneer rule (Gemini lane 1, family F21; also
     flagged in other_verified_pre_audit).
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Crowdtesting accounts created (free) on Test IO + TesterWork + Testbirds; first paid test or bug filed;
-    live links filed as docs/collaboration/TASK-EARN-055-EVIDENCE.md.
+  instructions: "Match TASK-EARN-055 to its CLOSE_DEAD source disposition and record the Payoneer conflict."
+  acceptance: "The route is recorded as CLOSE_DEAD for its Payoneer dependency and has no active account-creation or paid-test assignment."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Read back the closure reason and confirm that the route is excluded from execution."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/25/members_close_dead/0
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 

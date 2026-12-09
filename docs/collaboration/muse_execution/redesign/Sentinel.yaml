@@ -539,7 +539,7 @@
   outcome: Sentinel security honesty, dual mounts and live readiness
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Sentinel security honesty, dual mounts and live readiness
+  acceptance: "AC-01 — Secret detection: Given a synthetic, clearly non-production AWS-key-shaped planted secret. When POST /v1/security/audit executes. Then the result is VETO. FAIL if the planted credential receives PASS.\nAC-02 — Benign audit: Given benign text without credential material. When the same endpoint is called. Then the result is PASS. FAIL if ordinary prose is incorrectly vetoed.\nAC-03 — Vulnerability scan honesty: Given a vulnerability-scan request with a valid synthetic target. When the scan operation executes. Then the result explicitly reports simulated: true. A missing-target control must return HTTP 422. FAIL if a simulated scan is reported as real execution or a missing target receives fabricated results.\nAC-04 — SOAR honesty: Given a SOAR trigger intended only for the test. When the response is received. Then actions_executed: 0, accuracy: null, and simulation provenance are present. FAIL if an action is claimed to have executed when none did.\nAC-05 — Posture evidence: Given an authenticated posture request. When GET /api/v1/friday/posture executes. Then it returns an explicit posture_basis identifying the evidence used. FAIL if it returns an unsupported numeric confidence or an unexplained posture score.\nAC-06 — Dual mounts and readiness: Given the two supported API mount variants. When the same benign request is sent through each supported path. Then both expose the same governed application behaviour. /ready must perform a real Oracle WAL/database-engine check rather than trust a configured flag. FAIL if only a local process check is executed."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/10
@@ -551,7 +551,7 @@
   outcome: Positive Telegram approval dispatch
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Positive Telegram approval dispatch
+  acceptance: "AC-01 — Credential resolution: Given the actual Sentinel environment/fleet .env chain. When the dispatcher resolves Telegram credentials. Then it selects the active configured credentials without printing them. FAIL if credentials cannot be resolved and the system claims successful dispatch.\nAC-02 — Positive delivery: Given a synthetic high-risk approval request labelled DRILL. When POST /api/v1/approvals/request executes. Then Telegram's actual sendMessage call returns HTTP 200 with ok: true and a real message receipt. FAIL if the only result is [SENTINEL APPROVAL QUEUED], a negative log inference or a local queue entry.\nAC-03 — Journal integrity: Given successful dispatch. When Oracle Server 2 logs are inspected. Then there are zero QUEUED or dispatch-error warnings for this drill. FAIL if the dispatcher silently falls back to queueing.\nAC-04 — Denial and cleanup: Given the delivered approval. When the drill request is explicitly denied. Then the pending approval queue is empty and the drill does not authorize a real action. FAIL if it remains pending."
   dependencies: TASK-B1C17-SEN-01 (authentication and live endpoint confirmation)
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/11
@@ -563,7 +563,7 @@
   outcome: Operations AlertEngine and AssessmentScheduler dispatch
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Operations AlertEngine and AssessmentScheduler dispatch
+  acceptance: "AC-01 — Scheduler lifecycle: Given Sentinel is running. When authenticated GET /api/v1/operations/jobs executes. Then scheduler_running: true and failure_count: 0 are returned. FAIL if the scheduler is unstarted or reports failures.\nAC-02 — Alert dispatch: Given one unique labelled operational drill. When POST /v1/operations/drill executes. Then the alert is dispatched and a positive Telegram sendMessage HTTP 200 receipt exists. The Sentinel journal must contain [SENTINEL OPERATIONS ALERT DISPATCHED]. FAIL if dispatch is inferred only from a local event.\nAC-03 — Deduplication: Given the same alert is submitted twice with the same idempotency/dedup identity. When the scheduler processes both. Then exactly one Telegram message is sent, and the second is marked duplicate/suppressed. FAIL if the same alert is sent twice.\nAC-04 — Cleanup: Given the drill has been dispatched. When its alert is resolved. Then it no longer appears as a pending operational alert. FAIL if the drill remains active."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/12
@@ -575,7 +575,7 @@
   outcome: OCI port hardening, rpcbind and stale S1 Swarm rules
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: OCI port hardening, rpcbind and stale S1 Swarm rules
+  acceptance: "When the operations verifier inspects the Oracle Server 1 and Oracle Server 2 network-security state … [truncated in page view]\nOn both S1 and S2, record host identity, interface/address context, effective inbound rules and TCP/10000 reachability; check rpcbind masked and TCP/111 closed on both; on S1, separately inspect the effective UFW rules and verify the targeted stale Docker Swarm rules are absent."
   dependencies: 'read-only access to both Oracle hosts
 
     authoritative SEN-015 baseline identifying the targeted stale rules and interfaces'
@@ -589,7 +589,7 @@
   outcome: S2 stale Docker/Swarm UFW rules absent
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: S2 stale Docker/Swarm UFW rules absent
+  acceptance: "When the operations verifier inspects Oracle Server 2's effective UFW ruleset under the current host … [truncated in page view]\nRun the read-only firewall inspection on Oracle Server 2. Capture the host identity and current interfaces first, then inspect the effective UFW ruleset and confirm 2377/7946/4789 are absent. The Sentinel.service state discrepancy remains separate from this firewall claim."
   dependencies: 'read-only access to Oracle Server 2
 
     current S2 interface/address inventory
@@ -605,7 +605,7 @@
   outcome: fleet-health-watcher liveness mode and timer spam fix
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: fleet-health-watcher liveness mode and timer spam fix
+  acceptance: "When the fleet-health-watcher is invoked in --status liveness mode and its configured timers execute on Oracle Server 1 and Oracle Server 2, the system must … [truncated in page view] :last -key spam defect, satisfying the expected timer, status-output and log-behaviour assertions on both hosts …\nOn S1 and S2 separately, invoke fleet-health-watcher --status and capture output with host identity and timestamp. Inspect the current systemd timer and associated service state on each host, and check logs for the :last -key spam signature during the agreed observation window without suppressing unrelated messages. Do not infer S1:8008 Sentinel service state from this watcher check."
   dependencies: 'the deployed watcher on both servers
 
     current timer/service inventory for each host
@@ -625,7 +625,7 @@
   outcome: Oracle FK-cascade hard-delete fix in Memora
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Oracle FK-cascade hard-delete fix in Memora
+  acceptance: "When Memora performs a hard-delete operation on an eligible parent record in Oracle ADB under the SEN-003 … [truncated in page view]\nRun the FK-cascade probe against Memora on Oracle Server 1:8002, not against Sentinel S1:8008 or the S2 Sentinel service. Use disposable records or an isolated test context; verify parent deletion, cascade child removal, no orphans, and no unrelated deletions; re-run the 13-case set."
   dependencies: 'Memora active on S1:8002
 
     actual SEN-003 schema and cascade constraints
@@ -647,8 +647,7 @@
     / NOT live-verified / NOT DONE behind alert
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Sentinel startup self-check and backup-manifest verification (audit-FALSE — own evidence stated NOT
-    deployed / NOT live-verified / NOT DONE behind alert
+  acceptance: "Accept coverage only when the covering evidence demonstrates the following. Authorised Oracle scratch-database restore using the actual restore tool; post-restore row counts matching the backup manifest; successful encrypted offsite artifact decrypt-and-restore; a recurring backup covering the local Sentinel audit ledger; resolution of the 55-vs-4 ADB discrepancy."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_2_false_16/sub_slices/0/records/0
@@ -701,7 +700,7 @@
   outcome: Sentinel live policy/approval gating (audit-FALSE — bare hygiene-sweep merge line, zero verification)
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Sentinel live policy/approval gating (audit-FALSE — bare hygiene-sweep merge line, zero verification)
+  acceptance: "Cross-check the covering Sentinel record against the original policy/approval claim. Require a live policy decision and matching approval receipt. Evidence of unrelated dependency removal cannot close this claim."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_2_false_16/sub_slices/0/records/5
