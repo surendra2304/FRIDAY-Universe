@@ -258,7 +258,9 @@ for relative, expected in expected_preimages.items():
     contents = current.read_bytes()
     digest = hashlib.sha1(b"blob " + str(len(contents)).encode() + b"\0" + contents).hexdigest()
     if digest != expected:
-        raise SystemExit(f"target preimage differs for {relative}; refusing deployment")
+        raise SystemExit(
+            f"target preimage differs for {relative}: expected {expected}, found {digest}; refusing deployment"
+        )
 lock_path = Path("/var/tmp") / f"friday-deploy-{agent}.lock"
 lock_handle = lock_path.open("a+")
 fcntl.flock(lock_handle, fcntl.LOCK_EX | fcntl.LOCK_NB)

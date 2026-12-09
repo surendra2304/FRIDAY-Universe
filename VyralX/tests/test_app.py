@@ -16,6 +16,7 @@ def test_health_and_dashboard():
     assert "VyralX Control Room" in client.get("/").text
     dashboard = client.get("/").text
     assert "Subtitle-only output" in dashboard
+    assert "Every VyralX video uses on-screen subtitles only" in dashboard
     assert "Generate voiceover" not in dashboard
 
 def test_pending_publish_listing_exposes_final_description_and_tags():
