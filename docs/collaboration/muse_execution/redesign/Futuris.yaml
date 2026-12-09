@@ -2,15 +2,12 @@
   source_id: TASK-FUT-033
   title: CONFIRMED / EXEMPT — one of the 6 audit-confirmed production-verified records; stands as filed.
   owner_lane: Futuris
-  assignment: recover source
-  outcome: CONFIRMED / EXEMPT — one of the 6 audit-confirmed production-verified records; stands as filed.
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: 'Exempted as one of the 6 audit-confirmed records (PR #2059 merged 99e5fe12, CI 9/9, paired independent
-    VERIFIED verdict by Muse 16 != muse_tp12 in hub comment 7209907694, arithmetic re-derived & code hashes matched).
-    Do not recreate.'
+  assignment: "verify evidence pack"
+  outcome: "Verify evidence pack for TASK-FUT-033"
+  instructions: "Verify that the deploy_proof receipt identifies the deployed revision for TASK-FUT-033 and matches the evidence pack."
+  acceptance: "Verify that the deploy_proof receipt identifies the deployed revision for TASK-FUT-033 and matches the evidence pack."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching source entry and its observed receipt."
   source_location: /exempt_evidence_packs/outcome/packs_at_4_of_5/1
   related_assignments:
   - FU-0095
@@ -400,15 +397,12 @@
   source_id: TASK-FUT-033
   title: CONFIRMED / EXEMPT — one of the 6 audit-confirmed production-verified records; stands as filed.
   owner_lane: Futuris
-  assignment: recover source
-  outcome: CONFIRMED / EXEMPT — one of the 6 audit-confirmed production-verified records; stands as filed.
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: 'Exempted as one of the 6 audit-confirmed records (PR #2059 merged 99e5fe12, CI 9/9, paired independent
-    VERIFIED verdict by Muse 16 != muse_tp12 in hub comment 7209907694, arithmetic re-derived & code hashes matched).
-    Do not recreate.'
+  assignment: "verify registry entry"
+  outcome: "Verify registry entry for TASK-FUT-033"
+  instructions: "Read the registry entry for TASK-FUT-033; verify proof_class=STANDARD_PRODUCTION and ttl_days=30 against the bootstrap manifest."
+  acceptance: "Read the registry entry for TASK-FUT-033; verify proof_class=STANDARD_PRODUCTION and ttl_days=30 against the bootstrap manifest."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching source entry and its observed receipt."
   source_location: /sections/ver_ttl_suite/records/1/entries/2
   related_assignments:
   - FU-0003
