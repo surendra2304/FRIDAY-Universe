@@ -2330,7 +2330,7 @@
   outcome: Manual, non-destructive standalone repo mirroring guard.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Manual, non-destructive standalone repo mirroring guard.
+  acceptance: "Inspect the mirror workflow triggers and replay a manual sync against disposable refs. Verify automatic events cannot start it and existing downstream history is preserved."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/33
@@ -2344,7 +2344,7 @@
   outcome: Tested rollback procedure for a bad deploy (git reset --hard safety).
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Rollback procedure for a bad deploy.
+  acceptance: "Using the documented rollback on a disposable deployment, identify the bad revision and restore its previous revision. Compare the served revision and behavior before and after rollback."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/34
