@@ -9,6 +9,7 @@ for rollback if the service fails its post-deploy health probe.
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import shutil
 import subprocess
@@ -154,6 +155,7 @@ def _ssh_base() -> list[str]:
 
 REMOTE_TRANSACTION = r'''from __future__ import annotations
 import fcntl
+import base64
 import hashlib
 import json
 import os
@@ -167,7 +169,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path, PurePosixPath
 
-agent, revision, stage_arg, unit, port, service, expected_preimages_json = sys.argv[1:]
+agent, revision, stage_arg, unit, port, service, expected_preimages_b64 = sys.argv[1:]
 root = Path("/opt/friday_universe") / agent
 stage = Path(stage_arg)
 expected_stage = Path("/var/tmp") / f"friday-deploy-{revision}" / agent
@@ -189,7 +191,7 @@ for relative in files:
     rel = PurePosixPath(relative)
     if rel.is_absolute() or ".." in rel.parts or not (stage / rel).is_file():
         raise SystemExit(f"invalid staged path: {relative}")
-expected_preimages = json.loads(expected_preimages_json)
+expected_preimages = json.loads(base64.b64decode(expected_preimages_b64, validate=True))
 if set(files) != set(expected_preimages):
     raise SystemExit("staged file set does not match reviewed deployment delta")
 for relative, expected in expected_preimages.items():
@@ -320,13 +322,13 @@ def deploy_agent(root: Path, agent: str, revision: str) -> None:
         raise DeployError("Oracle Server 2 checkout has tracked modifications")
 
     target = TARGETS[agent]
+    stage_path = f"/var/tmp/friday-deploy-{revision}/{agent}"
     with tempfile.TemporaryDirectory(prefix=f"friday-{agent.lower()}-deploy-") as temporary:
         staged = Path(temporary) / agent
         files = collect_agent_files(root, agent)
         if {Path(path).relative_to(agent).as_posix() for path in files} != set(EXPECTED_PREIMAGES[agent]):
             raise DeployError(f"reviewed deploy delta is incomplete for {agent}")
         _stage_files(root, agent, files, staged)
-        stage_path = f"/var/tmp/friday-deploy-{revision}/{agent}"
         stage_parent = str(Path(stage_path).parent)
         _run(_ssh_base() + [f"mkdir -m 700 -p {stage_parent} && test ! -e {stage_path} && mkdir -m 700 {stage_path}"])
         rsync_ssh = f"ssh -i {SSH_KEY} {SSH_OPTIONS}"
@@ -334,24 +336,28 @@ def deploy_agent(root: Path, agent: str, revision: str) -> None:
             ["rsync", "-a", "--checksum", "-e", rsync_ssh,
              f"{staged}/", f"ubuntu@{HOST}:{stage_path}/"]
         )
-        _run(
-            _ssh_base() + [
-                "python3",
-                "-",
-                agent,
-                revision,
-                stage_path,
-                target["unit"],
-                str(target["port"]),
-                target["service"],
-        json.dumps(EXPECTED_PREIMAGES[agent], sort_keys=True),
-            ],
-            input_text=REMOTE_TRANSACTION,
-        )
         try:
-            _run(_ssh_base() + [f"rm -rf -- {stage_path}"])
-        except DeployError as exc:
-            print(f"warning: deployed {agent}, but remote stage cleanup failed: {exc}", file=sys.stderr)
+            _run(
+                _ssh_base() + [
+                    "python3",
+                    "-",
+                    agent,
+                    revision,
+                    stage_path,
+                    target["unit"],
+                    str(target["port"]),
+                    target["service"],
+                    base64.b64encode(
+                        json.dumps(EXPECTED_PREIMAGES[agent], sort_keys=True, separators=(",", ":")).encode()
+                    ).decode("ascii"),
+                ],
+                input_text=REMOTE_TRANSACTION,
+            )
+        finally:
+            try:
+                _run(_ssh_base() + [f"rm -rf -- {stage_path}"])
+            except DeployError as exc:
+                print(f"warning: remote stage cleanup failed for {agent}: {exc}", file=sys.stderr)
 
 
 def main() -> int:

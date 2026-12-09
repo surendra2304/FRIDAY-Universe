@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import base64
 import importlib.util
 import json
 import subprocess
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "deploy_aws_specialists.py"
@@ -105,8 +108,8 @@ def test_deploy_stages_reviewed_delta_then_runs_guarded_remote_transaction(
     assert "set(files) != set(expected_preimages)" in remote_script
     assert "backup_root" in remote_script and "rollback()" in remote_script
     assert 'payload.get("evidence_class") == "capability_report"' in remote_script
-    assert deploy_calls[2][0][-1] == json.dumps(
-        deploy.EXPECTED_PREIMAGES["Futuris"], sort_keys=True
+    assert json.loads(base64.b64decode(deploy_calls[2][0][-1], validate=True)) == (
+        deploy.EXPECTED_PREIMAGES["Futuris"]
     )
     assert git_calls[0] == ("branch", "--show-current")
 
@@ -118,6 +121,32 @@ def test_remote_transaction_restores_only_managed_code_paths():
     assert "current.unlink()" in script
     assert ".env" not in script.split("def rollback():", 1)[1]
     assert "data/" not in script.split("def rollback():", 1)[1]
+
+
+def test_remote_stage_is_cleaned_when_transaction_fails(tmp_path, monkeypatch):
+    root, revision = _repo(tmp_path)
+    commands = []
+
+    def fake_git(_root, *args):
+        return {
+            ("branch", "--show-current"): "main",
+            ("rev-parse", "HEAD"): revision,
+        }.get(args, "")
+
+    def fake_run(command, *, input_text=None):
+        commands.append((command, input_text))
+        if input_text == deploy.REMOTE_TRANSACTION:
+            raise deploy.DeployError("simulated preflight refusal")
+        return ""
+
+    monkeypatch.setattr(deploy, "_git", fake_git)
+    monkeypatch.setattr(deploy, "_run", fake_run)
+
+    with pytest.raises(deploy.DeployError, match="simulated preflight refusal"):
+        deploy.deploy_agent(root, "Futuris", revision)
+
+    assert commands[-1][1] is None
+    assert commands[-1][0][-1].startswith("rm -rf -- /var/tmp/friday-deploy-")
 
 
 def test_workflow_routes_live_server6_agents_through_oracle_server2():
@@ -134,6 +163,8 @@ def test_workflow_routes_live_server6_agents_through_oracle_server2():
     assert "STRATEX_SSH_KEY" not in job
     assert "${{ needs.detect-changes.outputs.server6 }}" in job
     assert workflow.count("script: |") == 3
+    assert workflow.count("!scripts/deploy_aws_specialists.py") == 2
+    assert workflow.count("!tests/test_fleet_cd_aws_specialists.py") == 2
 
 
 def test_relay_contract_runs_in_workflow_contract_suite():
