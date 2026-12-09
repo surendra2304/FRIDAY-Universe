@@ -42,6 +42,7 @@ def _repo(tmp_path: Path, agent: str = "Futuris") -> tuple[Path, str]:
         f"{agent}/futuris/connectors/factory.py": "factory = True\n",
         f"{agent}/futuris/connectors/market_target.py": "connector = True\n",
         f"{agent}/futuris/core/universe_domains.py": "domains = True\n",
+        f"{agent}/futuris/core/engine.py": "engine = True\n",
         f"{agent}/futuris/infra/scheduler.py": "scheduler = True\n",
         f"{agent}/.env": "must-not-deploy=private\n",
         f"{agent}/data/state.json": '{"live": true}\n',

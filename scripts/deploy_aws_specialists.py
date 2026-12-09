@@ -45,6 +45,9 @@ EXPECTED_PREIMAGES = {
         # Exact live blob re-read from IntelX-Server before the fail-closed update.
         "futuris/connectors/market_target.py": "9f319350c557421ca8a34e8284e3da7254494369",
         "futuris/core/universe_domains.py": "beed0ce0729798132ea43dc4c84727f944397f65",
+        # The live forecast API still uses this older engine; include it so
+        # target-aware ingestion reaches user-requested forecasts as well.
+        "futuris/core/engine.py": "e2b1e6bd8b8914ec21791954a074dc8047a4d5fb",
         "futuris/infra/scheduler.py": "0e898ad2a6c25bb3a3d851ece7bc0392152e53d2",
     },
     "IntelX": {
