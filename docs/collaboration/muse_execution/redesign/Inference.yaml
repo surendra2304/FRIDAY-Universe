@@ -107,8 +107,7 @@
     in production (9 hung-stop SIGKILLs in 24h) — a specific code-removal fix, not a proof run.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Delete the log-only SIGTERM handler so uvicorn owns shutdown — Inference's graceful drain has never
-    run in production (9 hung-stop SIGKILLs in 24h) — a specific code-removal fix, not a proof run.
+  acceptance: "When the Inference service receives SIGTERM while an approved real request is in flight, uvicorn must perform its normal shutdown lifecycle, complete or safely terminate the request according to the approved drain policy, and exit without a log-only handler trapping the signal or requiring a forced kill.\nLIVE-INF-014-01 — real completion request on POST /v1/chat/completions, followed by service-manager SIGTERM; proof_mode PRODUCTION_LIVE; target FRIDAY-Server:Inference:8001 under systemd/uvicorn; trigger: hold one approved request in flight, issue controlled service stop, observe drain, then restart"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/14/records/4
@@ -125,8 +124,7 @@
     gemini-2.5-flash-lite — a distinct catalogue edit, not a measurement run.'
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Catalogue change: add gemini-3.5-flash-lite to the Gemini adapter SUPPORTED_MODELS, keeping the legacy
-    gemini-2.5-flash-lite — a distinct catalogue edit, not a measurement run.'
+  acceptance: "When a caller selects either approved Flash-Lite model ID on Inference, the Gemini adapter must accept and execute that model, return truthful model/provider attribution, and preserve the other approved model's availability, without rejecting either as unsupported.\nLIVE-INF-015-01 — POST /v1/chat/completions; catalogue/capability query for selection evidence; proof_mode PRODUCTION_LIVE; target FRIDAY-Server:Inference:8001 with Gemini adapter; trigger: request first model ID, then second model ID using actual configured credentials"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/14/records/5
@@ -175,8 +173,7 @@
     not a routing audit run.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Audit both Oracle VMs and service/resource posture — a distinct infrastructure audit task, still in
-    progress; not a routing audit run.
+  acceptance: "When a caller sends a valid core chat/completion request to the live Inference API with an approved model and valid credentials, Inference must return a non-empty valid completion with accurate provider/model attribution and a safe error envelope when the request cannot be served, without exposing secrets or raw provider failures.\nLIVE-INF-001-01 — POST /v1/chat/completions; proof_mode PRODUCTION_LIVE; target FRIDAY-Server:Inference:8001; trigger: valid real prompt, followed by a safe negative request"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/14/records/8
@@ -192,8 +189,7 @@
     only — a distinct feature build in review, not a one-off audit.'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Wave 5 key-pool health monitor: per-key live/dead/exhausted probing, third-party pool separate, fingerprints
-    only — a distinct feature build in review, not a one-off audit.'
+  acceptance: "When Inference receives the owner-approved Wave 5 live request profile, it must route and complete requests with observable latency and completion results meeting the approved Wave 5 requirements, without unreported truncation, misleading telemetry, or service instability.\nLIVE-INF-003-W5-01 — live completion endpoint; proof_mode PRODUCTION_LIVE; target FRIDAY-Server:Inference:8001; trigger: run the exact approved Wave 5 load profile"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/14/records/11
@@ -245,8 +241,7 @@
     (MiniMax + Bytez specs shipped BLOCKED_NO_CREDENTIALS) — a distinct IG workstream build.'
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'New-model evaluation pipeline: candidate spec -> serve-check (INF-005 rules) -> bench -> ADMIT/REJECT
-    (MiniMax + Bytez specs shipped BLOCKED_NO_CREDENTIALS) — a distinct IG workstream build.'
+  acceptance: "Trace a candidate model from its spec through the INF-005 serve check and benchmark to the recorded ADMIT or REJECT decision; a candidate missing credentials remains blocked."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/14/records/13
@@ -273,8 +268,7 @@
     (local provider + IG-INF-02), Strata/Kaggle rejected — a distinct IG assessment record.'
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Local/on-device inference assessment: server rung not viable (RAM), owner-hardware rung already shipped
-    (local provider + IG-INF-02), Strata/Kaggle rejected — a distinct IG assessment record.'
+  acceptance: "Read the local inference assessment against its recorded host capacity and owner-hardware result. The reported availability distinguishes the unsupported server rung from the existing local provider."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/14/records/14
@@ -295,9 +289,7 @@
     record.'
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Corpus disposition record: free-token cluster verify-and-note (none wired), subscription pooling
-    not adopted, 7 already-implemented verified against code, FreeLLMAPI/OmniRoute reference-only — a distinct IG
-    disposition record.'
+  acceptance: "Check the corpus disposition against the code references for the seven existing capabilities; the free-token cluster is unwired and subscription pooling is recorded as unadopted."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/14/records/15
