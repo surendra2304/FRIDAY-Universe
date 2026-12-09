@@ -8,9 +8,7 @@
     paths, /ready DB probe, and VETO security audit gate still apply.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'CI run URLs missing (prose only for PRs #223/#228/#231/#242); deploy & live probes stale-host (probed
-    on Oracle Server 2:8008 — Sentinel now runs on Oracle Server 1:8008); independent verdict missing (owner: muse_ai,
-    self-reported).'
+  acceptance: "Match the repaired evidence pack to TASK-SEN-001 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URLs missing (prose only for PRs #223/#228/#231/#242); deploy & live probes stale-host (probed on Oracle Server 2:8008 — Sentinel now runs on Oracle Server 1:8008); independent verdict missing (owner: muse_ai, self-reported). Verify the recorded behavior: Valid today (needs Oracle Server 1:8008 re-probe) — honest simulated-scan labelling, dual-mounted /api/v1/sentinel/* paths, /ready DB probe, and VETO security audit gate still apply."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/3/records/0
@@ -27,9 +25,7 @@
     the high-risk Telegram prompt path (align with TASK-SEN-019).
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Merged commit SHA & PR number missing ("Fix PR" unnamed); CI run URL missing; deploy proof missing
-    & stale-host (probed Nov 16 on Oracle Server 2, no checkout SHA); live probe defective (inferred only from absence
-    of QUEUED/error log, no positive Telegram delivery receipt); independent verdict missing (muse_ai self-reported).
+  acceptance: "Match the repaired evidence pack to TASK-SEN-006 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Merged commit SHA & PR number missing (\"Fix PR\" unnamed); CI run URL missing; deploy proof missing & stale-host (probed Nov 16 on Oracle Server 2, no checkout SHA); live probe defective (inferred only from absence of QUEUED/error log, no positive Telegram delivery receipt); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Valid & P0-critical (needs Oracle Server 1:8008 re-probe) — Telegram credential resolution directly underpins the high-risk Telegram prompt path (align with TASK-SEN-019)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/3/records/1
@@ -46,8 +42,7 @@
     valid; S2 8008/8009/8010 firewall rules reflect the retired 2-server layout.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'PR #385 merge SHA & CI URL missing (rest is ops_only); S2 ufw narrowing (8008/8009/8010) stale-topology
-    (Sentinel/Cortex moved to Oracle Server 1, VyralX to VyralX-Server); independent verdict missing (muse_ai self-reported).'
+  acceptance: "Match the repaired evidence pack to TASK-SEN-016 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: PR #385 merge SHA & CI URL missing (rest is ops_only); S2 ufw narrowing (8008/8009/8010) stale-topology (Sentinel/Cortex moved to Oracle Server 1, VyralX to VyralX-Server); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Partially valid / partially stale — OCI tcp/3000 removal + Caddy access logging on Oracle Server 2 remain valid; S2 8008/8009/8010 firewall rules reflect the retired 2-server layout."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/3/records/2
@@ -63,8 +58,7 @@
     S1 Docker Swarm ufw rules removed; confirm via read-only check.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: ops_only hardening (no PR/CI by design — needs explicit ops_only exemption); independent verdict missing
-    (muse_ai self-reported). Executed & probed on Oracle Server 1 + Oracle Server 2 (Nov 15).
+  acceptance: "Match the repaired evidence pack to TASK-SEN-015 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: ops_only hardening (no PR/CI by design — needs explicit ops_only exemption); independent verdict missing (muse_ai self-reported). Executed & probed on Oracle Server 1 + Oracle Server 2 (Nov 15). Verify the recorded behavior: Valid today (BATCH_CERTIFY candidate) — OCI tcp/10000 block, rpcbind masked (:111 closed), and stale S1 Docker Swarm ufw rules removed; confirm via read-only check."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/3/records/3
@@ -80,8 +74,7 @@
     absent on Oracle Server 2.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: ops_only cleanup (no PR/CI by design — needs explicit ops_only exemption); post-change health checks
-    referenced old S2 8008/8009/8010 layout; independent verdict missing (muse_ai self-reported).
+  acceptance: "Match the repaired evidence pack to TASK-SEN-017 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: ops_only cleanup (no PR/CI by design — needs explicit ops_only exemption); post-change health checks referenced old S2 8008/8009/8010 layout; independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Valid today (BATCH_CERTIFY candidate) — confirm stale Docker/Swarm ufw rules (2377/7946/4789) remain absent on Oracle Server 2."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/3/records/4
@@ -97,8 +90,7 @@
     fix still apply on Oracle Server 1 + Oracle Server 2 timers.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: CI run URL missing (landed via direct commit c42c8a3b, sandbox pytest had 7 EPERM errors); probed
-    on old 2-host fleet (before the 4 AWS hosts); independent verdict missing (muse_ai self-reported).
+  acceptance: "Match the repaired evidence pack to TASK-SEN-010 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing (landed via direct commit c42c8a3b, sandbox pytest had 7 EPERM errors); probed on old 2-host fleet (before the 4 AWS hosts); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Valid today (BATCH_CERTIFY candidate) — fleet-health-watcher --status liveness mode & :last -key spam fix still apply on Oracle Server 1 + Oracle Server 2 timers."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/3/records/5
@@ -114,9 +106,7 @@
     must be proven live on Oracle Server 1:8008.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Merged commit SHA & PR number missing; CI run URL missing (local tests only); deploy & live probe
-    stale-host (probed Nov 16 on Oracle Server 2, no Telegram message_id); independent verdict missing (muse_ai
-    self-reported).
+  acceptance: "Match the repaired evidence pack to TASK-SEN-008 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Merged commit SHA & PR number missing; CI run URL missing (local tests only); deploy & live probe stale-host (probed Nov 16 on Oracle Server 2, no Telegram message_id); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Valid today (needs Oracle Server 1:8008 re-probe) — operations AlertEngine + scheduler run loop + /api/v1/operations/* must be proven live on Oracle Server 1:8008."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/3/records/6
@@ -145,13 +135,12 @@
   source_id: TASK-SEN-035
   title: Recover acceptance evidence for TASK-SEN-035
   owner_lane: Sentinel
-  assignment: recover source
-  outcome: A reviewable source decision for TASK-SEN-035
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: "Recover the approved criteria for TASK-SEN-035 from TASK-SEN-035. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-SEN-035."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-SEN-035 has a recorded MERGE_DUPLICATE disposition backed by Duplicate run-4 approval-path proof: TASK-SEN-035 (CLOSED) carries the same run-4 execution as sibling F1 records TASK-SEN-038, TASK-SEN-040, TASK-SEN-045, TASK-P16-08 and TASK-P20-17 (all titled approval-path live proof run 4); Gemini designated TASK-SEN-035 the family's single MERGE_DUPLICATE.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/0/members_merge_duplicate/0
 - id: FU-0154
   source_id: TASK-SEN-CANON-02
@@ -744,14 +733,12 @@
   source_id: TASK-P13-02
   title: Sentinel approval-path completion - Telegram receipt + HTTP 409 legs for the expired-approval prompt
   owner_lane: Sentinel
-  assignment: reconcile successor
-  outcome: Sentinel's approval flow completes end-to-end with Telegram delivery confirmation and HTTP 409 handling
-    on expired approval prompts.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "TASK-P13-02-AC-01\nDescription: Sentinel's approval flow completes end-to-end with Telegram delivery confirmation and HTTP 409 handling on expired approval prompts.\n\nTASK-P13-02-AC-02\nDescription: Once deployed to Sentinel on Oracle Server 1:8008 (never a health check), run a live approval probe against :8008 verifying real Telegram delivery and an HTTP 409 response when approving an expired prompt.\n\nTASK-P13-02-AC-03\nDescription: File merged_commit_sha, ci_run_url, deploy_proof, raw live probe output, and a non-author independent_verdict."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-P13-02."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P13-02 has a recorded CLOSE_SUPERSEDED disposition backed by /sections/surge_2026_12_05. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Depends on deploying TASK-P13-02 onto Oracle Server 1:8008 and Telegram channel reachability.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/surge_2026_12_05/records/156
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
@@ -818,14 +805,12 @@
   source_id: TASK-SEN-022
   title: 'Sentinel: startup self-check + backup manifest verification (POOL 8)'
   owner_lane: Sentinel
-  assignment: reconcile successor
-  outcome: Sentinel's startup self-check and backup-manifest verification run cleanly and accurately report manifest/fleet
-    state.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "TASK-SEN-022-AC-01\nDescription: Sentinel's startup self-check and backup-manifest verification run cleanly and accurately report manifest/fleet state.\n\nTASK-SEN-022-AC-02\nDescription: Once deployed to Sentinel on Oracle Server 1:8008 (never a health check), trigger/observe a live startup self-check and backup-manifest verification on :8008 and verify real manifest comparison output rather than /health.\n\nTASK-SEN-022-AC-03\nDescription: File merged_commit_sha, ci_run_url, deploy_proof, raw live probe output, and a non-author independent_verdict."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-SEN-022."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-SEN-022 has a recorded CLOSE_SUPERSEDED disposition backed by /sections/surge_2026_12_05. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Depends on deploying TASK-SEN-022 onto Oracle Server 1:8008 and backup manifest availability.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/surge_2026_12_05/records/449
   inspect: 'Sentinel/
 
