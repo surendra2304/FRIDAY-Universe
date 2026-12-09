@@ -42,11 +42,10 @@ EXPECTED_PREIMAGES = {
         # Exact live blob re-read from IntelX-Server after a previous deploy;
         # the active scheduler imports build_target_aware_connector from it.
         "futuris/connectors/factory.py": "d4450793459783c179dd43d702e8160936ce03d5",
-        # This connector was added after the active source tree was deployed.
-        "futuris/connectors/market_target.py": None,
-        "futuris/core/universe_domains.py": "bf2eec205fbb22159671f0e920b0637fec19ec2f",
-        # This exact live blob is commit 6d1a8845 (FUT-043), a known repo state.
-        "futuris/infra/scheduler.py": "3d66d6bf37cbe1726ee2da47b6f681973bf7a4f2",
+        # Exact live blob re-read from IntelX-Server before the fail-closed update.
+        "futuris/connectors/market_target.py": "9f319350c557421ca8a34e8284e3da7254494369",
+        "futuris/core/universe_domains.py": "beed0ce0729798132ea43dc4c84727f944397f65",
+        "futuris/infra/scheduler.py": "0e898ad2a6c25bb3a3d851ece7bc0392152e53d2",
     },
     "IntelX": {
         # Current live blob is the previously deployed and production-verified
