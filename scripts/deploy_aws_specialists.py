@@ -60,7 +60,7 @@ EXPECTED_PREIMAGES = {
         "app/worker.py": "832f35c88355eb6c03b718f396cff8d0bddf2ad6",
         "app/services/autonomous_daemon.py": "b2dc228d3b9f5da79359b52abfb0fa59a6c3e182",
         "app/services/autonomous_orchestrator.py": "6e7592929111383ea2444503d8008ffe63f1ce7b",
-        "app/services/project_pipeline.py": "b616a7f01fb6f6cdabcf26859195e0dbab11c8025",
+        "app/services/project_pipeline.py": "b616a7f01fb6fcdabcf26859195e0dbab11c8025",
         "app/services/remix_flow.py": "c1f7b2c13d9b35ccf0a00e39353dc959bf021689",
         "app/services/shorts_live_path.py": "db972dd0b70d624ac083ade1d880998a8a976143",
         "app/services/task_dispatch.py": "fbc9ba041dfbbf0d5473e525d7657c3ff3accaeb",

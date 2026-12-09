@@ -151,6 +151,10 @@ def test_vyralx_uses_live_server_and_process_liveness_health_contract():
         "app/services/viral_longform.py", "app/services/viral_remix.py",
         "app/services/viral_framing.py",
     } == set(deploy.EXPECTED_PREIMAGES["VyralX"])
+    assert all(
+        value is None or (len(value) == 40 and all(c in "0123456789abcdef" for c in value))
+        for value in deploy.EXPECTED_PREIMAGES["VyralX"].values()
+    )
     assert deploy.EXPECTED_PREIMAGES["VyralX"]["app/services/viral_framing.py"] == (
         "310bbe45f14b20af567598fa955795a7c0e61a32"
     )
