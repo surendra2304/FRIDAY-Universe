@@ -320,7 +320,7 @@
   outcome: Secrets-hygiene remediation (SEN-005 findings F-1..F-5) — a named remediation build, not a proof run.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Secrets-hygiene remediation (SEN-005 findings F-1..F-5) — a named remediation build, not a proof run.
+  acceptance: "Trace SEN-005 findings F-1 through F-5 to their individual remediation receipts. Check the affected configuration or artifact for each finding and redact secret values."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/10
@@ -346,9 +346,7 @@
     has never run in production) — a specific code-removal task.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Delete the dead audit-DDL bootstrap module (ORA-00942 at every startup; its tables were never created
-    and are never used) and delete the log-only SIGTERM handler so uvicorn owns shutdown (Sentinel's graceful drain
-    has never run in production) — a specific code-removal task.
+  acceptance: "Verify the obsolete audit-DDL bootstrap is absent from startup and that the service journal contains no ORA-00942 from it. A controlled shutdown follows uvicorn’s graceful path without the former log-only handler."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/12
@@ -370,9 +368,7 @@
     gate over the existing finding contract — a unique feature build, still in progress, not a proof run.'
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Sentinel finding-validation gate: a finding may be marked verified only after passing a 7-question
-    false-positive gate over the existing finding contract — a unique feature build, still in progress, not a proof
-    run.'
+  acceptance: "Inspect one verified finding and one finding with an unanswered validation question. Only the finding with all seven false-positive checks satisfied can be marked verified."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/13
@@ -395,10 +391,7 @@
     policy build, not one of its proof runs.'
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'The risk-tiered approval policy itself (owner decision 2026-11-18): auto-approve low-risk items with
-    every auto-approval written to the HMAC audit ledger; high-risk and hard-bound items prompt the owner on the
-    shared Telegram channel; persisted gatekeeper pending-approval queue — the anchor record for SEN-CANON-01; the
-    policy build, not one of its proof runs.'
+  acceptance: "A low-risk fixture gets one recorded automatic approval. A high-risk fixture remains pending until the authorized decision and produces the policy-defined Telegram prompt."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/14
