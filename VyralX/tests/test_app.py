@@ -15,7 +15,7 @@ def test_health_and_dashboard():
     assert client.get("/health").json()["service"] == "vyralx"
     assert "VyralX Control Room" in client.get("/").text
     dashboard = client.get("/").text
-    assert "Subtitle-only output" in dashboard
+    assert "Subtitle-only video policy" in dashboard
     assert "Every VyralX video uses on-screen subtitles only" in dashboard
     assert "Generate voiceover" not in dashboard
 
