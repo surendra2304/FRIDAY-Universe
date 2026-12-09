@@ -391,11 +391,15 @@ def main() -> int:
     parser.add_argument("--agent", action="append", choices=sorted(TARGETS), required=True)
     parser.add_argument("--repo-root", type=Path, default=REPOSITORY_ROOT)
     args = parser.parse_args()
-    try:
-        for agent in dict.fromkeys(args.agent):
+    failures = []
+    for agent in dict.fromkeys(args.agent):
+        try:
             deploy_agent(args.repo_root, agent, args.revision)
-    except DeployError as exc:
-        print(f"AWS specialist deploy refused: {exc}", file=sys.stderr)
+        except DeployError as exc:
+            failures.append(agent)
+            print(f"AWS specialist deploy refused for {agent}: {exc}", file=sys.stderr)
+    if failures:
+        print(f"AWS specialist deploy incomplete: failed targets {', '.join(failures)}", file=sys.stderr)
         return 1
     return 0
 

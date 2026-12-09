@@ -6,6 +6,7 @@ import base64
 import importlib.util
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -148,6 +149,31 @@ def test_remote_stage_is_cleaned_when_transaction_fails(tmp_path, monkeypatch):
 
     assert commands[-1][1] is None
     assert commands[-1][0][-1].startswith("rm -rf -- /var/tmp/friday-deploy-")
+
+
+def test_one_agent_failure_does_not_skip_the_next_agent(tmp_path, monkeypatch):
+    attempted = []
+
+    def deploy_agent(_root, agent, _revision):
+        attempted.append(agent)
+        if agent == "Futuris":
+            raise deploy.DeployError("simulated Futuris health failure")
+
+    monkeypatch.setattr(deploy, "deploy_agent", deploy_agent)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "deploy_aws_specialists.py",
+            "--revision", "a" * 40,
+            "--agent", "Futuris",
+            "--agent", "IntelX",
+            "--repo-root", str(tmp_path),
+        ],
+    )
+
+    assert deploy.main() == 1
+    assert attempted == ["Futuris", "IntelX"]
 
 
 def test_workflow_routes_live_server6_agents_through_oracle_server2():
