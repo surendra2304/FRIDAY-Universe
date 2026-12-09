@@ -58,9 +58,9 @@ EXPECTED_PREIMAGES = {
     "Futuris": {
         # Live Futuris API blob re-read on IntelX-Server; it matches main.
         "futuris/api/app.py": "789b97aab458b4cb059e5aaca6e8c31964ec8906",
-        # Exact live blob re-read from IntelX-Server after a previous deploy;
-        # the active scheduler imports build_target_aware_connector from it.
-        "futuris/connectors/factory.py": "aea8fe19d183e9081c4ef19c1a290b144b76e9fd",
+        # Live factory blob re-read on IntelX-Server; it matches the current
+        # deployment base and is unchanged by this patch.
+        "futuris/connectors/factory.py": "d3b2393f562c966d63a44a37d51f4cd0800f4c61",
         # Exact live blob re-read from IntelX-Server before the fail-closed update.
         "futuris/connectors/market_target.py": "5a7848428ce09896c3186f94e42f7de9fb3f01a5",
         # Live copy matches the tracked main blob; production synthetic
@@ -70,7 +70,9 @@ EXPECTED_PREIMAGES = {
         # Re-read immediately before this change: the live engine matches
         # current main, so stale preimage e2b1e6bd must not block deployment.
         "futuris/core/engine.py": "b76334a7eb916a1461a9db5000c8d6f349b4e163",
-        "futuris/infra/scheduler.py": "0e898ad2a6c25bb3a3d851ece7bc0392152e53d2",
+        # Live scheduler blob re-read on IntelX-Server; it matches the parent
+        # revision immediately before the measured-price risk-pulse change.
+        "futuris/infra/scheduler.py": "1cbd8970a59964825b46ab90e5f759fc1785214c",
     },
     "IntelX": {
         # Current live blob is the previously deployed and production-verified
