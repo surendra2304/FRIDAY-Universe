@@ -25,8 +25,7 @@
     row check; no code task).
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: ops_only DB seeding (no PR/CI by design — needs explicit ops_only CI exemption); independent verdict
-    missing (muse_ai self-reported). Executed & probed (403 -> 200) on Oracle Server 1 (Nov 17).
+  acceptance: "Match the repaired evidence pack to TASK-MEM-005-R3 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: ops_only DB seeding (no PR/CI by design — needs explicit ops_only CI exemption); independent verdict missing (muse_ai self-reported). Executed & probed (403 -> 200) on Oracle Server 1 (Nov 17). Verify the recorded behavior: Valid today — one-time futuris / sentinel / cortex Agent rows in Oracle ADB (BATCH_CERTIFY read-only row check; no code task)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/1/records/7
@@ -40,9 +39,7 @@
   outcome: CONFIRMED / EXEMPT — one of the 6 audit-confirmed production-verified records; stands as filed.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Exempted as one of the 6 audit-confirmed records (PR #2059 merged 99e5fe12, CI 9/9, paired independent
-    VERIFIED verdict by Muse 16 != muse_tp12 in hub comment 7209907694, arithmetic re-derived & code hashes matched).
-    Do not recreate.'
+  acceptance: "Match the repaired evidence pack to TASK-FUT-033 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Exempted as one of the 6 audit-confirmed records (PR #2059 merged 99e5fe12, CI 9/9, paired independent VERIFIED verdict by Muse 16 != muse_tp12 in hub comment 7209907694, arithmetic re-derived & code hashes matched). Do not recreate. Verify the recorded behavior: CONFIRMED / EXEMPT — one of the 6 audit-confirmed production-verified records; stands as filed."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/4/records/3
