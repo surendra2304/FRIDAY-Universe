@@ -118,12 +118,10 @@
   source_id: TASK-STR-CERT-B1A-01
   title: Batch container (non-claimable) — certify nine legacy Stratex live fixes via five child tasks on Stratex-Server
   owner_lane: Stratex
-  assignment: implement or repair
+  assignment: "reconcile child evidence"
   outcome: Batch container (non-claimable) — certify nine legacy Stratex live fixes via five child tasks on Stratex-Server
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Per member: missing non-author verdict + missing CI link; live evidence stale (Nov 14-19) and produced
-    pre-move, so each member''s behavioural assertion is re-probed fresh on the live host.'
+  instructions: "Review the linked child results in the parent mapping."
+  acceptance: "Verify each child disposition and receipt: TASK-STR-CERT-B1A-A, TASK-STR-CERT-B1A-B, TASK-STR-CERT-B1A-C, TASK-STR-CERT-B1A-D, TASK-STR-CERT-B1A-E. Map each original claim to its child result and keep the container out of independent execution."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1a_stratex/batch/records/8
@@ -625,7 +623,7 @@
   outcome: Funding-carry forward paper simulation (RD-009 s7) is in progress and needs completion + live proof
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Funding-carry forward paper simulation (RD-009 s7) is in progress and needs completion + live proof
+  acceptance: "When the running daemon advances an approved RD-009 s7 paper-simulation step using demo-fapi funding observations, Stratex must compute and persist the funding-carry position/record from the observed inputs, without submitting real-money orders or fabricating funding data.\nLIVE-RD-017; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is the RD-009 s7 forward paper runner; trigger is a live forward paper-simulation step; fixture is real demo-fapi funding data and approved RD-009 s7 parameters; expected result is a persisted simulated funding-carry record; verification is venue input, calculation trace and persisted record; evidence is docs/evidence/set3/TASK-STR-RD-017/; safety forbids live-money order placement; cleanup removes only the identified test run if policy allows."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/9
@@ -699,8 +697,7 @@
     check
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Decoupling Stratex-Daemon heartbeat (~15s pulse thread) from scan-cycle completion needs review and
-    live check
+  acceptance: "When the daemon is active on demo-fapi and a scan cycle is still running or has not completed, the heartbeat writer must continue updating daemon_heartbeat.json according to the configured approximately 15-second pulse, without falsely indicating liveness after the daemon has stopped.\nLIVE-FWD-015; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is heartbeat writer plus daemon scan loop; trigger is a long-running scan with heartbeat observation; fixture is a controlled delayed scan and heartbeat snapshots; expected result is periodic ~15s updates independent of scan completion; verification is heartbeat timestamps versus scan timestamps; evidence is docs/evidence/set3/TASK-STR-FWD-015/; safety forbids duplicate daemon startup; cleanup removes only the controlled delay."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/11
@@ -717,8 +714,7 @@
   outcome: Runner KeyError fix (missing_bars in run_xsrev.py and Gate-C RUNBOOK pin) is in progress and needs verification
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Runner KeyError fix (missing_bars in run_xsrev.py and Gate-C RUNBOOK pin) is in progress and needs
-    verification
+  acceptance: "When run_xsrev.py consumes a provenance-backed demo-fapi test input using the current missing_bars data shape, the runner must complete its expected path without raising KeyError: 'missing', while leaving the RD-019 declaration bytes unchanged.\nLIVE-RD019-FIX; SANDBOX_LIVE; Stratex-Server; single daemon and Gate-C runner; demo-fapi only; entrypoint run_xsrev.py through the pinned Gate-C RUNBOOK; trigger one provenance-backed input; fixture is live demo-fapi-derived missing_bars input; expected result is clean execution and unchanged declaration; verification includes runtime fingerprint and declaration checksum; evidence is docs/evidence/set3/TASK-STR-RD-019-FIX/; safety forbids declaration edits; cleanup removes only test-run artifacts."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/12
@@ -734,8 +730,7 @@
     verification
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Harness pagination parameter fix (page_token vs next_page_token in pull_orb_panel.py) needs review
-    and verification
+  acceptance: "When pull_orb_panel.py retrieves paginated demo-fapi data, it must pass the server-issued continuation value using the expected page_token request parameter and retrieve the subsequent page, without modifying the DISC-004 declaration.\nLIVE-DISC-004-FIX; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint pull_orb_panel.py and its paginated endpoint; trigger a real multi-page retrieval; fixture is venue response with continuation token; expected result is correct page_token use and complete retrieval; verification is raw request/response plus declaration checksum; evidence is docs/evidence/set3/TASK-STR-DISC-004-FIX/; safety forbids live-money orders; cleanup removes only the test output."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/13
@@ -755,7 +750,7 @@
   outcome: unrecorded_close alert sweep/raise fix for bookkeeping-path false alerts needs review and live proof
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: unrecorded_close alert sweep/raise fix for bookkeeping-path false alerts needs review and live proof
+  acceptance: "When a demo-fapi venue close matches the recorded close by the same order ID and the reconciled funds difference is zero under the approved venue reconciliation rules, Stratex must suppress the unrecorded_close alert, without suppressing a genuine unmatched close.\nLIVE-FWD-017; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is the deployed close sweep/alert path; trigger is matched and unmatched demo-fapi close cases; fixture is venue close and recorded close data; expected result is no false alert for matched closes and an alert for the unmatched control; verification is alert output and reconciliation trace; evidence is docs/evidence/set3/TASK-STR-FWD-017/; safety forbids changing historical venue records; cleanup removes only test-generated demo activity."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/14
@@ -778,8 +773,7 @@
     and live proof
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Sleeve-vs-dow confluence precedence and deferred sleeve entry (13/23 cycle over-deletion fix) needs
-    review and live proof
+  acceptance: "When sleeve and DOW signals conflict across the configured timeframes, Stratex must preserve the signal selected by the approved timeframe-precedence rule and defer the lower-precedence sleeve entry, without deleting both decisions or creating a contradictory entry.\nLIVE-FWD-016; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is the deployed sleeve/DOW confluence resolver; trigger is a live demo-fapi confluence case; fixture is a known contradictory sleeve/DOW pair and precedence config; expected result is higher-precedence preservation and sleeve deferral; verification is resolver output and deferred-state trace; evidence is docs/evidence/set3/TASK-STR-FWD-016/; safety forbids production orders and precedence-policy edits; cleanup removes test signal state."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/15
@@ -800,8 +794,7 @@
     live proof
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: RD-014 overlay service (FORWARD_TEST with vol-target sizing and drawdown brake active) needs review
-    and live proof
+  acceptance: "When the RD-014 overlay loads the approved set of 21 two-tier rows and processes demo-fapi data, Stratex must produce FORWARD_TEST decisions with volatility-targeted sizing and apply the configured drawdown brake when its approved trigger is reached, without dropping rows or bypassing risk controls.\nLIVE-FWD-021; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is RD-014 overlay load/evaluation and risk brake; trigger is a live overlay run on demo-fapi data; fixture is the 21-row manifest and demo-fapi data; expected result is complete row loading, vol-target sizing and brake intervention; verification is registry export, sizing trace and brake decision; evidence is docs/evidence/set3/TASK-STR-FWD-021/; safety forbids bypassing the brake; cleanup disables test entries and restores the pre-test registry."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/16
@@ -827,7 +820,7 @@
   outcome: Walk-forward (WF-selection) service (ts_momentum @ CRYPTO30 1d first) needs review and live proof
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Walk-forward (WF-selection) service (ts_momentum @ CRYPTO30 1d first) needs review and live proof
+  acceptance: "When the WF-selection service evaluates ts_momentum @ CRYPTO30 1d using the approved Appendix-A procedure, it must select and log FORWARD_TEST entrants using only data available at the selection timestamp, without lookahead.\nLIVE-FWD-022; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is the deployed WF-selection cycle; trigger is a live ts_momentum @ CRYPTO30 1d selection; fixture is demo-fapi bars and pinned Appendix-A procedure; expected result is past-only selection with logged decisions; verification is input timestamps and selection log; evidence is docs/evidence/set3/TASK-STR-FWD-022/; safety forbids future data or live-money orders; cleanup removes only the test entrant if not approved for retention."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/17
@@ -862,8 +855,7 @@
     banking) needs live execution proof
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Self-experimentation slice 1 (pre-declared ledger, provenance stream store, trial counter, Memora
-    lesson banking) needs live execution proof
+  acceptance: "When Stratex starts a pre-declared experiment using a provenance-verified demo-fapi stream, it must enforce the experiment ledger, persist exactly one trial completion, admit only qualifying passers to FORWARD_TEST, and write the linked lesson to Memora, without bypassing preregistration or creating unsupported lessons.\nLIVE-EXP-001; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is preregistration -> stream reader -> experiment runner -> admission -> Memora write; trigger is a pre-declared live experiment; fixture is the approved ledger entry and provenance-verified stream; expected result is ledger enforcement, counter increment, admission and Memora lesson; verification is ledger, counter, admission and Memora read-back; evidence is docs/evidence/set3/TASK-STR-EXP-001/; safety forbids live trading and requires least-privilege Memora credentials; cleanup stops the test experiment and preserves audit history."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/18
@@ -912,8 +904,7 @@
     proof
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Self-experimentation slice 2 (8 PROVEN books wired as FORWARD_TEST ensemble entries) needs live execution
-    proof
+  acceptance: "When the approved eight-book PROVEN manifest is loaded into the Stratex ensemble on demo-fapi, the daemon must evaluate those books as FORWARD_TEST entries and emit traceable ensemble signal/order observations, without including unproven books or using live-money execution.\nLIVE-EXP-002; SANDBOX_LIVE; Stratex-Server; single approved daemon; demo-fapi only; entrypoint is the ensemble signal/order path; trigger one controlled ensemble cycle with the approved manifest; fixture is the provenance-verified stream plus the eight-book manifest; expected result is traceable FORWARD_TEST ensemble signals and demo-fapi orders; verification is manifest-to-runtime mapping plus venue fill/order comparison; evidence path docs/evidence/set3/TASK-STR-EXP-002/; safety is demo-only, no live money, no unproven book; cleanup disables the test ensemble entries and closes test demo orders."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/19
@@ -960,7 +951,7 @@
   outcome: Panel-signal machinery (xs_momentum + xs_lowvol FORWARD_TEST) needs review and live proof
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Panel-signal machinery (xs_momentum + xs_lowvol FORWARD_TEST) needs review and live proof
+  acceptance: "When the live Stratex daemon evaluates xs_momentum and xs_lowvol panel inputs using demo-fapi data, it must compute both panel signals, pass their registry context to the ranking layer and produce traceable rankings, without dropping or fabricating a panel result.\nLIVE-FWD-024; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is panel-signal computation plus daemon ranking; trigger one live panel-signal cycle with xs_momentum and xs_lowvol; fixture is live demo-fapi market inputs plus registry entries; expected result is both panel signals and a traceable ranking; verification is input-to-signal and signal-to-ranking comparison; evidence path docs/evidence/set3/TASK-STR-FWD-024/; safety forbids live orders and registry writes without approval; cleanup disables the test panel entries and restores the pre-test registry state."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/20
@@ -991,8 +982,7 @@
     and live proof
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Resolution-independent epoch-seconds forming-bar fix (_closed_frame across lane modules) needs review
-    and live proof
+  acceptance: "When any registered Stratex lane module filters demo-fapi bars through _closed_frame, it must use resolution-independent epoch-second semantics compatible with pandas 3 and exclude the currently forming bar, without raising pandas-3 type errors or leaking an incomplete bar into downstream calculations.\nLIVE-FWD-025; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is _closed_frame across lane modules; trigger one live demo-fapi bar series through deployed callers; fixture is current demo-fapi bars and caller inventory; expected result is consistent epoch-second filtering and exclusion of the forming bar; verification compares filtered outputs per caller; evidence path docs/evidence/set3/TASK-STR-FWD-025/; safety forbids live orders; cleanup removes test input state."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/21
@@ -1088,8 +1078,7 @@
     and CI proof
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Collecting uncollected pytest suites (including Stratex fwd018/fwd021/fwd024 + exp001/exp002) needs
-    review and CI proof
+  acceptance: "When the Stratex test suites are run on GitHub-CI, pytest must collect and execute the declared target suites without import or collection drops, while reporting the complete collected and executed test outcomes rather than silently omitting tests.\nCI-REL-053; proof_mode=REPRODUCIBLE_ARTIFACT; target_server=GitHub-CI; target_service=pytest workflow; target_environment=CI runner with demo-fapi-only fixtures where required; entrypoint=pytest --collect-only followed by the target suites; trigger=workflow run on the target commit; input_fixture=repository test modules and unit-test fixtures; expected_observable_result=all named suites collected and execution outcomes fully accounted for; verification_method=CI run URL, collection output and test report; evidence_destination=docs/evidence/set3/TASK-REL-053/; safety_constraints=no live-money execution; fixtures do not count as integration proof; cleanup_procedure=remove temporary CI artifacts according to retention policy."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/22
@@ -1107,8 +1096,7 @@
     and live proof
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Restoring position_opened_at from tag-stream entry timestamp for adoption time-exit accuracy needs
-    review and live proof
+  acceptance: "When Stratex adopts a demo-fapi position whose tag stream contains its original entry timestamp, the daemon must restore position_opened_at from that original timestamp and calculate holding duration from it, without resetting the clock to the adoption or re-tag time.\nLIVE-FWD-026; SANDBOX_LIVE; Stratex-Server; single daemon; demo-fapi only; entrypoint is adopted-position restore and time-exit evaluation; trigger one adopted-position time-exit check; fixture is the adopted demo-fapi position and tag stream; expected result is restored original entry timestamp and correct holding duration; verification compares tag-stream timestamp to restored record and exit calculation; evidence path docs/evidence/set3/TASK-STR-FWD-026/; safety forbids live orders and historical timestamp edits; cleanup removes only the test adoption state."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/23
