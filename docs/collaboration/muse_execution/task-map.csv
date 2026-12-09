@@ -3033,3 +3033,9 @@ pool,942,TASK-P22-29,BLOCKED_SOURCE,ACTIVE_RECREATE,DRAFT,TASK-P22-29,"(None, No
 pool,943,TASK-P22-293,BLOCKED_SOURCE,ACTIVE_RECREATE,DRAFT,TASK-P22-293,"(None, None)",review scope and dependencies before queueing
 pool,944,TASK-P22-294,Futuris: forecast accuracy scoring cycle 32.,ACTIVE_RECREATE,DRAFT,TASK-P22-294,"(None, None)",review scope and dependencies before queueing
 pool,945,TASK-P22-295,BLOCKED_SOURCE,ACTIVE_RECREATE,DRAFT,TASK-P22-295,"(None, None)",review scope and dependencies before queueing
+expansion,redesign/expansion.md#FU-X19,FU-X19,FRIDAY / Memora,new scoped integration task,proposed,,,check existing live receipts before assignment
+expansion,redesign/expansion.md#FU-X20,FU-X20,IntelX / Futuris,new scoped integration task,proposed,,,check existing live receipts before assignment
+expansion,redesign/expansion.md#FU-X21,FU-X21,VyralX / Sentinel,new scoped integration task,proposed,,,check existing live receipts before assignment
+expansion,redesign/expansion.md#FU-X22,FU-X22,Cortex / FRIDAY,new scoped integration task,proposed,,,check existing live receipts before assignment
+expansion,redesign/expansion.md#FU-X23,FU-X23,Inference / Forge,new scoped integration task,proposed,,,check existing live receipts before assignment
+expansion,redesign/expansion.md#FU-X24,FU-X24,Stratex / FRIDAY,new scoped integration task,proposed,,,check existing live receipts before assignment

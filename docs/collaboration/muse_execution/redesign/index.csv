@@ -2087,3 +2087,9 @@ FU-2085,TASK-DEP-FTA-003A,Stratex,implement or repair,/sections/sta_fta_phase_a_
 FU-2086,TASK-FTA-001-M100,Stratex,implement or repair,/sections/sta_fta_phase_a_fta003/records/2
 FU-2087,TASK-DEP-FTA-001A,Stratex,implement or repair,/sections/sta_fta_phase_a_fta003/records/3
 FU-2088,TASK-DEP-FTA-001B,Stratex,implement or repair,/sections/sta_fta_phase_a_fta003/records/4
+FU-X19,NEW-FU-X19,FRIDAY,cross-agent integration validation,expansion.md#FU-X19
+FU-X20,NEW-FU-X20,IntelX,cross-agent integration validation,expansion.md#FU-X20
+FU-X21,NEW-FU-X21,VyralX,cross-agent integration validation,expansion.md#FU-X21
+FU-X22,NEW-FU-X22,Cortex,cross-agent integration validation,expansion.md#FU-X22
+FU-X23,NEW-FU-X23,Inference,cross-agent integration validation,expansion.md#FU-X23
+FU-X24,NEW-FU-X24,Stratex,cross-agent integration validation,expansion.md#FU-X24
