@@ -1014,15 +1014,12 @@
   title: Valid & confirmed — Forge shipped the tool the highest-priority stuck task was blocked on / next self-upgrade
     slice with live proof (follow-up of TASK-FRG-036).
   owner_lane: Forge
-  assignment: recover source
-  outcome: Valid & confirmed — Forge shipped the tool the highest-priority stuck task was blocked on / next self-upgrade
-    slice with live proof (follow-up of TASK-FRG-036).
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: Exempted as one of the 6 audit-confirmed records (production-verified in the Gemini audit; the board
-    export itself flags this record EXEMPT). Do not recreate.
+  assignment: "verify registry entry"
+  outcome: "Verify registry entry for TASK-FRG-037"
+  instructions: "Read the registry entry for TASK-FRG-037; verify proof_class=STANDARD_PRODUCTION and ttl_days=30 against the bootstrap manifest."
+  acceptance: "Read the registry entry for TASK-FRG-037; verify proof_class=STANDARD_PRODUCTION and ttl_days=30 against the bootstrap manifest."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching source entry and its observed receipt."
   source_location: /sections/ver_ttl_suite/records/1/entries/1
   related_assignments:
   - FU-0145
