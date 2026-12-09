@@ -688,7 +688,7 @@ jobs:
             # files only and preserves each live host's environment and data.
             if [ "${{ needs.detect-changes.outputs.server6 }}" = "true" ] || echo "$CHANGED_AGENTS" | grep -qw "VyralX" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
               SPECIALIST_ARGS=()
-              if echo "$CHANGED_AGENTS" | grep -qw "VyralX" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              if echo "$CHANGED_AGENTS" | grep -qw "VyralX" || echo "$CHANGED_FILES" | grep -qx "scripts/deploy_aws_specialists.py" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
                 SPECIALIST_ARGS+=(--agent VyralX)
               fi
               if echo "$CHANGED_AGENTS" | grep -qw "Futuris" || echo "$CHANGED_FILES" | grep -qx "scripts/deploy_aws_specialists.py" || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then

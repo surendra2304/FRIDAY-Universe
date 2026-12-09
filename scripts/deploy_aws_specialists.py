@@ -282,7 +282,9 @@ def health_probe():
             payload = json.loads(body)
             valid_json = isinstance(payload, dict)
             service_match = valid_json and payload.get("service") == service
-        capability_report = valid_json and payload.get("evidence_class") == health_evidence_class
+            capability_report = (
+                valid_json and payload.get("evidence_class") == health_evidence_class
+            )
         except Exception:
             pass
         last = (

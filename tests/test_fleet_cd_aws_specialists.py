@@ -120,6 +120,7 @@ def test_deploy_stages_reviewed_delta_then_runs_guarded_remote_transaction(
 
 def test_remote_transaction_restores_only_managed_code_paths():
     script = deploy.REMOTE_TRANSACTION
+    compile(script, "REMOTE_TRANSACTION", "exec")
     assert "shutil.copy2(saved, temp)" in script
     assert "for relative in added" in script
     assert "current.unlink()" in script
