@@ -385,8 +385,7 @@
   outcome: A reviewable source decision for TASK-EARN-001
   instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
     evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: Identify the original work and successor by ID and revision. Attach the recorded behavior and an independent
-    verdict, or document the specific missing source and keep execution blocked.
+  acceptance: "Recover the approved criteria for TASK-EARN-001 from TASK-EARN-001. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/10
@@ -398,8 +397,7 @@
   outcome: A reviewable source decision for TASK-EARN-003
   instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
     evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: Identify the original work and successor by ID and revision. Attach the recorded behavior and an independent
-    verdict, or document the specific missing source and keep execution blocked.
+  acceptance: "Recover the approved criteria for TASK-EARN-003 from TASK-EARN-003. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/11
@@ -512,8 +510,7 @@
   outcome: A reviewable source decision for TASK-EARN-046
   instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
     evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: Identify the original work and successor by ID and revision. Attach the recorded behavior and an independent
-    verdict, or document the specific missing source and keep execution blocked.
+  acceptance: "Recover the approved criteria for TASK-EARN-046 from TASK-EARN-046. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/17
@@ -525,8 +522,7 @@
   outcome: A reviewable source decision for TASK-EARN-047
   instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
     evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: Identify the original work and successor by ID and revision. Attach the recorded behavior and an independent
-    verdict, or document the specific missing source and keep execution blocked.
+  acceptance: "Recover the approved criteria for TASK-EARN-047 from TASK-EARN-047. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/18
@@ -862,8 +858,7 @@
   outcome: A reviewable source decision for TASK-EARN-033
   instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
     evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: Identify the original work and successor by ID and revision. Attach the recorded behavior and an independent
-    verdict, or document the specific missing source and keep execution blocked.
+  acceptance: "Recover the approved criteria for TASK-EARN-033 from TASK-EARN-033. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/34
