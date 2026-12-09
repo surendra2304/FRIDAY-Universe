@@ -23,9 +23,7 @@
     Oracle Server 1; re-check live given current S1 swap pressure (13.4s Cortex /health).
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'CI run URL missing (and Fleet CD Server-1 job concluded FAILURE); independent verdict missing for
-    live post-deploy census (supervisor review 6936494437 covered PR #868 code only). Deployed & censused on Oracle
-    Server 1 (Nov 17).'
+  acceptance: "Match the repaired evidence pack to TASK-MEM-012 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing (and Fleet CD Server-1 job concluded FAILURE); independent verdict missing for live post-deploy census (supervisor review 6936494437 covered PR #868 code only). Deployed & censused on Oracle Server 1 (Nov 17). Verify the recorded behavior: Valid today (operationally critical) — MemorySwapMax=32M + off-loop background passes on swap-constrained Oracle Server 1; re-check live given current S1 swap pressure (13.4s Cortex /health)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/1/records/12
@@ -42,9 +40,7 @@
     honesty on Cortex's CRM analytics API still applies.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'CI run URL missing (prose only); deploy & live probes stale-host (probed Nov 15 on Oracle Server
-    2 — Cortex now runs on Oracle Server 1:8009, Oracle Server 2 is masked; FRIDAY delegation probed from old S1);
-    independent verdict missing (owner: muse_ai, self-reported).'
+  acceptance: "Match the repaired evidence pack to TASK-REL-030 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing (prose only); deploy & live probes stale-host (probed Nov 15 on Oracle Server 2 — Cortex now runs on Oracle Server 1:8009, Oracle Server 2 is masked; FRIDAY delegation probed from old S1); independent verdict missing (owner: muse_ai, self-reported). Verify the recorded behavior: Valid today (needs Oracle Server 1:8009 re-probe, timeout >= 30s) — pooled z-test & Bayesian A/B stats honesty on Cortex's CRM analytics API still applies."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/6/records/0
@@ -63,8 +59,7 @@
     Oracle Server 1:8009 (fold into one drill with COR-011 + COR-012).
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: CI run URL missing (none cited); deploy & live breach drill stale-host (Oracle Server 2, Nov 17 —
-    .env webhook config lives per host); independent verdict missing (muse_ai self-reported).
+  acceptance: "Match the repaired evidence pack to TASK-COR-010 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing (none cited); deploy & live breach drill stale-host (Oracle Server 2, Nov 17 — .env webhook config lives per host); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Valid today (needs Oracle Server 1:8009 re-probe) — verify Telegram-shaped escalation webhook live on Oracle Server 1:8009 (fold into one drill with COR-011 + COR-012)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/6/records/1
@@ -82,8 +77,7 @@
     token redaction still applies.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'Merged commit SHA missing (PR #820 / replacement #841, no merge SHA); CI run URL missing; deploy
-    & live probe stale-host (Oracle Server 2, Nov 17); independent verdict missing (muse_ai self-reported).'
+  acceptance: "Match the repaired evidence pack to TASK-COR-011 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Merged commit SHA missing (PR #820 / replacement #841, no merge SHA); CI run URL missing; deploy & live probe stale-host (Oracle Server 2, Nov 17); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Valid today (fold into Oracle Server 1:8009 drill with COR-010 / COR-012) — escalation payload/record token redaction still applies."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/6/records/2
@@ -101,8 +95,7 @@
     & zero httpx bot-token leaks in Oracle Server 1 journal must be proven live on Oracle Server 1:8009.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'CI run URL missing; deploy & live breach drill stale-host (Oracle Server 2, Nov 17); independent
-    verdict missing for live leg (supervisor review review-858 covered PR #861 code only, not the live breach drill).'
+  acceptance: "Match the repaired evidence pack to TASK-COR-012 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing; deploy & live breach drill stale-host (Oracle Server 2, Nov 17); independent verdict missing for live leg (supervisor review review-858 covered PR #861 code only, not the live breach drill). Verify the recorded behavior: Valid today (fold into Oracle Server 1:8009 drill with COR-010 / COR-011) — DB budget-store restart persistence & zero httpx bot-token leaks in Oracle Server 1 journal must be proven live on Oracle Server 1:8009."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/6/records/3
@@ -115,15 +108,12 @@
   title: SUPERSEDED (CLOSE_SUPERSEDED) — live escalation streak-suppression on Oracle Server 1:8009 is already independently
     CONFIRMED by TASK-P14-10 (EXEMPT).
   owner_lane: Cortex
-  assignment: reconcile successor
-  outcome: SUPERSEDED (CLOSE_SUPERSEDED) — live escalation streak-suppression on Oracle Server 1:8009 is already
-    independently CONFIRMED by TASK-P14-10 (EXEMPT).
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: PR number & merge commit SHA missing (only main 43ba8b53 pull cited); CI run URL missing; deploy &
-    live probe stale-host (Oracle Server 2, Nov 19); independent verdict missing (muse_ai self-reported).
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-COR-013."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-COR-013 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED — superseded by CONFIRMED / EXEMPT TASK-P14-10 on Oracle Server 1; do not recreate.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/6/records/4
   evidence_gap: PR number & merge commit SHA missing (only main 43ba8b53 pull cited); CI run URL missing; deploy
     & live probe stale-host (Oracle Server 2, Nov 19); independent verdict missing (muse_ai self-reported).
@@ -260,15 +250,12 @@
   title: Valid today (needs Oracle Server 1:8009 re-probe) — verify Telegram-shaped escalation webhook live on Oracle
     Server 1:8009 (fold into one drill with COR-011 + COR-012).
   owner_lane: Cortex
-  assignment: recover source
-  outcome: Valid today (needs Oracle Server 1:8009 re-probe) — verify Telegram-shaped escalation webhook live on
-    Oracle Server 1:8009 (fold into one drill with COR-011 + COR-012).
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: CI run URL missing (none cited); deploy & live breach drill stale-host (Oracle Server 2, Nov 17 —
-    .env webhook config lives per host); independent verdict missing (muse_ai self-reported).
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-COR-010."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-COR-010 has a recorded KEPT_SEPARATE disposition backed by ACTIVE_RECREATE — graded in cortex_verified_pre_audit above (Telegram-shaped escalation webhook); folded into ONE live drill on Oracle Server 1:8009 with TASK-COR-011 + TASK-COR-012. Kept separate from the churn family.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/10
   related_assignments:
   - FU-0105
@@ -277,15 +264,12 @@
   title: Valid today (fold into Oracle Server 1:8009 drill with COR-010 / COR-012) — escalation payload/record token
     redaction still applies.
   owner_lane: Cortex
-  assignment: recover source
-  outcome: Valid today (fold into Oracle Server 1:8009 drill with COR-010 / COR-012) — escalation payload/record
-    token redaction still applies.
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: 'Merged commit SHA missing (PR #820 / replacement #841, no merge SHA); CI run URL missing; deploy
-    & live probe stale-host (Oracle Server 2, Nov 17); independent verdict missing (muse_ai self-reported).'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-COR-011."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-COR-011 has a recorded KEPT_SEPARATE disposition backed by ACTIVE_RECREATE — graded in cortex_verified_pre_audit above (escalation redaction); folded into ONE live drill on Oracle Server 1:8009 with TASK-COR-010 + TASK-COR-012. Kept separate from the churn family.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/11
   related_assignments:
   - FU-0106
@@ -294,15 +278,12 @@
   title: Valid today (fold into Oracle Server 1:8009 drill with COR-010 / COR-011) — DB budget-store restart persistence
     & zero httpx bot-token leaks in Oracle Server 1 journal must be proven live on Oracle Server 1:8009.
   owner_lane: Cortex
-  assignment: recover source
-  outcome: Valid today (fold into Oracle Server 1:8009 drill with COR-010 / COR-011) — DB budget-store restart persistence
-    & zero httpx bot-token leaks in Oracle Server 1 journal must be proven live on Oracle Server 1:8009.
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: 'CI run URL missing; deploy & live breach drill stale-host (Oracle Server 2, Nov 17); independent
-    verdict missing for live leg (supervisor review review-858 covered PR #861 code only, not the live breach drill).'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the KEPT_SEPARATE disposition of TASK-COR-012."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-COR-012 has a recorded KEPT_SEPARATE disposition backed by ACTIVE_RECREATE — graded in cortex_verified_pre_audit above (budget-store cross-loop persistence + httpx Telegram bot-token leak); folded into ONE live drill on Oracle Server 1:8009 with TASK-COR-010 + TASK-COR-011. Kept separate from the churn family.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/12
   related_assignments:
   - FU-0107
@@ -311,15 +292,12 @@
   title: SUPERSEDED (CLOSE_SUPERSEDED) — live escalation streak-suppression on Oracle Server 1:8009 is already independently
     CONFIRMED by TASK-P14-10 (EXEMPT).
   owner_lane: Cortex
-  assignment: recover source
-  outcome: SUPERSEDED (CLOSE_SUPERSEDED) — live escalation streak-suppression on Oracle Server 1:8009 is already
-    independently CONFIRMED by TASK-P14-10 (EXEMPT).
-  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
-    evidence. Submit the recovered brief for review before assigning implementation.
-  acceptance: PR number & merge commit SHA missing (only main 43ba8b53 pull cited); CI run URL missing; deploy &
-    live probe stale-host (Oracle Server 2, Nov 19); independent verdict missing (muse_ai self-reported).
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-COR-013."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-COR-013 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED — superseded by CONFIRMED / EXEMPT TASK-P14-10 on Oracle Server 1 (live escalation streak-suppression already independently confirmed there); graded in cortex_verified_pre_audit above. This is the 38th lane closure: 37 family closures + this one.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/13
   related_assignments:
   - FU-0108
@@ -327,18 +305,12 @@
   source_id: TASK-COR-CANON-01
   title: Prove Cortex 48-hour escalation accuracy against messages sent
   owner_lane: Cortex
-  assignment: implement or repair
-  outcome: Prove Cortex 48-hour escalation accuracy against messages sent
-  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
-    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'It returns the correct message count, unique escalation count, policy-eligible message count and
-    escalation ratio for that same time window.
-
-    Every eligible message has its expected escalation and there are zero missed escalations.
-
-    Each expected escalation occurs exactly once, with zero duplicate escalation side effects.'
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-COR-CANON-01."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-COR-CANON-01 has a recorded MERGE_DUPLICATE disposition backed by TASK-P14-10. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/23/records/9
   related_assignments:
   - FU-0261
@@ -647,13 +619,12 @@
   source_id: TASK-P16-09
   title: 'Cortex: escalation-behaviour ratio run 6 (48h live logs)'
   owner_lane: Cortex
-  assignment: reconcile successor
-  outcome: 'Cortex: escalation-behaviour ratio run 6 (48h live logs)'
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "AC-01\nDescription: Verify escalation behaviour over the last 48h of live logs - fires vs messages actually sent - and file the ratio evidence.\nGiven: The live target named by the board entry for this task (board status BLOCKED; live-proof route recorded in the board entry: ‘Live Cortex service on Oracle Server 1; journal + snapshot reads.’)\nWhen: A non-author verifier re-executes the behaviour named in this acceptance line against the live target\nThen: The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)\nMeasurable assertion: The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution\nEvidence to capture: The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack\nFailure condition: The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response\n\nAC-02\nDescription: Duplicate finding resolved by disposition decision at the dual re-gate\nGiven: The board entry’s own next_action records this task as a duplicate under a DO NOT ASSIGN hold (quoted in next_action_reconciliation)\nWhen: The dual re-gate (ChatGPT + Gemini) reviews this record\nThen: A disposition decision for this record is recorded by the gaters and this record is not executed as independent work\nMeasurable assertion: The re-gate verdict for this record addresses the duplicate relationship recorded in the verbatim; no claim or execution of this record occurs in the meantime\nEvidence to capture: The dual re-gate verdict reference for this record\nFailure condition: This record is claimed, assigned or executed as independent work, or the re-gate passes it without addressing the recorded duplicate finding\n\nAC-03\nDescription: Evidence filing completeness: the recreation's evidence pack is filed with all five pieces\nGiven: The outstanding TASK-STANDARD-v1 re-proof of this record, gated on a complete five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe, independent verdict)\nWhen: The recreation’s evidence pack is filed\nThen: The filed pack contains all five pieces as checkable references\nMeasurable assertion: The filed evidence pack contains merged_commit_sha and ci_run_url for the evidence filing, deploy_proof, live_behavioral_probe and independent_verdict references; a pack missing merged_commit_sha or ci_run_url fails this AC.\nEvidence to capture: The filed evidence pack itself, checked field by field against the five required pieces\nFailure condition: The filed pack lacks merged_commit_sha or ci_run_url for the evidence filing, or any of deploy_proof, live_behavioral_probe or independent_verdict is missing\n\nAC-04\nDescription: Independent verdict on this recreation’s evidence pack\nGiven: This recreation’s five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe)\nWhen: A reviewer who is not the task’s author examines the pack\nThen: The reviewer files an explicit pass/fail independent verdict\nMeasurable assertion: evidence.independent_verdict names a non-author reviewer and an explicit outcome; production_verified remains false until the verdict passes\nEvidence to capture: The verdict reference filed as this record’s evidence.independent_verdict\nFailure condition: The verdict is authored by the task author, is missing, or production_verified is set before it passes"
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-P16-09."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P16-09 has a recorded MERGE_DUPLICATE disposition backed by /sections/all_tasks_surge_2026_12_05. Verify the referenced decision and that this occurrence has no separate execution claim. Historical criteria for checking the successor evidence:\nAC-01\nDescription: Verify escalation behaviour over the last 48h of live logs - fires vs messages actually sent - and file the ratio evidence.\nGiven: The live target named by the board entry for this task (board status BLOCKED; live-proof route recorded in the board entry: ‘Live Cortex service on Oracle Server 1; journal + snapshot reads.’)\nWhen: A non-author verifier re-executes the behaviour named in this acceptance line against the live target\nThen: The re-executed behaviour produces the outcome stated in the acceptance line, shown directly by captured evidence (a health or status response is not evidence of it)\nMeasurable assertion: The captured evidence demonstrates the outcome stated in the acceptance line; every measurable quantity the acceptance line names is reported by the re-execution\nEvidence to capture: The re-execution’s probe output and/or filed evidence artefact for this acceptance line, with timestamp and target identity, filed into this record’s evidence pack\nFailure condition: The re-executed behaviour does not produce the stated outcome, cannot be re-executed, or is supported only by a health/status response\n\nAC-02\nDescription: Duplicate finding resolved by disposition decision at the dual re-gate\nGiven: The board entry’s own next_action records this task as a duplicate under a DO NOT ASSIGN hold (quoted in next_action_reconciliation)\nWhen: The dual re-gate (ChatGPT + Gemini) reviews this record\nThen: A disposition decision for this record is recorded by the gaters and this record is not executed as independent work\nMeasurable assertion: The re-gate verdict for this record addresses the duplicate relationship recorded in the verbatim; no claim or execution of this record occurs in the meantime\nEvidence to capture: The dual re-gate verdict reference for this record\nFailure condition: This record is claimed, assigned or executed as independent work, or the re-gate passes it without addressing the recorded duplicate finding\n\nAC-03\nDescription: Evidence filing completeness: the recreation's evidence pack is filed with all five pieces\nGiven: The outstanding TASK-STANDARD-v1 re-proof of this record, gated on a complete five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe, independent verdict)\nWhen: The recreation’s evidence pack is filed\nThen: The filed pack contains all five pieces as checkable references\nMeasurable assertion: The filed evidence pack contains merged_commit_sha and ci_run_url for the evidence filing, deploy_proof, live_behavioral_probe and independent_verdict references; a pack missing merged_commit_sha or ci_run_url fails this AC.\nEvidence to capture: The filed evidence pack itself, checked field by field against the five required pieces\nFailure condition: The filed pack lacks merged_commit_sha or ci_run_url for the evidence filing, or any of deploy_proof, live_behavioral_probe or independent_verdict is missing\n\nAC-04\nDescription: Independent verdict on this recreation’s evidence pack\nGiven: This recreation’s five-piece evidence pack (merged_commit_sha + ci_run_url for the evidence filing, deploy proof, live behavioural probe)\nWhen: A reviewer who is not the task’s author examines the pack\nThen: The reviewer files an explicit pass/fail independent verdict\nMeasurable assertion: evidence.independent_verdict names a non-author reviewer and an explicit outcome; production_verified remains false until the verdict passes\nEvidence to capture: The verdict reference filed as this record’s evidence.independent_verdict\nFailure condition: The verdict is authored by the task author, is missing, or production_verified is set before it passes"
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/all_tasks_surge_2026_12_05/records/40
   inspect: 'docs/collaboration/WORK_BOARD.yaml
 
