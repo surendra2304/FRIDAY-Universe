@@ -3,7 +3,19 @@
    Node (>= 22, native type stripping):  node lib/wire.test.ts
    It exits non-zero on the first failed expectation. */
 import assert from "node:assert/strict";
-import { activityFrameTime, clockTime, clockTimeOrBlank } from "./wire.ts";
+import {
+  activityFrameTime,
+  clockTime,
+  clockTimeOrBlank,
+  voiceWorkerStateLabel,
+} from "./wire.ts";
+
+assert.equal(voiceWorkerStateLabel("registered"), "standby");
+assert.equal(voiceWorkerStateLabel("job-received"), "connecting");
+assert.equal(voiceWorkerStateLabel("ready"), "live");
+assert.equal(voiceWorkerStateLabel("degraded"), "troubled");
+assert.equal(voiceWorkerStateLabel("closed"), "ended");
+assert.equal(voiceWorkerStateLabel("future-state"), "future-state");
 
 // A full ISO instant renders as the fleet-zone wall clock either way.
 // 2026-11-19T11:13:05Z is 16:43:05 in Asia/Kolkata (UTC+5:30).

@@ -9,7 +9,7 @@
      POST /api/chat                          { message } -> reply
      GET  /api/v1/conversation/history       durable thread restore
      GET  /api/livekit/token                 voice room credentials
-     GET  /api/voice/diagnostics             voice worker heartbeat
+     GET  /api/voice/diagnostics             voice worker lifecycle status
      POST /api/voice/diagnostics/report      session quality report
      GET  /api/agents/status                 fleet reachability
      GET  /api/agents/live                   who is doing what now
@@ -166,6 +166,21 @@ export interface WorkerStatus {
   provider?: string;
   detail?: string;
   updated_at?: string;
+}
+
+/** Render the voice worker states using the owner-facing surface contract. */
+export function voiceWorkerStateLabel(state?: string): string {
+  if (!state) return "";
+  const labels: Record<string, string> = {
+    registered: "standby",
+    "job-received": "connecting",
+    ready: "live",
+    recovering: "recovering",
+    degraded: "troubled",
+    unavailable: "unavailable",
+    closed: "ended",
+  };
+  return labels[state] ?? state;
 }
 
 /* GET /api/memory/browser — the owner's memory, visible: the most

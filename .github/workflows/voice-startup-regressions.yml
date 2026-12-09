@@ -6,6 +6,10 @@ on:
       - 'FRIDAY/ui/components/stage/Conversation.tsx'
       - 'FRIDAY/ui/lib/voice-speaker.mjs'
       - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
+      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
+      - 'FRIDAY/ui/lib/wire.ts'
+      - 'FRIDAY/ui/lib/wire.test.ts'
+      - 'FRIDAY/ui/out/**'
       - 'FRIDAY/ui/app/globals.css'
       - 'FRIDAY/ui/app/ultron.css'
       - 'scripts/verification/runtime_audit/**'
@@ -18,6 +22,10 @@ on:
       - 'FRIDAY/ui/components/stage/Conversation.tsx'
       - 'FRIDAY/ui/lib/voice-speaker.mjs'
       - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
+      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
+      - 'FRIDAY/ui/lib/wire.ts'
+      - 'FRIDAY/ui/lib/wire.test.ts'
+      - 'FRIDAY/ui/out/**'
       - 'FRIDAY/ui/app/globals.css'
       - 'FRIDAY/ui/app/ultron.css'
       - 'scripts/verification/runtime_audit/**'
@@ -43,7 +51,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '20'
+          node-version: '24'
       - name: Install isolated regression dependencies
         working-directory: scripts/verification/runtime_audit
         run: npm ci --ignore-scripts --no-audit --no-fund
@@ -56,6 +64,9 @@ jobs:
       - name: Verify live transcript speaker labels
         working-directory: FRIDAY/ui
         run: node --test lib/voice-speaker.test.mjs
+      - name: Verify voice worker state labels
+        working-directory: FRIDAY/ui
+        run: node --experimental-strip-types lib/wire.test.ts
       - name: Typecheck and build dashboard export
         working-directory: FRIDAY/ui
         env:

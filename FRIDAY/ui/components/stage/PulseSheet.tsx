@@ -12,11 +12,12 @@ import {
   type AutonomySnapshot,
   type HostTelemetry,
   type WorkerStatus,
+  voiceWorkerStateLabel,
 } from "@/lib/wire";
 
 /* ================================================================
    The machine's pulse, summoned — the host's vitals, the voice
-   worker's heartbeat, and what autonomy has been doing. Every
+   worker's last lifecycle update, and what autonomy has been doing. Every
    number here is a live reading from the box itself
    (/api/system_telemetry, /api/autonomous/status,
    /api/voice/diagnostics). There are deliberately no switches
@@ -57,6 +58,15 @@ export function PulseSheet() {
   }, []);
 
   const recent = (autonomy?.recent_actions ?? []).slice(0, 6);
+  const workerUpdateAge = ageLabel(worker?.updated_at);
+  const workerDetails = [
+    worker?.provider ? `provider ${worker.provider}` : null,
+    worker?.updated_at
+      ? `last update ${workerUpdateAge || "time unknown"}${workerUpdateAge && workerUpdateAge !== "now" ? " ago" : ""}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <div className="pulse">
@@ -85,8 +95,8 @@ export function PulseSheet() {
         </div>
         <div className="pulse-vital">
           <span className="pulse-label">Voice service</span>
-          <span className="pulse-value pulse-value-text">{worker?.state ?? "—"}</span>
-          <span className="pulse-sub">{worker?.provider ?? ""}</span>
+          <span className="pulse-value pulse-value-text">{voiceWorkerStateLabel(worker?.state) || "—"}</span>
+          <span className="pulse-sub">{workerDetails}</span>
         </div>
         <div className="pulse-vital">
           <span className="pulse-label">Autonomy</span>
