@@ -1411,7 +1411,7 @@
   outcome: Goal-loop autonomy cycle execution (DdckMRAjAsD).
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Goal-loop autonomy cycle execution (DdckMRAjAsD).
+  acceptance: "Follow one goal-loop cycle from goal selection through the recorded action to the observed result and next state. The cycle record must identify the same goal throughout."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/17/records/41
@@ -1433,7 +1433,7 @@
   outcome: Greeting connect-segment latency decomposition on the voice worker.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Greeting connect-segment latency decomposition on the voice worker.
+  acceptance: "For a greeting on the voice worker, capture the segment timestamps from connection through first audible greeting. Report each elapsed segment and reconcile their sum to the end-to-end interval."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/17/records/42
@@ -1447,7 +1447,7 @@
   outcome: Starting FRIDAY's autonomous daemon when autonomous_mode is enabled.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Starting FRIDAY's autonomous daemon when autonomous_mode is enabled.
+  acceptance: "Start FRIDAY with autonomous_mode enabled and verify the daemon starts and enters its processing loop. With the option disabled, startup must leave the loop inactive."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/17/records/43
@@ -1466,7 +1466,7 @@
   outcome: Voice noise robustness against steady fan noise while preserving speech barge-in.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Voice noise robustness against steady fan noise while preserving speech barge-in.
+  acceptance: "Play steady fan noise into the voice fixture during playback and verify it does not trigger a speech interruption. In the same fixture spoken barge-in must interrupt and deliver the utterance."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/17/records/44
@@ -1479,7 +1479,7 @@
   outcome: Owner-picked ULTRON website theme while keeping Halo selectable.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Owner-picked ULTRON website theme while keeping Halo selectable.
+  acceptance: "Open the site with fresh preferences and verify the owner-selected ULTRON theme. Select Halo through the existing control and verify that it renders."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/17/records/45
@@ -1493,7 +1493,7 @@
   outcome: Closed catalogue of self-verifiable triggers seeding read-only verification goals.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Closed catalogue of self-verifiable triggers seeding read-only verification goals.
+  acceptance: "Present one catalogued trigger and one unknown trigger. Verify only the catalogued trigger creates its defined read-only verification goal and record the resulting goal ID."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/17/records/46
@@ -1513,7 +1513,7 @@
   outcome: Morning brief additions for overnight mail triage and first calendar meeting.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Morning brief additions for overnight mail triage and first calendar meeting.
+  acceptance: "Using a disposable mailbox and calendar fixture, generate the morning brief. Match its overnight triage and first meeting to the fixture; neither source should be mutated."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/17/records/47
@@ -1531,7 +1531,7 @@
   outcome: Default-armed 'Hey FRIDAY' wake word from initial load.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: Default-armed 'Hey FRIDAY' wake word from initial load.
+  acceptance: "From a fresh supported voice session with microphone permission, say “Hey FRIDAY” before changing any wake-word setting. Verify listening starts and the next spoken turn is accepted."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/17/records/48
@@ -2205,7 +2205,7 @@
   outcome: Minimal Console UI explicitly CLOSED and replaced by later UI work (TASK-UI-002/003, TASK-WEB-001/002/003)
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Minimal Console UI explicitly CLOSED and replaced by later UI work (TASK-UI-002/003, TASK-WEB-001/002/003)
+  acceptance: "Inspect the referenced board disposition and successor evidence for TASK-UI-MINIMAL-001. Confirm the following disposition and that this legacy item has no independent production claim: Minimal Console UI explicitly CLOSED and replaced by later UI work (TASK-UI-002/003, TASK-WEB-001/002/003)"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_2_false_16/sub_slices/0/records/12
@@ -2219,7 +2219,7 @@
   outcome: Already CLOSED on the board and superseded by later routing/dispatch/goal-loop work
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Already CLOSED on the board and superseded by later routing/dispatch/goal-loop work
+  acceptance: "Inspect the referenced board disposition and successor evidence for TASK-ORCH-003. Confirm the following disposition and that this legacy item has no independent production claim: Already CLOSED on the board and superseded by later routing/dispatch/goal-loop work"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_2_false_16/sub_slices/0/records/13
@@ -2234,8 +2234,7 @@
     elsewhere
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Already CLOSED on the board as an inflated/stale tool-sweep claim; active tool/task flows are covered
-    elsewhere
+  acceptance: "Inspect the referenced board disposition and successor evidence for TASK-FRD-002. Confirm the following disposition and that this legacy item has no independent production claim: Already CLOSED on the board as an inflated/stale tool-sweep claim; active tool/task flows are covered elsewhere"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_2_false_16/sub_slices/0/records/14
@@ -2249,7 +2248,7 @@
   outcome: Already CLOSED on the board and superseded by later FRIDAY chat/memory/routing work
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: Already CLOSED on the board and superseded by later FRIDAY chat/memory/routing work
+  acceptance: "Inspect the referenced board disposition and successor evidence for TASK-FRD-001. Confirm the following disposition and that this legacy item has no independent production claim: Already CLOSED on the board and superseded by later FRIDAY chat/memory/routing work"
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_2_false_16/sub_slices/0/records/15
