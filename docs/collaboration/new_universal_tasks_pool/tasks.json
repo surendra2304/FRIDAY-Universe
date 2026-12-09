@@ -242,9 +242,7 @@
       "procedure": "Promote one eligible episode to semantic memory, replay it, and read from the owner, intended collaborator and unrelated identity.",
       "pass": "One promotion has a provenance link to its episode; exact allowed/denied matrix matches each scope; unauthorized identity cannot read either representation. Replay creates no duplicate.",
       "fail": "Conflicting or unavailable scope information must deny promotion rather than make a private record universal.",
-      "depends_on": [
-        "UTP-002"
-      ],
+      "depends_on": [],
       "status": "proposed"
     },
     {
@@ -512,6 +510,32 @@
       "procedure": "Submit a complete matrix with two choices and predetermined valid scores, then repeat with a required cell removed. Read back both decision receipts.",
       "pass": "The complete input returns its expected choice. The incomplete input returns HTTP 422 identifying the missing cell, logs exactly one rejected_incomplete decision for that request ID, and emits no selection or score.",
       "fail": "The missing cell must not be silently imputed or converted to zero. Record the tested service revision; a local pass does not reconcile the live host.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-038",
+      "lane": "Memora",
+      "origin": "redesign",
+      "title": "Verify the same memory across all three sharing scopes",
+      "source": "Memora.yaml: FU-1036, FU-1589, FU-1603, FU-1882, FU-1892, FU-1893, FU-1901; all 85 source mappings in review-batch-05-sources.csv",
+      "fixture": "Isolated Memora API with disposable identities and a synthetic record; no owner memory",
+      "procedure": "Write one marker privately, share it explicitly with a fixture collaborator via the scope-promotion path, then move it to universal through the authorized path. At every step query as the owner, collaborator and a separate authenticated agent. Run an unauthenticated request and a non-owner promotion request as negative controls. Capture elapsed time per operation and retain sanitized visibility and audit receipts.",
+      "pass": "The same record ID and exact marker read back as PRIVATE, SHARED and UNIVERSAL in order. Before sharing only the owner can read it; after sharing only owner and intended collaborator can read it; after universal promotion the separate agent can read it. Unauthenticated and unauthorized requests are denied, and neither changes scope or adds a promotion receipt. Report actual status codes and timing for each request.",
+      "fail": "Unexpected exposure, a stale previous scope on authorized readback, or an unrecorded scope transition fails. A prose claim of 401/403/403 without exact endpoint and actor mapping is not a historical pass.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-039",
+      "lane": "Futuris",
+      "origin": "redesign",
+      "title": "Read back one persisted score per forecast after a replay",
+      "source": "Futuris.yaml: FU-1000, FU-1009, FU-1067, FU-1070, FU-1112, FU-1157; all 46 source mappings in review-batch-05-sources.csv; schema migration 0005_forecast_scores.py",
+      "fixture": "Disposable score store with scoring job entry point, two resolved numeric forecast fixtures and one unresolved forecast",
+      "procedure": "Seed two distinct resolved forecast IDs and one unresolved forecast. Run one scoring cycle and read scores in a fresh session. Repeat with the same IDs after reinitializing the worker against the same store.",
+      "pass": "Each resolved forecast ID maps to exactly one persisted score whose outcome matches the fixture, and the unresolved ID maps to none. After replay the two IDs and score values match the first result; report new versus existing writes separately. Report persistence separately from forecast skill.",
+      "fail": "Reject duplicate or conflicting scores for a forecast ID. Never label a successful scoring job as proof of accuracy; predictive quality is measured by UTP-019.",
       "depends_on": [],
       "status": "proposed"
     }

@@ -1,0 +1,9 @@
+# Review batch 05: consolidate numbered behavior runs
+
+Two exact title families in the pinned Muse YAML were compared by their behavioral acceptance, not by run numbers alone. The [source ledger](review-batch-05-sources.csv) maps 131 individual assignment IDs to their retained check, preserving original source IDs and pointers. A mapping is an active-queue disposition, not validation of an old receipt.
+
+- **Memora, 85 runs → UTP-038.** The common behavior is one private-to-shared-to-universal cycle on the same memory with final readback. Keep the additional per-hop timing in FU-1589/FU-1603 and negative controls in FU-1882/FU-1892/FU-1893/FU-1901. The historical control shorthand does not identify every actor and endpoint; record actual response codes from explicitly scoped fixtures instead of inferring a historical pass. This is the public API scope lifecycle, distinct from UTP-017's episodic-to-semantic promotion. UTP-017's local fixture does not require the voice workflow and can advance independently.
+- **Futuris, 46 cycles → UTP-039.** Keep execution against scoreable forecasts, persisted-state readback, and replay without duplicates. The pinned score repository and migration use one unique row per forecast ID, a measurable key missing from FU-1157's older source record. This is not proof of what was deployed then or now. FU-1067/FU-1070 preserve canonical-versus-void dispositions; do not rerun a void duplicate. UTP-019 remains the separate accuracy comparison.
+- Source claims about already-merged work, particular hosts, CI, or independent verdicts remain historical evidence to check against a revision, not new execution tasks or newly established proof. Other similarly named Memora and Futuris families are outside this batch.
+
+No product behavior was exercised. Both original pools remain unchanged.
