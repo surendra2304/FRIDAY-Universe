@@ -1,0 +1,17 @@
+# FRIDAY Universe: New Universal Tasks Pool
+
+This separate queue is for selected, redesigned work and new assignments that close real gaps across FRIDAY Universe. The previous universal stores and Muse execution pool are read-only historical sources. Do not copy the old backlog wholesale. No original task is deleted by omitting it here.
+
+## Start here
+
+1. Open [the index](index.csv) and [task definitions](tasks.json).
+2. First wave: UTP-001 sourced voice, UTP-002 scoped recall, UTP-003 routing, UTP-004 cited inputs, UTP-008 safe approvals and UTP-011 retry behavior. Run disposable baselines; only repair what demonstrably fails. Keep all ten agents represented as later waves unblock.
+3. A task counts as implemented only with a revision and a passing check. Production-verified is separate and requires evidence from the normal entry point. A health response is not a completed journey. The owner microphone session and deployments are not implied by these proposals.
+
+Each row specifies an input/entry point, expected output, failure case, dependencies, and source or documented gap. Attach sanitized evidence with actual result, target, time, and revision. Keep repeats as receipts, not new tasks, unless they prove a different behavior. Illustrative source links are in the original [assignment index](../muse_execution/redesign/index.csv) and [dispatch notes](../muse_execution/START_HERE.md).
+
+All exchange testing is offline/demo only. No live trading, paid spend, production restarts, publication, outside messaging, or access to personal accounts is authorized by a task definition. Use disposable tenants, sources with permission, and no-op execution sinks where needed.
+
+## Initial batch
+
+15 proposed assignments: 9 redesigns, 6 newly scoped tasks. This is a first wave, not a verdict on every legacy record. No production test is reported as complete. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.

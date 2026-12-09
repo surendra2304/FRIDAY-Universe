@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "source_snapshot": "5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17",
+  "tasks": [
+    {
+      "id": "UTP-001",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Complete one sourced voice research request",
+      "source": "D01; FU-1372; FU-1515",
+      "fixture": "FRIDAY LiveKit test room; IntelX fixture and consented sample speech",
+      "procedure": "Speak the same bounded Telugu–English research question twice, including once after reconnect.",
+      "pass": "Both turns return one audible answer, at least one citation that supports the answer, and one correlated FRIDAY→IntelX→FRIDAY receipt. Record speech-end to first-audio time for both.",
+      "fail": "Disconnect before completion. No false success and no duplicate specialist dispatch after retry.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-002",
+      "lane": "Memora",
+      "origin": "redesign",
+      "title": "Recall the right context after a voice reconnect",
+      "source": "FU-1322; FU-X01; FU-X19",
+      "fixture": "Consent-only voice test room; synthetic preferences and owner/guest identities",
+      "procedure": "State a synthetic preference, correct it during the same turn, reconnect, then ask for it from the owner and guest sessions.",
+      "pass": "Owner hears only the corrected value; guest cannot retrieve it. Transcript, memory receipt, and spoken answer agree. Delete the fixture after collecting redacted evidence.",
+      "fail": "Disconnect before completion; provisional text must not create a durable fact.",
+      "depends_on": [
+        "UTP-001"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-003",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Report actual model routing and bounded failure",
+      "source": "D04; FU-1677; FU-X28",
+      "fixture": "Local provider fixture at the gateway used by FRIDAY",
+      "procedure": "Send one known-answer short prompt and one structured research prompt; repeat with the selected provider delayed past its configured deadline.",
+      "pass": "Both baseline receipts identify the actual provider and model. The delayed call yields a valid fallback with the actual provider or typed timeout within the configured total deadline.",
+      "fail": "A delayed original result may not overwrite a successful fallback or be labeled successful.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-004",
+      "lane": "IntelX",
+      "origin": "redesign",
+      "title": "Deliver cited research once to the correct consumers",
+      "source": "D06; FU-1515; FU-X03",
+      "fixture": "Disposable feeds and consumer sinks with dated CRM, AI and demo-market fixtures",
+      "procedure": "Ingest the three fixtures and replay the CRM event once using the same event ID.",
+      "pass": "Each subscribed sink sees exactly one relevant event with source, observation time and correlation ID; FRIDAY can retrieve the AI item and Futuris can trace all subscribed observations.",
+      "fail": "An unsupported or unavailable source is labeled unverified and cannot produce a verified finding.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-005",
+      "lane": "Futuris",
+      "origin": "redesign",
+      "title": "Separate a measured forecast from an unavailable one",
+      "source": "D07; FU-1678; FU-X04",
+      "fixture": "Local prediction matrix fixture with a measured series and labeled synthetic data",
+      "procedure": "Request a market forecast with the measured series available, then remove it and repeat.",
+      "pass": "API and dashboard agree on target, horizon, units and observation provenance. Missing real data yields explicit abstention, never a number derived from the synthetic fixture.",
+      "fail": "Downstream demo risk logic must not consume an abstention as a numerical signal.",
+      "depends_on": [
+        "UTP-004"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-006",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Reconcile one demo window against venue fixtures",
+      "source": "D02; FU-2047; FU-X24",
+      "fixture": "Offline demo ledger and matched synthetic venue export; no exchange credentials",
+      "procedure": "Reconcile one populated demo window and an empty window. Include a signal missing a required forecast input.",
+      "pass": "Show matched/unmatched IDs, fees and realized P&L against expected fixture totals. The empty window is zero trades. The missing-input case has an explainable abstention and zero new orders.",
+      "fail": "Reject any reconciliation source marked live; no live trading, brokerage accounts, or orders.",
+      "depends_on": [
+        "UTP-005"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-007",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Ship a small tool through an actual consumer path",
+      "source": "D08; FU-0194; FU-0580; FU-X11",
+      "fixture": "Disposable worktree; FRIDAY consumer and a permitted source receipt fixture",
+      "procedure": "Check whether a formatter already meets the consumer contract. If not, make the smallest compatible formatter change on a branch and invoke it through the consumer test harness.",
+      "pass": "The consumer returns the expected source URL and timestamp for the original fixture. Capture test result, artifact revision, consumer receipt and case where input is missing.",
+      "fail": "Malformed receipts fail clearly rather than inventing a source. Do not deploy or access credentials.",
+      "depends_on": [
+        "UTP-004"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-008",
+      "lane": "Sentinel",
+      "origin": "redesign",
+      "title": "Bind approval to the exact proposed action",
+      "source": "D09; FU-1334; FU-X12; FU-X25",
+      "fixture": "Local no-op executor with synthetic user, target and approval destination",
+      "procedure": "Submit harmless and simulated higher-risk actions. Approve one fixture, alter its target, and replay the original request.",
+      "pass": "One review receipt is generated per request, the changed target never executes, unanswered higher-risk request expires, and matching approval allows one no-op execution only.",
+      "fail": "The test never performs the real high-risk action, sends a real message, or uses outside systems.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-009",
+      "lane": "Cortex",
+      "origin": "new",
+      "title": "Complete a tenant-scoped lead follow-up through FRIDAY",
+      "source": "Gap: D10 describes a different outcome from linked FU-1311 (escalation ratio)",
+      "fixture": "Two disposable test tenants with synthetic leads; no real CRM accounts or messages",
+      "procedure": "Create one lead and schedule a synthetic follow-up through a FRIDAY test session. Replay the same event, then read the result from both tenants.",
+      "pass": "Exactly one follow-up appears for the intended tenant and is read back correctly through FRIDAY. The unrelated tenant sees no lead or follow-up.",
+      "fail": "If a spoken name matches two fixture leads, no change occurs before clarification.",
+      "depends_on": [
+        "UTP-008"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-010",
+      "lane": "VyralX",
+      "origin": "redesign",
+      "title": "Render one reviewable subtitle-first short",
+      "source": "D03; FU-1635; FU-X06; FU-X21",
+      "fixture": "Permitted local clip, permitted soundtrack, offline render queue and mock publishing sink",
+      "procedure": "Render the whole excerpt, review captions and soundtrack, then substitute another staged file before the mock publishing check.",
+      "pass": "Return the render, rights reference, caption timing review, and assertion that no narration was added. The mock publisher accepts only the exact reviewed file and rejects the substitute.",
+      "fail": "No real publication or account credentials. Missing rights blocks export to the mock publishing stage.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-011",
+      "lane": "Integration",
+      "origin": "new",
+      "title": "Resume a specialist task without running it twice",
+      "source": "Gap: normalize distinct retry checks across FU-1636 and FU-X23",
+      "fixture": "Local FRIDAY dispatch harness and disposable specialist with a counted no-op",
+      "procedure": "Disconnect after the specialist records completion and before the client sees the final result; reconnect with the same request ID.",
+      "pass": "Counter stays at one, terminal result points to the original receipt, and a distinct request ID produces its own receipt. Record all three assertions.",
+      "fail": "When the original outcome is unknown, surface unknown rather than silently retrying a side effect.",
+      "depends_on": [
+        "UTP-003"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-012",
+      "lane": "Integration",
+      "origin": "new",
+      "title": "Make readiness evidence distinguish health from results",
+      "source": "Gap: 9/10 endpoint responses and FRIDAY reports peer mesh unverified; MASTER_PLAN M5",
+      "fixture": "Local status fixtures representing liveness, degraded capability and verified journey; then compare to read-only live health",
+      "procedure": "Feed the three evidence grades into the status view and inspect the displayed and exported claims.",
+      "pass": "Liveness is shown as reachable only; degraded forecast is shown as degraded with reason; journey verification requires a correlated behavioral receipt, revision and timestamp.",
+      "fail": "Removing a behavioral receipt prevents a healthy endpoint from being counted as a verified journey.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-013",
+      "lane": "Integration",
+      "origin": "new",
+      "title": "Reconcile task source, definition and routing before dispatch",
+      "source": "Gap: 213 index action mismatches and 18 unindexed expansion ideas in source census",
+      "fixture": "Pinned GitHub source, index and all new task definitions; compare without touching older pools",
+      "procedure": "Check unique IDs, one-to-one index mapping, existing dependencies and cycles, and verify representative legacy mappings.",
+      "pass": "Every new task has a unique ID, one index entry, no missing dependency or cycle, a source or documented gap, a normal entry point and an observable failure condition. Record mismatches and keep affected entries out of dispatch.",
+      "fail": "A deliberately duplicated ID and a missing dependency cause validation failure.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-014",
+      "lane": "Integration",
+      "origin": "new",
+      "title": "Carry source corrections through the decision trail",
+      "source": "FU-X20; FU-X26; gap: verify downstream correction and replay together",
+      "fixture": "Disposable dated IntelX fixture, test forecast consumer, demo-only Stratex advisory sink",
+      "procedure": "Ingest the original observation, forecast it, then replay its correction twice.",
+      "pass": "One corrected observation and exactly one current forecast supersede the old ones; history remains linked. Demo decision receipt refers only to the current source revision or abstains.",
+      "fail": "Retracted or superseded evidence is never presented as a current verified driver. No orders.",
+      "depends_on": [
+        "UTP-004",
+        "UTP-005"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-015",
+      "lane": "FRIDAY",
+      "origin": "new",
+      "title": "Prove one safe, reversible voice action on the owner path",
+      "source": "Gap: owner workflow still needs a real microphone session; FU-X22; FU-X25",
+      "fixture": "Consented test voice session with a disposable non-account-affecting target",
+      "procedure": "Ask by voice for a reversible action, interrupt once, then confirm the clarified action in the test session.",
+      "pass": "Exactly one expected test-state change, one matched action receipt, intelligible voice response, and no state change from the interrupted instruction.",
+      "fail": "Do not run on the owner device or accounts without the needed consent; use an offline fixture first.",
+      "depends_on": [
+        "UTP-001",
+        "UTP-008"
+      ],
+      "status": "proposed"
+    }
+  ]
+}
