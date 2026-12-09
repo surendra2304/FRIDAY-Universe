@@ -43,7 +43,7 @@ EXPECTED_PREIMAGES = {
         # the active scheduler imports build_target_aware_connector from it.
         "futuris/connectors/factory.py": "d4450793459783c179dd43d702e8160936ce03d5",
         # Exact live blob re-read from IntelX-Server before the fail-closed update.
-        "futuris/connectors/market_target.py": "9f319350c557421ca8a34e8284e3da7254494369",
+        "futuris/connectors/market_target.py": "5a7848428ce09896c3186f94e42f7de9fb3f01a5",
         "futuris/core/universe_domains.py": "beed0ce0729798132ea43dc4c84727f944397f65",
         # The live forecast API still uses this older engine; include it so
         # target-aware ingestion reaches user-requested forecasts as well.
