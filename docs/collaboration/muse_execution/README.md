@@ -1,5 +1,7 @@
 # Muse execution queue · 9 December 2026
 
+**Muse:** [Open the dispatch queue](START_HERE.md) for proposed worker assignments, independent verifiers, linked briefs and follow-up work.
+
 Surendra’s ten agents must work together. Start one independent assignment per lane below. The linked legacy IDs are leads for existing work. Before claiming, check current main, the live service and the latest hub claim. When the live check already passes, attach the result and move to the next gap. When it fails, record the input and actual result, repair the smallest responsible component, deploy and repeat the same check. Use sanitized evidence and demo trading only.
 
 ## First assignments
