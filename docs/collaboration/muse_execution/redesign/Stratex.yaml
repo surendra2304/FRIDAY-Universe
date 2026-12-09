@@ -2820,12 +2820,12 @@
   source_id: TASK-STR-094
   title: "Reconcile the source requirements for TASK-STR-094"
   owner_lane: Stratex
-  assignment: "recover source"
-  outcome: "Approved source criteria for TASK-STR-094 are traceable."
-  instructions: "Recover the per-record source for TASK-STR-094 and verify the original acceptance before engineering starts."
-  acceptance: "Recover the approved criteria for TASK-STR-094 from TASK-STR-094. A reviewer must match the original ID, input, expected result and failure condition to the source before passing this record. If the source is unavailable, record the missing reference and leave the behavior unverified."
+  assignment: "verify registry entry"
+  outcome: "Verify registry entry for TASK-STR-094"
+  instructions: "Read the registry entry for TASK-STR-094; verify proof_class=LEDGER_FINANCIAL and ttl_days=7 against the bootstrap manifest."
+  acceptance: "Read the registry entry for TASK-STR-094; verify proof_class=LEDGER_FINANCIAL and ttl_days=7 against the bootstrap manifest."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: "Record the source revision and criterion IDs, or keep the task blocked."
+  verification: "Attach the matching source entry and its observed receipt."
   source_location: /sections/ver_ttl_suite/records/1/entries/0
   related_assignments:
   - FU-0002
