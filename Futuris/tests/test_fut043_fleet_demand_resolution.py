@@ -61,6 +61,7 @@ from futuris.storage.repositories import (
 
 FLEET_TARGET = "friday:fleet:forecast_demand_24h"
 CAPACITY_TARGET = "service:checkout:capacity_exceedance_24h"
+VYRALX_TOPIC_TARGET = "vyralx:trends:topic_volume_24h"
 
 AS_OF = datetime(2026, 11, 26, 13, 33, tzinfo=UTC)
 EXPIRES = AS_OF + timedelta(hours=24)  # 2026-11-27 13:33 UTC
@@ -381,3 +382,105 @@ async def test_daily_counts_frame_none_without_session() -> None:
         scope, now=datetime(2026, 11, 28, 14, 0, tzinfo=UTC)
     )
     assert frame is None
+
+
+def test_intelx_topic_volume_resolution_counts_only_matching_notice_window() -> None:
+    resolver = OutcomeResolver()
+    forecast = _forecast(
+        target=VYRALX_TOPIC_TARGET,
+        as_of=AS_OF,
+        expires_at=EXPIRES,
+    )
+    observations = pd.DataFrame(
+        [
+            {
+                "timestamp": AS_OF + timedelta(hours=1),
+                "series_id": VYRALX_TOPIC_TARGET,
+                "value": 1.0,
+            },
+            {
+                "timestamp": AS_OF + timedelta(hours=8),
+                "series_id": VYRALX_TOPIC_TARGET,
+                "value": 1.0,
+            },
+            {"timestamp": AS_OF, "series_id": VYRALX_TOPIC_TARGET, "value": 1.0},
+            {
+                "timestamp": EXPIRES + timedelta(seconds=1),
+                "series_id": VYRALX_TOPIC_TARGET,
+                "value": 1.0,
+            },
+            {
+                "timestamp": AS_OF + timedelta(hours=2),
+                "series_id": "intelx:research:finding_volume_24h",
+                "value": 1.0,
+            },
+        ]
+    )
+
+    outcome = resolver.resolve_forecast(forecast, observations)
+
+    assert outcome.observed_value == pytest.approx(2.0)
+    assert outcome.resolution_rule_version == "rule:intelx_topic_volume:v1.0"
+
+
+def test_intelx_topic_volume_resolution_defers_when_no_notices_were_measured() -> None:
+    forecast = _forecast(target=VYRALX_TOPIC_TARGET)
+    observations = pd.DataFrame(
+        columns=["timestamp", "series_id", "value"]
+    )
+
+    with pytest.raises(ResolutionNotReadyError, match="no measured IntelX topic notices"):
+        OutcomeResolver().resolve_forecast(forecast, observations)
+
+
+@pytest.mark.asyncio
+async def test_intelx_topic_observations_use_received_topic_notices(
+    db_session: AsyncSession,
+) -> None:
+    from futuris.core.series_providers import intelx_topic_notice_observations
+    from futuris.storage.models import IntelXNoticeModel
+
+    start = AS_OF
+    end = AS_OF + timedelta(hours=24)
+    db_session.add_all(
+        [
+            IntelXNoticeModel(
+                event_id="topic-in-window",
+                source_agent="intelx",
+                payload={"topics": ["ai models"]},
+                received_at=AS_OF + timedelta(hours=3),
+            ),
+            IntelXNoticeModel(
+                event_id="untagged-in-window",
+                source_agent="intelx",
+                payload={"headline": "market update"},
+                received_at=AS_OF + timedelta(hours=4),
+            ),
+            IntelXNoticeModel(
+                event_id="topic-before-window",
+                source_agent="intelx",
+                payload={"topics": ["crm"]},
+                received_at=AS_OF - timedelta(seconds=1),
+            ),
+            IntelXNoticeModel(
+                event_id="topic-after-window",
+                source_agent="intelx",
+                payload={"topics": ["robotics"]},
+                received_at=end + timedelta(seconds=1),
+            ),
+        ]
+    )
+    await db_session.commit()
+
+    observations = await intelx_topic_notice_observations(
+        db_session,
+        start=start,
+        end=end,
+        target=VYRALX_TOPIC_TARGET,
+    )
+
+    assert len(observations) == 1
+    assert observations[0].observed_at == AS_OF + timedelta(hours=3)
+    assert observations[0].source == "stored_series:intelx_topic_notices"
+    assert observations[0].series_id == VYRALX_TOPIC_TARGET
+    assert observations[0].value == 1.0

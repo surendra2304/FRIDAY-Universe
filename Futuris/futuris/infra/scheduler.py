@@ -36,6 +36,9 @@ from futuris.upgrade.scheduler import DistributedLeaseTable, SafeScheduler
 
 logger = get_logger("futuris.scheduler")
 
+INTELX_TOPIC_VOLUME_TARGET = "vyralx:trends:topic_volume_24h"
+INTELX_TOPIC_NOTICE_SOURCE = "stored_series:intelx_topic_notices"
+
 
 def _derive_trading_target_observations(observations: list[Observation], target: str) -> list[Observation]:
     """Convert Stratex price points into the target's squared return series."""
@@ -602,6 +605,21 @@ class ForecastScheduler:
                             continue
                         if target == "friday:fleet:forecast_demand_24h":
                             continue
+                        if target == INTELX_TOPIC_VOLUME_TARGET:
+                            if scope.session is not None:
+                                from futuris.core.series_providers import (
+                                    intelx_topic_notice_observations,
+                                )
+
+                                observations.extend(
+                                    await intelx_topic_notice_observations(
+                                        scope.session,
+                                        start=first_as_of,
+                                        end=now,
+                                        target=target,
+                                    )
+                                )
+                            continue
                         if target not in {"service:checkout:capacity_exceedance_24h", "friday:fleet:forecast_demand_24h"}:
                             outcome_resolver.register_target_value_resolution(target)
                         if target == "service:checkout:capacity_exceedance_24h":
@@ -660,8 +678,11 @@ class ForecastScheduler:
                                 for o in observations
                             ]
                         )
-                    if scope.observation_repo is not None and observations:
-                        await scope.observation_repo.record_batch(observations)
+                    recordable_observations = [
+                        item for item in observations if item.source != INTELX_TOPIC_NOTICE_SOURCE
+                    ]
+                    if scope.observation_repo is not None and recordable_observations:
+                        await scope.observation_repo.record_batch(recordable_observations)
                     # The lifecycle resolver gets measured target-specific rows;
                     # provider outages defer resolution instead of creating bad labels.
             report = await scope.lifecycle_manager.run_lifecycle_sweep(
@@ -777,6 +798,21 @@ class ForecastScheduler:
                             continue
                         if target == "friday:fleet:forecast_demand_24h":
                             continue
+                        if target == INTELX_TOPIC_VOLUME_TARGET:
+                            if scope.session is not None:
+                                from futuris.core.series_providers import (
+                                    intelx_topic_notice_observations,
+                                )
+
+                                observations.extend(
+                                    await intelx_topic_notice_observations(
+                                        scope.session,
+                                        start=earliest,
+                                        end=now,
+                                        target=target,
+                                    )
+                                )
+                            continue
                         outcome_resolver.register_target_value_resolution(target)
                         connector = base_connector
                         if target.startswith("trading:"):
@@ -811,8 +847,11 @@ class ForecastScheduler:
                         ]
                     )
                     counts_df = await _daily_forecast_counts_frame(scope, now=now)
-                    if scope.observation_repo is not None and observations:
-                        await scope.observation_repo.record_batch(observations)
+                    recordable_observations = [
+                        item for item in observations if item.source != INTELX_TOPIC_NOTICE_SOURCE
+                    ]
+                    if scope.observation_repo is not None and recordable_observations:
+                        await scope.observation_repo.record_batch(recordable_observations)
 
                     for f in unresolved:
                         try:

@@ -251,6 +251,55 @@ class TargetValueResolutionRuleV1:
         )
 
 
+class IntelXTopicVolumeResolutionRuleV1:
+    """Resolve VyralX feedstock forecasts by counting measured topic notices.
+
+    IntelX notices are durable events, so an outcome is the number actually
+    received inside the forecast's ``(as_of, expires_at]`` horizon. No notice in the window
+    is ambiguous with an intake outage and is deferred instead of recorded as
+    a fabricated zero.
+    """
+
+    meta = ResolutionRuleMeta(
+        rule_id="rule:intelx_topic_volume",
+        version="v1.0",
+        target_pattern="vyralx:trends:topic_volume_24h",
+        description="Counts topic-tagged IntelX notices received during the forecast horizon.",
+    )
+
+    def resolve(
+        self,
+        forecast: Forecast,
+        observation_records: pd.DataFrame,
+        evidence_snapshot_data: pd.DataFrame | None = None,
+    ) -> Outcome:
+        del evidence_snapshot_data
+        df = _timestamp_index(observation_records)
+        if "series_id" in df.columns:
+            df = df[df["series_id"] == forecast.target]
+        as_of = pd.to_datetime(forecast.as_of, utc=True)
+        expires_at = pd.to_datetime(forecast.expires_at, utc=True)
+        window = df[(df.index > as_of) & (df.index <= expires_at)]
+        if window.empty:
+            raise ResolutionNotReadyError(
+                "no measured IntelX topic notices in forecast window; "
+                "intake completeness is unknown"
+            )
+        observed = float(pd.to_numeric(window["value"], errors="coerce").sum(min_count=1))
+        if not pd.notna(observed) or observed <= 0:
+            raise ResolutionNotReadyError("IntelX topic notice count is not a valid measurement")
+        return Outcome(
+            outcome_id=uuid4(),
+            forecast_id=forecast.forecast_id,
+            observed_value=observed,
+            event_occurred=None,
+            resolved_at=datetime.now(UTC),
+            resolution_method=ResolutionMethod.AUTOMATIC,
+            ambiguity_note=None,
+            resolution_rule_version=f"{self.meta.rule_id}:{self.meta.version}",
+        )
+
+
 def _timestamp_index(records: pd.DataFrame) -> pd.DataFrame:
     """Return a copy indexed by UTC observation timestamps."""
     df = records.copy()
@@ -281,6 +330,7 @@ class OutcomeResolver:
         self.rules: dict[str, ResolutionRule] = {
             "capacity_exceedance": CapacityExceedanceResolutionRuleV1(),
             "fleet_forecast_demand": FleetForecastDemandResolutionRuleV1(),
+            "intelx_topic_volume": IntelXTopicVolumeResolutionRuleV1(),
         }
 
     def register_target_value_resolution(self, target: str) -> None:

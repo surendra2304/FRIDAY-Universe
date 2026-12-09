@@ -27,6 +27,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from futuris.connectors.base import Observation
 from futuris.core.intelx_categories import INTELX_NEWS_CATEGORIES
 from futuris.storage.models import ForecastModel, IntelXNoticeModel
 
@@ -158,6 +159,48 @@ async def intelx_notice_series(
     return bucket_observed_daily_counts(
         stamps, days=days, now=now, observed_since=all_stamps
     )
+
+
+async def intelx_topic_notice_observations(
+    session: AsyncSession,
+    *,
+    start: datetime,
+    end: datetime,
+    target: str,
+) -> list[Observation]:
+    """Return one measured unit observation per durable, topic-tagged IntelX event."""
+    rows = (
+        await session.execute(
+            select(
+                IntelXNoticeModel.event_id,
+                IntelXNoticeModel.received_at,
+                IntelXNoticeModel.payload,
+            )
+            .where(IntelXNoticeModel.received_at > start)
+            .where(IntelXNoticeModel.received_at <= end)
+            .order_by(IntelXNoticeModel.received_at)
+        )
+    ).all()
+    observations: list[Observation] = []
+    for event_id, received_at, payload in rows:
+        if not notice_topics(payload):
+            continue
+        observed_at = received_at
+        if observed_at.tzinfo is None:
+            observed_at = observed_at.replace(tzinfo=UTC)
+        else:
+            observed_at = observed_at.astimezone(UTC)
+        observations.append(
+            Observation(
+                observed_at=observed_at,
+                source="stored_series:intelx_topic_notices",
+                series_id=target,
+                value=1.0,
+                unit="events/day",
+                tags={"event_id": str(event_id)},
+            )
+        )
+    return observations
 
 
 async def intelx_category_notice_series(
