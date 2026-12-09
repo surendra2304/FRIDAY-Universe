@@ -14,6 +14,9 @@ client = TestClient(app)
 def test_health_and_dashboard():
     assert client.get("/health").json()["service"] == "vyralx"
     assert "VyralX Control Room" in client.get("/").text
+    dashboard = client.get("/").text
+    assert "Subtitle-only output" in dashboard
+    assert "Generate voiceover" not in dashboard
 
 def test_pending_publish_listing_exposes_final_description_and_tags():
     from app.database import SessionLocal
