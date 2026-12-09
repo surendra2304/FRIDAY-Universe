@@ -792,8 +792,17 @@ async def _dashboard_cache_headers(request: Request, call_next):
     -- the user then "does not see" changes that are live on the server. HTML is
     therefore always revalidated, while the immutable chunks keep a long cache.
     """
+    started_at = time.perf_counter()
     response = await call_next(request)
     path = request.url.path
+    # Record measured API traffic for the FRIDAY metrics view. Exclude the
+    # collector routes themselves so polling cannot make an idle service look active.
+    if path.startswith("/api/") and not path.startswith("/api/v1/metrics/"):
+        universe_metrics_engine.record_request(
+            "FRIDAY",
+            latency_ms=(time.perf_counter() - started_at) * 1000.0,
+            error=response.status_code >= 500,
+        )
     if "/_next/static/" in path:
         response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
     elif path.endswith(".txt"):
@@ -6822,6 +6831,7 @@ app.include_router(universe_health_mon_router, prefix="/api/v1")
 from friday_core.universe_gateway import router as universe_gateway_router
 from friday_core.universe_config import router as universe_config_router
 from friday_core.universe_metrics import router as universe_metrics_router
+from friday_core.universe_metrics import engine as universe_metrics_engine
 from friday_core.error_envelope import router as error_envelope_router
 
 app.include_router(universe_gateway_router, prefix="/api/v1")

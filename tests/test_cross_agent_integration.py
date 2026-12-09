@@ -364,7 +364,8 @@ class TestUniverseHealthMonitor:
             from friday_core.universe_health_monitor import engine as health_engine
             snapshot = health_engine.get_universe_health()
             assert snapshot.total_agents >= 9
-            assert snapshot.overall_score >= 0
+            assert snapshot.observed_agents == 0
+            assert snapshot.overall_score is None
         except ImportError:
             pytest.skip("Health monitor not available")
 

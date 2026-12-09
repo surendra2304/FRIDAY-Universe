@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 
 from friday.api.server import app
 from friday_deep.health import Check, Health, Report
+from friday_core.universe_metrics import engine as universe_metrics_engine
 
 
 def _report(overall: Health) -> Report:
@@ -70,6 +71,20 @@ def test_contract_ok_path() -> None:
     assert data["agent"] == "FRIDAY"
     assert data["version"] == "2.0.0"
     assert "checks" in data and "peers_mesh" in data and "observed_at" in data
+
+
+def test_api_requests_feed_measured_friday_metrics() -> None:
+    """Real API traffic records FRIDAY health without counting metric scrapes."""
+    before = universe_metrics_engine._agents["FRIDAY"].request_count
+    client = _client()
+
+    response = client.get("/api/v1/health/universe")
+    metrics = client.get("/api/v1/metrics/agents/FRIDAY")
+
+    assert response.status_code == 200
+    assert metrics.status_code == 200
+    assert metrics.json()["request_count"] == before + 1
+    assert metrics.json()["status"] == "healthy"
 
 
 def test_degraded_orchestration_returns_503() -> None:
