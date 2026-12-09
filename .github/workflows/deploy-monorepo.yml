@@ -45,6 +45,8 @@ jobs:
               - '.github/workflows/**'
               - '!scripts/deploy_aws_specialists.py'
               - '!tests/test_fleet_cd_aws_specialists.py'
+              - '!deploy/friday-inference-tunnel.service'
+              - '!deploy/configure_server2_inference_tunnel.sh'
               - '!.github/workflows/deploy-monorepo.yml'
               - '!.github/workflows/owner-workflows.yml'
             server2:
@@ -64,6 +66,9 @@ jobs:
               - 'scripts/**'
               - 'tests/**'
               - '.github/workflows/**'
+              - '!deploy/friday-inference-tunnel.service'
+              - '!deploy/configure_server2_inference_tunnel.sh'
+              - '!.github/workflows/deploy-monorepo.yml'
             stratex:
               - 'Stratex/**'
               - 'mesh/**'
@@ -73,6 +78,8 @@ jobs:
               - '.github/workflows/**'
               - '!scripts/deploy_aws_specialists.py'
               - '!tests/test_fleet_cd_aws_specialists.py'
+              - '!deploy/friday-inference-tunnel.service'
+              - '!deploy/configure_server2_inference_tunnel.sh'
               - '!.github/workflows/deploy-monorepo.yml'
               - '!.github/workflows/owner-workflows.yml'
 
@@ -485,6 +492,8 @@ jobs:
             
             CHANGED_AGENTS=$(git diff --name-only $OLD_REV HEAD 2>/dev/null | awk -F/ '{print $1}' | sort -u)
             echo "Changed folders detected: $CHANGED_AGENTS"
+
+            bash deploy/configure_server2_inference_tunnel.sh
             
             SERVER2_AGENTS=("VyralX" "IntelX" "Futuris")
             # ── TASK-REL-098 failed-deploy recovery guard ──────────────────
