@@ -14,7 +14,7 @@ All exchange testing is offline/demo only. No live trading, paid spend, producti
 
 ## Current queue
 
-39 assignments: 27 redesigns and 12 newly scoped tasks. [Batch 05](review-batch-05.md) records how two repeat-run families map to two reusable checks. See [the second source review batch](review-batch-02.md) for what was combined and why. This is a first wave, not a verdict on every legacy record. UTP-013 is implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
+39 assignments: 27 redesigns and 12 newly scoped tasks. [Batch 05](review-batch-05.md) and [Batch 06](review-batch-06.md) map 272 historical assignments in four repeat-run families to reusable checks. See [the second source review batch](review-batch-02.md) for what was combined and why. This is a first wave, not a verdict on every legacy record. UTP-013 is implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
 
 ## Verify the pool offline
 

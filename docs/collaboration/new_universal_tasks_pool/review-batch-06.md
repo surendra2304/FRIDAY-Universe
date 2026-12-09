@@ -1,0 +1,7 @@
+# Review batch 06: approvals and video candidate evidence
+
+The [source ledger](review-batch-06-sources.csv) maps 141 historical assignments from two exact title families. These decisions preserve what each source expected, not what its deployment actually did.
+
+- **Sentinel: 75 approval runs.** Fold into UTP-008. Keep separate proof of classification, one low-risk auto-approval and one high-risk review prompt. Use a counted no-op and mock review sink; do not send real Telegram messages. Five sources cite emergency-stop state as a precondition, not an instruction to toggle it or a test of switching it. Four sources flag missing historical classification or input details; their old result remains unverified. UTP-030 stays distinct because it tests restart and notification recovery.
+- **VyralX: 66 supervised candidate runs.** Fold discovery and versioned QA into UTP-021. Keep source-specified caption, background audio, watermark and loudness observations without inventing pass limits. Keep the nine original-audio variants in UTP-010; they apply to dance/music. Historical output described as unlisted becomes local-only output in the fixture, not real platform publication. Six rows lack historical landing evidence; the review does not supply it.
+- No additional queue task is needed for either numbered family. Other similarly named families are outside this batch. No product scenario ran.
