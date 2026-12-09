@@ -28,9 +28,7 @@
     checking whether statsforecast is now installed there).
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'CI run URL missing (prose only); deploy & live probe stale-host (probed Nov 14 on Oracle Server 1
-    — Futuris now runs on IntelX-Server:8004, FRIDAY on FRIDAY-Server); independent verdict missing (owner: muse_ai,
-    self-reported).'
+  acceptance: "Match the repaired evidence pack to TASK-REL-018 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing (prose only); deploy & live probe stale-host (probed Nov 14 on Oracle Server 1 — Futuris now runs on IntelX-Server:8004, FRIDAY on FRIDAY-Server); independent verdict missing (owner: muse_ai, self-reported). Verify the recorded behavior: Still valid today as a fail-closed provenance guardrail — needs fresh probe on IntelX-Server:8004 (also checking whether statsforecast is now installed there)."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/4/records/0
@@ -45,9 +43,7 @@
   outcome: Still valid today; re-probe on IntelX-Server:8004 alongside TASK-FUT-003.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'CI run URL missing (two repo-policy jobs were RED on PR #235; Fleet CD ID 43648140455 unlinked);
-    deploy & live probe stale-host (Oracle Server 1:8004, Nov 15; initially failed on Oracle JSON bug until FUT-003
-    landed); independent verdict missing (muse_ai self-reported).'
+  acceptance: "Match the repaired evidence pack to TASK-FUT-002 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing (two repo-policy jobs were RED on PR #235; Fleet CD ID 43648140455 unlinked); deploy & live probe stale-host (Oracle Server 1:8004, Nov 15; initially failed on Oracle JSON bug until FUT-003 landed); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Still valid today; re-probe on IntelX-Server:8004 alongside TASK-FUT-003."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/4/records/1
@@ -62,8 +58,7 @@
   outcome: Still valid today; re-probe /trends, /simulate, and scheduler reads on IntelX-Server:8004.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'CI run URL missing (two repo-policy jobs were RED on PR #259; Fleet CD ID 43662019118 unlinked);
-    deploy & live probe stale-host (Oracle Server 1:8004, Nov 15); independent verdict missing (muse_ai self-reported).'
+  acceptance: "Match the repaired evidence pack to TASK-FUT-003 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing (two repo-policy jobs were RED on PR #259; Fleet CD ID 43662019118 unlinked); deploy & live probe stale-host (Oracle Server 1:8004, Nov 15); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Still valid today; re-probe /trends, /simulate, and scheduler reads on IntelX-Server:8004."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/4/records/2
@@ -79,9 +74,7 @@
     on synthesis failure still applies.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'CI run URL missing (prose only; Fleet CD ID 43600585472 unlinked); deploy & live probe stale-host
-    (probed Nov 14 on Oracle Server 1 — IntelX now runs on IntelX-Server:8005; success path never observed live);
-    independent verdict missing (owner: muse_ai, self-reported).'
+  acceptance: "Match the repaired evidence pack to TASK-REL-016 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing (prose only; Fleet CD ID 43600585472 unlinked); deploy & live probe stale-host (probed Nov 14 on Oracle Server 1 — IntelX now runs on IntelX-Server:8005; success path never observed live); independent verdict missing (owner: muse_ai, self-reported). Verify the recorded behavior: Valid today (needs IntelX-Server:8005 re-probe) — fail-closed unsynthesised_raw_findings preservation on synthesis failure still applies."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/5/records/0
@@ -98,8 +91,7 @@
     honesty & mounted real engines still apply.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: CI run URLs missing (prose only); deploy & live probe stale-host (Oracle Server 1, Nov 14; emulation
-    execute/gaps were in-process ASGI only); independent verdict missing (muse_ai self-reported).
+  acceptance: "Match the repaired evidence pack to TASK-REL-017 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URLs missing (prose only); deploy & live probe stale-host (Oracle Server 1, Nov 14; emulation execute/gaps were in-process ASGI only); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Valid today (needs IntelX-Server:8005 re-probe) — threat-intel/OSINT no_real_data_source / simulated:true honesty & mounted real engines still apply."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/5/records/2
@@ -115,8 +107,7 @@
     persistence & TolerantJSON read-back still apply.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: 'CI run URLs missing for PRs #227/#238 (layout/policy checks were RED on PR #238; Fleet CD IDs unlinked);
-    deploy & live probe stale-host (Oracle Server 1, Nov 15); independent verdict missing (muse_ai self-reported).'
+  acceptance: "Match the repaired evidence pack to TASK-REL-038 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URLs missing for PRs #227/#238 (layout/policy checks were RED on PR #238; Fleet CD IDs unlinked); deploy & live probe stale-host (Oracle Server 1, Nov 15); independent verdict missing (muse_ai self-reported). Verify the recorded behavior: Valid today (needs IntelX-Server:8005 re-probe) — local-only sharing honesty + Oracle ADB research_live persistence & TolerantJSON read-back still apply."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/5/records/3
@@ -132,9 +123,7 @@
     screen & reaudit_live_research.py gate IntelX's grounded findings.
   instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
     on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: 'Merged commit SHA missing (only PR #556 merged cited); CI run URL missing (and REL-052 proved INT-009
-    broke root CI test_grounded_research_synthesis.py); deploy & live probe stale-host (Oracle Server 1, Nov 17,
-    no deployed SHA); independent verdict missing (muse_ai, unnamed intelx-proofs-b).'
+  acceptance: "Match the repaired evidence pack to TASK-INT-009 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: Merged commit SHA missing (only PR #556 merged cited); CI run URL missing (and REL-052 proved INT-009 broke root CI test_grounded_research_synthesis.py); deploy & live probe stale-host (Oracle Server 1, Nov 17, no deployed SHA); independent verdict missing (muse_ai, unnamed intelx-proofs-b). Verify the recorded behavior: Valid & core today (needs IntelX-Server:8005 re-probe) — live quote re-verification, >=80% entailment screen & reaudit_live_research.py gate IntelX's grounded findings."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/5/records/4
@@ -187,9 +176,7 @@
     Oracle ADB still applies.
   instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
     the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
-  acceptance: CI run URL missing (landed via direct commit f346da39; local pytest blocked EPERM, so CI was the sole
-    gate); deploy & live probe stale-host (Oracle Server 1, Nov 17, no deployed SHA); independent verdict missing
-    (muse_ai, unnamed intelx-proofs-a).
+  acceptance: "Match the repaired evidence pack to TASK-INT-011 and its deployed revision. Resolve each recorded deficiency before accepting the prior verdict: CI run URL missing (landed via direct commit f346da39; local pytest blocked EPERM, so CI was the sole gate); deploy & live probe stale-host (Oracle Server 1, Nov 17, no deployed SHA); independent verdict missing (muse_ai, unnamed intelx-proofs-a). Verify the recorded behavior: Valid today (needs IntelX-Server:8005 re-probe) — canonical-store projection from research_live into Oracle ADB still applies."
   dependencies: Check linked board dependencies and any active claim before starting.
   verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/5/records/6
@@ -214,14 +201,12 @@
   source_id: TASK-P22-442
   title: 'IntelX: fast-lane live proof - one real alert end-to-end'
   owner_lane: IntelX
-  assignment: verify existing behavior
-  outcome: 'IntelX: fast-lane live proof - one real alert end-to-end'
-  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
-    on the current service with fresh input. Repair the first failing step and repeat the same check.
-  acceptance: One real alert end-to-end with evidence, or the armed-state evidence and wait state (kill switch stays
-    OFF).
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the MERGE_DUPLICATE disposition of TASK-P22-442."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P22-442 has a recorded MERGE_DUPLICATE disposition backed by Duplicate fast-lane live proof: TASK-P22-442 (IN_REVIEW, \"fast-lane live proof — one real alert end-to-end\") duplicates the Family A proof already covered by the canonical anchor TASK-INT-015 and the family's merged runs; Gemini designated it the family's single MERGE_DUPLICATE.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/0/members_merge_duplicate/0
   inspect: docs/collaboration/WORK_BOARD.yaml
   prior_pr: '3375'
@@ -229,25 +214,23 @@
   source_id: TASK-INT-FAM-B
   title: Synthesis-failure excerpt preservation pair
   owner_lane: IntelX
-  assignment: reconcile successor
-  outcome: Synthesis-failure excerpt preservation pair
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "Link both members to REL-016. In the synthesis-failure receipt, the original extractive excerpts remain retrievable as unsynthesised findings."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-INT-FAM-B."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-INT-FAM-B has a recorded CLOSE_SUPERSEDED disposition backed by Both members CLOSE_SUPERSEDED — covered by TASK-REL-016; not recreated individually.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/1
 - id: FU-0174
   source_id: TASK-INT-FAM-C
   title: Topic-query live leg + search-provider fix pair
   owner_lane: IntelX
-  assignment: reconcile successor
-  outcome: Topic-query live leg + search-provider fix pair
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: "Link both superseded records to INT-013 and identify the configurable topic query and search-provider fix in its standing-watch evidence."
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-INT-FAM-C."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-INT-FAM-C has a recorded CLOSE_SUPERSEDED disposition backed by Both members CLOSE_SUPERSEDED — superseded into TASK-INT-013; not recreated individually.. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/2
 - id: FU-0175
   source_id: TASK-INT-012
@@ -572,15 +555,12 @@
   source_id: TASK-P22-457
   title: 'IntelX: fast-lane live proof run 2'
   owner_lane: IntelX
-  assignment: reconcile successor
-  outcome: A fast-lane live proof run — Family A churn, batch-dispositioned against the canonical anchor TASK-INT-015
-    per Gemini's confirmation; not recreated individually.
-  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
-    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
-  acceptance: One real alert end-to-end with evidence, or the armed-state evidence and wait state (kill switch stays
-    OFF).
+  assignment: "reconcile disposition"
+  outcome: "Reconcile the CLOSE_SUPERSEDED disposition of TASK-P22-457."
+  instructions: "Compare the source decision with the active work board and referenced canonical work."
+  acceptance: "TASK-P22-457 has a recorded CLOSE_SUPERSEDED disposition backed by CLOSE_SUPERSEDED. Verify the referenced decision and that this occurrence has no separate execution claim."
   dependencies: Check linked board dependencies and any active claim before starting.
-  verification: Attach successor and closure evidence.
+  verification: "Attach the matching decision and current board entry."
   source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/20
   inspect: docs/collaboration/WORK_BOARD.yaml
   prior_pr: '3403'
