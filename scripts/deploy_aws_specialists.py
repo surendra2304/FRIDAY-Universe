@@ -72,7 +72,7 @@ EXPECTED_PREIMAGES = {
         "futuris/core/engine.py": "b76334a7eb916a1461a9db5000c8d6f349b4e163",
         # Live scheduler blob re-read on IntelX-Server; it matches the
         # deployed main blob immediately before target-resolution changes.
-        "futuris/infra/scheduler.py": "9e69968627ed16db15892f94bbce0c6bc693771e",
+        "futuris/infra/scheduler.py": "1678c583106decea509d86ce468832cf18c0d2cb",
     },
     "IntelX": {
         # Current live blob is the previously deployed and production-verified
