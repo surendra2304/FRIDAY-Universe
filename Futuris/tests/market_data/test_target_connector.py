@@ -154,27 +154,44 @@ async def test_market_target_uses_real_bars_and_derives_requested_metric(target,
         assert observations[0].unit == "percent"
 
 
-async def test_unavailable_or_too_short_market_data_falls_back_honestly():
+async def test_unavailable_or_too_short_market_data_fails_closed():
     fallback = _Fallback()
     connector = MarketTargetConnector(fallback, backbone=_Backbone(status="unavailable"))
     observations = await connector.fetch_for_target(
         "trading:BTCUSDT:price_variance_24h", START, END
     )
-    assert observations[0].source == "telemetry:synthetic"
-    assert resolve_provenance(connector, observations).evidence_class is EvidenceClass.SYNTHETIC
-    assert len(fallback.calls) == 1
+    assert observations == []
+    assert not fallback.calls
 
     fallback = _Fallback()
     connector = MarketTargetConnector(fallback, backbone=_Backbone(count=3))
-    await connector.fetch_for_target("trading:BTCUSDT:price_variance_24h", START, END)
-    assert len(fallback.calls) == 1
+    observations = await connector.fetch_for_target("trading:BTCUSDT:price_variance_24h", START, END)
+    assert observations == []
+    assert not fallback.calls
+
+
+async def test_unavailable_fred_target_fails_closed(monkeypatch):
+    fallback = _Fallback()
+
+    async def _no_live_data(*args, **kwargs):
+        return []
+
+    monkeypatch.setattr(
+        "futuris.connectors.market_target._fetch_fred_series", _no_live_data
+    )
+    connector = MarketTargetConnector(fallback)
+    observations = await connector.fetch_for_target(
+        "macro:DGS10:yield_shift_30d", START, END
+    )
+    assert observations == []
+    assert not fallback.calls
 
 
 async def test_non_market_targets_delegate_and_ingestion_passes_target():
     fallback = _Fallback()
     stage = IngestionStage(connector=MarketTargetConnector(fallback, backbone=_Backbone()))
     result = await stage.execute(IngestionInput(
-        target="macro:UNRATE:unemployment_drift_90d", start_time=START, end_time=END
+        target="service:checkout:capacity_exceedance_24h", start_time=START, end_time=END
     ))
     assert result[0].series_id == "fallback"
     assert len(fallback.calls) == 1

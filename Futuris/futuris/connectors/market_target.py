@@ -3,9 +3,8 @@
 The general telemetry connector is retained for non-market targets. For
 market targets, this adapter fetches public OHLCV through Futuris's free
 Yahoo/Stooq backbone and turns closes into the metric named by the target.
-An unavailable or too-short live series falls back to the configured
-connector; provenance then labels that forecast according to the fallback
-observations, so synthetic input cannot appear as live market data.
+Unavailable or too-short live series return no observations: a real-world
+target must never silently become a forecast over unrelated synthetic data.
 """
 
 from __future__ import annotations
@@ -83,7 +82,7 @@ class MarketTargetConnector(BaseConnector):
                 "fred_target_series_too_short",
                 extra={"target": target, "count": len(observations)},
             )
-            return await self.fallback.fetch(_utc(start), _utc(end))
+            return []
 
         route = _market_target(target)
         if route is None:
@@ -117,7 +116,7 @@ class MarketTargetConnector(BaseConnector):
                 "observation_count": len(observations),
             },
         )
-        return await self.fallback.fetch(start_utc, end_utc)
+        return []
 
 
 async def _fetch_fred_series(
