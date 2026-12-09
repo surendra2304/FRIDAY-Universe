@@ -1,0 +1,1330 @@
+- id: FU-0411
+  source_id: TASK-EARN-077
+  title: 'Earning: Contra portfolio sample 2 + Fiverr gig copy refresh (free-only) (board state MERGED)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Earning: Contra portfolio sample 2 + Fiverr gig copy refresh (free-only) (board state MERGED)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One Contra portfolio sample + gig copy refresh committed under earning/ on main; no paid tools used.
+
+    Owner publish step is one tap; evidence filed.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/22
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-EARN-077-EVIDENCE.md'
+  prior_pr: '2461'
+  related_assignments:
+  - FU-0530
+- id: FU-0413
+  source_id: TASK-EARN-079
+  title: 'Earning: Shutterstock Contributor first batch - 10 stock designs, title + keyword copy, upload pack (free-only)
+    (board state MERGED)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Earning: Shutterstock Contributor first batch - 10 stock designs, title + keyword copy, upload pack
+    (free-only) (board state MERGED)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 10 designs (from the Redbubble typography batch) packaged with titles + keywords under earning/; upload
+    only if the Contributor account is already verified, else the pack is handed off; no paid tools.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/24
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3158'
+  related_assignments:
+  - FU-0550
+- id: FU-0414
+  source_id: TASK-EARN-074
+  title: 'Earning: Mercor application lane - India-direct expert-work platform, profile pack + first application
+    (free-only) (board state IN_REVIEW)'
+  owner_lane: Earning
+  assignment: implement or repair
+  outcome: 'Earning: Mercor application lane - India-direct expert-work platform, profile pack + first application
+    (free-only) (board state IN_REVIEW)'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Mercor profile pack prepared from on-file facts only (no invented credentials); first application
+    filed via the India-direct route; assessment/interview readiness checklist filed as docs/collaboration/TASK-EARN-074-EVIDENCE.md.
+
+    Submission step is owner-gated: the worker prepares, the owner confirms the identity details before submit (personal
+    expert work, like the Handshake lane).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/25
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-EARN-074-EVIDENCE.md'
+  prior_pr: '2448'
+  related_assignments:
+  - FU-0519
+- id: FU-0415
+  source_id: TASK-EARN-055
+  title: 'Earning Round 3 route 16: Test IO + TesterWork + Testbirds - crowdtesting, per-bug pay via Payoneer/Wise'
+  owner_lane: Earning
+  assignment: implement or repair
+  outcome: CLOSE_DEAD — cites Payoneer, violating the owner's no-Payoneer rule (Gemini lane 1, family F21; also
+    flagged in other_verified_pre_audit).
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Crowdtesting accounts created (free) on Test IO + TesterWork + Testbirds; first paid test or bug filed;
+    live links filed as docs/collaboration/TASK-EARN-055-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/25/members_close_dead/0
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  related_assignments:
+  - FU-0560
+- id: FU-0417
+  source_id: TASK-EARN-056
+  title: 'Earning agent build: EARN-OPS - storefront watch, views-clicks-orders tracking, payouts'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: Standalone earning agent build — Earn-Ops (storefront watch, views/clicks/orders, payouts). EARN record
+    — disposition PROVISIONAL pending the separate EARN extraction (see earn_provisional_note).
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: EARN-OPS agent built as a NEW STANDALONE agent in FRIDAY Universe (NOT inside Cortex - owner correction
+    2026-11-28 ~17:03 IST); storefront watch + views-clicks-orders tracking + payout flags live with evidence.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/28
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2407'
+  related_assignments:
+  - FU-0511
+- id: FU-0418
+  source_id: TASK-EARN-057
+  title: 'Earning agent build: AFFILIATE - EarnKaro/Cuelinks/Amazon profit links, commissions'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: Standalone earning agent build — Affiliate (Cuelinks/EarnKaro profit links & commissions). EARN record
+    — disposition PROVISIONAL pending the separate EARN extraction (see earn_provisional_note).
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: AFFILIATE agent built as a NEW STANDALONE agent in FRIDAY Universe (NOT inside Cortex); EarnKaro +
+    Cuelinks profit links live with first commission-tracked link filed.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/29
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2667'
+  related_assignments:
+  - FU-0512
+- id: FU-0419
+  source_id: TASK-EARN-058
+  title: 'Earning agent build: TRAFFIC - Pinterest/Quora/Medium/blog/X/LinkedIn assets, Fiverr Briefs daily'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: Standalone earning agent build — Traffic (Pinterest/Quora/Medium/Fiverr Briefs daily assets). EARN record
+    — disposition PROVISIONAL pending the separate EARN extraction (see earn_provisional_note).
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: TRAFFIC agent built as a NEW STANDALONE agent in FRIDAY Universe (NOT inside Cortex); first traffic
+    assets live with views/clicks evidence.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/30
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2380'
+  related_assignments:
+  - FU-0513
+- id: FU-0420
+  source_id: TASK-EARN-059
+  title: 'Earning agent build: PRODUCTS - packs, ebooks, POD designs, prompts, course'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: Standalone earning agent build — Products (packs, ebooks, POD designs, prompts). EARN record — disposition
+    PROVISIONAL pending the separate EARN extraction (see earn_provisional_note).
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: PRODUCTS agent built as a NEW STANDALONE agent in FRIDAY Universe (NOT inside Cortex); first product
+    live with listing link filed.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/31
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2361'
+  related_assignments:
+  - FU-0514
+- id: FU-0434
+  source_id: TASK-EARN-ANNA
+  title: 'EARN: Anna Founding Builder Program - feasibility + packaging plan (REPO-ONLY first leg)'
+  owner_lane: Earning
+  assignment: reconcile successor
+  outcome: Repo-only feasibility/packaging study. EARN record — disposition PROVISIONAL pending the separate EARN
+    extraction (see earn_provisional_note).
+  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
+    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
+  acceptance: Feasibility note in earning/ — which FRIDAY components port to an Anna App, what UI the Anna edition
+    needs, auth/runtime/memory requirements from the Developer Hub (Build on Anna 101/102), and the review checklist.
+    No exclusivity; IP stays the owner's; anti-cheat noted (internal usage does not count toward Qualified MAU).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Attach successor and closure evidence.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/45
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/TASK-EARN-ANNA-FEASIBILITY.md'
+  prior_pr: '2743'
+  related_assignments:
+  - FU-0566
+- id: FU-0435
+  source_id: TASK-EARN-050
+  title: 'Earning: dropshipping, free-only way - Meesho/GlowRoad reseller account + first 5 products with margins'
+  owner_lane: Earning
+  assignment: reconcile successor
+  outcome: Blocked dropshipping (Meesho/GlowRoad) — deprioritized outside active earning agents. EARN record — disposition
+    PROVISIONAL pending the separate EARN extraction (see earn_provisional_note).
+  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
+    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
+  acceptance: Meesho/GlowRoad reseller account created (free, no store fee, no ads) + first 5 products picked with
+    margins set; live reseller link(s) filed as docs/collaboration/TASK-EARN-050-EVIDENCE.md. Any paid gate kills
+    the route on sight.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Attach successor and closure evidence.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/18/records/46
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2358'
+  related_assignments:
+  - FU-0561
+- id: FU-0511
+  source_id: TASK-EARN-056
+  title: 'Earning agent build: EARN-OPS - storefront watch, views-clicks-orders tracking, payouts'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: EARN-OPS agent build — transferred as standing earning-lane work
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: EARN-OPS agent built as a NEW STANDALONE agent in FRIDAY Universe (NOT inside Cortex - owner correction
+    2026-11-28 ~17:03 IST); storefront watch + views-clicks-orders tracking + payout flags live with evidence.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/0
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2407'
+  related_assignments:
+  - FU-0417
+- id: FU-0512
+  source_id: TASK-EARN-057
+  title: 'Earning agent build: AFFILIATE - EarnKaro/Cuelinks/Amazon profit links, commissions'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: AFFILIATE agent build — transferred as standing earning-lane work
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: AFFILIATE agent built as a NEW STANDALONE agent in FRIDAY Universe (NOT inside Cortex); EarnKaro +
+    Cuelinks profit links live with first commission-tracked link filed.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/1
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2667'
+  related_assignments:
+  - FU-0418
+- id: FU-0513
+  source_id: TASK-EARN-058
+  title: 'Earning agent build: TRAFFIC - Pinterest/Quora/Medium/blog/X/LinkedIn assets, Fiverr Briefs daily'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: TRAFFIC agent build — transferred as standing earning-lane work
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: TRAFFIC agent built as a NEW STANDALONE agent in FRIDAY Universe (NOT inside Cortex); first traffic
+    assets live with views/clicks evidence.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/2
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2380'
+  related_assignments:
+  - FU-0419
+- id: FU-0514
+  source_id: TASK-EARN-059
+  title: 'Earning agent build: PRODUCTS - packs, ebooks, POD designs, prompts, course'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: PRODUCTS agent build — transferred as standing earning-lane work
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: PRODUCTS agent built as a NEW STANDALONE agent in FRIDAY Universe (NOT inside Cortex); first product
+    live with listing link filed.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/3
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2361'
+  related_assignments:
+  - FU-0420
+- id: FU-0515
+  source_id: TASK-EARN-067
+  title: 'Earning Round 2 item 14: CometWorks traffic channels - weekly traffic assets to the live listings'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: CometWorks weekly traffic assets — standing live operation
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: First weekly traffic assets live (Pinterest pins / Quora answers / articles answering real buyer questions,
+    pointing at live listings); views/clicks filed as docs/collaboration/TASK-EARN-067-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/4
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2567'
+- id: FU-0516
+  source_id: TASK-EARN-072
+  title: 'Earning: Gumroad YouTube Creator Starter Pack - first traffic push + views to clicks measurement (sequel
+    of EARN-037 sample pack)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: Gumroad $14 pack traffic & views-to-clicks — standing live operation
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Traffic push live (Pinterest/Quora/Medium per the traffic programme); Gumroad listing clicks + views
+    filed; first views-to-clicks numbers on record.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/5
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2447'
+- id: FU-0517
+  source_id: TASK-EARN-078
+  title: 'Earning: Payhip + Beacons pack listing copy refresh (PayPal PAN verified)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Payhip $19 + Beacons listing refresh — standing live operation (note: Beacons PayPal remains blocked
+    on Error code 14)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Payhip + Beacons store copy for the $19 content pack and $14 YouTube pack refreshed (titles, descriptions,
+    what-is-inside, price points); copy committed under earning/; connection leg stays owner-gated (bank link first,
+    then PayPal connect).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/6
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/
+
+    docs/collaboration/TASK-EARN-078-EVIDENCE.md'
+  prior_pr: '2635'
+- id: FU-0518
+  source_id: TASK-EARN-075
+  title: 'Earning: Redbubble design batch 2 - 5 new typography designs, publish Public'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: Redbubble live POD batch — standing live operation
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 5 new typography designs published Public in the cometworks Redbubble shop (default 10% markup); product
+    links filed as docs/collaboration/TASK-EARN-075-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/7
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-EARN-075-EVIDENCE.md'
+  prior_pr: '2446'
+- id: FU-0519
+  source_id: TASK-EARN-074
+  title: 'Earning: Mercor application lane - India-direct expert-work platform, profile pack + first application
+    (free-only)'
+  owner_lane: Earning
+  assignment: implement or repair
+  outcome: Mercor India-direct free-only application lane — standing live operation
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Mercor profile pack prepared from on-file facts only (no invented credentials); first application
+    filed via the India-direct route; assessment/interview readiness checklist filed as docs/collaboration/TASK-EARN-074-EVIDENCE.md.
+
+    Submission step is owner-gated: the worker prepares, the owner confirms the identity details before submit (personal
+    expert work, like the Handshake lane).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/8
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-EARN-074-EVIDENCE.md'
+  prior_pr: '2448'
+  related_assignments:
+  - FU-0414
+- id: FU-0520
+  source_id: TASK-EARN-076
+  title: 'Earning: Fiverr gig #4 copy pack - fourth gig slot, free-only (queue position 3 only)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Canonical task for churn group B1 — transferred to the earning lane as the group''s single surviving
+    record; the 9 members below collapse into it. Group reason: 10 records → 1 canonical TASK-EARN-076, 9 collapsed
+    (Gemini''s combined closure label, no per-record split)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Gig #4 copy pack committed under earning/: title, description, packages, FAQ, tags - public-facing
+    sales copy, safe for the public repo.
+
+    Gig #4 is distinct from live gigs 1-3 and from the Contra sample line; free-only (no paid tools, no paid promotion).
+
+    Pack states the delivery workflow and the one-tap publish checklist for the owner.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/9
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/fiverr-gig-4-copy-pack.md'
+  prior_pr: '2455'
+- id: FU-0521
+  source_id: TASK-EARN-001
+  title: Recover acceptance evidence for TASK-EARN-001
+  owner_lane: Earning
+  assignment: recover source
+  outcome: A reviewable source decision for TASK-EARN-001
+  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
+    evidence. Submit the recovered brief for review before assigning implementation.
+  acceptance: Identify the original work and successor by ID and revision. Attach the recorded behavior and an independent
+    verdict, or document the specific missing source and keep execution blocked.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/10
+- id: FU-0522
+  source_id: TASK-EARN-003
+  title: Recover acceptance evidence for TASK-EARN-003
+  owner_lane: Earning
+  assignment: recover source
+  outcome: A reviewable source decision for TASK-EARN-003
+  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
+    evidence. Submit the recovered brief for review before assigning implementation.
+  acceptance: Identify the original work and successor by ID and revision. Attach the recorded behavior and an independent
+    verdict, or document the specific missing source and keep execution blocked.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/11
+- id: FU-0523
+  source_id: TASK-EARN-032
+  title: 'EARN: Level-1 gig pack - Resume & LinkedIn Profile Writing gig copy (Gig Pack #2, Gig 6)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: Level-1 gig pack - Resume & LinkedIn Profile Writing gig copy (Gig Pack #2, Gig 6)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Publish-ready copy pack from earning-project/fiverr-gig-pack-2.md Gig 6: title, tags, $20/$35/$60
+    tiers per the owner''s 2026-11-23 restructure, description, plus 2 sample resume/LinkedIn samples; deliverable
+    committed via PR under earning/.
+
+    FREE-ONLY; copy only - no publish until Level 1 (10 slots).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/12
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2256'
+- id: FU-0524
+  source_id: TASK-EARN-040
+  title: 'EARN: Fiverr Gig Pack #2 - email-sequences copy pack (earning lane)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: Fiverr Gig Pack #2 - email-sequences copy pack (earning lane)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Email-sequences copy pack filed under earning/ (5-sequence nurture + launch sequence, Fiverr-tiered:
+    Basic/Standard/Premium lengths per the $20/$35/$60 tiers); sales copy is public-facing, safe for the public
+    repo.
+
+    Pack is drafted, not published: Fiverr new-seller limit is 4 gigs (all used) until Level 1; publishing waits
+    on Level 1.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/13
+  inspect: 'earning/
+
+    docs/collaboration/WORK_BOARD.yaml'
+  prior_pr: '2183'
+- id: FU-0525
+  source_id: TASK-EARN-041
+  title: 'EARN: Fiverr Gig Pack #2 - podcast scripts/show-notes copy pack (earning lane)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: Fiverr Gig Pack #2 - podcast scripts/show-notes copy pack (earning lane)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Podcast scripts/show-notes copy pack filed under earning/ (episode script template + show-notes template
+    + 2 worked samples, Fiverr-tiered lengths); sales copy is public-facing, safe for the public repo.
+
+    Pack is drafted, not published: Fiverr new-seller limit is 4 gigs (all used) until Level 1; publishing waits
+    on Level 1.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/14
+  inspect: 'earning/
+
+    docs/collaboration/WORK_BOARD.yaml'
+  prior_pr: '2171'
+- id: FU-0526
+  source_id: TASK-EARN-043
+  title: 'EARN: Fiverr Gig Pack #2 - sales-page copy pack (earning lane)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: Fiverr Gig Pack #2 - sales-page copy pack (earning lane)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Sales-page copy pack filed under earning/ (long-form sales page template + 2 worked samples, Fiverr-tiered
+    lengths); sales copy is public-facing, safe for the public repo.
+
+    Pack is drafted, not published: Fiverr new-seller limit is 4 gigs (all used) until Level 1; publishing waits
+    on Level 1.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/15
+  inspect: 'earning/
+
+    docs/collaboration/WORK_BOARD.yaml'
+  prior_pr: '2143'
+- id: FU-0527
+  source_id: TASK-EARN-044
+  title: 'EARN: Fiverr Gig Pack #2 - resume/LinkedIn copy pack (earning lane)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: Fiverr Gig Pack #2 - resume/LinkedIn copy pack (earning lane)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Resume/LinkedIn copy pack filed under earning/ (resume rewrite template + LinkedIn headline/summary
+    templates + 2 worked samples, Fiverr-tiered lengths); sales copy is public-facing, safe for the public repo.
+
+    Pack is drafted, not published: Fiverr new-seller limit is 4 gigs (all used) until Level 1; publishing waits
+    on Level 1.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/16
+  inspect: 'earning/
+
+    docs/collaboration/WORK_BOARD.yaml'
+  prior_pr: '2152'
+- id: FU-0528
+  source_id: TASK-EARN-046
+  title: Recover acceptance evidence for TASK-EARN-046
+  owner_lane: Earning
+  assignment: recover source
+  outcome: A reviewable source decision for TASK-EARN-046
+  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
+    evidence. Submit the recovered brief for review before assigning implementation.
+  acceptance: Identify the original work and successor by ID and revision. Attach the recorded behavior and an independent
+    verdict, or document the specific missing source and keep execution blocked.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/17
+- id: FU-0529
+  source_id: TASK-EARN-047
+  title: Recover acceptance evidence for TASK-EARN-047
+  owner_lane: Earning
+  assignment: recover source
+  outcome: A reviewable source decision for TASK-EARN-047
+  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
+    evidence. Submit the recovered brief for review before assigning implementation.
+  acceptance: Identify the original work and successor by ID and revision. Attach the recorded behavior and an independent
+    verdict, or document the specific missing source and keep execution blocked.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/18
+- id: FU-0530
+  source_id: TASK-EARN-077
+  title: 'Earning: Contra portfolio sample 2 + Fiverr gig copy refresh (free-only)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Canonical task for churn group B2 — transferred to the earning lane as the group''s single surviving
+    record; the 9 members below collapse into it. Group reason: 10 records → 1 canonical TASK-EARN-077, 9 collapsed
+    (Gemini''s combined closure label, no per-record split)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One Contra portfolio sample + gig copy refresh committed under earning/ on main; no paid tools used.
+
+    Owner publish step is one tap; evidence filed.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/19
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-EARN-077-EVIDENCE.md'
+  prior_pr: '2461'
+  related_assignments:
+  - FU-0411
+- id: FU-0531
+  source_id: TASK-EARN-015
+  title: 'EARN: Contra lane launch - CometWorks profile pack live (owner account step only)'
+  owner_lane: Earning
+  assignment: implement or repair
+  outcome: 'EARN: Contra lane launch - CometWorks profile pack live (owner account step only)'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Contra profile pack is complete under earning/contra/ (headline, about, 4 service listings, rate
+    card, portfolio blurbs, owner setup checklist) - filed in PR #1722.
+
+    The ONLY remaining step is the owner one-time action: create the free Contra account (CometWorks Gmail, name
+    Surendra), paste the pack blocks in, add the 4 portfolio samples and the Payhip link.
+
+    First-money path: a client books a Service or sends a project brief; deliver in 2-3 days; Contra pays out after
+    client approval minus its commission. No upfront spend at any point (free-only).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/20
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/contra/profile-pack.md'
+- id: FU-0532
+  source_id: TASK-EARN-030
+  title: 'EARN: Contra lane start (owner order 2026-11-25: implement all) - owner creates the account, Muse builds
+    the full CometWorks profile + services'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: Contra lane start (owner order 2026-11-25: implement all) - owner creates the account, Muse builds
+    the full CometWorks profile + services'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'OWNER ONE-TIME: create the Contra account with cometbrowser001@gmail.com (Contra was GAP-LIST owner-decision
+    item 4 on 2026-11-24; the owner ordered all lanes implemented on 2026-11-25).
+
+    Profile completed by Muse: CometWorks services mirroring the 4 live Fiverr gigs (SEO blog posts, YouTube scripts,
+    social media content, product descriptions) at matching rates, portfolio built from the existing gig packs under
+    earning/, profile copy filed via PR under earning/.
+
+    Record Contra''s current payout terms and timeline in the task evidence at setup (do not assume). First-money
+    path: the first Contra project payment - Contra has no 14-day new-seller hold of the Fiverr kind.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/21
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2113'
+- id: FU-0533
+  source_id: TASK-EARN-035
+  title: 'EARN: Contra portfolio sample 2 - social pack (local business, 5-day Instagram), per profile-pack section
+    5.3'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: Contra portfolio sample 2 - social pack (local business, 5-day Instagram), per profile-pack section
+    5.3'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Draft the sample social-pack file under earning/contra/samples/ (five days of Instagram captions
+    with hashtag sets and calendar placement, written for a local services business) per earning/contra/profile-pack.md
+    section 5 item 3, ready to attach as a Contra portfolio item.
+
+    Verify first against the live Contra profile (https://contra.com/comet_5iw52nen) whether this sample is already
+    live; if it is, close this task with that evidence instead of duplicating it.
+
+    Free-only: no paid tools. Deliverable is committed via PR into the repo under earning/ (sales copy is public-facing,
+    safe for the public repo).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/22
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/contra/samples/'
+  prior_pr: '2121'
+- id: FU-0534
+  source_id: TASK-EARN-037
+  title: 'Earning: Contra YouTube-script portfolio sample (follow-up EARN-034/036)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Earning: Contra YouTube-script portfolio sample (follow-up EARN-034/036)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Draft a second Contra portfolio sample pack (YouTube scripts: BEFORE -> AFTER -> what changed, and
+    why), Starter-tier length, no invented claims.
+
+    Deliverable committed via PR into the repo under earning/.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/23
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/contra/samples/youtube-scripts-before-after.md'
+  prior_pr: '2396'
+- id: FU-0535
+  source_id: TASK-EARN-038
+  title: 'EARN: Contra portfolio sample 2 - SEO blog-post sample (sequel to EARN-034 YouTube-script sample)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: Contra portfolio sample 2 - SEO blog-post sample (sequel to EARN-034 YouTube-script sample)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One SEO blog-post portfolio sample drafted (brief + finished sample, committed under earning/) and
+    listed on the Contra profile, with the listing link filed as docs/collaboration/TASK-EARN-038-EVIDENCE.md.
+
+    Queue position 3 only; never displaces a FRIDAY queue head.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/24
+  inspect: 'earning/
+
+    docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-EARN-038-EVIDENCE.md'
+  prior_pr: '2356'
+- id: FU-0536
+  source_id: TASK-EARN-039
+  title: 'EARN: Contra portfolio sample 3 - YouTube script sample (earning lane, pos 3 only)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: Contra portfolio sample 3 - YouTube script sample (earning lane, pos 3 only)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: One YouTube-script portfolio sample drafted (brief + finished sample, committed under earning/) and
+    listed on the Contra profile, with the listing link filed as docs/collaboration/TASK-EARN-039-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/25
+  inspect: 'earning/
+
+    docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-EARN-039-EVIDENCE.md'
+  prior_pr: '2172'
+- id: FU-0537
+  source_id: TASK-EARN-042
+  title: 'EARN: Contra portfolio sample 4 - SEO-posts sample (earning lane)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: Contra portfolio sample 4 - SEO-posts sample (earning lane)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Contra portfolio sample 4 (SEO posts) filed under earning/ (3 worked SEO-post samples + profile blurb);
+    Contra profile is live (cometworks); sample 3 (YouTube script) is TASK-EARN-039.
+
+    Sample is drafted for the Contra profile; no paid promotion, free-only.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/26
+  inspect: 'earning/
+
+    docs/collaboration/WORK_BOARD.yaml'
+  prior_pr: '2132'
+- id: FU-0538
+  source_id: TASK-EARN-045
+  title: 'EARN: Contra portfolio sample 5 - podcast-scripts sample (earning lane)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: Contra portfolio sample 5 - podcast-scripts sample (earning lane)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Podcast-scripts sample delivered under earning/contra/sample-5/ (script + show notes), ready to list
+    on Contra.
+
+    Brief is self-contained; free-only, no paid tools.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/27
+  inspect: 'earning/contra/sample-5/
+
+    docs/collaboration/WORK_BOARD.yaml'
+  prior_pr: '2166'
+- id: FU-0539
+  source_id: TASK-EARN-049
+  title: 'EARN: Contra portfolio sample 6 - product-descriptions sample (earning lane)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: Contra portfolio sample 6 - product-descriptions sample (earning lane)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Finished e-commerce product-descriptions sample (3 products, $20/$45/$85 tiers style) committed under
+    earning/, listed on the Contra profile, link filed as docs/collaboration/TASK-EARN-049-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/28
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-EARN-049-EVIDENCE.md
+
+    earning/'
+  prior_pr: '2344'
+- id: FU-0540
+  source_id: TASK-EARN-073
+  title: 'Earning: KDP ebook - second title pack (sequel of EARN-022; publish owner-gated, pack + evidence)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Canonical task for churn group B3 — transferred to the earning lane as the group''s single surviving
+    record; the 2 members below collapse into it. Group reason: Single KDP/ebook queue waiting on Amazon sign-in'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Second KDP title pack drafted + fact-checked (no invented claims); evidence filed; publish leg owner-gated
+    and stated, never faked.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/29
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2450'
+- id: FU-0541
+  source_id: TASK-EARN-022
+  title: 'EARN: KDP ebook (owner order 2026-11-25: implement all) - owner KDP account + tax interview, full short
+    ebook built from the EARN-004 lead magnet, listing live'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: KDP ebook (owner order 2026-11-25: implement all) - owner KDP account + tax interview, full short
+    ebook built from the EARN-004 lead magnet, listing live'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'OWNER ONE-TIME: create the Amazon KDP account and complete the tax interview (lane was GAP-LIST owner-decision
+    item 6 on 2026-11-24; owner ordered implementation 2026-11-25).
+
+    Manuscript completed from TASK-EARN-004''s lead-magnet eBook (outline + first chapter already exist): full short
+    ebook + cover + listing copy filed under earning/; the AI-content disclosure is made in the KDP publishing flow
+    (Amazon requires it).
+
+    Honest timeline, to be stated in the listing pack: KDP royalties pay about 60 days after the month of sale -
+    seed lane, December money NOT expected.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/30
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2401'
+- id: FU-0542
+  source_id: TASK-EARN-064
+  title: 'Earning Round 2 item 11: ebook distribution - Draft2Digital + Google Books (owner book)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Earning Round 2 item 11: ebook distribution - Draft2Digital + Google Books (owner book)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Ebook distribution set up on Draft2Digital and Google Books (free); owner book listed; live listing
+    links filed as docs/collaboration/TASK-EARN-064-EVIDENCE.md. KDP sitting is owner-side when the book is ready.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/31
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2532'
+- id: FU-0543
+  source_id: TASK-EARN-070
+  title: 'Earning Round 3: Fourthwall - free storefront + first product listed from existing packs'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Canonical task for churn group B4 — transferred to the earning lane as the group''s single surviving
+    record; the 6 members below collapse into it. Group reason: Consolidate secondary free storefronts into one
+    tracker behind Payhip/Gumroad'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Fourthwall storefront live (free) + first digital product listed from the existing packs; storefront
+    + listing links filed as docs/collaboration/TASK-EARN-070-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/32
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/
+
+    docs/collaboration/TASK-EARN-070-EVIDENCE.md'
+  prior_pr: '2449'
+- id: FU-0544
+  source_id: TASK-EARN-020
+  title: 'EARN: itch.io Direct second product (owner order 2026-11-25: implement all) - owner account + tax interview,
+    product page live from existing packs'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: itch.io Direct second product (owner order 2026-11-25: implement all) - owner account + tax interview,
+    product page live from existing packs'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'OWNER ONE-TIME: create the itch.io account and complete the itch.io Direct tax interview (lane was
+    GAP-LIST owner-decision item 5 on 2026-11-24; owner ordered implementation 2026-11-25).
+
+    Product page live: a second digital product built from existing material (the lead-magnet eBook from TASK-EARN-004,
+    or the 30-day social content pack), with files, page copy and pricing filed via PR under earning/.
+
+    First-money path: the first Direct sale (itch.io Direct pays the seller directly, no platform hold). If payout
+    turns out to need a gateway the owner has not connected, record that blocker honestly in evidence - do not claim
+    the lane is buyable until a test checkout proves it.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/33
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/itchio/product-3/README-listing.md
+
+    earning/itchio/product-3/source/01-the-7-day-email-list-starter-kit.md
+
+    earning/itchio/product-3/source/02-day-1-worksheet.md
+
+    docs/collaboration/TASK-EARN-020-EVIDENCE.md'
+  prior_pr: '2390'
+- id: FU-0545
+  source_id: TASK-EARN-033
+  title: Recover acceptance evidence for TASK-EARN-033
+  owner_lane: Earning
+  assignment: recover source
+  outcome: A reviewable source decision for TASK-EARN-033
+  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
+    evidence. Submit the recovered brief for review before assigning implementation.
+  acceptance: Identify the original work and successor by ID and revision. Attach the recorded behavior and an independent
+    verdict, or document the specific missing source and keep execution blocked.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/34
+- id: FU-0546
+  source_id: TASK-EARN-051
+  title: 'Earning: Ko-fi Shop - account + both digital products listed'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Earning: Ko-fi Shop - account + both digital products listed'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Ko-fi Shop account created (free) + both digital products (YouTube Creator Starter Pack, social content
+    pack) listed; live shop/listing links filed as docs/collaboration/TASK-EARN-051-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/35
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2752'
+- id: FU-0547
+  source_id: TASK-EARN-052
+  title: 'Earning: PromptBase - account + first prompt pack listed'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Earning: PromptBase - account + first prompt pack listed'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: PromptBase account created (free) + first prompt pack listed; live listing link filed as docs/collaboration/TASK-EARN-052-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/36
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2346'
+- id: FU-0548
+  source_id: TASK-EARN-063
+  title: 'Earning Round 2 item 10: Creative Market - shop + first digital products listed'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Earning Round 2 item 10: Creative Market - shop + first digital products listed'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Creative Market shop opened (free); first digital products listed; live shop/listing links filed as
+    docs/collaboration/TASK-EARN-063-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/37
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2561'
+- id: FU-0549
+  source_id: TASK-EARN-068
+  title: 'Earning Round 3: Whop - storefront + first digital product listed (from existing packs)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Earning Round 3: Whop - storefront + first digital product listed (from existing packs)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Whop storefront live (free) + first digital product listed from the existing packs; storefront + listing
+    links filed as docs/collaboration/TASK-EARN-068-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/38
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2366'
+- id: FU-0550
+  source_id: TASK-EARN-079
+  title: 'Earning: Shutterstock Contributor first batch - 10 stock designs, title + keyword copy, upload pack (free-only)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Canonical task for churn group B5 — transferred to the earning lane as the group''s single surviving
+    record; the 5 members below collapse into it. Group reason: Overlapping Adobe Stock/Shutterstock/Wirestock batches'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 10 designs (from the Redbubble typography batch) packaged with titles + keywords under earning/; upload
+    only if the Contributor account is already verified, else the pack is handed off; no paid tools.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/39
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3158'
+  related_assignments:
+  - FU-0413
+- id: FU-0551
+  source_id: TASK-EARN-017
+  title: 'EARN: Adobe Stock labelled-AI lane - batch 1 upload (owner contributor account step only)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: Adobe Stock labelled-AI lane - batch 1 upload (owner contributor account step only)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Adobe Stock lane is fully prepared under earning/adobe-stock/: starter batch plan (labelling rules,
+    Adobe-only because Shutterstock/Getty/Freepik prohibit AI uploads), 20 generation-ready asset briefs, and spreadsheet-ready
+    titles/keywords for all 20 assets - filed in PR #1725.
+
+    The ONLY remaining owner step is one-time: create the free Adobe Stock Contributor account (CometWorks Gmail,
+    name Surendra) and complete the tax form it presents. The team then generates the 20 assets from the briefs
+    with free tools and prepares the upload set.
+
+    Every upload carries the generative-AI declaration - no exceptions; an unlabelled AI upload risks the account.
+
+    First-money path: assets pass review, a buyer licences one, royalties accrue (33% standard for images) toward
+    the $25 payout threshold, paid via the owner payout method. This is the slow compounding lane by design.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/40
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/adobe-stock/starter-batch-plan.md
+
+    earning/adobe-stock/asset-briefs-batch-1.md
+
+    earning/adobe-stock/titles-keywords-batch-1.md'
+  prior_pr: '2559'
+- id: FU-0552
+  source_id: TASK-EARN-021
+  title: 'EARN: Adobe Stock labelled-AI seeding (owner order 2026-11-25: implement all) - owner contributor account,
+    compliant AI-labelled asset batch uploaded'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: Adobe Stock labelled-AI seeding (owner order 2026-11-25: implement all) - owner contributor account,
+    compliant AI-labelled asset batch uploaded'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'OWNER ONE-TIME: create the Adobe Stock contributor account and complete its tax form (lane was GAP-LIST
+    owner-decision item 6 on 2026-11-24; owner ordered implementation 2026-11-25).
+
+    First batch prepared and uploaded from the existing gig-image pipeline: every AI asset labelled as AI-generated
+    in the Adobe Stock flow (labelled AI is allowed; UNLABELLED AI uploads are a ban offence - the label is part
+    of acceptance), titles and keywords written per asset.
+
+    Honest timeline, to be stated in the upload pack: Adobe Stock pays 45 days after the first sale - this is a
+    seed lane and December money is NOT expected from it.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/41
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2303'
+- id: FU-0553
+  source_id: TASK-EARN-053
+  title: 'Earning: Shutterstock Contributor - account + first batch submitted'
+  owner_lane: Earning
+  assignment: implement or repair
+  outcome: 'Earning: Shutterstock Contributor - account + first batch submitted'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Shutterstock Contributor account created (free) + first batch of images submitted; live contributor
+    link / submission receipt filed as docs/collaboration/TASK-EARN-053-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/42
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+- id: FU-0554
+  source_id: TASK-EARN-061
+  title: 'Earning Round 2 item 8: Wirestock + Freepik + Pond5 - stock contributor accounts + first uploads'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Earning Round 2 item 8: Wirestock + Freepik + Pond5 - stock contributor accounts + first uploads'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Contributor accounts created (free) on Wirestock, Freepik and Pond5; first assets uploaded to each;
+    live contributor/upload links filed as docs/collaboration/TASK-EARN-061-EVIDENCE.md. Any paid gate kills the
+    route on sight.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/43
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2649'
+- id: FU-0555
+  source_id: TASK-EARN-069
+  title: 'Earning Round 3: Shutterstock Contributor - free contributor account + first upload batch with metadata'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Earning Round 3: Shutterstock Contributor - free contributor account + first upload batch with metadata'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Shutterstock Contributor account live (free) + first upload batch with metadata filed; contributor
+    dashboard + upload links filed as docs/collaboration/TASK-EARN-069-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/44
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/
+
+    docs/collaboration/TASK-EARN-069-EVIDENCE.md'
+  prior_pr: '2369'
+- id: FU-0556
+  source_id: TASK-EARN-071
+  title: 'Earning Round 3: Spreadshop (print-on-demand) - free storefront + first product listed from existing designs'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Canonical task for churn group B6 — transferred to the earning lane as the group''s single surviving
+    record; the 1 members below collapse into it. Group reason: Spreadshop/POD wave 2 folded together'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Spreadshop storefront live (free) + first product listed from the existing Redbubble typography designs;
+    storefront + listing links filed as docs/collaboration/TASK-EARN-071-EVIDENCE.md. Any paid gate kills the route.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/45
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/
+
+    docs/collaboration/TASK-EARN-071-EVIDENCE.md'
+  prior_pr: '2394'
+- id: FU-0557
+  source_id: TASK-EARN-062
+  title: 'Earning Round 2 item 9: print-on-demand wave 2 - three more POD stores (free-only)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Earning Round 2 item 9: print-on-demand wave 2 - three more POD stores (free-only)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Three more print-on-demand stores opened (free, no store fee, no ads); first designs listed on each;
+    live store/listing links filed as docs/collaboration/TASK-EARN-062-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/46
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2392'
+- id: FU-0558
+  source_id: TASK-EARN-026
+  title: 'EARN: bug-bounty lane (owner order 2026-11-25: PURSUE) - adopt the Claude-BugHunter workflow, hunt beginner-scope
+    programmes, human-reviewed reports only'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'Canonical task for churn group B7 — transferred to the earning lane as the group''s single surviving
+    record; the 1 members below collapse into it. Group reason: Practice plan folded into active Claude-BugHunter
+    pursuit'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Method (reel DgAaMVKh8ig, @ashutoshwithclaude, watched in full 2026-11-24): companies pay the public
+    to find bugs in their apps (bug bounty); Meta''s programme states a $500 minimum per real bug; the workflow
+    uses the free elementalsouls/Claude-BugHunter GitHub skill bundle (83 skills - it scouts the target, tests weak
+    spots, and drafts the report). The reel''s $40,000-at-one-live-event figure is an UNVERIFIED creator claim and
+    is not a target.
+
+    Adopt the bundle as the hunting workflow under fleet security rules: test ONLY programmes whose published scope
+    explicitly permits it; nothing outside scope, ever.
+
+    OWNER ONE-TIME: create accounts on HackerOne and Bugcrowd (and Meta Bug Bounty) using cometbrowser001@gmail.com.
+    Muse does all hunting and report drafting; the owner reviews and submits each report himself (programmes hold
+    the account holder responsible; every AI-drafted report is human-reviewed before submit).
+
+    Learning base folded into the workflow notes under earning/: reel DV9IyW1jCeJ (@itshahirx) curated bug-bounty
+    / security resources from the full-watch corpus.
+
+    Done = workflow adopted + first valid report submitted on a beginner-scope programme. First-money path: the
+    programme''s bounty on the first accepted report. Honest expectation: slow and uncertain - most first reports
+    are duplicates or out of scope.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/47
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2185'
+- id: FU-0559
+  source_id: TASK-EARN-019
+  title: 'EARN: bug-bounty lane - 30-day legal practice plan, then first programme (owner accounts step only)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: 'EARN: bug-bounty lane - 30-day legal practice plan, then first programme (owner accounts step only)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Methodology pack is complete under earning/bug-bounty/ in PR #1728: platform comparison (HackerOne,
+    Bugcrowd, Intigriti, YesWeHack - free-only signup facts), legal scope rules (only in-scope targets, never test
+    outside a programme scope), free tooling list, 30-day learning and practice plan using only legal practice targets
+    (PortSwigger Academy, Hack The Box free tier), and the exact owner account list.
+
+    NO testing of any live target is part of this task or has been done. Practice is labs only; live work begins
+    only after the day-30 go/no-go review, inside one named programme scope.
+
+    The ONLY owner step is one-time: create the free accounts listed in earning/bug-bounty/README.md (HackerOne,
+    Bugcrowd, PortSwigger Academy, Hack The Box; Intigriti and YesWeHack later).
+
+    First-money path: 30-day plan completes, go decision at review, one beginner-friendly public programme is hunted
+    within its scope, first valid report pays the first bounty (realistically 2-4 months; duplicates and out-of-scope
+    findings pay zero).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/48
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/bug-bounty/README.md
+
+    earning/bug-bounty/platform-comparison.md
+
+    earning/bug-bounty/scope-and-legal-rules.md
+
+    earning/bug-bounty/tooling.md
+
+    earning/bug-bounty/30-day-plan.md'
+  prior_pr: '2709'
+- id: FU-0560
+  source_id: TASK-EARN-055
+  title: 'Earning Round 3 route 16: Test IO + TesterWork + Testbirds - crowdtesting, per-bug pay via Payoneer/Wise'
+  owner_lane: Earning
+  assignment: implement or repair
+  outcome: Explicitly names Payoneer ('per-bug pay via Payoneer/Wise'). Surendra has NOT adopted Payoneer and has
+    ordered it never to be re-raised — permanently dead regardless of its crowdtesting content. Gemini confirmed
+    this disposition on the record; it matches the owner's rule, so no coordinator override was needed.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Crowdtesting accounts created (free) on Test IO + TesterWork + Testbirds; first paid test or bug filed;
+    live links filed as docs/collaboration/TASK-EARN-055-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/49
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  related_assignments:
+  - FU-0415
+- id: FU-0561
+  source_id: TASK-EARN-050
+  title: 'Earning: dropshipping, free-only way - Meesho/GlowRoad reseller account + first 5 products with margins'
+  owner_lane: Earning
+  assignment: implement or repair
+  outcome: Blocked Meesho/GlowRoad dropshipping outside the 4 active earning agents and live storefronts.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Meesho/GlowRoad reseller account created (free, no store fee, no ads) + first 5 products picked with
+    margins set; live reseller link(s) filed as docs/collaboration/TASK-EARN-050-EVIDENCE.md. Any paid gate kills
+    the route on sight.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/50
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2358'
+  related_assignments:
+  - FU-0435
+- id: FU-0562
+  source_id: TASK-EARN-005
+  title: 'EARN: sales page copy pack for the 19-dollar digital product'
+  owner_lane: Earning
+  assignment: implement or repair
+  outcome: Blocked early $19 sales-page draft; Payhip $19 listing is already live (TASK-EARN-078 / TASK-EARN-056).
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Sales page copy (headline, benefits, FAQ, call to action) committed under earning/, ready for the
+    owner to approve.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/51
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/TASK-EARN-005-GROUNDING.md'
+- id: FU-0563
+  source_id: TASK-EARN-024
+  title: 'EARN: clipping-campaign lane - join Content Rewards / Whop / clip.tech campaigns for GTA 6 clips, campaign
+    tracker, first approved campaign payout'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: GTA 6 clipping-campaign lane; VyralX GTA 6 series (TASK-VYR-081) is blocked and superseded by the standing
+    pet/funny POV & anime subtitle-Shorts format.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Method (watches Df5V_2anUAj @murphmaxxing, Df-NMPUFbEx @startclipping, Df6oHpmJ5Yz): clippers join
+    campaigns on Content Rewards (contentrewards.com), Whop and clip.tech, cut clips from the streams each campaign
+    brief allows, post them, and are paid per approved view by the platform - not by YouTube.
+
+    Honest limits from the source post itself (Df5V_2anUAj did the math so we do not have to guess): the best real
+    GTA 6 campaign it found pays $2 per 1,000 views, caps at $150 per clip, and takes a 10% platform fee; influencer
+    claims of $5K per million views are called false by that same post. Other campaigns in its table pay $0.70-$1.00
+    per 1K with $35-$100 caps. Volume is the whole game; per-clip money is small.
+
+    Rights limits, binding on this lane: YouTube pays nothing on raw compiled clips (reused-content policy); Rockstar/Take-Two
+    fan-content rules are non-commercial with takedown at will; Rockstar runs NONE of these campaigns. Income exists
+    only under each campaign platform''s own terms, and clips are made ONLY from the streams/footage a live campaign
+    brief explicitly allows. Clips are produced by the TASK-VYR-081 pipeline in VyralX''s model (narration, subtitles,
+    BGM) - never raw re-uploads.
+
+    Worker deliverables: (1) a campaigns tracker under earning/ in the Df5V_2anUAj pattern - per campaign: platform,
+    pay per 1K views, cap per clip, budget left, rules, ranked by budget left, refreshed on a stated cadence; (2)
+    the hand-off flow from tracker to TASK-VYR-081 production to campaign submission; (3) first campaign clip submitted
+    under a live brief once accounts exist.
+
+    OWNER ONE-TIME (exact steps): (1) create a Whop account with cometbrowser001@gmail.com and complete its payout
+    setup in Whop settings; (2) create a Content Rewards account with the same email and complete its payout setup;
+    (3) create a clip.tech account with the same email and complete its payout setup; (4) in each platform, connect
+    the payout method it requires - the owner does this himself inside the platform; Muse never sees or handles
+    payout credentials. Until the accounts exist the worker builds everything else.
+
+    Done = tracker live with current campaigns ranked + first clip submitted under a live campaign brief. First-money
+    path: the first approved campaign payout (small dollars by design - see the rate table above).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/52
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2719'
+- id: FU-0564
+  source_id: TASK-EARN-065
+  title: 'Earning Round 2 item 12: uTest - crowdtesting account + first paid test cycle'
+  owner_lane: Earning
+  assignment: implement or repair
+  outcome: Blocked uTest crowdtesting, owner-account-gated distraction from live revenue assets.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: uTest account created (free); first paid test cycle completed or first bug filed; live links filed
+    as docs/collaboration/TASK-EARN-065-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/53
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+  prior_pr: '2511'
+- id: FU-0565
+  source_id: TASK-EARN-066
+  title: 'Earning Round 2 item 13: DataAnnotation + Outlier - paid AI-training work, accounts + first tasks'
+  owner_lane: Earning
+  assignment: implement or repair
+  outcome: Owner-gated DataAnnotation/Outlier AI-training outside the 4 earning agents (superseded by India-direct
+    TASK-EARN-074 Mercor if pursued).
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Accounts created (free) on DataAnnotation and Outlier; first paid tasks completed; live links filed
+    as docs/collaboration/TASK-EARN-066-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/54
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/'
+- id: FU-0566
+  source_id: TASK-EARN-ANNA
+  title: 'EARN: Anna Founding Builder Program - feasibility + packaging plan (REPO-ONLY first leg)'
+  owner_lane: Earning
+  assignment: verify existing behavior
+  outcome: Repo-only feasibility and packaging study.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Feasibility note in earning/ — which FRIDAY components port to an Anna App, what UI the Anna edition
+    needs, auth/runtime/memory requirements from the Developer Hub (Build on Anna 101/102), and the review checklist.
+    No exclusivity; IP stays the owner's; anti-cheat noted (internal usage does not count toward Qualified MAU).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/20/records/55
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    earning/TASK-EARN-ANNA-FEASIBILITY.md'
+  prior_pr: '2743'
+  related_assignments:
+  - FU-0434

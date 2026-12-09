@@ -1,0 +1,2602 @@
+- id: FU-0012
+  source_id: TASK-REL-047-C
+  title: 'Re-prove REL-045 TUNE 4: IntelX''s instantiated AIUniverseProvider runs a 60s timeout (50s controlled
+    response survives)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: The instantiated AIUniverseProvider used by the live IntelX service is shown to carry timeout_seconds
+    = 60.0, and a controlled 50-second response is NOT terminated by the client.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'The instantiated AIUniverseProvider carries timeout_seconds = 60.0
+
+    Controlled delayed-response test: a 50s response is not terminated by the 60s client'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1a_stratex/batch/records/6
+  inspect: 'IntelX service (IntelX-Server)
+
+    IntelX/intelx/models/ai_universe_provider.py (AIUniverseProvider.timeout_seconds)
+
+    IntelX/intelx/models/gateway.py (instantiation site)'
+  prior_pr: '3450'
+- id: FU-0092
+  source_id: TASK-REL-018
+  title: Still valid today as a fail-closed provenance guardrail — needs fresh probe on IntelX-Server:8004 (also
+    checking whether statsforecast is now installed there).
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: Still valid today as a fail-closed provenance guardrail — needs fresh probe on IntelX-Server:8004 (also
+    checking whether statsforecast is now installed there).
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'CI run URL missing (prose only); deploy & live probe stale-host (probed Nov 14 on Oracle Server 1
+    — Futuris now runs on IntelX-Server:8004, FRIDAY on FRIDAY-Server); independent verdict missing (owner: muse_ai,
+    self-reported).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/4/records/0
+  evidence_gap: 'CI run URL missing (prose only); deploy & live probe stale-host (probed Nov 14 on Oracle Server
+    1 — Futuris now runs on IntelX-Server:8004, FRIDAY on FRIDAY-Server); independent verdict missing (owner: muse_ai,
+    self-reported).'
+- id: FU-0093
+  source_id: TASK-FUT-002
+  title: Still valid today; re-probe on IntelX-Server:8004 alongside TASK-FUT-003.
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: Still valid today; re-probe on IntelX-Server:8004 alongside TASK-FUT-003.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'CI run URL missing (two repo-policy jobs were RED on PR #235; Fleet CD ID 43648140455 unlinked);
+    deploy & live probe stale-host (Oracle Server 1:8004, Nov 15; initially failed on Oracle JSON bug until FUT-003
+    landed); independent verdict missing (muse_ai self-reported).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/4/records/1
+  evidence_gap: 'CI run URL missing (two repo-policy jobs were RED on PR #235; Fleet CD ID 43648140455 unlinked);
+    deploy & live probe stale-host (Oracle Server 1:8004, Nov 15; initially failed on Oracle JSON bug until FUT-003
+    landed); independent verdict missing (muse_ai self-reported).'
+- id: FU-0094
+  source_id: TASK-FUT-003
+  title: Still valid today; re-probe /trends, /simulate, and scheduler reads on IntelX-Server:8004.
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: Still valid today; re-probe /trends, /simulate, and scheduler reads on IntelX-Server:8004.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'CI run URL missing (two repo-policy jobs were RED on PR #259; Fleet CD ID 43662019118 unlinked);
+    deploy & live probe stale-host (Oracle Server 1:8004, Nov 15); independent verdict missing (muse_ai self-reported).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/4/records/2
+  evidence_gap: 'CI run URL missing (two repo-policy jobs were RED on PR #259; Fleet CD ID 43662019118 unlinked);
+    deploy & live probe stale-host (Oracle Server 1:8004, Nov 15); independent verdict missing (muse_ai self-reported).'
+- id: FU-0096
+  source_id: TASK-REL-016
+  title: Valid today (needs IntelX-Server:8005 re-probe) — fail-closed unsynthesised_raw_findings preservation on
+    synthesis failure still applies.
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: Valid today (needs IntelX-Server:8005 re-probe) — fail-closed unsynthesised_raw_findings preservation
+    on synthesis failure still applies.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'CI run URL missing (prose only; Fleet CD ID 43600585472 unlinked); deploy & live probe stale-host
+    (probed Nov 14 on Oracle Server 1 — IntelX now runs on IntelX-Server:8005; success path never observed live);
+    independent verdict missing (owner: muse_ai, self-reported).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/5/records/0
+  evidence_gap: 'CI run URL missing (prose only; Fleet CD ID 43600585472 unlinked); deploy & live probe stale-host
+    (probed Nov 14 on Oracle Server 1 — IntelX now runs on IntelX-Server:8005; success path never observed live);
+    independent verdict missing (owner: muse_ai, self-reported).'
+- id: FU-0098
+  source_id: TASK-REL-017
+  title: Valid today (needs IntelX-Server:8005 re-probe) — threat-intel/OSINT no_real_data_source / simulated:true
+    honesty & mounted real engines still apply.
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: Valid today (needs IntelX-Server:8005 re-probe) — threat-intel/OSINT no_real_data_source / simulated:true
+    honesty & mounted real engines still apply.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: CI run URLs missing (prose only); deploy & live probe stale-host (Oracle Server 1, Nov 14; emulation
+    execute/gaps were in-process ASGI only); independent verdict missing (muse_ai self-reported).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/5/records/2
+  evidence_gap: CI run URLs missing (prose only); deploy & live probe stale-host (Oracle Server 1, Nov 14; emulation
+    execute/gaps were in-process ASGI only); independent verdict missing (muse_ai self-reported).
+- id: FU-0099
+  source_id: TASK-REL-038
+  title: Valid today (needs IntelX-Server:8005 re-probe) — local-only sharing honesty + Oracle ADB research_live
+    persistence & TolerantJSON read-back still apply.
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: Valid today (needs IntelX-Server:8005 re-probe) — local-only sharing honesty + Oracle ADB research_live
+    persistence & TolerantJSON read-back still apply.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'CI run URLs missing for PRs #227/#238 (layout/policy checks were RED on PR #238; Fleet CD IDs unlinked);
+    deploy & live probe stale-host (Oracle Server 1, Nov 15); independent verdict missing (muse_ai self-reported).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/5/records/3
+  evidence_gap: 'CI run URLs missing for PRs #227/#238 (layout/policy checks were RED on PR #238; Fleet CD IDs unlinked);
+    deploy & live probe stale-host (Oracle Server 1, Nov 15); independent verdict missing (muse_ai self-reported).'
+- id: FU-0100
+  source_id: TASK-INT-009
+  title: Valid & core today (needs IntelX-Server:8005 re-probe) — live quote re-verification, >=80% entailment screen
+    & reaudit_live_research.py gate IntelX's grounded findings.
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: Valid & core today (needs IntelX-Server:8005 re-probe) — live quote re-verification, >=80% entailment
+    screen & reaudit_live_research.py gate IntelX's grounded findings.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Merged commit SHA missing (only PR #556 merged cited); CI run URL missing (and REL-052 proved INT-009
+    broke root CI test_grounded_research_synthesis.py); deploy & live probe stale-host (Oracle Server 1, Nov 17,
+    no deployed SHA); independent verdict missing (muse_ai, unnamed intelx-proofs-b).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/5/records/4
+  evidence_gap: 'Merged commit SHA missing (only PR #556 merged cited); CI run URL missing (and REL-052 proved INT-009
+    broke root CI test_grounded_research_synthesis.py); deploy & live probe stale-host (Oracle Server 1, Nov 17,
+    no deployed SHA); independent verdict missing (muse_ai, unnamed intelx-proofs-b).'
+- id: FU-0101
+  source_id: TASK-INT-007
+  title: IntelX standing research watches — design + v1 (AI model releases watch, end-to-end)
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX standing research watches — design + v1 (AI model releases watch, end-to-end)
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Design for three standing watches (AI model releases, crypto market structure, India tech/regulatory)
+    with structural dedupe and an explicit noise budget per watch, recorded in IntelX/docs/STANDING_WATCHES.md.
+
+    v1 implements ONE watch end-to-end (ai_model_releases) and proves it live: fires once on a real item, stays
+    silent on duplicates.
+
+    Alerts leave IntelX as PRO-001 envelopes (schema intelx.watch_alert/1, stable dedupe_key, quiet_hours_exempt=false)
+    appended to a JSONL outbox.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/5/records/5
+  inspect: 'IntelX/intelx/watches/engine.py
+
+    IntelX/intelx/watches/__init__.py
+
+    IntelX/intelx/watches/run_once.py
+
+    IntelX/intelx/core/settings.py
+
+    IntelX/intelx/app/lifespan.py
+
+    IntelX/docs/STANDING_WATCHES.md
+
+    IntelX/tests/test_standing_watches.py'
+  evidence_gap: 'Merged commit SHAs missing for PRs #600/#817/#859; CI run URLs missing (sandbox couldn''t run pytest,
+    so CI was the sole test gate); deploy & live probe stale-host (Oracle Server 1, Nov 17; crypto_market_structure
+    stayed disabled/unproven); independent verdict missing (muse_ai self-reported).'
+  prior_pr: '600'
+- id: FU-0102
+  source_id: TASK-INT-011
+  title: Valid today (needs IntelX-Server:8005 re-probe) — canonical-store projection from research_live into Oracle
+    ADB still applies.
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: Valid today (needs IntelX-Server:8005 re-probe) — canonical-store projection from research_live into
+    Oracle ADB still applies.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: CI run URL missing (landed via direct commit f346da39; local pytest blocked EPERM, so CI was the sole
+    gate); deploy & live probe stale-host (Oracle Server 1, Nov 17, no deployed SHA); independent verdict missing
+    (muse_ai, unnamed intelx-proofs-a).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/5/records/6
+  evidence_gap: CI run URL missing (landed via direct commit f346da39; local pytest blocked EPERM, so CI was the
+    sole gate); deploy & live probe stale-host (Oracle Server 1, Nov 17, no deployed SHA); independent verdict missing
+    (muse_ai, unnamed intelx-proofs-a).
+- id: FU-0171
+  source_id: TASK-INT-FAM-A
+  title: Fast-lane / instant-lane live proof churn — proof runs, sequels, re-proofs and fast-lane transport proof
+    runs
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: Fast-lane / instant-lane live proof churn — proof runs, sequels, re-proofs and fast-lane transport proof
+    runs
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Fast-lane / instant-lane live proof churn — proof runs, sequels, re-proofs and fast-lane transport
+    proof runs
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/0
+- id: FU-0172
+  source_id: TASK-P22-442
+  title: 'IntelX: fast-lane live proof - one real alert end-to-end'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof - one real alert end-to-end'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: One real alert end-to-end with evidence, or the armed-state evidence and wait state (kill switch stays
+    OFF).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/0/members_merge_duplicate/0
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3375'
+- id: FU-0173
+  source_id: TASK-INT-FAM-B
+  title: Synthesis-failure excerpt preservation pair
+  owner_lane: IntelX
+  assignment: reconcile successor
+  outcome: Synthesis-failure excerpt preservation pair
+  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
+    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
+  acceptance: Synthesis-failure excerpt preservation pair
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Attach successor and closure evidence.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/1
+- id: FU-0174
+  source_id: TASK-INT-FAM-C
+  title: Topic-query live leg + search-provider fix pair
+  owner_lane: IntelX
+  assignment: reconcile successor
+  outcome: Topic-query live leg + search-provider fix pair
+  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
+    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
+  acceptance: Topic-query live leg + search-provider fix pair
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Attach successor and closure evidence.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/2
+- id: FU-0175
+  source_id: TASK-INT-012
+  title: 'IntelX /healthz hygiene: process-only liveness (no per-call Oracle query); /readyz unchanged'
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: 'IntelX /healthz hygiene: process-only liveness (no per-call Oracle query) with /readyz unchanged — a
+    distinct service-hygiene change, not a fast-lane proof run.'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'IntelX /healthz hygiene: process-only liveness (no per-call Oracle query) with /readyz unchanged
+    — a distinct service-hygiene change, not a fast-lane proof run.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/3
+  inspect: 'IntelX/intelx/api/v1/health.py
+
+    IntelX/tests/test_health.py
+
+    IntelX/tests/test_healthz_liveness.py
+
+    IntelX/README.md
+
+    docs/collaboration/WORK_BOARD.yaml'
+  prior_pr: '888'
+- id: FU-0176
+  source_id: TASK-INT-013
+  title: 'IntelX researches everything: configurable topic domains on the standing-watch machinery (owner decision
+    2026-11-18)'
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: 'IntelX researches everything: configurable topic domains on the standing-watch machinery (owner decision
+    2026-11-18) — a distinct build and one of the canonical anchors the churn collapses into, not a proof run.'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'IntelX researches everything: configurable topic domains on the standing-watch machinery (owner decision
+    2026-11-18) — a distinct build and one of the canonical anchors the churn collapses into, not a proof run.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/4
+  inspect: 'IntelX/intelx/watches/domains.py
+
+    IntelX/intelx/watches/engine.py
+
+    IntelX/intelx/watches/run_once.py
+
+    IntelX/intelx/watches/__init__.py
+
+    IntelX/tests/test_int013_watch_domains.py
+
+    IntelX/docs/STANDING_WATCHES.md
+
+    docs/collaboration/WORK_BOARD.yaml'
+- id: FU-0177
+  source_id: TASK-INT-014
+  title: 'Universe intel feed: IntelX publishes every verified finding once to all agents (Memora mesh broadcast),
+    per-agent domain subscriptions (owner decision 2026-11-18)'
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: 'Universe intel feed: IntelX publishes every verified finding once to all agents (Memora mesh broadcast)
+    with per-agent domain subscriptions (owner decision 2026-11-18) — one of the two canonical proofs named in the
+    pre-audit; a distinct build, not a fast-lane run.'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Universe intel feed: IntelX publishes every verified finding once to all agents (Memora mesh broadcast)
+    with per-agent domain subscriptions (owner decision 2026-11-18) — one of the two canonical proofs named in the
+    pre-audit; a distinct build, not a fast-lane run.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/5
+  inspect: 'IntelX/intelx/feed/__init__.py
+
+    IntelX/intelx/feed/entries.py
+
+    IntelX/intelx/feed/subscriptions.py
+
+    IntelX/intelx/watches/engine.py
+
+    IntelX/tests/test_int014_universe_feed.py
+
+    Futuris/futuris/integrations/memora_event_consumer.py
+
+    Futuris/tests/test_int014_feed_subscription.py
+
+    docs/collaboration/WORK_BOARD.yaml'
+- id: FU-0178
+  source_id: TASK-INT-015
+  title: 'Alert policy: instant alert for big breaks, one digest for the rest (owner decision 2026-11-18)'
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: 'Alert policy: instant alert for big breaks, one digest for the rest (owner decision 2026-11-18) — the
+    policy build itself and the Family A anchor, not one of its proof runs.'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Alert policy: instant alert for big breaks, one digest for the rest (owner decision 2026-11-18) —
+    the policy build itself and the Family A anchor, not one of its proof runs.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/6
+  inspect: 'IntelX/intelx/watches/engine.py
+
+    IntelX/tests/test_int015_alert_policy.py
+
+    IntelX/tests/test_standing_watches.py
+
+    IntelX/docs/STANDING_WATCHES.md
+
+    docs/collaboration/WORK_BOARD.yaml'
+  related_assignments:
+  - FU-0577
+- id: FU-0179
+  source_id: TASK-INT-023
+  title: 'IntelX: compile the INT-876 soak 7-day chain evidence for the D4 enablement judgement due 2026-11-27'
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: Compile the INT-876 soak 7-day chain evidence for the D4 enablement judgement (due 2026-11-27) — a distinct
+    blocked evidence-compilation task, not a proof run.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: The 7-day soak chain evidence compiled (runs, gaps, recoveries) and filed for the D4 enablement judgement;
+    judgement recommendation stated with the evidence.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/7
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-INT-023-SOAK-CHAIN-EVIDENCE.md'
+  prior_pr: '1680'
+- id: FU-0180
+  source_id: TASK-INT-049
+  title: 'PRODUCTION-VERIFY: IntelX corpus items IG-INT-05, IG-INT-06, IG2-INT-01, IG2-INT-02 - live watch-cycle
+    verification (wave 3)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'PRODUCTION-VERIFY wave 3: corpus items IG-INT-05, IG-INT-06, IG2-INT-01, IG2-INT-02 — live watch-cycle
+    verification of a named corpus set, not a fast-lane run.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'PRODUCTION-VERIFY (owner standard 2026-11-24: merged code is NOT implemented): live extreme-condition
+    verification of TASK-IG-INT-05, TASK-IG-INT-06, TASK-IG2-INT-01, TASK-IG2-INT-02.
+
+    Extreme-condition test: real watch cycle on IntelX-Server against live feeds + duplicate/flood burst + one real
+    alert end-to-end per item
+
+    For EACH item: run it in the live agent on a real task, file the live evidence (what ran, on which server, with
+    what result, incl. the failure case). A code-only report is rejected - the task closes only on live evidence
+    per item.
+
+    Any item that fails live gets a named fix task filed from this record; do not mark a failing item verified.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/8
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2070'
+- id: FU-0181
+  source_id: TASK-INT-050
+  title: 'PRODUCTION-VERIFY: IntelX corpus items IG2-INT-03, IG2-INT-04, IG2-INT-05, IG2-INT-06 - live watch-cycle
+    verification (wave 3)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'PRODUCTION-VERIFY wave 3: corpus items IG2-INT-03, IG2-INT-04, IG2-INT-05, IG2-INT-06 — live watch-cycle
+    verification of a named corpus set, not a fast-lane run.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'PRODUCTION-VERIFY (owner standard 2026-11-24: merged code is NOT implemented): live extreme-condition
+    verification of TASK-IG2-INT-03, TASK-IG2-INT-04, TASK-IG2-INT-05, TASK-IG2-INT-06.
+
+    Extreme-condition test: real watch cycle on IntelX-Server against live feeds + duplicate/flood burst + one real
+    alert end-to-end per item
+
+    For EACH item: run it in the live agent on a real task, file the live evidence (what ran, on which server, with
+    what result, incl. the failure case). A code-only report is rejected - the task closes only on live evidence
+    per item.
+
+    Any item that fails live gets a named fix task filed from this record; do not mark a failing item verified.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/9
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2307'
+- id: FU-0182
+  source_id: TASK-INT-052
+  title: 'IntelX: FotoForensics image check in the OSINT source kit'
+  owner_lane: IntelX
+  assignment: defensive review
+  outcome: 'IntelX: FotoForensics image check in the OSINT source kit'
+  instructions: Review existing control configuration and passive audit evidence. Record remediation and verify
+    the control with benign input.
+  acceptance: Review existing control configuration and passive audit evidence. Record remediation and verify the
+    control with benign input.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/10
+  prior_pr: '2316'
+- id: FU-0183
+  source_id: TASK-DB-005
+  title: 'DB: Back up IntelX local research files on IntelX-Server (S6) - watches + raw, no backup'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: Back up IntelX local research files on IntelX-Server (watches + raw, previously no backup) — a distinct
+    backup task, not a proof run.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Back up the IntelX local research files on IntelX-Server (server 6): IntelX/data/watches/state.json
+    + IntelX/data/raw/. Prove with a dated backup + a restore/read-back check. (DB-002 wiring to Autonomous DB #2
+    may subsume this; the coordinator rules if it does.)'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/11
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-DB-003-FLEET-STORAGE-AUDIT.md'
+  prior_pr: '2029'
+- id: FU-0185
+  source_id: TASK-INT-877
+  title: 'IntelX: INT-876 D4 enablement - production parity + one real alert cycle (D4 judgement PASSED)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'INT-876 D4 enablement: production parity + one real alert cycle, D4 judgement PASSED — the enablement
+    milestone record itself, not a churn run.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Confirm production parity on IntelX-Server before flipping the crypto standing watch enabled.
+
+    Run one real alert cycle end-to-end and file evidence; answer the day-7 score-5 suppression-ordering question.
+
+    Watch stays enabled=False until this task completes with live proof.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/13
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-INT-877-EVIDENCE.md'
+  prior_pr: '2078'
+- id: FU-0186
+  source_id: TASK-INT-879
+  title: 'IntelX: alert-suppression ordering follow-up to the INT-876 soak - define and prove the suppression order
+    for burst alerts'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'Alert-suppression ordering follow-up to the INT-876 soak: define and prove the suppression order for
+    burst alerts — a distinct behaviour task, not a fast-lane run.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Suppression ordering for burst alerts defined from the INT-876 soak evidence and implemented in the
+    IntelX alert path.
+
+    One burst sequence run live proving the order (what suppressed, what fired, in which order), filed as docs/collaboration/TASK-INT-879-EVIDENCE.md.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/14
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-INT-879-EVIDENCE.md'
+  prior_pr: '2096'
+- id: FU-0187
+  source_id: TASK-INT-047-FIX-01
+  title: 'INT-047 live-leg fix: TorMetricsClient for live Onionoo 8.0 shapes'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'INT-047 live-leg fix: TorMetricsClient for live Onionoo 8.0 shapes — a named code fix, not a proof run.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Fix the merged TorMetricsClient per-relay detail failures against live Onionoo 8.0 (relay_bandwidth
+    / relay_weights / relay_uptime) and re-verify with a live leg (verdict PASS).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/15
+  inspect: 'tests/test_ig_intelx_tor_metrics.py
+
+    docs/collaboration/TASK-INT-047-FIX-01-EVIDENCE.md'
+  prior_pr: '2165'
+- id: FU-0189
+  source_id: TASK-P19-23
+  title: 'IntelX: research-feed freshness + DB landing verification (24h)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: Research-feed freshness + DB landing verification (24h) — a distinct freshness/persistence verification,
+    not a fast-lane run.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Last 24h of IntelX research items verified landed in the live IntelX DB (counts, newest timestamps,
+    one item traced end-to-end from source to DB row); freshness evidence filed.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/17
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P19-23-EVIDENCE.md'
+  prior_pr: '2724'
+- id: FU-0190
+  source_id: TASK-P20-20
+  title: 'IntelX: writer-path identification + unmask request pack'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: Writer-path identification + unmask request pack — a distinct investigation deliverable, not a proof
+    run.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Writer path for the IntelX research feed identified from live evidence; unmask request pack (evidence
+    + risk note) filed for the owner; do NOT unmask/start IntelX.service unilaterally.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/18
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2838'
+- id: FU-0191
+  source_id: TASK-P20-21
+  title: 'IntelX: server-6 to S1 outbox handoff gap - shipper/drainer fix'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'Server-6 to S1 outbox handoff gap: shipper/drainer fix — the cross-host transport fix that (with INT-060
+    / INT-063) supersedes TASK-PRO-002; a distinct fix, not a proof run.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Six envelopes fired Nov 24-30 that never reached the S1 drainer are traced; the INT-040 shipper is
+    extended to cover server 6 -> S1 or a server-6 drainer is added; live proof filed.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/19
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2739'
+- id: FU-0192
+  source_id: TASK-P22-457
+  title: 'IntelX: fast-lane live proof run 2'
+  owner_lane: IntelX
+  assignment: reconcile successor
+  outcome: A fast-lane live proof run — Family A churn, batch-dispositioned against the canonical anchor TASK-INT-015
+    per Gemini's confirmation; not recreated individually.
+  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
+    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
+  acceptance: One real alert end-to-end with evidence, or the armed-state evidence and wait state (kill switch stays
+    OFF).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Attach successor and closure evidence.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/11/records/20
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3403'
+- id: FU-0225
+  source_id: TASK-IG-FUT-02
+  title: 'IG corpus: geopolitical/event context in Futuris market outlooks (cited IntelX events)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IG corpus: geopolitical/event context in Futuris market outlooks (cited IntelX events) — a distinct
+    IG workstream record.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IG corpus: geopolitical/event context in Futuris market outlooks (cited IntelX events) — a distinct
+    IG workstream record.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/13/records/8
+  inspect: 'Futuris/futuris/features/event_context.py
+
+    Futuris/futuris/api/routers/market.py
+
+    Futuris/tests/features/test_event_context.py
+
+    Futuris/tests/api/test_market_event_context.py'
+  prior_pr: '508'
+- id: FU-0229
+  source_id: TASK-DB-006
+  title: 'DB: Back up Futuris local forecast files on IntelX-Server (S6) - data/storage parquet, no backup'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'DB: back up Futuris local forecast files on IntelX-Server (data/storage parquet, no backup) — a distinct
+    one-off backup task, not a scoring run.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Back up the Futuris local forecast files on IntelX-Server (server 6): Futuris/data/storage/ (parquet
+    snapshots, 54M, 805 snapshot dirs). Prove with a dated backup + a restore/read-back check. (DB-002 wiring may
+    subsume this; the coordinator rules if it does.)'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/13/records/12
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-DB-003-FLEET-STORAGE-AUDIT.md'
+  prior_pr: '2216'
+- id: FU-0232
+  source_id: TASK-REL-172
+  title: 'REL: restore Futuris :8004 + IntelX :8005 to 200 + Cortex peer-URL fix (unblocks P22-105 cp2)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'REL: restore Futuris :8004 + IntelX :8005 to 200 + Cortex peer-URL fix (unblocks P22-105 cp2) — a distinct
+    cross-lane restore task.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: :8004 Futuris and :8005 IntelX return 200 on live probes; Cortex peer-URL fixed; scripts/live_probe.py
+    cp2 output filed as evidence.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/13/records/15
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3287'
+- id: FU-0456
+  source_id: TASK-TRUST-001
+  title: Wave 1 Trust & Safety sweep — no fabricated numbers anywhere (live-trading gate, honest read paths, unmount
+    md5-fake routes, IntelX provenance)
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'Full 4-survey code audit of all 10 agents (this session) found: BinanceFuturesAdapter had NO code-level
+    live-trading gate (BINANCE_ENV unset + BINANCE_TESTNET=false resolved to live fapi.binance.com silently); exchange
+    adapters returned hardcoded BTC ~60,490 tickers, fake orderbooks, synthetic candles, fake balances (USDT 2700
+    / USD 1000) and a fabricated Bybit ETH position on API failure; the execution router invented a 60500.0 best
+    price when no venue quoted; OANDA positions always reported unrealized PnL 0.0; the cTrader FIX adapter defaulted
+    to the LIVE endpoint with a hardcoded ''stratex'' password in source; three Futuris predict/ routers generated
+    values from md5 hashes while mounted; IntelX /osint/search returned unlabeled synthetic results (and was doubly
+    broken — wrong engine signature + nonexistent IntelXSelector.detect_type — so it 500''d on every call).'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Fail-closed live-trading gate on BinanceFuturesAdapter: TRADING_MODE=LIVE permanently blocked; live
+    endpoint requires ALLOW_LIVE_TRADING=true; checked at construction BEFORE any network call and re-checked on
+    every order/cancel path (11-test suite).
+
+    Exchange read paths honest: no fabricated tickers/orderbooks/candles/balances/positions anywhere; bare adapters
+    raise RuntimeError or return honest empties; execution router refuses to fabricate a best price; dashboard route
+    returns 200 NO_DATA envelope.
+
+    OANDA get_positions reports real per-side unrealizedPL; regression lock asserts PnL != 0 when the payload carries
+    it.
+
+    cTrader demo-first defaults; no credential literals in source; live FIX endpoint gated; logon without credentials
+    refuses (11-test suite incl. OANDA honesty).
+
+    Futuris legacy predict/* routers unmounted; real surfaces (/v1/forecasts, /v1/friday/forecast, /api/v1/futuris/forecast,
+    /v1/market/forecast, /api/v1/task/execute) verified routed; market.py honest model attribution heuristic:telemetry_vol_rule@v2.
+
+    IntelX /osint/search labels data_source=synthetic_fallback / status=simulated with per-result simulated flags;
+    the doubly-broken route actually works now.
+
+    Futuris tests/conftest repaired (dead install_sqlite_pragmas import broke collection of the entire suite since
+    the Oracle sweep).
+
+    117 tests green locally: Stratex 98 (7 suites), IntelX 16, Futuris 3.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/19/records/5
+  inspect: 'Stratex/exchanges/binance_futures_adapter.py
+
+    Stratex/exchanges/exchange_implementations.py
+
+    Stratex/exchanges/oanda_adapter.py
+
+    Stratex/exchanges/ctrader_fix_adapter.py
+
+    Stratex/execution/router.py
+
+    Stratex/execution/exchange_router.py
+
+    Stratex/dashboard.py
+
+    Stratex/tests/test_binance_futures_live_gate.py
+
+    Stratex/tests/test_trust001_oanda_ctrader_honesty.py
+
+    Stratex/tests/test_multi_exchange_expansion.py
+
+    Stratex/tests/test_multi_exchange.py
+
+    Stratex/tests/integration/test_multi_exchange_integration.py
+
+    Stratex/tests/test_live_trading_guard.py
+
+    Futuris/futuris/api/app.py
+
+    Futuris/futuris/api/routers/market.py
+
+    Futuris/tests/conftest.py
+
+    Futuris/tests/api/test_legacy_predict_routers_unmounted.py
+
+    IntelX/app/agents/real_intelx_osint.py
+
+    IntelX/routers/real_osint_routes.py
+
+    IntelX/tests/test_search_provenance.py'
+  prior_pr: '88'
+  related_assignments:
+  - FU-0684
+  - FU-0786
+- id: FU-0577
+  source_id: TASK-INT-015
+  title: IntelX — Canonical Big-Break Instant Alerts, Digest Routing and End-to-End Suppression
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: IntelX — Canonical Big-Break Instant Alerts, Digest Routing and End-to-End Suppression
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'AC-INT-1 Correct significant-break classification: given a real monitored source event and the current
+    deployed break-classification policy, when IntelX evaluates the event, then a qualifying major break is assigned
+    to the instant lane with its source, trigger evidence, event identity and classification reason. Measurable
+    assertion: classification follows the actual deployed policy at the event''s measured values. Failure: a routine
+    event is escalated, a qualifying break is suppressed, or a threshold is invented instead of taken from the deployed
+    policy.
+
+    AC-INT-2 Genuine instant delivery: given a newly detected qualifying break, when IntelX publishes the instant
+    envelope and FRIDAY consumes it, then the configured downstream destination acknowledges actual delivery. Measurable
+    assertion: one producer event maps to one consumer receipt and one external delivery receipt. Failure: outbox
+    presence is treated as delivery, the event disappears, or an authentication failure is counted as success.
+
+    AC-INT-3 Routine digest routing: given a real monitored finding that does not qualify for the instant lane,
+    when IntelX classifies and routes it, then it is placed in the digest flow and is not delivered as a separate
+    instant alert. Measurable assertion: the event appears in the appropriate digest and is absent from instant
+    delivery. Failure: routine events create instant notifications or vanish from both routes.
+
+    AC-INT-4 Duplicate suppression and ordering: given the same event identity is encountered repeatedly through
+    polling, retry or overlap between lanes, when the router/consumer processes those observations, then only one
+    instant notification is delivered; subsequent duplicates are suppressed without suppressing unrelated qualifying
+    events. Failure: duplicate storms, lost unrelated alerts, offset advancement without successful delivery, or
+    cross-lane duplication.'
+  dependencies: 'IntelX-Server:8005 (lane INTELX) — live watch engine and authenticated outbox
+
+    FRIDAY-Server (lane FRIDAY) — configured consumer, ready to ingest IntelX events
+
+    External notification integration (lane FRIDAY) — authenticated and able to acknowledge delivery
+
+    Existing alert-policy configuration (lane INTELX) — authoritative for significant-break classification'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/22/records/1
+  inspect: 'IntelX/intelx/watches/engine.py
+
+    IntelX/tests/test_int015_alert_policy.py
+
+    IntelX/tests/test_standing_watches.py
+
+    IntelX/docs/STANDING_WATCHES.md
+
+    docs/collaboration/WORK_BOARD.yaml'
+  related_assignments:
+  - FU-0178
+- id: FU-0612
+  source_id: TASK-B1C17-INT-01
+  title: One complete research, synthesis, storage and verification sweep
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: One complete research, synthesis, storage and verification sweep
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: One complete research, synthesis, storage and verification sweep
+  dependencies: TASK-B1C17-INF-02 (verified Inference selection and containment)
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/13
+- id: FU-0613
+  source_id: TASK-B1C17-INT-02
+  title: Threat-intelligence and OSINT router honesty
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: Threat-intelligence and OSINT router honesty
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Threat-intelligence and OSINT router honesty
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/14
+- id: FU-0614
+  source_id: TASK-B1C17-INT-03
+  title: Standing research-watch operation and persistent deduplication
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: Standing research-watch operation and persistent deduplication
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Standing research-watch operation and persistent deduplication
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/15
+- id: FU-0895
+  source_id: TASK-INT-01A
+  title: 'Certify IntelX fast-lane live alert delivery end-to-end: real breaking-news event through detection to
+    owner receipt'
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: One independently verified real breaking-news event is observed entering IntelX's deployed fast-lane,
+    detected and converted into the expected alert, and received at the owner's configured destination. The evidence
+    must link the source event, detection result, alert identity, delivery attempt, and actual owner receipt.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'A real breaking-news event is acquired or ingested by the deployed IntelX fast-lane.
+
+    The real event is positively detected and admitted by the fast-lane.
+
+    The resulting alert is actually delivered to the configured owner destination.
+
+    The live alert preserves the event''s source identity and truthful content.
+
+    The proof package distinguishes detection, dispatch, and actual receipt.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/94
+  inspect: 'IntelX deployed service on IntelX-Server:8005; related source material names IntelX.service.
+
+    Exact fast-lane worker/module: BLOCKED_SOURCE.
+
+    Exact ingestion/feed connector and event-source configuration: BLOCKED_SOURCE.
+
+    Exact alert-delivery provider, transport, and owner destination: BLOCKED_SOURCE.
+
+    Exact alert schema and correlation fields: BLOCKED_SOURCE.
+
+    Exact deployed configuration and log locations: BLOCKED_SOURCE.'
+- id: FU-0896
+  source_id: TASK-INT-01B
+  title: 'Certify IntelX fast-lane negative controls: stale events, duplicate events, and engaged kill switch never
+    alert the owner'
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: The deployed IntelX fast-lane suppresses each of the three ineligible conditions independently, records
+    a traceable suppression reason, and produces no owner-side alert or external alert-delivery side effect for
+    the suppressed attempt.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'An item stale under the approved freshness policy is suppressed without alert creation or delivery.
+
+    A duplicate of an already processed event does not create a second alert.
+
+    An otherwise eligible item is suppressed while the kill switch is engaged.
+
+    Negative-control results are not false passes caused by a globally disabled alert path.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/95
+  inspect: 'IntelX deployed service on IntelX-Server:8005; related source material names IntelX.service.
+
+    Exact fast-lane worker/module: BLOCKED_SOURCE.
+
+    Freshness policy/configuration key and timestamp basis: BLOCKED_SOURCE.
+
+    Deduplication identity, state store, and retention configuration: BLOCKED_SOURCE.
+
+    Kill-switch control, effective state representation, and precedence: BLOCKED_SOURCE.
+
+    Alert-delivery provider and owner destination: BLOCKED_SOURCE.
+
+    Exact audit and suppression-reason schema: BLOCKED_SOURCE.'
+- id: FU-0897
+  source_id: TASK-INT-024
+  title: 'IntelX: fast-lane live proof - one real alert end-to-end (POOL 7 vii)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX delivers a real fast-lane alert end-to-end on IntelX-Server:8005 with verified alert delivery.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX delivers a real fast-lane alert end-to-end on IntelX-Server:8005 with verified alert delivery.
+
+    LANDED_EVIDENCE_FILING deploy proof for the MERGED board state; PR reference remains BLOCKED_SOURCE under the
+    PENDING LANDING clause.
+
+    File the complete five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe,
+    and independent_verdict.
+
+    Obtain a non-author independent verdict with an explicit pass/fail outcome; production_verified remains false
+    until that verdict passes.'
+  dependencies: 'Dependencies: TASK-INT-063 and TASK-INT-015.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/96
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-INT-024-EVIDENCE.md'
+  prior_pr: '2372'
+  pool_reference: TASK-INT-024
+- id: FU-0898
+  source_id: TASK-INT-039
+  title: 'IntelX: fast-lane live proof run 4 - one real alert end to end (follow-up INT-061 run 3)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX delivers a real fast-lane alert end-to-end on IntelX-Server:8005 in run 4 with verified alert
+    delivery.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX delivers a real fast-lane alert end-to-end on IntelX-Server:8005 in run 4 with verified alert
+    delivery.
+
+    LANDED_EVIDENCE_FILING deploy proof for the MERGED board state; PR reference remains BLOCKED_SOURCE under the
+    PENDING LANDING clause.
+
+    File the complete five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe,
+    and independent_verdict.
+
+    Obtain a non-author independent verdict with an explicit pass/fail outcome; production_verified remains false
+    until that verdict passes.'
+  dependencies: 'Dependencies: TASK-INT-061 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/97
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2228'
+  pool_reference: TASK-INT-039
+- id: FU-0899
+  source_id: TASK-INT-046-FIX-01
+  title: 'IntelX: working search provider / MOCK_MODE handling for discovery (INT-046 follow-up fix)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX handles search provider selection and MOCK_MODE safely during discovery on IntelX-Server:8005
+    so live queries do not silently fall back to unlabelled mock data.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX handles search provider selection and MOCK_MODE safely during discovery on IntelX-Server:8005
+    so live queries do not silently fall back to unlabelled mock data.
+
+    LANDED_EVIDENCE_FILING deploy proof for the MERGED board state, with the proof class stated for each AC-01 branch;
+    PR reference remains BLOCKED_SOURCE under the PENDING LANDING clause.
+
+    File the complete five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe,
+    and independent_verdict.
+
+    Obtain a non-author independent verdict with an explicit pass/fail outcome; production_verified remains false
+    until that verdict passes.'
+  dependencies: 'Dependencies: TASK-INT-046 and IntelX-Server:8005 discovery configuration.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/98
+  inspect: 'IntelX/intelx/connectors/
+
+    IntelX/intelx/core/settings.py
+
+    docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-INT-046-FIX-01-EVIDENCE.md'
+  prior_pr: '2147'
+  pool_reference: TASK-INT-046-FIX-01
+- id: FU-0900
+  source_id: TASK-INT-046
+  title: 'IntelX: live leg - one real topic query through the merged code (candidate pipeline works live; search
+    seam PARTIAL)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX executes a real topic query through its live discovery/candidate pipeline on IntelX-Server:8005
+    and reports honest candidate/search seam behaviour rather than a health check.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX executes a real topic query through its live discovery/candidate pipeline on IntelX-Server:8005
+    and reports honest candidate/search seam behaviour rather than a health check.
+
+    LANDED_EVIDENCE_FILING deploy proof for the MERGED board state; PR reference remains BLOCKED_SOURCE under the
+    PENDING LANDING clause.
+
+    File the complete five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe,
+    and independent_verdict.
+
+    Obtain a non-author independent verdict with an explicit pass/fail outcome; production_verified remains false
+    until that verdict passes.'
+  dependencies: 'Dependencies: TASK-INT-013 and IntelX-Server:8005 search/discovery runtime.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/99
+  inspect: 'docs/collaboration/TASK-INT-046-LIVE-LEG.md
+
+    docs/collaboration/WORK_BOARD.yaml'
+  prior_pr: '2092'
+  pool_reference: TASK-INT-046
+- id: FU-0901
+  source_id: TASK-INT-051
+  title: 'IntelX: fast-lane live proof - one real alert end-to-end, or the armed-state evidence and wait state'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX executes a live fast-lane alert check on IntelX-Server:8005 and produces verified end-to-end alert
+    or armed/wait-state runtime evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX executes a live fast-lane alert check on IntelX-Server:8005 and produces verified end-to-end
+    alert or armed/wait-state runtime evidence.
+
+    LANDED_EVIDENCE_FILING deploy proof for the MERGED board state, with the deploy-proof class stated for each
+    AC-01 branch; PR reference remains BLOCKED_SOURCE under the PENDING LANDING clause.
+
+    File the complete five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe,
+    and independent_verdict.
+
+    Obtain a non-author independent verdict with an explicit pass/fail outcome; production_verified remains false
+    until that verdict passes.'
+  dependencies: 'Dependencies: TASK-INT-024 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/100
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-INT-051-EVIDENCE.md'
+  prior_pr: '2413'
+  pool_reference: TASK-INT-051
+- id: FU-0902
+  source_id: TASK-INT-053
+  title: 'IntelX: fast-lane live proof run 2 (sequel of INT-051)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX executes fast-lane live proof run 2 on IntelX-Server:8005 with verified end-to-end alert or armed/wait-state
+    runtime output.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX executes fast-lane live proof run 2 on IntelX-Server:8005 with verified end-to-end alert or
+    armed/wait-state runtime output.
+
+    LANDED_EVIDENCE_FILING deploy proof for the MERGED board state, with the deploy-proof class stated for each
+    AC-01 branch; PR reference remains BLOCKED_SOURCE under the PENDING LANDING clause.
+
+    File the complete five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe,
+    and independent_verdict.
+
+    Obtain a non-author independent verdict with an explicit pass/fail outcome; production_verified remains false
+    until that verdict passes.'
+  dependencies: 'Dependencies: TASK-INT-051 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/101
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-INT-053-EVIDENCE.md'
+  prior_pr: '2441'
+  pool_reference: TASK-INT-053
+- id: FU-0903
+  source_id: TASK-INT-056
+  title: 'IntelX: synthesis-failure path preserves extractive excerpts instead of discarding them'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX's grounded research path on IntelX-Server:8005 preserves extractive excerpts when synthesis fails
+    instead of discarding them.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX''s grounded research path on IntelX-Server:8005 preserves extractive excerpts when synthesis
+    fails instead of discarding them.
+
+    LANDED_EVIDENCE_FILING deploy proof for the MERGED board state; PR reference remains BLOCKED_SOURCE under the
+    PENDING LANDING clause.
+
+    File the complete five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe,
+    and independent_verdict.
+
+    Obtain a non-author independent verdict with an explicit pass/fail outcome; production_verified remains false
+    until that verdict passes.'
+  dependencies: 'Dependencies: TASK-REL-016 and TASK-REL-021.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/102
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-INT-056-EVIDENCE.md'
+  prior_pr: '2086'
+  pool_reference: TASK-INT-056
+- id: FU-0904
+  source_id: TASK-INT-058
+  title: 'IntelX: fast-lane live proof run 7 - one real alert end-to-end'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX delivers a real instant/fast-lane alert end-to-end from IntelX-Server:8005 to the consumer/alert
+    path rather than stopping at armed/idle state.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX delivers a real instant/fast-lane alert end-to-end from IntelX-Server:8005 to the consumer/alert
+    path rather than stopping at armed/idle state.
+
+    LANDED_EVIDENCE_FILING deploy proof for the MERGED board state; PR reference remains BLOCKED_SOURCE under the
+    PENDING LANDING clause.
+
+    File the complete five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe,
+    and independent_verdict.
+
+    Obtain a non-author independent verdict with an explicit pass/fail outcome; production_verified remains false
+    until that verdict passes.'
+  dependencies: 'Dependencies: TASK-PRO-002 and TASK-INT-015.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/103
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-INT-058-EVIDENCE.md'
+  prior_pr: '2087'
+  pool_reference: TASK-INT-058
+- id: FU-0905
+  source_id: TASK-INT-060
+  title: 'IntelX: INT-057 handoff fix run 2 - producer envelopes reach the consumer'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX's producer-to-consumer alert handoff on IntelX-Server:8005 delivers producer envelopes to the
+    consumer path reliably rather than dropping or stranding them.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX''s producer-to-consumer alert handoff on IntelX-Server:8005 delivers producer envelopes to
+    the consumer path reliably rather than dropping or stranding them.
+
+    LANDED_EVIDENCE_FILING deploy proof for the MERGED board state; PR reference remains BLOCKED_SOURCE under the
+    PENDING LANDING clause.
+
+    File the complete five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe,
+    and independent_verdict.
+
+    Obtain a non-author independent verdict with an explicit pass/fail outcome; production_verified remains false
+    until that verdict passes.'
+  dependencies: 'Dependencies: TASK-PRO-002 and TASK-INT-063.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/104
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-INT-060-EVIDENCE.md'
+  prior_pr: '2076'
+  pool_reference: TASK-INT-060
+- id: FU-0906
+  source_id: TASK-INT-061
+  title: 'IntelX: fast-lane live proof run 3 (follow-up INT-038)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes a live fast-lane alert proof run end-to-end on IntelX-Server:8005 with verified alert
+    delivery rather than a health check.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX completes a live fast-lane alert proof run end-to-end on IntelX-Server:8005 with verified
+    alert delivery rather than a health check.
+
+    LANDED_EVIDENCE_FILING deploy proof for the MERGED board state; PR reference remains BLOCKED_SOURCE under the
+    PENDING LANDING clause.
+
+    File the complete five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe,
+    and independent_verdict.
+
+    Obtain a non-author independent verdict with an explicit pass/fail outcome; production_verified remains false
+    until that verdict passes.'
+  dependencies: 'Dependencies: TASK-INT-060 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/105
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-INT-061-EVIDENCE.md'
+  prior_pr: '2263'
+  pool_reference: TASK-INT-061
+- id: FU-0907
+  source_id: TASK-INT-062
+  title: 'IntelX: fast-lane live proof run 5 - next real alert end to end'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX delivers a real fast-lane alert end-to-end on IntelX-Server:8005 in run 5 with verified alert
+    delivery.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX delivers a real fast-lane alert end-to-end on IntelX-Server:8005 in run 5 with verified alert
+    delivery.
+
+    LANDED_EVIDENCE_FILING deploy proof for the MERGED board state; PR reference remains BLOCKED_SOURCE under the
+    PENDING LANDING clause.
+
+    File the complete five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe,
+    and independent_verdict.
+
+    Obtain a non-author independent verdict with an explicit pass/fail outcome; production_verified remains false
+    until that verdict passes.'
+  dependencies: 'Dependencies: TASK-INT-039 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/106
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2248'
+  pool_reference: TASK-INT-062
+- id: FU-0908
+  source_id: TASK-INT-063
+  title: 'IntelX: deploy INT-060 transport (endpoint 404 both lanes) + live proof of fast-lane transport'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX deploys and delivers real fast-lane transport envelopes on IntelX-Server:8005 without 404 transport
+    errors.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX deploys and delivers real fast-lane transport envelopes on IntelX-Server:8005 without 404
+    transport errors.
+
+    LANDED_EVIDENCE_FILING deploy proof for the MERGED board state; PR reference remains BLOCKED_SOURCE under the
+    PENDING LANDING clause.
+
+    File the complete five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe,
+    and independent_verdict.
+
+    Obtain a non-author independent verdict with an explicit pass/fail outcome; production_verified remains false
+    until that verdict passes.'
+  dependencies: 'Dependencies: TASK-INT-060 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/107
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2278'
+  pool_reference: TASK-INT-063
+- id: FU-0909
+  source_id: TASK-INT-079
+  title: 'IntelX: synthesis-failure path preserves extractive excerpts (PR #78 follow-up)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX's research synthesis-failure path on IntelX-Server:8005 preserves extractive excerpts instead
+    of discarding them under live execution.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX''s research synthesis-failure path on IntelX-Server:8005 preserves extractive excerpts instead
+    of discarding them under live execution.
+
+    LANDED_EVIDENCE_FILING deploy proof for the MERGED board state; PR reference remains BLOCKED_SOURCE under the
+    PENDING LANDING clause.
+
+    File the complete five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe,
+    and independent_verdict.
+
+    Obtain a non-author independent verdict with an explicit pass/fail outcome; production_verified remains false
+    until that verdict passes.'
+  dependencies: 'Dependencies: TASK-INT-056 and TASK-REL-016.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/108
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-INT-079-EVIDENCE.md'
+  prior_pr: '2481'
+  pool_reference: TASK-INT-079
+- id: FU-0910
+  source_id: TASK-INT-878
+  title: 'IntelX: alert/burst live leg follow-up to INT-049 - run the granted alert + burst verification live and
+    file the receipts'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX executes live alert and burst verification on IntelX-Server:8005 following INT-049 and files verifiable
+    delivery/burst receipts rather than relying on a health check.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX executes live alert and burst verification on IntelX-Server:8005 following INT-049 and files
+    verifiable delivery/burst receipts rather than relying on a health check.
+
+    LANDED_EVIDENCE_FILING deploy proof for the MERGED board state; PR reference remains BLOCKED_SOURCE under the
+    PENDING LANDING clause.
+
+    File the complete five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe,
+    and independent_verdict.
+
+    Obtain a non-author independent verdict with an explicit pass/fail outcome; production_verified remains false
+    until that verdict passes.'
+  dependencies: 'Dependencies: TASK-INT-049, TASK-INT-877, and TASK-INT-015.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/109
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-INT-878-EVIDENCE.md'
+  prior_pr: '2091'
+  pool_reference: TASK-INT-878
+- id: FU-0911
+  source_id: TASK-INT-880
+  title: 'IntelX: fast-lane live proof run 8 - one real alert end-to-end (sequel to INT-058 run 7)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX delivers a real fast-lane alert end-to-end on IntelX-Server:8005 in run 8 rather than stopping
+    at armed or idle state.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX delivers a real fast-lane alert end-to-end on IntelX-Server:8005 in run 8 rather than stopping
+    at armed or idle state.
+
+    Landed deploy-proof filing for the MERGED board state, tied to the live IntelX target and the deployed revision.
+
+    Complete the five-piece TASK-STANDARD-v1 evidence pack with independently checkable references.
+
+    Obtain a non-author independent verdict with an explicit outcome before changing verification state.'
+  dependencies: 'Dependencies: TASK-INT-058 and TASK-INT-015.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/110
+  inspect: 'IntelX/
+
+    docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-INT-880-EVIDENCE.md'
+  prior_pr: '2116'
+  pool_reference: TASK-INT-880
+- id: FU-0912
+  source_id: TASK-INT-881
+  title: 'IntelX: fast-lane live proof run 9 - one real alert end-to-end'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX delivers a real fast-lane alert end-to-end on IntelX-Server:8005 in run 9 with verified downstream
+    alert receipt.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX delivers a real fast-lane alert end-to-end on IntelX-Server:8005 in run 9 with verified downstream
+    alert receipt.
+
+    Landed deploy-proof filing for the MERGED board state, tied to the live IntelX target and the deployed revision.
+
+    Complete the five-piece TASK-STANDARD-v1 evidence pack with independently checkable references.
+
+    Obtain a non-author independent verdict with an explicit outcome before changing verification state.'
+  dependencies: 'Dependencies: TASK-INT-880 and TASK-INT-015.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/111
+  inspect: docs/collaboration/TASK-INT-881-EVIDENCE.md
+  prior_pr: '2157'
+  pool_reference: TASK-INT-881
+- id: FU-0913
+  source_id: TASK-INTX-RECOVERY-001
+  title: IntelX:8005 outage diagnosis and repair
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: The outage cause is established by read-only diagnosis; if (and only if) a cause is established, the
+    smallest IntelX-only repair restores the service so a real read-only request succeeds, both consumers are re-checked,
+    and a Futuris:8004 cause verdict is filed.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Phase 1 read-only diagnosis is completed with zero mutation.
+
+    Phase 2 repair happens only on an established cause and is the smallest IntelX-only repair.
+
+    Acceptance: a real read-only request against the service succeeds.
+
+    Both blocked consumers are re-checked and filed separately.
+
+    A Futuris:8004 cause verdict is filed in the source''s verdict set.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/112
+  inspect: 'IntelX.service on IntelX-Server (port 8005).
+
+    Futuris:8004 (cause verdict only — no change authorised by this task).'
+- id: FU-0953
+  source_id: TASK-P12-05
+  title: IntelX fast-lane live watch - armed-state + wait-state evidence
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX records verified armed-state and wait-state runtime evidence during a live fast-lane watch on
+    IntelX-Server:8005.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX records verified armed-state and wait-state runtime evidence during a live fast-lane watch
+    on IntelX-Server:8005.
+
+    Landed deploy-proof filing for the MERGED board state, tied to IntelX on IntelX-Server:8005.
+
+    Complete the five-piece TASK-STANDARD-v1 evidence pack with independently checkable references.
+
+    Obtain a non-author independent verdict with an explicit outcome before changing verification state.'
+  dependencies: 'Dependencies: TASK-P12-11 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/152
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P12-05-EVIDENCE.md'
+  prior_pr: '2548'
+  pool_reference: TASK-P12-05
+- id: FU-0963
+  source_id: TASK-P13-09
+  title: IntelX fast-lane live proof run 3 - one real alert end-to-end or armed-state + wait-state evidence
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 3 on IntelX-Server:8005 with verified real alert delivery or
+    armed/wait-state runtime evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 3 on IntelX-Server:8005 with verified real alert delivery
+    or armed/wait-state runtime evidence.
+
+    Landed deploy-proof filing for the MERGED board state, with the deploy-proof class stated for every permitted
+    AC-01 branch.
+
+    Complete the five-piece TASK-STANDARD-v1 evidence pack with independently checkable references.
+
+    Obtain a non-author independent verdict with an explicit outcome before changing verification state.'
+  dependencies: 'Dependencies: TASK-P12-05 and TASK-P12-11.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/162
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P13-09-EVIDENCE.md'
+  prior_pr: '2589'
+  pool_reference: TASK-P13-09
+- id: FU-0970
+  source_id: TASK-P14-07
+  title: IntelX fast-lane live proof run 4
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 4 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX completes fast-lane live proof run 4 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    LANDED_EVIDENCE_FILING: file deploy proof for the already-MERGED board item on IntelX-Server:8005. PR reference:
+    BLOCKED_SOURCE — PENDING LANDING; the record carries no PR number.
+
+    Complete the five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and
+    independent_verdict.
+
+    A non-author independent reviewer records an explicit PASS or FAIL verdict with a reason; production_verified
+    remains false until that reviewer records PASS.'
+  dependencies: 'Dependencies: TASK-P13-09 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/169
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2599'
+  pool_reference: TASK-P14-07
+- id: FU-0977
+  source_id: TASK-P15-08
+  title: IntelX fast-lane live proof run 5
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 5 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX completes fast-lane live proof run 5 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    LANDED_EVIDENCE_FILING: file deploy proof for the already-MERGED board item on IntelX-Server:8005. PR reference:
+    BLOCKED_SOURCE — PENDING LANDING; the record carries no PR number.
+
+    Complete the five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and
+    independent_verdict.
+
+    A non-author independent reviewer records an explicit PASS or FAIL verdict with a reason; production_verified
+    remains false until that reviewer records PASS.'
+  dependencies: 'Dependencies: TASK-P14-07 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/176
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P15-08-EVIDENCE.md'
+  prior_pr: '2615'
+  pool_reference: TASK-P15-08
+- id: FU-0982
+  source_id: TASK-P15-15
+  title: IntelX fast-lane live proof run 6
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 6 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX completes fast-lane live proof run 6 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    LANDED_EVIDENCE_FILING: file deploy proof for the already-MERGED board item on IntelX-Server:8005. PR reference:
+    BLOCKED_SOURCE — PENDING LANDING; the record carries no PR number.
+
+    Complete the five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and
+    independent_verdict.
+
+    A non-author independent reviewer records an explicit PASS or FAIL verdict with a reason; production_verified
+    remains false until that reviewer records PASS.'
+  dependencies: 'Dependencies: TASK-P15-08 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/181
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P15-15-EVIDENCE.md'
+  prior_pr: '2640'
+  pool_reference: TASK-P15-15
+- id: FU-0991
+  source_id: TASK-P16-06
+  title: 'IntelX: fast-lane live proof run 2 - one real alert end-to-end'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX delivers a real fast-lane alert end-to-end on IntelX-Server:8005 in run 2 with verified downstream
+    receipt.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX delivers a real fast-lane alert end-to-end on IntelX-Server:8005 in run 2 with verified downstream
+    receipt.
+
+    LANDED_EVIDENCE_FILING: file deploy proof for the already-MERGED board item on IntelX-Server:8005. PR reference:
+    BLOCKED_SOURCE — PENDING LANDING; the record carries no PR number.
+
+    Complete the five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and
+    independent_verdict.
+
+    A non-author independent reviewer records an explicit PASS or FAIL verdict with a reason; production_verified
+    remains false until that reviewer records PASS.'
+  dependencies: 'Dependencies: TASK-P15-15 and TASK-INT-015.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/190
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P16-06-EVIDENCE.md'
+  prior_pr: '2652'
+  pool_reference: TASK-P16-06
+- id: FU-0995
+  source_id: TASK-P18-06
+  title: 'IntelX fast-lane re-probe (post P13-09 run 3): one real alert end-to-end or armed/wait-state evidence'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes a fast-lane re-probe post-P13-09 run 3 on IntelX-Server:8005 with verified real alert
+    delivery or armed/wait-state evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX completes a fast-lane re-probe post-P13-09 run 3 on IntelX-Server:8005 with verified real
+    alert delivery or armed/wait-state evidence.
+
+    LANDED_EVIDENCE_FILING: file deploy proof for the already-MERGED board item on IntelX-Server:8005. For ALERT_DELIVERED,
+    ARMED_WAIT_STATE, and BOTH, the deploy-proof class is LANDED_EVIDENCE_FILING. PR reference: BLOCKED_SOURCE —
+    PENDING LANDING; the record carries no PR number.
+
+    Complete the five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and
+    independent_verdict.
+
+    A non-author independent reviewer records an explicit PASS or FAIL verdict with a reason; production_verified
+    remains false until that reviewer records PASS.'
+  dependencies: 'Dependencies: TASK-P16-06 and TASK-P13-09.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/194
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P18-06-EVIDENCE.md'
+  prior_pr: '2660'
+  pool_reference: TASK-P18-06
+- id: FU-1001
+  source_id: TASK-P19-12
+  title: 'IntelX: fast-lane live proof run 2'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 2 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX completes fast-lane live proof run 2 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    LANDED_EVIDENCE_FILING: file deploy proof for the already-MERGED board item on IntelX-Server:8005. PR reference:
+    BLOCKED_SOURCE — PENDING LANDING; the record carries no PR number.
+
+    Complete the five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and
+    independent_verdict.
+
+    A non-author independent reviewer records an explicit PASS or FAIL verdict with a reason; production_verified
+    remains false until that reviewer records PASS.'
+  dependencies: 'Dependencies: TASK-P18-06 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/200
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P19-12-EVIDENCE.md'
+  prior_pr: '2688'
+  pool_reference: TASK-P19-12
+- id: FU-1017
+  source_id: TASK-P20-08
+  title: 'IntelX: fast-lane live proof'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes a live fast-lane proof on IntelX-Server:8005 with verified real alert or watch runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX completes a live fast-lane proof on IntelX-Server:8005 with verified real alert or watch runtime
+    evidence.
+
+    LANDED_EVIDENCE_FILING: file deploy proof for the already-MERGED board item on IntelX-Server:8005. For ALERT_RUNTIME,
+    WATCH_RUNTIME, and BOTH, the deploy-proof class is LANDED_EVIDENCE_FILING. PR reference: BLOCKED_SOURCE — PENDING
+    LANDING; the record carries no PR number.
+
+    Complete the five-piece evidence pack: merged_commit_sha, ci_run_url, deploy_proof, live_behavioral_probe, and
+    independent_verdict.
+
+    A non-author independent reviewer records an explicit PASS or FAIL verdict with a reason; production_verified
+    remains false until that reviewer records PASS.'
+  dependencies: 'Dependencies: TASK-P19-12 and TASK-INT-015.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/216
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2722'
+  pool_reference: TASK-P20-08
+- id: FU-1029
+  source_id: TASK-P21-07
+  title: 'IntelX: fast-lane live proof run 2'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 2 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 2 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    LANDED_EVIDENCE_FILING — file the landed-state deployment proof for IntelX on IntelX-Server:8005, with the deploy-proof
+    class bound to the selected runtime branch.
+
+    File the complete five-piece evidence pack for fast-lane live proof run 2.
+
+    Obtain a non-author independent PASS/FAIL verdict with a reason; production_verified remains false until that
+    verdict is PASS.'
+  dependencies: 'Dependencies: TASK-P20-08 and TASK-P20-21.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/228
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2748'
+- id: FU-1035
+  source_id: TASK-P22-106
+  title: 'IntelX: fast-lane live proof'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes a live fast-lane proof on IntelX-Server:8005 with verified live fast-lane runtime evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes a live fast-lane proof on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    LANDED_EVIDENCE_FILING — file the landed-state deployment proof for IntelX on IntelX-Server:8005, with the deploy-proof
+    class bound to the selected runtime branch.
+
+    File the complete five-piece evidence pack for the IntelX live fast-lane proof.
+
+    Obtain a non-author independent PASS/FAIL verdict with a reason; production_verified remains false until that
+    verdict is PASS.'
+  dependencies: 'Dependencies: TASK-P22-63 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/234
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2903'
+- id: FU-1063
+  source_id: TASK-P22-184
+  title: 'IntelX: fast-lane live proof run 2'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 2 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 2 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    LANDED_EVIDENCE_FILING — file the landed-state deployment proof for IntelX on IntelX-Server:8005, with the deploy-proof
+    class bound to the selected runtime branch.
+
+    File the complete five-piece evidence pack for IntelX fast-lane live proof run 2.
+
+    Obtain a non-author independent PASS/FAIL verdict with a reason; production_verified remains false until that
+    verdict is PASS.'
+  dependencies: 'Dependencies: TASK-P22-106 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/262
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3094'
+- id: FU-1077
+  source_id: TASK-P22-211
+  title: 'IntelX: fast-lane live proof run 3'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 3 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 3 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    File the landed-state deployment evidence for the live IntelX fast-lane proof, preserving the branch-specific
+    result and the source PR gap.
+
+    File the complete five-piece evidence pack required to assess the landed implementation, deployment, live behaviour,
+    and independent review.
+
+    Obtain a non-author independent verdict on the complete TASK-P22-211 evidence pack.'
+  dependencies: 'Dependencies: TASK-P22-184 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/276
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3050'
+- id: FU-1081
+  source_id: TASK-P22-221
+  title: 'IntelX: fast-lane live proof run 4'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 4 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 4 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    File the landed-state deployment evidence for the live IntelX fast-lane proof, preserving the branch-specific
+    result and the source PR gap.
+
+    File the complete five-piece evidence pack required to assess the landed implementation, deployment, live behaviour,
+    and independent review.
+
+    Obtain a non-author independent verdict on the complete TASK-P22-221 evidence pack.'
+  dependencies: 'Dependencies: TASK-P22-211 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/280
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3053'
+- id: FU-1085
+  source_id: TASK-P22-231
+  title: 'IntelX: fast-lane live proof run 5'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 5 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 5 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    File the landed-state deployment evidence for the live IntelX fast-lane proof, preserving the branch-specific
+    result and the source PR gap.
+
+    File the complete five-piece evidence pack required to assess the landed implementation, deployment, live behaviour,
+    and independent review.
+
+    Obtain a non-author independent verdict on the complete TASK-P22-231 evidence pack.'
+  dependencies: 'Dependencies: TASK-P22-221 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/284
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3066'
+- id: FU-1088
+  source_id: TASK-P22-238
+  title: 'IntelX: fast-lane live proof run 6'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 6 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 6 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    File the landed-state deployment evidence for the live IntelX fast-lane proof, preserving the branch-specific
+    result and the source PR gap.
+
+    File the complete five-piece evidence pack required to assess the landed implementation, deployment, live behaviour,
+    and independent review.
+
+    Obtain a non-author independent verdict on the complete TASK-P22-238 evidence pack.'
+  dependencies: 'Dependencies: TASK-P22-231 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/287
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3086'
+- id: FU-1098
+  source_id: TASK-P22-252
+  title: 'IntelX: fast-lane live proof run 7'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 7 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 7 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    File landed-state deployment evidence for the live IntelX fast-lane proof, preserving the branch-specific result
+    and the source PR gap.
+
+    File the complete five-piece evidence pack required to assess the landed implementation, deployment, live behaviour,
+    and independent review.
+
+    Obtain a non-author independent verdict on the complete TASK-P22-252 evidence pack.'
+  dependencies: 'Dependencies: TASK-P22-238 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/297
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3132'
+- id: FU-1102
+  source_id: TASK-P22-264
+  title: 'IntelX: fast-lane live proof run 8'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 8 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 8 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    File landed-state deployment evidence for the live IntelX fast-lane proof, preserving the branch-specific result
+    and the source PR gap.
+
+    File the complete five-piece evidence pack required to assess the landed implementation, deployment, live behaviour,
+    and independent review.
+
+    Obtain a non-author independent verdict on the complete TASK-P22-264 evidence pack.'
+  dependencies: 'Dependencies: TASK-P22-252 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/301
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3129'
+- id: FU-1110
+  source_id: TASK-P22-281
+  title: 'IntelX: fast-lane live proof run 9'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 9 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 9 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    File landed-state deployment evidence for the live IntelX fast-lane proof, preserving the branch-specific result
+    and source PR gap.
+
+    File the complete five-piece evidence pack for the IntelX fast-lane proof.
+
+    Obtain a non-author independent verdict on the complete TASK-P22-281 evidence pack.'
+  dependencies: 'Dependencies: TASK-P22-264 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/309
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3144'
+- id: FU-1116
+  source_id: TASK-P22-291
+  title: 'IntelX: fast-lane live proof run 10'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 10 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 10 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    File landed-state deployment evidence for the live IntelX fast-lane proof, preserving the branch-specific result
+    and source PR gap.
+
+    File the complete five-piece evidence pack required to assess the landed implementation, deployment, live behaviour,
+    and independent review.
+
+    Obtain a non-author independent verdict on the complete TASK-P22-291 evidence pack.'
+  dependencies: 'Dependencies: TASK-P22-281 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/315
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3170'
+- id: FU-1121
+  source_id: TASK-P22-301
+  title: 'IntelX: fast-lane live proof run 11'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 11 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 11 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    File landed-state deployment evidence for the IntelX fast-lane implementation and live proof.
+
+    File the complete five-piece evidence pack for the IntelX fast-lane proof.
+
+    Obtain a non-author independent verdict on the complete TASK-P22-301 evidence pack.'
+  dependencies: 'Dependencies: TASK-P22-291 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/320
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3171'
+- id: FU-1122
+  source_id: TASK-P22-304
+  title: 'IntelX: fast-lane live proof run 12'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 12 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 12 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    File landed-state deployment evidence for the IntelX fast-lane implementation and live proof.
+
+    File the complete five-piece evidence pack for the IntelX fast-lane proof.
+
+    Obtain a non-author independent verdict on the complete TASK-P22-304 evidence pack.'
+  dependencies: 'Dependencies: TASK-P22-301 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/321
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3174'
+- id: FU-1129
+  source_id: TASK-P22-322
+  title: 'IntelX: fast-lane live proof run 13'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 13 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 13 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    File landed-state deployment evidence for the IntelX fast-lane implementation and live proof.
+
+    File the complete five-piece evidence pack for the IntelX fast-lane proof.
+
+    Obtain a non-author independent verdict on the complete TASK-P22-322 evidence pack.'
+  dependencies: 'Dependencies: TASK-P22-304 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/328
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3190'
+- id: FU-1154
+  source_id: TASK-P22-377
+  title: 'IntelX: fast-lane live proof run 2'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 2 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 2 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    The deploy-proof filing is classified according to the MERGED board state.
+
+    The record contains the complete five-piece evidence pack.
+
+    A non-author independently reviews the evidence and records an explicit verdict.'
+  dependencies: 'Dependencies: TASK-P22-322 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/353
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3301'
+- id: FU-1159
+  source_id: TASK-P22-391
+  title: 'IntelX: fast-lane live proof run 15'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 15 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 15 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    Deploy-proof filing uses the landed-evidence class required by the source board state.
+
+    The evidence filing contains all five independently checkable evidence references.
+
+    A non-author reviewer independently evaluates the filed evidence and records an explicit verdict.'
+  dependencies: 'Dependencies: TASK-P22-377 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/358
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3289'
+- id: FU-1165
+  source_id: TASK-P22-408
+  title: 'IntelX: fast-lane live proof run 17'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 17 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 17 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    Deploy-proof filing uses the landed-evidence class required by the source board state.
+
+    The evidence filing contains all five independently checkable evidence references.
+
+    A non-author reviewer independently evaluates the filed evidence and records an explicit verdict.'
+  dependencies: 'Dependencies: TASK-P22-391 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/364
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3316'
+- id: FU-1170
+  source_id: TASK-P22-414
+  title: 'IntelX: fast-lane live proof run 18'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 18 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 18 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    Deploy-proof filing uses the landed-evidence class required by the source board state.
+
+    The evidence filing contains all five independently checkable evidence references.
+
+    A non-author reviewer independently evaluates the filed evidence and records an explicit verdict.'
+  dependencies: 'Dependencies: TASK-P22-408 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/369
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3337'
+- id: FU-1186
+  source_id: TASK-P22-63
+  title: 'IntelX: fast-lane live proof run 2'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX completes fast-lane live proof run 2 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IntelX completes fast-lane live proof run 2 on IntelX-Server:8005 with verified live fast-lane runtime
+    evidence.
+
+    Deploy-proof filing uses the landed-evidence class required by the source board state.
+
+    The evidence filing contains all five independently checkable evidence references.
+
+    A non-author reviewer independently evaluates the filed evidence and records an explicit verdict.'
+  dependencies: 'Dependencies: TASK-P21-07 and TASK-PRO-002.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/385
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2876'
+- id: FU-1205
+  source_id: TASK-P9-12
+  title: 'IntelX: fast-lane live proof - one real alert end-to-end, or the armed-state evidence and wait state (kill
+    switch stays OFF). INT-876 soak runs separately; do not duplicate'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX executes a fast-lane live check on IntelX-Server:8005 with the kill switch off and verifies real
+    alert delivery or armed/wait-state runtime evidence.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check. Resolve the
+    missing acceptance detail from the linked source or a current baseline before assigning a production change.
+  acceptance: 'IntelX executes a fast-lane live check on IntelX-Server:8005 with the kill switch off and verifies
+    real alert delivery or armed/wait-state runtime evidence.
+
+    LANDED_EVIDENCE_FILING — deploy proof on IntelX-Server:8005. For ALERT_DELIVERY, ARMED_WAIT_STATE, and BOTH,
+    the deploy-proof class is LANDED_EVIDENCE_FILING for the same IntelX fast-lane deployment. Board state is MERGED;
+    PR reference: BLOCKED_SOURCE — PENDING LANDING.
+
+    To pass or fail once deployed, the record must file a merged commit SHA, CI run URL, deploy proof on IntelX-Server:8005,
+    a live behavioural probe of fast-lane execution with kill switch off, and a non-author independent verdict.
+
+    A non-author independent verdict is recorded with an explicit outcome.'
+  dependencies: 'Dependencies: TASK-INT-053 and TASK-INT-015.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/404
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2541'
+- id: FU-1515
+  source_id: TASK-P22-357
+  title: 'IntelX: fast-lane live proof run 14'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 14'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF).
+
+    Per-branch deploy proof — LANDED_EVIDENCE_FILING for REAL_ALERT_END_TO_END and ARMED_STATE_WAIT_STATE.
+
+    Evidence filing completeness: the recreation''s five-piece evidence pack is filed.
+
+    Independent verdict on this recreation''s evidence pack.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/207
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3530'
+  pool_reference: TASK-P22-357
+- id: FU-1540
+  source_id: TASK-P22-396
+  title: 'IntelX: fast-lane live proof run 16'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 16'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end, or the armed-state evidence and wait state; kill switch stays OFF.
+
+    Per-branch deploy proof — LANDED_EVIDENCE_FILING for REAL_ALERT_END_TO_END and ARMED_STATE_WAIT_STATE.
+
+    Evidence filing completeness: the recreation''s five-piece evidence pack is filed.
+
+    Independent verdict on this recreation''s evidence pack.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/232
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3438'
+  pool_reference: TASK-P22-396
+- id: FU-1595
+  source_id: TASK-P22-473
+  title: 'IntelX: fast-lane live proof run 3'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 3'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF); evidence
+    filed.
+
+    Per-branch deploy proof — LANDED_EVIDENCE_FILING for REAL_ALERT_END_TO_END and ARMED_STATE_WAIT_STATE.
+
+    Evidence filing completeness: the recreation''s five-piece evidence pack is filed.
+
+    Independent verdict on this recreation''s evidence pack.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/287
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3414'
+  pool_reference: TASK-P22-473
+- id: FU-1606
+  source_id: TASK-P22-483
+  title: 'IntelX: fast-lane live proof run 4'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 4'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF); evidence
+    filed.
+
+    Per-branch deploy proof — LANDED_EVIDENCE_FILING for REAL_ALERT_END_TO_END and ARMED_STATE_WAIT_STATE.
+
+    Evidence filing completeness: the recreation''s five-piece evidence pack is filed.
+
+    Independent verdict on this recreation''s evidence pack.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/298
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3437'
+  pool_reference: TASK-P22-483
+- id: FU-1656
+  source_id: TASK-P22-531
+  title: 'IntelX: fast-lane live proof run 3'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 3'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF).
+
+    Per-branch deploy proof — LANDED_EVIDENCE_FILING for REAL_ALERT_END_TO_END and ARMED_STATE_WAIT_STATE.
+
+    Evidence filing completeness: the recreation''s five-piece evidence pack is filed.
+
+    Independent verdict on this recreation''s evidence pack.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/348
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3498'
+  pool_reference: TASK-P22-531
+- id: FU-1672
+  source_id: TASK-P22-546
+  title: 'IntelX: fast-lane live proof run 15'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 15'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end, OR armed-state evidence + wait state (kill switch OFF).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/364
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3547'
+  pool_reference: TASK-P22-546
+- id: FU-1679
+  source_id: TASK-P22-553
+  title: 'IntelX: fast-lane live proof run 16'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 16'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end, OR armed-state evidence + wait state (kill switch OFF).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/371
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3558'
+  pool_reference: TASK-P22-553
+- id: FU-1693
+  source_id: TASK-P22-566
+  title: 'IntelX: fast-lane live proof run 17'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 17'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end, OR armed-state evidence + wait state (kill switch OFF).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/385
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3584'
+  pool_reference: TASK-P22-566
+- id: FU-1709
+  source_id: TASK-P22-580
+  title: 'IntelX: synthesis_failed_cited_findings diagnosis - P22-559 follow-up'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: synthesis_failed_cited_findings diagnosis - P22-559 follow-up'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Diagnose the synthesis_failed_cited_findings signal from the P22-559 run; file cause plus fix proposal
+    with live evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/401
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3595'
+  pool_reference: TASK-P22-580
+- id: FU-1726
+  source_id: TASK-P22-597
+  title: 'IntelX: synthesis_failed follow-up run (sequel of P22-580)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: synthesis_failed follow-up run (sequel of P22-580)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Follow up the P22-580 diagnosis with the next live IntelX synthesis run; file the outcome + any fix
+    evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/418
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3605'
+  pool_reference: TASK-P22-597
+- id: FU-1742
+  source_id: TASK-P22-614
+  title: 'IntelX: tighten the draft contract - verbatim source wording (fix #4 from P22-597)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: tighten the draft contract - verbatim source wording (fix #4 from P22-597)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Both draws synthesised with verbatim source wording, no unverified synthesis entailment
+
+    Code-form — PR 3622 contains the actual contract/code fix tightening the draft contract
+
+    Re-run the query live and file draws, coverage numbers and stored-run state
+
+    Coverage numbers reconcile the draws to the source
+
+    File a complete, traceable evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/434
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3622'
+  pool_reference: TASK-P22-614
+- id: FU-1760
+  source_id: TASK-P22-632
+  title: 'IntelX: fast-lane live proof run 3'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 3'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end (or the armed-state evidence and wait state); kill switch stays OFF; file
+    the evidence (sequel of run 2).
+
+    Deploy proof — LANDED_EVIDENCE_FILING for REAL_ALERT and ARMED_WAIT.
+
+    Evidence filing completeness: the recreation''s five-piece evidence pack is filed.
+
+    Independent verdict on this recreation''s evidence pack.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/452
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3690'
+  pool_reference: TASK-P22-632
+- id: FU-1774
+  source_id: TASK-P22-645
+  title: 'IntelX: fast-lane live proof run 4'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 4'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end (or the armed-state evidence and wait state); kill switch stays OFF; file
+    the evidence (sequel of run 3).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/466
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3733'
+- id: FU-1780
+  source_id: TASK-P22-651
+  title: 'IntelX: fast-lane live proof run 5'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 5'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF) (sequel
+    of run 4).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/472
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3669'
+- id: FU-1792
+  source_id: TASK-P22-662
+  title: 'IntelX: fast-lane live proof run 6'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 6'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF) (sequel
+    of run 5, P22-651).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/484
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-662
+- id: FU-1808
+  source_id: TASK-P22-677
+  title: 'IntelX: fast-lane live proof run 7'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 7'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF) (sequel
+    of run 6, P22-662).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/500
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-677
+- id: FU-1820
+  source_id: TASK-P22-689
+  title: 'IntelX: fast-lane live proof run 8'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 8'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF) (sequel
+    of run 7, P22-677).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/512
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-689
+- id: FU-1857
+  source_id: TASK-P22-724
+  title: 'IntelX: fast-lane live proof run 5'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 5'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end (or the armed-state evidence and wait state); kill switch stays OFF; file
+    the evidence (sequel of run 4, P22-645).
+
+    Per-branch deploy proof — LANDED_EVIDENCE_FILING for REAL_ALERT_END_TO_END and ARMED_STATE_WAIT_STATE.
+
+    Evidence filing completeness: the recreation''s five-piece evidence pack is filed.
+
+    Independent verdict on this recreation''s evidence pack.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/549
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3762'
+  pool_reference: TASK-P22-724
+- id: FU-1898
+  source_id: TASK-P22-761
+  title: 'IntelX: fast-lane live proof run 19'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 19'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF); file
+    evidence.
+
+    Deploy proof — LANDED_EVIDENCE_FILING for REAL_ALERT and ARMED_WAIT.
+
+    Evidence filing completeness: the recreation''s five-piece evidence pack is filed with all five pieces.
+
+    Independent verdict on this recreation''s evidence pack.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/590
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3783'
+  pool_reference: TASK-P22-761
+- id: FU-1902
+  source_id: TASK-P22-765
+  title: 'IntelX: diagnose + fix fleet-fetch ReadTimeout (28 consecutive cycles)'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: diagnose + fix fleet-fetch ReadTimeout (28 consecutive cycles)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Diagnose the IntelX fleet-fetch ReadTimeout (28th consecutive cycle per M12 cycle-100 probe); fix
+    the cause; live re-probe proves fleet-fetch succeeding across cycles; file evidence PR.
+
+    Deploy proof (live target): the merged change is live on the target
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/594
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3820'
+  pool_reference: TASK-P22-765
+- id: FU-1903
+  source_id: TASK-P22-766
+  title: 'IntelX: diagnose DPY-4011 recurrence (4 occurrences) + fix'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: diagnose DPY-4011 recurrence (4 occurrences) + fix'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Diagnose DPY-4011 (4th occurrence per M12 cycle-100 probe, stated not diagnosed); fix the cause or
+    file the proven root cause with the smallest safe fix; live re-probe proves no recurrence across cycles; file
+    evidence PR.
+
+    Deploy proof (branch-conditional): Branch 1 — live-target deploy-proof class, the merged change is live on the
+    target; Branch 2 — evidence-filing class, the proven root cause and the smallest safe fix proposal are filed.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/595
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3809'
+  pool_reference: TASK-P22-766
+- id: FU-1909
+  source_id: TASK-P22-772
+  title: IntelX run 6
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: IntelX run 6
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end (or armed-state evidence + wait state); kill switch OFF (sequel run 5,
+    P22-724).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/601
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-772
+- id: FU-1928
+  source_id: TASK-P22-790
+  title: 'IntelX: DPY-4011 cycle probe run'
+  owner_lane: IntelX
+  assignment: implement or repair
+  outcome: 'IntelX: DPY-4011 cycle probe run'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Re-probe IntelX live cycles for DPY-4011 recurrence after the 5th occurrence (M18 12:18 IST); file
+    occurrence count + journal evidence (sequel of 766).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/620
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-790
+- id: FU-1992
+  source_id: TASK-P22-850
+  title: 'IntelX: fast-lane live proof run 9'
+  owner_lane: IntelX
+  assignment: verify existing behavior
+  outcome: 'IntelX: fast-lane live proof run 9'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF) (sequel
+    run 8).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/684
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3902'
+  pool_reference: TASK-P22-850

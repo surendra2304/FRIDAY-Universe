@@ -26,3 +26,9 @@ Each lane may begin its local check immediately. For a missing dependency, recor
 For each subsequent batch, choose an unmet capability from the master plan. Compare the linked task, its dependencies, current implementation and most recent live evidence. Reuse the ID when the outcome is unchanged. Consolidate repeated runs under the same acceptance check with links to the prior receipts. Preserve closure reasons and successor IDs. Create a fresh task when the current requirement has no adequate match. Write the owner, exact input and entry point, expected observable result, dependencies, failure case and live check before assigning it.
 
 For closure, publish the change revision, test result, merge, deployed revision, live behavior and independent verdict. Report progress to Surendra through usable FRIDAY voice, Stratex forward demo results and actual VyralX views. Keep other lanes advancing in parallel.
+
+## Full redesigned pool
+
+Open [the assignment index](redesign/index.csv) to locate each FU assignment in its named lane YAML file. Each row corresponds to one canonical source occurrence. Multiple occurrences can describe the same legacy ID; inspect related assignments together and assign the behavior once. Implement, verify, reconcile and recover-source assignments have different deliverables. Lane assignments are proposed ownership. Use the stated source location to resolve disagreements. Older host names, worker names, permissions and historical next actions in evidence are historical context; use current fleet placement and Surendra’s current requirements. Keep live funds gated and VyralX subtitle-only.
+
+[Additional assignments](redesign/expansion.md) cover cross-agent workflows, replay, outages, privacy, forecast quality, demo controls and measurable product outcomes. Start them alongside the corresponding agent lanes. Check existing receipts for coverage before writing code.

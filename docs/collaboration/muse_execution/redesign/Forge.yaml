@@ -1,0 +1,2017 @@
+- id: FU-0138
+  source_id: TASK-REL-019
+  title: Forge task-status truthfulness across ALL modes (plan_only / verify_only / status polling / cancel) — Forge-core
+    record grouped by Gemini lane 2 into BATCH_CERTIFY_A; its unexplained-failure guard is expressly preserved by
+    TASK-FRG-011.
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: Forge task-status truthfulness across ALL modes (plan_only / verify_only / status polling / cancel) —
+    Forge-core record grouped by Gemini lane 2 into BATCH_CERTIFY_A; its unexplained-failure guard is expressly
+    preserved by TASK-FRG-011.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
+    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
+    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
+    lane pass.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/6
+  evidence_gap: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
+    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
+    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
+    lane pass.'
+- id: FU-0139
+  source_id: TASK-REL-023
+  title: 'Console round-3 residuals bundle: history restore fetch cap, Forge outcomes never reach chat, agents-live
+    flapping, simple-question latency — one record spanning console, chat and Forge surfaces on more than one host,
+    so no single-host probe can certify it as filed.'
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: 'Console round-3 residuals bundle: history restore fetch cap, Forge outcomes never reach chat, agents-live
+    flapping, simple-question latency — one record spanning console, chat and Forge surfaces on more than one host,
+    so no single-host probe can certify it as filed.'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
+    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
+    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
+    lane pass.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/7
+  evidence_gap: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
+    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
+    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
+    lane pass.'
+- id: FU-0140
+  source_id: TASK-REL-028
+  title: 'Forge synthesis escaping defect: synthesized modules persisted with literal backslash-n text instead of
+    newlines (plus the three sibling seams the acceptance runs exposed) — Forge-core record grouped by Gemini lane
+    2 into BATCH_CERTIFY_A.'
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: 'Forge synthesis escaping defect: synthesized modules persisted with literal backslash-n text instead
+    of newlines (plus the three sibling seams the acceptance runs exposed) — Forge-core record grouped by Gemini
+    lane 2 into BATCH_CERTIFY_A.'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
+    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
+    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
+    lane pass.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/8
+  evidence_gap: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
+    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
+    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
+    lane pass.'
+- id: FU-0141
+  source_id: TASK-FRG-011
+  title: 'Forge verdict-surface consistency: one authoritative verdict derivation (Forge/app/verification/verdict.py)
+    settled at finalization via OrchestratorCore.apply_final_verdict — grouped into BATCH_CERTIFY_A, but its scope
+    is NARROWED by TASK-FRG-013 / TASK-FRG-014 / TASK-P12-03 (later work overlaps the same verdict surface); certify
+    only the narrowed remainder.'
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: 'Forge verdict-surface consistency: one authoritative verdict derivation (Forge/app/verification/verdict.py)
+    settled at finalization via OrchestratorCore.apply_final_verdict — grouped into BATCH_CERTIFY_A, but its scope
+    is NARROWED by TASK-FRG-013 / TASK-FRG-014 / TASK-P12-03 (later work overlaps the same verdict surface); certify
+    only the narrowed remainder.'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
+    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
+    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
+    lane pass.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/9
+  evidence_gap: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
+    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
+    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
+    lane pass.'
+- id: FU-0142
+  source_id: TASK-FRG-012
+  title: 'Forge DAG drain: Oracle CLOB bind corruption of large task graphs + silent empty-graph load fake-completed
+    builds after one node (chunked TO_CLOB binds in Forge/app/memory/db.py, strict nodes/edges parse in StateStore.get_task_graph,
+    zero-node guard in OrchestratorCore.step_task) — Forge-core record grouped by Gemini lane 2 into BATCH_CERTIFY_A.'
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: 'Forge DAG drain: Oracle CLOB bind corruption of large task graphs + silent empty-graph load fake-completed
+    builds after one node (chunked TO_CLOB binds in Forge/app/memory/db.py, strict nodes/edges parse in StateStore.get_task_graph,
+    zero-node guard in OrchestratorCore.step_task) — Forge-core record grouped by Gemini lane 2 into BATCH_CERTIFY_A.'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
+    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
+    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
+    lane pass.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/10
+  evidence_gap: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
+    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
+    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
+    lane pass.'
+- id: FU-0143
+  source_id: TASK-FRG-003
+  title: 'Forge build reliability round 2: 5-goal acceptance battery, grounded test synthesis, sys.modules impersonation
+    guard, unparseable-module regeneration — grouped into BATCH_CERTIFY_B, and its scope is WIDENED by TASK-FRG-013
+    / TASK-FRG-014 / TASK-FRG-016, which is exactly why group B certifies only after the supersession check.'
+  owner_lane: Forge
+  assignment: reconcile successor
+  outcome: 'Forge build reliability round 2: 5-goal acceptance battery, grounded test synthesis, sys.modules impersonation
+    guard, unparseable-module regeneration — grouped into BATCH_CERTIFY_B, and its scope is WIDENED by TASK-FRG-013
+    / TASK-FRG-014 / TASK-FRG-016, which is exactly why group B certifies only after the supersession check.'
+  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
+    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
+  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
+    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
+    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
+    lane pass.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Attach successor and closure evidence.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/11
+  evidence_gap: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
+    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
+    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
+    lane pass.'
+- id: FU-0144
+  source_id: TASK-FRG-010
+  title: 'Forge module-completeness gate: goal/manifest modules must exist as real files before the tester gate;
+    create-route healing; honest FAILED naming the rest — grouped into BATCH_CERTIFY_B, and its scope is WIDENED
+    by TASK-FRG-013 / TASK-FRG-014 / TASK-FRG-016 (FRG-013 expressly widens the FRG-010 completeness backstop to
+    FAILED tasks and declared test files).'
+  owner_lane: Forge
+  assignment: reconcile successor
+  outcome: 'Forge module-completeness gate: goal/manifest modules must exist as real files before the tester gate;
+    create-route healing; honest FAILED naming the rest — grouped into BATCH_CERTIFY_B, and its scope is WIDENED
+    by TASK-FRG-013 / TASK-FRG-014 / TASK-FRG-016 (FRG-013 expressly widens the FRG-010 completeness backstop to
+    FAILED tasks and declared test files).'
+  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
+    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
+  acceptance: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
+    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
+    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
+    lane pass.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Attach successor and closure evidence.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/12
+  evidence_gap: 'Export-face finding (grading_basis: board_export_only): the board export records no merged_commit_sha,
+    no ci_run_url, no deploy_proof, no live_behavioral_probe and no independent_verdict for this record — none of
+    the five evidence pieces is evidenced on the export face; the audit evidence pack was not re-inspected in this
+    lane pass.'
+- id: FU-0145
+  source_id: TASK-FRG-037
+  title: Valid & confirmed — Forge shipped the tool the highest-priority stuck task was blocked on / next self-upgrade
+    slice with live proof (follow-up of TASK-FRG-036).
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: Valid & confirmed — Forge shipped the tool the highest-priority stuck task was blocked on / next self-upgrade
+    slice with live proof (follow-up of TASK-FRG-036).
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Exempted as one of the 6 audit-confirmed records (production-verified in the Gemini audit; the board
+    export itself flags this record EXEMPT). Do not recreate.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/13
+  evidence_gap: Exempted as one of the 6 audit-confirmed records (production-verified in the Gemini audit; the board
+    export itself flags this record EXEMPT). Do not recreate.
+  related_assignments:
+  - FU-0739
+- id: FU-0146
+  source_id: TASK-P12-03
+  title: 'Valid & confirmed — Forge task-execute endpoint live leg: one real task executed end-to-end through POST
+    /v1/task/execute on live Forge (Oracle Server 1:8006).'
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: 'Valid & confirmed — Forge task-execute endpoint live leg: one real task executed end-to-end through
+    POST /v1/task/execute on live Forge (Oracle Server 1:8006).'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Exempted as one of the 6 audit-confirmed records (production-verified in the Gemini audit, one of
+    only two fresh confirmations; the board export itself flags this record EXEMPT). Do not recreate.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/8/records/14
+  evidence_gap: Exempted as one of the 6 audit-confirmed records (production-verified in the Gemini audit, one of
+    only two fresh confirmations; the board export itself flags this record EXEMPT). Do not recreate.
+  related_assignments:
+  - FU-0741
+- id: FU-0193
+  source_id: TASK-P22-401
+  title: 'Forge: self-upgrade slice 2 with live proof (board state CLAIMED, owner muse_tp10)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: self-upgrade slice 2 with live proof (board state CLAIMED, owner muse_tp10)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: One tool another agent is currently blocked on ships, or the next self-upgrade slice lands with live
+    proof.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/0
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3388'
+  related_assignments:
+  - FU-0579
+- id: FU-0194
+  source_id: TASK-FRG-035
+  title: 'Forge: ship the tool the highest-priority stuck task is blocked on (or next self-upgrade slice) (board
+    state IN_PROGRESS, owner muse_18)'
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: 'Forge: ship the tool the highest-priority stuck task is blocked on (or next self-upgrade slice) (board
+    state IN_PROGRESS, owner muse_18)'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Identify the blocker from the board/hub at claim time and ship the one tool another agent is currently
+    blocked on; if no agent is blocked, ship the next self-upgrade slice.
+
+    Live proof required in either case.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/1
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-FRG-035-EVIDENCE.md'
+  prior_pr: '2332'
+  related_assignments:
+  - FU-0580
+- id: FU-0195
+  source_id: TASK-FRG-039
+  title: 'Forge: /v1/task/execute route - Leg B next attempt (follow-up FRG-036) (board state CLAIMED, owner muse_19)'
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: 'Forge: /v1/task/execute route - Leg B next attempt (follow-up FRG-036) (board state CLAIMED, owner muse_19)'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Leg B next attempt at the /v1/task/execute route per MASTER_PLAN section 6 TASK-API-001, with live
+    proof; evidence filed as docs/collaboration/TASK-FRG-039-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/2
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  related_assignments:
+  - FU-0581
+- id: FU-0196
+  source_id: TASK-P22-433
+  title: 'Forge: FRG-039 fix-leg verification round 2'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: FRG-039 fix-leg verification round 2'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Live probe of the fixed matrix module on Server 1 (import-safe, guard behaviour) + full dummy-env
+    pass; 2 pre-existing neighbor errors filed as out-of-scope.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/2/members_merge_duplicate/0
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3379'
+- id: FU-0197
+  source_id: TASK-FOR-001
+  title: Security review of the Forge code-execution sandbox (prerequisite for M2 code tasks)
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: Security review of the Forge code-execution sandbox — the prerequisite gate for M2 code tasks; a unique
+    security review, not a slice or proof run.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Security review of the Forge code-execution sandbox (prerequisite for M2 code tasks).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/5
+  inspect: docs/security/FORGE_SANDBOX_REVIEW_2026-11-10.md
+- id: FU-0201
+  source_id: TASK-FRG-004
+  title: 'Forge multi-file build battery: 5 progressively larger goals vs the deployed Forge + explicit-layout manifest
+    fix'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'TASK-REL-028''s first end-to-end Forge success was a small goal whose requested two-file layout was
+    not produced; residual (1) on that board entry names manifest completeness as a synthesis-planning candidate.
+    FRG-004 stress-tests scale/multi-file shape: a battery of 5 progressively larger goals (5, 6, 6, 7, 10 requested
+    files), each stating its exact layout in the goal text and requirements, run end-to-end against the deployed
+    Forge (delegate path, Server 1). Sibling scope: TASK-FRG-003 runs the acceptance battery; FRG-004 shares fixtures
+    via issue #35 and uses disjoint goal domains.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Battery complete 2026-11-15: 5/5 goals PARTIAL_FAILURE (delegate status; task state FAILED). G1 shortlink
+    package (5 files, 271.2s, 9/11 stages, Ruff+Pytest failed), G2 bookstore REST API (6 files, 228.5s, 9/11, Pytest
+    exit 2 + runtime smoke), G3 loglens CLI (6 files, 496.3s, 9/11, Ruff+Pytest), G4 salespipe ETL (7 files, 350.6s,
+    10/11, Pytest exit 2), G5 taskboard backend (10 files, 286.0s, 8/11, Ruff+Pytest exit 2+runtime smoke). Zero
+    of the 34 requested layout files were produced; every project was flat main.py + test_main.py (+ at most one
+    improvised module).
+
+    Root cause evidenced from production artifacts: every run''s docs/FILE_MANIFEST.json held a keyword-template
+    fallback ([main.py, README.md] or [main.py, test_main.py, README.md]) and docs/ARCHITECTURE_SPEC.md was the
+    172-byte DirectProvider stub. Roles run on the deterministic DirectProvider in production (set_provider has
+    no caller), so no model manifest exists; the ArchitectRole fallback keyword-matches the goal and never reads
+    the layout the goal states; downstream synthesis is restricted to the manifest, so the requested project can
+    never be produced.
+
+    Fix (this task''s PR, branch claude/task-frg-004): explicit_layout_from_goal(goal, requirements) in Forge/app/agents/roles.py
+    extracts the file paths a goal/requirements state explicitly (>=3 required, stated order, deduped, architect''s
+    own artifacts excluded, URLs/dotted modules/versions rejected); ArchitectRole uses it as the manifest (written
+    to docs/FILE_MANIFEST.json) before the keyword templates. Goals stating no layout keep historical template behaviour
+    exactly.
+
+    Regression tests Forge/tests/test_frg004_explicit_layout.py: 8 tests. On main: collection ERROR (function absent)
+    -- fail-on-main. With the fix: 8 passed. The helper was additionally verified to extract exactly the 5 battery
+    goals'' stated layouts (5/6/6/7/10 files) and to return [] for prose and two-file goals. Adjacent-suite regression
+    check (9 roles/manifest-adjacent test files): unpatched main 44 passed / 4 failed; patched tree 52 passed /
+    the identical 4 pre-existing failures (2x test_model_routing, 2x generation-boundary pytest-config) -- no regressions.
+
+    Repair rounds: no self-repair or peer-review activity appears in any battery task''s terminal log or the Forge
+    journal for its window -- failed verification stages (lint/pytest/runtime) ended every task without a recorded
+    repair attempt (reported as observed; journal grep method in the crew''s completion comment on issue #35).
+
+    Honest scope limit: the fix makes the manifest truthful and gives synthesis the requested path set; it does
+    not wire a real LLM provider into the roles (set_provider has no production caller), and deterministic synthesis
+    still cannot author true package contents for arbitrary layouts. That wiring is a separate coordinator decision,
+    reported -- not bundled into this PR.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/9
+  inspect: 'Forge/app/agents/roles.py
+
+    Forge/tests/test_frg004_explicit_layout.py
+
+    docs/collaboration/WORK_BOARD.yaml'
+  prior_pr: '554'
+- id: FU-0202
+  source_id: TASK-FRG-013
+  title: 'Forge golden-value verification: generated tests must not carry golden values invented from recall — GoldenValueChecker
+    executes golden pairs (parametrize tables, plain asserts, assertEqual) against the implementation and classifies
+    majority-corroborated mismatches as TEST defects; deterministic recovery route replaces fabricated literals
+    with computed values; TASK-FRG-010 completeness backstop widened to FAILED tasks + declared test files (G5)'
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: 'Golden-value verification: generated tests must not carry golden values invented from recall (GoldenValueChecker
+    executes golden pairs against the implementation) — unique feature work; it also widens TASK-FRG-010 (see the
+    pre-audit scope interactions).'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Golden-value verification: generated tests must not carry golden values invented from recall (GoldenValueChecker
+    executes golden pairs against the implementation) — unique feature work; it also widens TASK-FRG-010 (see the
+    pre-audit scope interactions).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/10
+  inspect: 'Forge/app/verification/golden_values.py
+
+    Forge/app/verification/engine.py
+
+    Forge/app/recovery/classifier.py
+
+    Forge/app/recovery/engine.py
+
+    Forge/app/execution/completeness.py
+
+    Forge/app/core/orchestrator.py
+
+    Forge/tests/test_frg013_golden_values.py
+
+    Forge/tests/test_frg013_completeness_backstop.py'
+  prior_pr: '893'
+- id: FU-0203
+  source_id: TASK-FRG-014
+  title: 'Forge completeness backstop: diagnose why the backstop does not block a short settle on the run_task/delegate
+    path (G5 acceptance re-run settled 5/10 declared files, package unimportable), then fix'
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: 'Completeness backstop diagnosis: why the backstop does not block a short settle on the run_task/delegate
+    path (G5 acceptance re-run settled 5/10 declared files, package unimportable), then fix — a unique diagnosis-and-fix
+    record.'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Completeness backstop diagnosis: why the backstop does not block a short settle on the run_task/delegate
+    path (G5 acceptance re-run settled 5/10 declared files, package unimportable), then fix — a unique diagnosis-and-fix
+    record.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/11
+- id: FU-0204
+  source_id: TASK-FRG-015
+  title: 'Forge: delete the log-only SIGTERM handler so uvicorn owns shutdown (Forge''s graceful drain has never
+    run in production; 11 stop-timeout SIGKILLs in 24h)'
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: Delete the log-only SIGTERM handler so uvicorn owns shutdown — Forge's graceful drain has never run in
+    production (11 stop-timeout SIGKILLs in 24h); a unique production defect fix.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Delete the log-only SIGTERM handler so uvicorn owns shutdown — Forge's graceful drain has never run
+    in production (11 stop-timeout SIGKILLs in 24h); a unique production defect fix.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/12
+- id: FU-0205
+  source_id: TASK-FRG-016
+  title: 'Forge completeness heal fix: the RecoveryEngine create route must accept the path-shaped targets the completeness
+    gate passes (TASK-FRG-014 diagnosis verdict (d)) and its failure message must name the actual rejection reason'
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: 'Completeness heal fix: the RecoveryEngine create route must accept the path-shaped targets the completeness
+    gate passes (TASK-FRG-014 diagnosis verdict (d)) and its failure message must name the actual rejection reason
+    — a unique fix.'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Completeness heal fix: the RecoveryEngine create route must accept the path-shaped targets the completeness
+    gate passes (TASK-FRG-014 diagnosis verdict (d)) and its failure message must name the actual rejection reason
+    — a unique fix.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/13
+  inspect: 'Forge/app/recovery/engine.py
+
+    Forge/tests/test_completeness_heal_integration.py'
+- id: FU-0206
+  source_id: TASK-FRG-021
+  title: 'Forge: per-interface binding in the parallel range-chunk downloader'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: Per-interface binding in the parallel range-chunk downloader — a unique implementation record.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: parallel_download can bind chunk streams to named interfaces (per-interface source routing / SO_BINDTODEVICE,
+    modelled on Plexo) where more than one exists, with tests; single-link behaviour unchanged.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/14
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2134'
+- id: FU-0207
+  source_id: TASK-FRG-024
+  title: 'PRODUCTION-VERIFY: Forge corpus items IG-FRG-01, IG-FRG-02, IG-FRG-03, IG-FRG-04, IG-FRG-05, IG-FRG-06
+    - live build-task verification (wave 3)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'PRODUCTION-VERIFY wave 3: Forge corpus items IG-FRG-01 to IG-FRG-06, live build-task verification —
+    a distinct corpus verification set, kept standalone.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'PRODUCTION-VERIFY (owner standard 2026-11-24: merged code is NOT implemented): live extreme-condition
+    verification of TASK-IG-FRG-01, TASK-IG-FRG-02, TASK-IG-FRG-03, TASK-IG-FRG-04, TASK-IG-FRG-05, TASK-IG-FRG-06.
+
+    Extreme-condition test: real build task for another agent executed end-to-end through Forge and its output actually
+    used by that agent in production, per item
+
+    For EACH item: run it in the live agent on a real task, file the live evidence (what ran, on which server, with
+    what result, incl. the failure case). A code-only report is rejected - the task closes only on live evidence
+    per item.
+
+    Any item that fails live gets a named fix task filed from this record; do not mark a failing item verified.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/15
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2287'
+- id: FU-0208
+  source_id: TASK-FRG-026
+  title: 'PRODUCTION-VERIFY: Forge corpus items IG2-FRG-05, IG2-FRG-06, IG2-FRG-07, IG2-FRG-08, IG2-FRG-09, IG2-FRG-10
+    - live build-task verification (wave 3)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'PRODUCTION-VERIFY wave 3: Forge corpus items IG2-FRG-05 to IG2-FRG-10, live build-task verification
+    — a distinct corpus verification set, kept standalone.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'PRODUCTION-VERIFY (owner standard 2026-11-24: merged code is NOT implemented): live extreme-condition
+    verification of TASK-IG2-FRG-05, TASK-IG2-FRG-06, TASK-IG2-FRG-07, TASK-IG2-FRG-08, TASK-IG2-FRG-09, TASK-IG2-FRG-10.
+
+    Extreme-condition test: real build task for another agent executed end-to-end through Forge and its output actually
+    used by that agent in production, per item
+
+    For EACH item: run it in the live agent on a real task, file the live evidence (what ran, on which server, with
+    what result, incl. the failure case). A code-only report is rejected - the task closes only on live evidence
+    per item.
+
+    Any item that fails live gets a named fix task filed from this record; do not mark a failing item verified.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/16
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2177'
+- id: FU-0209
+  source_id: TASK-FRG-027
+  title: 'REPO-IMPLEMENT: Forge repos - MausBot / OpenMausBot (reference-only), JCode (adapt), Paperclip (reference-only...
+    (wave 3)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'REPO-IMPLEMENT: Forge repos — MausBot / OpenMausBot (reference-only), JCode (adapt), Paperclip (reference-only)
+    — a unique repo implementation record.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'REPO-IMPLEMENT (owner order 2026-11-24: implement ALL 102 scouted repos): MausBot / OpenMausBot (reference-only),
+    JCode (adapt), Paperclip (reference-only), M3E Canvas (adopt) - target Forge.
+
+    For adopt/adapt entries: the adapted component must run in the target agent''s live production path, proven
+    by one real end-to-end use filed as evidence incl. a failure case.
+
+    For reference-only/reject entries: a paper judgement is NOT a result - prove with live evidence whether it works
+    in the agent or not (live trial or guardrail proof of absence from every production path), and file that evidence
+    per repo.
+
+    real build task for another agent executed end-to-end through Forge and its output actually used by that agent
+    in production, per item'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/17
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2237'
+- id: FU-0210
+  source_id: TASK-FRG-032
+  title: 'Forge: MQL5 EA codegen workflow - prompt to MetaEditor-compiled Expert Advisor, proven on the EMA 5/11
+    example'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'MQL5 EA codegen workflow: prompt to MetaEditor-compiled Expert Advisor, proven on the EMA 5/11 example
+    — a unique feature build.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Source: forge package G-03 (item DYpKBKgKkoJ - the no-code EA build workflow from the creator''s
+    own tutorial captions: MetaTrader 5 + MetaEditor, paste the Claude-generated MQL5, Compile, copy errors back
+    for fixes until zero errors, save into Experts/Advisors, demo-account-first testing). This is a Forge codegen-workflow
+    task only: MetaTrader stays a non-adopted venue for Stratex, and the EMA 5/11 strategy itself was already RD-tested
+    and closed FAIL (TASK-IG2-STR-19) - it is used here purely as the worked example because its full spec survives.
+
+    Build: document the workflow in Forge (prompt spec -> generated MQL5 -> MetaEditor compile -> error-fix loop
+    -> clean build -> demo-account-first rule), then prove it end to end on the EMA 5/11 example.
+
+    Done = one EA compiled clean through the loop + the workflow recorded in Forge''s pattern library.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/18
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    Forge/'
+  prior_pr: '2107'
+- id: FU-0211
+  source_id: TASK-FRG-033
+  title: 'Forge: free utility kit additions - sejda PDF editing and ToffeeShare P2P transfer, verified and test-used'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Free utility kit additions: sejda PDF editing and ToffeeShare P2P transfer, verified and test-used —
+    unique additions.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Sources: forge package G-05 (item DcJFRqqDIIA - sejda.com free online PDF editing) and intelx package
+    X-04 (item DaXwbFrDEuX - ToffeeShare: peer-to-peer file sharing without uploading, a candidate-missed sub-point
+    named in no baseline).
+
+    Build: add both to the fleet utility reference with usage notes; verify each free tier live at build time (limits,
+    file-size caps, sign-up needs) and record the verified facts, not the reels'' claims.
+
+    Done = reference entries merged + each tool test-used once on a real file.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/19
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    Forge/docs/UTILITY_KIT.md
+
+    docs/collaboration/TASK-FRG-033-VERIFY.md'
+  prior_pr: '1987'
+- id: FU-0213
+  source_id: TASK-FRG-044
+  title: 'Forge: live-exercise the deadline path with a hung checker (FRG-040 follow-up)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: Live-exercise the deadline path with a hung checker (TASK-FRG-040 follow-up) — a distinct behavioural
+    proof of the deadline path, held standalone rather than folded into family C's route loop.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: A checker is hung live on Oracle Server 1 under standing clearance 7200564540; the deadline path fires
+    (not unit-proven only); the battery completes; evidence filed as docs/collaboration/TASK-FRG-044-EVIDENCE.md.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/21
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-FRG-044-EVIDENCE.md'
+  prior_pr: '2444'
+- id: FU-0214
+  source_id: TASK-P11-11
+  title: Forge-lane read - no unowned tool (evidence-only, BLOCKED finding)
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: Forge-lane read — no unowned tool (evidence-only, BLOCKED finding) — a unique evidence record.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Forge lane read filed; no unowned tool found - BLOCKED finding recorded with the reason.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/22
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P11-11-CHECKPOINT-1.md
+
+    docs/collaboration/TASK-P11-11-CHECKPOINT-2.md'
+  prior_pr: '2550'
+- id: FU-0216
+  source_id: TASK-P22-124
+  title: 'Forge: :8006 wedge — diagnose + restore'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: Forge :8006 wedge — diagnose and restore — a unique incident record.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Wedge diagnosed + restore path filed; confirm-healthy on direct :8006 + public ingress (gateway :10000
+    route broken, P22-152).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/24
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2929'
+- id: FU-0217
+  source_id: TASK-P22-152
+  title: 'Forge: gateway /forge/health route fix on :10000 (Caddy/gateway config)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: Gateway /forge/health route fix on :10000 (Caddy/gateway config) — a unique configuration fix.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Gateway route for /forge/health on :10000 fixed: :10000 /forge/health 200 + direct :8006 200 + public
+    ingress 200; before/after filed.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/25
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3021'
+- id: FU-0218
+  source_id: TASK-P22-456
+  title: 'Forge: live-probe CLI slice (scripts/live_probe.py per agent)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: Live-probe CLI slice (scripts/live_probe.py per agent) — a unique tooling build, still unclaimed on the
+    board.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: One command per agent hitting the gateway health endpoint + one real request; output filed as evidence;
+    CLI merged.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/12/records/26
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3397'
+- id: FU-0244
+  source_id: TASK-WF-007
+  title: Goal-specific real model code and valid generated tests through Forge/Inference
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: Goal-specific real model code and valid generated tests through Forge/Inference — a distinct blocked
+    build, not a proof run.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Preserve original goal and explicit requirements through execution context and code/test generation.
+
+    Unwrap narrated fenced Python tests correctly, validate discovery/framework and never invent measured coverage.
+
+    Actually build/test the requested CSV converter, independently exercise quoted commas and empty input; do not
+    edit generated code to make acceptance pass.
+
+    Notify owner via credentials-file zai_notifications_bot after this execution, with no secret exposure.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/14/records/10
+  inspect: '.github/workflows/owner-workflows.yml
+
+    Forge/app/agents/roles.py
+
+    Forge/app/core/context.py
+
+    Forge/app/core/orchestrator.py
+
+    Forge/app/integrations/ai_universe_client.py
+
+    Inference/app/services/code_generation.py
+
+    Inference/app/services/test_generation.py
+
+    Forge/tests/unit/test_goal_fidelity_contract.py
+
+    Inference/tests/test_forge_goal_and_test_generation.py'
+  prior_pr: '60'
+  related_assignments:
+  - FU-0643
+- id: FU-0260
+  source_id: TASK-P22-03-FIX
+  title: Inference-503 + Forge contract fix leg (P22-03 leg-2 re-run unblocker)
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: Inference-503 + Forge contract fix leg (the P22-03 leg-2 re-run unblocker) — a named contract fix.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Inference-503 + Forge contract fixes land as a merged work PR; P22-03 leg-2 re-run then proceeds under
+    standing clearance 7200564540.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/14/records/26
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2890'
+  related_assignments:
+  - FU-0659
+- id: FU-0579
+  source_id: TASK-P22-401
+  title: Forge — Execute One Real Self-Upgrade on Its Own Codebase and Prove the Deployed Behaviour Change
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: Forge — Execute One Real Self-Upgrade on Its Own Codebase and Prove the Deployed Behaviour Change
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'AC-P22-1 Identify an actual improvement: given Forge has a reproducible failure, limitation or capability
+    gap in its own codebase, when its production self-improvement analysis evaluates the issue, then Forge produces
+    a proposal identifying the exact file/behaviour, hypothesis and expected observable difference. Measurable assertion:
+    a reproducible pre-upgrade test establishes the baseline and the proposal names an outcome that can be checked
+    afterward. Failure: vague proposal, unrelated improvement, unsupported hypothesis or no measurable before-state.
+
+    AC-P22-2 Execute a real self-upgrade: given an approved proposal and isolated workspace, when Forge executes
+    the self-upgrade through its own production tooling, then it generates and applies a real code change to its
+    own codebase. Measurable assertion: the patch is attributable to the self-upgrade execution and passes the declared
+    test/security requirements. Failure: a human manually writes the entire change and attributes it to Forge, changes
+    are made directly to main, or mandatory checks are bypassed.
+
+    AC-P22-3 Merge and deploy the improvement: given the self-upgrade patch passes independent review and required
+    CI, when the approved PR is merged and deployed to Oracle Server 1, then the running Forge deployment contains
+    the merged change. Measurable assertion: the deployed checkout and service correspond to the merged commit SHA.
+    Failure: merge without deployment, a service restart without the new code, or deployment of an unreviewed candidate.
+
+    AC-P22-4 Prove observable behavioural change: given the upgraded Forge service is running on :8006, when the
+    identical pre-upgrade behavioural fixture is executed again, then the upgraded service produces the specifically
+    predicted improved result. Measurable assertion: before/after output comparison demonstrates the intended change,
+    and the regression/security checks still pass. Failure: only /health or process status improves, the intended
+    behaviour remains unchanged, or unrelated regressions appear.'
+  dependencies: 'Forge :8006 (lane FORGE) — deployed and responsive to authenticated improvement operations
+
+    Isolated Forge workspace (lane FORGE) — writable without changing main directly
+
+    CI (lane PLATFORM) — mandatory checks available
+
+    Inference :8001 (lane INFERENCE) — required when the selected self-upgrade mechanism needs model reasoning;
+    current startup evidence reports an unsuccessful Inference gateway probe
+
+    Owner/coordinator approval (lane PLATFORM) — explicit permission to apply and deploy the chosen proposal'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/22/records/3
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3388'
+  related_assignments:
+  - FU-0193
+- id: FU-0580
+  source_id: TASK-FRG-035
+  title: Forge — Identify and Resolve One Concrete Highest-Priority Tool Blocker for Another Agent
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: Forge — Identify and Resolve One Concrete Highest-Priority Tool Blocker for Another Agent
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'AC-FRG35-1 Identify the highest-priority real blocker: given the current live blocked-task board
+    and the latest execution evidence, when Muse and Forge assess unresolved blockers, then they identify one highest-priority
+    blocker for which a Forge tool/fix is the actual missing capability. Measurable assertion: record the target
+    task ID, owning lane, priority, exact blocker, reproduction evidence and reason it is Forge-solvable. Failure:
+    no named task, stale blocker, duplicate fix, owner decision, or unrelated external failure presented as a Forge
+    tool problem.
+
+    AC-FRG35-2 Ship the exact tool/fix: given one selected and approved blocker, when Forge implements the specific
+    missing tool or correction, then the capability is implemented, tested and merged into the supported production
+    path. Measurable assertion: the target caller can invoke the actual capability and the tool produces the expected
+    result. Failure: generic implementation, an unused tool, bypassed security gate or code unrelated to the blocker.
+
+    AC-FRG35-3 Prove the original blocker is removed: given the fix has been deployed on Oracle Server 1, when the
+    original blocked agent/task retries its real workflow using the shipped tool, then it passes the formerly failing
+    stage and reaches the expected successful result. Measurable assertion: original failure no longer occurs; the
+    workflow proceeds to its expected terminal state. Failure: tool returns success while the blocked workflow remains
+    blocked, or a different workflow is substituted to manufacture a pass.'
+  dependencies: 'Current blocked-task queue (lane PLATFORM/owning lane) — live snapshot and actual priority evidence
+
+    Forge :8006 (lane FORGE) — deployed and authorised to execute the selected tool
+
+    Named target agent (its owning lane) — running and able to retry the original task
+
+    Exact original task fixture (target lane) — reproducible and not already resolved'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/22/records/4
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-FRG-035-EVIDENCE.md'
+  prior_pr: '2332'
+  related_assignments:
+  - FU-0194
+- id: FU-0581
+  source_id: TASK-FRG-039
+  title: Forge — Canonical Real /v1/task/execute Completion and Truthful Result Contract
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: Forge — Canonical Real /v1/task/execute Completion and Truthful Result Contract
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'AC-FRG39-1 Real request acceptance: given a valid authenticated TaskEnvelopeModel representing a
+    real bounded task, when the caller submits POST /v1/task/execute, then Forge accepts the request and returns
+    its actual task identity and current execution state. Measurable assertion: response schema is valid; a persisted
+    Forge task exists and can be retrieved. Failure: route-only registration, fabricated receipt, missing task record
+    or false COMPLETED state.
+
+    AC-FRG39-2 Complete execution: given the real task has been accepted, when its execution lifecycle runs, then
+    it progresses through the required execution and verification stages to a genuine terminal result. Measurable
+    assertion: the task reaches COMPLETED for the approved successful fixture, with the required verification checks
+    passing. Failure: permanent RUNNING, unexplained FAILED transition, missing manifest, skipped verification or
+    a result from a different task.
+
+    AC-FRG39-3 Truthful status and result reporting: given Forge has reached its terminal state, when the caller
+    reads the task-status/result endpoint, then the returned state, verification verdict and artifact references
+    agree with the actual stored execution result. Measurable assertion: repeated reads identify the same task and
+    final outcome; a failed task is never described as successful. Failure: accepted equals completed, HTTP success
+    masks task failure, or returned artifacts do not exist.
+
+    AC-FRG39-4 Execution safety and repeatability: given the same task identifier is observed more than once, when
+    the status/result path is queried again, then observation does not create a duplicate execution or modify an
+    already completed result. Failure: duplicate side effects, conflicting task results or status reads that mutate
+    execution.'
+  dependencies: 'Forge :8006 (lane FORGE) — deployed current route and task supervisor
+
+    Workspace and verification battery (lane FORGE) — correct environment and declared test dependencies
+
+    Inference :8001 (lane INFERENCE) — available if the chosen task requires model/role generation
+
+    Sentinel/verification capability (lane SENTINEL) — required wherever the task''''s declared verification contract
+    invokes it'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/22/records/5
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  related_assignments:
+  - FU-0195
+- id: FU-0660
+  source_id: TASK-REL-011-CERTIFY-R1
+  title: Shared HTTP pool cross-loop failure + delegate READY parking
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: Shared HTTP pool cross-loop failure + delegate READY parking
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Shared HTTP pool cross-loop failure + delegate READY parking
+  dependencies: 'Forge live on Oracle Server 1:8006
+
+    access to the shared HTTP pool path and delegate READY→running transition
+
+    evidence-pack access for the original REL-011 fix, if available'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/28/records/0
+- id: FU-0661
+  source_id: TASK-REL-019-CERTIFY-R1
+  title: Task-status truthfulness across all modes
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: Task-status truthfulness across all modes
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Task-status truthfulness across all modes
+  dependencies: 'Forge live on Oracle Server 1:8006
+
+    ability to drive a real task through all four modes
+
+    REL-019 guard definition
+
+    TASK-FRG-011 (guard preservation)'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/28/records/1
+- id: FU-0662
+  source_id: TASK-REL-028-CERTIFY-R1
+  title: 'Synthesis escaping: real newlines, not literal \n'
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: 'Synthesis escaping: real newlines, not literal \n'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Synthesis escaping: real newlines, not literal \n'
+  dependencies: 'Forge live on Oracle Server 1:8006
+
+    a live synthesis path
+
+    the three sibling-seam definitions from the acceptance runs'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/28/records/2
+- id: FU-0663
+  source_id: TASK-FRG-012-CERTIFY-R1
+  title: 'DAG drain: CLOB bind corruption + silent empty-graph fake-complete'
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: 'DAG drain: CLOB bind corruption + silent empty-graph fake-complete'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'DAG drain: CLOB bind corruption + silent empty-graph fake-complete'
+  dependencies: 'Forge live on Oracle Server 1:8006
+
+    large-graph and empty-graph task fixtures
+
+    the three code seams (db.py chunked TO_CLOB binds, StateStore.get_task_graph strict parse, OrchestratorCore.step_task
+    zero-node guard)'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/28/records/3
+- id: FU-0664
+  source_id: TASK-FRG-011-CERTIFY-R1
+  title: Authoritative verdict derivation/stamping invariant ONLY (narrowed)
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: Authoritative verdict derivation/stamping invariant ONLY (narrowed)
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Authoritative verdict derivation/stamping invariant ONLY (narrowed)
+  dependencies: 'Forge live on Oracle Server 1:8006
+
+    verdict.py and OrchestratorCore.apply_final_verdict
+
+    delegate execute_now/status/verify surfaces
+
+    TASK-REL-019 (guard), FORGE-002 (demotion)
+
+    TASK-P12-03 / TASK-FRG-039, TASK-FRG-013, TASK-FRG-014, TASK-FRG-016 are OUT OF SCOPE for this member (they
+    certify separately)'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/28/records/4
+- id: FU-0665
+  source_id: TASK-WF-011-CERTIFY-R1
+  title: Real source-backed debugger repair with immutable tests (owner arena_engineering_01)
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: Real source-backed debugger repair with immutable tests (owner arena_engineering_01)
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Real source-backed debugger repair with immutable tests (owner arena_engineering_01)
+  dependencies: 'Forge live on Oracle Server 1:8006
+
+    the debugger repair path
+
+    immutable test set
+
+    API guard definitions'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/28/records/5
+- id: FU-0666
+  source_id: TASK-WF-012-CERTIFY-R1
+  title: Truthful artifact-path / test-exit reporting (owner arena_engineering_01)
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: Truthful artifact-path / test-exit reporting (owner arena_engineering_01)
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Truthful artifact-path / test-exit reporting (owner arena_engineering_01)
+  dependencies: 'Forge live on Oracle Server 1:8006
+
+    a real task with artifacts and tests'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/28/records/6
+- id: FU-0667
+  source_id: TASK-WF-013-CERTIFY-R1
+  title: Portable source-backed repair without weakening test logic (owner arena_engineering_01)
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: Portable source-backed repair without weakening test logic (owner arena_engineering_01)
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Portable source-backed repair without weakening test logic (owner arena_engineering_01)
+  dependencies: 'Forge live on Oracle Server 1:8006
+
+    the repaired path
+
+    the unweakened test set
+
+    FRG-013 is OUT OF SCOPE (golden-literal work certifies separately)'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/28/records/7
+- id: FU-0668
+  source_id: TASK-WF-014-CERTIFY-R1
+  title: Receipt-to-byte binding (owner arena_engineering_01)
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: Receipt-to-byte binding (owner arena_engineering_01)
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Receipt-to-byte binding (owner arena_engineering_01)
+  dependencies: 'Forge live on Oracle Server 1:8006
+
+    a real completable task
+
+    the receipt and byte-verification path'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/28/records/8
+- id: FU-0669
+  source_id: TASK-FRG-003-CERTIFY-R1
+  title: 'Build reliability round 2: 5-goal battery, grounded synthesis, impersonation guard, unparseable-module
+    regeneration (partially narrowed)'
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: 'Build reliability round 2: 5-goal battery, grounded synthesis, impersonation guard, unparseable-module
+    regeneration (partially narrowed)'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Build reliability round 2: 5-goal battery, grounded synthesis, impersonation guard, unparseable-module
+    regeneration (partially narrowed)'
+  dependencies: 'Forge live on Oracle Server 1:8006
+
+    the 5-goal acceptance battery
+
+    grounded synthesis path
+
+    sys.modules guard
+
+    regeneration path
+
+    FRG-013 is OUT OF SCOPE for golden-value widening'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/28/records/9
+- id: FU-0670
+  source_id: TASK-FRG-010-CERTIFY-R1
+  title: Module-completeness gate, create-route healing, honest FAILED (widened; SEQUENCED)
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: Module-completeness gate, create-route healing, honest FAILED (widened; SEQUENCED)
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Module-completeness gate, create-route healing, honest FAILED (widened; SEQUENCED)
+  dependencies: 'Forge live on Oracle Server 1:8006
+
+    FRG-013 settled, FRG-014 settled, FRG-016 settled (all deployed to live:8006)
+
+    a live build with a missing goal/manifest module
+
+    create-route healing path'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/28/records/10
+- id: FU-0739
+  source_id: TASK-FRG-037
+  title: Valid & confirmed — Forge shipped the tool the highest-priority stuck task was blocked on / next self-upgrade
+    slice with live proof (follow-up of TASK-FRG-036).
+  owner_lane: Forge
+  assignment: recover source
+  outcome: Valid & confirmed — Forge shipped the tool the highest-priority stuck task was blocked on / next self-upgrade
+    slice with live proof (follow-up of TASK-FRG-036).
+  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
+    evidence. Submit the recovered brief for review before assigning implementation.
+  acceptance: Exempted as one of the 6 audit-confirmed records (production-verified in the Gemini audit; the board
+    export itself flags this record EXEMPT). Do not recreate.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/ver_ttl_suite/records/1/entries/1
+  related_assignments:
+  - FU-0145
+- id: FU-0803
+  source_id: FRG-NEXT-001
+  title: Cross-Agent Tool-Build Lifecycle With Requester Demonstration
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: Cross-agent tool-build lifecycle with requester demonstration proven.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
+    change.
+  acceptance: Cross-agent tool-build lifecycle with requester demonstration, as designed in the NEXT4 record. Full
+    AC text BLOCKED_SOURCE.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/2
+- id: FU-0804
+  source_id: FRG-NEXT-002
+  title: Public Product Build Slice
+  owner_lane: Forge
+  assignment: implement or repair
+  outcome: Public product build slice delivered, once the BLOCKED_SOURCE product choice is recovered.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
+    change.
+  acceptance: Public product build slice, as designed in the NEXT4 record; product choice = BLOCKED_SOURCE, none
+    invented. Full AC text BLOCKED_SOURCE.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/3
+- id: FU-1315
+  source_id: TASK-FRG-036
+  title: 'Forge: implement /v1/task/execute route (MASTER_PLAN §6 TASK-API-001; that ID is taken by the Sentinel
+    task)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: implement /v1/task/execute route (MASTER_PLAN §6 TASK-API-001; that ID is taken by the Sentinel
+    task)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Forge exposes POST /v1/task/execute accepting a real code task and returning execution output; route
+    live on the Forge service and probed through the gateway.
+
+    One real code task requested through FRIDAY chat executes via the new route end-to-end, with the trace filed
+    as docs/collaboration/TASK-FRG-036-EVIDENCE.md.
+
+    Deploy proof: the merged change is live on the target
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/7
+  inspect: 'Forge/forge/apps/api/main.py
+
+    docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-FRG-036-EVIDENCE.md'
+  prior_pr: '2220'
+  pool_reference: TASK-FRG-036
+- id: FU-1316
+  source_id: TASK-FRG-038
+  title: 'Forge: ship the one tool another agent is currently blocked on (or first self-upgrade slice with live
+    proof)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: ship the one tool another agent is currently blocked on (or first self-upgrade slice with live
+    proof)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'The tool the blocked agent needs ships: Forge''s POST /v1/task/execute execute_now path no longer
+    runs the whole build inline — delegate_task routes execute_now through the existing supervised background execution
+    (_schedule_execution) and returns an immediate RUNNING receipt with forge_task_id, with completion pollable
+    via GET /tasks/{task_id}/status and the callback webhook — so the single-worker Forge service stops wedging
+    on long builds and Muse TP4''s blocked TASK-FRG-036 Leg B re-run can proceed; shipped in PR #2295 (Forge/app/api/delegate.py,
+    Forge/app/api/tasks.py) with evidence filed as docs/collaboration/TASK-FRG-038-EVIDENCE.md.
+
+    Deploy proof: the merged change is live on the target
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/8
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2295'
+  pool_reference: TASK-FRG-038
+- id: FU-1317
+  source_id: TASK-FRG-040
+  title: 'Forge: post-Leg-B hardening - verify the /v1/task/execute route live after FRG-039 lands; else next self-upgrade
+    slice'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: post-Leg-B hardening - verify the /v1/task/execute route live after FRG-039 lands; else next
+    self-upgrade slice'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'FRG-039 was still open when this task was reached, so the fallback leg governs and the next Forge
+    self-upgrade slice ships instead of the post-Leg-B route verification: verification-battery deadlines — per-checker
+    deadlines in Forge/app/verification/engine.py (300 s for static checkers, 1800 s for executing checkers, 600
+    s for the review stage; a timeout records named failed evidence so the report, the manifest and the verdict''s
+    failure reasons always land) plus cancellation cleanup in Forge/app/execution/terminal.py (a cancelled run_command
+    kills and reaps its own child process group instead of orphaning it) — merged via work PR #2421, deployed to
+    the live Forge service on Oracle Server 1, and proven live by a /v1/task/execute run that completed with manifest
+    PASSED (14/14 checks) and /health 200 throughout; evidence filed as docs/collaboration/TASK-FRG-040-EVIDENCE.md
+    (PR #2434). The primary leg (post-Leg-B route verification after FRG-039 lands) is not claimed here.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/9
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2434'
+  pool_reference: TASK-FRG-040
+- id: FU-1318
+  source_id: TASK-FRG-041
+  title: 'Forge: first self-upgrade slice with live proof'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: first self-upgrade slice with live proof'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'The second idle-experiment cycle executes on the deployed Forge service (Oracle Server 1) through
+    the FRG-001 one-shot driver, with the outcomes stated in the original claim.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/10
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2373'
+  pool_reference: TASK-FRG-041
+- id: FU-1319
+  source_id: TASK-FRG-042
+  title: 'Forge: fabric fix + universal handling follow-up (FRG-041 sequel)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: fabric fix + universal handling follow-up (FRG-041 sequel)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'mesh/memory_fabric.py applies the FRG-037 alias order (FORGE_API_KEY first); UNIVERSAL posts from
+    agent identities stay 403 BY DESIGN - post private/inter-agent only; universal writes via Memora promotion path
+    (MEM-018); live proof on the deployed Forge service filed as evidence.
+
+    Deploy proof: the merged change is live on the target
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/11
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    mesh/memory_fabric.py'
+  prior_pr: '2395'
+  pool_reference: TASK-FRG-042
+- id: FU-1320
+  source_id: TASK-FRG-043
+  title: 'Forge: deploy the FRG-042 fabric fix - restart Forge and run the post-deploy 401 check'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: deploy the FRG-042 fabric fix - restart Forge and run the post-deploy 401 check'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'The FRG-042 fabric (per-agent key order + Memora scope enum) is deployed on the live Forge service
+    and the service is restarted.
+
+    Post-deploy check shows no new 401s on the next idle-cycle flush; the private leg delivers and the universal
+    leg returns 403 by design.
+
+    Deploy proof: the FRG-042 fabric fix is live on the deployed Forge service
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/12
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-FRG-043-EVIDENCE.md'
+  prior_pr: '2427'
+  pool_reference: TASK-FRG-043
+- id: FU-1321
+  source_id: TASK-FRG-045
+  title: 'Forge: fix the duplicate tests/conftest.py ImportPathMismatchError blocking the FRG-039 battery'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: fix the duplicate tests/conftest.py ImportPathMismatchError blocking the FRG-039 battery'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'The duplicate-conftest collection collision is fixed (Cortex/ and FRIDAY/ tests/conftest.py no longer
+    collide under the same module name); a full-repo pytest collection completes; the FRG-039 battery can collect.
+
+    Deploy proof (live target): the conftest fix is live on the deployed Forge service.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/13
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-FRG-045-EVIDENCE.md'
+  prior_pr: '2562'
+  pool_reference: TASK-FRG-045
+- id: FU-1333
+  source_id: TASK-P13-10
+  title: Forge next blocked-tool slice - ship the tool another agent is blocked on, or self-upgrade slice 2
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: Forge next blocked-tool slice - ship the tool another agent is blocked on, or self-upgrade slice 2
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'The one tool another agent is currently blocked on is shipped with live proof; or, if no agent names
+    a blocker, the first self-upgrade slice 2 lands with live proof.
+
+    Deploy proof (live target): the merged change is live on the target
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/25
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P13-10-EVIDENCE.md'
+  prior_pr: '2643'
+  pool_reference: TASK-P13-10
+- id: FU-1337
+  source_id: TASK-P14-08
+  title: 'Forge: ship the one tool another agent is currently blocked on'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: ship the one tool another agent is currently blocked on'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'The currently-blocking tool identified from board/hub, shipped with live proof on the requesting
+    agent; or the first self-upgrade slice with live proof if no blocker stands.
+
+    Deploy proof per branch, with the class rule determined separately for each branch at re-proof from PR 2610''s
+    actual merged diff. Branch A — evidence-filing class if PR 2610''s merged diff shows an evidence filing only;
+    live-target class if the diff shows a live tool change. Branch B — evidence-filing class if PR 2610''s merged
+    diff shows an evidence filing only; live-target class if the diff shows a live tool change for the first self-upgrade
+    slice. The applicable class is determined from the actual diff form at re-proof and is not asserted as a verified
+    fact here.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/29
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2610'
+  pool_reference: TASK-P14-08
+- id: FU-1346
+  source_id: TASK-P16-07
+  title: 'Forge: next blocked tool slice - ship the tool one agent is blocked on'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: next blocked tool slice - ship the tool one agent is blocked on'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Identify the named blocker from the board/hub, then ship the tool with live proof.
+
+    Deploy proof: the merged change is live on the target
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/38
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P16-07-EVIDENCE.md'
+  prior_pr: '2674'
+  pool_reference: TASK-P16-07
+- id: FU-1354
+  source_id: TASK-P19-07
+  title: 'Forge: /v1/task/execute route (MASTER_PLAN TASK-API-001)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: /v1/task/execute route (MASTER_PLAN TASK-API-001)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Forge exposes /v1/task/execute and executes one real code task requested through FRIDAY chat; endpoint
+    live-probed; tests run in CI.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Deploy proof (live target, code-form): the route implementation merged under PR 2220 is live on its target.
+
+    Independent verdict on this recreation''s evidence pack
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/46
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P19-07-EVIDENCE.md'
+  prior_pr: '2705'
+  pool_reference: TASK-P19-07
+- id: FU-1361
+  source_id: TASK-P20-12
+  title: 'Forge: next blocked-tool slice (follow-up of P9-11)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: next blocked-tool slice (follow-up of P9-11)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'The one tool another agent is currently blocked on is shipped with live proof; or, if no agent names
+    a blocker, the next self-upgrade slice lands with live proof.
+
+    Deploy proof (live target): the change merged in PR 2730 is live on the Forge service.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/53
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2730'
+  pool_reference: TASK-P20-12
+- id: FU-1366
+  source_id: TASK-P21-08
+  title: 'Forge: next blocked-tool slice (follow-up of P20-12)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: next blocked-tool slice (follow-up of P20-12)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'The one tool another agent is currently blocked on is shipped with live proof; or, if no agent names
+    a blocker, the next self-upgrade slice lands with live proof.
+
+    Deploy proof (live target): the live target carries the change merged in PR 2895.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/58
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2895'
+  pool_reference: TASK-P21-08
+- id: FU-1373
+  source_id: TASK-P22-109
+  title: 'Forge: first self-upgrade slice with live proof'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: first self-upgrade slice with live proof'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Slice shipped with live proof against the running Forge service.
+
+    Deploy proof (live target): the merged change is live on the target.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/65
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3391'
+  pool_reference: TASK-P22-109
+- id: FU-1381
+  source_id: TASK-P22-118
+  title: 'Forge: second self-upgrade slice'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: second self-upgrade slice'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Slice shipped with live proof against the running Forge service.
+
+    Deploy proof (live target): the merged change is live on the target.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/73
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3016'
+  pool_reference: TASK-P22-118
+- id: FU-1395
+  source_id: TASK-P22-146
+  title: 'Forge: third self-upgrade slice'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: third self-upgrade slice'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Slice shipped with live proof against the running Forge service.
+
+    Deploy proof (live target): the merged change is live on the target.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/87
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3005'
+  pool_reference: TASK-P22-146
+- id: FU-1418
+  source_id: TASK-P22-180
+  title: 'Forge: /v1/task/execute route (MASTER_PLAN TASK-API-001)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: /v1/task/execute route (MASTER_PLAN TASK-API-001)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Implement the /v1/task/execute route and prove it with a live probe against the Forge service.
+
+    Deploy proof — LANDED_EVIDENCE_FILING class: merged evidence artefact associated with PR #3072 is present on
+    main.
+
+    Evidence filing completeness: the recreation''s five-piece evidence pack is filed.
+
+    Independent verdict on this recreation''s evidence pack.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/110
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3072'
+  pool_reference: TASK-P22-180
+- id: FU-1421
+  source_id: TASK-P22-187
+  title: 'Forge: FRG-039 fix leg (dummy-env token / matrix-test handling)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: FRG-039 fix leg (dummy-env token / matrix-test handling)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'FRG-039 fix leg: dummy-env token and matrix-test handling fixed with live proof.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/113
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3365'
+  pool_reference: TASK-P22-187
+- id: FU-1432
+  source_id: TASK-P22-210
+  title: 'Forge: fourth self-upgrade slice'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: fourth self-upgrade slice'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Fourth self-upgrade slice shipped with live proof: the slice changes Forge behaviour on the live
+    service and the before/after evidence is filed.
+
+    Deploy proof (live target): the merged change is live on the target.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/124
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3055'
+  pool_reference: TASK-P22-210
+- id: FU-1439
+  source_id: TASK-P22-220
+  title: 'Forge: fifth self-upgrade slice'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: fifth self-upgrade slice'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Fifth self-upgrade slice shipped with live proof: the slice changes Forge behaviour on the live service
+    and the before/after evidence is filed.
+
+    Deploy proof (live target): the merged change is live on the target.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/131
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3079'
+  pool_reference: TASK-P22-220
+- id: FU-1455
+  source_id: TASK-P22-250
+  title: 'Forge: sixth self-upgrade slice'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: sixth self-upgrade slice'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One self-upgrade slice shipped with live proof against the Forge service.
+
+    Deploy proof (live target): the merged change is live on the target.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/147
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3088'
+  pool_reference: TASK-P22-250
+- id: FU-1464
+  source_id: TASK-P22-263
+  title: 'Forge: seventh self-upgrade slice'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: seventh self-upgrade slice'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One self-upgrade slice shipped with live proof against the Forge service.
+
+    Deploy proof (live target): the merged change is live on the target.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/156
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3175'
+  pool_reference: TASK-P22-263
+- id: FU-1467
+  source_id: TASK-P22-269
+  title: 'Forge: eighth self-upgrade slice'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: eighth self-upgrade slice'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Eighth self-upgrade slice shipped with live proof: the slice changes Forge behaviour on the live
+    service and the before/after evidence is filed.
+
+    Deploy proof (live target): the merged change is live on the target.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/159
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3115'
+  pool_reference: TASK-P22-269
+- id: FU-1469
+  source_id: TASK-P22-273
+  title: 'Forge: establish the cause of the ~15:21:43 IST restart on 2026-12-02'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: establish the cause of the ~15:21:43 IST restart on 2026-12-02'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Actor + trigger of the Forge restart established from gateway /forge/health uptime, journal, and
+    the merge timeline (PR #3079 merged ~15:20 IST); if a main-tracking pull, the mechanism is named; evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/161
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3112'
+  pool_reference: TASK-P22-273
+- id: FU-1476
+  source_id: TASK-P22-287
+  title: 'Forge: ninth self-upgrade slice'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: ninth self-upgrade slice'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Next self-upgrade slice shipped with live proof: the slice changes Forge behaviour on the live service
+    and the before/after evidence is filed; scope defined at work-leg time from the Forge lane state, steering clear
+    of slice 7 (P22-263, M3 in flight).
+
+    Deploy proof (live target): the merged change is live on the target.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/168
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3156'
+  pool_reference: TASK-P22-287
+- id: FU-1480
+  source_id: TASK-P22-297
+  title: 'Forge: tenth self-upgrade slice'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: tenth self-upgrade slice'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Next self-upgrade slice shipped with live proof: the slice changes Forge behaviour on the live service
+    and the before/after evidence is filed; scope defined at work-leg time, steering clear of slice 9 (P22-287,
+    pool) and slice 7 (P22-263, CLAIMED/muse_3).
+
+    Deploy proof (live target): the merged change is live on the target.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/172
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3153'
+  pool_reference: TASK-P22-297
+- id: FU-1490
+  source_id: TASK-P22-312
+  title: 'Forge: eleventh self-upgrade slice'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: eleventh self-upgrade slice'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Next self-upgrade slice shipped with live proof: the slice changes Forge behaviour on the live service
+    and the before/after evidence is filed; scope defined at work-leg time from the Forge lane state.
+
+    Deploy proof (live target): the merged change is live on the target.
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/182
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3177'
+  pool_reference: TASK-P22-312
+- id: FU-1529
+  source_id: TASK-P22-379
+  title: 'Forge: first self-upgrade slice with live proof'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: first self-upgrade slice with live proof'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One tool another agent is currently blocked on ships, or the first self-upgrade slice lands with
+    live proof.
+
+    Per-branch deploy proof — LANDED_TOOL_SHIPMENT_EVIDENCE_FILING for BLOCKED_TOOL_SHIPPED and LANDED_SELF_UPGRADE_EVIDENCE_FILING
+    for SELF_UPGRADE_SLICE_LANDED.
+
+    Evidence filing completeness: the recreation''s five-piece evidence pack is filed.
+
+    Independent verdict on this recreation''s evidence pack.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/221
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3363'
+  pool_reference: TASK-P22-379
+- id: FU-1599
+  source_id: TASK-P22-477
+  title: 'Forge: live-probe CLI keyed-mode live execution'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: live-probe CLI keyed-mode live execution'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Keyed fleet + Memora probes executed live (the P22-456 verdict disclosed keyed mode was not re-executed
+    live; key stays on S3); outputs filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/291
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3417'
+  pool_reference: TASK-P22-477
+- id: FU-1612
+  source_id: TASK-P22-489
+  title: 'Forge: live-probe CLI slice 3 (per-agent coverage)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: live-probe CLI slice 3 (per-agent coverage)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Next live_probe.py slice: per-agent coverage beyond the P22-456 CLI slice and the P22-477 keyed-mode
+    execution; probes executed live, outputs filed.
+
+    Deploy proof (live target): the merged change is live on the target
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/304
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3430'
+  pool_reference: TASK-P22-489
+- id: FU-1624
+  source_id: TASK-P22-500
+  title: 'Forge: live-probe CLI slice 4'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: live-probe CLI slice 4'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'scripts/live_probe.py coverage extended to the 3 FAIL agents from slice 3 (stratex/futuris/intelx
+    health paths); probe evidence filed.
+
+    Deploy proof (landed code change): the merged scripts/live_probe.py change is present and active on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/316
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3461'
+  pool_reference: TASK-P22-500
+- id: FU-1681
+  source_id: TASK-P22-555
+  title: 'Forge: ship the one tool another agent is blocked on'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: ship the one tool another agent is blocked on'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Blocker identified from board/hub first-hand; the tool shipped with live proof in the blocked agents
+    path.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/373
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3555'
+  pool_reference: TASK-P22-555
+- id: FU-1689
+  source_id: TASK-P22-562
+  title: 'Forge: first self-upgrade slice with live proof'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: first self-upgrade slice with live proof'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One self-upgrade slice shipped with live proof in Forges own path.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/381
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3556'
+  pool_reference: TASK-P22-562
+- id: FU-1791
+  source_id: TASK-P22-661
+  title: 'Forge: next self-upgrade slice with live proof (sequel of FRG-035)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: next self-upgrade slice with live proof (sequel of FRG-035)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Ship the next Forge self-upgrade slice (or the tool another agent is currently blocked on) with live
+    proof on the target agent.
+
+    Deploy proof (live target): the merged change is live on the target
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/483
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-661
+- id: FU-1801
+  source_id: TASK-P22-670
+  title: 'OBS-002 (c): file S2 tracked Forge test mods as a Forge PR (or rule discard)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'OBS-002 (c): file S2 tracked Forge test mods as a Forge PR (or rule discard)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Disposition S2 two tracked Forge test mods (Forge/tests/conftest.py staged-modified; Forge/tests/unit/test_critical_execution_security.py
+    modified +25/-3, per M2 OBS-002 report hub 7409795481 S3): file them as a Forge PR from the S2 copy, or record
+    a coordinator discard ruling with the reason; prove S2 has no tracked mods left (git status read-back). CD re-dispatch
+    stays HELD until (c) re-evidences clear.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/493
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3674'
+- id: FU-1807
+  source_id: TASK-P22-676
+  title: 'Forge: next self-upgrade slice with live proof (sequel of P22-661)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: next self-upgrade slice with live proof (sequel of P22-661)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Ship the next Forge self-upgrade slice (or the tool another agent is currently blocked on) with live
+    proof on the target agent.
+
+    Deploy proof (live target): the merged change is live on the target
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/499
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-676
+- id: FU-1819
+  source_id: TASK-P22-688
+  title: 'Forge: next self-upgrade slice with live proof (sequel of P22-676)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: next self-upgrade slice with live proof (sequel of P22-676)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Ship the next Forge self-upgrade slice (or the tool another agent is currently blocked on) with live
+    proof on the target agent.
+
+    Deploy proof (live target): the merged change is live on the target
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/511
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3686'
+  pool_reference: TASK-P22-688
+- id: FU-1933
+  source_id: TASK-P22-795
+  title: 'Forge: self-upgrade slice 1'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: self-upgrade slice 1'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Ship the first self-upgrade slice with live proof on the Forge host; file the live evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/625
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3832'
+  pool_reference: TASK-P22-795
+- id: FU-2010
+  source_id: TASK-P9-11
+  title: 'Forge: ship the one tool another agent is currently blocked on (identify the blocker from the board/hub),
+    or the first self-upgrade slice with live proof'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Forge: ship the one tool another agent is currently blocked on (identify the blocker from the board/hub),
+    or the first self-upgrade slice with live proof'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'The one tool another agent is currently blocked on is shipped and used by that agent, or the first
+    self-upgrade slice runs live with proof.
+
+    Deploy proof (live target): the merged change is live on the target
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/702
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2707'
+  pool_reference: TASK-P9-11
+- id: FU-2012
+  source_id: TASK-REL-128
+  title: 'Reliability: unblock the Forge battery - fix pytest collection collision (duplicate tests.conftest) +
+    aiosqlite provisioning (FRG-035 cp2)'
+  owner_lane: Forge
+  assignment: verify existing behavior
+  outcome: 'Reliability: unblock the Forge battery - fix pytest collection collision (duplicate tests.conftest)
+    + aiosqlite provisioning (FRG-035 cp2)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Pytest collection passes (no ImportPathMismatchError); Forge battery runs end-to-end; aiosqlite provisioning
+    fixed (FRG-035 cp2); evidence filed as docs/collaboration/TASK-REL-128-EVIDENCE.md.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/704
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-REL-128-EVIDENCE.md'
+  prior_pr: '2378'
+  pool_reference: TASK-REL-128

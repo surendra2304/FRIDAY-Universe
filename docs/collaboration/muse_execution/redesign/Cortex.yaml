@@ -1,0 +1,2322 @@
+- id: FU-0013
+  source_id: TASK-REL-047-D
+  title: 'Re-prove REL-045 TUNE 5: Cortex recommend() rejects incomplete decision matrices with HTTP 422'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex's real deployment host is reconciled and recorded; then, on that host, an incomplete decision
+    matrix is rejected with HTTP 422, logged as rejected_incomplete, with no selection or score emitted.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Cortex host and service identity reconciled before any probe
+
+    Cortex recommend() rejects the incomplete matrix with HTTP 422'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1a_stratex/batch/records/7
+  inspect: Cortex.service on Oracle Server 1 (port 8009) — Cortex decision engine (recommend endpoint)
+  prior_pr: '3444'
+- id: FU-0076
+  source_id: TASK-MEM-012
+  title: Valid today (operationally critical) — MemorySwapMax=32M + off-loop background passes on swap-constrained
+    Oracle Server 1; re-check live given current S1 swap pressure (13.4s Cortex /health).
+  owner_lane: Cortex
+  assignment: implement or repair
+  outcome: Valid today (operationally critical) — MemorySwapMax=32M + off-loop background passes on swap-constrained
+    Oracle Server 1; re-check live given current S1 swap pressure (13.4s Cortex /health).
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'CI run URL missing (and Fleet CD Server-1 job concluded FAILURE); independent verdict missing for
+    live post-deploy census (supervisor review 6936494437 covered PR #868 code only). Deployed & censused on Oracle
+    Server 1 (Nov 17).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/1/records/12
+  evidence_gap: 'CI run URL missing (and Fleet CD Server-1 job concluded FAILURE); independent verdict missing for
+    live post-deploy census (supervisor review 6936494437 covered PR #868 code only). Deployed & censused on Oracle
+    Server 1 (Nov 17).'
+- id: FU-0104
+  source_id: TASK-REL-030
+  title: Valid today (needs Oracle Server 1:8009 re-probe, timeout >= 30s) — pooled z-test & Bayesian A/B stats
+    honesty on Cortex's CRM analytics API still applies.
+  owner_lane: Cortex
+  assignment: implement or repair
+  outcome: Valid today (needs Oracle Server 1:8009 re-probe, timeout >= 30s) — pooled z-test & Bayesian A/B stats
+    honesty on Cortex's CRM analytics API still applies.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'CI run URL missing (prose only); deploy & live probes stale-host (probed Nov 15 on Oracle Server
+    2 — Cortex now runs on Oracle Server 1:8009, Oracle Server 2 is masked; FRIDAY delegation probed from old S1);
+    independent verdict missing (owner: muse_ai, self-reported).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/6/records/0
+  evidence_gap: 'CI run URL missing (prose only); deploy & live probes stale-host (probed Nov 15 on Oracle Server
+    2 — Cortex now runs on Oracle Server 1:8009, Oracle Server 2 is masked; FRIDAY delegation probed from old S1);
+    independent verdict missing (owner: muse_ai, self-reported).'
+  related_assignments:
+  - FU-0271
+- id: FU-0105
+  source_id: TASK-COR-010
+  title: Valid today (needs Oracle Server 1:8009 re-probe) — verify Telegram-shaped escalation webhook live on Oracle
+    Server 1:8009 (fold into one drill with COR-011 + COR-012).
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Valid today (needs Oracle Server 1:8009 re-probe) — verify Telegram-shaped escalation webhook live on
+    Oracle Server 1:8009 (fold into one drill with COR-011 + COR-012).
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: CI run URL missing (none cited); deploy & live breach drill stale-host (Oracle Server 2, Nov 17 —
+    .env webhook config lives per host); independent verdict missing (muse_ai self-reported).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/6/records/1
+  evidence_gap: CI run URL missing (none cited); deploy & live breach drill stale-host (Oracle Server 2, Nov 17
+    — .env webhook config lives per host); independent verdict missing (muse_ai self-reported).
+  related_assignments:
+  - FU-0272
+- id: FU-0106
+  source_id: TASK-COR-011
+  title: Valid today (fold into Oracle Server 1:8009 drill with COR-010 / COR-012) — escalation payload/record token
+    redaction still applies.
+  owner_lane: Cortex
+  assignment: implement or repair
+  outcome: Valid today (fold into Oracle Server 1:8009 drill with COR-010 / COR-012) — escalation payload/record
+    token redaction still applies.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Merged commit SHA missing (PR #820 / replacement #841, no merge SHA); CI run URL missing; deploy
+    & live probe stale-host (Oracle Server 2, Nov 17); independent verdict missing (muse_ai self-reported).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/6/records/2
+  evidence_gap: 'Merged commit SHA missing (PR #820 / replacement #841, no merge SHA); CI run URL missing; deploy
+    & live probe stale-host (Oracle Server 2, Nov 17); independent verdict missing (muse_ai self-reported).'
+  related_assignments:
+  - FU-0273
+- id: FU-0107
+  source_id: TASK-COR-012
+  title: Valid today (fold into Oracle Server 1:8009 drill with COR-010 / COR-011) — DB budget-store restart persistence
+    & zero httpx bot-token leaks in Oracle Server 1 journal must be proven live on Oracle Server 1:8009.
+  owner_lane: Cortex
+  assignment: implement or repair
+  outcome: Valid today (fold into Oracle Server 1:8009 drill with COR-010 / COR-011) — DB budget-store restart persistence
+    & zero httpx bot-token leaks in Oracle Server 1 journal must be proven live on Oracle Server 1:8009.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'CI run URL missing; deploy & live breach drill stale-host (Oracle Server 2, Nov 17); independent
+    verdict missing for live leg (supervisor review review-858 covered PR #861 code only, not the live breach drill).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/6/records/3
+  evidence_gap: 'CI run URL missing; deploy & live breach drill stale-host (Oracle Server 2, Nov 17); independent
+    verdict missing for live leg (supervisor review review-858 covered PR #861 code only, not the live breach drill).'
+  related_assignments:
+  - FU-0274
+- id: FU-0108
+  source_id: TASK-COR-013
+  title: SUPERSEDED (CLOSE_SUPERSEDED) — live escalation streak-suppression on Oracle Server 1:8009 is already independently
+    CONFIRMED by TASK-P14-10 (EXEMPT).
+  owner_lane: Cortex
+  assignment: reconcile successor
+  outcome: SUPERSEDED (CLOSE_SUPERSEDED) — live escalation streak-suppression on Oracle Server 1:8009 is already
+    independently CONFIRMED by TASK-P14-10 (EXEMPT).
+  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
+    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
+  acceptance: PR number & merge commit SHA missing (only main 43ba8b53 pull cited); CI run URL missing; deploy &
+    live probe stale-host (Oracle Server 2, Nov 19); independent verdict missing (muse_ai self-reported).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Attach successor and closure evidence.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/6/records/4
+  evidence_gap: PR number & merge commit SHA missing (only main 43ba8b53 pull cited); CI run URL missing; deploy
+    & live probe stale-host (Oracle Server 2, Nov 19); independent verdict missing (muse_ai self-reported).
+  related_assignments:
+  - FU-0275
+- id: FU-0261
+  source_id: TASK-COR-CANON-01
+  title: 'Cortex post-#1054 escalation behaviour — the one canonical verification (escalation ratio: fires vs messages
+    actually sent, 48h live logs)'
+  owner_lane: Cortex
+  assignment: implement or repair
+  outcome: 'Cortex post-#1054 escalation behaviour — the one canonical verification (escalation ratio: fires vs
+    messages actually sent, 48h live logs)'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Cortex post-#1054 escalation behaviour — the one canonical verification (escalation ratio: fires
+    vs messages actually sent, 48h live logs)'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/0
+  related_assignments:
+  - FU-0593
+- id: FU-0264
+  source_id: TASK-CTX-009
+  title: 'PRODUCTION-VERIFY: Cortex budget gate (IG2-COR-01) - forced-breach live verification (wave 3)'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: PRODUCTION-VERIFY of the Cortex budget gate (IG2-COR-01) — a forced-breach live verification of the budget
+    gate itself; despite its verification-run title it tests a distinct control, not the escalation ratio.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'PRODUCTION-VERIFY (owner standard 2026-11-24: merged code is NOT implemented): live extreme-condition
+    verification of TASK-IG2-COR-01.
+
+    Extreme-condition test: real dispatch through the live Cortex path on Oracle Server 1 with the budget gate active
+    + a forced budget breach producing exactly one owner alert; the C-01 wiring gap (no production caller/persistence/alert
+    dispatch) is closed or proven absent as part of this task
+
+    For EACH item: run it in the live agent on a real task, file the live evidence (what ran, on which server, with
+    what result, incl. the failure case). A code-only report is rejected - the task closes only on live evidence
+    per item.
+
+    Any item that fails live gets a named fix task filed from this record; do not mark a failing item verified.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/2
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2196'
+- id: FU-0265
+  source_id: TASK-CTX-001
+  title: 'Cortex: CRM / website-operations audit (MASTER_PLAN §6 standing backlog)'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: CRM / website-operations audit (MASTER_PLAN §6 standing backlog) — the lane's only CRM/website-operations
+    audit deliverable, and one of the very few records touching Cortex's CRM surface at all (see dream_gap_flag);
+    not an escalation check.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Route-level audit of the Cortex CRM and website-operations surface: every route named with its auth
+    behaviour probed live (read-only GETs; statuses only, no key values).
+
+    Post-#1054 escalation behaviour checked over the last 48h of live logs: fires vs messages actually sent, ratio
+    filed.
+
+    Findings filed as docs/collaboration/TASK-CTX-001-EVIDENCE.md with the smallest fix proposal for each gap.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/3
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-CTX-001-EVIDENCE.md'
+  prior_pr: '2588'
+- id: FU-0266
+  source_id: TASK-P11-14
+  title: Cortex GET /risk/report - generate report on demand (fix 500 on fresh service)
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: GET /risk/report generate-on-demand — the fix for the 500 on a fresh service; a named endpoint defect
+    fix, not a check run. Its deploy leg is TASK-P13-01, held standalone below.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: GET /risk/report generates a report on demand on a fresh service (no 500); tests green.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/4
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    .github/workflows/friday-universe-ci.yml
+
+    Cortex/apps/api/src/cortex_api/risk_assessment_framework.py
+
+    Cortex/tests/unit/test_risk_assessment_report.py
+
+    docs/collaboration/TASK-P11-14-EVIDENCE.md'
+  prior_pr: '2547'
+- id: FU-0268
+  source_id: TASK-P13-01
+  title: Cortex GET /risk/report deploy leg - deploy fix 81a591b9 to Server 1 + live re-probe to 200
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'The deploy leg of the /risk/report fix: deploy fix 81a591b9 to Server 1 + live re-probe to 200 — the
+    deployment/proof half of TASK-P11-14, held separately from the code fix.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Fix 81a591b9 deployed to Cortex on Server 1; GET /api/v1/cortex/risk/report returns 200 on a fresh
+    service; evidence filed.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/6
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P13-01-EVIDENCE.md'
+  prior_pr: '2570'
+- id: FU-0269
+  source_id: TASK-P13-12
+  title: Cortex escalation behaviour verification run 4 - fires vs messages sent over the last 48h of live logs
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Escalation behaviour verification run 4 — fires vs messages sent over the last 48h of live logs; held
+    standalone by the map rather than batch-closed with the re-check series — the direct predecessor run to the
+    CONFIRMED anchor TASK-P14-10 (run 5).
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Escalation fires vs messages actually sent verified over the last 48h of live Cortex logs; ratio evidence
+    filed.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/7
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P13-12-EVIDENCE.md'
+  prior_pr: '2581'
+- id: FU-0272
+  source_id: TASK-COR-010
+  title: Valid today (needs Oracle Server 1:8009 re-probe) — verify Telegram-shaped escalation webhook live on Oracle
+    Server 1:8009 (fold into one drill with COR-011 + COR-012).
+  owner_lane: Cortex
+  assignment: recover source
+  outcome: Valid today (needs Oracle Server 1:8009 re-probe) — verify Telegram-shaped escalation webhook live on
+    Oracle Server 1:8009 (fold into one drill with COR-011 + COR-012).
+  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
+    evidence. Submit the recovered brief for review before assigning implementation.
+  acceptance: CI run URL missing (none cited); deploy & live breach drill stale-host (Oracle Server 2, Nov 17 —
+    .env webhook config lives per host); independent verdict missing (muse_ai self-reported).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/10
+  related_assignments:
+  - FU-0105
+- id: FU-0273
+  source_id: TASK-COR-011
+  title: Valid today (fold into Oracle Server 1:8009 drill with COR-010 / COR-012) — escalation payload/record token
+    redaction still applies.
+  owner_lane: Cortex
+  assignment: recover source
+  outcome: Valid today (fold into Oracle Server 1:8009 drill with COR-010 / COR-012) — escalation payload/record
+    token redaction still applies.
+  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
+    evidence. Submit the recovered brief for review before assigning implementation.
+  acceptance: 'Merged commit SHA missing (PR #820 / replacement #841, no merge SHA); CI run URL missing; deploy
+    & live probe stale-host (Oracle Server 2, Nov 17); independent verdict missing (muse_ai self-reported).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/11
+  related_assignments:
+  - FU-0106
+- id: FU-0274
+  source_id: TASK-COR-012
+  title: Valid today (fold into Oracle Server 1:8009 drill with COR-010 / COR-011) — DB budget-store restart persistence
+    & zero httpx bot-token leaks in Oracle Server 1 journal must be proven live on Oracle Server 1:8009.
+  owner_lane: Cortex
+  assignment: recover source
+  outcome: Valid today (fold into Oracle Server 1:8009 drill with COR-010 / COR-011) — DB budget-store restart persistence
+    & zero httpx bot-token leaks in Oracle Server 1 journal must be proven live on Oracle Server 1:8009.
+  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
+    evidence. Submit the recovered brief for review before assigning implementation.
+  acceptance: 'CI run URL missing; deploy & live breach drill stale-host (Oracle Server 2, Nov 17); independent
+    verdict missing for live leg (supervisor review review-858 covered PR #861 code only, not the live breach drill).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/12
+  related_assignments:
+  - FU-0107
+- id: FU-0275
+  source_id: TASK-COR-013
+  title: SUPERSEDED (CLOSE_SUPERSEDED) — live escalation streak-suppression on Oracle Server 1:8009 is already independently
+    CONFIRMED by TASK-P14-10 (EXEMPT).
+  owner_lane: Cortex
+  assignment: recover source
+  outcome: SUPERSEDED (CLOSE_SUPERSEDED) — live escalation streak-suppression on Oracle Server 1:8009 is already
+    independently CONFIRMED by TASK-P14-10 (EXEMPT).
+  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
+    evidence. Submit the recovered brief for review before assigning implementation.
+  acceptance: PR number & merge commit SHA missing (only main 43ba8b53 pull cited); CI run URL missing; deploy &
+    live probe stale-host (Oracle Server 2, Nov 19); independent verdict missing (muse_ai self-reported).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/15/records/13
+  related_assignments:
+  - FU-0108
+- id: FU-0593
+  source_id: TASK-COR-CANON-01
+  title: Prove Cortex 48-hour escalation accuracy against messages sent
+  owner_lane: Cortex
+  assignment: implement or repair
+  outcome: Prove Cortex 48-hour escalation accuracy against messages sent
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'It returns the correct message count, unique escalation count, policy-eligible message count and
+    escalation ratio for that same time window.
+
+    Every eligible message has its expected escalation and there are zero missed escalations.
+
+    Each expected escalation occurs exactly once, with zero duplicate escalation side effects.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/23/records/9
+  related_assignments:
+  - FU-0261
+- id: FU-0618
+  source_id: TASK-B1C17-COR-01
+  title: A/B statistical correctness and FRIDAY delegation
+  owner_lane: Cortex
+  assignment: implement or repair
+  outcome: A/B statistical correctness and FRIDAY delegation
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: A/B statistical correctness and FRIDAY delegation
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/19
+- id: FU-0619
+  source_id: TASK-B1C17-COR-02
+  title: One folded controlled Cortex budget-breach drill
+  owner_lane: Cortex
+  assignment: implement or repair
+  outcome: One folded controlled Cortex budget-breach drill
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: One folded controlled Cortex budget-breach drill
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/20
+- id: FU-0715
+  source_id: TASK-COR-009
+  title: Cortex COR-009 logging/oversight behaviour under live traffic (audit-FALSE — logging never exercised by
+    live traffic)
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex COR-009 logging/oversight behaviour under live traffic (audit-FALSE — logging never exercised
+    by live traffic)
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Cortex COR-009 logging/oversight behaviour under live traffic (audit-FALSE — logging never exercised
+    by live traffic)
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_2_false_16/sub_slices/0/records/1
+  related_assignments:
+  - FU-0263
+- id: FU-0731
+  source_id: TASK-COR-009-R1
+  title: Prove production /v1/task/execute rejection logging and request correlation
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Prove production /v1/task/execute rejection logging and request correlation
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: AC-01 property-scope rejection memory_recall (403, gate=property_scope); AC-02 property-scope rejection
+    source_repair (403, one correlated record); AC-03 approval rejection payment_initiate with no approval (403,
+    no payment side effect); AC-04 invalid key 403 / missing key 401, each one correlated auth record, supplied
+    key never logged; AC-05 safe positive control health_summary (200 COMPLETED, zero rejection records).
+  dependencies: 'DEP-COR009-CORTEX-S1 (CORTEX, Oracle Server 1 port 8009, active process/revision identified at
+    probe time)
+
+    DEP-COR009-FRIDAY-KEY (FRIDAY, valid service credential via environment, never printed)
+
+    DEP-COR009-JOURNAL (CORTEX, read-only Oracle Server 1 journal access)'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_2_false_16/sub_slices/1/records/1
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3656'
+- id: FU-0801
+  source_id: CORTEX-CALL-001
+  title: Tenant-Bound Inbound Session
+  owner_lane: Cortex
+  assignment: implement or repair
+  outcome: Tenant-bound inbound session proven on the Cortex deployment.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
+    change.
+  acceptance: Tenant-bound inbound session, as designed in the NEXT3 record. Full AC text BLOCKED_SOURCE.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/0
+- id: FU-0802
+  source_id: CRM-004
+  title: One Tenant-Scoped Outcome Record Per Call
+  owner_lane: Cortex
+  assignment: implement or repair
+  outcome: One tenant-scoped outcome record per call, read-back verified against silent field loss.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
+    change.
+  acceptance: One tenant-scoped outcome record per call, with read-back comparison ACs against silent field loss,
+    as designed in the NEXT3 record. Full AC text BLOCKED_SOURCE.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/1
+- id: FU-0805
+  source_id: INTENT-002
+  title: Speech to Structured Intent With Clarification/Escalation
+  owner_lane: Cortex
+  assignment: implement or repair
+  outcome: Speech → structured intent with clarification/escalation; no invented fields.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
+    change.
+  acceptance: Speech → structured intent with clarification/escalation, never invented fields, as designed in the
+    NEXT3 record. Full AC text BLOCKED_SOURCE.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/4
+- id: FU-0806
+  source_id: RESOLVE-003
+  title: Exactly-Once Resolution or Escalation
+  owner_lane: Cortex
+  assignment: implement or repair
+  outcome: Exactly-once resolution or escalation proven per call.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
+    change.
+  acceptance: Exactly-once resolution or escalation, as designed in the NEXT3 record. Full AC text BLOCKED_SOURCE.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/5
+- id: FU-0821
+  source_id: TASK-COR-CRM-LIVE-01
+  title: Cortex executes a real end-to-end CRM workflow—creating or updating a contact, moving a deal across pipeline
+    stages, and reading back the persisted CRM state—without stubbed or unverified store writes.
+  owner_lane: Cortex
+  assignment: implement or repair
+  outcome: Cortex executes a real end-to-end CRM workflow—creating or updating a contact, moving a deal across pipeline
+    stages, and reading back the persisted CRM state—without stubbed or unverified store writes.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Cortex executes a real end-to-end CRM workflow—creating or updating a contact, moving a deal across
+    pipeline stages, and reading back the persisted CRM state—without stubbed or unverified store writes.
+
+    The live proof route runs a real contact/deal/pipeline sequence against Cortex on Oracle Server 1:8009 (using
+    client timeouts ≥30s) and reads back the resulting contact, deal, and pipeline stage records rather than calling
+    /health.
+
+    To complete, the task must file a merged commit SHA, CI run URL, deploy proof on Oracle Server 1:8009, a live
+    behavioural probe showing end-to-end CRM mutation and state read-back, and a non-author independent verdict.'
+  dependencies: 'Dependencies: TASK-CTX-001 and Oracle Server 1 persistent storage.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/20
+- id: FU-0822
+  source_id: TASK-COR-VOICE-AGENT-LIVE-01
+  title: Cortex's business voice agent handles a real business call flow end-to-end and files both the call transcript
+    and the resulting business outcome.
+  owner_lane: Cortex
+  assignment: implement or repair
+  outcome: Cortex's business voice agent handles a real business call flow end-to-end and files both the call transcript
+    and the resulting business outcome.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Cortex''s business voice agent handles a real business call flow end-to-end and files both the call
+    transcript and the resulting business outcome.
+
+    The live proof route exercises the Cortex business voice agent on Oracle Server 1:8009 (using client timeouts
+    ≥30s) through a real business call flow and verifies the stored/filed transcript and call outcome rather than
+    checking /health.
+
+    To complete, the task must file a merged commit SHA, CI run URL, deploy proof on Oracle Server 1:8009, a live
+    behavioural probe containing the call transcript and recorded business outcome, and a non-author independent
+    verdict.'
+  dependencies: 'Dependencies: TASK-COR-CRM-LIVE-01 and live voice/session runtime on Oracle Server 1:8009.'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/21
+- id: FU-1308
+  source_id: TASK-CTX-013
+  title: 'Cortex: escalation-ratio live check run 7 (follow-up CTX-012 run 6)'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 7 (follow-up CTX-012 run 6)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs: fires vs messages actually
+    sent; file the ratio evidence.
+
+    Deploy proof (live target): the Cortex service that produced the logs is identified and shown live.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main.
+
+    Independent verdict on this recreation''s evidence pack
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/0
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-CTX-013-EVIDENCE.md'
+  prior_pr: '2109'
+  pool_reference: TASK-CTX-013
+- id: FU-1309
+  source_id: TASK-CTX-014
+  title: 'Cortex: escalation-ratio live check run 8 (follow-up CTX-013 run 7)'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 8 (follow-up CTX-013 run 7)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Post-#1054 escalation behaviour verified over the last 48h of live Cortex logs: fires vs messages
+    actually sent, ratio filed as docs/collaboration/TASK-CTX-014-EVIDENCE.md.
+
+    Deploy proof (live target): the Cortex service that produced the logs is identified and shown live.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main.
+
+    Independent verdict on this recreation''s evidence pack
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/1
+  inspect: 'Cortex/
+
+    docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-CTX-014-EVIDENCE.md'
+  prior_pr: '2163'
+  pool_reference: TASK-CTX-014
+- id: FU-1310
+  source_id: TASK-CTX-015
+  title: 'Cortex: escalation-ratio live check run 4 - fires vs messages actually sent, last 48h (follow-up CTX-004/005/006/007)'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 4 - fires vs messages actually sent, last 48h (follow-up CTX-004/005/006/007)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live Cortex logs — fires vs messages
+    actually sent — and file the ratio evidence.
+
+    Deploy proof (live target): the Cortex service that produced the logs is identified and shown live.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main.
+
+    Independent verdict on this recreation''s evidence pack
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/2
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2235'
+  pool_reference: TASK-CTX-015
+- id: FU-1311
+  source_id: TASK-CTX-016
+  title: 'Cortex: verify post-#1054 escalation behaviour over the last 48h of live logs — fires vs messages actually
+    sent — file the ratio evidence.'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: verify post-#1054 escalation behaviour over the last 48h of live logs — fires vs messages actually
+    sent — file the ratio evidence.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Ratio evidence filed as docs/collaboration/TASK-CTX-016-EVIDENCE.md: escalation fires vs messages
+    actually sent over the last 48h of live logs.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/3
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2334'
+  pool_reference: TASK-CTX-016
+- id: FU-1312
+  source_id: TASK-CTX-017
+  title: 'Cortex: verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages sent'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages sent'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Last 48h of live Cortex logs verified: escalation fires vs messages actually sent, ratio evidence
+    filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/4
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2342'
+  pool_reference: TASK-CTX-017
+- id: FU-1313
+  source_id: TASK-CTX-018
+  title: 'Cortex: verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Post-#1054 escalation behaviour verified over the last 48h of live Cortex logs: fires vs messages
+    actually sent, ratio evidence filed as docs/collaboration/TASK-CTX-018-EVIDENCE.md.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/5
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-CTX-018-EVIDENCE.md'
+  prior_pr: '2406'
+  pool_reference: TASK-CTX-018
+- id: FU-1314
+  source_id: TASK-CTX-019
+  title: 'Cortex: verify post-#1054 escalation behaviour over the next 48h of live logs (CTX-016 sequel, POOL 7
+    x)'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: verify post-#1054 escalation behaviour over the next 48h of live logs (CTX-016 sequel, POOL
+    7 x)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation fires vs messages actually sent over the next 48h of live logs; ratio evidence filed as
+    docs/collaboration/TASK-CTX-019-EVIDENCE.md.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/6
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-CTX-019-EVIDENCE.md'
+  prior_pr: '2435'
+  pool_reference: TASK-CTX-019
+- id: FU-1340
+  source_id: TASK-P15-09
+  title: Cortex escalation behaviour run 6 - last 48h fires vs messages sent
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex escalation behaviour run 6 - last 48h fires vs messages sent
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation fires vs messages actually sent verified over the last 48h of live logs; ratio evidence
+    filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/32
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P15-09-EVIDENCE.md'
+  prior_pr: '2616'
+  pool_reference: TASK-P15-09
+- id: FU-1342
+  source_id: TASK-P15-16
+  title: Cortex escalation behaviour run 7 - last 48h fires vs messages sent
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex escalation behaviour run 7 - last 48h fires vs messages sent
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation fires vs messages actually sent verified over the last 48h of live logs; ratio evidence
+    filed.
+
+    Deploy proof: the merged change is live on the target
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/34
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P15-16-EVIDENCE.md'
+  prior_pr: '2664'
+  pool_reference: TASK-P15-16
+- id: FU-1348
+  source_id: TASK-P16-09
+  title: 'Cortex: escalation-behaviour ratio run 6 (48h live logs)'
+  owner_lane: Cortex
+  assignment: reconcile successor
+  outcome: 'Cortex: escalation-behaviour ratio run 6 (48h live logs)'
+  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
+    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
+  acceptance: 'Verify escalation behaviour over the last 48h of live logs - fires vs messages actually sent - and
+    file the ratio evidence.
+
+    Duplicate finding resolved by disposition decision at the dual re-gate
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Attach successor and closure evidence.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/40
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P16-09-EVIDENCE.md'
+- id: FU-1349
+  source_id: TASK-P17-01
+  title: 'Cortex: escalation-behaviour ratio run 8 (fresh 48h live logs)'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-behaviour ratio run 8 (fresh 48h live logs)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation fires vs messages actually sent verified over a FRESH 48h window (after P15-09 run 6,
+    4,242:1); ratio evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/41
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P17-01-EVIDENCE.md'
+  prior_pr: '2691'
+  pool_reference: TASK-P17-01
+- id: FU-1352
+  source_id: TASK-P19-05
+  title: 'Cortex: escalation-behaviour ratio run 9 (fresh 48h live logs)'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-behaviour ratio run 9 (fresh 48h live logs)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation behaviour over the last 48h of live logs verified: fires vs messages actually sent, ratio
+    evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/44
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P19-05-EVIDENCE.md'
+  prior_pr: '2701'
+  pool_reference: TASK-P19-05
+- id: FU-1359
+  source_id: TASK-P20-05
+  title: 'Cortex: escalation-behaviour ratio run 10 (fresh 48h live logs)'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-behaviour ratio run 10 (fresh 48h live logs)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation behaviour over the last 48h of live logs verified: fires vs messages actually sent, ratio
+    evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/51
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2721'
+  pool_reference: TASK-P20-05
+- id: FU-1369
+  source_id: TASK-P22-100
+  title: 'Cortex: post-#1054 escalation behaviour over the last 48h of live logs'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: post-#1054 escalation behaviour over the last 48h of live logs'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Post-#1054 escalation behaviour verified over the last 48h of live logs; fires vs messages-sent ratio
+    filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/61
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2914'
+  pool_reference: TASK-P22-100
+- id: FU-1374
+  source_id: TASK-P22-11
+  title: 'Cortex: verify post-#1054 escalation behaviour over the last 48h of live logs'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: verify post-#1054 escalation behaviour over the last 48h of live logs'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Fires vs messages actually sent counted from live Cortex logs (last 48h); ratio filed as evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/66
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2798'
+  pool_reference: TASK-P22-11
+- id: FU-1393
+  source_id: TASK-P22-142
+  title: 'Cortex: post-#1054 escalation ratio re-check'
+  owner_lane: Cortex
+  assignment: implement or repair
+  outcome: 'Cortex: post-#1054 escalation ratio re-check'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Post-#1054 escalation behaviour verified over the last 48h of live logs; fires vs messages-sent ratio
+    filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/85
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-142
+- id: FU-1420
+  source_id: TASK-P22-182
+  title: 'Cortex: escalation-ratio re-check run 2'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio re-check run 2'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent; file the ratio evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/112
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3164'
+  pool_reference: TASK-P22-182
+- id: FU-1433
+  source_id: TASK-P22-212
+  title: 'Cortex: post-#1054 escalation ratio re-check run 3'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: post-#1054 escalation ratio re-check run 3'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over the last 48h of live logs re-checked (fires vs messages actually sent) and
+    filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/125
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3040'
+  pool_reference: TASK-P22-212
+- id: FU-1440
+  source_id: TASK-P22-222
+  title: 'Cortex: post-#1054 escalation ratio re-check run 4'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: post-#1054 escalation ratio re-check run 4'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over the last 48h of live logs re-checked (fires vs messages actually sent) and
+    filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/132
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3056'
+  pool_reference: TASK-P22-222
+- id: FU-1446
+  source_id: TASK-P22-230
+  title: 'Cortex: escalation-ratio re-check run 5'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio re-check run 5'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over the last 48h of live logs re-checked (fires vs messages actually sent) and
+    filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/138
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3064'
+  pool_reference: TASK-P22-230
+- id: FU-1449
+  source_id: TASK-P22-237
+  title: 'Cortex: escalation-ratio re-check run 6'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio re-check run 6'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over the last 48h of live logs re-checked (fires vs messages actually sent) and
+    filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/141
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3071'
+  pool_reference: TASK-P22-237
+- id: FU-1453
+  source_id: TASK-P22-246
+  title: 'Cortex: escalation-ratio re-check run 7'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio re-check run 7'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over the last 48h of live logs re-checked (fires vs messages actually sent) and
+    filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/145
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3083'
+  pool_reference: TASK-P22-246
+- id: FU-1458
+  source_id: TASK-P22-257
+  title: 'Cortex: escalation-ratio re-check run 8'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio re-check run 8'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over the last 48h of live logs re-checked (fires vs messages actually sent) and
+    filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/150
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3093'
+  pool_reference: TASK-P22-257
+- id: FU-1462
+  source_id: TASK-P22-260
+  title: 'Cortex: escalation-ratio re-check run 9'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio re-check run 9'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over the last 48h of live logs re-checked (fires vs messages actually sent) and
+    filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/154
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3101'
+  pool_reference: TASK-P22-260
+- id: FU-1466
+  source_id: TASK-P22-268
+  title: 'Cortex: escalation-ratio re-check run 10'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio re-check run 10'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/158
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3109'
+  pool_reference: TASK-P22-268
+- id: FU-1481
+  source_id: TASK-P22-299
+  title: 'Cortex: escalation-behaviour check run 2'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-behaviour check run 2'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the latest 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/173
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3173'
+  pool_reference: TASK-P22-299
+- id: FU-1492
+  source_id: TASK-P22-315
+  title: 'Cortex: escalation-behaviour check run 3'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-behaviour check run 3'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Post-#1054 escalation behaviour verified over the last 48h of live logs - fires vs messages actually
+    sent - ratio evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/184
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3193'
+  pool_reference: TASK-P22-315
+- id: FU-1508
+  source_id: TASK-P22-349
+  title: 'Cortex: escalation behaviour verification run 4'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation behaviour verification run 4'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Post-#1054 escalation behaviour verified over the last 48h of live logs - fires vs messages actually
+    sent - ratio evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/200
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3231'
+  pool_reference: TASK-P22-349
+- id: FU-1513
+  source_id: TASK-P22-355
+  title: 'Cortex: escalation behaviour verification run 5'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation behaviour verification run 5'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Post-#1054 escalation behaviour verified over the last 48h of live logs - fires vs messages actually
+    sent - ratio evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/205
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3245'
+  pool_reference: TASK-P22-355
+- id: FU-1520
+  source_id: TASK-P22-365
+  title: 'Cortex: escalation behaviour verification run 6'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation behaviour verification run 6'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Post-#1054 escalation behaviour verified over the last 48h of live logs - fires vs messages actually
+    sent - ratio evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/212
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3261'
+  pool_reference: TASK-P22-365
+- id: FU-1528
+  source_id: TASK-P22-376
+  title: 'Cortex: escalation behaviour verification run 7'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation behaviour verification run 7'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Post-#1054 escalation behaviour over the last 48h of live logs verified - fires vs messages actually
+    sent - ratio evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/220
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3282'
+  pool_reference: TASK-P22-376
+- id: FU-1541
+  source_id: TASK-P22-398
+  title: 'Cortex: escalation behaviour verification run 8'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation behaviour verification run 8'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Post-#1054 escalation behaviour over the last 48h of live logs verified - fires vs messages actually
+    sent - ratio evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/233
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3302'
+  pool_reference: TASK-P22-398
+- id: FU-1547
+  source_id: TASK-P22-409
+  title: 'Cortex: escalation behaviour verification run 9'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation behaviour verification run 9'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Post-#1054 escalation behaviour verified over live logs (fires vs messages sent); ratio evidence
+    filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/239
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3314'
+  pool_reference: TASK-P22-409
+- id: FU-1549
+  source_id: TASK-P22-415
+  title: 'Cortex: escalation behaviour verification run 10'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation behaviour verification run 10'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Post-#1054 escalation behaviour verified over live logs (fires vs messages sent); ratio evidence
+    filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/241
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3332'
+  pool_reference: TASK-P22-415
+- id: FU-1571
+  source_id: TASK-P22-444
+  title: 'Cortex: post-#1054 escalation behaviour over last 48h of live logs'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: post-#1054 escalation behaviour over last 48h of live logs'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation fires vs messages actually sent over the last 48h of live logs; ratio evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/263
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3380'
+  pool_reference: TASK-P22-444
+- id: FU-1573
+  source_id: TASK-P22-448
+  title: 'Cortex: post-#1054 escalation behaviour run 8'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: post-#1054 escalation behaviour run 8'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation fires vs messages actually sent over the last 48h of live logs; ratio evidence filed (retention
+    fix now growing the window).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/265
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3390'
+  pool_reference: TASK-P22-448
+- id: FU-1585
+  source_id: TASK-P22-464
+  title: 'Cortex: post-#1054 escalation behaviour run 9'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: post-#1054 escalation behaviour run 9'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation fires vs messages actually sent over the last 48h of live logs; ratio evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/277
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3406'
+  pool_reference: TASK-P22-464
+- id: FU-1597
+  source_id: TASK-P22-475
+  title: 'Cortex: post-#1054 escalation behaviour run 10'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: post-#1054 escalation behaviour run 10'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation fires vs messages actually sent over the last 48h of live logs; ratio evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/289
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3427'
+  pool_reference: TASK-P22-475
+- id: FU-1607
+  source_id: TASK-P22-484
+  title: 'Cortex: post-#1054 escalation behaviour run 11'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: post-#1054 escalation behaviour run 11'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation fires vs messages actually sent over the last 48h of live logs; ratio evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/299
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3426'
+  pool_reference: TASK-P22-484
+- id: FU-1619
+  source_id: TASK-P22-496
+  title: 'Cortex: escalation-ratio live check run 12'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 12'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Post-escalation behaviour verified over the last 48h of live logs - fires vs messages actually sent
+    - ratio evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/311
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3458'
+  pool_reference: TASK-P22-496
+- id: FU-1631
+  source_id: TASK-P22-507
+  title: 'Cortex: escalation-ratio live check run 13'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 13'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Post-escalation behaviour verified over the last 48h of live logs - fires vs messages actually sent
+    - ratio evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/323
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3471'
+  pool_reference: TASK-P22-507
+- id: FU-1643
+  source_id: TASK-P22-518
+  title: 'Cortex: escalation-ratio live check run 14'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 14'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-escalation behaviour over the last 48h of live logs - fires vs messages actually sent
+    - and file the ratio evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/335
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3484'
+  pool_reference: TASK-P22-518
+- id: FU-1649
+  source_id: TASK-P22-524
+  title: 'Cortex: escalation-ratio live check run 15'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 15'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-escalation behaviour over the last 48h of live logs - fires vs messages actually sent
+    - and file the ratio evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/341
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3509'
+  pool_reference: TASK-P22-524
+- id: FU-1667
+  source_id: TASK-P22-541
+  title: 'Cortex: escalation-ratio live check run 16'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 16'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Fires vs messages actually sent over the last 48h of live Cortex logs; ratio filed as evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/359
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3534'
+  pool_reference: TASK-P22-541
+- id: FU-1683
+  source_id: TASK-P22-557
+  title: 'Cortex: escalation-ratio live check run 17'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 17'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Fires vs messages actually sent over the last 48h of live Cortex logs; ratio filed as evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/375
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3551'
+  pool_reference: TASK-P22-557
+- id: FU-1695
+  source_id: TASK-P22-568
+  title: 'Cortex: escalation-ratio live check run 18'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 18'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Fires vs messages actually sent over the last 48h of live Cortex logs; ratio filed as evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/387
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3577'
+  pool_reference: TASK-P22-568
+- id: FU-1702
+  source_id: TASK-P22-574
+  title: 'Cortex: escalation-ratio live check run 19'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 19'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Fires vs messages actually sent over the last 48h of live Cortex logs; ratio filed as evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/394
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3588'
+  pool_reference: TASK-P22-574
+- id: FU-1715
+  source_id: TASK-P22-586
+  title: 'Cortex: escalation-ratio live check run 20'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 20'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent; file the ratio evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/407
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3621'
+  pool_reference: TASK-P22-586
+- id: FU-1728
+  source_id: TASK-P22-599
+  title: 'Cortex: escalation-ratio live check run 21'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 21'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent; file the ratio evidence (sequel of run 20).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/420
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3645'
+  pool_reference: TASK-P22-599
+- id: FU-1738
+  source_id: TASK-P22-610
+  title: 'Cortex: escalation-ratio live check run 22'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 22'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/430
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3617'
+  pool_reference: TASK-P22-610
+- id: FU-1746
+  source_id: TASK-P22-618
+  title: 'Cortex: escalation-ratio live check run 23'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 23'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 22).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/438
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3654'
+  pool_reference: TASK-P22-618
+- id: FU-1753
+  source_id: TASK-P22-625
+  title: 'Cortex: escalation-ratio live check run 24'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 24'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 23).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/445
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3660'
+  pool_reference: TASK-P22-625
+- id: FU-1764
+  source_id: TASK-P22-636
+  title: 'Cortex: escalation-ratio live check run 25'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 25'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 24).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/456
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3706'
+  pool_reference: TASK-P22-636
+- id: FU-1773
+  source_id: TASK-P22-644
+  title: 'Cortex: escalation-ratio live check run 26'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 26'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 25).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/465
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3784'
+  pool_reference: TASK-P22-644
+- id: FU-1779
+  source_id: TASK-P22-650
+  title: 'Cortex: escalation-ratio live check run 27'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 27'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent; file the ratio evidence (sequel of run 26).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/471
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3805'
+  pool_reference: TASK-P22-650
+- id: FU-1785
+  source_id: TASK-P22-656
+  title: 'Cortex: escalation-ratio live check run 28'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 28'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 27, P22-650).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/477
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3752'
+  pool_reference: TASK-P22-656
+- id: FU-1793
+  source_id: TASK-P22-663
+  title: 'Cortex: escalation-ratio live check run 29'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 29'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 28, P22-656).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/485
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-663
+- id: FU-1802
+  source_id: TASK-P22-671
+  title: 'Cortex: escalation-ratio live check run 30'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 30'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 29, P22-663).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/494
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3811'
+  pool_reference: TASK-P22-671
+- id: FU-1809
+  source_id: TASK-P22-678
+  title: 'Cortex: escalation-ratio live check run 31'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 31'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 30, P22-671).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/501
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3756'
+  pool_reference: TASK-P22-678
+- id: FU-1814
+  source_id: TASK-P22-683
+  title: 'Cortex: escalation-ratio live check run 32'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 32'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 31, P22-678).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/506
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3890'
+  pool_reference: TASK-P22-683
+- id: FU-1825
+  source_id: TASK-P22-693
+  title: 'Cortex: escalation-ratio live check run 33'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 33'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 32, P22-683).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/517
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3776'
+  pool_reference: TASK-P22-693
+- id: FU-1829
+  source_id: TASK-P22-697
+  title: 'Cortex: escalation-ratio live check run 34'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 34'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 33, P22-693).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/521
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3793'
+  pool_reference: TASK-P22-697
+- id: FU-1831
+  source_id: TASK-P22-699
+  title: 'Cortex: escalation-ratio live check run 35'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 35'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 34, P22-697).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/523
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '4049'
+  pool_reference: TASK-P22-699
+- id: FU-1841
+  source_id: TASK-P22-708
+  title: 'Cortex: escalation-ratio live check run 36'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 36'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 35, P22-699).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/533
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3712'
+  pool_reference: TASK-P22-708
+- id: FU-1848
+  source_id: TASK-P22-715
+  title: 'Cortex: escalation-ratio live check run 37'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 37'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 36, P22-708).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/540
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3731'
+  pool_reference: TASK-P22-715
+- id: FU-1862
+  source_id: TASK-P22-729
+  title: 'Cortex: escalation-ratio live check run 38'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 38'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 37, P22-715).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/554
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3721'
+  pool_reference: TASK-P22-729
+- id: FU-1868
+  source_id: TASK-P22-734
+  title: 'Cortex: escalation-ratio live check run 39'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 39'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - and file the ratio evidence (sequel of run 38, P22-729).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/560
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3772'
+  pool_reference: TASK-P22-734
+- id: FU-1886
+  source_id: TASK-P22-750
+  title: 'Cortex: escalation-ratio live check run 40'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 40'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live Cortex logs - fires vs messages
+    actually sent - file ratio evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/578
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3800'
+  pool_reference: TASK-P22-750
+- id: FU-1889
+  source_id: TASK-P22-753
+  title: 'Cortex: escalation-ratio live check run 41'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 41'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live Cortex logs - fires vs messages
+    actually sent - file ratio evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/581
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3816'
+  pool_reference: TASK-P22-753
+- id: FU-1894
+  source_id: TASK-P22-758
+  title: 'Cortex: escalation-ratio live check run 42'
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: 'Cortex: escalation-ratio live check run 42'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over the last 48h of live logs - fires vs messages actually
+    sent - file the ratio evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/586
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3815'
+  pool_reference: TASK-P22-758
+- id: FU-1904
+  source_id: TASK-P22-767
+  title: Cortex run 43
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex run 43
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over last 48h of live logs; file ratio (sequel run 42).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/596
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3986'
+  pool_reference: TASK-P22-767
+- id: FU-1914
+  source_id: TASK-P22-777
+  title: Cortex run 44
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex run 44
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify post-#1054 escalation behaviour over last 48h of live logs; file ratio (sequel run 43).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/606
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-777
+- id: FU-1918
+  source_id: TASK-P22-780
+  title: Cortex run 41
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex run 41
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over last 48h live logs; file ratio (sequel run 40).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/610
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3856'
+  pool_reference: TASK-P22-780
+- id: FU-1926
+  source_id: TASK-P22-788
+  title: Cortex run 42
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex run 42
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over last 48h live logs; file ratio (sequel run 41).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/618
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3939'
+  pool_reference: TASK-P22-788
+- id: FU-1935
+  source_id: TASK-P22-797
+  title: Cortex run 43
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex run 43
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over last 48h live logs; file ratio (sequel run 42).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/627
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3849'
+  pool_reference: TASK-P22-797
+- id: FU-1942
+  source_id: TASK-P22-803
+  title: Cortex run 44
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex run 44
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over last 48h live logs; file ratio (sequel run 43).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/634
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3854'
+  pool_reference: TASK-P22-803
+- id: FU-1950
+  source_id: TASK-P22-810
+  title: Cortex run 45
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex run 45
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over last 48h live logs; file ratio (sequel run 44).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/642
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3893'
+  pool_reference: TASK-P22-810
+- id: FU-1957
+  source_id: TASK-P22-817
+  title: Cortex run 46
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex run 46
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over last 48h live logs; file ratio (sequel run 45).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/649
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3879'
+  pool_reference: TASK-P22-817
+- id: FU-1962
+  source_id: TASK-P22-822
+  title: Cortex run 47
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex run 47
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over last 48h live logs; file ratio (sequel run 46).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/654
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3988'
+  pool_reference: TASK-P22-822
+- id: FU-1980
+  source_id: TASK-P22-839
+  title: Cortex run 48
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex run 48
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over last 48h live logs; file ratio (sequel run 47).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/672
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-839
+- id: FU-1985
+  source_id: TASK-P22-844
+  title: Cortex run 49
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex run 49
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over last 48h live logs; file ratio (sequel run 48).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/677
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3911'
+  pool_reference: TASK-P22-844
+- id: FU-1995
+  source_id: TASK-P22-853
+  title: Cortex run 50
+  owner_lane: Cortex
+  assignment: verify existing behavior
+  outcome: Cortex run 50
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Escalation ratio over last 48h live logs; file ratio (sequel run 49).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/687
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3899'
+  pool_reference: TASK-P22-853

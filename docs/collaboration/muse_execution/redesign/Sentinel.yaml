@@ -1,0 +1,3227 @@
+- id: FU-0084
+  source_id: TASK-SEN-001
+  title: Valid today (needs Oracle Server 1:8008 re-probe) — honest simulated-scan labelling, dual-mounted /api/v1/sentinel/*
+    paths, /ready DB probe, and VETO security audit gate still apply.
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Valid today (needs Oracle Server 1:8008 re-probe) — honest simulated-scan labelling, dual-mounted /api/v1/sentinel/*
+    paths, /ready DB probe, and VETO security audit gate still apply.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'CI run URLs missing (prose only for PRs #223/#228/#231/#242); deploy & live probes stale-host (probed
+    on Oracle Server 2:8008 — Sentinel now runs on Oracle Server 1:8008); independent verdict missing (owner: muse_ai,
+    self-reported).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/3/records/0
+  evidence_gap: 'CI run URLs missing (prose only for PRs #223/#228/#231/#242); deploy & live probes stale-host (probed
+    on Oracle Server 2:8008 — Sentinel now runs on Oracle Server 1:8008); independent verdict missing (owner: muse_ai,
+    self-reported).'
+- id: FU-0085
+  source_id: TASK-SEN-006
+  title: Valid & P0-critical (needs Oracle Server 1:8008 re-probe) — Telegram credential resolution directly underpins
+    the high-risk Telegram prompt path (align with TASK-SEN-019).
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: Valid & P0-critical (needs Oracle Server 1:8008 re-probe) — Telegram credential resolution directly underpins
+    the high-risk Telegram prompt path (align with TASK-SEN-019).
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Merged commit SHA & PR number missing ("Fix PR" unnamed); CI run URL missing; deploy proof missing
+    & stale-host (probed Nov 16 on Oracle Server 2, no checkout SHA); live probe defective (inferred only from absence
+    of QUEUED/error log, no positive Telegram delivery receipt); independent verdict missing (muse_ai self-reported).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/3/records/1
+  evidence_gap: Merged commit SHA & PR number missing ("Fix PR" unnamed); CI run URL missing; deploy proof missing
+    & stale-host (probed Nov 16 on Oracle Server 2, no checkout SHA); live probe defective (inferred only from absence
+    of QUEUED/error log, no positive Telegram delivery receipt); independent verdict missing (muse_ai self-reported).
+- id: FU-0086
+  source_id: TASK-SEN-016
+  title: Partially valid / partially stale — OCI tcp/3000 removal + Caddy access logging on Oracle Server 2 remain
+    valid; S2 8008/8009/8010 firewall rules reflect the retired 2-server layout.
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: Partially valid / partially stale — OCI tcp/3000 removal + Caddy access logging on Oracle Server 2 remain
+    valid; S2 8008/8009/8010 firewall rules reflect the retired 2-server layout.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'PR #385 merge SHA & CI URL missing (rest is ops_only); S2 ufw narrowing (8008/8009/8010) stale-topology
+    (Sentinel/Cortex moved to Oracle Server 1, VyralX to VyralX-Server); independent verdict missing (muse_ai self-reported).'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/3/records/2
+  evidence_gap: 'PR #385 merge SHA & CI URL missing (rest is ops_only); S2 ufw narrowing (8008/8009/8010) stale-topology
+    (Sentinel/Cortex moved to Oracle Server 1, VyralX to VyralX-Server); independent verdict missing (muse_ai self-reported).'
+- id: FU-0087
+  source_id: TASK-SEN-015
+  title: Valid today (BATCH_CERTIFY candidate) — OCI tcp/10000 block, rpcbind masked (:111 closed), and stale S1
+    Docker Swarm ufw rules removed; confirm via read-only check.
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: Valid today (BATCH_CERTIFY candidate) — OCI tcp/10000 block, rpcbind masked (:111 closed), and stale
+    S1 Docker Swarm ufw rules removed; confirm via read-only check.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: ops_only hardening (no PR/CI by design — needs explicit ops_only exemption); independent verdict missing
+    (muse_ai self-reported). Executed & probed on Oracle Server 1 + Oracle Server 2 (Nov 15).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/3/records/3
+  evidence_gap: ops_only hardening (no PR/CI by design — needs explicit ops_only exemption); independent verdict
+    missing (muse_ai self-reported). Executed & probed on Oracle Server 1 + Oracle Server 2 (Nov 15).
+- id: FU-0088
+  source_id: TASK-SEN-017
+  title: Valid today (BATCH_CERTIFY candidate) — confirm stale Docker/Swarm ufw rules (2377/7946/4789) remain absent
+    on Oracle Server 2.
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: Valid today (BATCH_CERTIFY candidate) — confirm stale Docker/Swarm ufw rules (2377/7946/4789) remain
+    absent on Oracle Server 2.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: ops_only cleanup (no PR/CI by design — needs explicit ops_only exemption); post-change health checks
+    referenced old S2 8008/8009/8010 layout; independent verdict missing (muse_ai self-reported).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/3/records/4
+  evidence_gap: ops_only cleanup (no PR/CI by design — needs explicit ops_only exemption); post-change health checks
+    referenced old S2 8008/8009/8010 layout; independent verdict missing (muse_ai self-reported).
+- id: FU-0089
+  source_id: TASK-SEN-010
+  title: Valid today (BATCH_CERTIFY candidate) — fleet-health-watcher --status liveness mode & :last -key spam fix
+    still apply on Oracle Server 1 + Oracle Server 2 timers.
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: Valid today (BATCH_CERTIFY candidate) — fleet-health-watcher --status liveness mode & :last -key spam
+    fix still apply on Oracle Server 1 + Oracle Server 2 timers.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: CI run URL missing (landed via direct commit c42c8a3b, sandbox pytest had 7 EPERM errors); probed
+    on old 2-host fleet (before the 4 AWS hosts); independent verdict missing (muse_ai self-reported).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/3/records/5
+  evidence_gap: CI run URL missing (landed via direct commit c42c8a3b, sandbox pytest had 7 EPERM errors); probed
+    on old 2-host fleet (before the 4 AWS hosts); independent verdict missing (muse_ai self-reported).
+- id: FU-0090
+  source_id: TASK-SEN-008
+  title: Valid today (needs Oracle Server 1:8008 re-probe) — operations AlertEngine + scheduler run loop + /api/v1/operations/*
+    must be proven live on Oracle Server 1:8008.
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: Valid today (needs Oracle Server 1:8008 re-probe) — operations AlertEngine + scheduler run loop + /api/v1/operations/*
+    must be proven live on Oracle Server 1:8008.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Merged commit SHA & PR number missing; CI run URL missing (local tests only); deploy & live probe
+    stale-host (probed Nov 16 on Oracle Server 2, no Telegram message_id); independent verdict missing (muse_ai
+    self-reported).
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/3/records/6
+  evidence_gap: Merged commit SHA & PR number missing; CI run URL missing (local tests only); deploy & live probe
+    stale-host (probed Nov 16 on Oracle Server 2, no Telegram message_id); independent verdict missing (muse_ai
+    self-reported).
+- id: FU-0152
+  source_id: TASK-SEN-CANON-01
+  title: Sentinel approval-path live proof — the one canonical verification
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel approval-path live proof — the one canonical verification
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: AC-01 low-risk canary auto-approved + executed exactly once; AC-02 high-risk canary pends + exactly
+    one Telegram approval notification (HTTP 200 + dispatched:true + journal confirmation); AC-03 replay keeps original
+    decision, no duplicate execution/notification.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/0
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3518'
+  related_assignments:
+  - FU-0588
+- id: FU-0153
+  source_id: TASK-SEN-035
+  title: Recover acceptance evidence for TASK-SEN-035
+  owner_lane: Sentinel
+  assignment: recover source
+  outcome: A reviewable source decision for TASK-SEN-035
+  instructions: Locate the board entry and linked review for this ID. Recover the intended behavior and its acceptance
+    evidence. Submit the recovered brief for review before assigning implementation.
+  acceptance: Identify the original work and successor by ID and revision. Attach the recorded behavior and an independent
+    verdict, or document the specific missing source and keep execution blocked.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/0/members_merge_duplicate/0
+- id: FU-0154
+  source_id: TASK-SEN-CANON-02
+  title: Sentinel startup self-check + backup manifest verification — the one canonical verification
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel startup self-check + backup manifest verification — the one canonical verification
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: AC-01 real startup self-check with observable results; AC-02 genuine backup manifest verifies; AC-03
+    invalid/missing manifest fixture explicitly fails.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/1
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3516'
+  related_assignments:
+  - FU-0589
+- id: FU-0155
+  source_id: TASK-API-001
+  title: Sentinel fail-closed status task API
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel fail-closed status task API — a distinct deployed API surface, not an approval-path proof run.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Sentinel fail-closed status task API — a distinct deployed API surface, not an approval-path proof
+    run.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/2
+  inspect: Sentinel/sentinel/apps/api/main.py
+  prior_pr: '29'
+- id: FU-0157
+  source_id: TASK-SEN-013
+  title: 'Direct-port exposure: consumer map + hardening proposal (READ-ONLY) — follow-up to TASK-SEN-002 F-01/F-12'
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: 'SEN-002 F-01/F-12 mapped and dispositioned (full report in docs/TASK-SEN-013_FINDINGS.md). F-01: FRIDAY
+    :10000''s public exposure serves NO configured consumer — repo code, live .env files on both servers, Caddy
+    live config, units/timers/cron all use 127.0.0.1, 10.0.0.121 (VPC) or Caddy HTTPS; website/laptop/phone consumers
+    are external-legitimate VIA CADDY only. The direct-vs-proxied split of public-IP log lines is UNVERIFIABLE from
+    existing logs (uvicorn XFF trust; Caddy has no access logging) — P9 fixes visibility. F-12: 8081 = FRIDAY-Voice
+    LiveKit worker health port (production); 8089 = orphaned VOI-009 drill process (session scope, deleted cwd,
+    safe to terminate); 8765 = oracle-cloud-mcp gateway (root, token-gated, Dokploy-era; NOT Docker — the docker_gwbridge
+    ufw rule is stale, interface DOWN; downstreams dead; dormancy confirmation owed before any change). rpcbind:
+    ZERO consumers on both hosts. Docker/Swarm: swarm inactive, 0 containers both hosts, units disabled-but-active.
+    S2 ufw rule 1 allows ANY port from the whole VPC (SEN-002 S7 gap closed). CORRECTION to SEN-002''s rebind advice:
+    S2 agents call S1 agents via 10.0.0.121 by live config, so loopback-only binds on S1 would break cross-server
+    mesh calls — P2 uses VPC bind + repointing.'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'SEN-002 F-01/F-12 mapped and dispositioned (full report in docs/TASK-SEN-013_FINDINGS.md). F-01:
+    FRIDAY :10000''s public exposure serves NO configured consumer — repo code, live .env files on both servers,
+    Caddy live config, units/timers/cron all use 127.0.0.1, 10.0.0.121 (VPC) or Caddy HTTPS; website/laptop/phone
+    consumers are external-legitimate VIA CADDY only. The direct-vs-proxied split of public-IP log lines is UNVERIFIABLE
+    from existing logs (uvicorn XFF trust; Caddy has no access logging) — P9 fixes visibility. F-12: 8081 = FRIDAY-Voice
+    LiveKit worker health port (production); 8089 = orphaned VOI-009 drill process (session scope, deleted cwd,
+    safe to terminate); 8765 = oracle-cloud-mcp gateway (root, token-gated, Dokploy-era; NOT Docker — the docker_gwbridge
+    ufw rule is stale, interface DOWN; downstreams dead; dormancy confirmation owed before any change). rpcbind:
+    ZERO consumers on both hosts. Docker/Swarm: swarm inactive, 0 containers both hosts, units disabled-but-active.
+    S2 ufw rule 1 allows ANY port from the whole VPC (SEN-002 S7 gap closed). CORRECTION to SEN-002''s rebind advice:
+    S2 agents call S1 agents via 10.0.0.121 by live config, so loopback-only binds on S1 would break cross-server
+    mesh calls — P2 uses VPC bind + repointing.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/4
+  inspect: 'docs/TASK-SEN-013_FINDINGS.md (full report, via PR #372)
+
+    docs/collaboration/WORK_BOARD.yaml (this entry, spliced by coordinator from the completion comment)'
+- id: FU-0158
+  source_id: TASK-SEN-009
+  title: 'Fleet backup repair + standing maintenance (owner mandate 2026-11-15: ''Maintain a backup'') — failed-run
+    root cause, media route, per-agent .env snapshot, encrypted offsite artifact, freshness watchdog, successful-run
+    retention, restore-drill runbook — a unique ops build, not a backup-manifest verification run.'
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: 'Fleet backup repair + standing maintenance (owner mandate 2026-11-15: ''Maintain a backup'') — failed-run
+    root cause, media route, per-agent .env snapshot, encrypted offsite artifact, freshness watchdog, successful-run
+    retention, restore-drill runbook — a unique ops build, not a backup-manifest verification run.'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Also one of the 16 audit-FALSE records (demoted on the board in board PR #3370) whose replacement
+    is being designed in Batch 2 (batch_2_false_16) by a ChatGPT lane. CROSS-REFERENCE: the Batch 2 design owns
+    this record''s replacement — do NOT double-create a recreation from this sub-slice; this standalone entry is
+    the lane map''s pointer only.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/5
+  evidence_gap: 'Also one of the 16 audit-FALSE records (demoted on the board in board PR #3370) whose replacement
+    is being designed in Batch 2 (batch_2_false_16) by a ChatGPT lane. CROSS-REFERENCE: the Batch 2 design owns
+    this record''s replacement — do NOT double-create a recreation from this sub-slice; this standalone entry is
+    the lane map''s pointer only.'
+  related_assignments:
+  - FU-0714
+- id: FU-0159
+  source_id: TASK-IG-SEN-01
+  title: 'IG corpus: attacker-view self-audit — recurring exposure/auth/camera checks on Sentinel''s own surface
+    + Wi-Fi posture via existing wireless adapter'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'IG corpus: attacker-view self-audit — recurring exposure/auth/camera checks on Sentinel''s own surface
+    + Wi-Fi posture via the existing wireless adapter — a distinct IG workstream record, not approval-path churn.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IG corpus: attacker-view self-audit — recurring exposure/auth/camera checks on Sentinel''s own surface
+    + Wi-Fi posture via the existing wireless adapter — a distinct IG workstream record, not approval-path churn.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/6
+  inspect: 'Sentinel/sentinel/modules/attacker_view/__init__.py
+
+    Sentinel/sentinel/modules/attacker_view/models.py
+
+    Sentinel/sentinel/modules/attacker_view/probes.py
+
+    Sentinel/sentinel/modules/attacker_view/audit.py
+
+    Sentinel/tests/unit/test_ig_sen_attacker_view.py'
+  prior_pr: '456'
+- id: FU-0160
+  source_id: TASK-IG-SEN-02
+  title: 'IG corpus: owner device & account posture checks — Android posture evaluator (fraud surface, dangerous
+    grants, untrusted pairings) + recurring credential-file mode checks'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'IG corpus: owner device & account posture checks — Android posture evaluator (fraud surface, dangerous
+    grants, untrusted pairings) + recurring credential-file mode checks — a distinct IG workstream record.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IG corpus: owner device & account posture checks — Android posture evaluator (fraud surface, dangerous
+    grants, untrusted pairings) + recurring credential-file mode checks — a distinct IG workstream record.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/7
+  inspect: 'Sentinel/sentinel/modules/endpoint/device_posture.py
+
+    Sentinel/tests/unit/test_ig_sen_device_posture.py'
+  prior_pr: '468'
+- id: FU-0161
+  source_id: TASK-IG-SEN-03
+  title: 'IG corpus: Telegram public channels as threat-intel source — watchlist monitor over t.me/s previews, IOC
+    extraction, fail-closed'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'IG corpus: Telegram public channels as a threat-intel source — watchlist monitor over t.me/s previews,
+    IOC extraction, fail-closed — a distinct IG workstream record.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IG corpus: Telegram public channels as a threat-intel source — watchlist monitor over t.me/s previews,
+    IOC extraction, fail-closed — a distinct IG workstream record.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/8
+  inspect: 'Sentinel/sentinel/integrations/threat_feeds/telegram_channels.py
+
+    Sentinel/tests/unit/test_ig_sen_telegram_watch.py'
+  prior_pr: '485'
+- id: FU-0162
+  source_id: TASK-IG-SEN-04
+  title: 'IG corpus: Sentinel security reference — curated learning list, OSINT/recon capability registry (Shodan/Maltego/Nmap/Sherlock
+    mapped to existing adapters + gaps), Qubes-style compartmentalisation assessment, PentAGI role-design notes'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'IG corpus: Sentinel security reference — curated learning list, OSINT/recon capability registry (Shodan/Maltego/Nmap/Sherlock
+    mapped to existing adapters + gaps), Qubes-style compartmentalisation assessment, PentAGI role-design notes
+    — a distinct IG workstream record.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'IG corpus: Sentinel security reference — curated learning list, OSINT/recon capability registry (Shodan/Maltego/Nmap/Sherlock
+    mapped to existing adapters + gaps), Qubes-style compartmentalisation assessment, PentAGI role-design notes
+    — a distinct IG workstream record.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/9
+  inspect: Sentinel/docs/SECURITY_REFERENCE_IG.md
+  prior_pr: '488'
+- id: FU-0163
+  source_id: TASK-SEN-011
+  title: Secrets-hygiene remediation (SEN-005 F-1..F-5)
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Secrets-hygiene remediation (SEN-005 findings F-1..F-5) — a named remediation build, not a proof run.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Secrets-hygiene remediation (SEN-005 findings F-1..F-5) — a named remediation build, not a proof run.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/10
+  inspect: 'Forge/app/execution/terminal.py
+
+    Forge/forge_upgrade/secret_redaction.py
+
+    Forge/tests/test_secret_redaction.py
+
+    Forge/tests/test_terminal_log_redaction.py
+
+    scripts/rotate_gateway_secret.py'
+  prior_pr: '366'
+- id: FU-0165
+  source_id: TASK-SEN-018
+  title: 'Sentinel: delete the dead audit-DDL bootstrap module (ORA-00942 at every startup; its tables were never
+    created and are never used) and delete the log-only SIGTERM handler so uvicorn owns shutdown (Sentinel''s graceful
+    drain has never run in production)'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Delete the dead audit-DDL bootstrap module (ORA-00942 at every startup; its tables were never created
+    and are never used) and delete the log-only SIGTERM handler so uvicorn owns shutdown (Sentinel's graceful drain
+    has never run in production) — a specific code-removal task.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Delete the dead audit-DDL bootstrap module (ORA-00942 at every startup; its tables were never created
+    and are never used) and delete the log-only SIGTERM handler so uvicorn owns shutdown (Sentinel's graceful drain
+    has never run in production) — a specific code-removal task.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/12
+  inspect: 'Sentinel/sentinel/storage/database/bootstrap_audit_hmac_sha256.py
+
+    Sentinel/sentinel/storage/database/session.py
+
+    Sentinel/sentinel/apps/api/main.py
+
+    Sentinel/tests/security/test_bootstrap_signal_regressions.py'
+  prior_pr: '914'
+- id: FU-0166
+  source_id: TASK-SEN-020
+  title: 'Sentinel finding-validation gate: a finding may be marked verified only after passing a 7-question false-positive
+    gate over the existing finding contract (pattern adopted from the Claude-BugHunter bundle, IG intake round 2)'
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: 'Sentinel finding-validation gate: a finding may be marked verified only after passing a 7-question false-positive
+    gate over the existing finding contract — a unique feature build, still in progress, not a proof run.'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: 'Sentinel finding-validation gate: a finding may be marked verified only after passing a 7-question
+    false-positive gate over the existing finding contract — a unique feature build, still in progress, not a proof
+    run.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/13
+  inspect: 'Sentinel/app/services/finding_validation_gate.py
+
+    Sentinel/tests/test_sen020_finding_validation_gate.py
+
+    docs/collaboration/WORK_BOARD.yaml'
+- id: FU-0167
+  source_id: TASK-SEN-019
+  title: 'Sentinel risk-tiered approval policy (owner decision 2026-11-18): auto-approve low-risk items with every
+    auto-approval written to the HMAC audit ledger; high-risk and hard-bound items (live money, owner-data deletion,
+    credential changes, Sentinel policy changes) prompt the owner on the shared Telegram channel; persist the gatekeeper
+    pending-approval queue (SENTINEL_PENDING_APPROVALS_PATH) to close the RAM-only half of the TASK-SEN-018 exposure'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'The risk-tiered approval policy itself (owner decision 2026-11-18): auto-approve low-risk items with
+    every auto-approval written to the HMAC audit ledger; high-risk and hard-bound items prompt the owner on the
+    shared Telegram channel; persisted gatekeeper pending-approval queue — the anchor record for SEN-CANON-01; the
+    policy build, not one of its proof runs.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'The risk-tiered approval policy itself (owner decision 2026-11-18): auto-approve low-risk items with
+    every auto-approval written to the HMAC audit ledger; high-risk and hard-bound items prompt the owner on the
+    shared Telegram channel; persisted gatekeeper pending-approval queue — the anchor record for SEN-CANON-01; the
+    policy build, not one of its proof runs.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/14
+  inspect: 'Sentinel/sentinel/gatekeeper/approval_policy.py
+
+    Sentinel/sentinel/gatekeeper/approval_dispatcher.py
+
+    Sentinel/tests/security/test_approval_policy_tiering.py
+
+    docs/collaboration/WORK_BOARD.yaml'
+- id: FU-0168
+  source_id: TASK-SEN-028
+  title: 'Sentinel: 7-step digital-footprint cleanup as an owner checklist tool'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 7-step digital-footprint cleanup as an owner checklist tool — a distinct tool build, not a proof run.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Sentinel can walk the owner through the 7 steps with per-step status: HIBP check (reuses TASK-IG2-INT-06),
+    JustDeleteMe, email aliases, Google My Activity cleanup, YourDigitalRights.org, ExifTool metadata stripping,
+    EFF Cover Your Tracks.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/15
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2198'
+- id: FU-0169
+  source_id: TASK-SEN-033
+  title: 'REPO-IMPLEMENT: Sentinel repos - PentAGI, Anthropic Cybersecurity Skills (wave 3)'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'REPO-IMPLEMENT: Sentinel repos — PentAGI, Anthropic Cybersecurity Skills (wave 3) — a distinct implementation
+    task, not a proof run.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'REPO-IMPLEMENT (owner order 2026-11-24: implement ALL 102 scouted repos): PentAGI (reference-only),
+    Anthropic Cybersecurity Skills (adapt) - target Sentinel.
+
+    For adopt/adapt entries: the adapted component must run in the target agent''s live production path, proven
+    by one real end-to-end use filed as evidence incl. a failure case.
+
+    For reference-only/reject entries: a paper judgement is NOT a result - prove with live evidence whether it works
+    in the agent or not (live trial or guardrail proof of absence from every production path), and file that evidence
+    per repo.
+
+    real approval path exercised on the live Sentinel service: one low-risk auto-approve + one high-risk Telegram
+    prompt, each exactly once, per item where the item touches the approval path; otherwise the item''s own live
+    security check run against the real surface'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/16
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2169'
+- id: FU-0170
+  source_id: TASK-DB-009
+  title: 'DB: Back up Sentinel local audit ledger on Oracle Server 1 - audit.jsonl, 33 entries'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Back up Sentinel's local audit ledger on Oracle Server 1 (audit.jsonl, 33 entries) — a distinct one-off
+    backup task, not a backup-manifest verification run.
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Back up the Sentinel local audit ledger on Oracle Server 1 (server 1): Sentinel/logs/audit.jsonl
+    (33 entries at the audit). Cross-check the file against the API-served ledger and the SENTINEL ADB schema (17
+    rows @ Nov 22) and record which is authoritative. Prove with a dated backup + a read-back check.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/10/records/17
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-DB-003-FLEET-STORAGE-AUDIT.md'
+  prior_pr: '2227'
+- id: FU-0588
+  source_id: TASK-SEN-CANON-01
+  title: Prove Sentinel single-fire risk decisions and Telegram approval delivery
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Prove Sentinel single-fire risk decisions and Telegram approval delivery
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Sentinel auto-approves and executes the action exactly once.
+
+    The action enters its pending-approval state and exactly one Telegram approval notification is delivered to
+    Surendra, verified as HTTP 200 + dispatched:true + journal confirmation with message ID and timestamp recorded;
+    the high-risk canary remains in pending-approval (unexecuted) state.
+
+    The action''s original decision remains authoritative and no duplicate execution or Telegram notification occurs.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/23/records/4
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3518'
+  related_assignments:
+  - FU-0152
+- id: FU-0589
+  source_id: TASK-SEN-CANON-02
+  title: Prove Sentinel startup integrity checks and backup-manifest verification
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Prove Sentinel startup integrity checks and backup-manifest verification
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Each required integrity check produces an observable result with a timestamp and execution identity.
+
+    All required manifest entries pass the applicable integrity and availability checks.
+
+    The check explicitly reports failure and identifies the reason.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/23/records/5
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3516'
+  related_assignments:
+  - FU-0154
+- id: FU-0609
+  source_id: TASK-B1C17-SEN-01
+  title: Sentinel security honesty, dual mounts and live readiness
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: Sentinel security honesty, dual mounts and live readiness
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Sentinel security honesty, dual mounts and live readiness
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/10
+- id: FU-0610
+  source_id: TASK-B1C17-SEN-02
+  title: Positive Telegram approval dispatch
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: Positive Telegram approval dispatch
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Positive Telegram approval dispatch
+  dependencies: TASK-B1C17-SEN-01 (authentication and live endpoint confirmation)
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/11
+- id: FU-0611
+  source_id: TASK-B1C17-SEN-03
+  title: Operations AlertEngine and AssessmentScheduler dispatch
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: Operations AlertEngine and AssessmentScheduler dispatch
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Operations AlertEngine and AssessmentScheduler dispatch
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/24/records/12
+- id: FU-0678
+  source_id: TASK-SEN-015-CERTIFY-R1
+  title: OCI port hardening, rpcbind and stale S1 Swarm rules
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: OCI port hardening, rpcbind and stale S1 Swarm rules
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: OCI port hardening, rpcbind and stale S1 Swarm rules
+  dependencies: 'read-only access to both Oracle hosts
+
+    authoritative SEN-015 baseline identifying the targeted stale rules and interfaces'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/28/records/18
+- id: FU-0679
+  source_id: TASK-SEN-017-CERTIFY-R1
+  title: S2 stale Docker/Swarm UFW rules absent
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: S2 stale Docker/Swarm UFW rules absent
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: S2 stale Docker/Swarm UFW rules absent
+  dependencies: 'read-only access to Oracle Server 2
+
+    current S2 interface/address inventory
+
+    authoritative SEN-017 baseline'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/28/records/19
+- id: FU-0680
+  source_id: TASK-SEN-010-CERTIFY-R1
+  title: fleet-health-watcher liveness mode and timer spam fix
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: fleet-health-watcher liveness mode and timer spam fix
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: fleet-health-watcher liveness mode and timer spam fix
+  dependencies: 'the deployed watcher on both servers
+
+    current timer/service inventory for each host
+
+    canonical SEN-010 --status output and spam signature
+
+    full commit identity for c42c8a3b
+
+    ability to run/backfill both validation jobs'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/28/records/20
+- id: FU-0681
+  source_id: TASK-SEN-003-CERTIFY-R1
+  title: Oracle FK-cascade hard-delete fix in Memora
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: Oracle FK-cascade hard-delete fix in Memora
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: Oracle FK-cascade hard-delete fix in Memora
+  dependencies: 'Memora active on S1:8002
+
+    actual SEN-003 schema and cascade constraints
+
+    isolated or disposable data context
+
+    PR #633/#654/#657 merge identities
+
+    deployed candidate e631c2e4 (to resolve to a full SHA)'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_1c_onwards_weak_rest/sub_slices/28/records/21
+- id: FU-0714
+  source_id: TASK-SEN-009
+  title: Sentinel startup self-check and backup-manifest verification (audit-FALSE — own evidence stated NOT deployed
+    / NOT live-verified / NOT DONE behind alert
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel startup self-check and backup-manifest verification (audit-FALSE — own evidence stated NOT deployed
+    / NOT live-verified / NOT DONE behind alert
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Sentinel startup self-check and backup-manifest verification (audit-FALSE — own evidence stated NOT
+    deployed / NOT live-verified / NOT DONE behind alert
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_2_false_16/sub_slices/0/records/0
+  related_assignments:
+  - FU-0158
+- id: FU-0718
+  source_id: TASK-REL-009
+  title: Sentinel live runtime gate enforcement (audit-FALSE — unit test only, no live probe)
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Production 2026-11-14 (after the Gemini key pool was loaded and FRIDAY_LLM_PROVIDER flipped to gemini):
+    every LLM-routed POST /friday/api/chat failed with Google 400 INVALID_ARGUMENT — GenerateContentRequest.tools[0].function_declarations[7].parameters.properties[severity].enum[0]
+    cannot be empty. SentinelSecurityTool declared severity enum ["", "critical", "high", "medium", "low"] (the
+    empty string meant ''any severity''); Groq tolerated it, Google rejects empty enum values, so one schema poisoned
+    the entire tool list for every tool-bearing generation. Full audit of all 95 builtin tool classes (plus the
+    property-defined browser/memory-search schemas and the vision-exported ScreenPredictionTool) found this was
+    the ONLY Gemini-subset violation: no other empty or wrong-type enum values, no missing property types, no required
+    naming undeclared properties, no unsupported keywords, no defaults outside their enums.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'sentinel_security severity enum is [critical, high, medium, low] with no empty entry and no out-of-enum
+    default; the parameter stays optional and the handler still treats an omitted severity as ''any'' (execute()
+    defaults severity to "" internally), so Groq/OpenRouter behaviour is unchanged.
+
+    New regression test FRIDAY/tests/test_gemini_tool_schema_validity.py loads ALL builtin tool schemas and asserts
+    Gemini-subset validity (every property typed, enums non-empty and type-consistent, required subset of properties,
+    no unsupported keywords); it fails on the pre-fix tree (exactly the sentinel enum, 2 tests) and passes after
+    the fix (98 tests).
+
+    Test wired into the Owner Workflow Contracts CI list (owner-workflows.yml triggers on FRIDAY/src/** and FRIDAY/tests/**).
+
+    Live-verified after Fleet CD: POST /friday/api/chat pure-generation question answered by Gemini (metadata provider=gemini)
+    and a security-flavoured question no longer returns the enum 400.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_2_false_16/sub_slices/0/records/4
+  inspect: 'FRIDAY/src/friday/tools/builtin/sentinel_security.py
+
+    FRIDAY/tests/test_gemini_tool_schema_validity.py
+
+    .github/workflows/owner-workflows.yml'
+  prior_pr: '128'
+  related_assignments:
+  - FU-0156
+- id: FU-0719
+  source_id: TASK-SEN-014
+  title: Sentinel live policy/approval gating (audit-FALSE — bare hygiene-sweep merge line, zero verification)
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel live policy/approval gating (audit-FALSE — bare hygiene-sweep merge line, zero verification)
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: Sentinel live policy/approval gating (audit-FALSE — bare hygiene-sweep merge line, zero verification)
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_2_false_16/sub_slices/0/records/5
+  inspect: 'FRIDAY/requirements.txt
+
+    FRIDAY/pyproject.toml
+
+    FRIDAY/src/friday/memory/oracle.py
+
+    FRIDAY/src/friday/memory/sqlite.py
+
+    FRIDAY/src/friday/memory/vector_store.py
+
+    FRIDAY/tests/test_vector_memory_phase22.py'
+  prior_pr: '368'
+  related_assignments:
+  - FU-0164
+- id: FU-0730
+  source_id: TASK-SEN-009-R1
+  title: Prove recurring Sentinel ledger backup and restore it to isolated Oracle scratch
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: Prove recurring Sentinel ledger backup and restore it to isolated Oracle scratch
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+  acceptance: AC-01 actual scheduled recurrence - two distinct run IDs, event=schedule, complete manifests, failed_agents
+    empty; AC-02 recurring local-ledger inclusion - source-before SHA-256 = backup SHA-256 per run; AC-03 real Oracle
+    scratch restore - loaded table count = manifest table count, each row count matches; AC-04 safe teardown/production
+    isolation.
+  dependencies: 'DEP-SEN009-FLEET-BACKUP (PLATFORM, GitHub Actions Fleet Backup, scheduled enabled)
+
+    DEP-SEN009-LEDGER (SENTINEL, Oracle Server 1 audit.jsonl readable)
+
+    DEP-SEN009-ADB-SCRATCH (SENTINEL, owner-authorized isolated ADB scratch user)
+
+    DEP-SEN009-PRECLAIM-GATE (SENTINEL, pre-claim readiness gate per GATE_BATCH2.md — see pre_claim_readiness_gate
+    field)'
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/batch_2_false_16/sub_slices/1/records/0
+  inspect: docs/collaboration/WORK_BOARD.yaml
+- id: FU-0957
+  source_id: TASK-P13-02
+  title: Sentinel approval-path completion - Telegram receipt + HTTP 409 legs for the expired-approval prompt
+  owner_lane: Sentinel
+  assignment: reconcile successor
+  outcome: Sentinel's approval flow completes end-to-end with Telegram delivery confirmation and HTTP 409 handling
+    on expired approval prompts.
+  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
+    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
+  acceptance: 'Sentinel''s approval flow completes end-to-end with Telegram delivery confirmation and HTTP 409 handling
+    on expired approval prompts.
+
+    Once deployed to Sentinel on Oracle Server 1:8008 (never a health check), run a live approval probe against
+    :8008 verifying real Telegram delivery and an HTTP 409 response when approving an expired prompt.
+
+    File merged_commit_sha, ci_run_url, deploy_proof, raw live probe output, and a non-author independent_verdict.'
+  dependencies: Depends on deploying TASK-P13-02 onto Oracle Server 1:8008 and Telegram channel reachability.
+  verification: Attach successor and closure evidence.
+  source_location: /sections/surge_2026_12_05/records/156
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P13-02-EVIDENCE.md'
+  prior_pr: '2609'
+- id: FU-1246
+  source_id: TASK-SEN-019-A
+  title: Action Envelope + Immutable Fingerprint
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: Action envelope + immutable fingerprint in force for Sentinel-gated actions.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
+    change.
+  acceptance: Action envelope + immutable fingerprint, as designed in the NEXT3 record. Full AC text BLOCKED_SOURCE.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/445
+- id: FU-1247
+  source_id: TASK-SEN-019-B
+  title: Telegram Decision Bound to the Exact Envelope
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: Telegram approve/deny bound to the exact envelope, with the MANUAL_OWNER_OBSERVATION tap leg and machine
+    binding assertions proven.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
+    change.
+  acceptance: Telegram decision bound to the exact envelope — a generic 'yes' authorizes nothing; MANUAL_OWNER_OBSERVATION
+    tap leg + machine binding assertions. Full AC text BLOCKED_SOURCE.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/446
+- id: FU-1248
+  source_id: TASK-SEN-019-C
+  title: Enforcement at the Execution Boundary
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: 'Enforcement at the execution boundary proven: unapproved or mismatched actions do not execute.'
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
+    change.
+  acceptance: Enforcement at the execution boundary, as designed in the NEXT3 record. Full AC text BLOCKED_SOURCE.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/447
+- id: FU-1249
+  source_id: TASK-SEN-019-D
+  title: Single-Use, Expiry and Replay Protection
+  owner_lane: Sentinel
+  assignment: implement or repair
+  outcome: Single-use/expiry/replay protection proven for Sentinel approvals.
+  instructions: Reproduce the stated need through the normal entry point. Implement the smallest change that delivers
+    the outcome below. Exercise it with a representative input and one unavailable dependency or invalid input.
+    Resolve the missing acceptance detail from the linked source or a current baseline before assigning a production
+    change.
+  acceptance: Single-use/expiry/replay protection, as designed in the NEXT3 record. Full AC text BLOCKED_SOURCE.
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/surge_2026_12_05/records/448
+- id: FU-1250
+  source_id: TASK-SEN-022
+  title: 'Sentinel: startup self-check + backup manifest verification (POOL 8)'
+  owner_lane: Sentinel
+  assignment: reconcile successor
+  outcome: Sentinel's startup self-check and backup-manifest verification run cleanly and accurately report manifest/fleet
+    state.
+  instructions: Trace the original claim to its successor or closure decision. Compare their acceptance criteria.
+    Transfer any uncovered behavior to the successor and record both IDs before retiring the duplicate.
+  acceptance: 'Sentinel''s startup self-check and backup-manifest verification run cleanly and accurately report
+    manifest/fleet state.
+
+    Once deployed to Sentinel on Oracle Server 1:8008 (never a health check), trigger/observe a live startup self-check
+    and backup-manifest verification on :8008 and verify real manifest comparison output rather than /health.
+
+    File merged_commit_sha, ci_run_url, deploy_proof, raw live probe output, and a non-author independent_verdict.'
+  dependencies: Depends on deploying TASK-SEN-022 onto Oracle Server 1:8008 and backup manifest availability.
+  verification: Attach successor and closure evidence.
+  source_location: /sections/surge_2026_12_05/records/449
+  inspect: 'Sentinel/
+
+    docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-SEN-022-EVIDENCE.md'
+  prior_pr: '2181'
+- id: FU-1328
+  source_id: TASK-P10-07
+  title: 'Sentinel: startup self-check + backup manifest verification - live proof the startup check runs and the
+    manifest matches the fleet'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: startup self-check + backup manifest verification - live proof the startup check runs and
+    the manifest matches the fleet'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Startup self-check runs live and passes; backup manifest verified against the fleet; evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/20
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3131'
+  pool_reference: TASK-P10-07
+- id: FU-1334
+  source_id: TASK-P13-11
+  title: Sentinel approval-path live proof run 2 - low-risk auto-approve + high-risk Telegram prompt, repeat cycle
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel approval-path live proof run 2 - low-risk auto-approve + high-risk Telegram prompt, repeat cycle
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed - repeat cycle after the P13-02 completion legs.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/26
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P13-11-EVIDENCE.md'
+  prior_pr: '2621'
+  pool_reference: TASK-P13-11
+- id: FU-1338
+  source_id: TASK-P14-09
+  title: Sentinel approval-path live proof run 3
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel approval-path live proof run 3
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/30
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2648'
+  pool_reference: TASK-P14-09
+- id: FU-1347
+  source_id: TASK-P16-08
+  title: Sentinel approval-path live proof run 4
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel approval-path live proof run 4
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/39
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P16-08-EVIDENCE.md'
+  prior_pr: '2654'
+  pool_reference: TASK-P16-08
+- id: FU-1355
+  source_id: TASK-P19-11
+  title: 'Sentinel: approval-path live proof run 2'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 2'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/47
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-P19-11-EVIDENCE.md'
+  prior_pr: '2696'
+  pool_reference: TASK-P19-11
+- id: FU-1358
+  source_id: TASK-P20-02
+  title: 'Sentinel: approval-path live proof run 3'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 3'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/50
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2764'
+  pool_reference: TASK-P20-02
+- id: FU-1364
+  source_id: TASK-P20-17
+  title: 'Sentinel: approval-path live proof run 4'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 4'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/56
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2738'
+  pool_reference: TASK-P20-17
+- id: FU-1367
+  source_id: TASK-P21-09
+  title: 'Sentinel: approval-path live proof run 5'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 5'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation''s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/59
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2761'
+  pool_reference: TASK-P21-09
+- id: FU-1375
+  source_id: TASK-P22-111
+  title: 'Sentinel: startup self-check + backup manifest verification run 2'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: startup self-check + backup manifest verification run 2'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Startup self-check + backup-manifest verification run against the live Sentinel service; evidence
+    filed.
+
+    Deploy proof — LANDED_EVIDENCE_FILING class: merged evidence artefact associated with PR #2911 is present on
+    main.
+
+    Evidence filing completeness: the recreation''s five-piece evidence pack is filed.
+
+    Independent verdict on this recreation''s evidence pack.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/67
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2911'
+  pool_reference: TASK-P22-111
+- id: FU-1380
+  source_id: TASK-P22-116
+  title: 'Sentinel: approval-path live proof run 2'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 2'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/72
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3044'
+  pool_reference: TASK-P22-116
+- id: FU-1392
+  source_id: TASK-P22-141
+  title: 'Sentinel: approval-path live proof run 15'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 15'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/84
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2969'
+  pool_reference: TASK-P22-141
+- id: FU-1403
+  source_id: TASK-P22-156
+  title: 'Sentinel: approval-path live proof run 17'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 17'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/95
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3012'
+  pool_reference: TASK-P22-156
+- id: FU-1407
+  source_id: TASK-P22-164
+  title: 'Sentinel: approval-path live proof run 18'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 18'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/99
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3000'
+  pool_reference: TASK-P22-164
+- id: FU-1411
+  source_id: TASK-P22-170
+  title: 'Sentinel: approval-path live proof run 19'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 19'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/103
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3252'
+  pool_reference: TASK-P22-170
+- id: FU-1417
+  source_id: TASK-P22-18
+  title: 'Sentinel: approval-path live proof run 6'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 6'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence; run 6 (sequel of run 5).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/109
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2771'
+  pool_reference: TASK-P22-18
+- id: FU-1419
+  source_id: TASK-P22-181
+  title: 'Sentinel: approval-path live proof run 17'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 17'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/111
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2984'
+  pool_reference: TASK-P22-181
+- id: FU-1427
+  source_id: TASK-P22-202
+  title: 'Sentinel: approval-path live proof run 20'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 20'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/119
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3029'
+  pool_reference: TASK-P22-202
+- id: FU-1430
+  source_id: TASK-P22-206
+  title: 'Sentinel: approval-path live proof run 21'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 21'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/122
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3030'
+  pool_reference: TASK-P22-206
+- id: FU-1436
+  source_id: TASK-P22-216
+  title: 'Sentinel: approval-path live proof run 22'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 22'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/128
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3062'
+  pool_reference: TASK-P22-216
+- id: FU-1443
+  source_id: TASK-P22-226
+  title: 'Sentinel: approval-path live proof run 23'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 23'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/135
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3058'
+  pool_reference: TASK-P22-226
+- id: FU-1444
+  source_id: TASK-P22-228
+  title: 'Sentinel: approval-path live proof run 24'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 24'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/136
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3067'
+  pool_reference: TASK-P22-228
+- id: FU-1445
+  source_id: TASK-P22-23
+  title: 'Sentinel: approval-path live proof run 7'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 7'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence; run 7 (sequel of run 6).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/137
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2787'
+  pool_reference: TASK-P22-23
+- id: FU-1448
+  source_id: TASK-P22-235
+  title: 'Sentinel: approval-path live proof run 25'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 25'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/140
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3097'
+  pool_reference: TASK-P22-235
+- id: FU-1450
+  source_id: TASK-P22-24
+  title: 'Sentinel: startup self-check + backup manifest verification'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: startup self-check + backup manifest verification'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Sentinel startup self-check run live + backup manifest verified against live state; evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/142
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2788'
+  pool_reference: TASK-P22-24
+- id: FU-1454
+  source_id: TASK-P22-247
+  title: 'Sentinel: approval-path live proof run 26'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 26'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/146
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3080'
+  pool_reference: TASK-P22-247
+- id: FU-1457
+  source_id: TASK-P22-256
+  title: 'Sentinel: approval-path live proof run 27'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 27'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/149
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3105'
+  pool_reference: TASK-P22-256
+- id: FU-1463
+  source_id: TASK-P22-262
+  title: 'Sentinel: approval-path live proof run 28'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 28'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/155
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3116'
+  pool_reference: TASK-P22-262
+- id: FU-1465
+  source_id: TASK-P22-267
+  title: 'Sentinel: approval-path live proof run 29'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 29'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/157
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3119'
+  pool_reference: TASK-P22-267
+- id: FU-1470
+  source_id: TASK-P22-275
+  title: 'Sentinel: approval-path live proof run 30'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 30'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/162
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3126'
+  pool_reference: TASK-P22-275
+- id: FU-1472
+  source_id: TASK-P22-280
+  title: 'Sentinel: approval-path live proof run 31'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 31'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/164
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3143'
+  pool_reference: TASK-P22-280
+- id: FU-1477
+  source_id: TASK-P22-290
+  title: 'Sentinel: approval-path live proof run 32'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 32'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/169
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3154'
+  pool_reference: TASK-P22-290
+- id: FU-1482
+  source_id: TASK-P22-30
+  title: 'Sentinel: approval-path live proof run 8'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 8'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved + one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/174
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2804'
+  pool_reference: TASK-P22-30
+- id: FU-1483
+  source_id: TASK-P22-300
+  title: 'Sentinel: approval-path live proof run 33'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 33'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/175
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3182'
+  pool_reference: TASK-P22-300
+- id: FU-1485
+  source_id: TASK-P22-303
+  title: 'Sentinel: approval-path live proof run 34'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 34'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/177
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3165'
+  pool_reference: TASK-P22-303
+- id: FU-1491
+  source_id: TASK-P22-313
+  title: 'Sentinel: approval-path live proof run 35'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 35'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/183
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3238'
+  pool_reference: TASK-P22-313
+- id: FU-1495
+  source_id: TASK-P22-319
+  title: 'Sentinel: approval-path live proof run 36'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 36'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/187
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3212'
+  pool_reference: TASK-P22-319
+- id: FU-1499
+  source_id: TASK-P22-327
+  title: 'Sentinel: approval-path live proof run 37'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 37'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/191
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3196'
+  pool_reference: TASK-P22-327
+- id: FU-1501
+  source_id: TASK-P22-331
+  title: 'Sentinel: approval-path live proof run 38'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 38'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/193
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3217'
+  pool_reference: TASK-P22-331
+- id: FU-1504
+  source_id: TASK-P22-341
+  title: 'Sentinel: approval-path live proof run 39'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 39'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/196
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3224'
+  pool_reference: TASK-P22-341
+- id: FU-1505
+  source_id: TASK-P22-343
+  title: 'Sentinel: approval-path live proof run 40'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 40'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/197
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3234'
+  pool_reference: TASK-P22-343
+- id: FU-1516
+  source_id: TASK-P22-359
+  title: 'Sentinel: approval-path live proof run 41'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 41'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/208
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3246'
+  pool_reference: TASK-P22-359
+- id: FU-1519
+  source_id: TASK-P22-364
+  title: 'Sentinel: approval-path live proof run 42'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 42'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/211
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3263'
+  pool_reference: TASK-P22-364
+- id: FU-1527
+  source_id: TASK-P22-375
+  title: 'Sentinel: approval-path live proof run 20'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 20'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/219
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3273'
+  pool_reference: TASK-P22-375
+- id: FU-1544
+  source_id: TASK-P22-402
+  title: 'Sentinel: approval-path live proof run 2'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 2'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/236
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3323'
+  pool_reference: TASK-P22-402
+- id: FU-1553
+  source_id: TASK-P22-42
+  title: 'Sentinel: approval-path live proof run 9'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 9'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved + one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/245
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2819'
+  pool_reference: TASK-P22-42
+- id: FU-1558
+  source_id: TASK-P22-428
+  title: 'Sentinel: approval-path live proof run 3'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 3'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/250
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3373'
+  pool_reference: TASK-P22-428
+- id: FU-1570
+  source_id: TASK-P22-443
+  title: 'Sentinel: approval-path live proof run 4 (auto-approve + Telegram prompt)'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 4 (auto-approve + Telegram prompt)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/262
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3618'
+  pool_reference: TASK-P22-443
+- id: FU-1580
+  source_id: TASK-P22-454
+  title: 'Sentinel: approval-path live proof run 5'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 5'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/272
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3542'
+  pool_reference: TASK-P22-454
+- id: FU-1590
+  source_id: TASK-P22-469
+  title: 'Sentinel: approval-path live proof run 28'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 28'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/282
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3412'
+  pool_reference: TASK-P22-469
+- id: FU-1611
+  source_id: TASK-P22-488
+  title: 'Sentinel: approval-path live proof run 29'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 29'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/303
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3432'
+  pool_reference: TASK-P22-488
+- id: FU-1622
+  source_id: TASK-P22-499
+  title: 'Sentinel: approval-path live proof run 2'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 2'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/314
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3460'
+  pool_reference: TASK-P22-499
+- id: FU-1634
+  source_id: TASK-P22-51
+  title: 'Sentinel: approval-path live proof run 10'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 10'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved + one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/326
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2831'
+  pool_reference: TASK-P22-51
+- id: FU-1637
+  source_id: TASK-P22-512
+  title: 'Sentinel: approval-path live proof run 3'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 3'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/329
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3480'
+  pool_reference: TASK-P22-512
+- id: FU-1644
+  source_id: TASK-P22-519
+  title: 'Sentinel: approval-path live proof run 4'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 4'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/336
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3514'
+  pool_reference: TASK-P22-519
+- id: FU-1650
+  source_id: TASK-P22-525
+  title: 'Sentinel: approval-path live proof run 6'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 6'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/342
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3524'
+  pool_reference: TASK-P22-525
+- id: FU-1668
+  source_id: TASK-P22-542
+  title: 'Sentinel: approval-path live proof run 7'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 7'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/360
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3545'
+  pool_reference: TASK-P22-542
+- id: FU-1682
+  source_id: TASK-P22-556
+  title: 'Sentinel: approval-path live proof run 8'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 8'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/374
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3550'
+  pool_reference: TASK-P22-556
+- id: FU-1694
+  source_id: TASK-P22-567
+  title: 'Sentinel: approval-path live proof run 9'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 9'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/386
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3576'
+  pool_reference: TASK-P22-567
+- id: FU-1701
+  source_id: TASK-P22-573
+  title: 'Sentinel: approval-path live proof run 10'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 10'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/393
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3661'
+  pool_reference: TASK-P22-573
+- id: FU-1708
+  source_id: TASK-P22-58
+  title: 'Sentinel: approval-path live proof run 11'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 11'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved + one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/400
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2850'
+  pool_reference: TASK-P22-58
+- id: FU-1729
+  source_id: TASK-P22-600
+  title: 'Sentinel: approval-path live proof run 11'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 11'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 10).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/421
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-600
+- id: FU-1739
+  source_id: TASK-P22-611
+  title: 'Sentinel: approval-path live proof run 12'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 12'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence; kill switch stays OFF.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/431
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3748'
+  pool_reference: TASK-P22-611
+- id: FU-1744
+  source_id: TASK-P22-616
+  title: 'Sentinel: approval-path live proof run 13'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 13'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 12).
+
+    Deploy proof — LANDED_EVIDENCE_FILING class for Branch 1 (LOW_RISK_AUTO_APPROVED) and Branch 2 (HIGH_RISK_TELEGRAM_PROMPT),
+    associated with PR #3630.
+
+    Evidence filing completeness: the recreation''s five-piece evidence pack is filed.
+
+    Independent verdict on this recreation''s evidence pack.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/436
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3630'
+  pool_reference: TASK-P22-616
+- id: FU-1747
+  source_id: TASK-P22-619
+  title: 'Sentinel: approval-path live proof run 14'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 14'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 13).
+
+    Deploy proof — LANDED_EVIDENCE_FILING class for Branch 1 (LOW_RISK_AUTO_APPROVED) and Branch 2 (HIGH_RISK_TELEGRAM_PROMPT),
+    associated with PR #3642.
+
+    Evidence filing completeness: the recreation''s five-piece evidence pack is filed.
+
+    Independent verdict on this recreation''s evidence pack.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/439
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3642'
+  pool_reference: TASK-P22-619
+- id: FU-1754
+  source_id: TASK-P22-626
+  title: 'Sentinel: approval-path live proof run 15'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 15'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 14).
+
+    Deploy proof — LANDED_EVIDENCE_FILING class for Branch 1 (LOW_RISK_AUTO_APPROVED) and Branch 2 (HIGH_RISK_TELEGRAM_PROMPT),
+    associated with PR #3648.
+
+    Evidence filing completeness: the recreation''s five-piece evidence pack is filed.
+
+    Independent verdict on this recreation''s evidence pack.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/446
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3648'
+  pool_reference: TASK-P22-626
+- id: FU-1765
+  source_id: TASK-P22-637
+  title: 'Sentinel: approval-path live proof run 16'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 16'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 15).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/457
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3671'
+  pool_reference: TASK-P22-637
+- id: FU-1771
+  source_id: TASK-P22-642
+  title: 'Sentinel: approval-path live proof run 17'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 17'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 16).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/463
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '4032'
+  pool_reference: TASK-P22-642
+- id: FU-1777
+  source_id: TASK-P22-648
+  title: 'Sentinel: approval-path live proof run 18'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 18'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 17).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/469
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3688'
+- id: FU-1787
+  source_id: TASK-P22-658
+  title: 'Sentinel: approval-path live proof run 19'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 19'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 18, P22-648).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/479
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3673'
+- id: FU-1789
+  source_id: TASK-P22-66
+  title: 'Sentinel: approval-path live proof run 12'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 12'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved + one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/481
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2854'
+  pool_reference: TASK-P22-66
+- id: FU-1799
+  source_id: TASK-P22-669
+  title: 'Sentinel: startup self-check + backup manifest verification run 2'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: startup self-check + backup manifest verification run 2'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Verify the Sentinel startup self-check + backup manifest (sequel of SEN-022, MERGED PR #2181): one
+    live startup self-check cycle + manifest verification against the live S1 Sentinel; file evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/491
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-669
+- id: FU-1804
+  source_id: TASK-P22-673
+  title: 'Sentinel: approval-path live proof run 20'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 20'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 19, P22-658).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/496
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3758'
+- id: FU-1816
+  source_id: TASK-P22-685
+  title: 'Sentinel: approval-path live proof run 21'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 21'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 20, P22-673).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/508
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3709'
+- id: FU-1827
+  source_id: TASK-P22-695
+  title: 'Sentinel: approval-path live proof run 22'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 22'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 21, P22-685).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/519
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3925'
+  pool_reference: TASK-P22-695
+- id: FU-1834
+  source_id: TASK-P22-701
+  title: 'Sentinel: approval-path live proof run 23'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 23'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 22, P22-695).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/526
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-701
+- id: FU-1839
+  source_id: TASK-P22-706
+  title: 'Sentinel: approval-path live proof run 26'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 26'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 23, P22-701; runs 24/25 MERGED as P22-228/P22-235).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/531
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3719'
+  pool_reference: TASK-P22-706
+- id: FU-1846
+  source_id: TASK-P22-713
+  title: 'Sentinel: approval-path live proof - next cohort (Telegram prompt batch)'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof - next cohort (Telegram prompt batch)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 26, P22-706; no run number - runs 27-42 already titled on older records P22-256..P22-364).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/538
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3698'
+  pool_reference: TASK-P22-713
+- id: FU-1854
+  source_id: TASK-P22-721
+  title: 'Sentinel: approval-path live proof run 19'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 19'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 18, P22-648).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/546
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-721
+- id: FU-1863
+  source_id: TASK-P22-73
+  title: 'Sentinel: approval-path live proof run 13'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 13'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/555
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2872'
+  pool_reference: TASK-P22-73
+- id: FU-1870
+  source_id: TASK-P22-736
+  title: 'Sentinel: approval-path live proof run 27'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 27'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel of run 26, P22-706).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/562
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3738'
+  pool_reference: TASK-P22-736
+- id: FU-1884
+  source_id: TASK-P22-749
+  title: 'Sentinel: approval-path live proof run 43'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 43'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/576
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3764'
+  pool_reference: TASK-P22-749
+- id: FU-1895
+  source_id: TASK-P22-759
+  title: 'Sentinel: approval-path live proof run 44'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 44'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/587
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3773'
+  pool_reference: TASK-P22-759
+- id: FU-1897
+  source_id: TASK-P22-760
+  title: 'Sentinel: approval-path live proof run 45'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 45'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/589
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3778'
+  pool_reference: TASK-P22-760
+- id: FU-1908
+  source_id: TASK-P22-771
+  title: Sentinel run 30
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel run 30
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved + one high-risk action prompting on Telegram, each once (sequel
+    run 29).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/600
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3798'
+  pool_reference: TASK-P22-771
+- id: FU-1920
+  source_id: TASK-P22-782
+  title: Sentinel run 31
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel run 31
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved + one high-risk action prompting on Telegram, each once (sequel
+    run 30).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/612
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3909'
+  pool_reference: TASK-P22-782
+- id: FU-1927
+  source_id: TASK-P22-789
+  title: Sentinel run 32
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel run 32
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved + one high-risk action prompting on Telegram, each once (sequel
+    run 31).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/619
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-789
+- id: FU-1937
+  source_id: TASK-P22-799
+  title: Sentinel run 33
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel run 33
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved + one high-risk action prompting on Telegram, each once (sequel
+    run 32).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/629
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3829'
+  pool_reference: TASK-P22-799
+- id: FU-1946
+  source_id: TASK-P22-807
+  title: Sentinel run 34
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel run 34
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved + one high-risk action prompting on Telegram, each once (sequel
+    run 33).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/638
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-807
+- id: FU-1953
+  source_id: TASK-P22-813
+  title: Sentinel run 35
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel run 35
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved + one high-risk action prompting on Telegram, each once (sequel
+    run 34).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/645
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3867'
+  pool_reference: TASK-P22-813
+- id: FU-1978
+  source_id: TASK-P22-837
+  title: Sentinel approval-path live proof run 34
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel approval-path live proof run 34
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved + one high-risk action prompting on Telegram, each exactly once,
+    with evidence (sequel run 33).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/670
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  pool_reference: TASK-P22-837
+- id: FU-1988
+  source_id: TASK-P22-847
+  title: Sentinel run 36
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: Sentinel run 36
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved + one high-risk action prompting on Telegram, each once (sequel
+    run 35).
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/680
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '3876'
+  pool_reference: TASK-P22-847
+- id: FU-1991
+  source_id: TASK-P22-85
+  title: 'Sentinel: approval-path live proof run 14'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 14'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/683
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2878'
+  pool_reference: TASK-P22-85
+- id: FU-2007
+  source_id: TASK-P22-99
+  title: 'Sentinel: live proof of the approval path'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: live proof of the approval path'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/699
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2901'
+  pool_reference: TASK-P22-99
+- id: FU-2009
+  source_id: TASK-P9-06
+  title: 'Sentinel: approval-path live proof - one low-risk action auto-approved and one high-risk action prompting
+    on Telegram, each exactly once, with evidence'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof - one low-risk action auto-approved and one high-risk action prompting
+    on Telegram, each exactly once, with evidence'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/701
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2565'
+- id: FU-2031
+  source_id: TASK-SEN-023
+  title: 'Sentinel: live proof of the approval path - one low-risk action auto-approved and one high-risk action
+    prompting on Telegram, each exactly once'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: live proof of the approval path - one low-risk action auto-approved and one high-risk action
+    prompting on Telegram, each exactly once'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved by Sentinel live, with the approval record filed as evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact associated with PR #2409 is present on main.
+
+    One high-risk action prompts on Telegram live, with the prompt + owner response filed as evidence.
+
+    Each exactly once; no extra live actions taken.
+
+    Evidence filing completeness: the recreation''s five-piece evidence pack is filed.
+
+    Independent verdict on this recreation''s evidence pack.'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/723
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-SEN-023-EVIDENCE.md'
+  prior_pr: '2409'
+  pool_reference: TASK-SEN-023
+- id: FU-2032
+  source_id: TASK-SEN-038
+  title: 'Sentinel: approval-path live proof run 4 - one low-risk action auto-approved and one high-risk action
+    prompting on Telegram'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 4 - one low-risk action auto-approved and one high-risk action
+    prompting on Telegram'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/724
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-SEN-038-EVIDENCE.md'
+  prior_pr: '2074'
+  pool_reference: TASK-SEN-038
+- id: FU-2033
+  source_id: TASK-SEN-039
+  title: 'Sentinel: approval-path live proof run 5 - auto-approve low-risk, Telegram prompt high-risk'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 5 - auto-approve low-risk, Telegram prompt high-risk'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/725
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-SEN-039-EVIDENCE.md'
+  prior_pr: '2161'
+  pool_reference: TASK-SEN-039
+- id: FU-2034
+  source_id: TASK-SEN-040
+  title: 'Sentinel: approval-path live proof run 4 (follow-up SEN-024 run 3)'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 4 (follow-up SEN-024 run 3)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/726
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-SEN-040-EVIDENCE.md'
+  prior_pr: '2176'
+  pool_reference: TASK-SEN-040
+- id: FU-2035
+  source_id: TASK-SEN-041
+  title: 'Sentinel: approval-path live proof run 5 (follow-up SEN-040 run 4)'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 5 (follow-up SEN-040 run 4)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/727
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2211'
+  pool_reference: TASK-SEN-041
+- id: FU-2036
+  source_id: TASK-SEN-042
+  title: 'Sentinel: approval-path live proof run 2 - one low-risk auto-approve + one high-risk Telegram prompt'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 2 - one low-risk auto-approve + one high-risk Telegram prompt'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed as docs/collaboration/TASK-SEN-042-EVIDENCE.md.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/728
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2247'
+  pool_reference: TASK-SEN-042
+- id: FU-2037
+  source_id: TASK-SEN-043
+  title: 'Sentinel: approval-path live proof run 3 - one low-risk auto-approve + one high-risk Telegram prompt'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 3 - one low-risk auto-approve + one high-risk Telegram prompt'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed as docs/collaboration/TASK-SEN-043-EVIDENCE.md.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/729
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2283'
+- id: FU-2038
+  source_id: TASK-SEN-044
+  title: 'Sentinel: approval-path re-proof run 2 — one low-risk action auto-approved and one high-risk action prompting
+    on Telegram, each exactly once, with evidence.'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path re-proof run 2 — one low-risk action auto-approved and one high-risk action
+    prompting on Telegram, each exactly once, with evidence.'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Evidence filed as docs/collaboration/TASK-SEN-044-EVIDENCE.md: one low-risk action auto-approved
+    and one high-risk action prompting on Telegram, each exactly once.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/730
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2313'
+- id: FU-2039
+  source_id: TASK-SEN-045
+  title: 'Sentinel: approval-path live proof run 4 - one low-risk auto-approve + one high-risk Telegram prompt,
+    each exactly once'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 4 - one low-risk auto-approve + one high-risk Telegram prompt,
+    each exactly once'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed as docs/collaboration/TASK-SEN-045-EVIDENCE.md.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/731
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2345'
+  pool_reference: TASK-SEN-045
+- id: FU-2040
+  source_id: TASK-SEN-046
+  title: 'Sentinel: approval-path live proof run 4 (sequel of SEN-023/024/025)'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 4 (sequel of SEN-023/024/025)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved + one high-risk action prompting on Telegram, each exactly once,
+    with evidence.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/732
+  inspect: docs/collaboration/WORK_BOARD.yaml
+  prior_pr: '2414'
+  pool_reference: TASK-SEN-046
+- id: FU-2041
+  source_id: TASK-SEN-047
+  title: 'Sentinel: approval-path live proof run 5 (SEN-046 sequel, POOL 7 ix)'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 5 (SEN-046 sequel, POOL 7 ix)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed as docs/collaboration/TASK-SEN-047-EVIDENCE.md.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/733
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-SEN-047-EVIDENCE.md'
+  prior_pr: '2433'
+  pool_reference: TASK-SEN-047
+- id: FU-2042
+  source_id: TASK-SEN-048
+  title: 'Sentinel: approval-path live proof run 6 (SEN-047 sequel)'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: approval-path live proof run 6 (SEN-047 sequel)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'One low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once,
+    with evidence filed as docs/collaboration/TASK-SEN-048-EVIDENCE.md.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/734
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-SEN-048-EVIDENCE.md'
+  prior_pr: '2442'
+  pool_reference: TASK-SEN-048
+- id: FU-2043
+  source_id: TASK-SEN-049
+  title: 'Sentinel: backup manifest verification sequel (SEN-022 follow-up)'
+  owner_lane: Sentinel
+  assignment: verify existing behavior
+  outcome: 'Sentinel: backup manifest verification sequel (SEN-022 follow-up)'
+  instructions: Locate the deployed revision and the most recent receipt for this claim. Repeat the acceptance check
+    on the current service with fresh input. Repair the first failing step and repeat the same check.
+  acceptance: 'Startup self-check + backup manifest verified against the live Sentinel service; manifest gaps named
+    with the fix.
+
+    Deploy proof (evidence filing): the merged evidence artefact is present on main
+
+    Evidence filing completeness: the recreation''s evidence pack is filed with all five pieces
+
+    Independent verdict on this recreation’s evidence pack'
+  dependencies: Check linked board dependencies and any active claim before starting.
+  verification: Capture input, observed result, deployed revision and independent verdict for the acceptance check.
+  source_location: /sections/all_tasks_surge_2026_12_05/records/735
+  inspect: 'docs/collaboration/WORK_BOARD.yaml
+
+    docs/collaboration/TASK-SEN-049-EVIDENCE.md'
+  prior_pr: '2486'
+  pool_reference: TASK-SEN-049
