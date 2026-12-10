@@ -3831,6 +3831,22 @@
         "UTP-114"
       ],
       "status": "implemented"
+    },
+    {
+      "id": "UTP-275",
+      "lane": "Cortex",
+      "origin": "new",
+      "title": "Refuse malformed decision scores without overwriting a valid measurement",
+      "source": "New defect found while exercising the real Cortex recommendation route in the follow-up to UTP-273. Completeness is not enough when a cell is structurally present but not a real numeric score.",
+      "fixture": "Actual local Cortex decision ASGI router with two owned fixture choices and one criterion, no real decision data or account. Local decision system only.",
+      "procedure": "Score both choices with valid numbers. Try malformed and missing HTTP values, then run non-finite and unknown-criterion controls locally. Re-run the recommendation against the intact fixture matrix.",
+      "pass": "Malformed and non-finite values are refused before mutation; a missing cell remains missing, an existing good value stays unchanged, and a normal finite matrix still returns the expected recommendation.",
+      "fail": "Invalid type turns into a usable value, valid prior score is overwritten, or an unknown criterion/suite crash becomes a successful decision.",
+      "depends_on": [
+        "UTP-037",
+        "UTP-273"
+      ],
+      "status": "implemented"
     }
   ]
 }

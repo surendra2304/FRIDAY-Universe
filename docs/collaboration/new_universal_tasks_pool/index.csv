@@ -273,3 +273,4 @@ UTP-271,FRIDAY,redesign,proposed,Keep a successful child build from overriding a
 UTP-272,Inference,redesign,proposed,Resolve overlapping task categories through a deterministic local specificity check
 UTP-273,Integration,new,implemented,Stop FRIDAY from retrying a terminal Cortex decision refusal
 UTP-274,IntelX,new,implemented,Recover a lost local watch delivery acknowledgment without a duplicate note
+UTP-275,Cortex,new,implemented,Refuse malformed decision scores without overwriting a valid measurement
