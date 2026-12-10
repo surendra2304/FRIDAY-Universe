@@ -59,3 +59,8 @@ UTP-057,FRIDAY,redesign,proposed,"Recover a stalled voice turn without losing sa
 UTP-058,FRIDAY,redesign,proposed,"Join the correct voice worker exactly once per call"
 UTP-059,FRIDAY,redesign,proposed,"Restore all isolated chat history after parallel writes and restart"
 UTP-060,FRIDAY,redesign,proposed,"Recombine split voice transcripts before a single safe action"
+UTP-061,Cortex,redesign,proposed,"Keep the escalation budget enforced after restart"
+UTP-062,Cortex,redesign,proposed,"Report A/B uncertainty instead of declaring a spurious winner"
+UTP-063,Cortex,redesign,proposed,"Return a truthful risk report on a fresh service"
+UTP-064,Futuris,redesign,proposed,"Compute interval coverage from observed outcomes only"
+UTP-065,Futuris,redesign,proposed,"Respect the configured fit-cost cap while scoring forecasts"

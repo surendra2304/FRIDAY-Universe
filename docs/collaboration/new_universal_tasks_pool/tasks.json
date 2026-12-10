@@ -811,6 +811,71 @@
       "fail": "If completion cannot be determined, do not execute a partial instruction; a user can safely clarify. No actual external side effect.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-061",
+      "lane": "Cortex",
+      "origin": "redesign",
+      "title": "Keep the escalation budget enforced after restart",
+      "source": "FU-0105; FU-0106; FU-0107; FU-0264; FU-0619",
+      "fixture": "Local Cortex escalation path, synthetic per-agent budget, disposable persistence and mock delivery sink",
+      "procedure": "Send one under-limit fixture request and retry it. Attempt an over-limit request before and after restarting only the isolated worker. Inspect the decision, budget and mock delivery receipts.",
+      "pass": "The permitted request counts once, while each denied case records a budget denial and dispatches no delivery beyond policy. Persisted usage matches after restart, and no synthetic credential marker appears in application or mock delivery logs.",
+      "fail": "Never breach a real budget, use a bot token or send to real recipients.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-062",
+      "lane": "Cortex",
+      "origin": "redesign",
+      "title": "Report A/B uncertainty instead of declaring a spurious winner",
+      "source": "FU-0104; FU-0618",
+      "fixture": "Local Cortex A/B endpoint with fixed sample counts and independent computed reference outputs for the supported method",
+      "procedure": "Evaluate the source close-rate cohort and a predeclared clearly separated fixture; repeat with insufficient data or a zero-size group. Capture decision, uncertainty and method through the normal API.",
+      "pass": "Outputs agree with the independent method reference; close-rate fixture is not declared a winner when the predeclared rule is unmet; insufficient data returns an explicit non-decision. Record counts and method, not only a score.",
+      "fail": "A confidence value cannot be invented or promoted to a recommendation with missing inputs.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-063",
+      "lane": "Cortex",
+      "origin": "redesign",
+      "title": "Return a truthful risk report on a fresh service",
+      "source": "FU-0266; FU-0268",
+      "fixture": "Disposable Cortex API and empty local risk store, then known seeded risk records",
+      "procedure": "Start the local service with the empty store and request its normal risk report; seed one known record and repeat. Run one store-unavailable control without restarting production.",
+      "pass": "Empty store returns a well-formed report declaring no data, seeded fixture returns exactly the expected record and totals, and unavailable store returns a typed incomplete/degraded result. No unhandled HTTP 500 for the healthy empty store.",
+      "fail": "No invented risk items, no deployment, no real CRM data.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-064",
+      "lane": "Futuris",
+      "origin": "redesign",
+      "title": "Compute interval coverage from observed outcomes only",
+      "source": "FU-0851; FU-1044; FU-1068; missing-actual safeguard in FU-0224",
+      "fixture": "Local forecasts with one qualifying observed value inside its interval, one outside, and one unresolved record",
+      "procedure": "Generate the normal calibration report, replay the same inputs, then remove both observed values and re-run. Compare persisted counts against hand calculation.",
+      "pass": "Report one of two observed outcomes covered (50%), no score for the unresolved record, identical results on replay, and insufficient data for zero eligible observations. State provenance and interval level explicitly.",
+      "fail": "Never use the forecast value as its own observed outcome or label unknown coverage as zero observed misses.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-065",
+      "lane": "Futuris",
+      "origin": "redesign",
+      "title": "Respect the configured fit-cost cap while scoring forecasts",
+      "source": "FU-0841; FU-0853 through FU-0855; FU-0857; FU-0858; FU-0860; FU-0861",
+      "fixture": "Isolated scheduler with deterministic fit-cost meter and a capped synthetic budget",
+      "procedure": "Submit jobs with costs below, at, and over the configured cap, with one replay. Capture admitted and deferred work, cost units and persisted score receipts.",
+      "pass": "Admitted fit work stays within the configured cap and produces traceable receipts; an over-cap job is deferred or rejected before fitting. Replay does not double-count fit cost. A completed job alone does not prove accuracy.",
+      "fail": "No paid resources, no silent cap increase, and no fabricated score for skipped work.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }
