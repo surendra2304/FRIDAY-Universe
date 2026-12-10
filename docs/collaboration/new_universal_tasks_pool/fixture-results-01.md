@@ -1,6 +1,6 @@
 # Isolated execution results 01
 
-Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`, except the explicitly named fix revision. Local fixtures used disposable input and no live agent, exchange, owner account, or publisher. The [combined review revision](https://github.com/surendra2304/FRIDAY-Universe/commit/16dba828508178caf6f0aa8e39733b79be26429b) contains the fourteen changed files for the isolated repairs below; all 40 regression cases ran successfully against those exact source versions.
+Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`, except the explicitly named fix revision. Local fixtures used disposable input and no live agent, exchange, owner account, or publisher. The [combined review revision](https://github.com/surendra2304/FRIDAY-Universe/commit/d11291e20cbe35bb122d91c3cb7f3d8c18c96f44) contains the isolated fixes and Sentinel's local audit check. All 51 focused checks ran successfully, plus the separate earlier component checks.
 
 ## Implemented: UTP-094 (Stratex)
 
@@ -29,6 +29,22 @@ Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce
 ## Implemented: UTP-157 (Cortex decision sensitivity)
 
 [Decision revision 16dba82](https://github.com/surendra2304/FRIDAY-Universe/commit/16dba828508178caf6f0aa8e39733b79be26429b) tests both directions of a weight perturbation with the other criteria present and normalized. Three fixtures failed on the pinned implementation and all three pass with the fix: one-criterion scale invariance, a stable ranking, and a ranking that changes only when a weight is decreased. Re-run with the Cortex dependencies: `PYTHONPATH=Cortex/apps/api/src python3 -m unittest discover -s Cortex/tests/unit -p test_sensitivity_weight_evidence.py`. This is synthetic in-memory scoring, not validation of a real recommendation or historical deployment.
+
+## Fixed Forge false-green manifests (partial UTP-041 / UTP-087)
+
+[Manifest revision b6b6feb](https://github.com/surendra2304/FRIDAY-Universe/commit/b6b6febdf1a74776096cf2ed0807a57221dc9548) preserves each observed stage separately, including a failed stage whose label repeats, and refuses to present missing or negative source evidence as passing. The pinned manifest builder registered false passes with zero checks and with an overwritten failure. Four deterministic manifest checks pass. Re-run with the Forge dependencies: `PYTHONPATH=Forge python3 -m unittest discover -s Forge/tests/unit -p test_manifest_evidence_coverage.py`. No generated code, scanners, or build service ran.
+
+## Fixed duplicate IntelX watch candidates (partial UTP-040)
+
+[Watch revision fb1c875](https://github.com/surendra2304/FRIDAY-Universe/commit/fb1c8756273970c79e36b56250a7c082de219162) dedupes same-poll cross-posts and tracking aliases before they can consume a second alert slot. Both new synthetic-feed tests originally failed and now pass, alongside 19 existing watch cases; the local outbox still held exactly two distinct envelopes after reopening and replaying. This proves local queueing, not notification delivery. Re-run with IntelX dependencies: `PYTHONPATH=IntelX python3 -m unittest discover -s IntelX/tests -p test_watch_same_poll_dedupe.py`.
+
+## Implemented: UTP-158 (Memora retention input)
+
+[Retention revision 255f457](https://github.com/surendra2304/FRIDAY-Universe/commit/255f45732e666dc9264ebb0d13548ac347ac7407) rejects malformed numeric expiry hints and overrides without changing valid precedence. Four policy fixtures passed: no accidental expiry for a durable type, normal defaults on bad configuration, valid override fall-through, and unchanged finite clamping. This used the exact policy and memory type definitions, with a stand-in for the ORM import. No persisted owner memory or sweep was accessed. Re-run with Memora dependencies: `PYTHONPATH=Memora python3 -m unittest discover -s Memora/tests -p test_retention_invalid_ttl.py`.
+
+## Verified one Sentinel audit roundtrip (partial UTP-126 / UTP-152)
+
+[Sentinel fixture d11291e](https://github.com/surendra2304/FRIDAY-Universe/commit/d11291e20cbe35bb122d91c3cb7f3d8c18c96f44) checks the real local policy and audit logger with dummy records and an explicit synthetic signing value. A new file had zero entries; two normal events preserved their sequence, scope labels and hash linkage across reopen. The secret-like fixture marker was redacted. This did not dispatch an action, contact a person, validate authorization, or use the deployed ledger.
 
 ## Other components assessed, not implemented or accepted on this evidence
 

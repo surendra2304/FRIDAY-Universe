@@ -2072,6 +2072,19 @@
       "fail": "No claimed live decision, calculated probability of correctness, actual account action or historical deployment certification.",
       "depends_on": [],
       "status": "implemented"
+    },
+    {
+      "id": "UTP-158",
+      "lane": "Memora",
+      "origin": "new",
+      "title": "Keep malformed duration inputs from setting memory expiry",
+      "source": "Observed defect in pinned Memora/core/memory/retention.py, against TASK-MEM-006's documented fallback and durable retention. Independent of actual multi-store erasure.",
+      "fixture": "Pure policy resolver with synthetic memory types, malformed numeric hints, and temporary test environment overrides; no store",
+      "procedure": "Evaluate nonfinite metadata and environment values against a type with a normal working TTL and one with no default TTL. Repeat with valid operator and metadata overrides, including the existing lower bound.",
+      "pass": "Nonfinite hints never schedule expiry for a durable record or crash the resolver. A malformed setting leaves the normal TTL intact; a finite operator override remains usable; explicit finite metadata and existing clamps behave unchanged.",
+      "fail": "Do not call an expiry sweep, examine stored memories, or perform deletion. Do not claim storage or observed retention from this policy check alone.",
+      "depends_on": [],
+      "status": "implemented"
     }
   ]
 }
