@@ -101,3 +101,4 @@ UTP-099,Stratex,redesign,proposed,"Validate missing-data manifests and exclude u
 UTP-100,Stratex,redesign,proposed,"Forward the exact continuation marker in a local data fixture"
 UTP-101,Stratex,redesign,proposed,"Preserve original opening time when reading an adopted demo position"
 UTP-102,Stratex,redesign,proposed,"Inspect complete demo export fields without inventing values"
+UTP-103,Stratex,redesign,proposed,"Detect a second writer in an isolated demo ledger"

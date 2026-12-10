@@ -1357,6 +1357,19 @@
       "fail": "No real tax filing, financial guidance, account data, or live venue records.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-103",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Detect a second writer in an isolated demo ledger",
+      "source": "FU-1661; related blocked historical single-writer variant FU-1609",
+      "fixture": "Local frozen demo ledger exports with independently identified fixture writer IDs and a controlled handoff timestamp",
+      "procedure": "Compare a one-writer post-handoff period, a duplicate write from a second writer, and a row whose writer identity is missing. Preserve source exports and file exact divergent event IDs without touching the ledger.",
+      "pass": "A complete one-writer fixture passes the identity check, the conflicting writer and event are reported without double-counting, and an unknown writer is explicitly unverified. No record is altered.",
+      "fail": "Not proof of live process state. No daemon manipulation, orders, or operating-mode changes.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }
