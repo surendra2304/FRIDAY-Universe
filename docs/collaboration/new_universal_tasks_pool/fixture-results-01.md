@@ -4,7 +4,11 @@ Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce
 
 ## Implemented: UTP-094 (Stratex)
 
-[Fix revision c186a113](https://github.com/surendra2304/FRIDAY-Universe/commit/c186a113359a4fbca0daf882757f37ab5b10a5f6) is on branch `dot/fix-demo-archive-close-20261210`. The read-only archive close guard accepts equivalent known historical side spellings without broadening matching to other positions or times. The same 10 synthetic archive regressions had four failures against the parent revision and passed 10/10 against the fix. The fixture ledger was unchanged. Scope: offline component only. No broker request, order, production data, or deploy. Re-run with `python3 Stratex/tests/test_fill_ledger_archived_side.py` from the fix checkout.
+[Fix revision c186a113](https://github.com/surendra2304/FRIDAY-Universe/commit/c186a113359a4fbca0daf882757f37ab5b10a5f6) is on branch `dot/fix-demo-archive-close-20261210`. The read-only archive close guard accepts equivalent known historical side spellings without broadening matching to other positions or times. The same 10 synthetic archive regressions had four failures against the parent revision and passed 10/10 against the fix. The fixture ledger was unchanged. Scope: offline component only. No broker request, order, production data, or deploy. Re-run with `PYTHONPATH=Stratex python3 -m unittest discover -s Stratex/tests -p test_fill_ledger_archived_side.py` from the fix checkout.
+
+## Fixed the FRIDAY voice evidence gate (partial UTP-023)
+
+[Scorer revision ca9e4c6](https://github.com/surendra2304/FRIDAY-Universe/commit/ca9e4c645b3b75c4fd738baca13a22dfea5292ba) is on `dot/fix-voice-evidence-20261210`. The previous scorer falsely passed a transcript with one missing final and a separate fixture with journal text and timing but no measured speech. It now leaves unattributed content unverified, reports audio evidence separately, and still fails on known excessive delay. All 12 scripted scorer cases passed; two of the new cases independently exposed false positives on the original. Re-run from the fix checkout with `python3 FRIDAY/voice_acceptance/score_check.py`. UTP-023 stays proposed pending a staged room, independent input/output capture, and actual language fixtures. This is a fixed measurement tool, not a fix for speech quality.
 
 ## Other components assessed, not implemented or accepted on this evidence
 
