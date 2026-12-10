@@ -10,6 +10,10 @@ Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce
 
 [Scorer revision ca9e4c6](https://github.com/surendra2304/FRIDAY-Universe/commit/ca9e4c645b3b75c4fd738baca13a22dfea5292ba) is on `dot/fix-voice-evidence-20261210`. The previous scorer falsely passed a transcript with one missing final and a separate fixture with journal text and timing but no measured speech. It now leaves unattributed content unverified, reports audio evidence separately, and still fails on known excessive delay. All 12 scripted scorer cases passed; two of the new cases independently exposed false positives on the original. Re-run from the fix checkout with `python3 FRIDAY/voice_acceptance/score_check.py`. UTP-023 stays proposed pending a staged room, independent input/output capture, and actual language fixtures. This is a fixed measurement tool, not a fix for speech quality.
 
+## Fixed Futuris invalid calibration evidence (partial UTP-019)
+
+[Calibration revision 5e60ebf](https://github.com/surendra2304/FRIDAY-Universe/commit/5e60ebffab9d02b6febc986f439ad85fd1c0c588) is on `dot/fix-futuris-calibration-pairs-20261210`. The metrics wrapper no longer reports measured scores from mismatched, nonfinite, out-of-range, or nonbinary input. Valid cohorts retain the original calculation; invalid cohorts have an explicit uncalibrated result and no fabricated scores. Five deterministic tests passed, including parameterized invalid cases. Re-run with the Futuris dependencies present: `PYTHONPATH=Futuris python3 -m unittest discover -s Futuris/tests/evaluation -p test_calibration_input_integrity.py`. This does not verify a holdout forecast, greenlight providers, or repair the separate service degradation.
+
 ## Other components assessed, not implemented or accepted on this evidence
 
 | Agent | Passing cases | Actual scope | Not proved |
