@@ -7,9 +7,9 @@ FU-0105,Cortex,TASK-COR-010,/sections/batch_1c_onwards_weak_rest/sub_slices/6/re
 FU-0106,Cortex,TASK-COR-011,/sections/batch_1c_onwards_weak_rest/sub_slices/6/records/2,UTP-061,redesign,"Keep hard budget, redacted receipt, restart persistence and mock escalation."
 FU-0107,Cortex,TASK-COR-012,/sections/batch_1c_onwards_weak_rest/sub_slices/6/records/3,UTP-061,redesign,"Keep hard budget, redacted receipt, restart persistence and mock escalation."
 FU-0222,Futuris,TASK-FUT-006,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/5,UTP-039,consolidate_as_evidence,Actual mature forecast/outcome pairs and stored scoring evidence; quality separate.
-FU-0223,Futuris,TASK-FUT-011,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/6,UTP-039;UTP-064,partial_followup,Never manufacture actuals from predictions. Historic outcome census is a separate read-only proof.
-FU-0224,Futuris,TASK-FUT-010,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/7,UTP-039;UTP-064,partial_followup,Never manufacture actuals from predictions. Historic outcome census is a separate read-only proof.
-FU-0226,Futuris,TASK-FUT-005,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/9,UTP-005;UTP-027,partial_followup,"Preserve input provenance, origin/cadence and forecast-source honesty; distinct persistence details need proof."
+FU-0223,Futuris,TASK-FUT-011,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/6,,hold_historical_database_scope,Historical actuals census needs authoritative deployed store and read permission. Do not inspect real outcome data.
+FU-0224,Futuris,TASK-FUT-010,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/7,UTP-039;UTP-064,reuse_probe,Never insert predicted values as actuals.
+FU-0226,Futuris,TASK-FUT-005,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/9,UTP-123,redesigned_scope,"Preserve approved target, measured series/writer provenance, units and observed data; independent from mere availability."
 FU-0230,Futuris,TASK-FUT-058,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/13,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
 FU-0231,Futuris,TASK-P17-02,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/14,,hold_source_and_write_scope,Frozen synthetic cohort and resolution rule require exact manifest and authority; no production writes or quality claim.
 FU-0264,Cortex,TASK-CTX-009,/sections/batch_1c_onwards_weak_rest/sub_slices/15/records/2,UTP-061,redesign,"Keep hard budget, redacted receipt, restart persistence and mock escalation."
@@ -18,16 +18,16 @@ FU-0266,Cortex,TASK-P11-14,/sections/batch_1c_onwards_weak_rest/sub_slices/15/re
 FU-0268,Cortex,TASK-P13-01,/sections/batch_1c_onwards_weak_rest/sub_slices/15/records/6,UTP-063,redesign,Fresh-service report and honest insufficient data; no deployment or real traffic.
 FU-0269,Cortex,TASK-P13-12,/sections/batch_1c_onwards_weak_rest/sub_slices/15/records/7,UTP-022,consolidate_as_evidence,Same-window decision-versus-delivery proof; keep exact evidence and time ranges.
 FU-0576,Futuris,TASK-FUT-006,/sections/batch_1c_onwards_weak_rest/sub_slices/22/records/0,UTP-039,consolidate_as_evidence,Actual mature forecast/outcome pairs and stored scoring evidence; quality separate.
-FU-0615,Futuris,TASK-B1C17-FUT-01,/sections/batch_1c_onwards_weak_rest/sub_slices/24/records/16,UTP-005;UTP-027,partial_followup,"Preserve input provenance, origin/cadence and forecast-source honesty; distinct persistence details need proof."
+FU-0615,Futuris,TASK-B1C17-FUT-01,/sections/batch_1c_onwards_weak_rest/sub_slices/24/records/16,UTP-123,redesigned_scope,"Preserve approved target, measured series/writer provenance, units and observed data; independent from mere availability."
 FU-0618,Cortex,TASK-B1C17-COR-01,/sections/batch_1c_onwards_weak_rest/sub_slices/24/records/19,UTP-062,redesign,Distinguish weak/no evidence from a difference supported by the predeclared method.
 FU-0619,Cortex,TASK-B1C17-COR-02,/sections/batch_1c_onwards_weak_rest/sub_slices/24/records/20,UTP-061,redesign,"Keep hard budget, redacted receipt, restart persistence and mock escalation."
 FU-0620,Futuris,TASK-DB-006-R1,/sections/batch_1c_onwards_weak_rest/sub_slices/25/records/0,,distinct_scope_followup,Snapshot integrity/restore need an isolated Futuris store fixture; Sentinel backup proof is not a substitute.
 FU-0621,Futuris,TASK-P17-02-R1,/sections/batch_1c_onwards_weak_rest/sub_slices/25/records/1,,hold_source_and_write_scope,Frozen synthetic cohort and resolution rule require exact manifest and authority; no production writes or quality claim.
 FU-0622,Futuris,TASK-REL-172-R1,/sections/batch_1c_onwards_weak_rest/sub_slices/25/records/2,,distinct_scope_followup,"Reconcile service binding or row existence before operational decisions. No deploy, credential use or host changes."
-FU-0715,Cortex,TASK-COR-009,/sections/batch_2_false_16/sub_slices/0/records/1,UTP-008,partial_followup,Typed authorization decision and correlation/logging are distinct Cortex scope; no real request.
-FU-0731,Cortex,TASK-COR-009-R1,/sections/batch_2_false_16/sub_slices/1/records/1,UTP-008,partial_followup,Typed authorization decision and correlation/logging are distinct Cortex scope; no real request.
-FU-0821,Cortex,TASK-COR-CRM-LIVE-01,/sections/surge_2026_12_05/records/20,UTP-009;UTP-031,partial_followup,Retain stage changes and dialogue-to-disposition as distinct; fixture does not imply old live user proof.
-FU-0822,Cortex,TASK-COR-VOICE-AGENT-LIVE-01,/sections/surge_2026_12_05/records/21,UTP-009;UTP-031,partial_followup,Retain stage changes and dialogue-to-disposition as distinct; fixture does not imply old live user proof.
+FU-0715,Cortex,TASK-COR-009,/sections/batch_2_false_16/sub_slices/0/records/1,UTP-124,redesigned_scope,"Cortex protected-scope refusal and correlated redacted status, no outside actions or credentials."
+FU-0731,Cortex,TASK-COR-009-R1,/sections/batch_2_false_16/sub_slices/1/records/1,UTP-124,redesigned_scope,"Cortex protected-scope refusal and correlated redacted status, no outside actions or credentials."
+FU-0821,Cortex,TASK-COR-CRM-LIVE-01,/sections/surge_2026_12_05/records/20,UTP-009;UTP-050;UTP-031,reuse_probe,Keep one accountable tenant workflow with clean read-back; do not imply historic live execution.
+FU-0822,Cortex,TASK-COR-VOICE-AGENT-LIVE-01,/sections/surge_2026_12_05/records/21,UTP-031,hold_owner_acceptance_scope,Real call/transcript and owner outcome acceptance are not satisfied by fixture.
 FU-0841,Futuris,TASK-FUT-017,/sections/surge_2026_12_05/records/40,UTP-065,redesign,Record actual fit cost and defer work when the configured scoring limit is reached.
 FU-0842,Futuris,TASK-FUT-018,/sections/surge_2026_12_05/records/41,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
 FU-0843,Futuris,TASK-FUT-01A,/sections/surge_2026_12_05/records/42,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
@@ -43,7 +43,7 @@ FU-0852,Futuris,TASK-FUT-044,/sections/surge_2026_12_05/records/51,UTP-039,conso
 FU-0853,Futuris,TASK-FUT-045,/sections/surge_2026_12_05/records/52,UTP-065,redesign,Record actual fit cost and defer work when the configured scoring limit is reached.
 FU-0854,Futuris,TASK-FUT-046,/sections/surge_2026_12_05/records/53,UTP-065,redesign,Record actual fit cost and defer work when the configured scoring limit is reached.
 FU-0855,Futuris,TASK-FUT-047,/sections/surge_2026_12_05/records/54,UTP-065,redesign,Record actual fit cost and defer work when the configured scoring limit is reached.
-FU-0856,Futuris,TASK-FUT-048,/sections/surge_2026_12_05/records/55,UTP-064;UTP-039,partial_followup,Verify migration and atomic score writes independently; preserve database/sweep failure specifics.
+FU-0856,Futuris,TASK-FUT-048,/sections/surge_2026_12_05/records/55,UTP-125,redesigned_scope,Keep score/evaluation parent identity and retry-safe transactional persistence.
 FU-0857,Futuris,TASK-FUT-049,/sections/surge_2026_12_05/records/56,UTP-065,redesign,Record actual fit cost and defer work when the configured scoring limit is reached.
 FU-0858,Futuris,TASK-FUT-050,/sections/surge_2026_12_05/records/57,UTP-065,redesign,Record actual fit cost and defer work when the configured scoring limit is reached.
 FU-0859,Futuris,TASK-FUT-051,/sections/surge_2026_12_05/records/58,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
@@ -64,7 +64,7 @@ FU-1043,Futuris,TASK-P22-127,/sections/surge_2026_12_05/records/242,UTP-039,cons
 FU-1044,Futuris,TASK-P22-128,/sections/surge_2026_12_05/records/243,UTP-064,redesign,"Aligned, observed interval coverage separate from score-job success."
 FU-1068,Futuris,TASK-P22-193,/sections/surge_2026_12_05/records/267,UTP-064,redesign,"Aligned, observed interval coverage separate from score-job success."
 FU-1201,Futuris,TASK-P9-05,/sections/surge_2026_12_05/records/400,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
-FU-1207,Futuris,TASK-P9-14,/sections/surge_2026_12_05/records/406,UTP-064;UTP-039,partial_followup,Verify migration and atomic score writes independently; preserve database/sweep failure specifics.
+FU-1207,Futuris,TASK-P9-14,/sections/surge_2026_12_05/records/406,UTP-125,redesigned_scope,Keep score/evaluation parent identity and retry-safe transactional persistence.
 FU-1308,Cortex,TASK-CTX-013,/sections/all_tasks_surge_2026_12_05/records/0,UTP-022,consolidate_as_evidence,Same-window decision-versus-delivery proof; keep exact evidence and time ranges.
 FU-1309,Cortex,TASK-CTX-014,/sections/all_tasks_surge_2026_12_05/records/1,UTP-022,consolidate_as_evidence,Same-window decision-versus-delivery proof; keep exact evidence and time ranges.
 FU-1310,Cortex,TASK-CTX-015,/sections/all_tasks_surge_2026_12_05/records/2,UTP-022,consolidate_as_evidence,Same-window decision-versus-delivery proof; keep exact evidence and time ranges.
