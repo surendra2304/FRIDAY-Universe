@@ -14,7 +14,7 @@ All exchange testing is offline/demo only. No live trading, paid spend, producti
 
 ## Current queue
 
-90 assignments: 77 redesigns and 13 newly scoped tasks. [Batch 05](review-batch-05.md), [Batch 06](review-batch-06.md), and [Batch 07](review-batch-07.md) record dispositions for 406 historical assignments across eight repeat-run families. [Batch 08](review-batch-08.md) records 16 additional Forge and Inference decisions. [Batch 09](review-batch-09.md) records 29 assignments held for missing authoritative sources. See [the second source review batch](review-batch-02.md) for what was combined and why. This is a first wave, not a verdict on every legacy record. UTP-013 is implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
+93 assignments: 80 redesigns and 13 newly scoped tasks. [Batch 05](review-batch-05.md), [Batch 06](review-batch-06.md), and [Batch 07](review-batch-07.md) record dispositions for 406 historical assignments across eight repeat-run families. [Batch 08](review-batch-08.md) records 16 additional Forge and Inference decisions. [Batch 09](review-batch-09.md) records 29 assignments held for missing authoritative sources. See [the second source review batch](review-batch-02.md) for what was combined and why. This is a first wave, not a verdict on every legacy record. UTP-013 is implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
 
 [Batch 10](review-batch-10.md) widens duplicate review. [Batch 11](review-batch-11.md) follows up on the 170 candidate assignments and records which are only partially resolved.
 
@@ -41,6 +41,8 @@ All exchange testing is offline/demo only. No live trading, paid spend, producti
 [Batch 22](review-batch-22.md) completes the FRIDAY first-pass inventory with four distinct fixture designs.
 
 [Batch 23](review-batch-23.md) completes first-pass coverage of all 2,100 indexed assignments. The ledgers distinguish reuse, redesign, archival decisions, holds and follow-ups.
+
+See [review coverage](review-summary.md) for exact counts and the separately logged 18 unindexed ideas.
 
 ## Verify the pool offline
 

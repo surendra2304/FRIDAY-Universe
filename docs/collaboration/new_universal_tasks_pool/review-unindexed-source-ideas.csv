@@ -1,0 +1,19 @@
+assignment_id,lane_and_verifier,queue_tasks,disposition,retained_scope
+FU-X01,FRIDAY / Memora,UTP-002,reuse,Recall after reconnect and guest denial.
+FU-X02,FRIDAY / Inference,UTP-016;UTP-060,partial_followup,Language switch and interruption have distinct fixtures; prove combined reconnect behavior separately.
+FU-X03,IntelX / Cortex,UTP-004;UTP-053,partial_followup,Syndication source deduplication plus one authorized consumer receipt; preserve both links.
+FU-X04,Futuris / Stratex,UTP-005,reuse,"Measured input only, explicit unavailable to Stratex fixture."
+FU-X05,Stratex / Memora,UTP-091,redesign,Point-in-time source provenance; reject hindsight in demo reporting.
+FU-X06,VyralX / IntelX,UTP-010,reuse,"Permission, render and subtitle/music review."
+FU-X07,VyralX / Futuris,UTP-092,redesign,"Keep post ID and observation times separate, no real publication."
+FU-X08,Cortex / FRIDAY,UTP-050,reuse,Reschedule one disposable follow-up and no duplicate replay.
+FU-X09,Memora / Forge,UTP-029;UTP-067,reuse,Share a lesson without the private source artifact.
+FU-X10,Inference / Cortex,UTP-025,reuse,Tenant isolation plus actual fallback model.
+FU-X11,Forge / FRIDAY,UTP-007,reuse,Require an actual consumer and matching source receipt; no mock success reported as live IntelX.
+FU-X12,Sentinel / Cortex,UTP-008,reuse,Changed recipient set invalidates prior confirmation; no real send.
+FU-X13,IntelX / FRIDAY,UTP-071,reuse,Immediate/digest fixture and independent receipts.
+FU-X14,Futuris / IntelX,UTP-027,reuse,Outage versus measured zero.
+FU-X15,Stratex / Sentinel,UTP-020,reuse,Persist a demo breaker across fixture restart.
+FU-X16,Forge / Memora,UTP-029;UTP-052,distinct_scope_followup,"Maintain each agent’s experiment evidence, not a generic fleet-wide success."
+FU-X17,FRIDAY / Sentinel,UTP-030;UTP-071,reuse,Deferred mock delivery with original timestamp and exactly one receipt.
+FU-X18,Futuris / Cortex,UTP-093,redesign,Numeric holdout baseline and units for disposable CRM demand.

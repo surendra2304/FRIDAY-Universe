@@ -89,3 +89,6 @@ UTP-087,Integration,redesign,proposed,"Require complete evidence before reportin
 UTP-088,Integration,redesign,proposed,"Report deployment drift without making a deployment"
 UTP-089,Integration,redesign,proposed,"Distinguish a crash loop from a transient health failure"
 UTP-090,Integration,redesign,proposed,"Bound intent classification and ask rather than dispatch ambiguously"
+UTP-091,Stratex,redesign,proposed,"Reject hindsight in a demo decision evidence timeline"
+UTP-092,VyralX,redesign,proposed,"Keep video view measurements tied to the right post and time"
+UTP-093,Futuris,redesign,proposed,"Compare CRM demand forecasts against a simple time-ordered baseline"

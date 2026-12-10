@@ -1201,6 +1201,45 @@
       "fail": "No actual action, unauthorized customer write or invented classifier success.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-091",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Reject hindsight in a demo decision evidence timeline",
+      "source": "FU-X05 (unindexed earlier expansion); related UTP-006",
+      "fixture": "Offline demo decision and ledger snapshots, deterministic clock, two timestamped harmless source fixtures",
+      "procedure": "Present a record available before the synthetic decision time and one first observed after the decision. Review the evidence join for a no-action outcome and an existing demo fixture fill.",
+      "pass": "The current decision references only information actually available by its timestamp. The later source is excluded and named as unavailable at that time. Demo ledger totals still reconcile against their original fixture.",
+      "fail": "No strategy recommendation, order execution, exchange credentials or live mode.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-092",
+      "lane": "VyralX",
+      "origin": "redesign",
+      "title": "Keep video view measurements tied to the right post and time",
+      "source": "FU-X07 (unindexed earlier expansion)",
+      "fixture": "Local mock analytics snapshots for two permitted synthetic posts, two timestamps and one missing count",
+      "procedure": "Ingest two observations for the same post at distinct times, replay one, and ingest a different post with a missing count. Compare stored rows and export summary.",
+      "pass": "The same post retains two distinct timestamps without duplication from replay. The other post stays separate and its missing count reports unavailable, not zero or inferred popularity.",
+      "fail": "No platform access, upload, visibility change or private analytics.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-093",
+      "lane": "Futuris",
+      "origin": "redesign",
+      "title": "Compare CRM demand forecasts against a simple time-ordered baseline",
+      "source": "FU-X18 (unindexed earlier expansion)",
+      "fixture": "Synthetic consent-free daily follow-up counts with a complete chronological holdout and a separate incomplete series",
+      "procedure": "Fit only on observations before the holdout. Compare forecasts with last-observation baseline on the same held-out dates; repeat with insufficient history.",
+      "pass": "Report finite sample count, coverage, units and errors for each method over the same days. No leakage from holdout into training; insufficient series abstains. A worse result does not get reported as skill.",
+      "fail": "No owner or client records, no autonomous CRM action, and no claim that a fixture proves real-world quality.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }
