@@ -41,7 +41,33 @@ class FakeMemora:
         self.acks.append(event_id)
         if self.order is not None:
             self.order.append("ack")
-        return {"status": "ok", "after_id": event_id}
+        return {
+            "status": "acknowledged", "agent": agent, "consumer_id": consumer_id,
+            "after_id": event_id,
+        }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_ack", [
+    {},
+    {"status": "acknowledged", "agent": "futuris", "consumer_id": CONSUMER_ID, "after_id": 5},
+    {"status": "acknowledged", "agent": "forge", "consumer_id": CONSUMER_ID, "after_id": 6},
+    {"status": "acknowledged", "agent": "futuris", "consumer_id": "other", "after_id": 6},
+    {"status": "pending", "agent": "futuris", "consumer_id": CONSUMER_ID, "after_id": 6},
+])
+async def test_unproven_ack_stops_before_later_feed_events(bad_ack):
+    class UnconfirmedMemora(FakeMemora):
+        def acknowledge_event(self, agent, event_id, consumer_id):
+            super().acknowledge_event(agent, event_id, consumer_id)
+            return bad_ack
+
+    client = UnconfirmedMemora([
+        {"id": 6, "event_type": "fixture.unsubscribed"},
+        {"id": 7, "event_type": "fixture.unsubscribed"},
+    ])
+    with pytest.raises(RuntimeError, match="did not acknowledge event 6"):
+        await consume_memora_events_once(client)
+    assert client.acks == [6]
 
 
 class FakeSession:

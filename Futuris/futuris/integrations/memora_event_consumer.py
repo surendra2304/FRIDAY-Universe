@@ -109,7 +109,16 @@ async def consume_memora_events_once(client=memora_client) -> int:
         # Other event types are deliberately ignored by this consumer, but must
         # still be acknowledged in order to avoid blocking later IntelX notices.
         ack = await asyncio.to_thread(client.acknowledge_event, "futuris", event_id, CONSUMER_ID)
-        if not _result_ok(ack):
+        # A successful HTTP response alone is not proof of a durable advance.
+        # Memora may return a later cursor on an already-acknowledged replay.
+        if (
+            not isinstance(ack, dict)
+            or ack.get("status") != "acknowledged"
+            or ack.get("agent") != "futuris"
+            or ack.get("consumer_id") != CONSUMER_ID
+            or type(ack.get("after_id")) is not int
+            or ack["after_id"] < event_id
+        ):
             raise RuntimeError(f"Memora did not acknowledge event {event_id}")
         handled += 1
     return handled
