@@ -79,18 +79,74 @@ def validate(doc: dict, index_text: str) -> Counter:
         raise ValueError("index is missing IDs: " + ", ".join(sorted(set(by_id) - indexed)))
     return Counter(row["origin"] for row in tasks)
 
+def validate_review_ledgers(ledgers: dict[str, str], task_ids: set[str],
+                            source_index_text: str | None = None) -> dict:
+    """Count distinct pinned assignment rows, never candidate-group suggestions."""
+    source_id = re.compile(r"FU-(?:[0-9]+|X[0-9]+)")
+    known = None
+    if source_index_text is not None:
+        source_reader = csv.DictReader(io.StringIO(source_index_text, newline=""), strict=True)
+        if "assignment" not in (source_reader.fieldnames or ()):
+            raise ValueError("source index has no assignment column")
+        known = set()
+        for row in source_reader:
+            key = row["assignment"]
+            if not key or not source_id.fullmatch(key) or key in known:
+                raise ValueError(f"invalid or duplicate source index ID: {key!r}")
+            known.add(key)
+    seen = set()
+    decisions = Counter()
+    for name, content in sorted(ledgers.items()):
+        reader = csv.DictReader(io.StringIO(content, newline=""), strict=True)
+        fields = reader.fieldnames or []
+        if not {"assignment_id", "source_location"}.issubset(fields):
+            raise ValueError(f"{name}: missing source ledger columns")
+        marker = "queue_disposition" if "queue_disposition" in fields else "disposition"
+        if marker not in fields or len(set(fields)) != len(fields):
+            raise ValueError(f"{name}: invalid decision column or duplicate columns")
+        for row in reader:
+            key = row["assignment_id"] or ""
+            status = (row[marker] or "").strip()
+            if (None in row or any(value is None for value in row.values())
+                    or not source_id.fullmatch(key)
+                    or not (row["source_location"] or "").strip() or not status):
+                raise ValueError(f"{name}: invalid or blank review row for {key!r}")
+            if key in seen:
+                raise ValueError(f"{name}: duplicate review assignment {key}")
+            if known is not None and key not in known:
+                raise ValueError(f"{name}: unknown source index ID {key}")
+            for field in ("queue_task", "queue_tasks", "related_queue_tasks", "related_not_substitute"):
+                for task_id in (row.get(field) or "").split(";"):
+                    if task_id.strip() and task_id.strip() not in task_ids:
+                        raise ValueError(f"{name}: {key} refers to unknown pool task {task_id.strip()}")
+            seen.add(key)
+            decisions[status] += 1
+    return {"reviewed": len(seen), "indexed": len(known) if known is not None else None,
+            "decisions": dict(sorted(decisions.items()))}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent)
+    parser.add_argument("--source-index", type=Path, help="Cross-check ledger IDs against the pinned Muse index")
     args = parser.parse_args()
     try:
-        counts = validate(json.loads((args.root / "tasks.json").read_text(encoding="utf-8")),
-                          (args.root / "index.csv").read_text(encoding="utf-8"))
+        doc = json.loads((args.root / "tasks.json").read_text(encoding="utf-8"))
+        counts = validate(doc, (args.root / "index.csv").read_text(encoding="utf-8"))
+        ledgers = {path.name: path.read_text(encoding="utf-8")
+                   for path in args.root.glob("review-batch-*-sources.csv")}
+        source_text = args.source_index.read_text(encoding="utf-8") if args.source_index else None
+        review = validate_review_ledgers(ledgers, {row["id"] for row in doc["tasks"]}, source_text)
     except (ValueError, OSError, csv.Error) as exc:
         print(f"Invalid task pool: {exc}", file=sys.stderr)
         return 1
     print(f"Validated {sum(counts.values())} tasks; index and dependencies match "
           f"({counts['redesign']} redesigns, {counts['new']} new).")
+    if review["indexed"] is not None:
+        print(f"Recorded source decisions/holds/follow-ups: {review['reviewed']} of "
+              f"{review['indexed']} ({review['indexed'] - review['reviewed']} unlogged).")
+    elif review["reviewed"]:
+        print(f"Recorded source decisions/holds/follow-ups: {review['reviewed']}.")
     return 0
 
 if __name__ == "__main__":

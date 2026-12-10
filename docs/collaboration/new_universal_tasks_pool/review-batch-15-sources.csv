@@ -1,0 +1,27 @@
+assignment_id,lane,legacy_id,source_location,queue_tasks,disposition,retained_scope
+FU-0013,Cortex,TASK-REL-047-D,/sections/batch_1a_stratex/batch/records/7,UTP-037,partial_followup,Local recommendation rejection separate from establishing live host identity.
+FU-0069,Memora,TASK-MEM-005-R1,/sections/batch_1c_onwards_weak_rest/sub_slices/1/records/5,UTP-017;UTP-038,partial_followup,Scoped delegation and promotion; original live matrix/revision still unverified.
+FU-0072,Memora,TASK-IG2-MEM-01,/sections/batch_1c_onwards_weak_rest/sub_slices/1/records/8,UTP-017,partial_followup,Episodic promotion related; live BM25 and capture obligations not implicitly verified.
+FU-0081,Inference,TASK-INF-007,/sections/batch_1c_onwards_weak_rest/sub_slices/2/records/4,UTP-034,redesigned_scope,"Provider quota reporting, warning and admission gate independent of real usage."
+FU-0096,IntelX,TASK-REL-016,/sections/batch_1c_onwards_weak_rest/sub_slices/5/records/0,UTP-036,redesigned_scope,Preserve raw evidence without elevating it to verified synthesis.
+FU-0100,IntelX,TASK-INT-009,/sections/batch_1c_onwards_weak_rest/sub_slices/5/records/4,UTP-036,partial_followup,Keep grounded evidence; old entailment calibration and current re-audit integration need proof.
+FU-0142,Forge,TASK-FRG-012,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/10,UTP-035,redesigned_scope,Reload persisted DAG and refuse missing as empty success.
+FU-0194,Forge,TASK-FRG-035,/sections/batch_1c_onwards_weak_rest/sub_slices/12/records/1,UTP-007,partial_followup,Actual highest-priority blocker or fallback self-upgrade not proven by formatter fixture.
+FU-0233,Inference,TASK-INF-CANON-01,/sections/batch_1c_onwards_weak_rest/sub_slices/14/records/0,UTP-018,reuse_probe,"Oversized input, not long output. Preserve configured limits and deadline."
+FU-0261,Cortex,TASK-COR-CANON-01,/sections/batch_1c_onwards_weak_rest/sub_slices/15/records/0,UTP-022,reuse_probe,"Same 48-hour window, actual sends and zero denominator."
+FU-0355,FRIDAY,TASK-VOI-019,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/44,UTP-016,redesigned_scope,Fan noise versus genuine interruption.
+FU-0580,Forge,TASK-FRG-035,/sections/batch_1c_onwards_weak_rest/sub_slices/22/records/4,UTP-007,partial_followup,Actual requester and extant highest-priority blocker need independent confirmation.
+FU-0590,Inference,TASK-INF-CANON-01,/sections/batch_1c_onwards_weak_rest/sub_slices/23/records/6,UTP-018,reuse_probe,"Preserve 9k-input route, no truncation, and recorded finish status."
+FU-0642,Inference,TASK-INF-002,/sections/batch_1c_onwards_weak_rest/sub_slices/27/records/6,UTP-003;UTP-018,reuse_probe,Typed fallback or sanitized error without revealing provider secrets.
+FU-0866,Futuris,TASK-FUT-059,/sections/surge_2026_12_05/records/65,UTP-039,reuse_probe,Process unscored forecasts without claiming predictive quality.
+FU-0867,Futuris,TASK-FUT-060,/sections/surge_2026_12_05/records/66,UTP-039,reuse_probe,Score persistence independent of predictive quality.
+FU-0949,VyralX,TASK-P11-16,/sections/surge_2026_12_05/records/148,UTP-021,reuse_probe,Supervised discovery and versioned machine gate results.
+FU-0950,VyralX,TASK-P12-01,/sections/surge_2026_12_05/records/149,UTP-021,reuse_probe,"Five candidates in this specific source fixture, not a universal quota."
+FU-0981,Futuris,TASK-P15-14,/sections/surge_2026_12_05/records/180,UTP-039,reuse_probe,"Persisted score state, not predictive quality."
+FU-1311,Cortex,TASK-CTX-016,/sections/all_tasks_surge_2026_12_05/records/3,UTP-022,reuse_probe,"48-hour escalation ratio, not creating or rescheduling CRM leads."
+FU-1322,Memora,TASK-MEM-054,/sections/all_tasks_surge_2026_12_05/records/14,UTP-038,reuse_probe,"Three-scope write/read/promotion, not reconnect proof."
+FU-1334,Sentinel,TASK-P13-11,/sections/all_tasks_surge_2026_12_05/records/26,UTP-008,reuse_probe,"Low-risk auto-approval and higher-risk review receipt once, with no live messaging in fixtures."
+FU-1372,FRIDAY,TASK-P22-107,/sections/all_tasks_surge_2026_12_05/records/64,UTP-023,reuse_probe,"Calm-window latency/pass-fail, not evidence of research or completed voice acceptance."
+FU-1677,Inference,TASK-P22-551,/sections/all_tasks_surge_2026_12_05/records/369,UTP-018,partial_followup,At least five long-prompt measurements named in this source; local context routing is not its live latency dataset.
+FU-1678,Futuris,TASK-P22-552,/sections/all_tasks_surge_2026_12_05/records/370,UTP-046,reuse_probe,"Three forecast scheduler windows and scoring an older cohort, not forecast availability alone."
+FU-2047,Stratex,TASK-STR-098,/sections/all_tasks_surge_2026_12_05/records/739,UTP-006,reuse_probe,Demo ledger reconciliation against matching positions/history.
