@@ -4,7 +4,7 @@ FU-0023,FRIDAY,TASK-VOI-005-R1,/sections/batch_1b_friday_voice/batch/records/1,U
 FU-0024,FRIDAY,TASK-FRD-017-R1,/sections/batch_1b_friday_voice/batch/records/2,UTP-118,redesigned_scope,Return the verified local recall without an unbounded remote wait.
 FU-0025,FRIDAY,TASK-VOI-009-R1,/sections/batch_1b_friday_voice/batch/records/3,UTP-122,redesigned_scope,Capture actual served-mode and quota decision through synthetic provider stubs. Historic vendor/quotas may differ; no real key probing.
 FU-0026,FRIDAY,TASK-WEB-002-R1,/sections/batch_1b_friday_voice/batch/records/4,UTP-133,redesigned_scope,Validate fixture build identity and actual font files; live deployment and current selection stay separate.
-FU-0027,FRIDAY,TASK-LAP-001-R1,/sections/batch_1b_friday_voice/batch/records/5,,defer_local_device_scope,"Real laptop control is separate, requires device access and intended scope; do not operate the device."
+FU-0027,FRIDAY,TASK-LAP-001-R1,/sections/batch_1b_friday_voice/batch/records/5,,hold_owner_device_scope,No access or change to owner device authorized by historical task.
 FU-0031,FRIDAY,TASK-REL-010-R1,/sections/batch_1b_friday_voice/batch/records/9,UTP-122,redesigned_scope,Capture actual served-mode and quota decision through synthetic provider stubs. Historic vendor/quotas may differ; no real key probing.
 FU-0032,FRIDAY,TASK-REL-012-R1,/sections/batch_1b_friday_voice/batch/records/10,UTP-059,redesign,Keep at least 12 stored exchanges and verify all render through normal history entry point.
 FU-0033,FRIDAY,TASK-REL-025-R1,/sections/batch_1b_friday_voice/batch/records/11,UTP-059,redesign,Concurrent turns do not race state machine into 500s; preserves expected isolation.

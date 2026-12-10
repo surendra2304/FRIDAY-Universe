@@ -1,10 +1,10 @@
 assignment_id,lane,legacy_id,source_location,queue_tasks,disposition,retained_scope
-FU-0078,Integration,TASK-REL-032,/sections/batch_1c_onwards_weak_rest/sub_slices/2/records/1,UTP-044,partial_supersession,Keep catalogue/degraded checks; never revive out-of-catalogue serving.
+FU-0078,Integration,TASK-REL-032,/sections/batch_1c_onwards_weak_rest/sub_slices/2/records/1,,retain_successor_reference,Prior out-of-catalogue policy superseded; retain lineage without reopening old invalid behavior.
 FU-0138,Forge,TASK-REL-019,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/6,UTP-041,redesign,Keep mode and polling truthfulness; no unbounded live rerun.
-FU-0139,Forge,TASK-REL-023,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/7,,split_scope_needs_followup,"History cap, chat delivery, fleet view and latency need separate entry points; finalization alone is not proof."
-FU-0140,Forge,TASK-REL-028,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/8,,existing_regression_evidence_needed,Pinned REL-028 regression explicitly covers escaped Python artifact; sibling claims require separate evidence.
+FU-0139,Forge,TASK-REL-023,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/7,,hold_bundle_missing_member_contracts,"History cap, chat delivery, fleet view and latency need exact independently scoped expectations; existing fixtures separately cover some pieces."
+FU-0140,Forge,TASK-REL-028,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/8,UTP-147,redesigned_scope,"Validate actual generated source parsing, newlines and genuine literal strings in a harmless fixture."
 FU-0141,Forge,TASK-FRG-011,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/9,UTP-041,redesign_narrowed,"Retain verdict agreement; do not count successor completeness, goldens or historical live execute as fresh proof."
-FU-0143,Forge,TASK-FRG-003,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/11,UTP-043,partial_redesign,Grounded values retained; remaining five-goal and module-regeneration scopes still require comparison.
+FU-0143,Forge,TASK-FRG-003,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/11,UTP-042;UTP-111,reuse_probe,Complete layout and immutable verification; generic live five-goal claim not credited.
 FU-0144,Forge,TASK-FRG-010,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/12,UTP-042,consolidate,Completeness retained with widened successor scope.
 FU-0146,Forge,TASK-P12-03,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/14,,historical_exempt,Source explicitly says exempt; do not reopen the historical live run.
 FU-0202,Forge,TASK-FRG-013,/sections/batch_1c_onwards_weak_rest/sub_slices/12/records/10,UTP-042;UTP-043,split_redesign,Completeness of failed tasks versus independent supported expected values.
