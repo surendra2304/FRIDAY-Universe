@@ -1,7 +1,7 @@
 """TASK-VYR-044: machine-QA gates over the held-render pool.
 
 Runs the four gates named on the board record — caption-track count,
-BGM presence, watermark, loudness — over one finished render and
+BGM presence, watermark, loudness — plus picture continuity over one finished render and
 returns a per-gate pass/fail verdict with the measured evidence. The
 module is the repo-side half of VYR-044; the live leg runs it against
 the held renders on VyralX-Server (``renders/framed-*.mp4``) and files
@@ -63,6 +63,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 import subprocess
 from pathlib import Path
@@ -522,6 +523,45 @@ def ass_path_for_render(render_path: Path | str) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
+def picture_continuity_gate(
+    signals: dict[str, Any],
+    duration: float,
+    planned_black_intervals: list[tuple[float, float]] | None = None,
+) -> tuple[bool, str, dict[str, Any]]:
+    """Reject sustained black intervals unless covered by an explicit timeline."""
+    measured = signals.get("black_intervals")
+    detail: dict[str, Any] = {"unexpected": [], "planned": []}
+    if signals.get("status") != "analyzed" or not isinstance(measured, list):
+        detail["error"] = signals.get("error_type")
+        return False, "picture_scan_unavailable", detail
+    if isinstance(duration, bool) or not isinstance(duration, (float, int)) or not math.isfinite(duration) or duration <= 0:
+        return False, "picture_invalid_duration", detail
+
+    def interval(start: Any, end: Any) -> tuple[float, float] | None:
+        if any(isinstance(x, bool) or not isinstance(x, (float, int)) or not math.isfinite(x)
+               for x in (start, end, duration)):
+            return None
+        return (start, end) if 0 <= start < end <= duration + 0.001 else None
+
+    allowed = []
+    for item in planned_black_intervals or []:
+        bounds = interval(*item) if isinstance(item, (tuple, list)) and len(item) == 2 else None
+        if bounds is None:
+            return False, "picture_invalid_planned_interval", detail
+        allowed.append(bounds)
+
+    for item in measured:
+        bounds = interval(item.get("start_seconds"), item.get("end_seconds")) if isinstance(item, dict) else None
+        if bounds is None:
+            return False, "picture_invalid_measured_interval", detail
+        start, end = bounds
+        target = "planned" if any(lo - 0.001 <= start and end <= hi + 0.001 for lo, hi in allowed) else "unexpected"
+        detail[target].append(item)
+    if detail["unexpected"]:
+        return False, "picture_unexpected_black_interval", detail
+    return True, "picture_no_unexpected_black_intervals", detail
+
+
 def run_held_render_qa(
     render_path: Path | str,
     *,
@@ -534,8 +574,9 @@ def run_held_render_qa(
     ffmpeg_bin: str = "ffmpeg",
     ffprobe_bin: str = "ffprobe",
     watermark_sample_times: list[float] | None = None,
+    planned_black_intervals: list[tuple[float, float]] | None = None,
 ) -> dict[str, Any]:
-    """Run all four VYR-044 gates over one finished render.
+    """Run the VYR-044 gates and verify picture continuity.
 
     ``caption_sampler=None`` means the deployed vision sampler; pass
     an explicit sampler (or a stub returning None) to measure or to
@@ -550,6 +591,9 @@ def run_held_render_qa(
         audio_stream_count=int(audio_stream_count),
     )
     loud_ok, loud_reason, loud_detail = loudness_gate(signals)
+    visual_ok, visual_reason, visual_detail = picture_continuity_gate(
+        signals, duration, planned_black_intervals
+    )
     ass_file = Path(ass_path) if ass_path else ass_path_for_render(render)
     events: list[dict[str, Any]] = []
     malformed = 0
@@ -575,6 +619,7 @@ def run_held_render_qa(
         sampler_kwargs=caption_sampler_kwargs,
     )
     gates = {
+        "picture_continuity": {"passed": visual_ok, "reason": visual_reason, "detail": visual_detail},
         "caption_track": {"passed": cap_ok, "reason": cap_reason,
                           "detail": cap_detail},
         "bgm": {"passed": bgm_ok, "reason": bgm_reason,

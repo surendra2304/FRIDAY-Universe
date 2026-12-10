@@ -24,15 +24,13 @@ Behaviour pinned here:
 * caption: the VYR-045 gate over the sampler; a sampler returning
   None reports caption_gate_unmeasured — fail-closed, never a pass;
   a single track passes, two tracks fail multiple_caption_tracks:2;
-* run_held_render_qa wires all four gates and fails overall when
+* run_held_render_qa wires all gates and fails overall when
   any gate fails; the ASS corroboration (track count, event count)
   is reported alongside the vision verdict.
 """
 from __future__ import annotations
 
 from pathlib import Path
-
-import pytest
 
 from app.services import held_render_qa as hrq
 
@@ -340,7 +338,7 @@ def test_caption_gate_unmeasured_never_passes():
 # --- wiring -----------------------------------------------------------
 
 
-def test_run_held_render_qa_wires_all_four_gates(tmp_path):
+def test_run_held_render_qa_wires_all_gates(tmp_path):
     ass = _write_ass(tmp_path, _ASS_SINGLE)
     result = hrq.run_held_render_qa(
         tmp_path / "missing-render.mp4",
@@ -352,12 +350,13 @@ def test_run_held_render_qa_wires_all_four_gates(tmp_path):
     assert result["ass_caption_tracks"] == 1
     assert result["gates"]["caption_track"]["passed"] is True
     assert result["gates"]["bgm"]["passed"] is True
-    # Missing file: loudness + watermark are unmeasured, never passing.
+    # Missing file: no picture scan, loudness, or watermark evidence.
     assert result["gates"]["loudness"]["reason"] == (
         "loudness_unmeasured:missing_output")
     assert result["gates"]["watermark"]["reason"] == "watermark_unmeasured"
+    assert result["gates"]["picture_continuity"]["reason"] == "picture_scan_unavailable"
     assert result["passed"] is False
-    assert result["failed_gates"] == ["watermark", "loudness"]
+    assert result["failed_gates"] == ["picture_continuity", "watermark", "loudness"]
 
 
 def test_ass_path_for_render(tmp_path):
