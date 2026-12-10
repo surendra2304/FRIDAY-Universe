@@ -223,3 +223,12 @@ UTP-221,Forge,redesign,proposed,Separate lab completion from delivery of a scope
 UTP-222,IntelX,redesign,proposed,Keep public-source transformation results traceable when fixture formats vary
 UTP-223,VyralX,redesign,proposed,Evaluate an external format reference without installing or copying it into the pipeline
 UTP-224,FRIDAY,redesign,proposed,Distinguish a stale job-board layout from an actually empty search
+UTP-225,FRIDAY,redesign,proposed,"Speak the actual specialist result including units, uncertainty and failure"
+UTP-226,FRIDAY,redesign,proposed,Resume a voice session with the latest authorized memory revision
+UTP-227,FRIDAY,redesign,proposed,Explain why a changed action needs fresh consent rather than silently retrying
+UTP-228,Inference,redesign,proposed,Return a typed intent outcome when the classifier passes its deadline
+UTP-229,Integration,redesign,proposed,Keep validation failures visible when a focused run passes
+UTP-230,Forge,redesign,proposed,Keep the self-improvement report useful when only partial evidence is available
+UTP-231,Stratex,redesign,proposed,Keep historical research closure separate from acceptance of demo execution
+UTP-232,Stratex,redesign,proposed,Treat equivalent archived position-side names consistently in demo duplicate detection
+UTP-233,FRIDAY,redesign,proposed,Keep the real Inference model identity intact when a cached answer is replayed

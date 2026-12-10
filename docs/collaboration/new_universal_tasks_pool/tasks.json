@@ -3062,6 +3062,151 @@
       "fail": "A malformed scrape becomes a false zero, duplicate listings inflate totals, or the task reaches a real user account or contacts anyone.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-225",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Speak the actual specialist result including units, uncertainty and failure",
+      "source": "FU-0835, FU-0836. Archived modern voice task names specify delegation round trip and spoken result fidelity. Current FRIDAY receipt and voice acceptance paths should agree; this checks audible result semantics, not just delivery counts from UTP-047.",
+      "fixture": "Owned speech fixture, local FRIDAY spoken response handler, fake specialist carrying a result with units and a dated source, and a typed unavailability control.",
+      "procedure": "Ask a benign measured question and capture specialist result, spoken string/audio trace via local sink and final summary. Repeat with an abstention, then with apparent success but missing result body.",
+      "pass": "Audible output preserves the answer, units, timestamp and uncertainty, and points to the correct known source. Missing or unavailable results are spoken as such and never use a fallback number.",
+      "fail": "A measurement changes unit or sign, uncertainty is omitted, or an accepted-but-unfinished request sounds complete.",
+      "depends_on": [
+        "UTP-023",
+        "UTP-047"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-226",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Resume a voice session with the latest authorized memory revision",
+      "source": "FU-0837, FU-0838. Archived continuity and voice-recall contracts need both a stable conversation and latest permitted memory revision. UTP-002 covers spoken correction; this fixture adds separate session resumption with changed reader context.",
+      "fixture": "Two disposable FRIDAY session IDs, synthetic Memora revisions, reconnect signal and local audio sink. No real speech capture or private personal history.",
+      "procedure": "Store a synthetic item, disconnect and correct it independently while the first fixture session is idle; reconnect the same session, then try a separate fixture reader. Request one current and one deliberately missing item.",
+      "pass": "Original conversation resumes with the latest allowed revision only. A different session without access does not get the recall, missing memory is acknowledged, and reconnect never creates an unrelated replacement conversation receipt.",
+      "fail": "An old value or other reader history leaks into a reply, or the same conversation loses its original trace.",
+      "depends_on": [
+        "UTP-002",
+        "UTP-057"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-227",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Explain why a changed action needs fresh consent rather than silently retrying",
+      "source": "FU-0834, FU-0948. Historical FRIDAY approval and Sentinel proof are complementary. The design exercises FRIDAY user communication plus mock approval lifecycle; UTP-217 verifies enforcement independently.",
+      "fixture": "FRIDAY text or mocked voice response, disposable approval service, two planned fixture actions differing in one visible argument, fake clock and one safe no-op counter.",
+      "procedure": "Present action A and bind a synthetic approval. Change one parameter before attempting A as modified, then explain the expired decision in a separate timeout case. Run only through the locally authorized mock route.",
+      "pass": "FRIDAY states what changed and asks for a fresh choice without claiming the action happened. The previous receipt remains auditable and the no-op counter stays at zero for modified or expired cases.",
+      "fail": "A changed or expired approval is reused, FRIDAY reports success before the executor, or any live tool/recipient is invoked.",
+      "depends_on": [
+        "UTP-015",
+        "UTP-217"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-228",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Return a typed intent outcome when the classifier passes its deadline",
+      "source": "FU-0258, FU-0657, FU-1064, FU-1115, FU-1147, FU-2027. Pinned P22-55 and P22-60 evidence distinguishes routing from actual intent completion. The historical 42-case input set remains unrecovered. Replace it prospectively with a smaller explicit fixture set, not a claim to rerun the old judgment.",
+      "fixture": "Local FRIDAY intent path with authorized text fixtures, actual Inference contract and synthetic slow/provider models. Record expected results independently and enforce fixed local deadlines.",
+      "procedure": "Run unambiguous, deliberately ambiguous and out-of-scope cases. Inject a delay just before and just after the completion deadline and rerun during a fixture provider outage.",
+      "pass": "Each request receives one typed completion, clarification or timeout with the exact provider evidence, and no timeout promotes speculative intent to a real action.",
+      "fail": "A selected model automatically counts as successful classification, an incomplete case dispatches, or old operator evidence is claimed as current.",
+      "depends_on": [
+        "UTP-003",
+        "UTP-186"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-229",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Keep validation failures visible when a focused run passes",
+      "source": "FU-0267, FU-0294, FU-1209, FU-1212, FU-1241, FU-1461, FU-1878. Historical CI records illustrate narrowing, test collection crashes and independent suites; current targeted/full-run policy is in CI. UTP-086 differentiates selection, this checks portfolio result evidence when independent suites return distinct statuses.",
+      "fixture": "Six synthetic suite result manifests from a pinned local revision with one failed collection, one timeout, one pass, one nonrun, one explicit flaky retry and one unrelated suite. Do not trigger hosted CI.",
+      "procedure": "Summarize the full baseline, replay a targeted pass after the collection crash, and include later rerun against a different revision. Compare actual scenario identifiers and failure reasons.",
+      "pass": "Each original failed/incomplete suite remains visible until its qualifying full re-run on the same expected contract. Targeted pass does not prove all suites. Crash, timeout, nonrun and actual pass have separate counters.",
+      "fail": "Subset green overwrites the full-run failure, missing evidence becomes zero errors, or a historical red count is reported as the current result.",
+      "depends_on": [
+        "UTP-085",
+        "UTP-086",
+        "UTP-104"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-230",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Keep the self-improvement report useful when only partial evidence is available",
+      "source": "FU-1395, FU-1432, FU-1933. Pinned P22-146 report, P22-210 test repairs and P22-795 evidence-only readiness explicitly distinguish internal diagnostics, test maintenance and actual behavior change. This fixture reports their status honestly and does not exercise security attack scenarios.",
+      "fixture": "Local Forge report aggregator with three benign versioned fixtures: one baseline, one test-only correction, and one measured candidate change; permitted synthetic report viewer.",
+      "procedure": "Generate the summary for all three, once with incomplete baseline evidence. Compare read-only report, exact task evidence and cited fixture artifact; repeat while a contributor is unavailable.",
+      "pass": "Baseline/test-only work is clearly labeled and not counted as deployed progress. A before-and-after behavior change links exact revisions and inputs. Missing diagnostic evidence remains unknown. No need for real credentials.",
+      "fail": "A test repair implies deployed behavior change, a health-only baseline turns into completion, or the report relies on private secrets or a real operator account.",
+      "depends_on": [
+        "UTP-041",
+        "UTP-072",
+        "UTP-175"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-231",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Keep historical research closure separate from acceptance of demo execution",
+      "source": "FU-0449, FU-0450, FU-0451, FU-0452, FU-0453, FU-0720, FU-0721, FU-0722, FU-0723, FU-0724. The five paired research records say historical research closed, while their audit labels record missing/failed evidence. Neither is authority for any strategy. One reusable source-accounting case handles both facts without inventing historic proof.",
+      "fixture": "Five dummy research-to-archive records with separate closure and proof flags, checksum references and two permitted no-op evidence states. No market account, market data, or orders.",
+      "procedure": "Load paired source references for each case; ensure archive closure remains true while missing proof remains unverified. Add one valid local receipt and one wrong-version receipt and reread the exact status.",
+      "pass": "Every paired case retains closed scope and untouched historical proof. Only the verified compatible new fixture receipt is linked as new evidence, never backdated or attributed to old performance.",
+      "fail": "Archive closure is equated with a successful demo/live outcome, a wrong revision is accepted, or a real strategy is activated.",
+      "depends_on": [
+        "UTP-087",
+        "UTP-190"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-232",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Treat equivalent archived position-side names consistently in demo duplicate detection",
+      "source": "FU-2073. Pinned old task names position_closed_in_ledger, separate from the already verified UTP-094 archive reader. Use archived rows with local duplicate detection, no order or actual position.",
+      "fixture": "Pure local demo ledger fixture with two recognized equivalent side aliases, an opposite-side negative control and one unknown value. No network and no exchange object.",
+      "procedure": "Check the same archived close through the duplicate detector on each allowed alias, then replay it against an opposite or unknown side.",
+      "pass": "Recognized synonyms count as the same archived side; mismatch never counts as the same close, and unknown remains explicit. No order path runs.",
+      "fail": "Aliases double-count an archived outcome, opposite side is collapsed, or an external exchange is connected.",
+      "depends_on": [
+        "UTP-094"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-233",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Keep the real Inference model identity intact when a cached answer is replayed",
+      "source": "FU-2030. Pinned Inference gateway returns cache-marked results and FRIDAY surfaces specialist receipts. UTP-076 checks the gateway metadata alone; this verifies the owner-facing presentation and truthful failure distinction.",
+      "fixture": "Local FRIDAY route, fake named Inference providers with version labels and actual local cache, two harmless request fixtures. No provider traffic.",
+      "procedure": "Produce one answer through a named fallback, then repeat to hit cache; execute a second request with a distinct scope that cannot reuse the first. Compare emitted answer and displayed proof.",
+      "pass": "Original model, fallback identity and cache status are clear and consistent. Cached answers are never presented as a new provider run and a different scope cannot inherit the same result.",
+      "fail": "Displayed model differs from receipt, expiry is labeled as a repeat success without actual result, or contexts cross.",
+      "depends_on": [
+        "UTP-025",
+        "UTP-076"
+      ],
+      "status": "proposed"
     }
   ]
 }

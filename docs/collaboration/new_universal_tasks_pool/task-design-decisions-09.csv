@@ -1,0 +1,35 @@
+assignment_id,previous,new_task,redesigned_scope
+FU-0258,hold_historical_regression_dataset,UTP-228,Return a typed intent outcome when the classifier passes its deadline
+FU-0267,hold_historical_ci_evidence,UTP-229,Keep validation failures visible when a focused run passes
+FU-0294,hold_historical_ci_evidence,UTP-229,Keep validation failures visible when a focused run passes
+FU-0449,hold_conflicting_original_dispositions,UTP-231,Keep historical research closure separate from acceptance of demo execution
+FU-0450,hold_conflicting_original_dispositions,UTP-231,Keep historical research closure separate from acceptance of demo execution
+FU-0451,hold_conflicting_original_dispositions,UTP-231,Keep historical research closure separate from acceptance of demo execution
+FU-0452,hold_conflicting_original_dispositions,UTP-231,Keep historical research closure separate from acceptance of demo execution
+FU-0453,hold_conflicting_original_dispositions,UTP-231,Keep historical research closure separate from acceptance of demo execution
+FU-0657,hold_historical_regression_dataset,UTP-228,Return a typed intent outcome when the classifier passes its deadline
+FU-0720,hold_conflicting_original_dispositions,UTP-231,Keep historical research closure separate from acceptance of demo execution
+FU-0721,hold_conflicting_original_dispositions,UTP-231,Keep historical research closure separate from acceptance of demo execution
+FU-0722,hold_conflicting_original_dispositions,UTP-231,Keep historical research closure separate from acceptance of demo execution
+FU-0723,hold_conflicting_original_dispositions,UTP-231,Keep historical research closure separate from acceptance of demo execution
+FU-0724,hold_conflicting_original_dispositions,UTP-231,Keep historical research closure separate from acceptance of demo execution
+FU-0834,blocked_authoritative_source,UTP-227,Explain why a changed action needs fresh consent rather than silently retrying
+FU-0835,blocked_authoritative_source,UTP-225,"Speak the actual specialist result including units, uncertainty and failure"
+FU-0836,blocked_authoritative_source,UTP-225,"Speak the actual specialist result including units, uncertainty and failure"
+FU-0837,blocked_authoritative_source,UTP-226,Resume a voice session with the latest authorized memory revision
+FU-0838,blocked_authoritative_source,UTP-226,Resume a voice session with the latest authorized memory revision
+FU-0948,hold_historical_checkpoint_evidence,UTP-227,Explain why a changed action needs fresh consent rather than silently retrying
+FU-1064,hold_historical_regression_dataset,UTP-228,Return a typed intent outcome when the classifier passes its deadline
+FU-1115,hold_historical_regression_dataset,UTP-228,Return a typed intent outcome when the classifier passes its deadline
+FU-1147,hold_historical_regression_dataset,UTP-228,Return a typed intent outcome when the classifier passes its deadline
+FU-1209,hold_historical_ci_evidence,UTP-229,Keep validation failures visible when a focused run passes
+FU-1212,hold_historical_ci_evidence,UTP-229,Keep validation failures visible when a focused run passes
+FU-1241,hold_historical_ci_evidence,UTP-229,Keep validation failures visible when a focused run passes
+FU-1395,hold_named_self_upgrade_evidence,UTP-230,Keep the self-improvement report useful when only partial evidence is available
+FU-1432,hold_named_self_upgrade_evidence,UTP-230,Keep the self-improvement report useful when only partial evidence is available
+FU-1461,hold_historical_ci_evidence,UTP-229,Keep validation failures visible when a focused run passes
+FU-1878,hold_historical_ci_evidence,UTP-229,Keep validation failures visible when a focused run passes
+FU-1933,hold_named_self_upgrade_evidence,UTP-230,Keep the self-improvement report useful when only partial evidence is available
+FU-2027,hold_authoritative_source,UTP-228,Return a typed intent outcome when the classifier passes its deadline
+FU-2030,hold_authoritative_source,UTP-233,Keep the real Inference model identity intact when a cached answer is replayed
+FU-2073,blocked_authoritative_source,UTP-232,Treat equivalent archived position-side names consistently in demo duplicate detection
