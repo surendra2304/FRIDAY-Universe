@@ -107,7 +107,7 @@ _project_type_cache: dict[str, str] = {}
 _PROJECT_TYPE_CACHE_MAX = 2048
 
 _running_tasks: dict[str, asyncio.Task] = {}
-_running_tasks_guard = asyncio.Lock()
+_active_slot_holders: set[str] = set()
 
 # Bound concurrent autonomous pipelines: each can spawn subprocesses and LLM calls.
 # Excess submissions wait on this semaphore instead of an unbounded worker pool.
@@ -125,7 +125,11 @@ async def _run_task_supervised(
 ) -> None:
     """Drive a task to a terminal state, reporting progress over the websocket."""
     async with _execution_slots:
-        await _run_task_body(task_id, webhook_url, require_sentinel, memora_goal)
+        _active_slot_holders.add(task_id)
+        try:
+            await _run_task_body(task_id, webhook_url, require_sentinel, memora_goal)
+        finally:
+            _active_slot_holders.discard(task_id)
 
 
 async def _run_task_body(
@@ -239,9 +243,6 @@ async def _run_task_body(
                 )
             except Exception:
                 pass
-    finally:
-        async with _running_tasks_guard:
-            _running_tasks.pop(task_id, None)
 
 
 @tasks_router.get("/queue", summary="Background Execution Queue Status")
@@ -258,12 +259,9 @@ async def execution_queue_status() -> dict[str, Any]:
     for tid, task_obj in list(_running_tasks.items()):
         if task_obj.done():
             continue
-        # A task holding a slot is "running"; one blocked on the semaphore has
-        # not started its body yet. asyncio cannot tell us which directly, so we
-        # ask the coroutine for its current frame name.
-        coro = task_obj.get_coro()
-        frames = getattr(coro, "cr_frame", None)
-        if frames is not None and frames.f_code.co_name == "_run_task_body":
+        # The outer coroutine is always the supervisor, even while its
+        # inner body is doing work. Observe the real semaphore boundary.
+        if tid in _active_slot_holders:
             running.append(tid)
         else:
             waiting.append(tid)
@@ -297,9 +295,18 @@ def _schedule_execution(
     except RuntimeError:
         logger.warning(f"No running event loop; task {task_id} will not execute")
         return
-    _running_tasks[task_id] = loop.create_task(
+    worker = loop.create_task(
         _run_task_supervised(task_id, webhook_url, require_sentinel, memora_goal)
     )
+    _running_tasks[task_id] = worker
+
+    def release_slot_record(finished: asyncio.Task) -> None:
+        # Also runs if a queued worker is cancelled before its body starts.
+        # A delayed callback must not erase a replacement worker's record.
+        if _running_tasks.get(task_id) is finished:
+            _running_tasks.pop(task_id, None)
+
+    worker.add_done_callback(release_slot_record)
 
 
 async def reconcile_stale_tasks(ttl_hours: float | None = None) -> int:
