@@ -288,7 +288,11 @@ class EnhancedCRM:
 
     def suggest_follow_up(self, lead_score: LeadScore) -> dict[str, Any]:
         """Suggest a follow-up action based on lead grade."""
-        s = lead_score.total_score
+        return self.follow_up_for_score(lead_score.total_score)
+
+    @staticmethod
+    def follow_up_for_score(s: float) -> dict[str, Any]:
+        """The follow-up rule needs only the saved rule score, not a cache entry."""
         if s >= 80:
             return {
                 "action": "schedule_demo",
@@ -394,6 +398,13 @@ enhanced_crm = EnhancedCRM()
 # ── API Routes ──────────────────────────────────────────────────────────────
 
 
+def _lead_tenant(user: dict) -> str:
+    tenant_id = user.get("tenant_id")
+    if not isinstance(tenant_id, str) or not tenant_id.strip():
+        raise HTTPException(403, "Lead access requires an authenticated tenant")
+    return tenant_id
+
+
 @router.post("/api/v1/leads/score")
 async def score_lead(
     payload: dict,
@@ -403,7 +414,7 @@ async def score_lead(
     """Score a lead owned by the authenticated tenant."""
     if payload.get("lead_id") is None:
         raise HTTPException(400, "Missing required field(s): lead_id")
-    tenant_id = str(user.get("tenant_id") or "default")
+    tenant_id = _lead_tenant(user)
     lead_result = await db.execute(
         select(LeadModel.id).where(
             LeadModel.id == payload["lead_id"],
@@ -462,6 +473,7 @@ async def score_lead(
 
     return {
         "lead_id": score.lead_id,
+        "score_receipt_id": history.id,
         "total_score": score.total_score,
         "grade": score.grade,
         "predicted_value": score.predicted_value,
@@ -480,18 +492,41 @@ async def score_lead(
 @router.get("/api/v1/leads/{lead_id}/follow-up")
 async def suggest_follow_up(
     lead_id: str,
+    db: AsyncSession = Depends(get_db_session),
     user: dict = Depends(require_role(Role.CORTEX_VIEWER)),
 ):
-    """Suggest a follow-up action for a lead."""
-    score = enhanced_crm._lead_scores.get(lead_id)
-    tenant_id = str(user.get("tenant_id") or "default")
-    if score is None or score.tenant_id != tenant_id:
+    """Suggest a follow-up from the latest committed score in this tenant."""
+    tenant_id = _lead_tenant(user)
+    result = await db.execute(
+        select(LeadScoreHistoryModel)
+        .join(LeadModel, LeadModel.id == LeadScoreHistoryModel.lead_id)
+        .where(
+            LeadModel.id == lead_id,
+            LeadModel.tenant_id == tenant_id,
+            LeadScoreHistoryModel.tenant_id == tenant_id,
+            LeadScoreHistoryModel.triggered_by == "enhanced_crm",
+        )
+        .order_by(LeadScoreHistoryModel.created_at.desc(), LeadScoreHistoryModel.id.desc())
+        .limit(1)
+    )
+    history = result.scalar_one_or_none()
+    if history is None:
         raise HTTPException(404, "Lead not found")
-    suggestion = enhanced_crm.suggest_follow_up(score)
-    # TASK-COR-002: the suggestion is only as good as the score behind it —
-    # carry the score's provenance so a follow-up driven mostly by
-    # defaulted inputs is visible as such.
-    suggestion["provenance"] = score.provenance
+    total = float(history.total_score)
+    if not math.isfinite(total) or not 0 <= total <= 100:
+        raise HTTPException(409, "Stored lead score is outside the supported range")
+    suggestion = enhanced_crm.follow_up_for_score(total)
+    suggestion["score_receipt_id"] = history.id
+    suggestion["provenance"] = build_provenance(
+        inputs=[input_record("total_score", total, STORED_STATE)],
+        confidence=None,
+        confidence_basis=(
+            "Rule-based suggestion from the committed lead score. The score history "
+            "does not preserve the original caller/default breakdown."
+        ),
+        data_status="estimated_from_inputs",
+    )
+    suggestion["provenance"]["original_score_inputs_available"] = False
     return suggestion
 
 
