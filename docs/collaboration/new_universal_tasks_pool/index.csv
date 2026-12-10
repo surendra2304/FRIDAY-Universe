@@ -186,3 +186,9 @@ UTP-184,Integration,redesign,proposed,Compare fleet evidence runs without invent
 UTP-185,Integration,redesign,proposed,Trace one answered research request through a clean and interrupted peer journey
 UTP-186,Inference,redesign,proposed,Keep routing scores separate from successful intent completion when a provider is slow
 UTP-187,FRIDAY,new,proposed,Surface which specialist answer is missing without losing a completed one
+UTP-188,Stratex,redesign,proposed,Prove an archived demo comparison only after the declared sample threshold
+UTP-189,Stratex,redesign,proposed,Flag demo behavior drift without confusing it with missing observations
+UTP-190,Stratex,redesign,proposed,Qualify the evidence for a demo candidate before it can enter a review list
+UTP-191,Stratex,redesign,proposed,Keep demo price observations distinct from unavailable quotes
+UTP-192,Stratex,redesign,proposed,Attribute every demo archive write to one current fixture owner after restart
+UTP-193,Integration,new,proposed,Readiness must show stale artifact approvals after a change in supported input

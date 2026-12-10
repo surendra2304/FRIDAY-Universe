@@ -4,15 +4,15 @@ This is the definition-level accounting, not production verification. Every row 
 
 | Source disposition group | Indexed assignments |
 | --- | ---: |
-| Mapped to a redesign or reusable check | 1624 |
+| Mapped to a redesign or reusable check | 1637 |
 | Retained as historical, closed, dependency-only, parent-only, or successor reference | 248 |
-| Explicit hold or blocked source/access | 228 |
+| Explicit hold or blocked source/access | 215 |
 | Partial or distinct follow-up, not final | 0 |
 | **Total** | **2,100** |
 
 Mapping multiple evidence runs to one check does not remove any source record or certify its historical result. The ledger also preserves conditional cases. Separate [execution evidence](fixture-results-01.md) records offline tests and read-only live health; it does not certify production workflows.
 
-## What the 228 holds need
+## What the 215 holds need
 
 [Download the exact hold list](holds-index.csv), with the original task ID, reason, source pointer, and any related check that does not substitute for the missing proof.
 
@@ -20,9 +20,9 @@ Mapping multiple evidence runs to one check does not remove any source record or
 | --- | ---: | --- |
 | Recover original contract | 68 | Locate the versioned requirement, intended behavior and successor; resolve conflicts before opening new work. |
 | Verify current scope and authority | 92 | Identify the current target, permitted actions and rollback. Use isolated fixtures first; do not infer authority from an old task. |
-| Demo-only research or receipts | 52 | Find an existing permitted demo dataset or receipt. Never place an order to create evidence. |
+| Demo-only research or receipts | 39 | Find an existing permitted demo dataset or receipt. Never place an order to create evidence. |
 | Recover existing proof | 16 | Reconcile pinned historical cases, datasets, CI results or archived incident timelines; scope a current check only where justified. |
-| **Total** | **228** | Holds are not additional queued tasks. |
+| **Total** | **215** | Holds are not additional queued tasks. |
 
 ## Source coverage by lane
 

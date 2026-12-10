@@ -1,0 +1,14 @@
+assignment_id,previous,new_task,redesigned_scope
+FU-0457,hold_demo_pricing_scope,UTP-191,Keep demo price observations distinct from unavailable quotes
+FU-0484,hold_demo_production_scope,UTP-192,Attribute every demo archive write to one current fixture owner after restart
+FU-0485,hold_demo_research_scope,UTP-190,Qualify the evidence for a demo candidate before it can enter a review list
+FU-0685,hold_demo_pricing_scope,UTP-191,Keep demo price observations distinct from unavailable quotes
+FU-0713,hold_demo_research_scope,UTP-190,Qualify the evidence for a demo candidate before it can enter a review list
+FU-0807,hold_demo_research_scope,UTP-188,Prove an archived demo comparison only after the declared sample threshold
+FU-0808,hold_demo_evidence_scope,UTP-188,Prove an archived demo comparison only after the declared sample threshold
+FU-0809,hold_demo_research_scope,UTP-189,Flag demo behavior drift without confusing it with missing observations
+FU-0840,hold_demo_research_scope,UTP-189,Flag demo behavior drift without confusing it with missing observations
+FU-1659,hold_demo_production_scope,UTP-192,Attribute every demo archive write to one current fixture owner after restart
+FU-2044,hold_demo_research_scope,UTP-190,Qualify the evidence for a demo candidate before it can enter a review list
+FU-2086,hold_demo_evidence_scope,UTP-188,Prove an archived demo comparison only after the declared sample threshold
+FU-2088,hold_demo_evidence_scope,UTP-190,Qualify the evidence for a demo candidate before it can enter a review list
