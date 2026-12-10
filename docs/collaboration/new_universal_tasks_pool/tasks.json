@@ -980,6 +980,58 @@
       "fail": "No production action. Missing or zero executed tests cannot be labeled verified.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-074",
+      "lane": "VyralX",
+      "origin": "redesign",
+      "title": "Require full review and exact-byte approval for a subtitle short",
+      "source": "FU-0298; FU-1272; subtitle-only release family in review-batch-20-sources.csv",
+      "fixture": "Two local permitted subtitle clips, full-duration review receipt and mock publishing gate",
+      "procedure": "Run QA and record full watch plus meaning review on one fixture. Present the second fixture with a known meaning-changing caption and once substitute a different file under the approved filename.",
+      "pass": "Only the first exact digest with all required receipts is accepted by the mock gate. A missing full watch, meaning-changing subtitle or changed digest blocks. Record the exact rejection reason.",
+      "fail": "No actual upload, public visibility, or credentials. A machine-only pass cannot replace human or an explicitly designated test-review fixture.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-075",
+      "lane": "VyralX",
+      "origin": "redesign",
+      "title": "Re-render a double-caption defect and verify the replacement",
+      "source": "FU-0304; FU-1296; FU-1297; FU-1299; FU-1377; FU-1385",
+      "fixture": "Synthetic rights-cleared local clip with two duplicate subtitle tracks and one valid replacement",
+      "procedure": "Detect the overlapping duplicate captions and reject the original. Re-render locally with one correct caption track; independently decode and compare the replacement captions, BGM/audio fingerprint and expected full duration.",
+      "pass": "The first file fails for duplicate captions. New digest, one intended caption track, and matching authorized audio are proven by separate replacement QA. The original receipt cannot approve the replacement.",
+      "fail": "No publication or reuse of old public links; evidence distinguishes repair from dissemination.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-076",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Preserve model identity and caller token budget on cached responses",
+      "source": "FU-0241; FU-0636; FU-0641; FU-0892; FU-0894",
+      "fixture": "Disposable inference gateway, deterministic cache and two provider stubs that record actual requested token limits",
+      "procedure": "Send two same-tenant requests with the same prompt and matching config, then change requested model or output token budget. Exercise model=auto and a fresh provider response.",
+      "pass": "A true cache hit retains original serving provenance and records cached status. Different budget/model requests cannot silently reuse incompatible outputs; provider stub receives the actual requested bounded limit, never an unreported default.",
+      "fail": "No invented live provider call on cache hit, cross-tenant result, real quotas or secret-bearing metadata.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-077",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Compare versioned prompts before admitting a change",
+      "source": "FU-0250; related controlled work in canonical per-class routing sources",
+      "fixture": "Local versioned prompt registry and predetermined safe examples for summary, extraction and a no-action tool plan",
+      "procedure": "Run baseline and candidate versions against the same examples and deterministic graders. Include a candidate that changes a required field and capture a redacted before/after record.",
+      "pass": "Every result ties to a prompt version, fixture version and grader result. A breached required condition blocks promotion. A pass is an evidence candidate and does not silently change the live default.",
+      "fail": "No provider spend, private input or automatic deployment; do not choose a winner based on one incomparable sample.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }

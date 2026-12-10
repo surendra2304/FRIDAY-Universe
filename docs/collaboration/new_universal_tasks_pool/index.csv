@@ -72,3 +72,7 @@ UTP-070,IntelX,redesign,proposed,"Verify research freshness against persisted wr
 UTP-071,IntelX,redesign,proposed,"Route priority alerts and routine digest items without replay duplicates"
 UTP-072,Forge,redesign,proposed,"Bind reported test results to the exact delivered artifact"
 UTP-073,Forge,redesign,proposed,"Stop waiting for a hung checker without marking the build passed"
+UTP-074,VyralX,redesign,proposed,"Require full review and exact-byte approval for a subtitle short"
+UTP-075,VyralX,redesign,proposed,"Re-render a double-caption defect and verify the replacement"
+UTP-076,Inference,redesign,proposed,"Preserve model identity and caller token budget on cached responses"
+UTP-077,Inference,redesign,proposed,"Compare versioned prompts before admitting a change"
