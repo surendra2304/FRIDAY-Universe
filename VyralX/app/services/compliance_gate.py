@@ -42,9 +42,11 @@ any other caller that marks a video ready.
 from __future__ import annotations
 
 import difflib
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from numbers import Real
 from typing import Any
 
 # --------------------------------------------------------------------------- #
@@ -322,6 +324,16 @@ def caption_sync_metrics(
 # --------------------------------------------------------------------------- #
 # The gate
 # --------------------------------------------------------------------------- #
+def _measured_number(value: Any, *, minimum: float = 0, maximum: float | None = None) -> bool:
+    """Physical measurement values must be real, bounded, and not booleans."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        return False
+    try:
+        return math.isfinite(value) and value >= minimum and (maximum is None or value <= maximum)
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
 def evaluate_compliance_gate(candidate: GateInput | dict[str, Any]) -> GateVerdict:
     """Evaluate every compliance check for one candidate video.
 
@@ -362,8 +374,11 @@ def evaluate_compliance_gate(candidate: GateInput | dict[str, Any]) -> GateVerdi
 
     # 2 — Original commentary is the main content.
     coverage = None
-    if sync.narration_seconds is not None and sync.render_seconds:
-        coverage = sync.narration_seconds / sync.render_seconds
+    if (_measured_number(sync.narration_seconds) and _measured_number(sync.render_seconds)
+            and sync.render_seconds > 0):
+        measured_share = sync.narration_seconds / sync.render_seconds
+        if _measured_number(measured_share):
+            coverage = measured_share
     if not str(inp.script or "").strip():
         add("commentary_main_content", False, "no original script recorded for this video")
     elif inp.source_has_speech is not False:
@@ -389,20 +404,21 @@ def evaluate_compliance_gate(candidate: GateInput | dict[str, Any]) -> GateVerdi
     # 3 — Sync measurements present and inside the VYR-003 thresholds.
     sync_problems: list[str] = []
     deviations = sync.beat_deviations_seconds
-    if not deviations:
-        sync_problems.append("per-beat segment/voice-over deviations not measured")
+    if (not isinstance(deviations, (list, tuple)) or not deviations
+            or not all(_measured_number(value) for value in deviations)):
+        sync_problems.append("per-beat segment/voice-over deviations missing or invalid")
     elif max(deviations) > MAX_BEAT_DEVIATION_SECONDS:
         sync_problems.append(
             f"worst per-beat deviation {max(deviations):.2f}s > {MAX_BEAT_DEVIATION_SECONDS:.2f}s"
         )
-    if sync.caption_match_rate is None:
-        sync_problems.append("caption word-match rate not measured")
+    if not _measured_number(sync.caption_match_rate, maximum=1):
+        sync_problems.append("caption word-match rate missing or invalid")
     elif sync.caption_match_rate < MIN_CAPTION_MATCH_RATE:
         sync_problems.append(
             f"caption word-match rate {sync.caption_match_rate:.2f} < {MIN_CAPTION_MATCH_RATE:.2f}"
         )
-    if sync.caption_offset_max_abs_seconds is None:
-        sync_problems.append("caption-vs-audio offsets not measured")
+    if not _measured_number(sync.caption_offset_max_abs_seconds):
+        sync_problems.append("caption-vs-audio offsets missing or invalid")
     elif sync.caption_offset_max_abs_seconds > MAX_CAPTION_OFFSET_SECONDS:
         sync_problems.append(
             f"max caption offset {sync.caption_offset_max_abs_seconds:.2f}s > {MAX_CAPTION_OFFSET_SECONDS:.2f}s"
@@ -429,8 +445,8 @@ def evaluate_compliance_gate(candidate: GateInput | dict[str, Any]) -> GateVerdi
         claimed_basis = f"licence class {record.get('license_class')!r}"
     if not possibly_claimed:
         add("claimed_short_duration", True, f"no borrowed material ({claimed_basis}) — the claimed-Short limit does not apply")
-    elif sync.render_seconds is None:
-        add("claimed_short_duration", False, f"render duration not measured ({claimed_basis}) — the <60s claimed-Short rule is unverifiable")
+    elif not _measured_number(sync.render_seconds) or sync.render_seconds <= 0:
+        add("claimed_short_duration", False, f"render duration missing or invalid ({claimed_basis}) — the <60s claimed-Short rule is unverifiable")
     elif sync.render_seconds >= CLAIMED_SHORT_LIMIT_SECONDS:
         add(
             "claimed_short_duration", False,
