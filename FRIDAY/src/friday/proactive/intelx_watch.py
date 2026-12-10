@@ -215,6 +215,7 @@ def _empty_state() -> dict[str, Any]:
         "instant_offset": 0,
         "delivered_keys": [],
         "held": [],
+        "pending_digest": None,
         "alert_log": [],
         "malformed_total": 0,
     }
@@ -299,16 +300,18 @@ class IntelxWatchDrainer:
         self._state = state
         return state
 
-    def _persist_state(self) -> None:
+    def _persist_state(self) -> bool:
         if self._state is None:
-            return
+            return False
         try:
             self._state_path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self._state_path.with_suffix(".json.tmp")
             tmp.write_text(json.dumps(self._state, default=str, indent=1), encoding="utf-8")
             os.replace(tmp, self._state_path)
+            return True
         except OSError as exc:
             logger.warning(f"intelx watch drain: could not persist drainer state: {exc}")
+            return False
 
     # -- outbox reading -----------------------------------------------------
 
@@ -520,7 +523,7 @@ class IntelxWatchDrainer:
     def _flush_held(
         self, notifications: Any, state: dict[str, Any], *, now: datetime, report: dict[str, Any]
     ) -> None:
-        if not state["held"] or in_quiet_hours(now):
+        if in_quiet_hours(now):
             return
         held = []
         retry_pending = []
@@ -542,6 +545,10 @@ class IntelxWatchDrainer:
             else:
                 retry_pending.append(item)
         state["held"] = held + retry_pending
+        if state["pending_digest"] and not self._post_pending_digest(
+            notifications, state, now=now, report=report,
+        ):
+            return
         if not held:
             return
         lines = [h["message"] for h in held[:6]]
@@ -550,20 +557,39 @@ class IntelxWatchDrainer:
         )
         if len(held) > len(lines):
             digest += f"\n(+ {len(held) - len(lines)} more alerts)"
-        first_key = held[0]["dedupe_key"]
-        last_key = held[-1]["dedupe_key"]
-        event = {
-            "message": digest,
-            "severity": "info",
-            "trigger": "quiet_hours_digest",
-            "dedupe_key": f"intelx-digest:{first_key}..{last_key}",
+        keys = [h["dedupe_key"] for h in held]
+        state["pending_digest"] = {
+            "keys": keys,
+            "event": {
+                "message": digest,
+                "severity": "info",
+                "trigger": "quiet_hours_digest",
+                "dedupe_key": f"intelx-digest:{keys[0]}..{keys[-1]}",
+            },
         }
-        if self._post(notifications, state, now=now, **event):
-            for h in held:
-                self._mark_delivered(state, h["dedupe_key"])
-            report["flushed"] += len(held)
-            report["posted"] += 1  # the digest itself is one posted notification
-            state["held"] = retry_pending
+        state["held"] = retry_pending
+        # Freeze identity and membership before the external write. A lost
+        # reply (or interruption) must not let later alerts join this batch.
+        if not self._persist_state():
+            state["pending_digest"] = None
+            state["held"] = held + retry_pending
+            report["source_errors"].append("could not checkpoint quiet-hours digest")
+            return
+        self._post_pending_digest(notifications, state, now=now, report=report)
+
+    def _post_pending_digest(
+        self, notifications: Any, state: dict[str, Any], *, now: datetime, report: dict[str, Any]
+    ) -> bool:
+        pending = state["pending_digest"]
+        if not self._post(notifications, state, now=now, **pending["event"]):
+            report["post_failures"] += 1
+            return False
+        for key in pending["keys"]:
+            self._mark_delivered(state, key)
+        report["flushed"] += len(pending["keys"])
+        report["posted"] += 1
+        state["pending_digest"] = None
+        return True
 
     # -- the cycle ------------------------------------------------------------
 
@@ -588,6 +614,8 @@ class IntelxWatchDrainer:
         """
         delivered = set(state["delivered_keys"])
         held_keys = {h["dedupe_key"] for h in state["held"]}
+        if state["pending_digest"]:
+            held_keys.update(state["pending_digest"]["keys"])
         for envelope in envelopes:
             dedupe_key = str(envelope["dedupe_key"])
             if dedupe_key in delivered or dedupe_key in held_keys:

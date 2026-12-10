@@ -590,3 +590,50 @@ def test_intelx_shipper_lost_append_reply_still_produces_one_friday_queue_receip
     assert len(receipts) == 1
     assert receipts[0].metadata["envelope_id"] == alert["envelope_id"]
     assert receipts[0].metadata["url"] == alert["url"]
+
+
+def test_quiet_digest_retry_preserves_batch_when_new_alert_arrives(world, tmp_path):
+    from friday.observability.notifications import NotificationManager
+
+    database = str(tmp_path / "fixture-quiet-digest.sqlite")
+    sink = NotificationManager(database)
+    drainer = world.drainer()
+    assert drainer.run_cycle(sink, now=_at(22, 0))["baseline"]
+    world.append(_envelope("digest-a", title="First held"), _envelope("digest-b", title="Second held"))
+    assert drainer.run_cycle(sink, now=_at(23, 5))["held"] == 2
+
+    class CommitThenLoseReply:
+        def post_notification(self, *args, **kwargs):
+            sink.post_notification(*args, **kwargs)
+            raise RuntimeError("fixture reply lost after durable digest insert")
+
+    drainer.run_cycle(CommitThenLoseReply(), now=_at(7, day=16))
+    [first] = sink.fetch_pending_notifications(mark_delivered=False)
+    assert "First held" in first.message and "Second held" in first.message
+
+    # Neither a later quiet-hours alert nor a replay of the original member
+    # may expand the batch whose durable insert already happened.
+    world.append(_envelope("digest-c", title="Later held"), _envelope("digest-b", title="Second held"))
+    reopened = NotificationManager(database)
+    report = world.drainer().run_cycle(reopened, now=_at(23, 10, day=16))
+    assert report["held"] == 1 and report["duplicates"] == 1
+    world.drainer().run_cycle(reopened, now=_at(7, day=17))
+    rows = reopened.fetch_pending_notifications(mark_delivered=False)
+    assert len(rows) == 2
+    later = next(r for r in rows if r.notification_id != first.notification_id)
+    assert "Later held" in later.message
+    assert "First held" not in later.message and "Second held" not in later.message
+
+
+def test_digest_is_not_posted_without_a_durable_checkpoint(world, monkeypatch):
+    drainer = world.drainer()
+    _baseline(world, drainer, when=_at(22))
+    world.append(_envelope("checkpoint-fault"))
+    assert drainer.run_cycle(world.notifications, now=_at(23, 5))["held"] == 1
+    with monkeypatch.context() as fault:
+        fault.setattr(drainer, "_persist_state", lambda: False)
+        report = drainer.run_cycle(world.notifications, now=_at(7, day=16))
+    assert "could not checkpoint quiet-hours digest" in report["source_errors"]
+    assert not world.notifications.posted
+    report = world.drainer().run_cycle(world.notifications, now=_at(7, 5, day=16))
+    assert report["flushed"] == 1 and len(world.notifications.posted) == 1
