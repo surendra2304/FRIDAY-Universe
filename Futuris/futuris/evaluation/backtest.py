@@ -87,6 +87,20 @@ def validate_backtest_leakage(
     return True
 
 
+def _probability_pairs(
+    pairs: list[tuple[Forecast, Outcome]],
+) -> tuple[list[float], list[bool]]:
+    """An omitted probability is not a forecast of zero risk."""
+    probabilities: list[float] = []
+    events: list[bool] = []
+    for forecast, outcome in pairs:
+        chance = forecast.probability
+        if chance is not None and 0 <= chance <= 1 and outcome.event_occurred is not None:
+            probabilities.append(chance)
+            events.append(outcome.event_occurred)
+    return probabilities, events
+
+
 @dataclass
 class HorizonMetrics:
     """Evaluation metrics for a specific forecast horizon.
@@ -108,6 +122,8 @@ class HorizonMetrics:
     interval_width: float
     sample_count: int
     unscored_count: int = 0
+    probability_sample_count: int = 0
+    brier_delta_vs_uniform: float = float("nan")
 
 
 @dataclass
@@ -225,8 +241,8 @@ class BacktestEngine:
         # pairs. Unscored origins contribute to no metric and no outcome.
         predictions = [f.prediction for f in scored]
         actuals = [o.observed_value for o in outcomes]
-        probabilities = [f.probability or 0.0 for f in scored]
-        event_actuals = [o.event_occurred or False for o in outcomes]
+        scored_pairs = list(zip(scored, outcomes, strict=True))
+        probabilities, event_actuals = _probability_pairs(scored_pairs)
         lowers = [f.range_lower for f in scored]
         uppers = [f.range_upper for f in scored]
 
@@ -234,15 +250,20 @@ class BacktestEngine:
             global_mae = mae(actuals, predictions)
             global_rmse = rmse(actuals, predictions)
             global_mape = mape(actuals, predictions)
-            global_brier = brier_score(event_actuals, probabilities)
-            global_ece = calibration_error(event_actuals, probabilities)
             global_cov = interval_coverage(actuals, lowers, uppers)
             global_width = interval_width(lowers, uppers)
         else:
             # Nothing was genuinely observed: metrics are undefined (NaN),
             # never 0.0 — a zero would read as a perfect backtest.
             global_mae = global_rmse = global_mape = float("nan")
-            global_brier = global_ece = global_cov = global_width = float("nan")
+            global_cov = global_width = float("nan")
+
+        global_brier = global_ece = brier_delta = float("nan")
+        if probabilities:
+            global_brier = brier_score(event_actuals, probabilities)
+            global_ece = calibration_error(event_actuals, probabilities)
+            # Fixed 50% event baseline built without observations or training.
+            brier_delta = global_brier - brier_score(event_actuals, [0.5] * len(event_actuals))
 
         horizon_hr = int(horizon.total_seconds() // 3600)
         h_metrics = HorizonMetrics(
@@ -256,21 +277,30 @@ class BacktestEngine:
             interval_width=round(global_width, 4),
             sample_count=len(outcomes),
             unscored_count=unscored_count,
+            probability_sample_count=len(probabilities),
+            brier_delta_vs_uniform=round(brier_delta, 4),
         )
 
-        model_name = forecasts[0].model_version.split("@")[0] if forecasts else "unknown"
-        metrics_by_model = {
-            model_name: {
-                "mae": round(global_mae, 4),
-                "rmse": round(global_rmse, 4),
-                "mape": round(global_mape, 4),
-                "brier_score": round(global_brier, 4),
+        by_model: dict[str, list[tuple[Forecast, Outcome]]] = {
+            f.model_version.split("@", 1)[0]: [] for f in forecasts
+        } or {"unknown": []}
+        for forecast, outcome in scored_pairs:
+            by_model[forecast.model_version.split("@", 1)[0]].append((forecast, outcome))
+        metrics_by_model = {}
+        calibration_curves = {}
+        for model_name, pairs in by_model.items():
+            model_actuals = [outcome.observed_value for _, outcome in pairs]
+            model_predictions = [forecast.prediction for forecast, _ in pairs]
+            model_probs, model_events = _probability_pairs(pairs)
+            metrics_by_model[model_name] = {
+                "mae": round(mae(model_actuals, model_predictions), 4) if pairs else float("nan"),
+                "rmse": round(rmse(model_actuals, model_predictions), 4) if pairs else float("nan"),
+                "mape": round(mape(model_actuals, model_predictions), 4) if pairs else float("nan"),
+                "brier_score": round(brier_score(model_events, model_probs), 4) if model_probs else float("nan"),
             }
-        }
-
-        cal_curve = self.calibration_analyzer.compute_reliability_curve(
-            probabilities, event_actuals
-        )
+            calibration_curves[model_name] = self.calibration_analyzer.compute_reliability_curve(
+                model_probs, model_events
+            )
 
         if outcomes:
             summary = (
@@ -278,8 +308,16 @@ class BacktestEngine:
                 f"{len(forecasts)} forecasts, {len(outcomes)} scored, "
                 f"{unscored_count} unscored (no observation at expiry; excluded "
                 f"from all metrics). MAE: {global_mae:.2f}, RMSE: {global_rmse:.2f}, "
-                f"Coverage: {global_cov * 100:.1f}%, ECE: {global_ece:.4f}"
+                f"Coverage: {global_cov * 100:.1f}%. "
             )
+            if probabilities:
+                summary += (
+                    f"{len(probabilities)} probability forecasts, Brier: {global_brier:.4f}, "
+                    f"delta vs fixed 50% baseline: {brier_delta:+.4f} (lower is better), "
+                    f"ECE: {global_ece:.4f}"
+                )
+            else:
+                summary += "Probability metrics unavailable: no paired probabilities and observed events."
         else:
             summary = (
                 f"Backtest for {target} ({start_date.date()} to {end_date.date()}): "
@@ -295,7 +333,7 @@ class BacktestEngine:
             total_forecasts=len(forecasts),
             metrics_by_model=metrics_by_model,
             metrics_by_horizon={f"{horizon_hr}h": h_metrics},
-            calibration_curves={model_name: cal_curve},
+            calibration_curves=calibration_curves,
             coverage_table={f"{horizon_hr}h": round(global_cov, 4)},
             summary_text=summary,
             scored_forecasts=len(outcomes),
