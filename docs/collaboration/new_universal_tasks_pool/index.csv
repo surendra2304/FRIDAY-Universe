@@ -210,7 +210,7 @@ UTP-208,Integration,redesign,proposed,Validate a proposed host move before it ca
 UTP-209,Integration,redesign,proposed,Separate a capacity observation from a provisioning decision
 UTP-210,Integration,redesign,proposed,Recover an interrupted dispatch in a fixture without resetting healthy lanes
 UTP-211,VyralX,new,proposed,Do not certify a clip using invalid audio or caption measurements
-UTP-212,Futuris,new,proposed,Defer measured outcomes when the latest timestamp contains conflicting values
+UTP-212,Futuris,new,implemented,Defer measured outcomes when the latest timestamp contains conflicting values
 UTP-213,Inference,redesign,proposed,Hold the requested response contract version stable across provider fallback
 UTP-214,Inference,redesign,proposed,Explain each fixture routing decision with the actual evaluated inputs
 UTP-215,Inference,redesign,proposed,Distinguish a responding endpoint from the intended worker and resource state
@@ -230,5 +230,17 @@ UTP-228,Inference,redesign,proposed,Return a typed intent outcome when the class
 UTP-229,Integration,redesign,proposed,Keep validation failures visible when a focused run passes
 UTP-230,Forge,redesign,proposed,Keep the self-improvement report useful when only partial evidence is available
 UTP-231,Stratex,redesign,proposed,Keep historical research closure separate from acceptance of demo execution
-UTP-232,Stratex,redesign,proposed,Treat equivalent archived position-side names consistently in demo duplicate detection
+UTP-232,Stratex,redesign,implemented,Use the correct archived reopen time across demo side-label aliases
 UTP-233,FRIDAY,redesign,proposed,Keep the real Inference model identity intact when a cached answer is replayed
+UTP-234,Memora,redesign,proposed,Detect an inconsistent fixture service identity before dispatching a stored-memory request
+UTP-235,Sentinel,redesign,proposed,Compare declared private ingress with a local configuration manifest
+UTP-236,Integration,redesign,proposed,Verify a dummy secret no longer appears in a proposed artifact without rewriting history
+UTP-237,FRIDAY,redesign,proposed,Compare two configured speech modes using the same consented local audio
+UTP-238,FRIDAY,redesign,proposed,Never infer permission to act from a voice name or greeting alone
+UTP-239,Integration,redesign,proposed,Keep fleet storage inventory claims scoped to declared and independently observed paths
+UTP-240,Stratex,redesign,proposed,Keep stored demo research outputs attributable after a failed local persistence attempt
+UTP-241,Stratex,redesign,proposed,Keep demo-only readiness distinct from archived service deployment declarations
+UTP-242,Forge,redesign,proposed,Separate authorization to inspect a local utility from permission to adapt it
+UTP-243,Forge,redesign,proposed,Run a five-case reliability battery without granting a generated artifact extra permission
+UTP-244,Integration,redesign,proposed,Create a synthetic life-calendar artifact and keep local generation separate from delivery
+UTP-245,Stratex,redesign,proposed,Validate research provenance and flags without activating synthetic strategies

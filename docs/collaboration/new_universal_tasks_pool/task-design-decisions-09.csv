@@ -32,4 +32,4 @@ FU-1878,hold_historical_ci_evidence,UTP-229,Keep validation failures visible whe
 FU-1933,hold_named_self_upgrade_evidence,UTP-230,Keep the self-improvement report useful when only partial evidence is available
 FU-2027,hold_authoritative_source,UTP-228,Return a typed intent outcome when the classifier passes its deadline
 FU-2030,hold_authoritative_source,UTP-233,Keep the real Inference model identity intact when a cached answer is replayed
-FU-2073,blocked_authoritative_source,UTP-232,Treat equivalent archived position-side names consistently in demo duplicate detection
+FU-2073,blocked_authoritative_source,UTP-232,Use the correct archived reopen time across demo side-label aliases

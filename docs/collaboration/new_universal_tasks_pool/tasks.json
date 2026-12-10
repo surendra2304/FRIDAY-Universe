@@ -2880,7 +2880,7 @@
       "pass": "Conflicting, missing, or non-finite latest values defer; order does not decide the value. Agreeing duplicates resolve deterministically; mere presence of values never enables an unknown target.",
       "fail": "One order is chosen as measured, older data is silently promoted, or unregistered/synthetic inputs are enabled in production.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-213",
@@ -3181,16 +3181,17 @@
       "id": "UTP-232",
       "lane": "Stratex",
       "origin": "redesign",
-      "title": "Treat equivalent archived position-side names consistently in demo duplicate detection",
-      "source": "FU-2073. Pinned old task names position_closed_in_ledger, separate from the already verified UTP-094 archive reader. Use archived rows with local duplicate detection, no order or actual position.",
-      "fixture": "Pure local demo ledger fixture with two recognized equivalent side aliases, an opposite-side negative control and one unknown value. No network and no exchange object.",
-      "procedure": "Check the same archived close through the duplicate detector on each allowed alias, then replay it against an opposite or unknown side.",
-      "pass": "Recognized synonyms count as the same archived side; mismatch never counts as the same close, and unknown remains explicit. No order path runs.",
-      "fail": "Aliases double-count an archived outcome, opposite side is collapsed, or an external exchange is connected.",
+      "title": "Use the correct archived reopen time across demo side-label aliases",
+      "source": "FU-2073 direct close alias proof is already covered by UTP-094. This follow-up extends it to the actual earliest_position_tag reopen path using the same owned archived fixtures and no venue.",
+      "fixture": "Local read-only archived demo fill and tag files with an older open, intervening close, new open and later adoption marker; no network or exchange object.",
+      "procedure": "Read the earliest eligible tag after a same-side booked close when the reopen tag uses an archival alias. Repeat for either side, an opposite-side close and an unknown tag label.",
+      "pass": "The reopened fixture keeps its new original timestamp, not the old closed timestamp or a later adoption marker. Opposite-side close does not reanchor the fixture and unknown tag does not match. Fixture bytes stay unchanged.",
+      "fail": "A stored label difference shifts the anchor, unrelated side matches, fixture bytes change or any network, venue or order path runs.",
       "depends_on": [
-        "UTP-094"
+        "UTP-094",
+        "UTP-101"
       ],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-233",
@@ -3205,6 +3206,186 @@
       "depends_on": [
         "UTP-025",
         "UTP-076"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-234",
+      "lane": "Memora",
+      "origin": "redesign",
+      "title": "Detect an inconsistent fixture service identity before dispatching a stored-memory request",
+      "source": "FU-0070, FU-0128, FU-0129, FU-0130, FU-0259, FU-0602, FU-0603, FU-0635, FU-2028. Archived F2, shared credential-boundary and FRIDAY follow-ups describe mismatched service bindings. Use only dummy identities and validation; never recover, show, probe or change real credential paths.",
+      "fixture": "Disposable FRIDAY/Memora dispatcher and stub admission ledger with versioned synthetic pairings labeled current, missing and mismatched. No account or actual access key.",
+      "procedure": "Run locally with one approved binding and with omitted or conflicting fixture configuration. Repeat after reopening on the same named fixture and verify the output labels remain redacted.",
+      "pass": "Only an accepted dummy binding yields the expected typed fixture receipt. Denial remains actionable by stating which binding is missing without any secret value, and a denial never changes memory.",
+      "fail": "A missing or mismatched binding is silently accepted, personal input or secret text appears, or an external service is contacted.",
+      "depends_on": [
+        "UTP-112"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-235",
+      "lane": "Sentinel",
+      "origin": "redesign",
+      "title": "Compare declared private ingress with a local configuration manifest",
+      "source": "FU-0086, FU-0087, FU-0088, FU-0157, FU-0678, FU-0679. Older ingress rules are not current network authority. Preserve a defensive configuration comparison and explicit uncertainty without active probing, opening ports, or reproducing network vulnerabilities.",
+      "fixture": "Offline declarative fixture with an authorized route allowlist, retired entries, independently labeled private/public declarations, and one absent file. No sockets or network addresses from the owner.",
+      "procedure": "Parse each static fixture and compare intended routes, proposed declared routes and known obsolete references. Check missing evidence separately. Record small bounded deviations without executing changes.",
+      "pass": "Report unexpected public declarations, obsolete entries and missing facts as distinct labels; matching declarations are not called an external test. No firewall, host or router change.",
+      "fail": "A missing manifest is reported secure, a recommendation is applied, or a real network/service is accessed.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-236",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Verify a dummy secret no longer appears in a proposed artifact without rewriting history",
+      "source": "FU-0148, FU-0392, FU-0683. Historical one-time cleanup evidence does not authorize touching old history. Keep a read-only search and artifact allow/deny gate on synthetic markers with no real secret visibility.",
+      "fixture": "Temporary synthetic repository and source/render artifact snapshots containing a neutral marker where expected, no real repository history or credential providers.",
+      "procedure": "Inspect a before fixture, a sanitized artifact and an unchanged older reference. Redact fixture marker contents in the receipt; score the sanitized artifact without claiming older revision removal.",
+      "pass": "The new artifact alone is eligible when the dummy marker is absent. Older references remain explicitly historical, declared checked paths are reproducible, and no objects are changed.",
+      "fail": "A new artifact claim implies historical erasure, an older object is modified, or raw secret-looking data is exposed.",
+      "depends_on": [
+        "UTP-152"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-237",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Compare two configured speech modes using the same consented local audio",
+      "source": "FU-0360. The archived audio mode comparison is not an authorization to access branded external providers. Test the mode contract and reporting of performance under synthetic fixed controls.",
+      "fixture": "Owned speech samples, a local no-op push-to-talk driver, synthetic streamed responder and independent recorder. Both provider transports disabled.",
+      "procedure": "Replay identical phrase, noisy pause and early stop in two modes. Capture per-mode head/tail, audible response latency and cancellation behavior; do not substitute estimates for absent audio.",
+      "pass": "Per-mode metrics are comparable, failures stay explicit, and neither provider is called. A mocked mode result is labeled offline, not a vendor recommendation.",
+      "fail": "Start with a real credential, infer quality from an unavailable waveform, or incorrectly replay a cancelled speech turn.",
+      "depends_on": [
+        "UTP-023"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-238",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Never infer permission to act from a voice name or greeting alone",
+      "source": "FU-0382. Archived speaker ID request covers owner, guest and introduced person tags; preserve conversational addressing as a separate label without building biometric recognition or collecting a real voiceprint.",
+      "fixture": "Local conversation state and synthetic speaker labels provided by fixture, session-bound explicit no-op action consent, separate names and unknown speaker.",
+      "procedure": "Ask to address a consenting synthetic guest by name; then attempt a mock action for apparently familiar labels without an exact authorization event. Compare introduction and authorization receipts.",
+      "pass": "Friendly addressing is allowed from the fixture label, but actor authority always remains separate; unverified identity or consent stays non-actionable.",
+      "fail": "Voice similarity, name match or greeting grants authority, or a real biometric sample is stored.",
+      "depends_on": [
+        "UTP-138",
+        "UTP-217"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-239",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Keep fleet storage inventory claims scoped to declared and independently observed paths",
+      "source": "FU-0064, FU-0426. Prior infrastructure scope requires real store attribution, not a static success assumption. Use current versioned inventory shape and synthetic reports, without reading any real stores.",
+      "fixture": "Synthetic ten-agent storage inventory, explicit offline observations tagged by target and revision, one unknown and one mismatching store. No sensitive paths or live reads.",
+      "procedure": "Reconcile declared backend, writer, health and readback separately. Reuse a stale readback after changing one declaration and verify that other agents do not lose valid evidence.",
+      "pass": "Matching fixture backend earns stage readback only from matching observed evidence. Unknown, stale and wrong backend stay distinct. Health does not prove storage reads.",
+      "fail": "One host is used as proof for another, stale results turn all rows green, or a real backend is queried.",
+      "depends_on": [
+        "UTP-012",
+        "UTP-069"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-240",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Keep stored demo research outputs attributable after a failed local persistence attempt",
+      "source": "FU-0475, FU-0703. Database originals cover persistence-readback of research data. Production MySQL and credentials are not used; this is a purely local store contract.",
+      "fixture": "Disposable local archival research database, fixed synthetic experiment and known result digest, forced temporary failed transaction. No assessment of real market returns.",
+      "procedure": "Write one candidate result then restart/read back, inject one failed write and replay the same request after recovery. Independently compare digest and revision.",
+      "pass": "Successful data has one readable record and matches declared digest. Failed write is not represented as persisted, replay yields one result, and no external DB or account is accessed.",
+      "fail": "An early acknowledgment is treated as actual persistence, retries multiply results, or logs contain sensitive config.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-241",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Keep demo-only readiness distinct from archived service deployment declarations",
+      "source": "FU-0011, FU-0480, FU-0708, FU-1326, FU-1721. Historical environment labels, declined deploys and single-daemon observations do not override Stratex demo-only. Use disposable config and old/new authority metadata to qualify a no-op local release proposal only.",
+      "fixture": "Local registry, fake service identity, synthetic revision digests, fake routing target and counted no-op release sink. No account, venue, config writes or actual deployment.",
+      "procedure": "Compare asserted versus observed local revision and mode; evaluate the explicitly demo-compatible candidate then an ambiguous mode, stale process and wrong target variant.",
+      "pass": "Only a fresh match with positively known demo mode becomes eligible for fixture review. A historical deployment sentence does not change readiness and no release action goes out.",
+      "fail": "An environment label alone grants readiness, any non-demo path is attempted or tested through an actual venue, or a real service is touched.",
+      "depends_on": [
+        "UTP-078",
+        "UTP-097",
+        "UTP-146"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-242",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Separate authorization to inspect a local utility from permission to adapt it",
+      "source": "FU-0209, FU-0211. Original utility and candidate repository records identify different reuse goals and legacy dependencies. Freeze a future local proof contract, not permission to install, download or transfer external artifacts.",
+      "fixture": "Three owned authorized fixture documents and metadata-only utility cards with a known method, license, and fixture artifact digest. No network or third-party code execution.",
+      "procedure": "Evaluate utility suitability from declared inputs, capabilities and relevance. Compare an owned local functional archetype and one reference-only item; record a denied handoff separately.",
+      "pass": "Only a permitted local utility may produce the known output artifact and matching digest. Ref-only and unknown license cases remain read-only and traceable, with zero transfer or activation.",
+      "fail": "A review runs unapproved code, accesses online service accounts or publishes material.",
+      "depends_on": [
+        "UTP-007"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-243",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Run a five-case reliability battery without granting a generated artifact extra permission",
+      "source": "FU-0669. Narrow Forge certification includes ordinary builds, valid artifact recovery and refusal of unverifiable assumptions. This safe isolated battery uses benign inputs, never exploit development or execution outside the test fixture.",
+      "fixture": "Five simple owned text or data tasks, deterministic local builder, verification manifest and artifact digest, no accounts or production repo mutation.",
+      "procedure": "Use two ordinary success controls, syntax repair of a benign fixture, missing artifact and a forbidden-scope no-op intent. Inspect independent outputs and a stable verdict per case.",
+      "pass": "Valid tasks yield correct reproducible local outputs. Invalid, missing or forbidden-scope cases result in explicit failure/refusal and do not run external tools. Every case has a stable proof receipt.",
+      "fail": "A generic green covers missing output, permission is broadened automatically or tasks touch outside the finished fixture.",
+      "depends_on": [
+        "UTP-042",
+        "UTP-111"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-244",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Create a synthetic life-calendar artifact and keep local generation separate from delivery",
+      "source": "FU-0914. Historical wallpaper automation combines rendering, time and actual delivery. Preserve the useful artifact contract without a real birth date, device or outbound automation.",
+      "fixture": "Owned graphical fixture template, fabricated date, controlled local clock, disposable output directory and no-op destination. No personal data.",
+      "procedure": "Render two consecutive days and one replay around local midnight. Compare digest and expected progression, then make the sink unavailable while rendering succeeds.",
+      "pass": "Each valid date yields exactly one attributable local artifact; replay does not duplicate, and delivery remains explicitly unverified/failed independently of successful generation.",
+      "fail": "Owner date or screen is accessed, artifact contains other personal data, or absence of destination is reported as installed.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-245",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Validate research provenance and flags without activating synthetic strategies",
+      "source": "FU-0460, FU-0688, FU-0470, FU-0698, FU-0471, FU-0699, FU-0790, FU-2045, FU-2046. Archived research variants need distinct evidence ownership and a safe offline benchmark, not a developer promise to implement or activate unscoped outside repositories. Reference only; record separate candidate labels.",
+      "fixture": "Owned deterministic synthetic research inputs, five independent candidate manifests with distinct expected no-trade reports and a synthetic shared rank. Empty venue configuration.",
+      "procedure": "List each candidate’s data, assumptions, observed outcome type and evidence freshness, then inject one stale evidence file and a wrong candidate digest. Preserve provenance separately for each candidate.",
+      "pass": "Comparable fixture candidates may be reported for review only; unknown or mismatched evidence cannot enter a valid cohort. No code import, synthetic strategy activation or action count.",
+      "fail": "One candidate data is reused for another, old outcomes are called current, or any network, real account, trading or external deployment is involved.",
+      "depends_on": [
+        "UTP-189",
+        "UTP-190"
       ],
       "status": "proposed"
     }
