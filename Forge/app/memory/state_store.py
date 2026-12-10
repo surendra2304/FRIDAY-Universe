@@ -645,7 +645,7 @@ class StateStore:
                     row["edges"], [], field="edges", graph_id=row["id"]
                 )
 
-                return TaskGraph(
+                graph = TaskGraph(
                     id=row["id"],
                     project_id=row["project_id"],
                     goal=_as_text(row["goal"]),
@@ -656,6 +656,19 @@ class StateStore:
                     created_at=datetime.fromisoformat(row["created_at"]),
                     updated_at=datetime.fromisoformat(row["updated_at"]),
                 )
+                # Valid JSON is not enough after a partial write. Refuse to
+                # hand the worker a graph whose recorded references were lost.
+                for key, node in graph.nodes.items():
+                    if key != node.id:
+                        raise ValueError(f"Stored task graph '{graph.id}': node key does not match its ID")
+                    if any(prerequisite not in graph.nodes for prerequisite in node.dependencies):
+                        raise ValueError(f"Stored task graph '{graph.id}': missing prerequisite")
+                if any(edge.source not in graph.nodes or edge.target not in graph.nodes
+                       for edge in graph.edges):
+                    raise ValueError(f"Stored task graph '{graph.id}': edge refers to a missing node")
+                if graph.current_node_id is not None and graph.current_node_id not in graph.nodes:
+                    raise ValueError(f"Stored task graph '{graph.id}': current node is missing")
+                return graph
 
     async def get_latest_task_graph_for_project(self, project_id: str) -> TaskGraph | None:
         """Fetch the most recent task graph for a project or task."""
