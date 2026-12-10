@@ -28,22 +28,27 @@ class ApprovalManager:
             action_type=action.action_type,
             expires_at=time.time() + ttl,
         )
-        self.store.save_approval(approval)
-        return approval
+        return self.store.register_approval(approval)
 
     def decide(self, approval_id: str, *, approve: bool) -> Approval:
         current = self.store.get_approval(approval_id)
         if current is None:
             raise KeyError(approval_id)
-        if current.expires_at <= time.time():
-            updated = replace(current, status=ApprovalStatus.EXPIRED)
+        if current.status not in {ApprovalStatus.PENDING, ApprovalStatus.APPROVED}:
+            return current
+        now = time.time()
+        if current.expires_at <= now:
+            target = ApprovalStatus.EXPIRED
+        elif current.status == ApprovalStatus.APPROVED and approve:
+            return current
         else:
-            updated = replace(
-                current,
-                status=ApprovalStatus.APPROVED if approve else ApprovalStatus.REJECTED,
-            )
-        self.store.save_approval(updated)
-        return updated
+            target = ApprovalStatus.APPROVED if approve else ApprovalStatus.REJECTED
+        if self.store.transition_approval(current, target, now=now):
+            return replace(current, status=target)
+        latest = self.store.get_approval(approval_id)
+        if latest is None:
+            raise KeyError(approval_id)
+        return latest
 
     def consume(self, action: ActionRequest) -> Approval:
         current = self.store.get_approval("appr_" + action.id)
@@ -51,7 +56,8 @@ class ApprovalManager:
             raise PermissionError("approval not found")
         if current.status != ApprovalStatus.APPROVED:
             raise PermissionError(f"approval status is {current.status}")
-        if current.expires_at <= time.time():
+        now = time.time()
+        if current.expires_at <= now:
             raise PermissionError("approval expired")
         if (
             current.fingerprint != action.fingerprint()
@@ -59,6 +65,6 @@ class ApprovalManager:
             or current.tenant_id != action.actor.tenant_id
         ):
             raise PermissionError("approval is not bound to this exact action")
-        consumed = replace(current, status=ApprovalStatus.CONSUMED)
-        self.store.save_approval(consumed)
-        return consumed
+        if not self.store.transition_approval(current, ApprovalStatus.CONSUMED, now=now):
+            raise PermissionError("approval is no longer available")
+        return replace(current, status=ApprovalStatus.CONSUMED)

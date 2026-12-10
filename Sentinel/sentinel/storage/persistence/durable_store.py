@@ -37,10 +37,13 @@ from sqlalchemy import (
     bindparam,
     create_engine,
     delete,
+    insert,
     select,
     text,
     update,
 )
+
+from sqlalchemy.exc import IntegrityError
 
 from sentinel.config.settings import get_settings
 from sentinel.core.gateway.models import Approval, ApprovalStatus, ExecutionResult
@@ -197,6 +200,52 @@ class SentinelPersistence:
             }
         )
         self._upsert(approvals_table, row, ["approval_id"])
+
+    def register_approval(self, approval: Approval) -> Approval:
+        """Create an approval once; retrying preserves the original binding and state."""
+        row = normalise_row({
+            "approval_id": approval.id, "fingerprint": approval.fingerprint,
+            "actor_id": approval.actor_id, "tenant_id": approval.tenant_id,
+            "action_type": approval.action_type, "status": approval.status.value,
+            "expires_at": approval.expires_at, "nonce": approval.nonce,
+        })
+        try:
+            with self.lock, self._engine.begin() as conn:
+                conn.execute(insert(approvals_table).values(**row))
+        except IntegrityError:
+            existing = self.get_approval(approval.id)
+            if existing is None:
+                raise
+            if (
+                existing.fingerprint, existing.actor_id, existing.tenant_id, existing.action_type,
+            ) != (approval.fingerprint, approval.actor_id, approval.tenant_id, approval.action_type):
+                raise PermissionError("approval ID already belongs to a different action") from None
+            return existing
+        return approval
+
+    def transition_approval(
+        self, current: Approval, target: ApprovalStatus, *, now: float,
+    ) -> bool:
+        """Compare and update a persisted approval in one database statement."""
+        allowed = {
+            ApprovalStatus.PENDING: {ApprovalStatus.APPROVED, ApprovalStatus.REJECTED, ApprovalStatus.EXPIRED},
+            ApprovalStatus.APPROVED: {ApprovalStatus.CONSUMED, ApprovalStatus.REJECTED, ApprovalStatus.EXPIRED},
+        }
+        if target not in allowed.get(current.status, set()):
+            raise ValueError("invalid approval transition")
+        expiry = (
+            approvals_table.c.expires_at <= now
+            if target == ApprovalStatus.EXPIRED else approvals_table.c.expires_at > now
+        )
+        stmt = update(approvals_table).where(
+            approvals_table.c.approval_id == current.id,
+            approvals_table.c.nonce == current.nonce,
+            approvals_table.c.status == current.status.value,
+            expiry,
+        ).values(status=target.value)
+        with self.lock, self._engine.begin() as conn:
+            result = conn.execute(stmt)
+            return result.rowcount == 1
 
     def get_approval(self, approval_id: str) -> Approval | None:
         stmt = select(approvals_table).where(approvals_table.c.approval_id == approval_id)

@@ -90,3 +90,35 @@ class DurableFixtureApprovals(unittest.TestCase):
                 with self.subTest(task=item.id), self.assertRaises(PermissionError):
                     self.effect(mgr, item)
         self.assertEqual(self.effects, [])
+
+    def test_remount_preserves_original_approval_identity_and_operator_decision(self):
+        action = self.fixture("owned-remount")
+        with SentinelPersistence(self.url) as store:
+            manager = ApprovalManager(store)
+            original = manager.request(action, ttl=60)
+            manager.decide(original.id, approve=True)
+        with SentinelPersistence(self.url, create_schema=False) as store:
+            manager = ApprovalManager(store)
+            resumed = manager.request(action, ttl=120)
+            self.assertEqual((resumed.id, resumed.nonce, resumed.expires_at),
+                             (original.id, original.nonce, original.expires_at))
+            self.assertEqual(resumed.status, ApprovalStatus.APPROVED)
+            self.effect(manager, action)
+            self.assertEqual(manager.decide(original.id, approve=True).status, ApprovalStatus.CONSUMED)
+            self.assertEqual(manager.request(action).status, ApprovalStatus.CONSUMED)
+            self.assertEqual(store.count_approvals(), 1)
+        self.assertEqual(self.effects, [(original.id, "owned local assessment")])
+
+    def test_separate_store_compare_update_preserves_an_operator_revocation(self):
+        action = self.fixture("owned-revocation")
+        with SentinelPersistence(self.url) as first, SentinelPersistence(self.url, create_schema=False) as second:
+            primary, reviewer = ApprovalManager(first), ApprovalManager(second)
+            approved = primary.decide(primary.request(action).id, approve=True)
+            self.assertEqual(reviewer.decide(approved.id, approve=False).status, ApprovalStatus.REJECTED)
+            # Check the defensive conditional write directly, without executing an action.
+            self.assertFalse(first.transition_approval(
+                approved, ApprovalStatus.CONSUMED, now=approved.expires_at - 1
+            ))
+            self.assertEqual(first.get_approval(approved.id).status, ApprovalStatus.REJECTED)
+            self.assertEqual(primary.decide(approved.id, approve=True).status, ApprovalStatus.REJECTED)
+            self.assertEqual(self.effects, [])
