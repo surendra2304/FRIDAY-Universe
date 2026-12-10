@@ -274,3 +274,4 @@ UTP-272,Inference,redesign,proposed,Resolve overlapping task categories through 
 UTP-273,Integration,new,implemented,Stop FRIDAY from retrying a terminal Cortex decision refusal
 UTP-274,IntelX,new,implemented,Recover a lost local watch delivery acknowledgment without a duplicate note
 UTP-275,Cortex,new,implemented,Refuse malformed decision scores without overwriting a valid measurement
+UTP-276,VyralX,new,implemented,Publish a local FFmpeg preview atomically without deleting a previously completed result

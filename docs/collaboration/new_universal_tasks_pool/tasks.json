@@ -3847,6 +3847,22 @@
         "UTP-273"
       ],
       "status": "implemented"
+    },
+    {
+      "id": "UTP-276",
+      "lane": "VyralX",
+      "origin": "new",
+      "title": "Publish a local FFmpeg preview atomically without deleting a previously completed result",
+      "source": "New concrete failure found during UTP-010/032. Actual render_video previously wrote directly to the final destination and removed that path on failure; local filesystem only, never external publication.",
+      "fixture": "Owned synthetic color and 440 Hz source audio, generated ASS caption and normal VyralX renderer with disposable settings. Include a corrupt owned input and controlled timeout; no external sources, account, or publisher.",
+      "procedure": "Render one subtitle-first short, independently inspect pixels before, during and after the cue and verify source audio retained after encoding. Attempt a corrupt and timed-out replacement of a completed fixture file.",
+      "pass": "A real 1080x1920 rendered artifact contains the timed visible caption and one retained source tone; failed replacements never change the old completed bytes or expose partial output.",
+      "fail": "A corrupt or interrupted render removes the prior result, writes partial bytes to the final destination, claims a successful new preview, or triggers publishing.",
+      "depends_on": [
+        "UTP-010",
+        "UTP-032"
+      ],
+      "status": "implemented"
     }
   ]
 }
