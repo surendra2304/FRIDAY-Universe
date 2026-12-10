@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 import fnmatch
+import math
 from pathlib import Path
 from typing import Protocol
 from uuid import uuid4
@@ -238,7 +239,20 @@ class TargetValueResolutionRuleV1:
             raise ResolutionNotReadyError(
                 f"latest observation for {forecast.target!r} is outside the allowed expiry window"
             )
-        value = float(window["value"].iloc[-1])
+        # No row order is authoritative when multiple observations carry
+        # the same latest timestamp. Identical repeats are harmless; a
+        # disagreement or invalid sample leaves the outcome unmeasured.
+        if "value" not in window.columns:
+            raise ResolutionNotReadyError(f"no measured values for {forecast.target!r}")
+        try:
+            readings = [float(raw) for raw in window.loc[window.index == observed_at, "value"]]
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ResolutionNotReadyError(f"invalid measurement for {forecast.target!r}") from exc
+        if not readings or not all(map(math.isfinite, readings)):
+            raise ResolutionNotReadyError(f"invalid measurement for {forecast.target!r}")
+        if len(set(readings)) != 1:
+            raise ResolutionNotReadyError(f"conflicting latest measurements for {forecast.target!r}")
+        value = readings[0]
         return Outcome(
             outcome_id=uuid4(),
             forecast_id=forecast.forecast_id,
