@@ -340,18 +340,38 @@ class OrchestratorCore:
                 task_id, TaskState.RUNNING, reason="Executing ready DAG wave"
             )
 
-        graph = await self.store.get_latest_task_graph_for_project(task_id)
-        if not graph:
-            raise ValueError(f"Task graph for task '{task_id}' not found")
-        if not graph.nodes:
-            # TASK-FRG-012: an existing graph row with zero nodes is store
-            # corruption, never a finished build — ExecutableTaskDAG
-            # treats an empty node set as completed, which is how the
-            # CLOB-corruption drain fake-completed production builds.
-            raise ValueError(
-                f"Task graph '{graph.id}' for task '{task_id}' contains no "
-                "nodes; refusing to treat an empty graph as a completed build."
+        # UTP-035: refuse missing or invalid persisted graphs and leave a
+        # durable failure receipt before aborting execution. A raised error
+        # alone left direct callers' tasks in RUNNING after a restart.
+        graph_error = None
+        graph = None
+        try:
+            graph = await self.store.get_latest_task_graph_for_project(task_id)
+        except (ValueError, TypeError):
+            graph_error = ("invalid", "Stored task graph is invalid; refusing execution.")
+        else:
+            if graph is None:
+                graph_error = ("missing", "Task graph not found; refusing execution.")
+            elif not graph.nodes:
+                graph_error = ("empty", "Task graph contains no nodes; refusing execution.")
+
+        if graph_error is not None:
+            code, reason = graph_error
+            # Do not overwrite a pause or cancellation observed during loading.
+            current = await self.store.get_task(task_id)
+            if current is not None and current.state in (
+                TaskState.CANCELLED, TaskState.BLOCKED, TaskState.COMPLETED
+            ):
+                return current, []
+            await self.lifecycle.transition(
+                task_id, TaskState.FAILED, reason=reason,
+                event_payload={"graph_error": code},
             )
+            production_monitor.record_task_event("failed")
+            await _finalize_tracker(task_id, success=False)
+            # Preserve the public ValueError contract and stop run_task before
+            # its verification/repair path can act on an invalid graph.
+            raise ValueError(reason)
 
         dag = ExecutableTaskDAG(graph)
         ready_nodes = dag.get_ready_nodes()
