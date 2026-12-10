@@ -13,15 +13,17 @@ Extends Cortex's CRM capabilities with:
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import math
 import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -119,6 +121,7 @@ class EnhancedCRM:
         engagement_time: float = 0.0,
         source: str = "",
         supplied_fields: set[str] | None = None,
+        remember: bool = True,
     ) -> LeadScore:
         """Score a lead across four dimensions and assign a grade + segment.
 
@@ -219,8 +222,12 @@ class EnhancedCRM:
             provenance=provenance,
         )
 
-        self._lead_scores[lead_id] = score
+        if remember:
+            self.remember_lead_score(score)
         return score
+
+    def remember_lead_score(self, score: LeadScore) -> None:
+        self._lead_scores[score.lead_id] = score
 
     def _grade(self, score: float) -> str:
         for g, threshold in sorted(self.GRADE_THRESHOLDS.items(), key=lambda x: -x[1]):
@@ -405,27 +412,80 @@ def _lead_tenant(user: dict) -> str:
     return tenant_id
 
 
+def _score_fingerprint(value: Any) -> str:
+    encoded = json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(encoded.encode()).hexdigest()
+
+
+def _score_response(
+    history: LeadScoreHistoryModel, details: dict[str, Any], provenance: dict[str, Any],
+) -> dict[str, Any]:
+    original_time = (history.score_breakdown or {}).get("_lead_score_replay", {}).get("generated_at")
+    if original_time is not None:
+        provenance = {**provenance, "generated_at": original_time}
+    return {
+        "lead_id": history.lead_id,
+        "score_receipt_id": history.id,
+        "total_score": history.total_score,
+        **details,
+        "breakdown": {
+            "behavior": history.behavior_score,
+            "firmographic": history.firmographic_score,
+            "engagement": history.engagement_score,
+            "source": history.source_score,
+        },
+        "provenance": provenance,
+    }
+
+
 @router.post("/api/v1/leads/score")
 async def score_lead(
     payload: dict,
     db: AsyncSession = Depends(get_db_session),
     user: dict = Depends(require_role(Role.CORTEX_OPERATOR)),
+    idempotency_key: Annotated[str | None, Header(min_length=1, max_length=128)] = None,
 ):
-    """Score a lead owned by the authenticated tenant."""
+    """Score a tenant-owned lead; a supplied retry key binds to one receipt."""
     if payload.get("lead_id") is None:
         raise HTTPException(400, "Missing required field(s): lead_id")
     tenant_id = _lead_tenant(user)
-    lead_result = await db.execute(
-        select(LeadModel.id).where(
-            LeadModel.id == payload["lead_id"],
-            LeadModel.tenant_id == tenant_id,
-        )
-    )
-    if lead_result.scalar_one_or_none() is None:
+    lead_id = payload["lead_id"]
+    lead_query = select(LeadModel.id).where(LeadModel.id == lead_id, LeadModel.tenant_id == tenant_id)
+    if (await db.execute(lead_query)).scalar_one_or_none() is None:
         # Do not disclose whether another tenant owns the supplied lead id.
         raise HTTPException(404, "Lead not found")
+
+    request_hash = None
+    if idempotency_key is None:
+        receipt_id = uuid.uuid4().hex
+    else:
+        # Tenant-scoped so another tenant cannot learn or collide with a key.
+        # Binding the body detects accidental reuse for a different lead/input.
+        receipt_id = _score_fingerprint(["cortex.lead-score.v1", tenant_id, idempotency_key])
+        try:
+            request_hash = _score_fingerprint(payload)
+        except ValueError:
+            raise HTTPException(422, "Score inputs must be finite JSON") from None
+
+    async def find_receipt() -> LeadScoreHistoryModel | None:
+        existing = await db.execute(
+            select(LeadScoreHistoryModel).where(
+                LeadScoreHistoryModel.id == receipt_id,
+                LeadScoreHistoryModel.tenant_id == tenant_id,
+                LeadScoreHistoryModel.triggered_by == "enhanced_crm",
+            )
+        )
+        receipt = existing.scalar_one_or_none()
+        if receipt is not None and (
+            receipt.lead_id != lead_id
+            or (receipt.score_breakdown or {}).get("_lead_score_replay", {}).get("body_hash") != request_hash
+        ):
+            raise HTTPException(409, "Idempotency-Key already used for different score inputs")
+        return receipt
+
+    prior = await find_receipt() if request_hash is not None else None
     score = enhanced_crm.score_lead(
-        lead_id=payload["lead_id"],
+        lead_id=lead_id,
         tenant_id=tenant_id,
         company_size=payload.get("company_size", 0),
         industry=payload.get("industry", ""),
@@ -437,56 +497,54 @@ async def score_lead(
         engagement_time=payload.get("engagement_time", 0.0),
         source=payload.get("source", ""),
         supplied_fields=set(payload.keys()),
+        remember=False,
     )
+    details = {
+        "grade": score.grade,
+        "predicted_value": score.predicted_value,
+        "churn_risk": score.churn_risk,
+        "segment": score.segment,
+    }
+    if prior is not None:
+        return _score_response(prior, prior.score_breakdown["_lead_score_replay"]["result"], score.provenance)
 
-    # Persist score history.
-    # TASK-COR-002: the model row MUST carry an id — LeadScoreHistoryModel.id
-    # has no database-side default, and Oracle rejects the NULL primary key
-    # (ORA-01400), which made this route HTTP 500 on every production call
-    # while the score silently survived only in process memory
-    # (production journal 2026-11-15 13:00:49 IST).
+    metadata = dict(score.factors)
+    if request_hash is not None:
+        # Store only a digest and derived outputs, not the key or input payload.
+        metadata["_lead_score_replay"] = {
+            "body_hash": request_hash,
+            "result": details,
+            "generated_at": score.provenance.get("generated_at"),
+        }
     history = LeadScoreHistoryModel(
-        id=uuid.uuid4().hex,
-        tenant_id=score.tenant_id or "unknown",
-        lead_id=score.lead_id,
+        id=receipt_id,
+        tenant_id=tenant_id,
+        lead_id=lead_id,
         total_score=score.total_score,
         behavior_score=score.behavior_score,
         firmographic_score=score.firmographic_score,
         engagement_score=score.engagement_score,
         source_score=score.source_score,
-        score_breakdown=score.factors,
+        score_breakdown=metadata,
         triggered_by="enhanced_crm",
     )
     db.add(history)
     try:
         await db.commit()
     except IntegrityError:
-        # TASK-COR-002: LeadScoreHistoryModel.lead_id references LEADS.id.
-        # Scoring a lead that was never captured violates that FK on
-        # enforcing databases (Oracle ORA-02291) — a client error, not a
-        # server fault, so answer 404 instead of 500.
         await db.rollback()
-        raise HTTPException(
-            status_code=404,
-            detail=f"Lead {score.lead_id} not found; capture the lead before scoring it",
-        )
+        # A concurrent insert with the same key can win while we commit.
+        # The primary key and score row commit together, including on restart.
+        if request_hash is not None:
+            prior = await find_receipt()
+            if prior is not None:
+                return _score_response(prior, prior.score_breakdown["_lead_score_replay"]["result"], score.provenance)
+        if (await db.execute(lead_query)).scalar_one_or_none() is None:
+            raise HTTPException(404, "Lead not found") from None
+        raise HTTPException(503, "Lead score was not committed") from None
 
-    return {
-        "lead_id": score.lead_id,
-        "score_receipt_id": history.id,
-        "total_score": score.total_score,
-        "grade": score.grade,
-        "predicted_value": score.predicted_value,
-        "churn_risk": score.churn_risk,
-        "segment": score.segment,
-        "breakdown": {
-            "behavior": score.behavior_score,
-            "firmographic": score.firmographic_score,
-            "engagement": score.engagement_score,
-            "source": score.source_score,
-        },
-        "provenance": score.provenance,
-    }
+    enhanced_crm.remember_lead_score(score)
+    return _score_response(history, details, score.provenance)
 
 
 @router.get("/api/v1/leads/{lead_id}/follow-up")

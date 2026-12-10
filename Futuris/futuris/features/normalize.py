@@ -278,6 +278,14 @@ class Normalizer:
         if not observations:
             raise InsufficientDataError("Cannot normalize empty observation list.")
 
+        if any(
+            obs.tags.get("frequency") == "monthly"
+            for obs in observations
+            if expected_series_id is None or obs.series_id == expected_series_id
+        ):
+            # Month lengths vary; a fixed minute grid would manufacture gaps
+            # and implicit zero observations between reported values.
+            raise InsufficientDataError("Monthly observations require calendar-month forecasting")
         total_raw = len(observations)
         series_id = expected_series_id or observations[0].series_id
         unit = expected_unit or observations[0].unit

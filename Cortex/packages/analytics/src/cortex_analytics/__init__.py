@@ -171,7 +171,10 @@ class ScoringEngine:
                 "firmographic": r.firmographic_score,
                 "engagement": r.engagement_score,
                 "source": r.source_score,
-                "breakdown": r.score_breakdown,
+                "breakdown": {
+                    key: value for key, value in (r.score_breakdown or {}).items()
+                    if key != "_lead_score_replay"
+                },
                 "triggered_by": r.triggered_by,
                 "created_at": r.created_at.isoformat(),
             }
