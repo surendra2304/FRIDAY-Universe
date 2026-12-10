@@ -1539,6 +1539,84 @@
       "fail": "No autonomous external execution or deployment; no bypass of task approval boundaries.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-117",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Answer a place-qualified time request from a trusted clock",
+      "source": "FU-0037 (TASK-REL-040-R1)",
+      "fixture": "Local fixed UTC clock and installed timezone data, three documented place aliases and one ambiguous place fixture",
+      "procedure": "Ask the place-qualified question through the normal local chat time route. Compare resulting local time and date to the independent timezone expectation, including a day-boundary case. Ask an ambiguous place name once.",
+      "pass": "Observed output preserves correct place and local date/time with a trace to the clock path. Ambiguous place requests clarification rather than a guessed zone. No use of a language model’s remembered time.",
+      "fail": "No external call or user calendar read.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-118",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Return scoped local recall without waiting indefinitely for an unavailable peer",
+      "source": "FU-0024; FU-0826",
+      "fixture": "Disposable local memory adapter with one allowed synthetic fact and one delayed stub peer; bounded clock",
+      "procedure": "Ask for the fixture fact when its local value is ready but the peer never responds; repeat with no local fact. Capture chosen path, actual content and elapsed time.",
+      "pass": "Available local result replies within the configured bound and repeats the correct value without importing another identity. If no authorized answer is available the request reports typed unavailable or timeout.",
+      "fail": "No cross-session memory, real network, or fabricated fact.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-119",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Measure greeting readiness and distinguish a generated greeting from fallback",
+      "source": "FU-0051; FU-0353; FU-0378; FU-1253",
+      "fixture": "Isolated test room and synthetic provider returning fixture audio, controlled ready event, fake clock and capture of audible playback",
+      "procedure": "Start one fixture call where a fresh greeting is ready, and one where the provider fails before readiness and an allowed prerecorded fallback is selected. Record each stage timestamp and fixture audio identifier.",
+      "pass": "No greeting before the correct session listening state. Successful case identifies fresh generated audio; fallback case is explicitly identified and audible once only. Stage timings and time to first audible audio are recorded, not invented.",
+      "fail": "No actual call or paid provider. A silent track or assumed readiness is never success.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-120",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Complete a five-turn demo voice journey with grounded status",
+      "source": "FU-0042; FU-0049; FU-0050",
+      "fixture": "Isolated scripted voice test with disposable memory storage and read-only synthetic Stratex snapshot",
+      "procedure": "Exercise greeting, remember a synthetic value, recall it, read the synthetic demo snapshot and answer a harmless final conversation turn. Between recall and status, deny a stale snapshot fixture once.",
+      "pass": "All five intended turns are recognized and answered audibly in order, memory value agrees on readback, snapshot facts and observed timestamp match the fixture, stale status is called unavailable, and no trade/action occurs. Log each turn and session timing.",
+      "fail": "A canned greeting, text-only answer, fabricated value or trade order is a failure. Owner live acceptance remains separate.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-121",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Keep a simple FRIDAY turn local and route a suitable complex task once",
+      "source": "FU-0039 (TASK-REL-044-R1)",
+      "fixture": "Disposable FRIDAY route table with local response stub, one counted specialist stub and synthetic simple/complex examples",
+      "procedure": "Send simple chat and complex bounded task, then repeat with unavailable specialist. Compare dispatch counts and attributed output.",
+      "pass": "Simple fixture uses its documented local route with zero specialist calls. Complex case invokes the proper specialist once and reports the actual output. Unavailable path reports the failure without pretending output.",
+      "fail": "No inference quota, real keys, or side-effect performed.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-122",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Distinguish text quota from voice availability without probing real keys",
+      "source": "FU-0023; FU-0025; FU-0031; FU-1255–FU-1257",
+      "fixture": "Local fake provider adapters, synthetic identities, controlled text/voice quota states and fixed clock",
+      "procedure": "Simulate text quota exhaustion with voice still available, voice unavailability, and a stale stored cooldown. Observe which fixture mode may be used, actual served-mode attribution and bounded failures.",
+      "pass": "A text-only limit does not mark voice unavailable without supporting evidence. A voice limit never becomes a valid voice slot. Any eligible fallback identifies actual mode/provider, stale cooldown cannot block beyond configured limit, and no valid route yields typed failure.",
+      "fail": "Never retrieve, print, probe or substitute real credentials; no raw provider exception.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }
