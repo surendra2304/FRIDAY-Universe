@@ -2172,7 +2172,7 @@ class ApprovalRequestPayload(BaseModel):
     action: str
     details: dict[str, Any] = Field(default_factory=dict)
     risk_level: str = "GUARDED"
-    timeout_sec: float = 300.0
+    timeout_sec: float = Field(default=300.0, gt=0, allow_inf_nan=False)
 
 @app.post("/api/v1/approvals/request", tags=["Human-in-the-Loop"])
 async def submit_approval_request(payload: ApprovalRequestPayload) -> dict[str, Any]:
@@ -2191,7 +2191,7 @@ async def list_gatekeeper_pending_approvals() -> list[dict[str, Any]]:
 
 @app.get("/api/v1/approvals/{token}/status", tags=["Human-in-the-Loop"])
 async def get_approval_status(token: str) -> dict[str, Any]:
-    pending = approval_dispatcher._pending.get(token)
+    pending = approval_dispatcher.get_approval(token)
     if not pending:
         raise HTTPException(status_code=404, detail="Approval token not found")
     return pending.to_dict()
@@ -2199,7 +2199,7 @@ async def get_approval_status(token: str) -> dict[str, Any]:
 @app.get("/api/v1/approvals/{token}/approve", response_class=HTMLResponse, tags=["Human-in-the-Loop"])
 async def get_approval_confirmation(token: str) -> HTMLResponse:
     """Render a confirmation page without changing the approval state."""
-    pending = approval_dispatcher._pending.get(token)
+    pending = approval_dispatcher.get_approval(token)
     if not pending:
         raise HTTPException(status_code=404, detail="Approval token not found")
     safe_agent = html.escape(pending.agent_name)
@@ -2228,15 +2228,16 @@ async def approve_action(token: str) -> dict[str, Any]:
     pending = approval_dispatcher.decide(token, approve=True)
     if not pending:
         raise HTTPException(status_code=404, detail="Approval token not found")
-    if pending.status.value != "APPROVED":
-        raise HTTPException(status_code=409, detail=f"Approval could not be granted: {pending.status.value}")
+    if pending.status.value != "APPROVED" or pending.is_expired():
+        detail = "EXPIRED" if pending.is_expired() else pending.status.value
+        raise HTTPException(status_code=409, detail=f"Approval could not be granted: {detail}")
     return {"status": "APPROVED", "action": pending.action, "agent": pending.agent_name}
 
 
 @app.get("/api/v1/approvals/{token}/deny", response_class=HTMLResponse, tags=["Human-in-the-Loop"])
 async def get_denial_confirmation(token: str) -> HTMLResponse:
     """Render a denial confirmation page without changing the approval state."""
-    pending = approval_dispatcher._pending.get(token)
+    pending = approval_dispatcher.get_approval(token)
     if not pending:
         raise HTTPException(status_code=404, detail="Approval token not found")
     safe_agent = html.escape(pending.agent_name)

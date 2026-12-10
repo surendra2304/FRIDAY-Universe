@@ -53,6 +53,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 import os
 import secrets
 import time
@@ -182,7 +183,7 @@ class PendingApproval:
     policy_category: str | None = None
 
     def is_expired(self) -> bool:
-        return self.status == ApprovalStatus.PENDING and time.time() > self.expires_at
+        return time.time() >= self.expires_at
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -272,6 +273,8 @@ class ApprovalDispatcher:
         audit ledger) without paging the owner; everything else follows
         the historical path — dispatch to the owner's channels and wait.
         """
+        if not math.isfinite(timeout_sec) or timeout_sec <= 0.0:
+            raise ValueError("approval timeout must be finite and positive")
         self._ensure_restored()
         classification = classify_approval(
             agent_name=agent_name,
@@ -323,42 +326,65 @@ class ApprovalDispatcher:
             )
             pending.policy_tier = ApprovalTier.OWNER_PROMPT.value
 
-        # Dispatch async notification
-        self._dispatch_notifications(pending)
+        # Keep the existing token recoverable even if the notification
+        # transport or the process stops during delivery. Restoring the
+        # queue must not automatically send another notification.
         self._persist_pending()
+        self._dispatch_notifications(pending)
         return pending
+
+    def get_approval(self, token: str) -> PendingApproval | None:
+        """Read the existing approval, restoring the configured queue first."""
+        self._ensure_restored()
+        return self._pending.get(token)
+
+    def _expire_pending(self, pending: PendingApproval) -> None:
+        if pending.status != ApprovalStatus.PENDING or not pending.is_expired():
+            return
+        pending.status = ApprovalStatus.EXPIRED
+        pending.decision_reason = "Approval request expired without response"
+        event = self._events.get(pending.token)
+        if event:
+            event.set()
+        self._persist_pending()
 
     async def wait_for_decision(self, token: str, timeout_sec: float | None = None) -> bool:
         """Asynchronously wait until the approval is decided by Surendra or expires."""
-        self._ensure_restored()
-        pending = self._pending.get(token)
+        pending = self.get_approval(token)
         if not pending:
             return False
+        self._expire_pending(pending)
+        if pending.status != ApprovalStatus.PENDING:
+            return pending.status == ApprovalStatus.APPROVED and not pending.is_expired()
 
         event = self._events.get(token)
         if not event:
             return False
 
-        timeout = timeout_sec or max(0.1, pending.expires_at - time.time())
-        try:
-            await asyncio.wait_for(event.wait(), timeout=timeout)
-            return pending.status == ApprovalStatus.APPROVED
-        except TimeoutError:
-            pending.status = ApprovalStatus.EXPIRED
-            pending.decision_reason = "Approval request timed out without response"
-            self._persist_pending()
-            return False
+        time_left = max(0.0, pending.expires_at - time.time())
+        timeout = time_left if timeout_sec is None else max(0.0, min(time_left, timeout_sec))
+        if timeout > 0.0:
+            try:
+                await asyncio.wait_for(event.wait(), timeout=timeout)
+            except TimeoutError:
+                # A caller can stop waiting before the approval expires.
+                pass
+        self._expire_pending(pending)
+        return pending.status == ApprovalStatus.APPROVED and not pending.is_expired()
 
     def decide(self, token: str, approve: bool, reason: str = "") -> PendingApproval | None:
         """Record decision (approve or deny) and awaken waiting agent."""
-        self._ensure_restored()
-        pending = self._pending.get(token)
+        pending = self.get_approval(token)
         if not pending:
             return None
 
+        if pending.status in {ApprovalStatus.DENIED, ApprovalStatus.EXPIRED}:
+            return pending
         if pending.is_expired():
-            pending.status = ApprovalStatus.EXPIRED
-            self._persist_pending()
+            self._expire_pending(pending)
+            return pending
+        if pending.status == ApprovalStatus.APPROVED and approve:
+            # Repeats retain the original decision and its timestamp.
             return pending
 
         pending.status = ApprovalStatus.APPROVED if approve else ApprovalStatus.DENIED
@@ -494,6 +520,10 @@ class ApprovalDispatcher:
         try:
             if not isinstance(record, dict):
                 return None
+            created_at = float(record["created_at"])
+            expires_at = float(record["expires_at"])
+            if not (math.isfinite(created_at) and math.isfinite(expires_at) and expires_at > created_at):
+                return None
             return PendingApproval(
                 token=str(record["token"]),
                 request_id=str(record["request_id"]),
@@ -501,8 +531,8 @@ class ApprovalDispatcher:
                 action=str(record["action"]),
                 risk_level=str(record.get("risk_level") or "GUARDED"),
                 details=dict(record.get("details") or {}),
-                created_at=float(record["created_at"]),
-                expires_at=float(record["expires_at"]),
+                created_at=created_at,
+                expires_at=expires_at,
                 status=ApprovalStatus(str(record.get("status") or "PENDING")),
                 decision_reason=record.get("decision_reason"),
                 decided_at=(float(record["decided_at"]) if record.get("decided_at") is not None else None),
