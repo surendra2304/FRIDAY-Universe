@@ -108,3 +108,6 @@ UTP-106,Integration,redesign,proposed,"Expire stale verification receipts withou
 UTP-107,Integration,redesign,proposed,"Record separate liveness and meaningful fixture results for every agent"
 UTP-108,Stratex,redesign,proposed,"Check that demo snapshot fields match the named ledger and writer"
 UTP-109,Stratex,redesign,proposed,"Keep retired or unapproved entries out of a local demo allowlist"
+UTP-110,IntelX,redesign,proposed,"Enforce the synthesis prompt budget without losing provenance"
+UTP-111,Forge,redesign,proposed,"Repair a benign fixture without weakening its protected tests"
+UTP-112,Memora,redesign,proposed,"Keep synthetic agent identity scope through a safe feed acknowledgment"

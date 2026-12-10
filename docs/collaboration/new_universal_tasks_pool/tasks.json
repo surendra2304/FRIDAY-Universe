@@ -1448,6 +1448,45 @@
       "fail": "No live strategy, trading, governance changes, real venue or deletion of strategy files.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-110",
+      "lane": "IntelX",
+      "origin": "redesign",
+      "title": "Enforce the synthesis prompt budget without losing provenance",
+      "source": "FU-0097 (TASK-REL-021), grounded-output portion",
+      "fixture": "Local IntelX intake and stub inference boundary with short, near-limit and oversized permitted fixture excerpts; one known required citation",
+      "procedure": "Construct prompts from each case using the documented configured limit and compare serialized actual lengths, retained source links and resulting answer receipts. Include an unknown limit or failed synthesis.",
+      "pass": "Every accepted input is within the declared limit and retains required provenance, and supported claims remain linked. Oversized or missing-policy cases report a typed limited result instead of silently dropping necessary evidence.",
+      "fail": "No real provider, extra spend or legacy route revival. Historical budget number is not treated as unchanged configuration.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-111",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Repair a benign fixture without weakening its protected tests",
+      "source": "FU-0132; FU-0134 (TASK-WF-011 / TASK-WF-013)",
+      "fixture": "Small broken local sample with independently authored immutable tests and known expected result",
+      "procedure": "Record original requirement and test file digests, run the negative control, then apply a fixture repair only to allowed source paths. Repeat with a proposed change to a protected test.",
+      "pass": "The source-only repair preserves test digests and improves the expected actual result. The test-changing fixture is rejected or left unverified with reason. Existing tests execute and matching result supports the exact bytes.",
+      "fail": "No modification of the real codebase, no test weakening, no vulnerability work.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-112",
+      "lane": "Memora",
+      "origin": "redesign",
+      "title": "Keep synthetic agent identity scope through a safe feed acknowledgment",
+      "source": "FU-0601 (TASK-B1C17-MEM-03)",
+      "fixture": "Local Memora endpoint with two fake fixture identities and separate scoped subscriptions; one inert feed event",
+      "procedure": "Send the permitted fake identity a local inert event, acknowledge through its normal consumer fixture, then use a mismatched identity and separately remove its configured fake key. Read cursor and scoped recall state.",
+      "pass": "Only the matching identity can access and acknowledge the correct event; successful acknowledgment advances its own cursor once. Wrong or missing fixture identity is explicitly denied without silent fallback or retry loops.",
+      "fail": "No real keys read, no cross-account identity delegation and no external messages.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }
