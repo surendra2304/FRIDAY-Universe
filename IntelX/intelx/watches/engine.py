@@ -1013,8 +1013,12 @@ class WatchService:
                     {"title": item.title, "url": item.url, "score": score}
                 )
         self.store.save()
-        logger.info(
-            "[Watch:%s] fetched=%d alerted=%d suppressed=%d dup=%d baseline=%d below=%d",
+        # The background runner has no caller to inspect PollResult. Preserve
+        # the difference between a quiet feed and unavailable inputs in its logs.
+        report = logger.warning if result.errors or result.feed_errors else logger.info
+        report(
+            "[Watch:%s] fetched=%d alerted=%d suppressed=%d dup=%d baseline=%d below=%d "
+            "source_errors=%d feed_errors=%d",
             watch.id,
             result.fetched,
             len(result.alerted),
@@ -1022,6 +1026,8 @@ class WatchService:
             result.duplicates,
             result.baselined,
             result.below_threshold,
+            len(result.errors),
+            result.feed_errors,
         )
         return result
 
