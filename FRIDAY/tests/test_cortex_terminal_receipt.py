@@ -93,3 +93,73 @@ class LocalCortexTerminalReceipt(unittest.IsolatedAsyncioTestCase):
         receipt = core.UniverseDispatchBus._receipt_for_response(frame, typed)
         self.assertEqual(receipt.status, "failed")
         self.assertIn("1234abcdef78", receipt.error)
+
+    async def test_real_loopback_handoff_records_refusal_then_success_without_reassigning(self):
+        import uvicorn
+
+        app = FastAPI()
+        app.include_router(decision.router)
+        calls = []
+
+        @app.middleware("http")
+        async def observe(request, call_next):
+            response = await call_next(request)
+            calls.append((response.status_code, response.headers.get("x-cortex-decision-id")))
+            return response
+
+        state = decision.DecisionRecommendationSystem()
+        criterion = state.add_criterion("fixture quality")
+        alpha = state.add_alternative("alpha")
+        beta = state.add_alternative("beta")
+        state.score_alternative(alpha.alternative_id, criterion.criterion_id, 0.8)
+        store = TaskRecordStore()
+        bus = core.UniverseDispatchBus(task_records=store)
+        router = UniverseTaskRouter(task_records=store)
+        router.register_agent("Cortex", ["owned-demo-choice"])
+
+        def assign():
+            task = router.submit_task("Compare owned fixtures", ["owned-demo-choice"])
+            self.assertEqual(router.route_task(task.task_id).assigned_agent, "Cortex")
+            return task.task_id
+
+        with socket.socket() as listener, patch.object(decision, "decision_system", state):
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            address = f"http://127.0.0.1:{listener.getsockname()[1]}"
+            server = uvicorn.Server(uvicorn.Config(app, log_level="error", access_log=False,
+                                                    lifespan="off", ws="none"))
+            server_task = asyncio.create_task(server.serve(sockets=[listener]))
+            try:
+                async with asyncio.timeout(5):
+                    while not server.started:
+                        await asyncio.sleep(0.01)
+                bus.register_agent("Cortex", address, max_retries=2,
+                                   action_path="/api/v1/cortex/decision/{action}")
+
+                rejected_id = assign()
+                failed = await asyncio.wait_for(bus.dispatch_async(
+                    "Cortex", "recommend", {"problem_statement": "incomplete owned fixture"},
+                    task_id=rejected_id), timeout=5)
+                self.assertEqual(failed.status, "failed")
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(calls[0][0], 422)
+                self.assertIn(calls[0][1], failed.error)
+
+                state.score_alternative(beta.alternative_id, criterion.criterion_id, 0.4)
+                complete_id = assign()
+                complete = await asyncio.wait_for(bus.dispatch_async(
+                    "Cortex", "recommend", {"problem_statement": "complete owned fixture"},
+                    task_id=complete_id), timeout=5)
+                self.assertEqual(complete.status, "completed")
+                self.assertIn("alpha", complete.result)
+                self.assertEqual([code for code, _ in calls], [422, 200])
+                self.assertEqual(len(state._recommendations), 2)
+
+                reopened_bus = core.UniverseDispatchBus(task_records=store)
+                restored = reopened_bus.get_receipt(rejected_id)
+                self.assertEqual(restored["status"], "failed")
+                self.assertIn(calls[0][1], restored["error"])
+                self.assertEqual(reopened_bus.get_receipt(complete_id)["status"], "completed")
+            finally:
+                server.should_exit = True
+                await asyncio.wait_for(server_task, timeout=5)
