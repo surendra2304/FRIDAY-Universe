@@ -739,8 +739,7 @@ def read_outbox_envelopes(path: Path) -> dict[str, Any]:
     a sibling-file tail. Returns every complete, parseable envelope
     line plus the file size and a malformed count; a missing outbox
     is the normal watches-not-enabled state (empty, size 0). The
-    consumer dedupes on ``dedupe_key``, so returning the full list
-    every poll is safe.
+    consumer checks that each snapshot extends its committed prefix.
     """
     try:
         data = path.read_bytes()
@@ -748,7 +747,9 @@ def read_outbox_envelopes(path: Path) -> dict[str, Any]:
         return {"size": 0, "envelopes": [], "malformed": 0}
     envelopes: list[dict[str, Any]] = []
     malformed = 0
-    for raw_line in data.split(b"\n"):
+    # A writer may have emitted valid JSON but not its record delimiter.
+    # Match the file tailer's commit rule even for a parseable last line.
+    for raw_line in data.split(b"\n")[:-1]:
         line = raw_line.strip()
         if not line:
             continue

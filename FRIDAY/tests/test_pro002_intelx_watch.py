@@ -640,8 +640,9 @@ def test_digest_is_not_posted_without_a_durable_checkpoint(world, monkeypatch):
 
 
 @pytest.mark.parametrize("lane", ["main", "instant"])
-def test_cold_http_outage_never_turns_old_intelx_alerts_into_new_notifications(
-    world, tmp_path, monkeypatch, lane,
+@pytest.mark.parametrize("scenario", ["cold_outage", "large_backlog", "uncommitted_tail", "migration", "mid_batch_restart"])
+def test_http_history_never_turns_old_intelx_alerts_into_new_notifications(
+    world, tmp_path, monkeypatch, lane, scenario,
 ):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from threading import Thread
@@ -656,8 +657,14 @@ def test_cold_http_outage_never_turns_old_intelx_alerts_into_new_notifications(
     source = tmp_path / "owned-intelx-outbox.jsonl"
     old = _envelope("owned-old", title="Historical alert")
     new = _envelope("owned-new", title="New permitted alert")
-    source.write_text(json.dumps(old) + "\n")
-    status = [503]
+    history = json.dumps(old) + "\n"
+    if scenario == "large_backlog":
+        history += "".join(
+            json.dumps(_envelope(f"historical-{i}")) + "\n"
+            for i in range(iw.MAX_DELIVERED_KEYS)
+        )
+    source.write_text(history)
+    status = [503 if scenario == "cold_outage" else 200]
     route = "/v1/watches/outbox" + ("?lane=instant" if lane == "instant" else "")
     fixture_key = "owned-cold-start-key"
 
@@ -687,29 +694,70 @@ def test_cold_http_outage_never_turns_old_intelx_alerts_into_new_notifications(
         try:
             url = f"http://127.0.0.1:{producer.server_port}{route}"
 
-            def cycle(minute):
+            class InterruptedWorker(BaseException):
+                pass
+
+            def cycle(minute, *, interrupt=False):
                 drainer = iw.IntelxWatchDrainer(
                     state_path=world.state_path, enabled_fn=lambda: True,
                     outbox_url=url if lane == "main" else "",
                     instant_outbox_url=url if lane == "instant" else "",
                 )
+                if interrupt:
+                    persist = drainer._persist_state
+
+                    def interrupt_after_checkpoint():
+                        assert persist()
+                        raise InterruptedWorker
+
+                    drainer._persist_state = interrupt_after_checkpoint
                 sink = NotificationManager(path)
                 run = drainer.run_cycle if lane == "main" else drainer.run_instant_cycle
                 return run(sink, now=_at(10, minute))
 
-            first = cycle(0)
-            assert first["source_errors"] and first["baseline"] is False
-            status[0] = 200
+            if scenario == "cold_outage":
+                first = cycle(0)
+                assert first["source_errors"] and first["baseline"] is False
+                status[0] = 200
+            if scenario == "migration":
+                baseline_key = "baseline_done" if lane == "main" else "instant_baseline_done"
+                world.state_path.write_text(json.dumps({baseline_key: True, "delivered_keys": []}))
             recovered = cycle(5)
             assert recovered["baseline"] is True and recovered["posted"] == 0
             assert NotificationManager(path).fetch_pending_notifications(mark_delivered=False) == []
+            if scenario == "large_backlog":
+                again = cycle(7)
+                assert again["posted"] == 0
+                assert again["duplicates"] == iw.MAX_DELIVERED_KEYS + 1
+                source.write_text(history.split("\n", 1)[1] + json.dumps(new) + "\n")
+                changed = cycle(8)
+                assert changed["posted"] == 0
+                assert any("history changed" in e for e in changed["source_errors"])
+                source.write_text("")
+                vanished = cycle(9)
+                assert vanished["posted"] == 0 and vanished["source_errors"]
+                source.write_text(history)
             with source.open("a") as outbox:
-                outbox.write(json.dumps(new) + "\n")
-            assert cycle(10)["posted"] == 1
+                outbox.write(json.dumps(new))
+            if scenario == "uncommitted_tail":
+                assert cycle(9)["posted"] == 0
+            with source.open("a") as outbox:
+                outbox.write("\n")
+            expected = {new["dedupe_key"]}
+            if scenario == "mid_batch_restart":
+                second = _envelope("owned-second", title="Second permitted alert")
+                expected.add(second["dedupe_key"])
+                with source.open("a") as outbox:
+                    outbox.write(json.dumps(second) + "\n")
+                with pytest.raises(InterruptedWorker):
+                    cycle(10, interrupt=True)
+                assert len(NotificationManager(path).fetch_pending_notifications(mark_delivered=False)) == 1
+            assert cycle(11)["posted"] == 1
             assert cycle(15)["posted"] == 0
-            [receipt] = NotificationManager(path).fetch_pending_notifications(mark_delivered=False)
-            assert receipt.metadata["dedupe_key"] == new["dedupe_key"]
-            assert "Historical alert" not in receipt.message
+            receipts = NotificationManager(path).fetch_pending_notifications(mark_delivered=False)
+            assert len(receipts) == len(expected)
+            assert {receipt.metadata["dedupe_key"] for receipt in receipts} == expected
+            assert all("Historical alert" not in receipt.message for receipt in receipts)
         finally:
             producer.shutdown()
             worker.join(timeout=2)

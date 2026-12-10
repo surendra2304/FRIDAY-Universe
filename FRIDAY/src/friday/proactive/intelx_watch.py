@@ -62,6 +62,7 @@ IntelX state and never enables the watches — it only drains.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -213,6 +214,8 @@ def _empty_state() -> dict[str, Any]:
         # delivered_keys / held queue below (cross-lane dedupe).
         "instant_baseline_done": False,
         "instant_offset": 0,
+        "remote_cursor": None,
+        "instant_remote_cursor": None,
         "delivered_keys": [],
         "held": [],
         "pending_digest": None,
@@ -409,10 +412,9 @@ class IntelxWatchDrainer:
     ) -> list[dict[str, Any]]:
         """TASK-INT-060: envelopes pulled from the producer over HTTP.
 
-        The endpoint returns the producer's full envelope list; byte
-        offsets do not apply remotely, so dedupe rests entirely on
-        the persisted ``delivered_keys`` / held queue (the same guard
-        that already covers a rebuilt local outbox). Validation
+        The endpoint returns the producer's full envelope list. The
+        caller verifies its consumed prefix before delivering additions.
+        Validation
         mirrors the file tail: wrong schema or a missing dedupe_key
         is malformed, counted, never wedging. Any fetch failure is a
         source error and yields no envelopes this cycle.
@@ -442,6 +444,41 @@ class IntelxWatchDrainer:
                 continue
             envelopes.append(row)
         return envelopes
+
+    @staticmethod
+    def _remote_delta(
+        envelopes: list[dict[str, Any]],
+        cursor: dict[str, Any] | None,
+        report: dict[str, Any],
+    ) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+        """Only an extension of a known HTTP snapshot can contain new alerts.
+
+        Store a count and digest instead of all retained history. If the
+        producer shrinks or rewrites that prefix, refuse to guess what is
+        new. A restored prefix resumes automatically; for intentional
+        rotation the cursor needs an explicit, silent rebaseline.
+        """
+        if report["source_errors"]:
+            return [], None
+        size = len(envelopes)
+        previous = cursor["count"] if cursor is not None else 0
+        digest = hashlib.sha256()
+
+        def add(envelope: dict[str, Any]) -> None:
+            # A JSON string followed by a separator is unambiguous even for
+            # keys that themselves contain separators.
+            digest.update(json.dumps(str(envelope["dedupe_key"])).encode("ascii") + b"\n")
+
+        if previous <= size:
+            for envelope in envelopes[:previous]:
+                add(envelope)
+        if cursor is not None and (previous > size or digest.hexdigest() != cursor["sha256"]):
+            report["source_errors"].append("remote outbox history changed; retained last verified prefix")
+            return [], None
+        report["duplicates"] += previous
+        for envelope in envelopes[previous:]:
+            add(envelope)
+        return envelopes[previous:], {"count": size, "sha256": digest.hexdigest()}
 
     # -- delivery -----------------------------------------------------------
 
@@ -698,9 +735,15 @@ class IntelxWatchDrainer:
                 previous_offset = state["offset"]
                 envelopes = self._read_new_envelopes(state, report, remote_url=self._outbox_url)
                 next_offset = state["offset"]
+                next_remote_cursor = None
+                remote_baseline = bool(self._outbox_url and state["remote_cursor"] is None)
+                if self._outbox_url:
+                    envelopes, next_remote_cursor = self._remote_delta(
+                        envelopes, state["remote_cursor"], report,
+                    )
                 report["envelopes"] = len(envelopes)
 
-                if not state["baseline_done"]:
+                if not state["baseline_done"] or remote_baseline:
                     # An unreachable or unreadable source is not an empty
                     # snapshot. Otherwise the recovered backlog is treated
                     # as fresh activity, sending historical alerts upstream.
@@ -713,6 +756,8 @@ class IntelxWatchDrainer:
                     for envelope in envelopes:
                         self._mark_delivered(state, str(envelope["dedupe_key"]))
                     state["baseline_done"] = True
+                    if next_remote_cursor is not None:
+                        state["remote_cursor"] = next_remote_cursor
                     report["baseline"] = True
                     if envelopes:
                         logger.info(
@@ -739,6 +784,8 @@ class IntelxWatchDrainer:
                 )
 
                 state["offset"] = next_offset
+                if next_remote_cursor is not None:
+                    state["remote_cursor"] = next_remote_cursor
                 self._persist_state()
             except Exception as exc:  # a drain failure must never take FRIDAY down
                 logger.exception(f"intelx watch drain cycle failed: {exc}")
@@ -796,9 +843,15 @@ class IntelxWatchDrainer:
                     remote_url=self._instant_outbox_url,
                 )
                 next_offset = state["instant_offset"]
+                next_remote_cursor = None
+                remote_baseline = bool(self._instant_outbox_url and state["instant_remote_cursor"] is None)
+                if self._instant_outbox_url:
+                    envelopes, next_remote_cursor = self._remote_delta(
+                        envelopes, state["instant_remote_cursor"], report,
+                    )
                 report["envelopes"] = len(envelopes)
 
-                if not state.get("instant_baseline_done"):
+                if not state["instant_baseline_done"] or remote_baseline:
                     if report["source_errors"]:
                         state["instant_offset"] = previous_offset
                         return report
@@ -808,6 +861,8 @@ class IntelxWatchDrainer:
                     for envelope in envelopes:
                         self._mark_delivered(state, str(envelope["dedupe_key"]))
                     state["instant_baseline_done"] = True
+                    if next_remote_cursor is not None:
+                        state["instant_remote_cursor"] = next_remote_cursor
                     report["baseline"] = True
                     if envelopes:
                         logger.info(
@@ -830,6 +885,8 @@ class IntelxWatchDrainer:
                 )
 
                 state["instant_offset"] = next_offset
+                if next_remote_cursor is not None:
+                    state["instant_remote_cursor"] = next_remote_cursor
                 self._persist_state()
             except Exception as exc:  # a drain failure must never take FRIDAY down
                 logger.exception(f"intelx watch instant drain cycle failed: {exc}")
