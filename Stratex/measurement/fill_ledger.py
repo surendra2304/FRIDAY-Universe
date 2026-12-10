@@ -137,6 +137,7 @@ def _append(path: Path, record: Dict[str, Any]) -> None:
 
 def read_jsonl(path: Path) -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = []
+    skipped = 0
     try:
         with open(path, "r", encoding="utf-8") as fh:
             for line in fh:
@@ -144,11 +145,18 @@ def read_jsonl(path: Path) -> List[Dict[str, Any]]:
                 if not line:
                     continue
                 try:
-                    rows.append(json.loads(line))
+                    record = json.loads(line)
                 except ValueError:
+                    skipped += 1
                     continue
+                if not isinstance(record, dict):
+                    skipped += 1
+                    continue
+                rows.append(record)
     except FileNotFoundError:
         return []
+    if skipped:
+        logger.warning(f"[MEASUREMENT] Skipped {skipped} invalid archive rows")
     return rows
 
 
