@@ -63,6 +63,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -752,6 +753,67 @@ def group_venue_orders(
     return groups
 
 
+def _fill_economics(trade: Dict[str, Any]) -> tuple:
+    def numeric(field: str) -> Any:
+        raw = trade.get(field)
+        try:
+            number = Decimal(str(raw))
+            return number if number.is_finite() else str(raw)
+        except InvalidOperation:
+            return str(raw)
+
+    return (
+        str(trade.get("orderId")), str(trade.get("side") or "").upper(),
+        str(trade.get("commissionAsset") or "").upper(), str(trade.get("positionSide") or "").upper(),
+        *(numeric(field) for field in ("time", "price", "qty", "realizedPnl", "commission")),
+    )
+
+
+def normalize_venue_fills(
+    by_symbol: Dict[str, List[Dict[str, Any]]],
+) -> Tuple[Dict[str, List[Dict[str, Any]]], Dict[str, Any]]:
+    """Collapse repeat deliveries and exclude orders whose fill evidence conflicts."""
+    clean: Dict[str, List[Dict[str, Any]]] = {}
+    conflicts: List[Dict[str, Any]] = []
+    repeats = 0
+    for symbol, fills in by_symbol.items():
+        unique: Dict[str, Dict[str, Any]] = {}
+        rejected_ids: set[str] = set()
+        rejected_orders: set[str] = set()
+        for fill in fills:
+            raw_id = fill.get("id")
+            fill_id = "" if raw_id is None else str(raw_id).strip()
+            order = str(fill.get("orderId") or "")
+            if not fill_id:
+                conflicts.append({"symbol": symbol, "fill_id": None, "reason": "missing fill ID"})
+                if order:
+                    rejected_orders.add(order)
+                continue
+            previous = unique.get(fill_id)
+            if previous is None:
+                unique[fill_id] = fill
+                continue
+            if _fill_economics(fill) == _fill_economics(previous):
+                repeats += 1
+                continue
+            if fill_id not in rejected_ids:
+                conflicts.append({
+                    "symbol": symbol, "fill_id": fill_id,
+                    "reason": "conflicting economics for the same fill ID",
+                })
+            rejected_ids.add(fill_id)
+            rejected_orders.update(o for o in (str(previous.get("orderId") or ""), order) if o)
+        clean[symbol] = [
+            t for fill_id, t in unique.items()
+            if fill_id not in rejected_ids and str(t.get("orderId") or "") not in rejected_orders
+        ]
+    return clean, {
+        "usable_count": sum(len(fills) for fills in clean.values()),
+        "repeat_deliveries_ignored": repeats,
+        "conflicts": conflicts,
+    }
+
+
 def find_missing_closes(
     groups: Dict[str, Dict[str, Any]],
     used_fill_ids: Dict[Tuple[str, str], int],
@@ -813,6 +875,8 @@ def load_prior_missing_closes(out_dir: Path) -> List[Dict[str, Any]]:
         try:
             prev = json.loads(existing.read_text(encoding="utf-8"))
         except Exception:
+            continue
+        if not isinstance(prev, dict) or prev.get("status") == "INCOMPLETE":
             continue
         orders = (prev.get("missing_closes") or {}).get("orders") or []
         for entry in orders:
@@ -1076,6 +1140,7 @@ def build_report(
     errors: List[str],
     aged_out_carry: Optional[List[Dict[str, Any]]] = None,
     aged_out_unconfirmed: Optional[List[Dict[str, Any]]] = None,
+    venue_fills: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     aged_out_carry = aged_out_carry or []
     aged_out_unconfirmed = aged_out_unconfirmed or []
@@ -1181,7 +1246,7 @@ def build_report(
                 ),
             )
         )
-    if window_identity.get("status") == "DISCREPANCY" and account is not None:
+    if window_identity.get("status") == "DISCREPANCY" and account is not None and not errors:
         gaps.append(
             "G-recon — forward-window identity residual %+.2f USDT exceeds "
             "tolerance %.2f (venue realized %.2f vs expected %.2f)"
@@ -1222,10 +1287,15 @@ def build_report(
         }
     # No venue account read (offline run or venue failure) means the
     # window identity could not be checked against the venue at all.
-    status = (
-        window_identity.get("status", "ERROR")
-        if account is not None
-        else "ERROR"
+    if account is None:
+        status = "ERROR"
+    elif errors:
+        status = "INCOMPLETE"
+    else:
+        status = window_identity.get("status", "ERROR")
+    fills_available = (
+        status not in {"INCOMPLETE", "ERROR"}
+        and (venue_fills is None or venue_fills["status"] == "available")
     )
     report = {
         "task": TASK_ID,
@@ -1237,6 +1307,7 @@ def build_report(
         "window_start_epoch": GLOBAL_FORWARD_START,
         "ledger": ledger_summary,
         "venue_account": account_block,
+        "venue_fills": venue_fills,
         "open_positions": {
             "count": len(open_positions),
             "unrealized_pnl": round(
@@ -1260,6 +1331,7 @@ def build_report(
         "matching": {
             "classes": match_counts,
             "rows_matched": len(match_results),
+            "unresolved_rows": sum(n for label, n in match_counts.items() if label != "BOTH"),
             "matched_exit_realized_pnl": matched_exit_realized,
             "matched_ledger_net": matched_ledger_net,
             "diffs_over_0.5": diffs,
@@ -1298,13 +1370,15 @@ def build_report(
         "income_since_reset": income_sums(
             income_rows, RESET_MS, int(time.time() * 1000)
         ),
-        "window_identity": window_identity,
+        # Keep diagnostic arithmetic for a replay, but do not label an
+        # identity with missing source evidence as a reconciliation.
+        "window_identity": {**window_identity, "status": status},
         "forward_window": {
             "fills": len(window_rows),
             "ledger_net_pnl": round(
                 sum(_finite(r.get("net_pnl")) for r in window_rows), 4
             ),
-            "closes_on_venue": len(window_rows)
+            "closes_on_venue": None if not fills_available else len(window_rows)
             + len(
                 [
                     m
@@ -1313,7 +1387,7 @@ def build_report(
                 ]
             )
             + len(aged_out_carry),
-            "venue_true_net_pnl": round(
+            "venue_true_net_pnl": None if not fills_available else round(
                 sum(_finite(r.get("net_pnl")) for r in window_rows)
                 + sum(
                     _finite(m.get("realized_pnl"))
@@ -1453,6 +1527,16 @@ def run(
         except Exception as exc:
             errors.append(f"venue read failed: {type(exc).__name__}: {exc}")
 
+    trades_by_symbol, venue_fills = normalize_venue_fills(trades_by_symbol)
+    if venue_fills["conflicts"]:
+        errors.append("unresolved venue fill IDs; affected orders excluded")
+    venue_fills["symbols_requested"] = sorted(trades_by_symbol)
+    if account is None:
+        venue_fills["status"] = "unavailable"
+    elif errors:
+        venue_fills["status"] = "incomplete"
+    else:
+        venue_fills["status"] = "available" if trades_by_symbol else "not_checked"
     match_results, match_counts = match_ledger_rows(ledger_rows, trades_by_symbol)
     used_fill_ids: Dict[Tuple[str, str], int] = {}
     for res in match_results:
@@ -1532,6 +1616,7 @@ def run(
         errors=errors,
         aged_out_carry=aged_out_carry,
         aged_out_unconfirmed=aged_out_unconfirmed,
+        venue_fills=venue_fills,
     )
     _atomic_write_json(out_dir / f"daily_{date_str}.json", report)
     print(
@@ -1570,7 +1655,7 @@ def run(
             stamp={"date": date_str},
         )
         return report, 2
-    return report, 0
+    return report, 2 if report["status"] == "INCOMPLETE" else 0
 
 
 def main(argv: Optional[List[str]] = None) -> int:
