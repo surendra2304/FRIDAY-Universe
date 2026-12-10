@@ -493,6 +493,12 @@ def earliest_position_tag(
     return None
 
 
+def _ledger_close_side(value: Any) -> str:
+    """Normalize historical position-side labels for close matching only."""
+    label = str(value or "").upper()
+    return {"BUY": "LONG", "SELL": "SHORT"}.get(label, label)
+
+
 def position_closed_in_ledger(
     venue: str,
     symbol: str,
@@ -528,7 +534,7 @@ def position_closed_in_ledger(
             continue
         if str(row.get("symbol") or "") != str(symbol):
             continue
-        if side and str(row.get("side") or "").upper() not in ("", str(side).upper()):
+        if side and _ledger_close_side(row.get("side")) not in ("", _ledger_close_side(side)):
             continue
         exit_time = _finite(row.get("exit_time"), 0.0)
         if exit_time > 0 and exit_time >= ref:
