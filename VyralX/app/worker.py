@@ -600,7 +600,8 @@ def process_render_job(job_id: int) -> None:
             job.status = "failed"
             job.error = f"{type(exc).__name__}: {exc}"[:3000]
             log.exception("Render failed job_id=%s", job.id)
-            Path(output).unlink(missing_ok=True)
+            # The renderer removes only its temporary candidate. The final
+            # path may still hold the last good artifact from a prior attempt.
         finally:
             if caption_path is not None:
                 caption_path.unlink(missing_ok=True)

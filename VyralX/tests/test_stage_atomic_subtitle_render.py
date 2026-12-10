@@ -125,3 +125,60 @@ class AtomicSubtitleRender(unittest.TestCase):
                 render_video(source, final, "shorts")
         self.assertEqual(final.read_bytes(), previous)
         self.assertEqual(list(self.renders.iterdir()), [final])
+
+    def test_worker_failed_retry_keeps_the_last_playable_candidate(self):
+        from sqlalchemy import func, select
+
+        from app import worker
+        from app.models import Asset, PublishJob, RenderJob, Source
+
+        source_file = self.media / "owned-source.mp4"
+        ffmpeg("-f", "lavfi", "-i", "color=c=black:s=180x320:r=10",
+               "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=16000",
+               "-t", "1.5", "-c:v", "libx264", "-threads", "1", "-c:a", "aac", str(source_file))
+        options = {"subtitle_segments": [
+            {"start_seconds": 0.3, "end_seconds": 1.0, "text": "OWNED RECOVERY CHECK"}
+        ]}
+        with patch.object(worker, "settings", get_settings()), patch.object(
+            worker.settings, "render_max_memory_mb", 2048
+        ), patch.object(worker, "process_publish_job", side_effect=AssertionError("no publish")) as pub:
+            with worker.SessionLocal() as db:
+                source = Source(title="Owned synthetic fixture", platform="manual",
+                                license_name="Fixture owner permission",
+                                permission_reference="Owned synthetic checkout-free media fixture",
+                                rights_verified=True)
+                db.add(source)
+                db.flush()
+                asset = Asset(source_id=source.id, title="Owned fixture asset",
+                              file_path=str(source_file), rights_verified=True)
+                db.add(asset)
+                db.flush()
+                job = RenderJob(asset_id=asset.id, preset="shorts", status="queued",
+                                options_json=json.dumps(options))
+                db.add(job)
+                db.commit()
+                job_id = job.id
+
+            self.assertTrue(worker.run_once())
+            with worker.SessionLocal() as db:
+                job = db.get(RenderJob, job_id)
+                self.assertEqual(job.status, "completed")
+                self.assertEqual(job.attempts, 1)
+                artifact = Path(job.output_path)
+                original = artifact.read_bytes()
+                self.assertGreater(len(original), 1000)
+                self.assertGreater(sum(value > 60 for value in gray_frame(artifact, 0.5)), 50)
+                job.status = "queued"
+                db.commit()
+
+            source_file.write_bytes(b"corrupt owned source fixture")
+            self.assertTrue(worker.run_once())
+            with worker.SessionLocal() as db:
+                job = db.get(RenderJob, job_id)
+                self.assertEqual(job.status, "failed")
+                self.assertEqual(job.attempts, 2)
+                self.assertEqual(db.scalar(select(func.count()).select_from(PublishJob)), 0)
+            self.assertTrue(artifact.is_file())
+            self.assertEqual(artifact.read_bytes(), original)
+            self.assertEqual(list(self.renders.iterdir()), [artifact])
+            pub.assert_not_called()
