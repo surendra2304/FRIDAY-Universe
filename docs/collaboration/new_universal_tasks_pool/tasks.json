@@ -1253,6 +1253,45 @@
       "fail": "No real broker connection, order submission, historic data migration or venue reactivation. Do not infer a close from a different position.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-095",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Restore an isolated Stratex demo snapshot and check its manifest",
+      "source": "FU-0704; FU-0792 (TASK-DB-004); related FU-0476",
+      "fixture": "Temporary synthetic demo ledger, equity, scorecard and tag records, local archive creator and clean restore directory",
+      "procedure": "Generate a local backup with a manifest and restore to a separate directory. Compare records and digests for each intended file, then try a truncated fixture archive.",
+      "pass": "All intact fixture files restore byte-identically; the invalid archive is rejected without partial replacement. Record latest timestamp and restored roster separately from doing a production backup.",
+      "fail": "No real snapshot or production files, exchange accounts, order actions or deletion.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-096",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Verify Stratex dashboard assets resolve at root and one supported prefix",
+      "source": "FU-0705; FU-0793 (TASK-IG2-WEB-04-FIX-01); related FU-0477",
+      "fixture": "Local dashboard router, known CSS asset and synthetic read-only API response with documented root and prefix",
+      "procedure": "Read the local page at both supported paths, follow one referenced asset and one read-only API path per page, and request one nonexistent asset.",
+      "pass": "Both route variants return the expected asset type and identical synthetic data; missing asset is a clear 404 rather than HTML or fabricated healthy status.",
+      "fail": "Do not edit production routes or use accounts. Only existing local fixture routing is exercised.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-097",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Report actual demo capability during degraded and recovered states",
+      "source": "FU-0709; FU-0794; FU-0712; FU-0795; TASK-P10-01 and TASK-P22-335",
+      "fixture": "Local Stratex status endpoint with a mocked demo engine readiness source and controlled clock",
+      "procedure": "Feed healthy observed status, required readiness false, and then fresh recovered status. Compare masks to endpoint response after each transition. Include an event containing only heartbeat with no dependency readiness.",
+      "pass": "Healthy fixture reports available only when required readiness fields are actually true. False readiness yields typed degradation, and fresh recovered evidence clears it without a restart. Heartbeat-only remains readiness unknown.",
+      "fail": "No orders, production restart, exchange credentials or reported connection based on synthetic liveness.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }

@@ -93,3 +93,6 @@ UTP-091,Stratex,redesign,proposed,"Reject hindsight in a demo decision evidence 
 UTP-092,VyralX,redesign,proposed,"Keep video view measurements tied to the right post and time"
 UTP-093,Futuris,redesign,proposed,"Compare CRM demand forecasts against a simple time-ordered baseline"
 UTP-094,Stratex,redesign,proposed,"Recognize equivalent side spellings in a historical demo close"
+UTP-095,Stratex,redesign,proposed,"Restore an isolated Stratex demo snapshot and check its manifest"
+UTP-096,Stratex,redesign,proposed,"Verify Stratex dashboard assets resolve at root and one supported prefix"
+UTP-097,Stratex,redesign,proposed,"Report actual demo capability during degraded and recovered states"
