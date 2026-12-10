@@ -87,8 +87,8 @@ class TaskRecord:
         owner_agent: agent responsible for the work ("" while unassigned).
         status: current ``TaskStatus`` value (plain string for JSON friendliness).
         result: outcome payload on completion (receipt/result summary from the
-            dispatch bus, or whatever the caller considers the result). None
-            until completion.
+            dispatch bus, or whatever the caller considers the result). A
+            claimed dispatch temporarily holds internal handoff metadata here.
         error: failure reason when status is ``failed`` or ``routing_failed``.
         rationale: the router's ``RoutingDecision.reason`` for the assignment,
             when available (optional).
@@ -204,6 +204,53 @@ class TaskRecordStore:
         with self._lock:
             record = self._require(task_id)
             self._transition(record, TaskStatus.DISPATCHED.value)
+            return record
+
+    def claim_dispatch(self, task_id: str, agent: str, started_at: float) -> TaskRecord:
+        """Bind a dispatch to its specialist before the bus attempts delivery."""
+        with self._lock:
+            record = self._require(task_id)
+            if record.status not in {TaskStatus.SUBMITTED.value, TaskStatus.ASSIGNED.value}:
+                raise ValueError("Task already handed off")
+            if record.owner_agent and record.owner_agent.casefold() != agent.casefold():
+                raise ValueError("The task is assigned to a different specialist")
+            record.owner_agent = agent
+            record.result = {"source": "dispatch_handoff", "task_id": task_id,
+                             "agent": agent, "started_at": started_at}
+            self._transition(record, TaskStatus.DISPATCHED.value)
+            return record
+
+    def finish_dispatch(
+        self, task_id: str, receipt: dict[str, Any], started_at: float,
+    ) -> TaskRecord:
+        """Keep the first terminal receipt for this bound dispatch."""
+        with self._lock:
+            record = self._require(task_id)
+            binding = record.result
+            if (
+                not isinstance(binding, dict)
+                or binding.get("source") not in {"dispatch_handoff", "dispatch_terminal_receipt"}
+                or binding.get("task_id") != task_id
+                or binding.get("agent") != record.owner_agent
+                or binding.get("started_at") != started_at
+                or receipt.get("task_id") != task_id
+                or receipt.get("agent") != record.owner_agent
+            ):
+                raise ValueError("Task does not have a matching dispatch binding")
+            if (record.status in {TaskStatus.COMPLETED.value, TaskStatus.FAILED.value}
+                    and binding["source"] == "dispatch_terminal_receipt"):
+                return record
+            if (record.status != TaskStatus.DISPATCHED.value
+                    or binding["source"] != "dispatch_handoff"):
+                raise ValueError("Task is not waiting for a dispatch outcome")
+            status = receipt.get("status")
+            if status not in {TaskStatus.COMPLETED.value, TaskStatus.FAILED.value}:
+                raise ValueError("Dispatch outcome is not terminal")
+            record.result = {**receipt, "source": "dispatch_terminal_receipt",
+                             "started_at": binding["started_at"]}
+            record.error = (receipt.get("error") or "agent reported failure") if status == "failed" else ""
+            self._transition(record, status)
+            record.completed_at = record.updated_at
             return record
 
     def record_completion(self, task_id: str, result: Any = None) -> TaskRecord:
@@ -377,6 +424,15 @@ class OracleTaskRecordStore(TaskRecordStore):
 
     def record_dispatch(self, task_id: str) -> TaskRecord:
         return self._mutate(task_id, "record_dispatch")
+
+    def claim_dispatch(self, task_id: str, agent: str, started_at: float) -> TaskRecord:
+        return self._mutate(task_id, "claim_dispatch", agent, started_at)
+
+    def finish_dispatch(
+        self, task_id: str, receipt: dict[str, Any], started_at: float,
+    ) -> TaskRecord:
+        # _mutate keeps the read/check/write under the Oracle row lock.
+        return self._mutate(task_id, "finish_dispatch", receipt, started_at)
 
     def record_completion(self, task_id: str, result: Any = None) -> TaskRecord:
         return self._mutate(task_id, "record_completion", result)

@@ -365,19 +365,22 @@ class UniverseDispatchBus:
         if config.consecutive_failures >= self._circuit_threshold:
             config.circuit_open = True
 
-    def _record_dispatch_lifecycle(self, task_id: str, agent: str, action: str) -> None:
-        """TASK-CORE-003: create + dispatch the task record, when a store is wired."""
+    def _record_dispatch_lifecycle(self, envelope: TaskEnvelope) -> None:
+        """Create if needed, then claim the dispatch before sending."""
         if self._task_records is None:
             return
-        # TASK-CORE-003-R1: when the caller threads a router task_id, the
-        # router already created the record at submission; creating again
-        # would raise ValueError. Create only when absent, then dispatch.
-        if self._task_records.get(task_id) is None:
-            self._task_records.create(
-                task_id, description=f"Dispatch {action} to {agent}",
-                owner_agent=agent,
-            )
-        self._task_records.record_dispatch(task_id)
+        if self._task_records.get(envelope.task_id) is None:
+            try:
+                self._task_records.create(
+                    envelope.task_id,
+                    description=f"Dispatch {envelope.action} to {envelope.agent}",
+                    owner_agent=envelope.agent,
+                )
+            except ValueError:
+                # A sibling worker may have inserted the same ID.
+                if self._task_records.get(envelope.task_id) is None:
+                    raise
+        self._task_records.claim_dispatch(envelope.task_id, envelope.agent, envelope.created_at)
 
     @staticmethod
     def _receipt_summary(receipt: TaskReceipt) -> dict[str, Any]:
@@ -392,51 +395,80 @@ class UniverseDispatchBus:
             "error": receipt.error,
         }
 
-    def _record_dispatch_outcome(self, receipt: TaskReceipt) -> None:
-        """TASK-CORE-003: write the receipt outcome to the task record store.
+    @staticmethod
+    def _bound_dispatch(record: Any) -> dict[str, Any] | None:
+        """Use an explicit dispatch claim; routing ownership alone is not enough."""
+        if record is None:
+            return None
+        summary = record.result
+        if not isinstance(summary, dict):
+            return None
+        source = {"dispatched": "dispatch_handoff", "completed": "dispatch_terminal_receipt",
+                  "failed": "dispatch_terminal_receipt"}.get(record.status)
+        if (
+            source is None or summary.get("source") != source
+            or summary.get("task_id") != record.task_id
+            or not record.owner_agent or summary.get("agent") != record.owner_agent
+            or type(summary.get("started_at")) not in (int, float)
+        ):
+            return None
+        if source == "dispatch_terminal_receipt" and summary.get("status") != record.status:
+            return None
+        return summary
 
-        Only a truthfully ``completed`` receipt maps to ``completed``: an
-        ``accepted`` receipt means the agent queued the work for asynchronous
-        execution, so the record stays ``dispatched`` — recording completion
-        would fabricate success (the exact defect TASK-CORE-002 removed).
-        """
-        if self._task_records is None:
-            return
-        if receipt.status == "completed":
-            self._task_records.record_completion(
-                receipt.task_id, result=self._receipt_summary(receipt),
-            )
-        elif receipt.status == "accepted":
-            pass  # async acceptance: awaiting the agent's completion signal
-        else:
-            self._task_records.record_failure(
-                receipt.task_id,
-                error=receipt.error or f"receipt status {receipt.status}",
-            )
+    @classmethod
+    def _terminal_dispatch_receipt(cls, record: Any) -> TaskReceipt | None:
+        summary = cls._bound_dispatch(record)
+        if summary is None or summary["source"] != "dispatch_terminal_receipt":
+            return None
+        return TaskReceipt(**{k: summary[k] for k in (
+            "task_id", "agent", "status", "result", "latency_ms", "completed_at", "error"
+        )})
 
     def _start_dispatch(self, envelope: TaskEnvelope) -> None:
-        # Resending a previously handed-off task could run a side effect twice.
-        # Receipt lookup (not a second POST) is how the caller recovers its state.
+        # Receipt lookup, not a second POST, recovers an existing handoff.
+        duplicate = ("Task already handed off; not sent again. Check its receipt. "
+                     "Without a receipt, the outcome is unknown.")
         with self._dispatch_state_lock:
-            record = self._task_records.get(envelope.task_id) if self._task_records else None
-            if envelope.task_id in self._tasks or (
-                record is not None and record.status not in {"submitted", "assigned"}
-            ):
-                raise HTTPException(
-                    status_code=409,
-                    detail="Task already handed off; not sent again. Check its receipt. Without a receipt, the outcome is unknown.",
-                )
-            self._record_dispatch_lifecycle(envelope.task_id, envelope.agent, envelope.action)
+            if envelope.task_id in self._tasks:
+                raise HTTPException(status_code=409, detail=duplicate)
+            try:
+                self._record_dispatch_lifecycle(envelope)
+            except ValueError as exc:
+                if str(exc) == "Task already handed off":
+                    raise HTTPException(status_code=409, detail=duplicate) from exc
+                if str(exc) == "The task is assigned to a different specialist":
+                    raise HTTPException(status_code=409, detail=str(exc)) from exc
+                raise
             self._tasks[envelope.task_id] = envelope
 
+    def _finish_dispatch(self, receipt: TaskReceipt, started_at: float) -> TaskReceipt:
+        if self._task_records is None:
+            return receipt
+        try:
+            record = self._task_records.finish_dispatch(
+                receipt.task_id, self._receipt_summary(receipt), started_at,
+            )
+        except (KeyError, ValueError) as exc:
+            raise HTTPException(status_code=409, detail="The dispatch binding changed") from exc
+        bound = self._terminal_dispatch_receipt(record)
+        if bound is None:
+            raise RuntimeError("Dispatch finished without a durable terminal receipt")
+        return bound
+
     def _remember_dispatch_receipt(self, receipt: TaskReceipt) -> TaskReceipt:
-        # A fast specialist can post its terminal callback before its HTTP
-        # acceptance reaches us. Never regress or rewrite that outcome.
+        # A specialist can complete before acceptance arrives, including on
+        # a different bus that has reopened the same ledger.
         with self._dispatch_state_lock:
             existing = self._receipts.get(receipt.task_id)
             if existing is not None and existing.status in {"completed", "failed"}:
                 return existing
-            self._record_dispatch_outcome(receipt)
+            if receipt.status in {"completed", "failed"}:
+                receipt = self._finish_dispatch(receipt, self._tasks[receipt.task_id].created_at)
+            elif self._task_records is not None:
+                receipt = self._terminal_dispatch_receipt(
+                    self._task_records.get(receipt.task_id)
+                ) or receipt
             self._receipts[receipt.task_id] = receipt
             return receipt
 
@@ -609,7 +641,8 @@ class UniverseDispatchBus:
         return True
 
     def record_agent_completion(
-        self, task_id: str, status: str, result: str = "", error: str = ""
+        self, task_id: str, status: str, result: str = "", error: str = "",
+        *, credentials: tuple[str, str] | None = None,
     ) -> TaskReceipt:
         """TASK-ORCH-002: record an agent's own completion signal.
 
@@ -626,80 +659,64 @@ class UniverseDispatchBus:
         * only ``completed``/``failed`` are terminal outcomes; anything else
           is rejected with 422.
         """
-        if status not in {"completed", "failed"}:
-            raise HTTPException(
-                status_code=422,
-                detail=f"status must be 'completed' or 'failed', got {status!r}",
-            )
-        envelope = self._tasks.get(task_id)
-        if envelope is None:
-            raise HTTPException(
-                status_code=404, detail=f"Unknown task_id {task_id!r}"
-            )
-
         with self._dispatch_state_lock:
+            agent, started_at = self._completion_target(task_id)
+            if credentials is not None:
+                self._check_completion_credentials(agent, *credentials)
+            if status not in {"completed", "failed"}:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"status must be 'completed' or 'failed', got {status!r}",
+                )
             existing = self._receipts.get(task_id)
             if existing is not None and existing.status in {"completed", "failed"}:
-                # A normal callback retry must not replace a terminal receipt
-                # (including its timestamps) while the ledger retains the first.
                 return existing
-
             now = time.time()
-            receipt = TaskReceipt(
+            receipt = self._finish_dispatch(TaskReceipt(
                 task_id=task_id,
-                agent=envelope.agent,
+                agent=agent,
                 status=status,
                 result=result if status == "completed" else "",
-                latency_ms=(now - envelope.created_at) * 1000,
+                latency_ms=(now - started_at) * 1000,
                 completed_at=now,
-                error=error if status == "failed" else "",
-            )
-            if self._task_records is not None:
-                record = self._task_records.get(task_id)
-                if record is not None:
-                    terminal = {"completed", "failed", "routing_failed"}
-                    if record.status not in terminal:
-                        if status == "completed":
-                            self._task_records.record_completion(
-                                task_id, result={
-                                    "source": "agent_completion_callback",
-                                    "result": result,
-                                    "latency_ms": receipt.latency_ms,
-                                },
-                            )
-                        else:
-                            self._task_records.record_failure(
-                                task_id, error=error or "agent reported failure"
-                            )
+                error=(error or "agent reported failure") if status == "failed" else "",
+            ), started_at)
             self._receipts[task_id] = receipt
-            if status == "completed":
-                config = self._configs.get(envelope.agent)
+            if receipt.status == "completed":
+                config = self._configs.get(agent)
                 if config is not None:
                     self._record_success(config, receipt.latency_ms)
             return receipt
 
+    def _completion_target(self, task_id: str) -> tuple[str, float]:
+        if self._task_records is not None:
+            binding = self._bound_dispatch(self._task_records.get(task_id))
+            if binding is not None:
+                return binding["agent"], binding["started_at"]
+        else:
+            envelope = self._tasks.get(task_id)
+            if envelope is not None:
+                return envelope.agent, envelope.created_at
+        raise HTTPException(status_code=404, detail="Task not found")
+
     def authorize_agent_completion(
         self, task_id: str, agent_name: str, api_key: str,
     ) -> None:
-        """Authenticate a completion callback as the agent assigned this task.
+        """Authenticate the same configured specialist before and after reopen."""
+        agent, _ = self._completion_target(task_id)
+        self._check_completion_credentials(agent, agent_name, api_key)
 
-        The dispatch credential is already provisioned for the peer request.
-        Requiring both identity and its configured key prevents a caller from
-        forging terminal task states by guessing or observing a task ID.
-        """
-        envelope = self._tasks.get(task_id)
-        if envelope is None:
-            raise HTTPException(status_code=404, detail=f"Unknown task_id {task_id!r}")
-        if envelope.agent.casefold() != str(agent_name or "").strip().casefold():
+    def _check_completion_credentials(self, agent: str, agent_name: str, api_key: str) -> None:
+        if agent.casefold() != str(agent_name or "").strip().casefold():
             raise HTTPException(status_code=403, detail="Agent identity does not own this task")
-        config = self._configs.get(envelope.agent)
+        config = self._configs.get(agent)
         expected_key = config.api_key.strip() if config is not None else ""
         if not expected_key:
             raise HTTPException(
                 status_code=503,
                 detail="Completion callbacks are disabled until this agent's dispatch key is configured",
             )
-        if not api_key or not hmac.compare_digest(expected_key, api_key):
+        if not api_key or not hmac.compare_digest(expected_key.encode(), api_key.encode()):
             raise HTTPException(status_code=401, detail="Invalid agent completion credentials")
 
     def get_task_records_report(self) -> dict[str, Any]:
@@ -711,21 +728,19 @@ class UniverseDispatchBus:
     def get_receipt(self, task_id: str) -> dict[str, Any]:
         """Get a task receipt from memory or its durable completed record."""
         receipt = self._receipts.get(task_id)
-        if receipt:
-            return {
-                "task_id": receipt.task_id,
-                "agent": receipt.agent,
-                "status": receipt.status,
-                "result": receipt.result,
-                "latency_ms": receipt.latency_ms,
-                "completed_at": receipt.completed_at,
-                "error": receipt.error,
-            }
+        if receipt is not None and receipt.status in {"completed", "failed"}:
+            return self._receipt_summary(receipt)
 
-        # The in-memory receipt cache is lost on process restart. Completed
-        # dispatches also store this exact summary in the shared durable task
-        # ledger; return it only when its identity and terminal status agree.
+        # Another worker may have finished while this process still has an
+        # earlier accepted receipt in memory.
         record = self._task_records.get(task_id) if self._task_records else None
+        terminal = self._terminal_dispatch_receipt(record)
+        if terminal is not None:
+            return self._receipt_summary(terminal)
+        if receipt is not None:
+            return self._receipt_summary(receipt)
+
+        # Older terminal records remain available for lookups.
         summary = getattr(record, "result", None)
         if record is not None and record.status == "completed" and isinstance(summary, dict):
             if (
@@ -901,13 +916,9 @@ async def record_agent_completion(
     outcome here so the shared task record truthfully reaches
     ``completed``/``failed`` instead of lingering at ``dispatched`` forever.
     """
-    # Preserve 404 for unknown task IDs before checking callback credentials.
-    # The dispatch map is the authoritative ownership record for callbacks.
-    if body.task_id not in engine._tasks:
-        raise HTTPException(status_code=404, detail="Task not found")
-    engine.authorize_agent_completion(body.task_id, agent_name, api_key)
     receipt = engine.record_agent_completion(
         body.task_id, body.status, body.result, body.error,
+        credentials=(agent_name, api_key),
     )
     return {
         "task_id": receipt.task_id,
