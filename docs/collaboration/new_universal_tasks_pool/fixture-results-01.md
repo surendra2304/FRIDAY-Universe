@@ -1,6 +1,6 @@
 # Isolated execution results 01
 
-Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`, except the explicitly named fix revision. Local fixtures used disposable input and no live agent, exchange, owner account, or publisher. The [combined review revision](https://github.com/surendra2304/FRIDAY-Universe/commit/6e469daa1a3a4a1abadd1851c8550b2dd76024cb) contains the same ten changed files for the five fixes below; all 35 regression cases ran successfully against those exact source versions.
+Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`, except the explicitly named fix revision. Local fixtures used disposable input and no live agent, exchange, owner account, or publisher. The [combined review revision](https://github.com/surendra2304/FRIDAY-Universe/commit/8021eb6c33dc4462c382e5065aec6458bdc46afa) contains the twelve changed files for the isolated repairs below; all 37 regression cases ran successfully against those exact source versions.
 
 ## Implemented: UTP-094 (Stratex)
 
@@ -21,6 +21,10 @@ Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce
 ## Fixed stale or failed VyralX QA evidence (partial UTP-021)
 
 [Candidate QA revision 7581ee0](https://github.com/surendra2304/FRIDAY-Universe/commit/7581ee0bb96d43149c3ad487d307dfffcc2c477b) is on `dot/fix-vyralx-qa-evidence-20261210`. A failed download no longer passes an old candidate file to the gates, and nonzero FFmpeg exits cannot yield passing loudness from partial metrics. Two regressions reproduced the original defects; all three new checks pass. The third uses real FFmpeg/FFprobe on locally generated audio and confirms measurable loudness and marker detection, while BGM remains unmeasured without dialogue timings. Re-run with `python3 -m unittest discover -s VyralX/tests -p test_candidate_qa_evidence.py`. No external download, account, finished video, or publication was involved.
+
+## Implemented: UTP-156 (Inference rolling quota replay)
+
+[Quota revision 8021eb6](https://github.com/surendra2304/FRIDAY-Universe/commit/8021eb6c33dc4462c382e5065aec6458bdc46afa) restores the recent rolling-minute attempts when the ledger reopens after Pacific midnight, without adding yesterday's events to current-day totals. A synthetic restart case reproduced the missing count, then passed along with the current-day control. No provider calls or quota were used. Re-run with `PYTHONPATH=Inference python3 -m unittest discover -s Inference/tests -p test_quota_rolling_restart.py`. This does not prove the quota API's authorization, hard caps, or live usage.
 
 ## Other components assessed, not implemented or accepted on this evidence
 

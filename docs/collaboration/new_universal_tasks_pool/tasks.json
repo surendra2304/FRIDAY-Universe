@@ -2046,6 +2046,19 @@
       "fail": "No real vulnerability scans, exploitation, OSINT workflow or attack reenactment.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-156",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Preserve rolling provider usage across a midnight restart",
+      "source": "FU-0608 AC-03 (TASK-B1C17-INF-03); FU-0081 provider metering context. UTP-034 still owns warning and admission, not this restart boundary.",
+      "fixture": "Two local JSONL day files, synthetic provider event metadata only, fixed Pacific-midnight clock and an isolated ledger",
+      "procedure": "Record a rolling-provider attempt outside the last minute, two attempts inside it (one missing token usage), and one unrelated daily-provider attempt. Reopen the same ledger five seconds after reset and examine the snapshot. Advance the test clock past the rolling minute and run the same-day control.",
+      "pass": "At restart the rolling provider has two recent attempts, one measured request and the exact fixture token sum; daily attempts are zero and the prior daily provider is absent. The rolling entries expire naturally. A same-day restart still restores its exact daily totals.",
+      "fail": "No real provider calls, credential reads, account usage, API-route or enforcement claim. Never move yesterday’s records into today's daily count.",
+      "depends_on": [],
+      "status": "implemented"
     }
   ]
 }
