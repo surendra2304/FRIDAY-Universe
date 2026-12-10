@@ -319,13 +319,19 @@ class UniverseDispatchBus:
             body = response.json() if response.content else {}
         except (ValueError, TypeError):
             body = {}
-        if isinstance(body, dict) and str(body.get("status", "")).lower() in {
-            "accepted", "queued", "pending", "running"
-        }:
+        state = str(body.get("status", "")).strip().lower() if isinstance(body, dict) else ""
+        if state in {"accepted", "queued", "pending", "running"}:
             return TaskReceipt(
                 task_id=envelope.task_id, agent=envelope.agent, status="accepted",
                 result=str(body.get("task_id", body.get("id", body.get("status")))),
                 latency_ms=(time.time() - envelope.created_at) * 1000,
+            )
+        if state in {"failed", "error", "timeout", "blocked", "rejected", "cancelled", "canceled"}:
+            detail = body.get("error") or body.get("detail") or f"peer reported {state}"
+            return TaskReceipt(
+                task_id=envelope.task_id, agent=envelope.agent, status="failed",
+                latency_ms=(time.time() - envelope.created_at) * 1000,
+                completed_at=time.time(), error=str(detail)[:3000],
             )
         return TaskReceipt(
             task_id=envelope.task_id, agent=envelope.agent, status="completed",
@@ -410,6 +416,9 @@ class UniverseDispatchBus:
                     )
                     receipt = self._receipt_for_response(envelope, resp)
                     if receipt is not None:
+                        # A peer's explicit negative outcome is still a valid
+                        # response; it fails the task, not the transport.
+                        self._record_success(config, receipt.latency_ms)
                         return receipt
                     if resp.status_code == 404:
                         last_error = f"Action '{envelope.action}' not found on {envelope.agent}"
@@ -426,6 +435,7 @@ class UniverseDispatchBus:
             if attempt < envelope.max_retries:
                 await asyncio.sleep(0.5 * (attempt + 1))  # Exponential backoff
 
+        self._record_failure(config)
         return TaskReceipt(
             task_id=envelope.task_id,
             agent=envelope.agent,
@@ -474,11 +484,6 @@ class UniverseDispatchBus:
         receipt = await self._dispatch_http(envelope, config)
         self._receipts[task_id] = receipt
         self._record_dispatch_outcome(receipt)
-
-        if receipt.status in {"accepted", "completed"}:
-            self._record_success(config, receipt.latency_ms)
-        else:
-            self._record_failure(config)
 
         return receipt
 
