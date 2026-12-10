@@ -43,3 +43,4 @@ UTP-041,Forge,redesign,proposed,"Keep terminal task verdicts consistent across s
 UTP-042,Forge,redesign,proposed,"Do not settle a build while declared files are missing"
 UTP-043,Forge,redesign,proposed,"Check generated expected values against an independent reference"
 UTP-044,Inference,redesign,proposed,"Keep adaptive routing inside the verified model catalogue"
+UTP-045,Inference,new,proposed,"Keep the requested response schema through provider fallback"

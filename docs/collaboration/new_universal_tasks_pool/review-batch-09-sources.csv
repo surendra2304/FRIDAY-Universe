@@ -1,0 +1,30 @@
+assignment_id,lane,legacy_id,source_location,disposition,related_not_substitute,historical_gap
+FU-0801,Cortex,CORTEX-CALL-001,/sections/surge_2026_12_05/records/0,blocked_authoritative_source,UTP-031,NEXT3 canonical telephony entry point and tenant binding contract
+FU-0802,Cortex,CRM-004,/sections/surge_2026_12_05/records/1,blocked_authoritative_source,UTP-031,NEXT3 authoritative field-level outcome schema and readback cases
+FU-0803,Forge,FRG-NEXT-001,/sections/surge_2026_12_05/records/2,blocked_authoritative_source,UTP-007,"NEXT4 named requester, blocked task and complete acceptance evidence chain"
+FU-0804,Forge,FRG-NEXT-002,/sections/surge_2026_12_05/records/3,blocked_authoritative_source,,"NEXT4 approved public-product choice, entry point and complete criteria; no publication authorized"
+FU-0805,Cortex,INTENT-002,/sections/surge_2026_12_05/records/4,blocked_authoritative_source,,NEXT3 structured intent/clarification contract and acceptance cases
+FU-0806,Cortex,RESOLVE-003,/sections/surge_2026_12_05/records/5,blocked_authoritative_source,UTP-031,"NEXT3 resolution and escalation contract, identity and expected outcome"
+FU-0834,FRIDAY,TASK-FRI-APPROVAL-004,/sections/surge_2026_12_05/records/33,blocked_authoritative_source,UTP-008,TOP3 original FRIDAY approval action contract and owner observation evidence
+FU-0835,FRIDAY,TASK-FRI-DELEGATION-003,/sections/surge_2026_12_05/records/34,blocked_authoritative_source,UTP-001,TOP3 original delegation registry and end-to-end acceptance contract
+FU-0836,FRIDAY,TASK-FRI-SPOKEN-RESULT-005,/sections/surge_2026_12_05/records/35,blocked_authoritative_source,UTP-001;UTP-015,TOP3 original spoken-result outcome and receipt contract
+FU-0837,FRIDAY,TASK-FRI-VOICE-RECALL-002,/sections/surge_2026_12_05/records/36,blocked_authoritative_source,UTP-002,TOP3 original recall fixtures and authoritative criteria
+FU-0838,FRIDAY,TASK-FRI-VOICE-SESSION-001,/sections/surge_2026_12_05/records/37,blocked_authoritative_source,UTP-023,TOP3 original session continuity contract and acceptance criteria
+FU-0885,Inference,TASK-INF-CONTRACT-001,/sections/surge_2026_12_05/records/84,blocked_authoritative_source,,TOP3 original versioned task contract registry and acceptance criteria
+FU-0886,Inference,TASK-INF-EVALUATION-002,/sections/surge_2026_12_05/records/85,blocked_authoritative_source,,TOP3 authoritative evaluation fixtures and decision policy
+FU-0887,Inference,TASK-INF-EXPLANATION-004,/sections/surge_2026_12_05/records/86,blocked_authoritative_source,UTP-003;UTP-044,TOP3 authoritative explanation contract and expected outputs
+FU-0888,Inference,TASK-INF-FALLBACK-003,/sections/surge_2026_12_05/records/87,blocked_authoritative_source,UTP-045,TOP3 original supported provider fallback and response contract matrix
+FU-0939,Memora,TASK-MEM-PROMOTION-003,/sections/surge_2026_12_05/records/138,blocked_authoritative_source,UTP-017;UTP-038,TOP3 original promotion policy and complete lineage criteria
+FU-0940,Memora,TASK-MEM-RETRIEVAL-002,/sections/surge_2026_12_05/records/139,blocked_authoritative_source,UTP-038,TOP3 original ten-identity role and permission matrix
+FU-0941,Memora,TASK-MEM-REVOCATION-004,/sections/surge_2026_12_05/records/140,blocked_authoritative_source,UTP-024,TOP3 authoritative descendant lineage and revocation cases
+FU-0942,Memora,TASK-MEM-SCHEMA-001,/sections/surge_2026_12_05/records/141,blocked_authoritative_source,,"TOP3 authoritative visibility, provenance and schema version contract"
+FU-1246,Sentinel,TASK-SEN-019-A,/sections/surge_2026_12_05/records/445,blocked_authoritative_source,UTP-008,NEXT3 canonical action envelope and fingerprint conventions
+FU-1247,Sentinel,TASK-SEN-019-B,/sections/surge_2026_12_05/records/446,blocked_authoritative_source,UTP-008,NEXT3 exact Telegram decision schema and owner-observation leg
+FU-1248,Sentinel,TASK-SEN-019-C,/sections/surge_2026_12_05/records/447,blocked_authoritative_source,UTP-008,NEXT3 authoritative execution-path inventory and enforcement contract
+FU-1249,Sentinel,TASK-SEN-019-D,/sections/surge_2026_12_05/records/448,blocked_authoritative_source,UTP-030,NEXT3 authoritative single-use and expiry/replay contract
+FU-1304,VyralX,VYR-NEXT-001,/sections/surge_2026_12_05/records/503,blocked_authoritative_source,UTP-021,NEXT4 exact discovery and format-selection acceptance
+FU-1305,VyralX,VYR-NEXT-002,/sections/surge_2026_12_05/records/504,blocked_authoritative_source,UTP-010,NEXT4 original render and audio-preservation contract
+FU-1306,VyralX,VYR-NEXT-003,/sections/surge_2026_12_05/records/505,blocked_authoritative_source,UTP-010,NEXT4 original VYR-GATE-003 authorization and full-watch evidence
+FU-1307,VyralX,VYR-NEXT-004,/sections/surge_2026_12_05/records/506,blocked_authoritative_source,,"NEXT4 authoritative feedback triggers, scope and measurable use of data"
+FU-1584,Stratex,TASK-P22-463,/sections/all_tasks_surge_2026_12_05/records/276,blocked_authoritative_source,,"Authoritative condition-(1) branch selector, selection rule and source binding"
+FU-2073,Stratex,TASK-STR-FWD-010,/sections/all_tasks_surge_2026_12_05/records/765,blocked_authoritative_source,,Authoritative position_closed side-normalization acceptance statements

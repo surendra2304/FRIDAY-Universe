@@ -603,6 +603,19 @@
       "fail": "A request or fallback cannot silently use a model outside the verified catalogue or claim a model that did not actually answer.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-045",
+      "lane": "Inference",
+      "origin": "new",
+      "title": "Keep the requested response schema through provider fallback",
+      "source": "Pinned Inference/app/inference_runtime/contracts.py (CompletionRequest.response_schema); gap between UTP-003 failover and caller contract; FU-0888 is related but still historically blocked.",
+      "fixture": "Isolated structured completion API with a versioned synthetic response schema, deterministic provider stubs and no external keys",
+      "procedure": "Submit a schema requiring one string and one bounded number. Force the primary stub to fail and configure one healthy eligible fallback to return valid JSON. Repeat with a fallback that returns the wrong type; repeat with no compliant fallback before the configured deadline.",
+      "pass": "The compliant fallback returns the required typed fields as valid output, and the receipt identifies the actual serving provider. The wrong-type response is never counted or forwarded as successful structured data. If no compliant provider completes, the caller receives a typed terminal failure within the configured deadline.",
+      "fail": "No fabricated field, schema downgrade or raw provider error may be presented as a completed result.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }
