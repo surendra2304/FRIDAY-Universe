@@ -1,6 +1,7 @@
 """Calibration analysis: binned reliability, hierarchical shrinkage, and conformal intervals."""
 
 from dataclasses import dataclass
+from numbers import Integral, Real
 from typing import Any
 
 import numpy as np
@@ -110,16 +111,31 @@ class CalibrationAnalyzer:
         actual_outcomes: list[bool] | list[int],
     ) -> dict[str, Any]:
         """Compute full suite of calibration metrics from paired predictions and outcomes."""
-        bool_outcomes = [bool(a) for a in actual_outcomes]
-        if not predicted_probs or not actual_outcomes:
-            # No paired samples: there is nothing measured to report. Returning
-            # zeros with is_calibrated=True would claim a calibration result
-            # that was never computed.
+        # Evidence is measured only when each prediction has one valid outcome.
+        # Do not let NumPy broadcast a single label or drop an invalid probability
+        # from the bins while still reporting it as a resolved outcome.
+        problem = None
+        if not len(predicted_probs) or not len(actual_outcomes):
+            problem = "no paired predictions and outcomes were supplied"
+        elif len(predicted_probs) != len(actual_outcomes):
+            problem = "predictions and outcomes must have the same number of entries"
+        elif any(
+            isinstance(p, (bool, np.bool_)) or not isinstance(p, Real) or not 0 <= p <= 1
+            for p in predicted_probs
+        ):
+            problem = "predicted probabilities must be finite real numbers in [0, 1]"
+        elif any(
+            not isinstance(a, (Integral, np.bool_)) or a not in (0, 1)
+            for a in actual_outcomes
+        ):
+            problem = "resolved outcomes must be binary (bool or integer 0 or 1)"
+        if problem is not None:
             return {
                 "n_resolved_outcomes": 0,
                 "calibration_status": "uncalibrated",
-                "detail": "no paired predictions and outcomes were supplied",
+                "detail": problem,
             }
+        bool_outcomes = [bool(a) for a in actual_outcomes]
         ece = self.compute_expected_calibration_error(predicted_probs, bool_outcomes)
         brier = self.compute_brier_score(predicted_probs, bool_outcomes)
         curve = self.compute_reliability_curve(predicted_probs, bool_outcomes)
