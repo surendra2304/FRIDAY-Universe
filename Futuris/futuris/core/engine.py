@@ -27,9 +27,10 @@ from futuris.infra.cpu import (
 from futuris.infra.logging import get_logger
 from futuris.models.ai_universe_enhanced import AIUniverseModelEnhancer
 from futuris.models.base import ModelPrediction
+from futuris.models.fit_cost import resolve_fit_memory_budget
 from futuris.models.registry import model_registry
 from futuris.models.routing import ModelRouter, SeriesMetadata
-from futuris.models.selection import select_best_adapter
+from futuris.models.selection import fit_final_adapter, select_best_adapter
 
 logger = get_logger("futuris.core.engine")
 
@@ -312,8 +313,13 @@ class ForecastEngine:
         best_score = selection.score
         is_fallback = selection.is_fallback
 
-        # 7. Refit best adapter on complete historical dataset
-        best_adapter.fit(x_df, y_series, as_of=as_of)
+        # 7. Admit the full-data refit against the same cap.
+        fit_budget_mb = selection.fit_cost_budget_mb
+        if fit_budget_mb is None:
+            fit_budget_mb = resolve_fit_memory_budget(None)
+        best_adapter, final_plan = fit_final_adapter(
+            best_adapter, x_df, y_series, as_of=as_of, memory_budget_mb=fit_budget_mb,
+        )
         final_prediction: ModelPrediction = best_adapter.predict(
             horizon=horizon_steps,
             capacity_threshold=capacity_threshold,
@@ -323,6 +329,9 @@ class ForecastEngine:
         model_version_str = model_registry.get_version_string(best_adapter)
         if is_fallback:
             model_version_str = f"{model_version_str}:fallback_after_candidate_failures"
+
+        if final_plan.capped:
+            model_version_str = f"{model_version_str}:final_fit_cost_capped"
 
         # 7.1 Enhance uncertainty intervals with IntelX qualitative research
         enhanced_ctx = self.enhancer.enhance_forecast(
@@ -414,6 +423,7 @@ class ForecastEngine:
                 "data_synthetic": provenance.synthetic,
                 "data_sources": provenance.source_id,
                 **selection.metadata(),
+                **final_plan.as_metadata(),
             },
             evidence_class=provenance.evidence_class,
             evidence_source=provenance.describe(),

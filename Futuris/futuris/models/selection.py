@@ -32,7 +32,14 @@ from futuris.infra.logging import get_logger
 from futuris.infra.metrics import MODEL_SELECTION_DEGRADED_TOTAL
 from futuris.models.adapters import STATSFORECAST_AVAILABLE, StatsForecastUnavailableError
 from futuris.models.base import ModelAdapter
-from futuris.models.fit_cost import resolve_fit_memory_budget, shortlist_candidates
+from futuris.models.fit_cost import (
+    FinalFitPlan,
+    FitMemoryBudgetExceeded,
+    final_fit_within_budget,
+    plan_final_fit,
+    resolve_fit_memory_budget,
+    shortlist_candidates,
+)
 from futuris.models.registry import model_registry
 
 logger = get_logger("futuris.models.selection")
@@ -43,6 +50,32 @@ CHEAP_CANDIDATES = frozenset({"naive", "drift", "seasonal_naive"})
 #: Measured cost of the heavy candidates; used to refuse starting a fit that
 #: cannot finish inside the caller's budget.
 EXPENSIVE_FIT_ESTIMATE_SECONDS = 4.0
+
+
+def fit_final_adapter(
+    adapter: ModelAdapter,
+    x: pd.DataFrame,
+    y: pd.Series,
+    *,
+    as_of: datetime,
+    memory_budget_mb: float,
+) -> tuple[ModelAdapter, FinalFitPlan]:
+    """Fit only after the full frame (including any fallback) is admitted."""
+    plan = plan_final_fit(
+        adapter.name, len(y), x.shape[1], memory_budget_mb, n_exog=x.shape[1],
+    )
+    if plan.capped:
+        logger.warning(
+            "modeling_final_fit_cost_capped",
+            adapter=adapter.name,
+            rejected_estimate_mb=plan.rejected_estimate_mb,
+            fallback_estimate_mb=plan.estimate_mb,
+            budget_mb=memory_budget_mb,
+            fallback_adapter=plan.adapter_name,
+        )
+        adapter = model_registry.get_adapter(plan.adapter_name)
+    adapter.fit(x, y, as_of=as_of)
+    return adapter, plan
 
 
 @dataclass
@@ -119,8 +152,8 @@ def select_best_adapter(
 ) -> SelectionOutcome:
     """Backtest ``candidates`` and return the best adapter within the budget.
 
-    Never returns ``None``: when every candidate fails, the naive baseline is
-    used and the outcome says so.
+    Never returns ``None``: after candidate failures the naive baseline
+    is used only if it fits the cap; otherwise the request is deferred.
 
     TASK-FUT-017: ``memory_budget_mb`` is the pre-fit memory cap for this
     selection (default: ``FUTURIS_FIT_MEMORY_BUDGET_MB``). Candidates are
@@ -168,6 +201,8 @@ def select_best_adapter(
             budget_mb=fit_budget_mb,
             estimates_mb=shortlist.estimates_mb,
         )
+    if not candidates:
+        raise FitMemoryBudgetExceeded(fit_budget_mb, shortlist.estimates_mb)
     # When the request cannot afford the full search, evaluate the cheap
     # candidates first so a tight deadline still yields a backtested choice
     # instead of one arbitrary expensive fit.
@@ -211,6 +246,11 @@ def select_best_adapter(
 
     is_fallback = False
     if best_adapter is None:
+        within_budget, baseline_estimate = final_fit_within_budget(
+            "naive", len(y_train), x_train.shape[1], fit_budget_mb,
+        )
+        if not within_budget:
+            raise FitMemoryBudgetExceeded(fit_budget_mb, {"naive": baseline_estimate})
         is_fallback = True
         best_adapter = model_registry.get_adapter("naive")
         logger.warning(

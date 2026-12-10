@@ -25,6 +25,7 @@ from futuris.features.normalize import InsufficientDataError
 from futuris.infra.events import EventEmitter, event_emitter
 from futuris.infra.logging import get_logger
 from futuris.models.adapters import StatsForecastUnavailableError
+from futuris.models.fit_cost import FitMemoryBudgetExceeded
 from futuris.storage.repositories import (
     EvaluationRepository,
     EventRepository,
@@ -422,6 +423,14 @@ class ForecastScheduler:
                         "forecast_refresh_skipped_statsforecast_unavailable",
                         target=sub.target,
                         error=str(exc),
+                    )
+                    continue
+                except FitMemoryBudgetExceeded as exc:
+                    logger.warning(
+                        "forecast_refresh_deferred_fit_cost_cap",
+                        target=sub.target,
+                        budget_mb=exc.budget_mb,
+                        estimates_mb=exc.estimates_mb,
                     )
                     continue
                 except InsufficientDataError as exc:

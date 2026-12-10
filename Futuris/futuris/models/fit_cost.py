@@ -24,10 +24,8 @@ the 512M backstop, so the cap binds long before the killer does):
   columns), so the shortlist drops the expensive fits first on big data.
 * :func:`shortlist_candidates` -- router rank order in, the affordable
   prefix of it out, with the dropped names and every estimate recorded.
-  At least one candidate is always kept (the cheapest), because the
-  frame itself is already in memory: a cheap baseline fit adds about
-  one series copy on top of data the process already holds, so refusing
-  it would lose the forecast without saving the process.
+  If none fits, the shortlist is empty. Cheap baselines are not exempt
+  from the configured cap.
 * :func:`final_fit_within_budget` -- the same estimate for the winner's
   full-data refit, so the pipeline can fall back to the naive baseline
   instead of refitting an expensive winner it cannot afford.
@@ -40,6 +38,7 @@ forecast says so instead of silently changing model.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 #: Explicit pre-fit memory budget (MB) for one forecast's model fits.
@@ -83,26 +82,41 @@ _FRAME_MULTIPLIERS: dict[str, float] = {
 #: hawkes_cascade, garch_volatility, and anything registered later).
 DEFAULT_FRAME_MULTIPLIER = 48.0
 
-#: Adapters whose fit is cheap enough that the estimate is dominated by
-#: the frame itself: a final refit with one of these is never refused.
+# Cheap relative to the loaded frame, but still subject to the same cap.
 CHEAP_FIT_CANDIDATES = frozenset({"naive", "drift", "seasonal_naive"})
+
+
+class FitMemoryBudgetExceeded(RuntimeError):
+    """No estimated fit fits the configured memory cap."""
+
+    def __init__(self, budget_mb: float, estimates_mb: dict[str, float]):
+        self.budget_mb = budget_mb
+        self.estimates_mb = dict(estimates_mb)
+        super().__init__(f"No eligible model fit within the {budget_mb:g} MB memory cap.")
+
+
+def _validated_budget(value: float) -> float:
+    if isinstance(value, bool):
+        raise ValueError("fit memory budget must be finite and positive")
+    budget = float(value)
+    if not math.isfinite(budget) or budget <= 0:
+        raise ValueError("fit memory budget must be finite and positive")
+    return budget
 
 
 def resolve_fit_memory_budget(memory_budget_mb: float | None) -> float:
     """Explicit caller budget wins; else the configured cap; else the default.
 
-    The settings import is lazy and guarded: callers must keep working
-    in harnesses that import them without a configured environment, and
-    the documented 256MB default is the fallback either way.
+    The settings import is lazy for standalone fixtures. An invalid
+    configured budget is rejected rather than silently replaced.
     """
     if memory_budget_mb is not None:
-        return float(memory_budget_mb)
+        return _validated_budget(memory_budget_mb)
     try:
         from futuris.infra.config import settings
-
-        return float(settings.FUTURIS_FIT_MEMORY_BUDGET_MB)
-    except Exception:
+    except ImportError:
         return DEFAULT_FIT_MEMORY_BUDGET_MB
+    return _validated_budget(settings.FUTURIS_FIT_MEMORY_BUDGET_MB)
 
 
 def estimate_fit_memory_mb(
@@ -170,20 +184,12 @@ def shortlist_candidates(
 ) -> FitCostShortlist:
     """Keep the affordable candidates, in router rank order.
 
-    A candidate is kept when the running total of kept estimates stays
-    within ``budget_mb``; one that would overflow is dropped and the
-    next-ranked candidate is tried, so a cheap baseline later in the
-    ranking still fits when an expensive leader does not. At least one
-    candidate is always kept -- the cheapest by estimate -- because the
-    frame is already in memory and a cheap baseline fit adds about one
-    series copy on top of it. The shortlist is a planning decision on
-    estimates; the estimates themselves are recorded so the cap can be
-    audited against real memory later.
+    Each estimate is checked in rank order. If all proposed models
+    exceed the budget, none are kept.
     """
     if not candidates:
         raise ValueError("shortlist_candidates needs at least one candidate")
-    if budget_mb <= 0:
-        raise ValueError("budget_mb must be positive")
+    budget_mb = _validated_budget(budget_mb)
     estimates = {
         name: estimate_fit_memory_mb(name, n_rows, n_features, n_exog=n_exog)
         for name in candidates
@@ -193,19 +199,12 @@ def shortlist_candidates(
     running = 0.0
     for name in candidates:
         estimate = estimates[name]
-        if running + estimate > budget_mb:
+        next_total = round(running + estimate, 6)
+        if next_total > budget_mb:
             dropped.append(name)
             continue
         kept.append(name)
-        running += estimate
-    if not kept:
-        # Every candidate alone exceeds the budget (a budget smaller than
-        # one cheap fit, or a frame so large no fit is affordable): keep
-        # the cheapest so the forecast still has a model, and say so.
-        cheapest = min(candidates, key=lambda n: (estimates[n], candidates.index(n)))
-        kept = [cheapest]
-        dropped = [n for n in candidates if n != cheapest]
-        running = estimates[cheapest]
+        running = next_total
     return FitCostShortlist(
         kept=kept,
         dropped=dropped,
@@ -224,18 +223,49 @@ def final_fit_within_budget(
     *,
     n_exog: int = 0,
 ) -> tuple[bool, float]:
-    """Whether the winner's full-data refit fits the budget.
-
-    Returns ``(within_budget, estimate_mb)``. Cheap baselines always
-    fit: their incremental memory over the already-loaded frame is
-    about one series copy, so refusing them would lose the forecast
-    without saving the process.
-    """
-    if adapter_name in CHEAP_FIT_CANDIDATES:
-        return True, estimate_fit_memory_mb(
-            adapter_name, n_rows, n_features, n_exog=n_exog
-        )
+    """Check the full-data estimate, including for cheap baselines."""
+    budget_mb = _validated_budget(budget_mb)
     estimate = estimate_fit_memory_mb(
-        adapter_name, n_rows, n_features, n_exog=n_exog
+        adapter_name, n_rows, n_features, n_exog=n_exog,
     )
     return estimate <= budget_mb, estimate
+
+
+@dataclass(frozen=True)
+class FinalFitPlan:
+    adapter_name: str
+    estimate_mb: float
+    rejected_estimate_mb: float | None = None
+
+    @property
+    def capped(self) -> bool:
+        return self.rejected_estimate_mb is not None
+
+    def as_metadata(self) -> dict[str, object]:
+        meta: dict[str, object] = {
+            "final_fit_estimate_mb": self.estimate_mb,
+            "final_fit_cost_capped": self.capped,
+        }
+        if self.capped:
+            meta["final_fit_rejected_estimate_mb"] = self.rejected_estimate_mb
+            meta["final_fit_fallback_adapter"] = self.adapter_name
+        return meta
+
+
+def plan_final_fit(
+    adapter_name: str, n_rows: int, n_features: int, budget_mb: float, *, n_exog: int = 0,
+) -> FinalFitPlan:
+    """Check both the selected model and any baseline before the full-data fit."""
+    within_budget, estimate = final_fit_within_budget(
+        adapter_name, n_rows, n_features, budget_mb, n_exog=n_exog,
+    )
+    if within_budget:
+        return FinalFitPlan(adapter_name, estimate)
+    baseline_ok, baseline_estimate = final_fit_within_budget(
+        "naive", n_rows, n_features, budget_mb,
+    )
+    if not baseline_ok:
+        raise FitMemoryBudgetExceeded(budget_mb, {
+            adapter_name: estimate, "naive": baseline_estimate,
+        })
+    return FinalFitPlan("naive", baseline_estimate, rejected_estimate_mb=estimate)
