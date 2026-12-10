@@ -167,7 +167,8 @@ def download_media(
         proc = runner(cmd, timeout)
     except subprocess.TimeoutExpired:
         return {"rc": None, "media_path": None, "reason": "download_timeout"}
-    media = sorted(workdir.glob(f"{video_id}.*"))
+    # A failed attempt may leave an older or incomplete file in workdir.
+    media = sorted(workdir.glob(f"{video_id}.*")) if proc.returncode == 0 else []
     media = [m for m in media if m.suffix.lower() in {".mp4", ".mkv", ".webm", ".m4a"}]
     return {
         "rc": proc.returncode,
@@ -200,6 +201,8 @@ def loudness_gate(
         proc = runner(cmd, timeout)
     except subprocess.TimeoutExpired:
         return {"status": "FAILED", "reason": "ffmpeg_timeout"}
+    if proc.returncode != 0:
+        return {"status": "FAILED", "reason": "ffmpeg_nonzero_exit", "rc": proc.returncode}
     metrics = parse_ebur128((proc.stderr or "") + (proc.stdout or ""))
     loud = metrics["integrated_loudness_lufs"]
     peak = metrics["true_peak_dbfs"]
