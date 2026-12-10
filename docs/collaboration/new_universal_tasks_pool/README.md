@@ -14,7 +14,7 @@ All exchange testing is offline/demo only. No live trading, paid spend, producti
 
 ## Current queue
 
-259 assignments: 236 redesigns and 23 newly scoped tasks. [Batch 05](review-batch-05.md), [Batch 06](review-batch-06.md), and [Batch 07](review-batch-07.md) record dispositions for 406 historical assignments across eight repeat-run families. [Batch 08](review-batch-08.md) records 16 additional Forge and Inference decisions. [Batch 09](review-batch-09.md) records 29 assignments held for missing authoritative sources. See [the second source review batch](review-batch-02.md) for what was combined and why. All 2,100 indexed records have a queue decision, including [26 explicit holds](holds-index.csv). UTP-013 (pool validator), UTP-037 (Cortex refusal receipt), UTP-078 (Stratex Binance demo boundary), UTP-094 (Stratex archive reader), UTP-156 (Inference rolling quota replay), UTP-157 (Cortex decision sensitivity), and UTP-158 (Memora retention input) are implemented and checked offline. UTP-212 and UTP-232 now also have review-branch fixes and scoped offline acceptance. No product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
+272 assignments: 249 redesigns and 23 newly scoped tasks. [Batch 05](review-batch-05.md), [Batch 06](review-batch-06.md), and [Batch 07](review-batch-07.md) record dispositions for 406 historical assignments across eight repeat-run families. [Batch 08](review-batch-08.md) records 16 additional Forge and Inference decisions. [Batch 09](review-batch-09.md) records 29 assignments held for missing authoritative sources. See [the second source review batch](review-batch-02.md) for what was combined and why. All 2,100 indexed records now have a final review decision. The [review summary](review-summary.md) distinguishes entries used in the new designs from entries left out; the original source records remain unchanged. UTP-013 (pool validator), UTP-037 (Cortex refusal receipt), UTP-078 (Stratex Binance demo boundary), UTP-094 (Stratex archive reader), UTP-156 (Inference rolling quota replay), UTP-157 (Cortex decision sensitivity), and UTP-158 (Memora retention input) are implemented and checked offline. UTP-212 and UTP-232 now also have review-branch fixes and scoped offline acceptance. No product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
 
 [Batch 10](review-batch-10.md) widens duplicate review. [Batch 11](review-batch-11.md) follows up on the 170 candidate assignments and records which are only partially resolved.
 
@@ -93,6 +93,8 @@ See [review coverage](review-summary.md) for exact counts and the separately log
 [Task-design review 10](task-design-review-10.md) covers 42 more original entries. [Stratex archived-reopen proof](utp-232-execution-01.md) verifies the implemented scope.
 
 [Task-design review 11](task-design-review-11.md) covers the remaining demo research items and other bounded scopes.
+
+[Task-design review 12](task-design-review-12.md) settles the last 26 source entries. Implementation and live acceptance remain separate.
 
 [Isolated execution results 01](fixture-results-01.md) distinguishes implemented work from component checks and untested owner workflows. [Pool execution 02](pool-execution-02.md) records the new Stratex offline pass and separate Inference and FRIDAY component checks. [Staged qualification](staged-qualification.md) gives the next entry point and required evidence for each lane.
 

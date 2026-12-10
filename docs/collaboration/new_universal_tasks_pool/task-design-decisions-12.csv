@@ -1,0 +1,27 @@
+assignment_id,previous,new_task,redesigned_scope
+FU-0059,hold_authoritative_source,UTP-260,Keep Cortex and VyralX analytics capability separate from measured data coverage
+FU-0065,hold_production_schema_scope,UTP-261,Verify migration diagnostic logging and lifecycle flags independently
+FU-0067,hold_authoritative_source,UTP-262,Keep graph ranking evidence scoped and prevent one boost from masking base retrieval
+FU-0071,hold_operational_identity,UTP-263,Check declared cross-agent registry membership without seeding any records
+FU-0085,hold_credential_scope,UTP-264,Keep a notification unverified until the permitted mock channel acknowledges it
+FU-0116,hold_inactive_pending_lineage,,Original is a closed duplicate candidate with identical titled run already retained; no independent contract justifies creating another run
+FU-0139,hold_bundle_missing_member_contracts,UTP-265,"Record console, task-result, fleet and timing evidence as independent checks"
+FU-0147,hold_inactive_pending_lineage,,"Original only established historic authentication, explicitly not allocation; current capacity evidence is UTP-209 and no resource operation is authorized"
+FU-0210,hold_external_deployment_scope,,Old artifact scope would generate executable trading automation; no bounded current demo research need justifies a new active assignment. Existing demo-only policy remains; preserve exact historical source
+FU-0445,hold_inactive_pending_lineage,,Exact archived disposition identifies the single closed duplicate in the STR-CANON-01 ledger family; modern reconciliation is covered separately by UTP-178
+FU-0974,hold_historical_checkpoint_evidence,UTP-266,Detect a stale local dispatch pointer without following it to a historical host
+FU-1464,hold_named_self_upgrade_evidence,UTP-267,Require disposable test state before revising a generated-code acceptance verdict
+FU-1791,hold_named_self_upgrade_evidence,,Only placeholder next-slice language and unavailable specific deliverable; do not invent a distinct implementation beyond the actual Forge workflows
+FU-1801,hold_owner_or_release_authority,,Pinned P22-670 evidence identifies old stranded copies as already landed; no new action or deletion is needed and no current worktree was touched
+FU-1807,hold_named_self_upgrade_evidence,,Only placeholder next-slice language and unavailable specific deliverable; do not invent a distinct implementation beyond the actual Forge workflows
+FU-2014,hold_authoritative_source,UTP-268,Check context fit before choosing between eligible models
+FU-2015,hold_authoritative_source,,Pinned source draft still lacks a usable underlying requirement; preserve the record but do not present an invented result or task as recovered
+FU-2016,hold_authoritative_source,,Pinned source draft still lacks a usable underlying requirement; preserve the record but do not present an invented result or task as recovered
+FU-2018,hold_authoritative_source,UTP-269,Observe whether a proposed voice worker memory limit is actually applied
+FU-2021,hold_authoritative_source,,Pinned source draft still lacks a usable underlying requirement; preserve the record but do not present an invented result or task as recovered
+FU-2022,hold_authoritative_source,,Pinned source draft still lacks a usable underlying requirement; preserve the record but do not present an invented result or task as recovered
+FU-2023,hold_authoritative_source,,Pinned source draft still lacks a usable underlying requirement; preserve the record but do not present an invented result or task as recovered
+FU-2024,hold_authoritative_source,UTP-270,Report which fallback behavior was observed without claiming an unavailable comparison
+FU-2025,hold_authoritative_source,UTP-271,Keep a successful child build from overriding an unusable user-facing artifact
+FU-2026,hold_authoritative_source,UTP-272,Resolve overlapping task categories through a deterministic local specificity check
+FU-2029,hold_authoritative_source,UTP-266,Detect a stale local dispatch pointer without following it to a historical host

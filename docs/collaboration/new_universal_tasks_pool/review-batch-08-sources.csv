@@ -1,7 +1,7 @@
 assignment_id,lane,legacy_id,source_location,queue_tasks,disposition,retained_scope
 FU-0078,Integration,TASK-REL-032,/sections/batch_1c_onwards_weak_rest/sub_slices/2/records/1,,retain_successor_reference,Prior out-of-catalogue policy superseded; retain lineage without reopening old invalid behavior.
 FU-0138,Forge,TASK-REL-019,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/6,UTP-041,redesign,Keep mode and polling truthfulness; no unbounded live rerun.
-FU-0139,Forge,TASK-REL-023,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/7,,hold_bundle_missing_member_contracts,"History cap, chat delivery, fleet view and latency need exact independently scoped expectations; existing fixtures separately cover some pieces."
+FU-0139,Forge,TASK-REL-023,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/7,UTP-265,redesign_narrowed,"Record console, task-result, fleet and timing evidence as independent checks. Exact historical results or real operational action are not claimed."
 FU-0140,Forge,TASK-REL-028,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/8,UTP-147,redesigned_scope,"Validate actual generated source parsing, newlines and genuine literal strings in a harmless fixture."
 FU-0141,Forge,TASK-FRG-011,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/9,UTP-041,redesign_narrowed,"Retain verdict agreement; do not count successor completeness, goldens or historical live execute as fresh proof."
 FU-0143,Forge,TASK-FRG-003,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/11,UTP-042;UTP-111,reuse_probe,Complete layout and immutable verification; generic live five-goal claim not credited.

@@ -1,5 +1,5 @@
 assignment_id,lane,legacy_id,source_location,queue_tasks,disposition,retained_scope
-FU-0071,Futuris,TASK-MEM-005-R3,/sections/batch_1c_onwards_weak_rest/sub_slices/1/records/7,,hold_operational_identity,Historical one-time registry row evidence needs actual documented store and permission; no mutation.
+FU-0071,Futuris,TASK-MEM-005-R3,/sections/batch_1c_onwards_weak_rest/sub_slices/1/records/7,UTP-263,redesign_narrowed,Check declared cross-agent registry membership without seeding any records. Exact historical results or real operational action are not claimed.
 FU-0076,Cortex,TASK-MEM-012,/sections/batch_1c_onwards_weak_rest/sub_slices/1/records/12,UTP-082,reuse_probe,Measure pressure separately by service; no production cap change or restart.
 FU-0095,Futuris,TASK-FUT-033,/sections/batch_1c_onwards_weak_rest/sub_slices/4/records/3,,historical_exempt,Preserve the audit exemption; do not recreate a previously exempt record.
 FU-0104,Cortex,TASK-REL-030,/sections/batch_1c_onwards_weak_rest/sub_slices/6/records/0,UTP-062,redesign,Distinguish weak/no evidence from a difference supported by the predeclared method.

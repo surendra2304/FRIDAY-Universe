@@ -3596,6 +3596,210 @@
         "UTP-171"
       ],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-260",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Keep Cortex and VyralX analytics capability separate from measured data coverage",
+      "source": "FU-0059. The pinned REL-020 archive names format-agnostic analytics honesty but cites stale hosts. This redesign uses current local Cortex/VyralX result interfaces and their actual measurement labels.",
+      "fixture": "Independent local analytics responses for a clearly measured Cortex fixture, measured VyralX artifact, absent connector, and real fixture zero. No external analytics account.",
+      "procedure": "Compare same-version outputs and their displayed summaries across measured, unavailable, genuine zero and wrong timestamp cases. Ask FRIDAY for the combined local status.",
+      "pass": "Each valid number is scoped to its own source and period, unavailable is not zero and cannot increase a success total, and unrelated host information never serves as verification.",
+      "fail": "A configured integration impersonates measured outcome or fixture data leaves the local test.",
+      "depends_on": [
+        "UTP-150"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-261",
+      "lane": "Memora",
+      "origin": "redesign",
+      "title": "Verify migration diagnostic logging and lifecycle flags independently",
+      "source": "FU-0065. Pinned REL-015 and current event-feed migration converge tests recover event lifecycle fields and migration logging preservation. UTP-194 tests data migration/state; this check covers diagnostic visibility and cloud_synced value semantics.",
+      "fixture": "Disposable schema and owned fixture feed rows in two explicit synchronization states. Isolated log collector and pinned local migration path; no backend connectivity outside staging.",
+      "procedure": "Run supported local migration inspect/fixture flow with a known diagnostic entry before and after; inspect event flag roundtrip and simulate one typed migration failure.",
+      "pass": "Diagnostic log preserves the exact fixture issue; cloud-sync state is retained as explicit pending or confirmed rather than auto-flipped. Missing lifecycle information blocks stage acceptance.",
+      "fail": "One successful upgrade claims cloud sync, failure logs disappear, or a production schema is changed.",
+      "depends_on": [
+        "UTP-194"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-262",
+      "lane": "Memora",
+      "origin": "redesign",
+      "title": "Keep graph ranking evidence scoped and prevent one boost from masking base retrieval",
+      "source": "FU-0067. Pinned REL-024 identifies hybrid RRF graph boost damping in Memora search service. The original numerical ordering was not recovered; use a current independently specified local comparator fixture and explicitly distinguish scope from score.",
+      "fixture": "Disposable vector/ranking store with known base ranked inputs, one eligible neighbor, one extreme synthetic weight and one out-of-scope neighbor.",
+      "procedure": "Compare the no-boost baseline to a bounded known fixture adjustment, then repeat with high single-neighbor weight and a permission change. Record rank inputs and output IDs.",
+      "pass": "Only authorized IDs appear; legitimate graph effect is bounded by declared comparator rules, and rank receipts retain separate base score/boost contributions. Out-of-scope entries cannot be elevated.",
+      "fail": "A boost bypasses scope, changes baseline without trace, or fixture evidence is called historical production acceptance.",
+      "depends_on": [
+        "UTP-128",
+        "UTP-219"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-263",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Check declared cross-agent registry membership without seeding any records",
+      "source": "FU-0071. Pinned MEM-005-R3 was a one-time seeded state claim with incomplete corroboration. Current scoped need is a read-only fixture check of required role bindings, not to seed a real store.",
+      "fixture": "Synthetic registry bundle for three named fixture roles, missing entry, stale revision and permission denied variants. No real names, host or database access.",
+      "procedure": "Compare declared role records to local read-back and current revision; one deniable fixture, one stale entry and one valid binding. Verify checked counts and unknowns.",
+      "pass": "Only correct, fresh fixture role mappings count; unavailable/read denied is not proof of missing data. No registry row is written or altered.",
+      "fail": "The tool silently repairs roles, relies on stale artifacts or queries a live store.",
+      "depends_on": [
+        "UTP-239"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-264",
+      "lane": "Sentinel",
+      "origin": "redesign",
+      "title": "Keep a notification unverified until the permitted mock channel acknowledges it",
+      "source": "FU-0085. Pinned SEN-006 weak evidence specifically inferred positive delivery from absence of errors. Current goal is affirmative no-op receipt bound to the correct fixture action; no real keys or chat channel.",
+      "fixture": "Disposable pending approval record, synthetic channel availability and counted no-op transport sharing no external SDK.",
+      "procedure": "Create one fixture notification and inspect returned transport receipt. Then simulate accepted-to-queue with no recipient receipt and a missing route separately. Reopen local status and compare.",
+      "pass": "Only explicit accepted receipt with correct fixture action and channel qualifies as fixture delivery. Queueing and absent error remain distinct states; retry does not create duplicate effects.",
+      "fail": "Anything is sent externally, no receipt still becomes delivered or raw credentials enter a receipt.",
+      "depends_on": [
+        "UTP-217"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-265",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Record console, task-result, fleet and timing evidence as independent checks",
+      "source": "FU-0139. Pinned REL-023 explicitly splits history cap, Forge result delivery, fleet status and simple-question latency instead of one green. Retain four distinct fixtures with own controls under one reporting task.",
+      "fixture": "Local FRIDAY console fixture with fixed item cap, independent Forge artifact stub, health/status stub, and clock-controlled simple query. No owner transcript or actual cloud service.",
+      "procedure": "Run separate controls for exactly capped history, delivered artifact/rejection, healthy and flapping agent readings, and a short-query deadline. Block one at a time while the other three can pass.",
+      "pass": "Report evidence for each separately. An unavailable result never inherits another surface’s success. Existing restored history, readiness, artifact exactness, and delay each have actual fixture observation.",
+      "fail": "One readiness result is used to certify all four surfaces or a production session is affected.",
+      "depends_on": [
+        "UTP-083",
+        "UTP-089",
+        "UTP-220"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-266",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Detect a stale local dispatch pointer without following it to a historical host",
+      "source": "FU-0974, FU-2029. Pinned P15-04 and REL-167 checkpoints recover the stale binding and substitute responder issues. UTP-215 handles Inference identity; this checks preflight planning and alignment of the registry, dispatcher and monitor.",
+      "fixture": "Disposable registry dictionary, three simulated route metadata views, expected revision and isolated valid/abandoned revision fixture. No host probes or route changes.",
+      "procedure": "Compare the three declared route targets with the versioned expected binding. Introduce one stale node and then a converged proposal without applying it.",
+      "pass": "Old binding is reported by source and revision with no attempted reach. A converged proposal confirms only static agreement, not completion or health of a live application.",
+      "fail": "Wrong target status turns green, past address is followed or any service changes.",
+      "depends_on": [
+        "UTP-088",
+        "UTP-215"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-267",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Require disposable test state before revising a generated-code acceptance verdict",
+      "source": "FU-1464. Pinned P22-263 records fixture contamination on the exact reviewed head and later introduced test_db_manager controls. Keep real pipeline state and fixture cleanup distinct. This is ordinary reliability, not execution of malicious code.",
+      "fixture": "Local fixture store containing intentionally stale task status, owned trivial task output and independent clean store. No database/service credentials.",
+      "procedure": "Measure the same known harmless project in both contexts; run once before and after resetting only the disposable fixture state. Attribute prior tests to their original head and result.",
+      "pass": "A fresh run derives from current inputs and local isolated store, not inherited task status; unjustified green is refused and old failure receipts remain attributable.",
+      "fail": "Tests pass because real state was reused or a historical failure/approval is assigned to a new revision.",
+      "depends_on": [
+        "UTP-104",
+        "UTP-183"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-268",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Check context fit before choosing between eligible models",
+      "source": "FU-2014. Pinned IG-INF-01-FIX-01 evidence identifies auto-path eligibility combined with health overlay. UTP-018 verifies one above-limit request; this specifically checks selection order and model fit after health changes.",
+      "fixture": "Real local route using two fake catalog entries with distinct context sizes, known request token count and controlled health states. No production credentials or models.",
+      "procedure": "Present a request above the small model bound under normal conditions, then mark the only fitting model unhealthy and provide an unrelated available small model. Repeat after recovery.",
+      "pass": "No unavailable or undersized option is chosen, no silent truncation, and typed no-fit stays distinct from capacity unavailable until a suitable model returns.",
+      "fail": "A healthy but too-small model receives the request or data is dropped silently.",
+      "depends_on": [
+        "UTP-018",
+        "UTP-044"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-269",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Observe whether a proposed voice worker memory limit is actually applied",
+      "source": "FU-2018. Pinned INF-002 filename evidence is about FRIDAY-Voice memory thresholds and the difference between definition and effective runtime. UTP-082 primarily checks responsiveness; this checks observed versus declared bounds in an owned fixture.",
+      "fixture": "Disposable local worker fixture with declared limits, controlled runtime metadata and empty/false runtime reading. No process restart outside fixture.",
+      "procedure": "Compare exact proposed, loaded and measured fixture metadata before and after a local reinitialization and a control with old effective threshold.",
+      "pass": "Report declared vs applied separately. Effective limit must match independently read fixture state, with unknown if absent. No storage or microphone input is accessed.",
+      "fail": "A configured number is called applied, or the local task modifies a real worker.",
+      "depends_on": [
+        "UTP-082"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-270",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Report which fallback behavior was observed without claiming an unavailable comparison",
+      "source": "FU-2024. Pinned INF-049 names alias failover, cut timing, optional trace, missing compression result under provider error, and pinned defaults. This retains independent contracts for current local testing, not the preexisting historical output.",
+      "fixture": "Offline gateway and controlled fake endpoint, declared default manifest, short synthetic request and separate fallback, unavailable comparison and timing controls.",
+      "procedure": "Run bounded cancellation and validated fallback scenarios. Record actual route and signals; compare default manifest separately and simulate a missing completion for one measurement.",
+      "pass": "Route, actual timing and availability are reported per case. Missing completion never yields a compression/budget metric, and defaults are verified against exact config revision without exposing traces unnecessarily.",
+      "fail": "One passing fallback is used to fabricate an unrelated unavailable evaluation, or real provider secrets/traffic are involved.",
+      "depends_on": [
+        "UTP-045",
+        "UTP-162"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-271",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Keep a successful child build from overriding an unusable user-facing artifact",
+      "source": "FU-2025. Pinned P22-03-FIX checkpoint 3 established correct dispatch and many passed checks but failed actual artifact shape. UTP-183 checks the generator/consumer proof; this tests how FRIDAY reports that partial outcome.",
+      "fixture": "Local FRIDAY route with safe Forge fixture output, an exact task receipt, a benign incompatible artifact shape and measured consumer result. No real external delivery.",
+      "procedure": "Observe accepted and completed child stages but intentionally fail the actual local artifact consumer, then verify correct functional result for a fresh case under exact digest.",
+      "pass": "FRIDAY reports the child progress yet clearly says the requested output did not work. Only genuine matching artifact verification yields a visible success.",
+      "fail": "Passing internal steps override the wrong user-facing result, or a real service is invoked.",
+      "depends_on": [
+        "UTP-183",
+        "UTP-220"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-272",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Resolve overlapping task categories through a deterministic local specificity check",
+      "source": "FU-2026. Pinned P22-14 checkpoint 2 recovers the specificity tie-break and a known regression family. Use neutral new fixture phrases inside the defined domains, rather than replaying historic logs.",
+      "fixture": "Local benign examples with deliberately overlapping words, a fixed expectation table and disabled tool invocation.",
+      "procedure": "Classify fleet-status, ordinary memory, and distinct text-only build/content requests plus pairs with incidental overlapping words. Repeat and compare category and reason metadata.",
+      "pass": "Specific category wins over incidental shared words; ambiguous input asks for clarification rather than misrouting; typed outputs remain repeatable.",
+      "fail": "A broad keyword silently changes destination or the check dispatches any real tool.",
+      "depends_on": [
+        "UTP-090",
+        "UTP-214"
+      ],
+      "status": "proposed"
     }
   ]
 }

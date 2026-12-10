@@ -258,3 +258,16 @@ UTP-256,Integration,redesign,proposed,Keep console connection failure distinct f
 UTP-257,FRIDAY,redesign,proposed,Keep an unavailable sign-in state distinct from failure to complete a real task
 UTP-258,Stratex,redesign,proposed,Render a dated demo ledger report without sending it to a real channel
 UTP-259,Inference,redesign,proposed,Expose aggregate provider readiness without including credential material
+UTP-260,Integration,redesign,proposed,Keep Cortex and VyralX analytics capability separate from measured data coverage
+UTP-261,Memora,redesign,proposed,Verify migration diagnostic logging and lifecycle flags independently
+UTP-262,Memora,redesign,proposed,Keep graph ranking evidence scoped and prevent one boost from masking base retrieval
+UTP-263,Integration,redesign,proposed,Check declared cross-agent registry membership without seeding any records
+UTP-264,Sentinel,redesign,proposed,Keep a notification unverified until the permitted mock channel acknowledges it
+UTP-265,Integration,redesign,proposed,"Record console, task-result, fleet and timing evidence as independent checks"
+UTP-266,Integration,redesign,proposed,Detect a stale local dispatch pointer without following it to a historical host
+UTP-267,Forge,redesign,proposed,Require disposable test state before revising a generated-code acceptance verdict
+UTP-268,Inference,redesign,proposed,Check context fit before choosing between eligible models
+UTP-269,FRIDAY,redesign,proposed,Observe whether a proposed voice worker memory limit is actually applied
+UTP-270,Inference,redesign,proposed,Report which fallback behavior was observed without claiming an unavailable comparison
+UTP-271,FRIDAY,redesign,proposed,Keep a successful child build from overriding an unusable user-facing artifact
+UTP-272,Inference,redesign,proposed,Resolve overlapping task categories through a deterministic local specificity check

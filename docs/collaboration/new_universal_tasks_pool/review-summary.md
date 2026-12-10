@@ -4,24 +4,19 @@ This is the definition-level accounting, not production verification. Every row 
 
 | Source disposition group | Indexed assignments |
 | --- | ---: |
-| Mapped to a redesign or reusable check | 1826 |
-| Retained as historical, closed, dependency-only, parent-only, or successor reference | 248 |
-| Explicit hold or blocked source/access | 26 |
+| Mapped to a redesign or reusable check | 1840 |
+| Retained as historical, closed, dependency-only, parent-only, or successor reference | 260 |
+| Explicit hold or blocked source/access | 0 |
 | Partial or distinct follow-up, not final | 0 |
 | **Total** | **2,100** |
 
 Mapping multiple evidence runs to one check does not remove any source record or certify its historical result. The ledger also preserves conditional cases. Separate [execution evidence](fixture-results-01.md) records offline tests and read-only live health; it does not certify production workflows.
 
-## What the 26 holds need
+## Final review status
 
-[Download the exact hold list](holds-index.csv), with the original task ID, reason, source pointer, and any related check that does not substitute for the missing proof.
+No old entry is waiting for a review decision. The final dozen that were not promoted include exact historical duplicates, closed or superseded records, a legacy execution proposal outside the present demo-only scope, and records with no recoverable concrete requirement. They remain available in the original pool. A row can be reconsidered if a specific missing source or a new current requirement surfaces; leaving it out is not claiming it ever worked.
 
-| Next action | Rows | What unblocks a decision |
-| --- | ---: | --- |
-| Recover original contract | 20 | Locate the versioned requirement, intended behavior and successor; resolve conflicts before opening new work. |
-| Verify current scope and authority | 5 | Identify the current target, permitted actions and rollback. Use isolated fixtures first; do not infer authority from an old task. |
-| Recover existing proof | 1 | Reconcile pinned historical cases, datasets, CI results or archived incident timelines; scope a current check only where justified. |
-| **Total** | **26** | Holds are not additional queued tasks. |
+The 272 executable definitions in the new pool include 249 redesigns and 23 brand-new tasks. These counts are not implementation or production verification counts.
 
 ## Source coverage by lane
 
