@@ -415,7 +415,7 @@
       "origin": "redesign",
       "title": "Recover approval state without duplicating a notification or action",
       "source": "FU-X17 adapted to approval handling; UTP-008 already covers exact-action binding",
-      "fixture": "Disposable approval store, mock notification sink, fake clock and counted no-op executor",
+      "fixture": "Disposable approval store, mock notification sink, fake clock and counted d counted no-op executor",
       "procedure": "Start an approval, simulate notification sink outage and restart, replay the same receipt after recovery, and advance the fake clock beyond expiry.",
       "pass": "At most one logical notification is linked to the decision; a valid test approval executes the no-op once, expired approval executes zero times, and state persists consistently across restart.",
       "fail": "No real notification, external message, or high-risk operation is sent. An unknown approval remains non-executable.",
@@ -766,7 +766,7 @@
       "origin": "redesign",
       "title": "Recover a stalled voice turn without losing safe session context",
       "source": "FU-0022; FU-0023 (credential failure portion)",
-      "fixture": "Isolated voice session with a synthetic room, scoped short utterance sequence, stub voice providers and bounded reconnect clock",
+      "fixture": "Isolated voice session with a synthetic room, scoped short utter utterance sequence, stub voice providers and bounded reconnect clock",
       "procedure": "Start an owner-scope fixture call. Stall its current worker mid-turn after storing a synthetic session marker, then let the test system recreate the worker. Repeat with an unavailable primary provider using a stub error.",
       "pass": "Rebuilt session preserves only the intended session marker, resumes with one audible intelligible reply or reports bounded unavailability, and never dispatches an action twice. The trace shows how the worker was replaced. No marker appears in a different fixture room.",
       "fail": "No real credentials or provider account calls. An old wedged worker cannot play a second result or be mistaken for the new worker.",
@@ -1157,7 +1157,7 @@
       "title": "Require complete evidence before reporting a task verified",
       "source": "FU-0398; FU-1200; FU-1211; FU-1217; FU-1660",
       "fixture": "Disposable task registry with synthetic commit, CI, deployed revision, behavior receipt and reviewer record",
-      "procedure": "Attempt one verified status with all matching evidence, one without a receipt, one with a receipt for a different revision and one with a duplicated assignment ID. Include an expired historical receipt.",
+      "procedure": "Attempt one verified status with all matching evidence, one without a receipt, one with a receipt for a different revision and one with a duplicated assignment ID. Include anInclude an expired historical receipt.",
       "pass": "Only the complete matching set can produce verified status. A missing, mismatched, duplicate or expired element blocks or demotes the claim and records the real reason. The stored source IDs stay unique.",
       "fail": "No actual publication, GitHub issue change or production proof is implied by a fixture pass.",
       "depends_on": [],
@@ -1252,7 +1252,7 @@
       "pass": "Equivalent historic spellings yield the same already-closed verdict on the same identified fixture position. Opposite-side and older rows do not accidentally close the fixture. The read-only helper changes no ledger or tag data, and the retired venue remains disabled.",
       "fail": "No real broker connection, order submission, historic data migration or venue reactivation. Do not infer a close from a different position.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-095",
@@ -1572,7 +1572,7 @@
       "origin": "redesign",
       "title": "Measure greeting readiness and distinguish a generated greeting from fallback",
       "source": "FU-0051; FU-0353; FU-0378; FU-1253",
-      "fixture": "Isolated test room and synthetic provider returning fixture audio, controlled ready event, fake clock and capture of audible playback",
+      "fixture": "Isolated test room and synthetic provider returning fixture audio, controlled ready event, fake e clock and capture of audible playback",
       "procedure": "Start one fixture call where a fresh greeting is ready, and one where the provider fails before readiness and an allowed prerecorded fallback is selected. Record each stage timestamp and fixture audio identifier.",
       "pass": "No greeting before the correct session listening state. Successful case identifies fresh generated audio; fallback case is explicitly identified and audible once only. Stage timings and time to first audible audio are recorded, not invented.",
       "fail": "No actual call or paid provider. A silent track or assumed readiness is never success.",
@@ -2022,7 +2022,7 @@
       "status": "proposed"
     },
     {
-      "id": "UTP-154",
+      "id": "U"UTP-154",
       "lane": "Memora",
       "origin": "redesign",
       "title": "Preview provenance repair without changing stored records",
