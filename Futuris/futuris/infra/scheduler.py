@@ -39,6 +39,28 @@ logger = get_logger("futuris.scheduler")
 
 INTELX_TOPIC_VOLUME_TARGET = "vyralx:trends:topic_volume_24h"
 INTELX_TOPIC_NOTICE_SOURCE = "stored_series:intelx_topic_notices"
+CHECKOUT_CAPACITY_TARGET = "service:checkout:capacity_exceedance_24h"
+_CHECKOUT_RPM_SERIES = {
+    "checkout:requests_per_minute",  # Demo telemetry contract
+    "service:checkout:requests_per_minute",  # Nexus telemetry contract
+    CHECKOUT_CAPACITY_TARGET,  # Already normalized checkout telemetry
+}
+
+
+def _checkout_capacity_observations(observations: list[Observation]) -> list[Observation]:
+    """Normalize only checkout requests per minute, not arbitrary peer telemetry."""
+    return [
+        item.model_copy(update={
+            "series_id": CHECKOUT_CAPACITY_TARGET,
+            "observation_id": uuid4(),  # Derived row, distinct from raw ingest
+            "tags": {**item.tags, "reported_series_id": item.series_id},
+        })
+        for item in observations
+        if item.series_id in _CHECKOUT_RPM_SERIES
+        and item.unit == "rpm"
+        and math.isfinite(item.value)
+        and item.value >= 0
+    ]
 
 
 def _derive_trading_target_observations(observations: list[Observation], target: str) -> list[Observation]:
@@ -608,18 +630,10 @@ class ForecastScheduler:
                     base_connector = build_target_aware_connector()
                     capacity_connector = build_scheduler_connector()
                     for target in sorted({f.target for f in unresolved}):
-                        if target == "service:checkout:capacity_exceedance_24h":
-                            observations.extend(
-                                Observation(
-                                    observed_at=item.observed_at,
-                                    source=item.source,
-                                    series_id=target,
-                                    value=item.value,
-                                    unit=item.unit,
-                                    tags=item.tags,
-                                )
-                                for item in await capacity_connector.fetch(earliest, now)
-                            )
+                        if target == CHECKOUT_CAPACITY_TARGET:
+                            observations.extend(_checkout_capacity_observations(
+                                await capacity_connector.fetch(earliest, now)
+                            ))
                             continue
                         if target == "friday:fleet:forecast_demand_24h":
                             continue
@@ -638,21 +652,8 @@ class ForecastScheduler:
                                     )
                                 )
                             continue
-                        if target not in {"service:checkout:capacity_exceedance_24h", "friday:fleet:forecast_demand_24h"}:
-                            outcome_resolver.register_target_value_resolution(target)
-                        if target == "service:checkout:capacity_exceedance_24h":
-                            target_observations = [
-                                Observation(
-                                    observed_at=item.observed_at,
-                                    source=item.source,
-                                    series_id=target,
-                                    value=item.value,
-                                    unit=item.unit,
-                                    tags=item.tags,
-                                )
-                                for item in await capacity_connector.fetch(first_as_of, now)
-                            ]
-                        elif target.startswith("trading:"):
+                        outcome_resolver.register_target_value_resolution(target)
+                        if target.startswith("trading:"):
                             from futuris.connectors.market_target import MarketTargetConnector
                             from futuris.market_data.service import MarketDataBackbone
                             from futuris.infra.config import settings
@@ -678,8 +679,6 @@ class ForecastScheduler:
                             target_observations = await connector.fetch_for_target(
                                 target, first_as_of, now
                             )
-                        elif target == "friday:fleet:forecast_demand_24h":
-                            target_observations = []
                         else:
                             target_observations = await base_connector.fetch_for_target(
                                 target, first_as_of, now
@@ -801,22 +800,11 @@ class ForecastScheduler:
                     base_connector = build_target_aware_connector()
                     capacity_connector = build_scheduler_connector()
                     observations = []
-                    counts_df = await _daily_forecast_counts_frame(scope, now=now)
-                    has_capacity_target = False
                     for target in sorted({f.target for f in unresolved}):
-                        if target == "service:checkout:capacity_exceedance_24h":
-                            has_capacity_target = True
-                            observations.extend(
-                                Observation(
-                                    observed_at=item.observed_at,
-                                    source=item.source,
-                                    series_id=target,
-                                    value=item.value,
-                                    unit=item.unit,
-                                    tags=item.tags,
-                                )
-                                for item in await capacity_connector.fetch(earliest, now)
-                            )
+                        if target == CHECKOUT_CAPACITY_TARGET:
+                            observations.extend(_checkout_capacity_observations(
+                                await capacity_connector.fetch(earliest, now)
+                            ))
                             continue
                         if target == "friday:fleet:forecast_demand_24h":
                             continue

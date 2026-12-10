@@ -228,3 +228,62 @@ async def test_scheduler_forecast_refresh_job(db_session: AsyncSession) -> None:
     refreshed = await scheduler.forecast_refresh_job()
     assert len(refreshed) >= 1
     assert refreshed[0].target == "service:checkout:capacity_exceedance_24h"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sweep", ["calibration_sweep_job", "lifecycle_sweep_job"])
+async def test_capacity_sweeps_only_use_checkout_rpm(db_session, sweep):
+    from futuris.core.lifecycle import LifecycleManager
+    from futuris.storage.repositories import EventRepository
+
+    target = "service:checkout:capacity_exceedance_24h"
+    forecast_repo = ForecastRepository(db_session)
+    outcome_repo = OutcomeRepository(db_session)
+    event_repo = EventRepository(db_session)
+    observation_repo = ObservationRepository(db_session)
+    scheduler = ForecastScheduler(
+        forecast_repo=forecast_repo,
+        outcome_repo=outcome_repo,
+        event_repo=event_repo,
+        observation_repo=observation_repo,
+        lifecycle_manager=LifecycleManager(
+            forecast_repo=forecast_repo, outcome_repo=outcome_repo, event_repo=event_repo
+        ),
+    )
+    expires = datetime.now(UTC) - timedelta(hours=2)
+    forecast = Forecast(
+        forecast_id=uuid4(), target=target, as_of=expires - timedelta(hours=1),
+        horizon=timedelta(hours=1), expires_at=expires, review_at=expires,
+        prediction=4050.0, range_lower=3800.0, range_upper=4200.0, probability=0.9,
+        confidence=ConfidenceLevel.HIGH, model_version="fixture", status=ForecastStatus.ACTIVE,
+        evidence_class=EvidenceClass.LIVE,
+    )
+    await forecast_repo.create(forecast)
+
+    def observations(series_id, value, unit):
+        return [
+            Observation(observed_at=expires - timedelta(minutes=5 * i), source="nexus:test",
+                        series_id=series_id, value=value, unit=unit)
+            for i in range(12)
+        ]
+
+    wrong = observations("vyralx:trend:virality_index", 9999.0, "rpm")
+    wrong += observations("service:checkout:requests_per_minute", 9999.0, "req/s")
+    measured = observations("service:checkout:requests_per_minute", 2500.0, "rpm")
+    connector = MagicMock()
+    connector.fetch = AsyncMock(side_effect=[wrong, wrong + measured])
+    with patch("futuris.infra.scheduler.build_scheduler_connector", return_value=connector):
+        await getattr(scheduler, sweep)()
+        assert await outcome_repo.get_for_forecast(forecast.forecast_id) is None
+        assert await observation_repo.list_by_series(target) == []
+        await getattr(scheduler, sweep)()
+
+    outcome = await outcome_repo.get_for_forecast(forecast.forecast_id)
+    assert outcome is not None
+    assert outcome.observed_value == 2500.0
+    assert outcome.event_occurred is False
+    persisted = await observation_repo.list_by_series(target)
+    assert len(persisted) == len(measured)
+    assert all(obs.tags["reported_series_id"] == "service:checkout:requests_per_minute"
+               for obs in persisted)
+    assert connector.fetch.await_count == 2
