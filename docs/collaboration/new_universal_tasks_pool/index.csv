@@ -44,3 +44,4 @@ UTP-042,Forge,redesign,proposed,"Do not settle a build while declared files are 
 UTP-043,Forge,redesign,proposed,"Check generated expected values against an independent reference"
 UTP-044,Inference,redesign,proposed,"Keep adaptive routing inside the verified model catalogue"
 UTP-045,Inference,new,proposed,"Keep the requested response schema through provider fallback"
+UTP-046,Futuris,redesign,proposed,"Verify scheduler output separately from scored forecast cohorts"

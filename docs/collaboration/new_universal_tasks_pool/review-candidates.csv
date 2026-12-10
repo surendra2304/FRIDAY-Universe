@@ -1,0 +1,47 @@
+match_type,lane,source_or_title,members,assignment_ids
+exact_claim,Integration,TASK-PRB-001,3,FU-0751 FU-0758 FU-0772
+exact_claim,Integration,TASK-VER-TTL-000,2,FU-0767 FU-0781
+exact_claim,Integration,TASK-VER-TTL-001,2,FU-0766 FU-0780
+exact_claim,Integration,TASK-VER-TTL-005,2,FU-0763 FU-0770
+exact_claim,Stratex,TASK-DB-004,2,FU-0704 FU-0792
+exact_claim,Stratex,TASK-IG2-WEB-04-FIX-01,2,FU-0705 FU-0793
+exact_claim,Stratex,TASK-P10-01,2,FU-0709 FU-0794
+exact_claim,Stratex,TASK-P22-335,2,FU-0712 FU-0795
+exact_claim,Stratex,TASK-STR-FWD-012,2,FU-0689 FU-0787
+exact_claim,Stratex,TASK-TRUST-001,2,FU-0684 FU-0786
+numbered_title,Cortex,cortex escalation behaviour run N - last 48h fires vs messages sent,2,FU-1340 FU-1342
+numbered_title,Cortex,cortex: escalation-behaviour check run N,2,FU-1481 FU-1492
+numbered_title,Cortex,cortex: escalation-behaviour ratio run N (fresh 48h live logs),3,FU-1349 FU-1352 FU-1359
+numbered_title,Cortex,cortex: post-#1054 escalation behaviour run N,4,FU-1573 FU-1585 FU-1597 FU-1607
+numbered_title,Cortex,cortex: post-#1054 escalation ratio re-check run N,2,FU-1433 FU-1440
+numbered_title,Earning,"earning round N route 16: test io + testerwork + testbirds - crowdtesting, per-bug pay via payoneer/wise",2,FU-0415 FU-0560
+numbered_title,FRIDAY,friday voice voi-027 calm-window acceptance run N,2,FU-0965 FU-0975
+numbered_title,FRIDAY,integration: friday to inference to memora/intelx end-to-end timed run N,5,FU-1537 FU-1581 FU-1636 FU-1642 FU-1655
+numbered_title,Futuris,futuris run N,15,FU-1906 FU-1913 FU-1915 FU-1916 FU-1924 FU-1931 FU-1941 FU-1948 FU-1956 FU-1961 FU-1971 FU-1974 FU-1977 FU-1982 FU-1990
+numbered_title,Futuris,futuris: forecast accuracy scoring cycle N,2,FU-1564 FU-1579
+numbered_title,Inference,inference gemini 9k-token routing deadline re-measurement run N,2,FU-0967 FU-0976
+numbered_title,Inference,inference: adaptive routing audit cycle N,2,FU-1390 FU-1422
+numbered_title,Inference,inference: f2/f3 routing regression sweep cycle N,2,FU-1182 FU-1183
+numbered_title,Inference,inference: gemini 9k-timing run N,5,FU-1062 FU-1069 FU-1072 FU-1075 FU-1080
+numbered_title,Inference,inference: gemini completion-time re-measure on 9k-token prompts run N,2,FU-1094 FU-1106
+numbered_title,Inference,inference: provider failover drill run N (simulated outage),3,FU-0999 FU-1007 FU-1011
+numbered_title,Inference,inference: routing-deadline measurement run N,2,FU-1761 FU-1871
+numbered_title,Inference,"wave N: inference key-pool health monitor — per-key live/dead/exhausted probing, third-party pool separate, fingerprints only",2,FU-0245 FU-2019
+numbered_title,Integration,integration: united end-to-end run N,4,FU-1016 FU-1138 FU-1190 FU-1194
+numbered_title,IntelX,intelx fast-lane live proof run N,3,FU-0970 FU-0977 FU-0982
+numbered_title,IntelX,intelx: fast-lane live proof run N - one real alert end-to-end,3,FU-0904 FU-0912 FU-0991
+numbered_title,Memora,"integration end-to-end run N - one real request friday to inference to memora/intelx and back, timed per hop",2,FU-0964 FU-0978
+numbered_title,Memora,integration: friday to inference to memora/intelx end-to-end timed run N,3,FU-1155 FU-1161 FU-1167
+numbered_title,Memora,memora: auto-promotion proof run N,2,FU-1002 FU-1018
+numbered_title,Memora,memora: three-section live proof run N - next write/read/promotion cycle,3,FU-0928 FU-0929 FU-0931
+numbered_title,Memora,memora: three-section live proof run N - one real write/read/promotion cycle across private / inter-agent / universal,4,FU-0916 FU-0917 FU-0922 FU-0923
+numbered_title,Memora,memora: three-section live proof run N - one real write/read/promotion cycle across private / inter-agent / universal sections,2,FU-0918 FU-0930
+numbered_title,Memora,memora: three-section production-verification cycle N,4,FU-1600 FU-1632 FU-1641 FU-1648
+numbered_title,Sentinel,sentinel approval-path live proof run N,3,FU-1338 FU-1347 FU-1978
+numbered_title,Sentinel,sentinel: approval-path live proof run N - one low-risk auto-approve + one high-risk telegram prompt,2,FU-2036 FU-2037
+numbered_title,Sentinel,sentinel: startup self-check + backup manifest verification run N,2,FU-1375 FU-1799
+numbered_title,Stratex,stratex forward-window fill-ledger reconciliation run N,4,FU-1336 FU-1339 FU-1343 FU-1345
+numbered_title,Stratex,stratex run N,16,FU-1907 FU-1912 FU-1921 FU-1929 FU-1940 FU-1947 FU-1955 FU-1960 FU-1965 FU-1969 FU-1972 FU-1976 FU-1979 FU-1984 FU-1993 FU-1994
+numbered_title,Stratex,stratex: decl_0044 fresh-fill watch run N,27,FU-0006 FU-1592 FU-1601 FU-1609 FU-1617 FU-1646 FU-1653 FU-1661 FU-1675 FU-1688 FU-1699 FU-1705 FU-1711 FU-1734 FU-1751 FU-1757 FU-1781 FU-1783 FU-1812 FU-1823 FU-1835 FU-1842 FU-1852 FU-1860 FU-1866 FU-1888 FU-1900
+numbered_title,VyralX,vyralx supervised-cycle candidate pool run N (most-popular discovery + machine qa gates),3,FU-0979 FU-0983 FU-1275
+numbered_title,VyralX,vyralx: supervised-cycle candidate pool run N (most-popular discovery + machine qa gates),3,FU-0996 FU-1006 FU-1012

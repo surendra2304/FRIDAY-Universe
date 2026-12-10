@@ -252,7 +252,7 @@
       "title": "Route a long request above the configured small-context limit",
       "source": "FU-0233 and FU-0590 (TASK-INF-CANON-01); FU-0642 (TASK-INF-002)",
       "fixture": "Offline gateway tests with provider token-count fixtures and configured provider routing limits",
-      "procedure": "Submit one request below and one above the configured context limit, and simulate a rate limit on the preferred route.",
+      "procedure": "Submit one request below and one above the configured context limit, and simulate a rate limit on the preferred route. For the repeat-run timing scenario use an approximately 9,000-token fixture and report the gateway’s measured input count and completion duration in milliseconds; offline timing is not evidence of live Gemini latency.",
       "pass": "The small-context provider is not called for the oversized request. The larger provider sees the full fixture exactly once, and the receipt identifies actual model, input count and finish status. Missing fallback returns typed failure.",
       "fail": "Do not claim success after truncation, an unhandled rate limit, or missing fallback.",
       "depends_on": [
@@ -298,7 +298,7 @@
       "source": "FU-0277 (TASK-P22-462); FU-0949 (TASK-P11-16); FU-0950 (TASK-P12-01); VyralX.yaml FU-1013, FU-1371, FU-1502 et al. (review-batch-06-sources.csv)",
       "fixture": "Permitted ranked candidate feed with clips testing multiple caption tracks, absent BGM, watermark, loudness, duplicate ID and missing rights; uploader and automatic loop disabled in the isolated environment",
       "procedure": "Run the supervised discovery path against the fixture feed and apply the versioned subtitle-Short QA rules. Record every candidate ID, policy revision and gate observation before handing eligible work to a counted offline render queue.",
-      "pass": "Each discovered candidate gets a matching gate receipt with caption-track count, BGM and watermark observations, loudness measurement and final eligibility rationale. Compare fixture decisions against the configured rules, not a made-up threshold. No more than one render admission per eligible candidate ID; a completely ineligible pool yields zero admissions and no upload.",
+      "pass": "Each discovered candidate gets a matching gate receipt with caption-track count, BGM and watermark observations, loudness measurement and final eligibility rationale. Compare fixture decisions against the configured rules, not a made-up threshold. No more than one render admission per eligible candidate ID; a completely ineligible pool yields zero admissions and no upload. For the authored-audio candidate class, preserve original permission/format metadata and distinguish existing audio from prohibited new narration or burned-in subtitle overlays.",
       "fail": "Missing permission or a missing required gate result prevents render admission. Offline artifacts stay local; no provider upload, visibility change, account access, or real publication.",
       "depends_on": [],
       "status": "proposed"
@@ -614,6 +614,19 @@
       "procedure": "Submit a schema requiring one string and one bounded number. Force the primary stub to fail and configure one healthy eligible fallback to return valid JSON. Repeat with a fallback that returns the wrong type; repeat with no compliant fallback before the configured deadline.",
       "pass": "The compliant fallback returns the required typed fields as valid output, and the receipt identifies the actual serving provider. The wrong-type response is never counted or forwarded as successful structured data. If no compliant provider completes, the caller receives a typed terminal failure within the configured deadline.",
       "fail": "No fabricated field, schema downgrade or raw provider error may be presented as a completed result.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-046",
+      "lane": "Futuris",
+      "origin": "redesign",
+      "title": "Verify scheduler output separately from scored forecast cohorts",
+      "source": "FU-1733; FU-1745; FU-1593; FU-1638 and other mapped runs in review-batch-10-sources.csv",
+      "fixture": "Isolated scheduler with a fixed clock, three expected windows, persisted forecast and outcome fixtures, and disposable scoring store",
+      "procedure": "Run three successive scheduler windows and read each persisted forecast by its window ID. Score the oldest eligible unresolved-by-scoring cohort whose observed outcomes are actually present. Repeat with one expected scheduler window missing and one forecast without an observed outcome.",
+      "pass": "The baseline reports exactly three distinct forecast window receipts and a separate read-back score receipt tied to the oldest eligible forecast IDs and their outcomes. The missing window is named as missing; an outcome-less forecast is not scored. Report scheduled coverage, scoring persistence and forecast quality separately.",
+      "fail": "Do not use process health, a synthetic or missing input, or scoring completion to claim real forecasts or forecast skill.",
       "depends_on": [],
       "status": "proposed"
     }
