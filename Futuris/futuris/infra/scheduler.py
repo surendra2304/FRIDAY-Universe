@@ -9,11 +9,12 @@ UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
 from uuid import uuid4
 
+import httpx
 import pandas as pd
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from futuris.agents.runner import AgentRunner
-from futuris.connectors.base import Observation
+from futuris.connectors.base import BaseConnector, Observation
 from futuris.connectors.factory import build_scheduler_connector, build_target_aware_connector
 from futuris.core.enums import ForecastEventType, ForecastStatus
 from futuris.core.lifecycle import LifecycleManager
@@ -61,6 +62,23 @@ def _checkout_capacity_observations(observations: list[Observation]) -> list[Obs
         and math.isfinite(item.value)
         and item.value >= 0
     ]
+
+
+async def _fetch_checkout_capacity_observations(
+    connector: BaseConnector, start: datetime, end: datetime
+) -> list[Observation]:
+    try:
+        observations = await connector.fetch(start, end)
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        # Keep checkout unresolved for a later sweep, while other targets
+        # continue with their independent sources and commit their results.
+        logger.warning(
+            "checkout_resolution_telemetry_unavailable",
+            connector=type(connector).__name__,
+            error_type=type(exc).__name__,
+        )
+        return []
+    return _checkout_capacity_observations(observations)
 
 
 def _derive_trading_target_observations(observations: list[Observation], target: str) -> list[Observation]:
@@ -631,8 +649,8 @@ class ForecastScheduler:
                     capacity_connector = build_scheduler_connector()
                     for target in sorted({f.target for f in unresolved}):
                         if target == CHECKOUT_CAPACITY_TARGET:
-                            observations.extend(_checkout_capacity_observations(
-                                await capacity_connector.fetch(earliest, now)
+                            observations.extend(await _fetch_checkout_capacity_observations(
+                                capacity_connector, earliest, now
                             ))
                             continue
                         if target == "friday:fleet:forecast_demand_24h":
@@ -802,8 +820,8 @@ class ForecastScheduler:
                     observations = []
                     for target in sorted({f.target for f in unresolved}):
                         if target == CHECKOUT_CAPACITY_TARGET:
-                            observations.extend(_checkout_capacity_observations(
-                                await capacity_connector.fetch(earliest, now)
+                            observations.extend(await _fetch_checkout_capacity_observations(
+                                capacity_connector, earliest, now
                             ))
                             continue
                         if target == "friday:fleet:forecast_demand_24h":
