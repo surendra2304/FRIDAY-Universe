@@ -1,6 +1,6 @@
 # Isolated execution results 01
 
-Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`, except the explicitly named fix revision. Local fixtures used disposable input and no live agent, exchange, owner account, or publisher. The [combined review revision](https://github.com/surendra2304/FRIDAY-Universe/commit/8021eb6c33dc4462c382e5065aec6458bdc46afa) contains the twelve changed files for the isolated repairs below; all 37 regression cases ran successfully against those exact source versions.
+Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`, except the explicitly named fix revision. Local fixtures used disposable input and no live agent, exchange, owner account, or publisher. The [combined review revision](https://github.com/surendra2304/FRIDAY-Universe/commit/16dba828508178caf6f0aa8e39733b79be26429b) contains the fourteen changed files for the isolated repairs below; all 40 regression cases ran successfully against those exact source versions.
 
 ## Implemented: UTP-094 (Stratex)
 
@@ -25,6 +25,10 @@ Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce
 ## Implemented: UTP-156 (Inference rolling quota replay)
 
 [Quota revision 8021eb6](https://github.com/surendra2304/FRIDAY-Universe/commit/8021eb6c33dc4462c382e5065aec6458bdc46afa) restores the recent rolling-minute attempts when the ledger reopens after Pacific midnight, without adding yesterday's events to current-day totals. A synthetic restart case reproduced the missing count, then passed along with the current-day control. No provider calls or quota were used. Re-run with `PYTHONPATH=Inference python3 -m unittest discover -s Inference/tests -p test_quota_rolling_restart.py`. This does not prove the quota API's authorization, hard caps, or live usage.
+
+## Implemented: UTP-157 (Cortex decision sensitivity)
+
+[Decision revision 16dba82](https://github.com/surendra2304/FRIDAY-Universe/commit/16dba828508178caf6f0aa8e39733b79be26429b) tests both directions of a weight perturbation with the other criteria present and normalized. Three fixtures failed on the pinned implementation and all three pass with the fix: one-criterion scale invariance, a stable ranking, and a ranking that changes only when a weight is decreased. Re-run with the Cortex dependencies: `PYTHONPATH=Cortex/apps/api/src python3 -m unittest discover -s Cortex/tests/unit -p test_sensitivity_weight_evidence.py`. This is synthetic in-memory scoring, not validation of a real recommendation or historical deployment.
 
 ## Other components assessed, not implemented or accepted on this evidence
 

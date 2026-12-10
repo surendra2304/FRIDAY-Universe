@@ -2059,6 +2059,19 @@
       "fail": "No real provider calls, credential reads, account usage, API-route or enforcement claim. Never move yesterday’s records into today's daily count.",
       "depends_on": [],
       "status": "implemented"
+    },
+    {
+      "id": "UTP-157",
+      "lane": "Cortex",
+      "origin": "new",
+      "title": "Measure decision sensitivity from the whole weighted matrix",
+      "source": "Observed gap in pinned Cortex decision_recommendation_system.py. Its stated ±20% analysis used only the increased criterion and dropped all others. This is not recovery of historical sign-off for FU-0059.",
+      "fixture": "Local deterministic decision matrix with complete synthetic scores; one criterion and two-criterion controls, including a cost to minimize",
+      "procedure": "Compare baseline and minus/plus 20% weight scenarios on three fixtures. Change one weight at a time; retain all other contributions, actual direction and the adjusted weight sum.",
+      "pass": "A single positive-weight criterion keeps its normalized score unchanged. The stable two-criterion fixture has no winner change. In the flip fixture the decrease changes the winner and the increase does not. The output identifies each scenario and quantifies the original winner's largest score shift.",
+      "fail": "No claimed live decision, calculated probability of correctness, actual account action or historical deployment certification.",
+      "depends_on": [],
+      "status": "implemented"
     }
   ]
 }

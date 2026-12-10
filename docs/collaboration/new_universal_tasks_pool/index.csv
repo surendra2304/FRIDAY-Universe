@@ -155,3 +155,4 @@ UTP-153,FRIDAY,redesign,proposed,"Prove authorized local recall works without an
 UTP-154,Memora,redesign,proposed,"Preview provenance repair without changing stored records"
 UTP-155,Sentinel,redesign,proposed,"Leave an unsupported finding unverified"
 UTP-156,Inference,redesign,implemented,Preserve rolling provider usage across a midnight restart
+UTP-157,Cortex,new,implemented,Measure decision sensitivity from the whole weighted matrix
