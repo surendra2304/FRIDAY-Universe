@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from intelx.watches.engine import FeedSource, ScoreRule, WatchDefinition, WatchService
-from intelx.watches.outbox_shipper import LocalAppendTransport, OutboxShipper, OUTBOX_NAME, ShipperError
+from intelx.watches.outbox_shipper import LocalAppendTransport, OutboxShipper, OUTBOX_NAME, ShipperError, read_envelope_ids
 
 
 class OwnedFeed:
@@ -90,3 +90,12 @@ class IntelXLocalWatchHandoff(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ShipperError):
                 transport.append_lines(OUTBOX_NAME, [b'{"envelope_id":"other-fixture"}', changed])
             self.assertEqual(dest.read_bytes(), before)
+
+    async def test_audit_does_not_count_an_unterminated_tail_as_delivery(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / OUTBOX_NAME
+            path.write_bytes(b'{"envelope_id":"complete-fixture"}\n{"envelope_id":"pending-fixture"}')
+            self.assertEqual(read_envelope_ids(path), {"complete-fixture"})
+            with path.open("ab") as out:
+                out.write(b"\n")
+            self.assertEqual(read_envelope_ids(path), {"complete-fixture", "pending-fixture"})

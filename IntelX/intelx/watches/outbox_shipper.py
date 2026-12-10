@@ -138,7 +138,9 @@ def read_envelope_ids(path: Path) -> set[str]:
         raw = path.read_bytes()
     except FileNotFoundError:
         return ids
-    for line in raw.split(b"\n"):
+    # The producer commits an envelope by terminating its line. A tail
+    # fragment can look like valid JSON but is not a complete receipt.
+    for line in raw.split(b"\n")[:-1]:
         line = line.strip()
         if not line:
             continue
