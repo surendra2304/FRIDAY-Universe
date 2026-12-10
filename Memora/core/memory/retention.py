@@ -35,6 +35,7 @@ The full spec lives in ``Memora/docs/RETENTION_AND_FORGETTING_POLICY.md``.
 from __future__ import annotations
 
 import logging
+import math
 import os
 from datetime import datetime, timedelta, timezone
 from enum import Enum
@@ -107,10 +108,13 @@ def _env_ttl_hours(memory_type: MemoryType) -> Optional[float]:
     if raw is None:
         return None
     try:
-        return float(raw)
+        hours = float(raw)
     except ValueError:
-        logger.warning("Ignoring non-numeric retention TTL env override %r", raw)
+        hours = math.nan
+    if not math.isfinite(hours):
+        logger.warning("Ignoring invalid retention TTL environment override for %s", memory_type)
         return None
+    return hours
 
 
 def retention_ttl(
@@ -119,7 +123,7 @@ def retention_ttl(
 ) -> Optional[timedelta]:
     """Return the time-to-live for a write, or None for durable records.
 
-    Precedence: provenance ``retention_ttl_hours`` > environment override >
+    Precedence: finite provenance ``retention_ttl_hours`` > finite environment override >
     per-type default. A ``durable`` classification always yields None unless
     an explicit TTL hint/override is present (an explicit TTL is the caller
     asking for expiry, and that request is honoured).
@@ -129,7 +133,14 @@ def retention_ttl(
 
     raw_hint = hints.get("retention_ttl_hours")
     if isinstance(raw_hint, (int, float)) and not isinstance(raw_hint, bool):
-        ttl_hours = float(raw_hint)
+        try:
+            hint_hours = float(raw_hint)
+        except OverflowError:
+            hint_hours = math.nan
+        if math.isfinite(hint_hours):
+            ttl_hours = hint_hours
+        else:
+            logger.warning("Ignoring non-finite retention TTL hint for %s", memory_type)
     if ttl_hours is None:
         ttl_hours = _env_ttl_hours(memory_type)
     if ttl_hours is None:
