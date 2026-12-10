@@ -284,7 +284,9 @@ def run_once(args: argparse.Namespace) -> int:
         if level != LEVEL_OK:
             key = f"{snap.path}:{level}"
             last = state.alerted.get(key, 0)
-            fresh = (now_epoch - last) >= args.cooldown
+            # A dry run may report a would-alert condition, but it is not
+            # an external delivery and must not consume the next real alert.
+            fresh = not args.dry_run and (now_epoch - last) >= args.cooldown
             alerts.append({"key": key, "level": level, "path": snap.path,
                            "reason": reason, "dispatched": bool(fresh and args.alert_command)})
             if fresh:
@@ -364,10 +366,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="TASK-REL-132 disk-full guard")
     parser.add_argument("--once", action="store_true", help="run one check cycle")
     parser.add_argument("--status", action="store_true", help="report liveness from the state file")
-    parser.add_argument("--dry-run", action="store_true",
-                        help="inventory bounded-cleanup candidates; delete nothing")
-    parser.add_argument("--apply-cleanup", action="store_true",
-                        help="apply the WATCH276 bounded cleanup (non-retained files only)")
+    cleanup_mode = parser.add_mutually_exclusive_group()
+    cleanup_mode.add_argument("--dry-run", action="store_true",
+                              help="inventory cleanup candidates; delete nothing and send no alerts")
+    cleanup_mode.add_argument("--apply-cleanup", action="store_true",
+                              help="apply the WATCH276 bounded cleanup (non-retained files only)")
     parser.add_argument("--paths", default=os.environ.get("DISK_GUARD_PATHS", "/"),
                         help="comma-separated filesystems to check")
     parser.add_argument("--warn-pct", type=float, default=WARN_PCT_DEFAULT)
