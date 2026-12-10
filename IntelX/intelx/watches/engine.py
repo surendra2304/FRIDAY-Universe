@@ -1124,14 +1124,28 @@ class WatchRunner:
             "[WatchRunner] Standing watches started: %s",
             ", ".join(w.id for w in enabled) or "(none enabled)",
         )
+        if not enabled:
+            self._running = False
+            return
+
+        clock = asyncio.get_running_loop().time
+        first_due = clock()
+        next_due = {watch.id: first_due for watch in enabled}
         while self._running:
             for watch in enabled:
+                if not self._running:
+                    return
+                if clock() < next_due[watch.id]:
+                    continue
                 try:
                     await self.service.poll_once(watch)
                 except Exception:
                     logger.exception("[WatchRunner] Poll failed for %s", watch.id)
+                # Use per-watch fixed delays, including after errors. Polls
+                # stay sequential because they share the seen-store/outbox.
+                next_due[watch.id] = clock() + max(1, watch.poll_interval_seconds)
             if self._running:
-                await asyncio.sleep(min(w.poll_interval_seconds for w in enabled))
+                await asyncio.sleep(max(0, min(next_due.values()) - clock()))
 
     async def start(self) -> None:
         if self._running:
