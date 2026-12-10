@@ -301,6 +301,18 @@ class UniverseDispatchBus:
     @staticmethod
     def _receipt_for_response(envelope: TaskEnvelope, response: httpx.Response) -> TaskReceipt | None:
         """Distinguish asynchronous acceptance from completed work."""
+        if (response.status_code == 422 and envelope.agent.casefold() == "cortex"
+                and envelope.action.casefold() == "recommend"):
+            # The direct recommendation endpoint logs an incomplete matrix as
+            # a terminal application decision. Do not retry and duplicate it,
+            # or turn an ordinary incomplete request into a transport outage.
+            peer_id = response.headers.get("x-cortex-decision-id", "")
+            if len(peer_id) == 12 and all(c in "0123456789abcdef" for c in peer_id):
+                return TaskReceipt(
+                    task_id=envelope.task_id, agent=envelope.agent, status="failed",
+                    latency_ms=(time.time() - envelope.created_at) * 1000,
+                    completed_at=time.time(), error=f"Cortex rejected the recommendation (decision {peer_id}).",
+                )
         if response.status_code == 202:
             try:
                 body = response.json()
