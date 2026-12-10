@@ -190,13 +190,14 @@ class DecisionRecommendationSystem:
             if crit.criterion_id not in alt.criteria_scores
         ]
         if missing:
-            self._record_rejection(problem_statement, decider, missing)
+            rejected = self._record_rejection(problem_statement, decider, missing)
             raise HTTPException(
                 422,
                 "Incomplete decision matrix: missing scores for "
                 + ", ".join(missing)
                 + ". Supply a score for every alternative-by-criterion cell "
                 "before requesting a recommendation.",
+                headers={"X-Cortex-Decision-ID": rejected.recommendation_id},
             )
 
         # Calculate weighted scores for each alternative. Completeness is
@@ -588,9 +589,13 @@ class DecisionRecommendationSystem:
             "high_risk_recommendations": sum(1 for r in self._recommendations if r.risk_level == "high"),
             "recent_recommendations": [
                 {
+                    "recommendation_id": r.recommendation_id,
+                    "outcome_status": r.outcome.get("status"),
                     "problem": r.problem_statement[:50],
                     "best": r.best_alternative,
-                    "confidence": r.confidence,
+                    "confidence": (
+                        None if r.outcome.get("status") == "rejected_incomplete" else r.confidence
+                    ),
                     "risk": r.risk_level,
                     # TASK-COR-002: surface how much of each past decision
                     # rested on defaulted (never-supplied) inputs.
