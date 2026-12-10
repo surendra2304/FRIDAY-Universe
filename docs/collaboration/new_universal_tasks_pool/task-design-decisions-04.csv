@@ -1,0 +1,25 @@
+assignment_id,previous,new_task,redesigned_scope
+FU-0002,hold_authoritative_source,UTP-178,Reconcile consecutive archived demo windows without skipping or reusing fills
+FU-0260,hold_historical_contract_scope,UTP-183,Validate a delivered program against the actual local response contract
+FU-1016,hold_authoritative_source,UTP-185,Trace one answered research request through a clean and interrupted peer journey
+FU-1138,hold_authoritative_source,UTP-185,Trace one answered research request through a clean and interrupted peer journey
+FU-1182,hold_authoritative_source,UTP-186,Keep routing scores separate from successful intent completion when a provider is slow
+FU-1183,hold_authoritative_source,UTP-186,Keep routing scores separate from successful intent completion when a provider is slow
+FU-1190,hold_authoritative_source,UTP-185,Trace one answered research request through a clean and interrupted peer journey
+FU-1194,hold_authoritative_source,UTP-185,Trace one answered research request through a clean and interrupted peer journey
+FU-1373,hold_named_self_upgrade_evidence,UTP-179,Keep the real build provider verdict consistent across all task-read routes
+FU-1381,hold_named_self_upgrade_evidence,UTP-181,Do not promote a fast challenger that failed to produce a usable project
+FU-1439,hold_named_self_upgrade_evidence,UTP-180,"Rotate idle experiment selection from completed work, not skipped ledger records"
+FU-1455,hold_named_self_upgrade_evidence,UTP-181,Do not promote a fast challenger that failed to produce a usable project
+FU-1467,hold_named_self_upgrade_evidence,UTP-181,Do not promote a fast challenger that failed to produce a usable project
+FU-1476,hold_named_self_upgrade_evidence,UTP-180,"Rotate idle experiment selection from completed work, not skipped ledger records"
+FU-1480,hold_named_self_upgrade_evidence,UTP-180,"Rotate idle experiment selection from completed work, not skipped ledger records"
+FU-1490,hold_named_self_upgrade_evidence,UTP-180,"Rotate idle experiment selection from completed work, not skipped ledger records"
+FU-1529,hold_named_self_upgrade_evidence,UTP-179,Keep the real build provider verdict consistent across all task-read routes
+FU-1584,blocked_authoritative_source,UTP-178,Reconcile consecutive archived demo windows without skipping or reusing fills
+FU-1609,hold_authoritative_source,UTP-178,Reconcile consecutive archived demo windows without skipping or reusing fills
+FU-1617,hold_authoritative_source,UTP-178,Reconcile consecutive archived demo windows without skipping or reusing fills
+FU-1689,hold_named_self_upgrade_evidence,UTP-182,Measure event-loop responsiveness independently of process health
+FU-1734,hold_authoritative_source,UTP-178,Reconcile consecutive archived demo windows without skipping or reusing fills
+FU-1819,hold_named_self_upgrade_evidence,UTP-184,Compare fleet evidence runs without inventing missing latency
+FU-1900,hold_authoritative_source,UTP-178,Reconcile consecutive archived demo windows without skipping or reusing fills

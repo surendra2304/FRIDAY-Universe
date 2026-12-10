@@ -2351,6 +2351,155 @@
         "UTP-070"
       ],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-178",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Reconcile consecutive archived demo windows without skipping or reusing fills",
+      "source": "FU-0002, FU-1584, FU-1609, FU-1617, FU-1734, FU-1900. Pinned STR-094, P22-463, P22-486, P22-494, P22-606 and P22-763 evidence reports identify the exact run family, including a verified-empty window and unreconciled flags. These old outcomes remain separate; do not reuse their numeric performance.",
+      "fixture": "Disposable archive and synthetic demo-only venue exports with adjacent window boundaries, one deliberate duplicate receipt, a complete empty interval and a missing-export interval.",
+      "procedure": "Reconcile four consecutive windows by cursor, comparing unique fill/close IDs, positions, fees and net realized values. Replay one window after reopening. Include one ledger-versus-venue mismatch.",
+      "pass": "Each eligible unique row contributes once, including the boundary rule, and full empty differs from incomplete. Replay does not change totals. Mismatch remains visible with both values and exact window; no state is silently corrected.",
+      "fail": "A row is double-counted, a missing export becomes zero, a mismatch is hidden, or any exchange or order path runs.",
+      "depends_on": [
+        "UTP-006",
+        "UTP-049"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-179",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Keep the real build provider verdict consistent across all task-read routes",
+      "source": "FU-1373, FU-1529. Pinned P22-109 and P22-379 evidence recovers the routes.py twin, task read, delegate poll and completion webhook stamp scope. UTP-041 covers terminal verdict, not provider attribution parity.",
+      "fixture": "Local ASGI service with synthetic clean, fallback and mock task records, local read routes and no-op webhook sink.",
+      "procedure": "Read the same fixture via both detail registrations, poll and a captured terminal delivery payload. Test degraded audit-event and graph-result fallback evidence independently.",
+      "pass": "Every route presents one identical provider verdict per task; fallback and mock remain marked, missing proof does not borrow a clean result, clean control has no degraded stamp.",
+      "fail": "A legacy alias omits a present stamp, one route displays mock as real, or actual webhook traffic leaves the fixture.",
+      "depends_on": [
+        "UTP-041"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-180",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Rotate idle experiment selection from completed work, not skipped ledger records",
+      "source": "FU-1439, FU-1476, FU-1480, FU-1490. Pinned P22-220, P22-287, P22-297 and P22-312 define rotation off repeated cluster, suppress prior discards in unchanged scope, skip same-spec alternatives, and count only cycles actually run.",
+      "fixture": "Disposable IdleExperimentLoop ledger, three harmless specs, deterministic cluster ranking and local synchronous mock battery.",
+      "procedure": "Seed a completed dominant-cluster probe, one higher-ranked same-spec alternative, one different-spec alternative, plus skipped and previously discarded rows. Run the next cycle with unchanged mixture, then with a changed fixture context.",
+      "pass": "A different eligible spec is selected when available; skipped rows do not spend quota or rotate counters; discarded mutations are not retried for identical context, but a changed context is separately recorded.",
+      "fail": "Skipped rows advance rotation, same-spec runner-up is preferred despite an eligible different spec, or selection permanently blocks a mutation under materially changed context.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-181",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Do not promote a fast challenger that failed to produce a usable project",
+      "source": "FU-1381, FU-1455, FU-1467. Pinned P22-118, P22-250 and P22-269 evidence separates promotion threshold from no-project and all-tests-failed controls. Keep fixture verification independent of historical deployment.",
+      "fixture": "Local IdleExperimentLoop judge, owned synthetic artifacts and metrics for healthy, empty, compile-only, failed-test and tied candidates; fake champion store.",
+      "procedure": "Compare a healthy champion to faster empty and compile-only challengers, pair two failed builds, then compare a healthy candidate against the documented score/tie break and a failed champion. Reopen store after each decision.",
+      "pass": "No candidate is promoted without a real artifact and passing required tests. A genuinely qualifying candidate can be selected, with the exact threshold/tie reason and preserved incumbent otherwise.",
+      "fail": "Fast failure becomes champion, no-test evidence is equated to passed required tests, or decision changes without a recorded comparison.",
+      "depends_on": [
+        "UTP-072"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-182",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Measure event-loop responsiveness independently of process health",
+      "source": "FU-1689. Pinned P22-562 recovered loop-lag sampler and detailed self-check; use local bounded deterministic stalls without affecting production.",
+      "fixture": "Actual loop-lag sampler and local health/status response model with fake clock, controlled ready-callback delay, bounded sample capacity and a synthetic database status.",
+      "procedure": "Record clean baseline then delay one callback and inject a synthetic database probe failure. Read liveness and detailed status. Recover loop and verify old samples age out within the configured bound.",
+      "pass": "Process can be alive while loop exceeds threshold; detailed status shows observed sample count, last/max or p95 and separate dependency state; stale/no samples never read as healthy responsiveness.",
+      "fail": "Simple 200 overrides the lag failure, unobserved delay is reported as zero, state grows unbounded or a live loop is stalled.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-183",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Validate a delivered program against the actual local response contract",
+      "source": "FU-0260. P22-03-FIX checkpoint 3 identifies a generated artifact reading the wrong outer shape after 13 of 14 checks succeeded. Existing UTP-043 concerns expected values, this concerns real consumer shape and process exit.",
+      "fixture": "Owned trivial output program, local ASGI fixture endpoint based on versioned response schema, pinned nested, empty and malformed cases, no external endpoint or generated production access.",
+      "procedure": "Run the delivered file against each case. Include an intentionally incompatible old decoder that passes a flat mock. Compare the delivered digest, actual process exit and correctness of the nested extracted value.",
+      "pass": "Compatible artifact succeeds with correct typed output for valid nested and genuine empty responses; malformed payload fails explicitly. Incompatible decoder fails the real fixture despite mocked green results.",
+      "fail": "Liveness or unrelated unit suites override the integration failure, asset digest differs, or code unexpectedly runs against a live application.",
+      "depends_on": [
+        "UTP-072"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-184",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Compare fleet evidence runs without inventing missing latency",
+      "source": "FU-1819. Pinned P22-688 defines per-agent comparable before/after records and nullable timing differences. Compare stored fixtures only; do not invoke the historical live-probe CLI.",
+      "fixture": "Two sanitized evidence manifests with unique agent IDs, same known contract version, one regression, one recovery, one unchanged failure and unknown timing. Add a nonmatching schema control.",
+      "procedure": "Compare by agent and separate health/execution outcome. Use one actual comparable latency pair; repeat with an absent leg, duplicate ID and incompatible version.",
+      "pass": "Transitions and reversals are named independently, numeric deltas only for comparable measured pairs, missing values remain unknown, and invalid manifests cannot manufacture recovery.",
+      "fail": "Health-only recovery becomes task success, absent latency becomes zero, or an incompatible manifest is silently compared.",
+      "depends_on": [
+        "UTP-107"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-185",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Trace one answered research request through a clean and interrupted peer journey",
+      "source": "FU-1016, FU-1138, FU-1190, FU-1194. Pinned P20-07, P22-34, P22-72 and P22-84 evidence recovers common owner workflow with materially different omitted, failed and delivered hop outcomes. Repeat receipts become fixtures, not four separate owner features.",
+      "fixture": "Local FRIDAY request handler with synthetic owner question and ordinary typed local peers, real orchestrator receipt IDs, isolated IntelX research and scoped Memora readiness.",
+      "procedure": "Run a clean voice-free text trace and three separate substitutions: research unavailable, memory write refused then restored, model response lost before final reply. Reconnect with same request ID.",
+      "pass": "Clean produces one source-backed response and linked actual receipts. Blocked steps are reported accurately with no invented source or memory fact; only authorized successful outputs persist and retries do not re-run or duplicate completed side effects.",
+      "fail": "FRIDAY reports completion without a result, partial backend work is presented as end-to-end success, or evidence from separate runs is combined to make one green trace.",
+      "depends_on": [
+        "UTP-047",
+        "UTP-011"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-186",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Keep routing scores separate from successful intent completion when a provider is slow",
+      "source": "FU-1182, FU-1183. Pinned P22-55/P22-60 reports recover F2 routing and F3 provider delay difference. The old exact-case dataset remains a historic artifact and is not recreated from task count.",
+      "fixture": "Actual local routing and intent completion adapters with harmless prompt fixtures, fake clock and simulated provider timeout; no real keys.",
+      "procedure": "For one request class, first assert route selection with a fast provider and then inject timeout after the route is selected. Include successful fallback and no-fallback variants.",
+      "pass": "The selected route remains observable in both runs; only valid completed intent counts as a success; the timeout and fallback model have separate typed receipts and no false latency figure.",
+      "fail": "A routing-only pass counts as completed intent, the system reports the wrong actual model, or a missed deadline is turned into a success.",
+      "depends_on": [
+        "UTP-003",
+        "UTP-129"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-187",
+      "lane": "FRIDAY",
+      "origin": "new",
+      "title": "Surface which specialist answer is missing without losing a completed one",
+      "source": "New owner-facing gap: UTP-033 tests independent lane progress; UTP-185 checks one dependent research journey. This task tests user-visible comparison of simultaneously independent outcomes.",
+      "fixture": "Local FRIDAY multi-result presentation fixture with a completed, sourced IntelX answer and an independent timed-out Futuris answer, alternating delays and mock UI renderer.",
+      "procedure": "Ask for both results; run both orderings, reconnect after the first, and deliver the failure before and after the completion. Compare final presentation to receipts.",
+      "pass": "Both labeled outcomes appear once and remain attributable; missing forecast is explained without replacing the source-backed result or inventing a substitute. Reconnect preserves existing answer.",
+      "fail": "One failure drops both results, a retry duplicates the completed answer, or status implies the unavailable forecast was delivered.",
+      "depends_on": [
+        "UTP-033"
+      ],
+      "status": "proposed"
     }
   ]
 }

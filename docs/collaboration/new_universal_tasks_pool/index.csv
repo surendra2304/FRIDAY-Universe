@@ -176,3 +176,13 @@ UTP-174,VyralX,redesign,proposed,Require fresh review when a scheduled draft mis
 UTP-175,Forge,redesign,proposed,Record before-and-after evidence for one approved change to a fixture project
 UTP-176,Memora,new,proposed,Find and remove a corrected fact from a stale search-result cache
 UTP-177,IntelX,new,proposed,"Show source freshness per cited item, not one timestamp for a mixed result"
+UTP-178,Stratex,redesign,proposed,Reconcile consecutive archived demo windows without skipping or reusing fills
+UTP-179,Forge,redesign,proposed,Keep the real build provider verdict consistent across all task-read routes
+UTP-180,Forge,redesign,proposed,"Rotate idle experiment selection from completed work, not skipped ledger records"
+UTP-181,Forge,redesign,proposed,Do not promote a fast challenger that failed to produce a usable project
+UTP-182,Forge,redesign,proposed,Measure event-loop responsiveness independently of process health
+UTP-183,Forge,redesign,proposed,Validate a delivered program against the actual local response contract
+UTP-184,Integration,redesign,proposed,Compare fleet evidence runs without inventing missing latency
+UTP-185,Integration,redesign,proposed,Trace one answered research request through a clean and interrupted peer journey
+UTP-186,Inference,redesign,proposed,Keep routing scores separate from successful intent completion when a provider is slow
+UTP-187,FRIDAY,new,proposed,Surface which specialist answer is missing without losing a completed one

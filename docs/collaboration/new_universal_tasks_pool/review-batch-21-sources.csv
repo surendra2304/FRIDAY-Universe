@@ -1,5 +1,5 @@
 assignment_id,lane,legacy_id,source_location,queue_tasks,disposition,retained_scope
-FU-0002,Stratex,TASK-STR-094,/exempt_evidence_packs/outcome/packs_at_4_of_5/0,,hold_authoritative_source,Recover exact STR-094 requirements before claiming behavior.
+FU-0002,Stratex,TASK-STR-094,/exempt_evidence_packs/outcome/packs_at_4_of_5/0,UTP-178,redesign_narrowed,Reconcile consecutive archived demo windows without skipping or reusing fills. Exact historical results or real operational action are not claimed.
 FU-0005,Stratex,TASK-P22-436,/sections/batch_1a_stratex/batch/records/0/successor_verification/successors/0,UTP-006;UTP-028,consolidate,"Repeated demo fill/close reconciliation; keep exact window and source receipts, not claimed historic residual or order proof."
 FU-0008,Stratex,TASK-REL-007-R1,/sections/batch_1a_stratex/batch/records/2,UTP-107,reuse_probe,"Read-only local bounded request per specialist, not host health alone."
 FU-0011,Stratex,TASK-REL-047-B,/sections/batch_1a_stratex/batch/records/5,UTP-078,hold_operational_identity,Past production environment claims are not current evidence; Stratex remains demo-only.
