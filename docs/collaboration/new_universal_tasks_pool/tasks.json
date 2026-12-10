@@ -508,10 +508,10 @@
       "source": "FU-0013 (TASK-REL-047-D)",
       "fixture": "Local Cortex recommendation entry point and disposable decision-log store",
       "procedure": "Submit a complete matrix with two choices and predetermined valid scores, then repeat with a required cell removed. Read back both decision receipts.",
-      "pass": "The complete input returns its expected choice. The incomplete input returns HTTP 422 identifying the missing cell, logs exactly one rejected_incomplete decision for that request ID, and emits no selection or score.",
+      "pass": "The complete input returns its expected choice. The incomplete input returns HTTP 422 identifying the missing cell, logs exactly one rejected_incomplete decision under the receipt ID returned with that request, and emits no selection or score.",
       "fail": "The missing cell must not be silently imputed or converted to zero. Record the tested service revision; a local pass does not reconcile the live host.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-038",

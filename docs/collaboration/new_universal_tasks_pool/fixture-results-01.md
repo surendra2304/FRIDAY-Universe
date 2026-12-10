@@ -1,6 +1,6 @@
 # Isolated execution results 01
 
-Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`, except the explicitly named fix revision. Local fixtures used disposable input and no live agent, exchange, owner account, or publisher. The [combined review revision](https://github.com/surendra2304/FRIDAY-Universe/commit/d11291e20cbe35bb122d91c3cb7f3d8c18c96f44) contains the isolated fixes and Sentinel's local audit check. All 51 focused checks ran successfully, plus the separate earlier component checks.
+Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`, except the explicitly named fix revision. Local fixtures used disposable input and no live agent, exchange, owner account, or publisher. The [combined review revision](https://github.com/surendra2304/FRIDAY-Universe/commit/94e0d3557243e03c088f7f6c648ced56dd0c120e) contains the isolated fixes and Sentinel's local audit check. All 52 focused checks ran successfully, plus the separate earlier component checks.
 
 ## Implemented: UTP-094 (Stratex)
 
@@ -45,6 +45,10 @@ Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce
 ## Verified one Sentinel audit roundtrip (partial UTP-126 / UTP-152)
 
 [Sentinel fixture d11291e](https://github.com/surendra2304/FRIDAY-Universe/commit/d11291e20cbe35bb122d91c3cb7f3d8c18c96f44) checks the real local policy and audit logger with dummy records and an explicit synthetic signing value. A new file had zero entries; two normal events preserved their sequence, scope labels and hash linkage across reopen. The secret-like fixture marker was redacted. This did not dispatch an action, contact a person, validate authorization, or use the deployed ledger.
+
+## Implemented: UTP-037 (Cortex recommendation refusal receipt)
+
+[Route revision 94e0d35](https://github.com/surendra2304/FRIDAY-Universe/commit/94e0d3557243e03c088f7f6c648ced56dd0c120e) keeps the typed HTTP 422 and now exposes the rejected decision's receipt ID. The actual router ran locally over ASGI: before the repair the refused request lacked that correlation; after it, the response identifies the single rejected receipt without a score, and a complete matrix returns a different successful receipt with its expected choice. Re-run with Cortex dependencies: `PYTHONPATH=Cortex/apps/api/src python3 -m unittest discover -s Cortex/tests/unit -p test_recommendation_route_receipts.py`. This used an in-memory log, not the deployed Cortex application.
 
 ## Other components assessed, not implemented or accepted on this evidence
 

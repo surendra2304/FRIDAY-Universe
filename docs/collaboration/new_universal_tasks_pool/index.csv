@@ -35,7 +35,7 @@ UTP-033,Integration,new,proposed,"Prove independent agent work continues when on
 UTP-034,Inference,redesign,proposed,"Enforce provider quota without spending real quota"
 UTP-035,Forge,redesign,proposed,"Do not complete a build from a missing task graph"
 UTP-036,IntelX,redesign,proposed,"Keep unsynthesized evidence without presenting it as a verified answer"
-UTP-037,Cortex,redesign,proposed,"Reject incomplete recommendation inputs instead of inventing scores"
+UTP-037,Cortex,redesign,implemented,"Reject incomplete recommendation inputs instead of inventing scores"
 UTP-038,Memora,redesign,proposed,"Verify the same memory across all three sharing scopes"
 UTP-039,Futuris,redesign,proposed,"Read back one persisted score per forecast after a replay"
 UTP-040,IntelX,redesign,proposed,"Prove a watch is armed or delivered without confusing the two"
