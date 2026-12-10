@@ -2868,6 +2868,200 @@
         "UTP-197"
       ],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-212",
+      "lane": "Futuris",
+      "origin": "new",
+      "title": "Defer measured outcomes when the latest timestamp contains conflicting values",
+      "source": "New real failure found during UTP-168 preflight. Current TargetValueResolutionRuleV1 previously picked the last stored row; the separate archived synthetic median contract remains a different unimplemented case.",
+      "fixture": "Real OutcomeResolver and disposable typed forecast with an explicitly registered fixture target, frozen data, and conflicting values at the same final timestamp. No real target registration or production feed.",
+      "procedure": "Resolve the two permutations of conflicting values, numeric agreeing repeats, invalid latest data with an older valid row, and an otherwise valid unregistered target.",
+      "pass": "Conflicting, missing, or non-finite latest values defer; order does not decide the value. Agreeing duplicates resolve deterministically; mere presence of values never enables an unknown target.",
+      "fail": "One order is chosen as measured, older data is silently promoted, or unregistered/synthetic inputs are enabled in production.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-213",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Hold the requested response contract version stable across provider fallback",
+      "source": "FU-0885, FU-0888. Current Inference HardenedGateway and structured response validator implement typed outputs. Keep this narrower current version-binding requirement separate from UTP-045 simple fallback schema validation and from unavailable verbatim historical contracts.",
+      "fixture": "Local gateway, two registered fixture contract versions with the same display name but different required payload fields, three no-network provider behaviors and a synthetic request trace.",
+      "procedure": "Choose contract v2 and fail the primary. Give a fallback reply valid under v1 only, then an exact v2 reply in a separate request. Read cache and trace after reopening fixture state.",
+      "pass": "Only a response validating against the originally requested v2 is complete; v1-only reply is a typed mismatch. Matching cache evidence carries the same contract identity; successful fallback provider is named.",
+      "fail": "Fallback silently substitutes a different contract version, wrong schema enters cache, or a failed response is labeled complete.",
+      "depends_on": [
+        "UTP-045"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-214",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Explain each fixture routing decision with the actual evaluated inputs",
+      "source": "FU-0886, FU-0887, FU-2020. Pinned Inference contracts and CapabilityRouter expose scored route candidates. This evaluation compares fixed local model profiles and deterministic reason traces, not current commercial benchmark claims.",
+      "fixture": "Frozen 12 benign fixture requests across three classes, an independent known-answer manifest, two stub model revisions and a controlled health snapshot. No real model calls.",
+      "procedure": "Run one revision set twice to check determinism and compare a deliberate one-variable route difference. Score results against the held-out fixture answers separately from route decisions. Include an unavailable-capability case.",
+      "pass": "Every record reports request class, selected or rejected model, version and evidence-backed reason. Same inputs yield same ordering and reason codes; missing capability abstains; quality and routing counts are separate.",
+      "fail": "A model is credited just for being selected, omitted cases become successes, or reasons not supported by the candidate inputs appear.",
+      "depends_on": [
+        "UTP-129"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-215",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Distinguish a responding endpoint from the intended worker and resource state",
+      "source": "FU-0242, FU-0256, FU-0655, FU-2017. Archived Oracle resource and forwarding reliability claims have separate operational scope. Current interface is a readiness/status view; do not use old host names or probe external nodes.",
+      "fixture": "Local service registry fixture, cached and fresh synthetic resource snapshots, fake transport responses from expected and substitute workers. No SSH, credentials, process changes or external traffic.",
+      "procedure": "Query an intended healthy worker, a substitute responder, one wrong-revision responder and expired resource data. Repeat with called worker unavailable and independently observed local route recovered.",
+      "pass": "Report endpoint reachability separate from explicit worker ID/revision/observed-at time. Only a fresh matching worker earns intended readiness. Unknown resource state stays unknown; failures do not leak raw internal exception text.",
+      "fail": "HTTP success is treated as worker proof, stale process data turns green, or a real listener is contacted.",
+      "depends_on": [
+        "UTP-012"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-216",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Keep offline model capability honest when the local device has limited memory",
+      "source": "FU-0248, FU-0647. Owner-hardware and routing-generation artifacts describe local providers and truthful output. The new fixture does not inspect or certify a real device profile or external scorecard.",
+      "fixture": "Local gateway and offline stub endpoint with declared modality/context limit plus an isolated capacity fixture. Empty credential environment and remote transport deliberately unreachable.",
+      "procedure": "Submit a supported short request, one over the local measured bound and one requiring an unsupported modality. Repeat after shifting the fixture budget with every remote path closed.",
+      "pass": "Supported work records one local route and valid answer. Unsupported or oversized work explains the unmet capability and makes no remote provider attempt, unless explicitly entered in a separate mock, permitted routing case.",
+      "fail": "A fallback moves a local-only request to a real provider, the request is silently truncated, or passing a fixture is reported as proving the owner device.",
+      "depends_on": [
+        "UTP-018",
+        "UTP-044"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-217",
+      "lane": "Sentinel",
+      "origin": "redesign",
+      "title": "Bind a one-time mock approval to the exact planned action at execution",
+      "source": "FU-1246, FU-1247, FU-1248, FU-1249. Source names describe the action envelope, message decision binding, last execution-boundary enforcement and single-use expiry. UTP-008/030 are adjacent narrower cases; current fixture joins the full state sequence using no-op action and no outbound messenger.",
+      "fixture": "Disposable Sentinel approval store, fake clock, authorized fixture identities and typed no-op action counter; permitted local payloads and replayed fixture events only.",
+      "procedure": "Create and bind expiration to one exact action. Approve in the local mock decision sink, execute once, repeat, and compare changed arguments, elapsed expiry and unrecognized approval cases.",
+      "pass": "Only the exact still-valid grant can increment the no-op counter, once. A changed or expired envelope remains a clear no-op and replay cannot create a new grant or delivery. Audit includes only fixture IDs.",
+      "fail": "Any actual external action, mixed identity or duplicate effect occurs, or changing arguments carries forward the old approval.",
+      "depends_on": [
+        "UTP-008",
+        "UTP-030"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-218",
+      "lane": "Sentinel",
+      "origin": "redesign",
+      "title": "Report owner-approved posture observations without changing any device setting",
+      "source": "FU-0160, FU-0168. Old posture and cleanup proposals should separate verifiable advice from actual settings/actions. This is an owner-facing read-only checklist; no credentials, web browsing or device automation.",
+      "fixture": "Synthetic checklist with explicitly supplied permitted device observations, one outdated record, and several unverifiable categories. No phone, account or personal records.",
+      "procedure": "Generate an owner action checklist from only the provided fixture facts, local timestamps and per-category eligibility. Reevaluate when a record is removed or marked stale.",
+      "pass": "Clearly distinguish observed concern, not checked, and optional owner action; every item refers back to a known fixture fact. Any action remains a recommendation and writes zero settings.",
+      "fail": "A missing check is represented as safe, private data is inferred, or producing a checklist modifies an account/device.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-219",
+      "lane": "Memora",
+      "origin": "redesign",
+      "title": "Prove scoped vector recall through the supported local backend, not health alone",
+      "source": "FU-0671. Pinned old vector certification requires actual native vector reads as separate evidence from health. Updated contract preserves scope independently of historic Oracle configuration.",
+      "fixture": "Disposable local database and vector backend, scoped synthetic content with near duplicates, healthcare-free neutral fixture text and no owner data.",
+      "procedure": "Against the supported staged backend, write one public-within-fixture, one tenant and one private item. Request the same query in each scope before/after reconnect with a failed backend control.",
+      "pass": "Exact current fixture IDs are retrieved when authorized, hidden scopes never appear, and a backend outage does not yield a green recall result even if the health endpoint responds.",
+      "fail": "A simulated store is reported as native production proof, a scope cross-read occurs or the test points at an owner database.",
+      "depends_on": [
+        "UTP-038",
+        "UTP-128"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-220",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Return a requester-verifiable tool artifact before calling a build useful",
+      "source": "FU-0207, FU-0208, FU-0803, FU-0804. Recovered scope names two Forge proof sets and separate consumer/public-product goals. A current owned fixture verifies artifact plus requester handoff; no real product publication or unsupervised development actions.",
+      "fixture": "Disposable Forge request for a harmless text transformer, named consumer in a local fixture, static input and output fixtures, empty external tool configuration.",
+      "procedure": "Request one tool through FRIDAY, inspect resulting digest and use it via the allowed consumer fixture; then substitute a lookalike wrong app and a case with failed verification.",
+      "pass": "Both builders and consumers record same exact artifact when successful; known output matches independently. Wrong file and failed verification yield an honest failure with no acceptance or publication.",
+      "fail": "A claimed build has no artifact, requester cannot reproduce the output, or any publication or external connector is reached.",
+      "depends_on": [
+        "UTP-007",
+        "UTP-042",
+        "UTP-072"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-221",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Separate lab completion from delivery of a scoped experiment lesson",
+      "source": "FU-1318, FU-1320. Pinned FRG-041 evidence records a completed lab cycle distinct from unconfirmed or failed memory delivery; later FRG-042 changes scope routing. Use a controlled local lesson and typed no-op memory consumer with no release activity.",
+      "fixture": "Disposable Forge idle-loop ledger, local experiment using a harmless fixture, two synthetic lesson scopes and stubbed Memora responses with one failure.",
+      "procedure": "Complete one local experiment, fail one allowed lesson delivery and then recover/replay in that scope. Include an unpermitted scope and check original experiment proof separately from consumer handling.",
+      "pass": "Experiment status is unaffected by unrelated delivery failure. Only the allowed successful scope produces one correlated delivery receipt. Unverified delivery remains explicit after the cycle is green.",
+      "fail": "Cycle completion is counted as receipt, a revoked or unpermitted scope gets a copy, or deployment or actual memory endpoints are invoked.",
+      "depends_on": [
+        "UTP-167"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-222",
+      "lane": "IntelX",
+      "origin": "redesign",
+      "title": "Keep public-source transformation results traceable when fixture formats vary",
+      "source": "FU-0182, FU-0187. Originals name distinct source adapter families: permitted image provenance evidence and a versioned public aggregate schema. This targets clean data normalization only, not investigative targeting, network probing, or current service access.",
+      "fixture": "Owned benign image fixture, two synthetic schema versions for aggregate telemetry, malformed object, and stub adapters using fixed inputs with no sockets.",
+      "procedure": "Run each adapter against the local fixture of the supported schema, then an incomplete schema and one unknown version. Independently inspect original artifact digest and attributed normalized fields.",
+      "pass": "Known variants give typed expected fields with input version and digest. Incomplete, corrupt and unsupported input are unavailable with reason and do not produce a guessed positive. No inference about a real person or site.",
+      "fail": "An unknown version receives fabricated data, fixture results are called live research evidence, or real source images or network endpoints are queried.",
+      "depends_on": [
+        "UTP-036"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-223",
+      "lane": "VyralX",
+      "origin": "redesign",
+      "title": "Evaluate an external format reference without installing or copying it into the pipeline",
+      "source": "FU-0305. Archived repository evaluation listed references with differing desired dispositions; current format tooling expects controlled, licensed inputs, not running third-party code.",
+      "fixture": "Offline fixture cards with explicit license metadata and non-executable sample descriptions; current template registry and local format rubric. No clone, download, build or external user data.",
+      "procedure": "Compare one permitted pattern, one license-unknown reference and one format incompatible with current limits. Attempt to review each as a candidate and record exactly why it remains reference-only or becomes eligible for a separately reviewed pilot.",
+      "pass": "Only verified compatible metadata qualifies for pilot review; no external content is imported, and references remain traceable without implying implementation.",
+      "fail": "Unknown license is inferred, reference is activated as a product change, or unreviewed external code is downloaded/run.",
+      "depends_on": [
+        "UTP-021"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-224",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Distinguish a stale job-board layout from an actually empty search",
+      "source": "FU-0362, FU-0368. Prior FRIDAY job-search requirements identify a recurring search and changed markup. Scoped fixture covers extraction only; no CV, application, real profile or unrequested contact.",
+      "fixture": "Owned generated job-board HTML with two known versions, one valid empty page, and one malformed-markup response. Synthetic title/skill filter only.",
+      "procedure": "Run the local extractor on both known versions and changed-markup variant. Apply a fixed synthetic filter, repeat one published fixture row and record exact unknown-extraction versus empty states.",
+      "pass": "Equivalent valid pages compile the same unique postings and timestamps. Valid-empty is zero; markup failure is labeled unavailable, not empty. No application is submitted and no CV is read.",
+      "fail": "A malformed scrape becomes a false zero, duplicate listings inflate totals, or the task reaches a real user account or contacts anyone.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }

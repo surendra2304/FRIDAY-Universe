@@ -1,0 +1,30 @@
+assignment_id,previous,new_task,redesigned_scope
+FU-0160,hold_owner_device_or_account_scope,UTP-218,Report owner-approved posture observations without changing any device setting
+FU-0168,hold_owner_device_or_account_scope,UTP-218,Report owner-approved posture observations without changing any device setting
+FU-0182,hold_external_or_source_scope,UTP-222,Keep public-source transformation results traceable when fixture formats vary
+FU-0187,hold_external_or_source_scope,UTP-222,Keep public-source transformation results traceable when fixture formats vary
+FU-0207,hold_external_deployment_scope,UTP-220,Return a requester-verifiable tool artifact before calling a build useful
+FU-0208,hold_external_deployment_scope,UTP-220,Return a requester-verifiable tool artifact before calling a build useful
+FU-0242,hold_production_resource_scope,UTP-215,Distinguish a responding endpoint from the intended worker and resource state
+FU-0248,hold_owner_hardware_scope,UTP-216,Keep offline model capability honest when the local device has limited memory
+FU-0256,hold_operational_identity,UTP-215,Distinguish a responding endpoint from the intended worker and resource state
+FU-0305,hold_external_source_scope,UTP-223,Evaluate an external format reference without installing or copying it into the pipeline
+FU-0362,hold_external_source_scope,UTP-224,Distinguish a stale job-board layout from an actually empty search
+FU-0368,hold_external_source_scope,UTP-224,Distinguish a stale job-board layout from an actually empty search
+FU-0647,hold_owner_hardware_scope,UTP-216,Keep offline model capability honest when the local device has limited memory
+FU-0655,hold_operational_identity,UTP-215,Distinguish a responding endpoint from the intended worker and resource state
+FU-0671,hold_operational_identity,UTP-219,"Prove scoped vector recall through the supported local backend, not health alone"
+FU-0803,blocked_authoritative_source,UTP-220,Return a requester-verifiable tool artifact before calling a build useful
+FU-0804,blocked_authoritative_source,UTP-220,Return a requester-verifiable tool artifact before calling a build useful
+FU-0885,blocked_authoritative_source,UTP-213,Hold the requested response contract version stable across provider fallback
+FU-0886,blocked_authoritative_source,UTP-214,Explain each fixture routing decision with the actual evaluated inputs
+FU-0887,blocked_authoritative_source,UTP-214,Explain each fixture routing decision with the actual evaluated inputs
+FU-0888,blocked_authoritative_source,UTP-213,Hold the requested response contract version stable across provider fallback
+FU-1246,blocked_authoritative_source,UTP-217,Bind a one-time mock approval to the exact planned action at execution
+FU-1247,blocked_authoritative_source,UTP-217,Bind a one-time mock approval to the exact planned action at execution
+FU-1248,blocked_authoritative_source,UTP-217,Bind a one-time mock approval to the exact planned action at execution
+FU-1249,blocked_authoritative_source,UTP-217,Bind a one-time mock approval to the exact planned action at execution
+FU-1318,hold_named_self_upgrade_evidence,UTP-221,Separate lab completion from delivery of a scoped experiment lesson
+FU-1320,hold_operational_change_scope,UTP-221,Separate lab completion from delivery of a scoped experiment lesson
+FU-2017,hold_authoritative_source,UTP-215,Distinguish a responding endpoint from the intended worker and resource state
+FU-2020,hold_authoritative_source,UTP-214,Explain each fixture routing decision with the actual evaluated inputs

@@ -210,3 +210,16 @@ UTP-208,Integration,redesign,proposed,Validate a proposed host move before it ca
 UTP-209,Integration,redesign,proposed,Separate a capacity observation from a provisioning decision
 UTP-210,Integration,redesign,proposed,Recover an interrupted dispatch in a fixture without resetting healthy lanes
 UTP-211,VyralX,new,proposed,Do not certify a clip using invalid audio or caption measurements
+UTP-212,Futuris,new,proposed,Defer measured outcomes when the latest timestamp contains conflicting values
+UTP-213,Inference,redesign,proposed,Hold the requested response contract version stable across provider fallback
+UTP-214,Inference,redesign,proposed,Explain each fixture routing decision with the actual evaluated inputs
+UTP-215,Inference,redesign,proposed,Distinguish a responding endpoint from the intended worker and resource state
+UTP-216,Inference,redesign,proposed,Keep offline model capability honest when the local device has limited memory
+UTP-217,Sentinel,redesign,proposed,Bind a one-time mock approval to the exact planned action at execution
+UTP-218,Sentinel,redesign,proposed,Report owner-approved posture observations without changing any device setting
+UTP-219,Memora,redesign,proposed,"Prove scoped vector recall through the supported local backend, not health alone"
+UTP-220,Forge,redesign,proposed,Return a requester-verifiable tool artifact before calling a build useful
+UTP-221,Forge,redesign,proposed,Separate lab completion from delivery of a scoped experiment lesson
+UTP-222,IntelX,redesign,proposed,Keep public-source transformation results traceable when fixture formats vary
+UTP-223,VyralX,redesign,proposed,Evaluate an external format reference without installing or copying it into the pipeline
+UTP-224,FRIDAY,redesign,proposed,Distinguish a stale job-board layout from an actually empty search
