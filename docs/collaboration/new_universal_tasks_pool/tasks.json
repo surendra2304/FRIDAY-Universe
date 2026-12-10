@@ -928,6 +928,58 @@
       "fail": "A missing adapter is untested, not a pass. No remote database, production credentials or user memory.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-070",
+      "lane": "IntelX",
+      "origin": "redesign",
+      "title": "Verify research freshness against persisted writer and consumer receipts",
+      "source": "FU-0099; FU-0102; FU-0189; FU-0190",
+      "fixture": "Synthetic permitted source; isolated IntelX writer, store and consumer readback; fixed clock",
+      "procedure": "Record a source update with known observation time and ingest it. After a newer failed write attempt, compare the public freshness metadata, stored current item and consumer receipt.",
+      "pass": "On success one record reads back with correct source, observed time, authoring revision and consumer correlation. A failed write does not advance last successfully persisted or delivered timestamp. Show source observation and last attempted processing time separately.",
+      "fail": "Do not infer a production writer or modify service state. Health or an attempted write is not successful persistence.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-071",
+      "lane": "IntelX",
+      "origin": "redesign",
+      "title": "Route priority alerts and routine digest items without replay duplicates",
+      "source": "FU-0178; FU-0186; FU-0577; FU-0896; FU-0910",
+      "fixture": "Local safe feed with one material update and two routine updates, mock sink and fake clock",
+      "procedure": "Process the three permitted fixture items. Replay the material update and add a stale item; advance to the digest boundary. Record how the versioned fixture rules classified or suppressed each item.",
+      "pass": "Exactly one instant test alert links to the material item. One digest contains the two routine items, with links and timestamps. Replay and stale fixture produce no additional sends; each skip has a reason.",
+      "fail": "Never send real messages or change a production switch. Do not invent urgency or source links.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-072",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Bind reported test results to the exact delivered artifact",
+      "source": "FU-0666; FU-0668; related route records FU-0195 and FU-0581",
+      "fixture": "Disposable benign generated program, local counted test runner, two artifact files and test receipts",
+      "procedure": "Run known tests on the first fixture and capture its digest and actual exit code. Replace the staged output with the other fixture, then run the review action against the original receipt.",
+      "pass": "Only the exact reviewed artifact can be reported as verified; the replacement is explicitly flagged as not tested. Result paths and test exit code agree with the executed run, and an artifact with failing tests is not marked passed.",
+      "fail": "No output is treated as a verified build on the basis of filename, existing file or an unrelated passing log.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-073",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Stop waiting for a hung checker without marking the build passed",
+      "source": "FU-0213 (FRG-040 follow-up)",
+      "fixture": "Local Forge verifier, harmless checker stub with scripted hang and known passing control, fixed test-checker deadline",
+      "procedure": "Run the valid control, then repeat using the checker stub that delays past the configured deadline. Check final verdict and read out checker stage, elapsed time and cleanup status.",
+      "pass": "Passing control has an executed test receipt. Hung checker yields a typed timeout by the configured total deadline, no all-passed status, and a cleanup or cancellation receipt for the disposable checker.",
+      "fail": "No production action. Missing or zero executed tests cannot be labeled verified.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }

@@ -68,3 +68,7 @@ UTP-066,Sentinel,redesign,proposed,"Separate readiness and simulated findings fr
 UTP-067,Memora,redesign,proposed,"Automatically promote only eligible, supported lessons"
 UTP-068,Memora,redesign,proposed,"Show that an authorized agent actually adopts a shared memory"
 UTP-069,Memora,redesign,proposed,"Verify acknowledged memory writes survive an isolated reload"
+UTP-070,IntelX,redesign,proposed,"Verify research freshness against persisted writer and consumer receipts"
+UTP-071,IntelX,redesign,proposed,"Route priority alerts and routine digest items without replay duplicates"
+UTP-072,Forge,redesign,proposed,"Bind reported test results to the exact delivered artifact"
+UTP-073,Forge,redesign,proposed,"Stop waiting for a hung checker without marking the build passed"
