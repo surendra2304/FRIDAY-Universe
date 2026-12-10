@@ -1422,6 +1422,32 @@
       "fail": "No production scenarios, privileged routes, live accounts, load storms, or outbound action.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-108",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Check that demo snapshot fields match the named ledger and writer",
+      "source": "FU-0488; FU-0492; Batch 1a child TASK-STR-CERT-B1A-B",
+      "fixture": "Two synthetic demo snapshots, one matching known writer/ledger and one stale or wrong-writer, independent known totals",
+      "procedure": "Read stored snapshot metadata and compare its writer id, interval and values to the fixture ledger and controlled clock. Check a stale/foreign snapshot before the matching one.",
+      "pass": "Matching writer and window report matching measured fixture values. Stale or mismatched writer is explicitly unverifiable and does not replace the latest accepted snapshot. No ledger updates.",
+      "fail": "No real account data, financial claims, orders, or production path.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-109",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Keep retired or unapproved entries out of a local demo allowlist",
+      "source": "FU-0490; FU-0491; FU-0509; Batch 1a children TASK-STR-CERT-B1A-C and E",
+      "fixture": "Disposable demo registry with one allowed no-op capability, one retired and one unlisted entry",
+      "procedure": "Run the local admission check, redirect all admitted execution to counted no-op, and compare allowlist and roster state before versus after.",
+      "pass": "Only the explicitly allowed fixture entry reaches the counted no-op. Retired/unlisted cases produce precise denial and zero outbound actions; input registry is unchanged.",
+      "fail": "No live strategy, trading, governance changes, real venue or deletion of strategy files.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }

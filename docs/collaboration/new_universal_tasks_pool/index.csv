@@ -106,3 +106,5 @@ UTP-104,Integration,redesign,proposed,"Keep generated test suites isolated and p
 UTP-105,Integration,redesign,proposed,"Validate tool declarations before allowing any mock action"
 UTP-106,Integration,redesign,proposed,"Expire stale verification receipts without repeating registry events"
 UTP-107,Integration,redesign,proposed,"Record separate liveness and meaningful fixture results for every agent"
+UTP-108,Stratex,redesign,proposed,"Check that demo snapshot fields match the named ledger and writer"
+UTP-109,Stratex,redesign,proposed,"Keep retired or unapproved entries out of a local demo allowlist"
