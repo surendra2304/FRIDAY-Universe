@@ -121,3 +121,64 @@ class VerificationManifest(BaseModel):
     stages: dict[str, VerificationStageResult] = Field(default_factory=dict)
     evidence: list[VerificationEvidence] = Field(default_factory=list)
     generated_at: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
+
+
+def build_verification_manifest(task_id: str, report: VerificationReport) -> VerificationManifest:
+    """Convert every observed check to a manifest stage without dropping repeats."""
+    stages_map: dict[str, VerificationStageResult] = {}
+    for ev in report.evidence:
+        stage_key = ev.category.value if hasattr(ev.category, "value") else str(ev.category)
+        stdout_snip = ev.stdout[:500] if ev.stdout else ""
+        stderr_snip = ev.stderr[:500] if ev.stderr else ""
+        key = ev.check_name
+        suffix = 2
+        while key in stages_map:
+            key = f"{ev.check_name} #{suffix}"
+            suffix += 1
+        stages_map[key] = VerificationStageResult(
+            stage=stage_key,
+            command=ev.command,
+            exit_code=ev.exit_code,
+            passed=ev.passed,
+            duration_ms=ev.duration_ms,
+            stdout_snippet=stdout_snip,
+            stderr_snippet=stderr_snip,
+            artifacts=ev.artifacts_inspected,
+            timestamp=(
+                ev.timestamp.isoformat()
+                if hasattr(ev.timestamp, "isoformat")
+                else str(ev.timestamp)
+            ),
+        )
+
+    passed_stages = sum(1 for s in stages_map.values() if s.passed)
+    failed_stages = len(stages_map) - passed_stages
+
+    # Never let a missing or negative source report become a passing manifest.
+    all_passed = bool(stages_map) and report.all_passed and failed_stages == 0
+    partial_failure = (failed_stages > 0 and passed_stages > 0)
+    overall_status = (
+        "PASSED"
+        if all_passed
+        else ("PARTIAL_FAILURE" if partial_failure else "FAILED")
+    )
+
+    reasons = report.failure_reasons
+    if not stages_map:
+        reasons.append("No verification check evidence was recorded.")
+    elif not all_passed and not reasons:
+        reasons.append("The verification report did not certify this run.")
+
+    return VerificationManifest(
+        task_id=task_id,
+        source_snapshot=report.source_snapshot,
+        overall_status=overall_status,
+        all_passed=all_passed,
+        partial_failure=partial_failure,
+        failure_summary="; ".join(reasons) or None,
+        total_stages=len(stages_map),
+        passed_stages=passed_stages,
+        failed_stages=failed_stages,
+        stages=stages_map,
+        evidence=report.evidence,
+    )
