@@ -38,9 +38,9 @@ from app.execution.engine import ExecutionEngine
 
 
 @pytest.mark.asyncio
-async def test_package_delivery_runs_fresh_verification_when_none_exists(temp_dir: Path):
+async def test_package_delivery_runs_fresh_verification_when_none_exists(tmp_path: Path):
     settings = Settings()
-    settings.workspaces_dir = temp_dir / "workspaces"
+    settings.workspaces_dir = tmp_path / "workspaces"
     wm = WorkspaceManager(settings=settings)
     engine = ExecutionEngine(wm=wm)
 
@@ -90,3 +90,61 @@ async def test_package_delivery_runs_fresh_verification_when_none_exists(temp_di
     assert completion_report_path.exists()
     completion_data = json.loads(completion_report_path.read_text(encoding="utf-8"))
     assert completion_data["test_build_status"]["all_passed"] is False
+
+
+@pytest.mark.asyncio
+async def test_consumer_cannot_receive_previous_pass_as_evidence_for_changed_build(tmp_path, monkeypatch):
+    import hashlib
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.api import tasks as api
+    from app.verification.engine import VerificationEngine
+
+    cfg = Settings()
+    cfg.workspaces_dir = tmp_path / "workspaces"
+    wm = WorkspaceManager(settings=cfg)
+    task_id = "task_delivery_stale_verifier"
+    paths = wm.create_workspace(task_id)
+    output = paths.project / "report.txt"
+    output.write_bytes(b"old owned output")
+    previous = hashlib.sha256(output.read_bytes()).hexdigest()
+    wm.save_artifact(task_id, "verification_report.json", json.dumps({
+        "all_passed": True, "total_checks": 3, "passed_checks": 3, "failed_checks": 0,
+        "fixture_output_sha256": previous,
+    }))
+    output.write_bytes(b"changed owned output")
+    assert hashlib.sha256(output.read_bytes()).hexdigest() != previous
+    verify = AsyncMock(side_effect=TimeoutError("controlled verification interruption"))
+    monkeypatch.setattr(VerificationEngine, "verify_task", verify)
+    # Report packaging and consumer endpoint are real; fixture Git operations
+    # use no remotes and generate no release or public side effects.
+    git = SimpleNamespace(init_repo=AsyncMock(), tag_release=AsyncMock(),
+                          get_log=AsyncMock(return_value="local fixture"))
+    packager = DeliveryPackager(engine=SimpleNamespace(git=git), wm=wm)
+    delivery = await packager.package_delivery(task_id, "Deliver a harmless fixture report")
+    verify.assert_awaited_once_with(task_id)
+
+    app = FastAPI()
+    app.include_router(api.tasks_router)
+    monkeypatch.setattr(api, "workspace_manager", wm)
+    with TestClient(app) as client:
+        url = f"/tasks/{task_id}/artifacts"
+        response = client.get(f"{url}/completion_report.json")
+        assert response.status_code == 200
+        assert hashlib.sha256(response.content).digest() == hashlib.sha256(
+            (paths.artifacts / "completion_report.json").read_bytes()
+        ).digest()
+        status = response.json()["test_build_status"]
+        assert status == delivery.test_build_status
+        assert status["all_passed"] is False
+        assert status["verification_state"] == "unavailable"
+        assert status["total_checks"] == 0
+        md = client.get(f"{url}/COMPLETION_REPORT.md")
+        assert md.status_code == 200 and "UNVERIFIED" in md.text and "✅ PASSED" not in md.text
+        old = client.get(f"{url}/verification_report.json")
+        assert old.status_code == 200
+        assert old.json()["fixture_output_sha256"] == previous

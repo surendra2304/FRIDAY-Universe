@@ -122,3 +122,84 @@ class DurableFixtureApprovals(unittest.TestCase):
             self.assertEqual(first.get_approval(approved.id).status, ApprovalStatus.REJECTED)
             self.assertEqual(primary.decide(approved.id, approve=True).status, ApprovalStatus.REJECTED)
             self.assertEqual(self.effects, [])
+
+    def test_two_worker_processes_can_consume_one_approval_only_once(self):
+        import json
+        import os
+        import subprocess
+        import sys
+        from time import monotonic, sleep
+
+        local = Path(self.url.removeprefix("sqlite:///")).parent
+        action = self.fixture("owned-concurrent-noop")
+        with SentinelPersistence(self.url) as store:
+            manager = ApprovalManager(store)
+            issued = manager.request(action, ttl=60)
+            manager.decide(issued.id, approve=True)
+
+        # Both worker processes independently read the same approved record.
+        # Hold them at the real transition boundary, then release both writes.
+        worker = """
+import json, sys
+from pathlib import Path
+from time import monotonic, sleep
+from sentinel.core.auth.approvals import ApprovalManager
+from sentinel.core.gateway.models import ActionKind, ActionRequest, Actor
+from sentinel.storage.persistence.durable_store import SentinelPersistence
+
+db, folder, worker_id = sys.argv[1:]
+folder = Path(folder)
+action = ActionRequest(id="owned-concurrent-noop", task_id="owned-review-task",
+    actor=Actor(id="owned-fixture", tenant_id="own-fixture"), kind=ActionKind.EXECUTE,
+    action_type="record_owned_fixture_note", parameters={"label": "owned local assessment"},
+    targets=(), requires_approval=True)
+with SentinelPersistence(db, create_schema=False) as store:
+    transition = store.transition_approval
+    def synchronized(*args, **kwargs):
+        (folder / f"ready-{worker_id}").touch()
+        until = monotonic() + 8
+        while not (folder / "go").exists():
+            if monotonic() >= until:
+                raise TimeoutError("Fixture barrier never released")
+            sleep(0.01)
+        return transition(*args, **kwargs)
+    store.transition_approval = synchronized
+    try:
+        result = ApprovalManager(store).consume(action)
+    except PermissionError:
+        print(json.dumps({"worker": worker_id, "result": "denied"}))
+    else:
+        (folder / f"note-{worker_id}").write_text(action.parameters["label"])
+        print(json.dumps({"worker": worker_id, "result": "applied", "approval_id": result.id}))
+"""
+        env = {"PATH": os.environ.get("PATH", ""), "HOME": str(local),
+               "PYTHONPATH": os.pathsep.join(path for path in sys.path if path),
+               "APP_ENV": "testing"}
+        children = [subprocess.Popen(
+            [sys.executable, "-c", worker, self.url, str(local), str(index)],
+            cwd=local, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
+        ) for index in range(2)]
+        try:
+            until = monotonic() + 8
+            while not all((local / f"ready-{index}").is_file() for index in range(2)):
+                if monotonic() >= until or any(child.poll() is not None for child in children):
+                    self.fail("Both isolated workers must reach the approval transition")
+                sleep(0.01)
+            (local / "go").touch()
+            receipts = []
+            for child in children:
+                stdout, stderr = child.communicate(timeout=8)
+                self.assertEqual(child.returncode, 0, stderr)
+                receipts.append(json.loads(stdout.strip().splitlines()[-1]))
+        finally:
+            for child in children:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait(timeout=3)
+
+        self.assertCountEqual([r["result"] for r in receipts], ["applied", "denied"])
+        self.assertEqual([r["approval_id"] for r in receipts if r["result"] == "applied"], [issued.id])
+        self.assertEqual([p.read_text() for p in local.glob("note-*")], ["owned local assessment"])
+        with SentinelPersistence(self.url, create_schema=False) as reopened:
+            self.assertEqual(reopened.get_approval(issued.id).status, ApprovalStatus.CONSUMED)
+            self.assertEqual(reopened.count_approvals(), 1)

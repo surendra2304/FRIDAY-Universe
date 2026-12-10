@@ -156,9 +156,9 @@ class DeliveryPackager:
         # if the orchestrator's own post-DAG verification pass runs again
         # afterward (it will simply overwrite verification_report.json with
         # an equivalent or updated result).
-        report_file = paths.artifacts / "verification_report.json"
         test_status = {
-            "all_passed": True,
+            "verification_state": "unavailable",
+            "all_passed": False,
             "total_checks": 0,
             "passed_checks": 0,
             "failed_checks": 0,
@@ -169,39 +169,19 @@ class DeliveryPackager:
             verifier = VerificationEngine(engine=self.engine, wm=self.wm)
             fresh_report = await verifier.verify_task(task_id)
             test_status = {
+                "verification_state": "fresh",
                 "all_passed": fresh_report.all_passed,
                 "total_checks": fresh_report.total_checks,
                 "passed_checks": fresh_report.passed_checks,
                 "failed_checks": fresh_report.failed_checks,
             }
-        except Exception as e:
-            # Verification itself must never block packaging -- but if it
-            # failed to even run, the report must say so instead of silently
-            # claiming success. Fall back to whatever was last persisted on
-            # disk (if anything), which is strictly more honest than a hard
-            # True default.
+        except Exception as exc:
+            # Keep any older report as history but never assert it verified the
+            # bytes being packaged now. A fresh run is the source of truth.
             logger.warning(
-                f"Fresh verification run failed while packaging delivery for "
-                f"'{task_id}': {e}. Falling back to last persisted report, if any."
+                "Fresh verification unavailable for %s; delivery is unverified: %s",
+                task_id, type(exc).__name__,
             )
-            if report_file.exists():
-                try:
-                    rep_data = json.loads(report_file.read_text(encoding="utf-8"))
-                    test_status = {
-                        "all_passed": rep_data.get("all_passed", False),
-                        "total_checks": rep_data.get("total_checks", 0),
-                        "passed_checks": rep_data.get("passed_checks", 0),
-                        "failed_checks": rep_data.get("failed_checks", 0),
-                    }
-                except Exception as read_exc:
-                    logger.warning(
-                        f"Error reading stale verification report for delivery: {read_exc}"
-                    )
-                    test_status["all_passed"] = False
-            else:
-                # No verification ever ran and we could not run one now:
-                # report unverified, not "passed".
-                test_status["all_passed"] = False
 
         # 3. Browser Evidence
         # BrowserChecker no longer fabricates a 1x1 PNG, so the delivery report
@@ -257,6 +237,13 @@ class DeliveryPackager:
             or "- No visual browser assets."
         )
 
+        if data.test_build_status.get("verification_state") == "unavailable":
+            build_status = "⚠️ UNVERIFIED (fresh checks unavailable)"
+        elif data.test_build_status.get("all_passed", False):
+            build_status = "✅ PASSED"
+        else:
+            build_status = "❌ FAILED"
+
         return f"""# Project Delivery & Completion Report
 
 **Task ID:** `{data.task_id}`
@@ -284,7 +271,7 @@ class DeliveryPackager:
 ---
 
 ## 3. Verification & Test Status
-- **Build / Lint / Tests Status:** {"✅ PASSED" if data.test_build_status.get("all_passed", True) else "❌ FAILED"}
+- **Build / Lint / Tests Status:** {build_status}
 - **Total Verification Checks:** {data.test_build_status.get("total_checks", 0)} (Passed: {data.test_build_status.get("passed_checks", 0)}, Failed: {data.test_build_status.get("failed_checks", 0)})
 
 ### Visual & Browser Evidence:

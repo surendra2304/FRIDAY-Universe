@@ -182,3 +182,92 @@ class AtomicSubtitleRender(unittest.TestCase):
             self.assertEqual(artifact.read_bytes(), original)
             self.assertEqual(list(self.renders.iterdir()), [artifact])
             pub.assert_not_called()
+
+    def test_queued_render_runs_unattended_and_restart_preserves_prior_artifact(self):
+        from contextlib import contextmanager
+        import sys
+        from time import monotonic, sleep
+        from sqlalchemy import create_engine, func, select
+        from sqlalchemy.orm import Session
+
+        from app.database import Base
+        from app.models import Asset, PublishJob, RenderJob, Source
+
+        source_file = self.media / "owned-queue-source.mp4"
+        ffmpeg("-f", "lavfi", "-i", "color=c=black:s=180x320:r=10",
+               "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=16000",
+               "-t", "1.5", "-c:v", "libx264", "-threads", "1", "-c:a", "aac", str(source_file))
+        url = f"sqlite:///{self.data / 'worker-queue.sqlite'}"
+        engine = create_engine(url)
+        self.addCleanup(engine.dispose)
+        Base.metadata.create_all(engine)
+        with Session(engine) as db:
+            source = Source(title="Owned queue fixture", platform="manual",
+                            license_name="Fixture owner permission",
+                            permission_reference="Owned synthetic queue fixture media",
+                            rights_verified=True)
+            db.add(source)
+            db.flush()
+            asset = Asset(source_id=source.id, title="Owned queue asset",
+                          file_path=str(source_file), rights_verified=True)
+            db.add(asset)
+            db.flush()
+            job = RenderJob(asset_id=asset.id, preset="shorts", status="queued", options_json=json.dumps({
+                "subtitle_segments": [
+                    {"start_seconds": 0.3, "end_seconds": 1.0, "text": "OWNED QUEUE CAPTION"}
+                ],
+            }))
+            db.add(job)
+            db.commit()
+            job_id = job.id
+
+        @contextmanager
+        def worker_process(name):
+            env = dict(os.environ, DATABASE_URL=url, MEDIA_DATABASE_URL="",
+                       PYTHONPATH=os.pathsep.join(path for path in sys.path if path),
+                       WORKER_POLL_SECONDS="0.5", RENDER_MAX_MEMORY_MB="2048")
+            log_path = self.root / f"{name}.log"
+            with log_path.open("w") as log:
+                process = subprocess.Popen(
+                    [sys.executable, "-m", "app.worker"],
+                    cwd=self.root, env=env, stdout=log, stderr=subprocess.STDOUT,
+                )
+                try:
+                    yield process, log_path
+                finally:
+                    if process.poll() is None:
+                        process.terminate()
+                        try:
+                            process.wait(timeout=4)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.wait(timeout=4)
+
+        def wait_for_terminal(process, log, expected, attempts):
+            until = monotonic() + 18
+            while monotonic() < until and process.poll() is None:
+                with Session(engine) as db:
+                    job = db.get(RenderJob, job_id)
+                    if job.status in {"completed", "failed"}:
+                        self.assertEqual(job.status, expected, log.read_text())
+                        self.assertEqual(job.attempts, attempts)
+                        self.assertEqual(db.scalar(select(func.count()).select_from(PublishJob)), 0)
+                        return Path(job.output_path)
+                sleep(0.04)
+            self.fail(log.read_text())
+
+        with worker_process("initial") as (first, log):
+            artifact = wait_for_terminal(first, log, "completed", 1)
+            original = artifact.read_bytes()
+            self.assertGreater(sum(value > 60 for value in gray_frame(artifact, 0.5)), 50)
+
+        source_file.write_bytes(b"interrupted from an owned fixture source")
+        with Session(engine) as db:
+            db.get(RenderJob, job_id).status = "queued"
+            db.commit()
+
+        with worker_process("restarted") as (second, log):
+            self.assertNotEqual(first.pid, second.pid)
+            wait_for_terminal(second, log, "failed", 2)
+            self.assertEqual(artifact.read_bytes(), original)
+            self.assertEqual(list(self.renders.iterdir()), [artifact])
