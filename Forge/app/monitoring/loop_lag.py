@@ -21,6 +21,7 @@ the asyncio driver is a thin loop around it.
 from __future__ import annotations
 
 import asyncio
+import math
 import time
 from collections import deque
 from typing import Callable
@@ -41,7 +42,12 @@ class LagStats:
         self.total_samples = 0
 
     def record(self, lag_ms: float) -> None:
-        lag = max(0.0, float(lag_ms))
+        lag = float(lag_ms)
+        # An invalid measurement is not zero lag and must not evict a real
+        # sample or poison the status payload with non-JSON values.
+        if not math.isfinite(lag):
+            return
+        lag = max(0.0, lag)
         self._samples.append(lag)
         self.total_samples += 1
         if lag > self.wedge_threshold_ms:
