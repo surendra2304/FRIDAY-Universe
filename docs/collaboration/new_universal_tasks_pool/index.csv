@@ -111,3 +111,7 @@ UTP-109,Stratex,redesign,proposed,"Keep retired or unapproved entries out of a l
 UTP-110,IntelX,redesign,proposed,"Enforce the synthesis prompt budget without losing provenance"
 UTP-111,Forge,redesign,proposed,"Repair a benign fixture without weakening its protected tests"
 UTP-112,Memora,redesign,proposed,"Keep synthetic agent identity scope through a safe feed acknowledgment"
+UTP-113,IntelX,redesign,proposed,"Use the configured timeout of the actual research adapter"
+UTP-114,IntelX,redesign,proposed,"Keep a persisted outbox event until the consumer acknowledges it"
+UTP-115,Forge,redesign,proposed,"Return a bounded execution result through the real local task route"
+UTP-116,Forge,redesign,proposed,"Queue a bounded build without blocking the request path"

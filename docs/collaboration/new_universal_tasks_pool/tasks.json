@@ -1487,6 +1487,58 @@
       "fail": "No real keys read, no cross-account identity delegation and no external messages.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-113",
+      "lane": "IntelX",
+      "origin": "redesign",
+      "title": "Use the configured timeout of the actual research adapter",
+      "source": "FU-0012 (TASK-REL-047-C)",
+      "fixture": "Local research provider constructor and clock-controlled stub; compare runtime client settings with fixture configuration",
+      "procedure": "Instantiate via the actual service-side construction path. Use one fixture result just below configured deadline and one above it, with no real delay or outbound callback.",
+      "pass": "Receipt identifies the threshold on the actual instantiated client. One below-threshold response succeeds with matching data; one above-threshold fixture yields typed timeout. Config defaults alone cannot pass.",
+      "fail": "No production provider or credential, no claim about deployed timeout.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-114",
+      "lane": "IntelX",
+      "origin": "redesign",
+      "title": "Keep a persisted outbox event until the consumer acknowledges it",
+      "source": "FU-0191; FU-0905; FU-0908",
+      "fixture": "Local durable producer outbox, sink and consumer adapters with one synthetic event, temporary failure and fake clock",
+      "procedure": "Persist one event, block acknowledgment, restart the fixture sender and restore the sink. Replay the source event after a successful acknowledgment and compare retained ID and consumer count.",
+      "pass": "The unsent item remains pending across restart, then only one logical item is accepted and acknowledged. Replay does not create a second receipt. Trace includes stable source id, actual consumer and terminal state.",
+      "fail": "No external messaging, deployment or hostile target. A send attempt alone is not successful delivery.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-115",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Return a bounded execution result through the real local task route",
+      "source": "FU-0195; FU-0581; FU-1315; FU-1354; FU-1418",
+      "fixture": "Disposable local Forge router with benign generated text task, synthetic authorizations, counted work execution and sandboxed output directory",
+      "procedure": "Submit one allowed, well-formed fixture through the normal route and one malformed request missing required shape. Inspect actual response, execution receipt, artifact and test status.",
+      "pass": "Valid fixture has one terminal result with a real artifact and test code tied to the same bounded request. Malformed fixture returns typed rejection instead of fake success or any execution.",
+      "fail": "No external service, real credentials, unsafe tools or production actions.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-116",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Queue a bounded build without blocking the request path",
+      "source": "FU-1316 (TASK-FRG-038)",
+      "fixture": "Local Forge router and counted supervisor stub with a harmless staged task and controlled slow worker",
+      "procedure": "Submit an allowed fixture with slow worker. While it is pending read request acceptance and state, then release it and read the final result. Replay the identical id once.",
+      "pass": "The fast path returns acceptance with stable task id before final task completion. Exactly one worker starts. Pending status does not say completed, and terminal result comes from the matching worker.",
+      "fail": "No autonomous external execution or deployment; no bypass of task approval boundaries.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }
