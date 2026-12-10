@@ -1,0 +1,7 @@
+# UTP-035: Forge task-graph reopen through the state store
+
+[State-store repair and regression tests](https://github.com/surendra2304/FRIDAY-Universe/commit/cf3c94cb33485d3b0764a454eb1829210759c9c4). This run used Forge's real `StateStore` and executable DAG scheduler with the repository's explicit file-backed SQLite adapter. It did not use the Oracle adapter, provider tools, or production workers.
+
+- After the first node completed, saved a 45,000-character fixture result on it. Reopened the database through a new store before each subsequent wave. The three original node IDs and both edges matched; build and verify each became ready once, in that order, and the completed plan node never became ready again. Only the final reopen reported a completed graph.
+- The pre-patch store silently returned all four partial-graph fixtures. The patched store rejected a missing prerequisite, a dropped leaf still referenced by an edge, a node ID that disagrees with its map key, and a missing active node. No such graph reached ready-node selection. An entirely missing row still returns no graph, while malformed JSON is a separate explicit error.
+- All three local regression tests passed, including the four corrupt-reference cases. This check does not detect data loss that leaves a smaller but structurally consistent graph; Oracle CLOB replay, full worker restart, and a durable task-status receipt for invalid graphs remain unverified. No deployment or task-state promotion was made.
