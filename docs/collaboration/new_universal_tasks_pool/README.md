@@ -14,7 +14,7 @@ All exchange testing is offline/demo only. No live trading, paid spend, producti
 
 ## Current queue
 
-77 assignments: 64 redesigns and 13 newly scoped tasks. [Batch 05](review-batch-05.md), [Batch 06](review-batch-06.md), and [Batch 07](review-batch-07.md) record dispositions for 406 historical assignments across eight repeat-run families. [Batch 08](review-batch-08.md) records 16 additional Forge and Inference decisions. [Batch 09](review-batch-09.md) records 29 assignments held for missing authoritative sources. See [the second source review batch](review-batch-02.md) for what was combined and why. This is a first wave, not a verdict on every legacy record. UTP-013 is implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
+80 assignments: 67 redesigns and 13 newly scoped tasks. [Batch 05](review-batch-05.md), [Batch 06](review-batch-06.md), and [Batch 07](review-batch-07.md) record dispositions for 406 historical assignments across eight repeat-run families. [Batch 08](review-batch-08.md) records 16 additional Forge and Inference decisions. [Batch 09](review-batch-09.md) records 29 assignments held for missing authoritative sources. See [the second source review batch](review-batch-02.md) for what was combined and why. This is a first wave, not a verdict on every legacy record. UTP-013 is implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
 
 [Batch 10](review-batch-10.md) widens duplicate review. [Batch 11](review-batch-11.md) follows up on the 170 candidate assignments and records which are only partially resolved.
 
@@ -35,6 +35,8 @@ All exchange testing is offline/demo only. No live trading, paid spend, producti
 [Batch 19](review-batch-19.md) covers the remaining IntelX and Forge YAML first-pass decisions.
 
 [Batch 20](review-batch-20.md) records VyralX and Inference first-pass decisions and holds older earning-side scope separately.
+
+[Batch 21](review-batch-21.md) completes the first-pass Stratex inventory without adding any live-trading path.
 
 ## Verify the pool offline
 
