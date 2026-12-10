@@ -18,6 +18,8 @@ All exchange testing is offline/demo only. No live trading, paid spend, producti
 
 [Batch 10](review-batch-10.md) widens duplicate review. [Batch 11](review-batch-11.md) follows up on the 170 candidate assignments and records which are only partially resolved.
 
+[Batch 12](review-batch-12.md) brings the traceable review ledger to 931 source IDs. Some remain on hold or require follow-up.
+
 ## Verify the pool offline
 
 From this directory run `python3 validate_pool.py` and `python3 -m unittest -v test_validate_pool.py`. No external dependency or network is required.
