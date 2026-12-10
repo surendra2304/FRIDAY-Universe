@@ -1293,9 +1293,11 @@ def build_report(
         status = "INCOMPLETE"
     else:
         status = window_identity.get("status", "ERROR")
+    unresolved_rows = sum(n for label, n in match_counts.items() if label != "BOTH")
     fills_available = (
         status not in {"INCOMPLETE", "ERROR"}
         and (venue_fills is None or venue_fills["status"] == "available")
+        and not unresolved_rows
     )
     report = {
         "task": TASK_ID,
@@ -1331,7 +1333,7 @@ def build_report(
         "matching": {
             "classes": match_counts,
             "rows_matched": len(match_results),
-            "unresolved_rows": sum(n for label, n in match_counts.items() if label != "BOTH"),
+            "unresolved_rows": unresolved_rows,
             "matched_exit_realized_pnl": matched_exit_realized,
             "matched_ledger_net": matched_ledger_net,
             "diffs_over_0.5": diffs,
