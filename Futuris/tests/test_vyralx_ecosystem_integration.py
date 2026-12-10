@@ -39,8 +39,14 @@ async def test_ecosystem_probe_peers_includes_vyralx():
 @pytest.mark.asyncio
 async def test_fetch_vyralx_trend_context():
     """Verify fetch_vyralx_trend_context delegates to VyralXConnector."""
-    adapter = EcosystemAdapter()
+    def respond(request):
+        assert request.url.path == "/v1/trends/cascades/ai_breakthrough"
+        return httpx.Response(200, json={
+            "topic": "ai_breakthrough", "status": "active", "branching_ratio": 1.45,
+        })
+
+    adapter = EcosystemAdapter(transport=httpx.MockTransport(respond))
     context = await adapter.fetch_vyralx_trend_context("ai_breakthrough")
     assert context is not None
     assert context["topic"] == "ai_breakthrough"
-    assert "branching_ratio" in context
+    assert context["branching_ratio"] == 1.45

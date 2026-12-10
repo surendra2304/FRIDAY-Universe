@@ -92,10 +92,8 @@ class VyralXConnector(BaseConnector):
         if not circuit.allow_request():
             return {
                 "topic": topic,
-                "status": "degraded_circuit_open",
-                "branching_ratio": 1.0,
-                "projected_peak_hours": 12.0,
-                "diffusion_velocity": 0.0,
+                "status": "unavailable",
+                "reason": "circuit_open",
             }
 
         headers = {
@@ -111,8 +109,10 @@ class VyralXConnector(BaseConnector):
             ) as client:
                 resp = await client.get(url, headers=headers, params=params)
                 if resp.status_code == 200:
-                    circuit.record_success()
-                    return resp.json()
+                    payload = resp.json()
+                    if isinstance(payload, dict):
+                        circuit.record_success()
+                        return payload
                 circuit.record_failure()
         except Exception as exc:
             circuit.record_failure()
@@ -120,10 +120,8 @@ class VyralXConnector(BaseConnector):
 
         return {
             "topic": topic,
-            "status": "fallback",
-            "branching_ratio": 1.05,
-            "projected_peak_hours": float(horizon_hours // 2),
-            "diffusion_velocity": 50.0,
+            "status": "unavailable",
+            "reason": "upstream_unavailable",
         }
 
     async def fetch_sentiment_inflections(self, topic: str) -> list[dict[str, Any]]:

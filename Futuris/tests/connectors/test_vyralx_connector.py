@@ -138,3 +138,32 @@ async def test_vyralx_fetch_viral_cascades_and_sentiment():
     sentiment = await connector.fetch_sentiment_inflections("autonomous_ai")
     assert len(sentiment) == 1
     assert sentiment[0]["direction"] == "bullish_accel"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("open_circuit", [False, True])
+async def test_vyralx_cascade_unavailability_never_supplies_metrics(open_circuit):
+    circuit = peer_circuits.get("vyralx")
+    circuit.reset()
+    calls = []
+
+    def respond(request):
+        calls.append(request.url.path)
+        return httpx.Response(503, json={"error": "owned fixture unavailable"})
+
+    try:
+        if open_circuit:
+            circuit.state = CircuitState.OPEN
+            circuit.opened_at = time.monotonic()
+        connector = VyralXConnector(
+            base_url="http://owned-vyralx.invalid", transport=httpx.MockTransport(respond)
+        )
+        result = await connector.fetch_viral_cascades("owned_release")
+        assert result == {
+            "topic": "owned_release",
+            "status": "unavailable",
+            "reason": "circuit_open" if open_circuit else "upstream_unavailable",
+        }
+        assert calls == ([] if open_circuit else ["/v1/trends/cascades/owned_release"])
+    finally:
+        circuit.reset()
