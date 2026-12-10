@@ -76,7 +76,7 @@ UTP-074,VyralX,redesign,proposed,"Require full review and exact-byte approval fo
 UTP-075,VyralX,redesign,proposed,"Re-render a double-caption defect and verify the replacement"
 UTP-076,Inference,redesign,proposed,"Preserve model identity and caller token budget on cached responses"
 UTP-077,Inference,redesign,proposed,"Compare versioned prompts before admitting a change"
-UTP-078,Stratex,redesign,proposed,"Enforce an unconditional demo-only execution boundary"
+UTP-078,Stratex,redesign,implemented,"Enforce demo-only execution in the Binance futures adapter"
 UTP-079,Stratex,redesign,proposed,"Reconstruct a frozen demo ledger without promoting it"
 UTP-080,Stratex,redesign,proposed,"Keep unreadable or incomplete demo venue state explicitly unknown"
 UTP-081,FRIDAY,redesign,proposed,"Explain forecast horizon and uncertainty without inventing numbers"

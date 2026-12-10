@@ -1037,14 +1037,14 @@
       "id": "UTP-078",
       "lane": "Stratex",
       "origin": "redesign",
-      "title": "Enforce an unconditional demo-only execution boundary",
+      "title": "Enforce demo-only execution in the Binance futures adapter",
       "source": "FU-0015; FU-0810; FU-0811; scoped no-op variant of FU-2085",
-      "fixture": "Isolated Stratex config parser, allow-listed demo fixture, synthetic forbidden mode and case-variant invalid values, no-op client factory",
+      "fixture": "Isolated Binance futures adapter config parser, allow-listed demo fixture, synthetic forbidden mode and case-variant invalid values, no-op client factory",
       "procedure": "Read the allowed demo config and verify the fixture reaches a counted no-op. Then present a live mode, ambiguous mode, and omitted mode while recording whether any execution adapter was constructed.",
       "pass": "Only explicit allowed demo configuration reaches the no-op adapter. Live, unknown and unset modes fail before client construction, network access or a submitted order. Each denial reports its actual reason without secrets.",
-      "fail": "No real exchange environment, venue credentials, configuration change or activation. Never add a live override.",
+      "fail": "No real exchange environment, venue credentials, configuration change or activation. Never add a live override. Other Stratex adapters require their own proof.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-079",

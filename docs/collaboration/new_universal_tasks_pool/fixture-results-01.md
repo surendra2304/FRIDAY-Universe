@@ -1,6 +1,6 @@
 # Isolated execution results 01
 
-Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`, except the explicitly named fix revision. Local fixtures used disposable input and no live agent, exchange, owner account, or publisher. The [combined review revision](https://github.com/surendra2304/FRIDAY-Universe/commit/94e0d3557243e03c088f7f6c648ced56dd0c120e) contains the isolated fixes and Sentinel's local audit check. All 52 focused checks ran successfully, plus the separate earlier component checks.
+Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`, except the explicitly named fix revision. Local fixtures used disposable input and no live agent, exchange, owner account, or publisher. The [combined review revision](https://github.com/surendra2304/FRIDAY-Universe/commit/0fc48405916c193a717f91973faad156fc165e08) contains the isolated fixes and Sentinel's local audit check. All 58 focused checks ran successfully, plus the separate earlier component checks.
 
 ## Implemented: UTP-094 (Stratex)
 
@@ -49,6 +49,10 @@ Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce
 ## Implemented: UTP-037 (Cortex recommendation refusal receipt)
 
 [Route revision 94e0d35](https://github.com/surendra2304/FRIDAY-Universe/commit/94e0d3557243e03c088f7f6c648ced56dd0c120e) keeps the typed HTTP 422 and now exposes the rejected decision's receipt ID. The actual router ran locally over ASGI: before the repair the refused request lacked that correlation; after it, the response identifies the single rejected receipt without a score, and a complete matrix returns a different successful receipt with its expected choice. Re-run with Cortex dependencies: `PYTHONPATH=Cortex/apps/api/src python3 -m unittest discover -s Cortex/tests/unit -p test_recommendation_route_receipts.py`. This used an in-memory log, not the deployed Cortex application.
+
+## Implemented: UTP-078 (Stratex Binance futures demo boundary)
+
+[Demo-only revision 0fc4840](https://github.com/surendra2304/FRIDAY-Universe/commit/0fc48405916c193a717f91973faad156fc165e08) removes the legacy live construction branch on this adapter. Explicit demo reaches a counted mock transport. Unknown, retired, unset and non-demo choices fail before a transport is constructed. Requests and order/cancel entry points also reject non-demo state before I/O. Six deterministic tests passed against the exact adapter source, with no account, keys, exchange calls or real orders. Re-run with Stratex dependencies: `PYTHONPATH=Stratex python3 -m unittest discover -s Stratex/tests -p test_binance_futures_live_gate.py`. This does not certify other venue adapters or production configuration.
 
 ## Other components assessed, not implemented or accepted on this evidence
 

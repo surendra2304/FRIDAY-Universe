@@ -5,7 +5,7 @@ The [isolated results](fixture-results-01.md) are a completed evidence checkpoin
 | Lane | Next entry point and scenario | Evidence that actually closes it |
 |---|---|---|
 | FRIDAY | UTP-023: isolated voice room, fixed Telugu/English/mixed phrases, independent sent and received audio; follow with noise and reconnect controls | Per-turn transcript and recognized intent, intelligible output, measured speech-end to first audible reply. Do not credit the repaired scorer as proof of the room. |
-| Stratex | UTP-078: disposable demo-mode handler with a counted no-op venue and archived fixture | Real/unset modes never construct an adapter; allowed demo produces the expected local receipts without an exchange or order. |
+| Stratex | UTP-078 established the Binance futures adapter guard locally; extend to the normal Stratex dispatch path with a counted no-op venue and archived fixture | Real/unset modes never construct an adapter; allowed demo produces the expected local receipts without an exchange or order. |
 | VyralX | UTP-010/021: own synthetic source, allowed format, actual local render with captions; failure must not reuse prior file | Candidate policy, timed captions, actual artifact bytes, render identifier and QA linked; upload/publish sink unused. |
 | Inference | UTP-034/045: normal local routes bound to clock-controlled stub providers | Warning and stop are visible, rejected request never invokes a provider, fallback honors response schema and budget. Replay accounting alone is not enforcement. |
 | Memora | UTP-038/024: disposable relational/vector/cache fixtures with distinct allowed identities and a restarted reader | Read-back by each intended identity plus denial and revoked access; no owner store or destructive production operation. |
@@ -17,3 +17,8 @@ The [isolated results](fixture-results-01.md) are a completed evidence checkpoin
 | Integration | UTP-047/011/033: known safe request to real staged peer routes; block one service and reconnect after a terminal result | Independent receipt stays correct, only dependents wait, same request recovers original result without another action, different request gets its own. The nine HTTP stubs exercise FRIDAY's router, not applications deployed behind it. |
 
 Capture for every run: scenario/task ID, code revision, target revision, fixture identifier, actual entry point, start/end, expected and actual result, action count, receipt or artifact digest, and any substitute. Use separate statuses for not run, blocked, failed, passed in stage, and verified on the owner path. The owner path awaits a real consented voice check and a reviewed rollout; do not run deliberate failure or stress tests against production.
+
+
+## Futuris production-input readiness
+
+The read-only 503 is an input-readiness guard, not evidence that the service is offline or that the model failed. The exact source classifier, called separately with local configuration fixtures, upheld its four distinctions: production synthetic input remains degraded even after a successful local fit; a configured remote source is unknown without observed input; development stays local; and an already failing model is not upgraded. Do not enable a synthetic source to turn health green. Qualify a permitted staged source against source freshness, sample provenance, and explicit abstention before considering a real readiness result.
