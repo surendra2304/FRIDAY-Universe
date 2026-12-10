@@ -1,0 +1,7 @@
+# UTP-028: Stratex demo fill reconciliation and replay
+
+[Review-branch implementation](https://github.com/surendra2304/FRIDAY-Universe/commit/3da197e5723eafda61dd843367c7f4c9cda53ee3). The real read-only reconciliation runner was bound to an owned synthetic demo export, an isolated ledger and a temporary report directory. Socket connections and the alert sink were disabled. No venue credentials, account data, orders or trading were used.
+
+- Initially the entry matched but the close was unresolved. A delayed close arrived with a fee of 0.20 and fixture realized P&L of 5.00. Replaying the same fill ID with equivalent decimal formatting left one close, one commission and unchanged amounts. The baseline order grouper doubled both numbers on the same duplicated export.
+- A conflicting commission for the same fill ID excluded that order's fills (including a sibling fill), labeled the report incomplete, and withheld the overall venue net and close count. An explicitly empty export for the requested symbol remained available with zero usable fills, unlike a missing or skipped export. An empty or unavailable venue input is not used to assert reconciliation completeness.
+- Three local runtime tests and 39 existing reconciliation cases passed; the latter ran through a direct Python harness because pytest was unavailable. The fixture verified that its source ledger never changed. This is not a real venue fill, realized result, or owner acceptance; full demo deployment remains unverified. Nothing was deployed.
