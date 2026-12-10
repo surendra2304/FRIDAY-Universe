@@ -40,8 +40,8 @@ async def test_pel_constants_and_configuration():
 
 
 @pytest.mark.asyncio
-async def test_pel_recovery_exhaustion_via_times_delivered():
-    """PEL recovery immediately acks entries whose Redis times_delivered >= MAX_DELIVERY_ATTEMPTS."""
+async def test_pel_recovery_exhaustion_via_times_delivered(monkeypatch):
+    """Persisted delivery count is honored without re-running the workflow."""
     mock_redis = AsyncMock()
     mock_orchestrator = MagicMock()
 
@@ -58,24 +58,15 @@ async def test_pel_recovery_exhaustion_via_times_delivered():
         }
     ]
 
-    # Run one pass of pel recovery by cancelling after short sleep
-    recovery_task = asyncio.create_task(run_pel_recovery(mock_redis, mock_orchestrator, delivery_attempts))
+    from cortex_worker import main as worker
+    monkeypatch.setattr(worker, "PEL_RECOVERY_INTERVAL_SECONDS", 0)
+    pending = mock_redis.xpending_range.return_value
+    mock_redis.xpending_range.side_effect = [pending, asyncio.CancelledError()]
+    mock_redis.xclaim.return_value = [("msg_exhausted_99", {"payload": "fixture"})]
 
-    # Wait briefly then cancel
-    await asyncio.sleep(0.05)
-    recovery_task.cancel()
-    try:
-        await recovery_task
-    except asyncio.CancelledError:
-        pass
+    await run_pel_recovery(mock_redis, mock_orchestrator, delivery_attempts)
 
-    # Verify that if sleep elapsed or if we test the inner logic, xack is called
-    # Let's test the inner logic directly:
-    pending = await mock_redis.xpending_range()
-    for entry in pending:
-        msg_id = entry["message_id"]
-        times = entry.get("times_delivered", 0)
-        if times >= MAX_DELIVERY_ATTEMPTS:
-            await mock_redis.xack("cortex:events:stream", "cortex-worker-group", msg_id)
-
-    mock_redis.xack.assert_called_with("cortex:events:stream", "cortex-worker-group", "msg_exhausted_99")
+    mock_orchestrator.run_cognitive_loop.assert_not_called()
+    mock_redis.xadd.assert_awaited_once()
+    assert mock_redis.xadd.await_args.args[1]["payload"] == "fixture"
+    mock_redis.xack.assert_awaited_once_with(worker.STREAM_NAME, worker.CONSUMER_GROUP, "msg_exhausted_99")

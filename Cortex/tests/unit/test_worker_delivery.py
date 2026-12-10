@@ -183,15 +183,20 @@ async def test_pel_recovery_reclaims_and_reprocesses_stranded_message():
 
 
 @pytest.mark.asyncio
-async def test_pel_recovery_acks_exhausted_messages_without_reprocessing():
+async def test_pel_recovery_quarantines_exhausted_messages_without_reprocessing():
     redis_client = AsyncMock()
     stranded_id = "1791387638625-9"
     entry = {"message_id": stranded_id, "consumer": "dead", "time_since_delivered": 61000, "times_delivered": 5}
     redis_client.xpending_range.side_effect = [[entry], asyncio.CancelledError()]
     attempts: dict[str, int] = {stranded_id: worker_main.MAX_DELIVERY_ATTEMPTS}
-    await run_pel_recovery(redis_client, _ok_orchestrator(), attempts)
-    redis_client.xclaim.assert_not_awaited()
+    redis_client.xclaim.return_value = [(stranded_id, {"payload": _valid_payload("evt_stranded")})]
+    orchestrator = _ok_orchestrator()
+    await run_pel_recovery(redis_client, orchestrator, attempts)
+    redis_client.xclaim.assert_awaited_once()
+    redis_client.xadd.assert_awaited_once()
+    assert redis_client.xadd.await_args.args[1]["original_message_id"] == stranded_id
     redis_client.xack.assert_awaited_once_with(worker_main.STREAM_NAME, worker_main.CONSUMER_GROUP, stranded_id)
+    orchestrator.run_cognitive_loop.assert_not_called()
 
 
 # ── consumer-group self-healing ──────────────────────────────────────────────

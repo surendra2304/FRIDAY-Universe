@@ -3,6 +3,7 @@ Unit tests for Redis Stream Worker DLQ quarantine and PEL recovery.
 """
 
 from unittest.mock import AsyncMock, MagicMock
+import asyncio
 import pytest
 from Cortex.apps.worker.src.cortex_worker.main import (
     DLQ_STREAM,
@@ -11,6 +12,7 @@ from Cortex.apps.worker.src.cortex_worker.main import (
     CONSUMER_GROUP,
     deliver_message,
     route_to_dlq,
+    run_pel_recovery,
 )
 
 
@@ -85,3 +87,31 @@ async def test_deliver_message_max_attempts_quarantined_to_dlq():
     # Verify XACK
     redis_mock.xack.assert_awaited_once_with(STREAM_NAME, CONSUMER_GROUP, "msg_retry_1")
     assert "msg_retry_1" not in delivery_attempts
+
+@pytest.mark.asyncio
+async def test_poison_message_stays_pending_when_quarantine_is_unavailable():
+    redis_mock = AsyncMock()
+    redis_mock.xadd.side_effect = ConnectionError("DLQ unavailable")
+    orchestrator = MagicMock()
+    assert not await deliver_message(redis_mock, "2-0", "{broken", orchestrator, {})
+    redis_mock.xack.assert_not_awaited()
+    orchestrator.run_cognitive_loop.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_restarted_worker_retains_exhausted_payload_until_quarantine_returns(monkeypatch):
+    from Cortex.apps.worker.src.cortex_worker import main as worker
+    monkeypatch.setattr(worker, "PEL_RECOVERY_INTERVAL_SECONDS", 0)
+    redis_mock = AsyncMock()
+    pending = [{"message_id": "3-0", "times_delivered": MAX_DELIVERY_ATTEMPTS}]
+    redis_mock.xpending_range.side_effect = [pending, pending, asyncio.CancelledError()]
+    redis_mock.xclaim.return_value = [("3-0", {"payload": '{"original": "body"}'})]
+    redis_mock.xadd.side_effect = [ConnectionError("DLQ unavailable"), "4-0"]
+    orchestrator = MagicMock()
+
+    await run_pel_recovery(redis_mock, orchestrator, {})
+
+    assert redis_mock.xadd.await_count == 2
+    assert redis_mock.xadd.await_args.args[1]["payload"] == '{"original": "body"}'
+    redis_mock.xack.assert_awaited_once_with(STREAM_NAME, CONSUMER_GROUP, "3-0")
+    orchestrator.run_cognitive_loop.assert_not_called()

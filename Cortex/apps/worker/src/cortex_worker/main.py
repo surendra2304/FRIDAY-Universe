@@ -53,7 +53,7 @@ REDIS_PROTOCOL = int(os.getenv("REDIS_PROTOCOL", "2"))
 # successfully or proven poison (unparseable — it can never succeed). A message
 # whose cognitive loop raised stays in the pending entries list (PEL) and is
 # reclaimed by the PEL recovery loop; after MAX_DELIVERY_ATTEMPTS failed
-# deliveries it is acknowledged so one permanently broken event cannot wedge
+# deliveries it is quarantined before being acknowledged so one permanently broken event cannot wedge
 # the stream forever.
 MAX_DELIVERY_ATTEMPTS = int(os.getenv("WORKER_MAX_DELIVERY_ATTEMPTS", "5"))
 # Pressure hardening (2026-10-07): the loop used to run one event at a time, so a
@@ -67,7 +67,7 @@ PEL_RECOVERY_BATCH = int(os.getenv("WORKER_PEL_RECOVERY_BATCH", "100"))
 DLQ_STREAM = os.getenv("REDIS_DLQ_STREAM", "cortex:events:dlq")
 
 
-async def route_to_dlq(redis_client: aioredis.Redis, message_id: str, payload_str: str, reason: str) -> None:
+async def route_to_dlq(redis_client: aioredis.Redis, message_id: str, payload_str: str, reason: str) -> bool:
     """Quarantine unprocessable or poison events into the dead-letter stream."""
     try:
         await redis_client.xadd(
@@ -80,8 +80,24 @@ async def route_to_dlq(redis_client: aioredis.Redis, message_id: str, payload_st
             },
         )
         logger.warning(f"Event [stream_id={message_id}] quarantined to DLQ stream '{DLQ_STREAM}': {reason}")
+        return True
     except Exception as exc:
-        logger.error(f"Failed to quarantine message {message_id} to DLQ: {exc}")
+        logger.error(f"Failed to quarantine message {message_id} to DLQ; leaving it pending: {exc}")
+        return False
+
+
+async def quarantine_and_ack(
+    redis_client: aioredis.Redis,
+    message_id: str,
+    payload_str: str,
+    reason: str,
+    delivery_attempts: dict[str, int],
+) -> bool:
+    if not await route_to_dlq(redis_client, message_id, payload_str, reason):
+        return False
+    await redis_client.xack(STREAM_NAME, CONSUMER_GROUP, message_id)
+    delivery_attempts.pop(message_id, None)
+    return True
 
 
 async def init_stream_group(redis_client: aioredis.Redis) -> None:
@@ -117,7 +133,7 @@ async def process_event_with_status(
 
     Returns one of:
       ("ok", result)    — processed; safe to acknowledge
-      ("poison", None)  — payload can never validate; acknowledge to stop redelivery
+      ("poison", None)  — payload can never validate; quarantine before acknowledging
       ("error", None)   — transient failure; leave pending for PEL recovery
 
     A loop that RETURNS with status "failed" (every executed step failed,
@@ -133,9 +149,9 @@ async def process_event_with_status(
 
         event = EventSchema(**event_dict)
     except (json.JSONDecodeError, ValueError, TypeError) as err:
-        # Poison: no retry can ever make this payload valid. Acknowledge it (the
-        # caller does) so it is not redelivered forever, and record the drop.
-        logger.error(f"Poison event [stream_id={event_id}] dropped after failed validation: {err}")
+        # Poison: no retry can ever make this payload valid. Quarantine it (the
+        # caller does) before acknowledging to preserve the evidence.
+        logger.error(f"Poison event [stream_id={event_id}] failed validation: {err}")
         return "poison", None
 
     logger.info(
@@ -186,27 +202,23 @@ async def deliver_message(
         return True
 
     if status == "poison":
-        await route_to_dlq(redis_client, message_id, payload_str, reason="Unparseable or poison payload")
-        await redis_client.xack(STREAM_NAME, CONSUMER_GROUP, message_id)
-        delivery_attempts.pop(message_id, None)
-        logger.debug(f"Acknowledged poison event {message_id} after quarantine to DLQ")
-        return True
+        return await quarantine_and_ack(
+            redis_client, message_id, payload_str, "Unparseable or poison payload", delivery_attempts
+        )
 
     attempts = delivery_attempts.get(message_id, 0) + 1
+    delivery_attempts[message_id] = attempts
     if attempts >= MAX_DELIVERY_ATTEMPTS:
         logger.error(
             f"Event {message_id} failed {attempts} delivery attempts; quarantining to DLQ and acknowledging."
         )
-        await route_to_dlq(
+        return await quarantine_and_ack(
             redis_client,
             message_id,
             payload_str,
-            reason=f"Exhausted {attempts} delivery attempts without successful processing",
+            f"Exhausted {attempts} delivery attempts without successful processing",
+            delivery_attempts,
         )
-        await redis_client.xack(STREAM_NAME, CONSUMER_GROUP, message_id)
-        delivery_attempts.pop(message_id, None)
-        return True
-    delivery_attempts[message_id] = attempts
     logger.warning(
         f"Event {message_id} failed (attempt {attempts}/{MAX_DELIVERY_ATTEMPTS}); left pending for PEL recovery."
     )
@@ -238,16 +250,7 @@ async def run_pel_recovery(
             for entry in pending:
                 message_id = entry["message_id"]
                 times_delivered = entry.get("times_delivered", 0) or entry.get("delivery_count", 0)
-                if (
-                    delivery_attempts.get(message_id, 0) >= MAX_DELIVERY_ATTEMPTS
-                    or times_delivered >= MAX_DELIVERY_ATTEMPTS
-                ):
-                    logger.error(
-                        f"Event {message_id} exhausted {MAX_DELIVERY_ATTEMPTS} attempts (delivery_count={times_delivered}); acknowledging to stop redelivery."
-                    )
-                    await redis_client.xack(STREAM_NAME, CONSUMER_GROUP, message_id)
-                    delivery_attempts.pop(message_id, None)
-                    continue
+                exhausted = max(delivery_attempts.get(message_id, 0), times_delivered)
                 claimed = await redis_client.xclaim(
                     STREAM_NAME,
                     CONSUMER_GROUP,
@@ -258,10 +261,18 @@ async def run_pel_recovery(
                 if not claimed:
                     continue
                 fields = claimed[0][1]
+                payload = fields.get("payload", "{}")
+                if exhausted >= MAX_DELIVERY_ATTEMPTS:
+                    await quarantine_and_ack(
+                        redis_client, message_id, payload,
+                        f"Exhausted {exhausted} delivery attempts without successful processing",
+                        delivery_attempts,
+                    )
+                    continue
                 await deliver_message(
                     redis_client,
                     message_id,
-                    fields.get("payload", "{}"),
+                    payload,
                     orchestrator,
                     delivery_attempts,
                 )
