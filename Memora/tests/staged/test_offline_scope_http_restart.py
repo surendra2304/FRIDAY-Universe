@@ -142,3 +142,39 @@ def test_revoked_peer_cannot_read_warmed_memory_after_http_process_restart(tmp_p
             assert db.get(MemoryRecord, memory_id).scope == MemoryScopeType.PRIVATE
     finally:
         engine.dispose()
+
+
+def test_owned_working_note_is_not_recalled_after_verified_forget_and_restart(tmp_path):
+    uri = f"sqlite:///{tmp_path / 'forget.sqlite'}"
+    engine = create_engine(uri)
+    Base.metadata.create_all(engine)
+    username = {"X-Agent-Name": "stratex", "X-API-Key": "owned-stratex-scope-fixture"}
+    marker = "owned synthetic recall marker green triangle"
+    try:
+        with Session(engine) as db:
+            IdentityService.register_agent(db, "stratex")
+            db.commit()
+        with local_http_process(tmp_path, uri, "before-erase") as (before, client):
+            created = client.post("/v1/memories", headers=username, json={
+                "content_text": marker, "memory_type": "working", "source": "owned disposable fixture",
+            })
+            assert created.status_code == 201, created.text
+            memory_id = created.json()["id"]
+            route = f"/v1/memories/{memory_id}"
+            for _ in range(3):
+                recalled = client.post("/v1/memories/query", headers=username, json={"query_text": marker})
+                assert recalled.status_code == 200 and marker in recalled.text, recalled.text
+            erased = client.post(f"{route}/forget", headers=username)
+            assert erased.status_code == 200, erased.text
+            body = erased.json()
+            assert body["erasure_verified"] is True and body["status"] == "hard_deleted", body
+            assert client.get(route, headers=username).status_code == 404
+        with local_http_process(tmp_path, uri, "after-erase") as (after, client):
+            assert after != before
+            assert client.get(route, headers=username).status_code == 404
+            recalled = client.post("/v1/memories/query", headers=username, json={"query_text": marker})
+            assert recalled.status_code == 200 and marker not in recalled.text, recalled.text
+        with Session(engine) as db:
+            assert db.get(MemoryRecord, memory_id) is None
+    finally:
+        engine.dispose()
