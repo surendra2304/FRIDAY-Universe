@@ -1,0 +1,22 @@
+{
+  "claim": "Free model recursive/flint-v1.1:free listed on OpenRouter ($0 prompt / $0 completion pricing): Flint 1.1 is an open-weight mixture-of-experts model from Recursive, with about 2.5B active parameters out of 39.8B total, built for coding agents. It improves agentic coding, multi-turn tool use, and...",
+  "date": "2026-12-02",
+  "discovered_at": "2026-12-10",
+  "evaluation": "pending \u2014 IG-INF-03 gate (benchmarks/evaluate_candidate.py); not admitted, not routed",
+  "filed_by": "discovery-feed",
+  "id": "openrouter-recursive-flint-v1-1-free",
+  "kind": "model",
+  "name": "Recursive: Flint 1.1 (free)",
+  "provenance": "Filed automatically by the Inference discovery feed (TASK-INF-041) from openrouter on 2026-12-10. Source listing only \u2014 no serve-check, no bench, no free-tier verification has been run on this record.",
+  "route": {
+    "api_key_env": "OPENROUTER_API_KEY",
+    "base_url": "https://openrouter.ai/api/v1",
+    "model_id": "recursive/flint-v1.1:free",
+    "provider": "openrouter"
+  },
+  "schema": "inference.discovery-record/v1",
+  "source": "openrouter",
+  "source_url": "https://openrouter.ai/api/v1/models",
+  "status": "filed",
+  "verification": "pending \u2014 source listing only; not evaluated"
+}
