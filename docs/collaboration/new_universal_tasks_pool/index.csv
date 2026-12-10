@@ -157,3 +157,7 @@ UTP-155,Sentinel,redesign,proposed,"Leave an unsupported finding unverified"
 UTP-156,Inference,redesign,implemented,Preserve rolling provider usage across a midnight restart
 UTP-157,Cortex,new,implemented,Measure decision sensitivity from the whole weighted matrix
 UTP-158,Memora,new,implemented,Keep malformed duration inputs from setting memory expiry
+UTP-159,Stratex,redesign,proposed,Keep the demo GDP advisory within its declared market scope
+UTP-160,Integration,redesign,proposed,Keep collaboration validation and regression results independent
+UTP-161,FRIDAY,redesign,proposed,Check honest memory absence without freezing one spoken phrase
+UTP-162,Inference,new,proposed,Cancel an unused shared model request without cancelling another caller
