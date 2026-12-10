@@ -102,3 +102,7 @@ UTP-100,Stratex,redesign,proposed,"Forward the exact continuation marker in a lo
 UTP-101,Stratex,redesign,proposed,"Preserve original opening time when reading an adopted demo position"
 UTP-102,Stratex,redesign,proposed,"Inspect complete demo export fields without inventing values"
 UTP-103,Stratex,redesign,proposed,"Detect a second writer in an isolated demo ledger"
+UTP-104,Integration,redesign,proposed,"Keep generated test suites isolated and prove what was collected"
+UTP-105,Integration,redesign,proposed,"Validate tool declarations before allowing any mock action"
+UTP-106,Integration,redesign,proposed,"Expire stale verification receipts without repeating registry events"
+UTP-107,Integration,redesign,proposed,"Record separate liveness and meaningful fixture results for every agent"

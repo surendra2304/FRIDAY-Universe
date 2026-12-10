@@ -4,10 +4,10 @@ This is a first-pass accounting, not production verification. Every row in the p
 
 | First-pass disposition group | Indexed assignments |
 | --- | ---: |
-| Mapped to a redesign or reusable check | 1236 |
-| Retained as historical, closed, dependency-only, parent-only, or successor reference | 107 |
-| Explicit hold or blocked source/access | 226 |
-| Partial or distinct follow-up, not final | 531 |
+| Mapped to a redesign or reusable check | 1280 |
+| Retained as historical, closed, dependency-only, parent-only, or successor reference | 111 |
+| Explicit hold or blocked source/access | 241 |
+| Partial or distinct follow-up, not final | 468 |
 | **Total** | **2,100** |
 
 Mapping multiple evidence runs to one check does not remove any source record or certify its historical result. The ledger also preserves conditional cases. No production or agent test has run in this review pass.

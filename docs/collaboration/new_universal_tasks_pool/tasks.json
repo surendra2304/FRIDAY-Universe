@@ -1370,6 +1370,58 @@
       "fail": "Not proof of live process state. No daemon manipulation, orders, or operating-mode changes.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-104",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Keep generated test suites isolated and prove what was collected",
+      "source": "FU-0122; FU-0198; FU-0199; FU-0400; FU-0409; FU-0820; FU-1210",
+      "fixture": "Two harmless disposable projects with different test harness settings; environment-scrubbed local runner and an independently known test manifest",
+      "procedure": "Run the same embedded suite from two working directories. Verify each declared canary, lint and test result. Add a case with an incompatible host config and a case with an absent local dependency.",
+      "pass": "Only project-local config applies; every named canary is collected and executed exactly once. Missing dependency or committed test is explicitly incomplete. Report lint separately from discovered, executed and passed tests.",
+      "fail": "No host or production secrets, configuration changes, or result substitution.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-105",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Validate tool declarations before allowing any mock action",
+      "source": "FU-0137; FU-0156",
+      "fixture": "Local declaration validator and counted no-op router, synthetic enum field with allowed values, empty value and a mock provider failure",
+      "procedure": "Submit valid and invalid fixture declarations, then a provider failure. Check validation outcome, counted router invocations and memory writes.",
+      "pass": "Only a valid and explicitly selected fixture can reach the no-op. Invalid declaration returns a typed validation result with zero actions. Failure or validation output never creates a durable user fact or raw provider leak.",
+      "fail": "Do not invoke real tools or issue actual security actions.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-106",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Expire stale verification receipts without repeating registry events",
+      "source": "FU-0406; FU-0737; FU-0750; FU-0757; FU-0764",
+      "fixture": "Local synthetic registry with fake time and no-op review-event sink, six fixtures with mixed statuses",
+      "procedure": "Read the bootstrap state, advance time beyond one fixture expiry and replay the same event twice. Attempt one review with a mismatched revision.",
+      "pass": "Initial fixture states are attributable. Expired proof becomes stale with exactly one local review event; mismatched evidence cannot certify a current revision. Non-expired entries remain stable.",
+      "fail": "No issue comments, host switch, external notification or deployment.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-107",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Record separate liveness and meaningful fixture results for every agent",
+      "source": "FU-0395; FU-1215; FU-1251; FU-1252 and related probe-run sources",
+      "fixture": "Ten named test services in a disposable sandbox with independently expected read-only responses; versioned runner fixture and no-op external adapters",
+      "procedure": "For each named service, record liveness and run one allowed representative request using its normal local entry point. Include one service that is live but cannot provide the fixture result.",
+      "pass": "One row per named agent reports revision, entry point, liveness, expected response, actual response and disposition. Liveness alone never marks behavior passed. Missing fixtures are unverified, not silently substituted.",
+      "fail": "No production scenarios, privileged routes, live accounts, load storms, or outbound action.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }
