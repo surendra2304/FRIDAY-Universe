@@ -38,6 +38,13 @@ else:
 router = APIRouter()
 
 
+class DispatchCircuitOpen(HTTPException):
+    """This attempt was rejected before handoff to the specialist."""
+
+    def __init__(self, agent: str) -> None:
+        super().__init__(status_code=503, detail=f"Circuit open for {agent}")
+
+
 class AgentCompletionRequest(BaseModel):
     """Terminal execution result reported by an authenticated specialist."""
 
@@ -540,7 +547,7 @@ class UniverseDispatchBus:
         if not config:
             raise HTTPException(status_code=404, detail=f"Agent {agent} not registered")
         if config.circuit_open:
-            raise HTTPException(status_code=503, detail=f"Circuit open for {agent}")
+            raise DispatchCircuitOpen(agent)
 
         task_id = self._resolve_task_id(task_id)
         envelope = TaskEnvelope(
@@ -853,23 +860,28 @@ async def dispatch_task(agent: str, action: str, payload: dict[str, Any],
 
 @router.post("/dispatch/batch")
 async def dispatch_batch(tasks: list[dict[str, Any]]):
-    """Dispatch multiple tasks in batch."""
-    receipts = []
+    """Dispatch independent tasks and report a circuit-open skip for its lane."""
+    outcomes: list[dict[str, Any]] = []
     for task in tasks:
-        receipt = await engine.dispatch_async(
-            task["agent"], task["action"], task.get("payload", {}),
-            task.get("priority", 100), task.get("timeout_sec", 0),
-            task_id=task.get("task_id"),
-        )
-        receipts.append(receipt)
-    return {
-        "receipts": [
-            {"task_id": r.task_id, "agent": r.agent, "status": r.status,
-             "result": r.result, "error": r.error}
-            for r in receipts
-        ],
-        "total": len(receipts),
-    }
+        try:
+            receipt = await engine.dispatch_async(
+                task["agent"], task["action"], task.get("payload", {}),
+                task.get("priority", 100), task.get("timeout_sec", 0),
+                task_id=task.get("task_id"),
+            )
+        except DispatchCircuitOpen as exc:
+            # An attempt outcome, not a persisted receipt: do not mark an
+            # existing task failed or claim the specialist ran this attempt.
+            outcomes.append({
+                "task_id": task.get("task_id"), "agent": task["agent"],
+                "status": "not_dispatched", "result": "", "error": exc.detail,
+            })
+            continue
+        outcomes.append({
+            "task_id": receipt.task_id, "agent": receipt.agent, "status": receipt.status,
+            "result": receipt.result, "error": receipt.error,
+        })
+    return {"receipts": outcomes, "total": len(outcomes)}
 
 
 @router.get("/dispatch/receipts/{task_id}")
