@@ -128,10 +128,22 @@ class AtomicSubtitleRender(unittest.TestCase):
 
     def test_worker_failed_retry_keeps_the_last_playable_candidate(self):
         from sqlalchemy import func, select
+        from sqlalchemy.orm import sessionmaker
 
-        from app import worker
+        from app import database
         from app.models import Asset, PublishJob, RenderJob, Source
 
+        # Another test may have imported the module while its own temporary
+        # database was active. Bind this check to its own database regardless
+        # of module import order, including the worker's import-time bootstrap.
+        engine = database.make_engine(f"sqlite:///{self.data / 'worker-retry.db'}")
+        self.addCleanup(engine.dispose)
+        database.Base.metadata.create_all(bind=engine)
+        with patch.object(database, "engine", engine):
+            from app import worker
+        if worker.engine is engine:
+            worker.engine = database.engine
+        sessions = sessionmaker(bind=engine, autoflush=False)
         source_file = self.media / "owned-source.mp4"
         ffmpeg("-f", "lavfi", "-i", "color=c=black:s=180x320:r=10",
                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=16000",
@@ -141,7 +153,9 @@ class AtomicSubtitleRender(unittest.TestCase):
         ]}
         with patch.object(worker, "settings", get_settings()), patch.object(
             worker.settings, "render_max_memory_mb", 2048
-        ), patch.object(worker, "process_publish_job", side_effect=AssertionError("no publish")) as pub:
+        ), patch.object(worker, "SessionLocal", sessions), patch.object(
+            worker, "process_publish_job", side_effect=AssertionError("no publish"),
+        ) as pub:
             with worker.SessionLocal() as db:
                 source = Source(title="Owned synthetic fixture", platform="manual",
                                 license_name="Fixture owner permission",
