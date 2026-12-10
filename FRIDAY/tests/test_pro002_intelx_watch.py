@@ -362,7 +362,7 @@ def test_kill_switch_off_means_no_posts_and_no_state(world):
     assert not world.state_path.exists()
 
 
-def test_failed_post_is_held_and_retried_via_digest(world):
+def test_failed_post_is_held_and_retried_with_original_identity(world):
     class _FlakyNotifications(_FakeNotifications):
         def __init__(self):
             super().__init__()
@@ -385,7 +385,7 @@ def test_failed_post_is_held_and_retried_via_digest(world):
     assert report["posted"] == 0
     assert world.notifications.posted == []
 
-    # Next cycle: the held alert is retried and lands (as the digest).
+    # Next cycle: the held alert is retried using the original identity.
     report = drainer.run_cycle(world.notifications, now=_at(10, 10))
     assert report["flushed"] == 1
     assert len(world.notifications.posted) == 1
@@ -475,3 +475,118 @@ def test_remote_malformed_rows_are_counted_and_skipped(remote_world):
 
     assert report["malformed"] == 1
     assert report["posted"] == 1
+
+
+def test_sink_commit_with_lost_reply_does_not_duplicate_on_reopen(world, tmp_path):
+    from friday.observability.notifications import NotificationManager
+
+    database = str(tmp_path / "fixture-notifications.sqlite")
+    sink = NotificationManager(database)
+    drainer = world.drainer()
+    assert drainer.run_cycle(sink, now=_at(10, 0))["baseline"]
+    world.append(_envelope())
+
+    class CommitThenLoseReply:
+        def post_notification(self, *args, **kwargs):
+            sink.post_notification(*args, **kwargs)
+            raise RuntimeError("fixture reply lost after the SQLite commit")
+
+    failed_reply = drainer.run_cycle(CommitThenLoseReply(), now=_at(10, 5))
+    assert failed_reply["post_failures"] == 1
+    before = sink.fetch_pending_notifications(mark_delivered=False)
+    assert len(before) == 1
+
+    reopened = NotificationManager(database)
+    report = world.drainer().run_cycle(reopened, now=_at(10, 10))
+    after = reopened.fetch_pending_notifications(mark_delivered=False)
+    assert report["flushed"] == 1
+    assert len(after) == 1
+    assert after[0].notification_id == before[0].notification_id
+    assert after[0].metadata["dedupe_key"] == _envelope()["dedupe_key"]
+
+
+@pytest.mark.parametrize("lane", ["main", "instant"])
+def test_batch_interruption_does_not_advance_past_unprocessed_alert(world, tmp_path, monkeypatch, lane):
+    from friday.observability.notifications import NotificationManager
+
+    instant = world.outbox.with_name("instant_outbox.jsonl")
+    outbox = world.outbox if lane == "main" else instant
+    outbox.parent.mkdir(parents=True, exist_ok=True)
+    database = str(tmp_path / "fixture-batch.sqlite")
+    sink = NotificationManager(database)
+
+    def make_drainer():
+        return iw.IntelxWatchDrainer(
+            outbox_path=world.outbox, instant_outbox_path=instant,
+            outbox_url="", instant_outbox_url="", state_path=world.state_path,
+            enabled_fn=lambda: True,
+        )
+
+    def drain(instance, manager):
+        run = instance.run_cycle if lane == "main" else instance.run_instant_cycle
+        return run(manager, now=_at(10, 0))
+
+    drainer = make_drainer()
+    assert drain(drainer, sink)["baseline"]
+    envelopes = [_envelope("first"), _envelope("second")]
+    outbox.write_text("".join(json.dumps(item) + "\n" for item in envelopes))
+
+    class InterruptedWorker(BaseException):
+        pass
+
+    persist = drainer._persist_state
+
+    def interrupt_after_first_checkpoint():
+        persist()
+        raise InterruptedWorker
+
+    monkeypatch.setattr(drainer, "_persist_state", interrupt_after_first_checkpoint)
+    with pytest.raises(InterruptedWorker):
+        drain(drainer, sink)
+
+    reopened = NotificationManager(database)
+    assert len(reopened.fetch_pending_notifications(mark_delivered=False)) == 1
+    assert drain(make_drainer(), reopened)["posted"] == 1
+    receipts = reopened.fetch_pending_notifications(mark_delivered=False)
+    assert {r.metadata["dedupe_key"] for r in receipts} == {e["dedupe_key"] for e in envelopes}
+    assert len(receipts) == 2
+
+
+def test_intelx_shipper_lost_append_reply_still_produces_one_friday_queue_receipt(
+    world, tmp_path, monkeypatch,
+):
+    intelx_root = Path(__file__).resolve().parents[2] / "IntelX"
+    if not (intelx_root / "intelx").is_dir():
+        pytest.skip("requires the FRIDAY Universe monorepo fixture")
+    monkeypatch.syspath_prepend(str(intelx_root))
+    from intelx.watches.outbox_shipper import (
+        LocalAppendTransport, OUTBOX_NAME, OutboxShipper, ShipperError,
+    )
+    from friday.observability.notifications import NotificationManager
+
+    source = tmp_path / "owned-intelx-source"
+    source.mkdir()
+    alert = _envelope("owned-cross-service-fixture", alert_class="digest")
+    dest = world.outbox.parent
+    receiver = LocalAppendTransport(dest)
+    sink = NotificationManager(str(tmp_path / "owned-queue.sqlite"))
+    assert world.drainer().run_cycle(sink, now=_at(10, 0))["baseline"]
+    (source / OUTBOX_NAME).write_text(json.dumps(alert) + "\n")
+    options = dict(source_dir=source, state_path=tmp_path / "shipper-state.json",
+                   log_path=tmp_path / "shipper-trace.jsonl")
+
+    class LostAppendReply:
+        def append_lines(self, name, lines):
+            receiver.append_lines(name, lines)
+            raise ShipperError("fixture lost response after append")
+
+    first = OutboxShipper(transport=LostAppendReply(), **options).run()
+    assert not first.ok and len(world.outbox.read_bytes().splitlines()) == 1
+    assert OutboxShipper(transport=receiver, **options).run().ok
+    assert len(world.outbox.read_bytes().splitlines()) == 1
+    assert world.drainer().run_cycle(sink, now=_at(10, 5))["posted"] == 1
+    assert world.drainer().run_cycle(sink, now=_at(10, 10))["posted"] == 0
+    receipts = sink.fetch_pending_notifications(mark_delivered=False)
+    assert len(receipts) == 1
+    assert receipts[0].metadata["envelope_id"] == alert["envelope_id"]
+    assert receipts[0].metadata["url"] == alert["url"]

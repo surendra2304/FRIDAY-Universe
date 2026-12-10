@@ -134,3 +134,110 @@ class OfflineDemoFillReplay(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIsNone(offline["forward_window"]["venue_true_net_pnl"])
         sink.assert_not_called()
+
+    def test_signed_demo_read_reconciliation_over_owned_loopback(self):
+        import base64
+        import time
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+        from urllib.parse import unquote, urlsplit
+
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        signer = Ed25519PrivateKey.generate()
+        key_path = self.root / "disposable-demo.key"
+        key_path.write_bytes(signer.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        ))
+        credential = self.root / "disposable-demo.env"
+        config = (
+            f"BINANCE_ENV=demo\nBINANCE_KEY_TYPE=ed25519\nTRADING_MODE=DEMO\n"
+            f"LIVE_TRADING_ENABLED=0\nBINANCE_API_KEY=fixture-only\n"
+            f"BINANCE_PRIVATE_KEY_PATH={key_path}\n"
+        )
+        credential.write_text(config)
+        entry = self.trade(1, 101, True, "0.1")
+        exit_fill = self.trade(2, 102, False, "0.2")
+        fills = [entry]
+        calls, auth_failures = [], []
+        owner_start = self.start
+        replies = {
+            "/fapi/v2/account": {"totalMarginBalance": "100", "assets": []},
+            "/fapi/v2/positionRisk": [],
+            "/fapi/v1/userTrades": fills,
+            "/fapi/v1/allOrders": [],
+            "/fapi/v1/income": [{"asset": "USDT", "income": "5.0",
+                                "incomeType": "REALIZED_PNL", "time": int((owner_start + 300) * 1000)}],
+        }
+
+        class OwnedDemo(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                calls.append(("POST", self.path))
+                self.send_error(405)
+
+            def do_GET(self):
+                url = urlsplit(self.path)
+                calls.append(("GET", url.path))
+                if url.path == "/fapi/v1/time":
+                    response = {"serverTime": int(time.time() * 1000)}
+                elif url.path in replies:
+                    try:
+                        query, encoded = url.query.rsplit("&signature=", 1)
+                        if self.headers.get("X-MBX-APIKEY") != "fixture-only":
+                            raise ValueError("fixture key missing")
+                        signer.public_key().verify(base64.b64decode(unquote(encoded)), query.encode())
+                    except Exception as exc:
+                        auth_failures.append(type(exc).__name__)
+                        self.send_error(403)
+                        return
+                    response = replies[url.path]
+                else:
+                    self.send_error(404)
+                    return
+                body = json.dumps(response).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        reader_class = job.DemoFuturesReader
+        with ThreadingHTTPServer(("127.0.0.1", 0), OwnedDemo) as fixture:
+            thread = Thread(target=fixture.serve_forever, kwargs={"poll_interval": 0.025}, daemon=True)
+            thread.start()
+            url = f"http://127.0.0.1:{fixture.server_port}"
+            try:
+                with patch.object(job, "DemoFuturesReader", lambda env: reader_class(env, base_url=url)), \
+                     patch.object(job, "latch_alert") as notification:
+                    def run():
+                        return job.run(state_dir=self.state, env_file=credential, out_dir=self.output,
+                                       date_str="2026-12-10")
+
+                    first, _ = run()
+                    self.assertIsNone(first["forward_window"]["closes_on_venue"])
+                    fills.extend([exit_fill, exit_fill.copy()])
+                    second, _ = run()
+                    self.assertEqual(second["forward_window"]["closes_on_venue"], 1)
+                    self.assertEqual(second["venue_fills"]["repeat_deliveries_ignored"], 1)
+                    self.assertEqual(json.loads(
+                        (self.output / "daily_2026-12-10.json").read_text()), second)
+                    notification.assert_not_called()
+                self.assertEqual(self.ledger_path.read_bytes(), self.ledger_before)
+                self.assertEqual(auth_failures, [])
+                self.assertEqual({method for method, _ in calls}, {"GET"})
+                self.assertIn(("GET", "/fapi/v1/userTrades"), calls)
+                previous = len(calls)
+                for changed in (config.replace("BINANCE_ENV=demo", "BINANCE_ENV=live"),
+                                config.replace("TRADING_MODE=DEMO", "TRADING_MODE=LIVE")):
+                    credential.write_text(changed)
+                    with self.assertRaises(PermissionError):
+                        reader_class(credential, base_url=url)
+                    self.assertEqual(len(calls), previous)
+            finally:
+                fixture.shutdown()
+                thread.join(timeout=2)

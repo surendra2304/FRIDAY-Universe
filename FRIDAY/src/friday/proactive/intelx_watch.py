@@ -68,6 +68,7 @@ import os
 import threading
 import urllib.error
 import urllib.request
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
@@ -467,6 +468,7 @@ class IntelxWatchDrainer:
                 category="intelx_watch",
                 severity=severity,
                 metadata=metadata,
+                notification_id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"friday:intelx-watch:{dedupe_key}")),
             )
         except Exception as exc:
             logger.warning(f"intelx watch drain: notification post failed ({trigger}): {exc}")
@@ -520,7 +522,28 @@ class IntelxWatchDrainer:
     ) -> None:
         if not state["held"] or in_quiet_hours(now):
             return
-        held = state["held"]
+        held = []
+        retry_pending = []
+        for item in state["held"]:
+            if not item.get("retry_post"):
+                held.append(item)
+                continue
+            # A failed reply can follow a successful durable insert. Retrying
+            # as a digest would create a second notification with a new ID.
+            if self._post(
+                notifications, state, now=now,
+                message=item["message"], severity=item["severity"],
+                trigger=item["trigger"], dedupe_key=item["dedupe_key"],
+                source=item["source"], extra=item["extra"],
+            ):
+                self._mark_delivered(state, item["dedupe_key"])
+                report["flushed"] += 1
+                report["posted"] += 1
+            else:
+                retry_pending.append(item)
+        state["held"] = held + retry_pending
+        if not held:
+            return
         lines = [h["message"] for h in held[:6]]
         digest = "IntelX watch alerts held for you:\n" + "\n".join(
             f"- {line}" for line in lines
@@ -538,9 +561,9 @@ class IntelxWatchDrainer:
         if self._post(notifications, state, now=now, **event):
             for h in held:
                 self._mark_delivered(state, h["dedupe_key"])
-            report["flushed"] = len(held)
+            report["flushed"] += len(held)
             report["posted"] += 1  # the digest itself is one posted notification
-            state["held"] = []
+            state["held"] = retry_pending
 
     # -- the cycle ------------------------------------------------------------
 
@@ -603,7 +626,10 @@ class IntelxWatchDrainer:
                     report["posted"] += 1
                 else:
                     report["post_failures"] += 1
-                    self._hold(state, flat, now=now, reason="held_post_failed", report=report)
+                    self._hold(
+                        state, {**post, "retry_post": True},
+                        now=now, reason="held_post_failed", report=report,
+                    )
                     held_keys.add(dedupe_key)
             else:
                 self._hold(state, flat, now=now, reason="held_quiet_hours", report=report)
@@ -641,7 +667,9 @@ class IntelxWatchDrainer:
                 moment = now or now_owner_tz()
                 state = self._load_state()
 
+                previous_offset = state["offset"]
                 envelopes = self._read_new_envelopes(state, report, remote_url=self._outbox_url)
+                next_offset = state["offset"]
                 report["envelopes"] = len(envelopes)
 
                 if not state["baseline_done"]:
@@ -660,6 +688,9 @@ class IntelxWatchDrainer:
                     self._persist_state()
                     return report
 
+                # A partial batch checkpoint must retain the prior cursor
+                # so that unprocessed lines can be replayed after interruption.
+                state["offset"] = previous_offset
                 self._flush_held(notifications, state, now=moment, report=report)
 
                 self._deliver_envelopes(
@@ -673,6 +704,7 @@ class IntelxWatchDrainer:
                     lane="main",
                 )
 
+                state["offset"] = next_offset
                 self._persist_state()
             except Exception as exc:  # a drain failure must never take FRIDAY down
                 logger.exception(f"intelx watch drain cycle failed: {exc}")
@@ -720,6 +752,7 @@ class IntelxWatchDrainer:
                 moment = now or now_owner_tz()
                 state = self._load_state()
 
+                previous_offset = state["instant_offset"]
                 envelopes = self._read_new_envelopes(
                     state,
                     report,
@@ -728,6 +761,7 @@ class IntelxWatchDrainer:
                     present_key="instant_outbox_present",
                     remote_url=self._instant_outbox_url,
                 )
+                next_offset = state["instant_offset"]
                 report["envelopes"] = len(envelopes)
 
                 if not state.get("instant_baseline_done"):
@@ -746,6 +780,7 @@ class IntelxWatchDrainer:
                     self._persist_state()
                     return report
 
+                state["instant_offset"] = previous_offset
                 self._deliver_envelopes(
                     notifications,
                     state,
@@ -757,6 +792,7 @@ class IntelxWatchDrainer:
                     lane="instant",
                 )
 
+                state["instant_offset"] = next_offset
                 self._persist_state()
             except Exception as exc:  # a drain failure must never take FRIDAY down
                 logger.exception(f"intelx watch instant drain cycle failed: {exc}")
