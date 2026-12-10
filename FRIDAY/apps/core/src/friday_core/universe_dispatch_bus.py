@@ -607,6 +607,12 @@ class UniverseDispatchBus:
                 status_code=404, detail=f"Unknown task_id {task_id!r}"
             )
 
+        existing = self._receipts.get(task_id)
+        if existing is not None and existing.status in {"completed", "failed"}:
+            # A normal callback retry must not replace a terminal receipt
+            # (including its timestamps) while the ledger retains the first.
+            return existing
+
         now = time.time()
         receipt = TaskReceipt(
             task_id=task_id,
