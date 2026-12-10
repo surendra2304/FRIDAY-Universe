@@ -45,3 +45,6 @@ UTP-043,Forge,redesign,proposed,"Check generated expected values against an inde
 UTP-044,Inference,redesign,proposed,"Keep adaptive routing inside the verified model catalogue"
 UTP-045,Inference,new,proposed,"Keep the requested response schema through provider fallback"
 UTP-046,Futuris,redesign,proposed,"Verify scheduler output separately from scored forecast cohorts"
+UTP-047,Integration,redesign,proposed,"Trace both specialist paths from one FRIDAY entry point"
+UTP-048,Sentinel,redesign,proposed,"Separate startup readiness from a restorable backup"
+UTP-049,Stratex,redesign,proposed,"Distinguish a quiet demo window from stale or skipped processing"

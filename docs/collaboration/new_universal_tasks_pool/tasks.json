@@ -629,6 +629,45 @@
       "fail": "Do not use process health, a synthetic or missing input, or scoring completion to claim real forecasts or forecast skill.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-047",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Trace both specialist paths from one FRIDAY entry point",
+      "source": "FU-1537, FU-1581, FU-0964, FU-0978, FU-1155 et al.",
+      "fixture": "Isolated FRIDAY text entry point, deterministic Inference, permitted IntelX research and synthetic scoped Memora recall fixtures",
+      "procedure": "Run a cited research request and a separate known-value memory recall request from the same test session. Capture one trace per request, one receipt per actual hop and elapsed time for each. Repeat with one downstream specialist unavailable.",
+      "pass": "The two responses match their respective fixture data. Each trace identifies the specialist selected, actual hops and measured timings. A failed branch reports the actual missing result and does not claim success; the independent branch still completes.",
+      "fail": "No voice/device claim, real personal memory, private account access or outside messages. Missing hop evidence cannot be filled in from a health response.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-048",
+      "lane": "Sentinel",
+      "origin": "redesign",
+      "title": "Separate startup readiness from a restorable backup",
+      "source": "FU-1375 (startup self-check); FU-1799 (manifest verification)",
+      "fixture": "Disposable Sentinel configuration and synthetic backup archive in local storage; isolated restore destination",
+      "procedure": "Run startup self-check with the expected configuration and verify the archive manifest and content digests. Restore only the fixture into a clean temporary destination. Repeat with a mismatched digest or missing expected backup entry.",
+      "pass": "Healthy configuration is reported independently of backup validity. The intact manifest matches every expected fixture entry and the isolated restore returns identical intended records. Invalid backup is flagged and cannot replace or be counted as current state.",
+      "fail": "Do not restart production or read real backup contents. No restore outside the temporary fixture.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-049",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Distinguish a quiet demo window from stale or skipped processing",
+      "source": "FU-1907, FU-1976, FU-1888; fresh-fill and source-gap variants in review-batch-11-sources.csv",
+      "fixture": "Read-only synthetic demo-daemon receipts and local trade-history export with fixed window watermarks; no exchange or credentials",
+      "procedure": "Compare three recorded windows: a processed trial with no fills; a processed trial with one matching venue fixture fill; and a stale/partial window without enough evidence. Repeat with duplicate receipt IDs.",
+      "pass": "Trial counts reflect distinct completed trial receipts. No-fill is stated only for a fully observed window; a verified fill matches the synthetic venue ID; stale or incomplete input is marked unknown. The check never claims profitability or infers a selector from a legacy run number.",
+      "fail": "No live trading, new orders, configuration changes, network access or execution-enabling change. Unknown state is not successful execution.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }
