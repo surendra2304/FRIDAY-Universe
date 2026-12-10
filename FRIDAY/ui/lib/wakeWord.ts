@@ -73,8 +73,8 @@ export function extractAfterWake(
    word originally shipped opt-in (off until armed); the owner reversed
    that — FRIDAY listens for her name out of the box, and only an
    explicit stored "off" (the Veil's "Disarm the wake word") turns her
-   off. Unreadable storage reads as unset, i.e. armed; the in-session
-   disarm still applies because setWakeArmedPref notifies listeners
+   off. If storage cannot be read, the initial preference is unchanged.
+   An explicit in-page choice takes effect before subscribers are notified,
    even when the persist itself fails. */
 
 export const WAKE_STORAGE_KEY = "friday.wakeWord";
@@ -101,6 +101,7 @@ export function saveWakeArmed(storage: WakeStorageLike, on: boolean): void {
 }
 
 let wakeListeners: Array<() => void> = [];
+const pageWakeOverrides = new WeakMap<Window, boolean>();
 
 export function subscribeWakeArmed(callback: () => void): () => void {
   wakeListeners = [...wakeListeners, callback];
@@ -111,10 +112,23 @@ export function subscribeWakeArmed(callback: () => void): () => void {
 
 export function getWakeArmedSnapshot(): boolean {
   if (typeof window === "undefined") return false;
-  return loadWakeArmed(window.localStorage);
+  const explicit = pageWakeOverrides.get(window);
+  if (explicit !== undefined) return explicit;
+  try {
+    return loadWakeArmed(window.localStorage);
+  } catch {
+    return true;
+  }
 }
 
 export function setWakeArmedPref(on: boolean): void {
-  if (typeof window !== "undefined") saveWakeArmed(window.localStorage, on);
+  if (typeof window !== "undefined") {
+    pageWakeOverrides.set(window, on);
+    try {
+      saveWakeArmed(window.localStorage, on);
+    } catch {
+      /* The page-local choice still applies when the storage getter throws. */
+    }
+  }
   for (const listener of wakeListeners) listener();
 }
