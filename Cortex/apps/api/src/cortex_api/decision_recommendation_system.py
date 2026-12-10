@@ -7,6 +7,7 @@ risk-return optimization, stakeholder analysis, and recommendation explanations.
 from __future__ import annotations
 
 import hashlib
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -163,6 +164,18 @@ class DecisionRecommendationSystem:
         alt = self._alternatives.get(alternative_id)
         if not alt:
             raise HTTPException(404, f"Alternative {alternative_id} not found")
+
+        if not isinstance(criterion_id, str) or criterion_id not in self._criteria:
+            raise HTTPException(404, "Decision criterion not found")
+
+        if isinstance(score, bool) or not isinstance(score, (int, float)):
+            raise HTTPException(422, "Decision score must be a finite number")
+        try:
+            finite_score = math.isfinite(score)
+        except (OverflowError, TypeError, ValueError):
+            finite_score = False
+        if not finite_score:
+            raise HTTPException(422, "Decision score must be a finite number")
 
         alt.criteria_scores[criterion_id] = score
         return alt
