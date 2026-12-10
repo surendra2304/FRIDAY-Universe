@@ -1,6 +1,6 @@
 # Isolated execution results 01
 
-Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`, except the explicitly named fix revision. Local fixtures used disposable input and no live agent, exchange, owner account, or publisher.
+Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`, except the explicitly named fix revision. Local fixtures used disposable input and no live agent, exchange, owner account, or publisher. The [combined review revision](https://github.com/surendra2304/FRIDAY-Universe/commit/6e469daa1a3a4a1abadd1851c8550b2dd76024cb) contains the same ten changed files for the five fixes below; all 35 regression cases ran successfully against those exact source versions.
 
 ## Implemented: UTP-094 (Stratex)
 
@@ -16,7 +16,11 @@ Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce
 
 ## Fixed false completion in FRIDAY dispatch (partial UTP-033 / UTP-047)
 
-[Dispatch revision 158d434](https://github.com/surendra2304/FRIDAY-Universe/commit/158d4342b7783b52626cb7591b78ffbbca3a5ecf) is on `dot/fix-dispatch-outcome-20261210`. Two tests found that a peer's HTTP 200 body explicitly saying `failed` was recorded as completed; sync and async now record the failure without retrying it as a network outage. A third test confirms that repeated HTTP 503 still opens only that peer's circuit. The actual dispatch bus and in-memory task-record store passed all three using local HTTP stubs, including a completed IntelX fixture and pending VyralX fixture when Futuris failed. Re-run with FRIDAY core dependencies: `FRIDAY_ENV=testing PYTHONPATH=FRIDAY/apps/core/src python3 -m unittest discover -s FRIDAY/tests -p test_dispatch_outcome_evidence.py`. No Oracle-backed persistence or production calls were exercised.
+[Dispatch revision 158d434](https://github.com/surendra2304/FRIDAY-Universe/commit/158d4342b7783b52626cb7591b78ffbbca3a5ecf) is on `dot/fix-dispatch-outcome-20261210`. Two tests found that a peer's HTTP 200 body explicitly saying `failed` was recorded as completed; sync and async now record the failure without retrying it as a network outage. A third test confirms that repeated HTTP 503 still opens only that peer's circuit. The actual dispatch bus and in-memory task-record store passed all three using local HTTP stubs, including a completed IntelX fixture and pending VyralX fixture when Futuris failed. Re-run with FRIDAY core dependencies: `FRIDAY_ENV=testing PYTHONPATH=FRIDAY/apps/core/src python3 -m unittest discover -s FRIDAY/tests -p test_dispatch_outcome_evidence.py`. No Oracle-backed persistence or production calls were exercised. The [follow-up revision](https://github.com/surendra2304/FRIDAY-Universe/commit/6e469daa1a3a4a1abadd1851c8550b2dd76024cb) keeps the original receipt and timestamp when an identical completion is delivered twice in one process. It also runs the actual router and dispatcher through all nine stub peers twice, with Futuris and then VyralX unavailable: each time eight independent receipts completed and one failed, with one transport call per ID. This takes the dispatch suite to five passing tests. It does not certify full request replay, dependent scheduling, production restarts, or real peer responses.
+
+## Fixed stale or failed VyralX QA evidence (partial UTP-021)
+
+[Candidate QA revision 7581ee0](https://github.com/surendra2304/FRIDAY-Universe/commit/7581ee0bb96d43149c3ad487d307dfffcc2c477b) is on `dot/fix-vyralx-qa-evidence-20261210`. A failed download no longer passes an old candidate file to the gates, and nonzero FFmpeg exits cannot yield passing loudness from partial metrics. Two regressions reproduced the original defects; all three new checks pass. The third uses real FFmpeg/FFprobe on locally generated audio and confirms measurable loudness and marker detection, while BGM remains unmeasured without dialogue timings. Re-run with `python3 -m unittest discover -s VyralX/tests -p test_candidate_qa_evidence.py`. No external download, account, finished video, or publication was involved.
 
 ## Other components assessed, not implemented or accepted on this evidence
 
