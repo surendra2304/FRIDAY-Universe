@@ -44,7 +44,12 @@ Rules that are never relaxed:
 
 - **Dummy credentials only.** Every key in the manifest is a literal
   `staging-dummy-…` placeholder. Production secrets are never copied into
-  the sandbox. Inter-agent URLs point at the staging ports on 127.0.0.1.
+  the sandbox. The launcher does not inherit ambient provider keys, alternate
+  database URLs or proxy settings. It requires a clean fixture checkout
+  without local dotenv files and uses a separate home directory for each agent.
+  Inter-agent URLs point at the staging ports on 127.0.0.1. These checks do
+  not isolate outbound traffic from the child processes: use a separate
+  sandbox with outbound restrictions before starting the fleet.
 - **Trading never runs.** Only Stratex's `dashboard.py` is started (that
   is all production's systemd unit runs); the trading bot/daemon is never
   started in staging, and the manifest pins `STRATEX_TRADING_ENABLED=false`.
@@ -106,11 +111,16 @@ for this sandbox: no container runtime, a multi-GB database image, and
 
 | Verdict | Meaning |
 |---|---|
-| PASS | Process alive under its cap, health = HTTP 200, probe answered HTTP < 500 (actual code and RSS printed) |
+| PASS | Process alive under its cap, health = HTTP 200, read-only probe = HTTP 2xx. Smoke evidence only, not a verified workflow. |
 | OOM-KILLED | Watchdog killed the tree for sustained RSS over the production cap |
 | BOOT-FAIL | Process exited during boot (exit code + captured log tail printed) |
 | FAIL | Health or probe failed on a live process |
 | EXEMPT | Declared staging-exempt in the manifest, with the reason printed |
+
+Redirects are not followed. Authentication errors, missing routes, and
+other non-2xx probe replies do not count as passes. The latest JSON report
+replaces the previous report atomically. A selection containing only
+exempt agents is inconclusive and returns a nonzero exit code.
 
 Safety rails built into the gate: a **pre-flight port check** refuses to
 run if any staging port is already bound (a leftover process answering in

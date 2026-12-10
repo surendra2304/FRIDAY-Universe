@@ -245,6 +245,20 @@ def resolve_python(cli_python: str | None) -> str:
 # processes as direct children for its whole lifetime — no detached
 # processes, no dependence on the state file for correctness.
 # --------------------------------------------------------------------------
+def validate_fixture_checkout(agent: dict) -> None:
+    """Do not start a staged agent in a checkout carrying local dotenv files."""
+    agent_root = (REPO_ROOT / agent["dir"]).resolve()
+    if agent_root != REPO_ROOT and REPO_ROOT not in agent_root.parents:
+        raise ValueError(f"{agent['name']} stage directory is outside the checkout")
+    for directory in {REPO_ROOT, agent_root}:
+        for name in (".env", ".env.local", ".env.production", ".env.staging"):
+            candidate = directory / name
+            if candidate.exists() or candidate.is_symlink():
+                raise ValueError(
+                    f"{agent['name']} stage requires a fixture-only checkout; found {name}."
+                )
+
+
 def spawn_agent(manifest: dict, agent: dict, python: str, detached: bool = False) -> subprocess.Popen:
     """Spawn one agent with output captured through a PIPE.
 
@@ -255,11 +269,13 @@ def spawn_agent(manifest: dict, agent: dict, python: str, detached: bool = False
     traceback entirely when output went straight to a file. The in-memory
     tail is the gate's reliable evidence; the log file is the durable copy.
     """
+    validate_fixture_checkout(agent)
     import collections
     import threading
 
     (RUN_DIR / "logs").mkdir(parents=True, exist_ok=True)
     (RUN_DIR / "tmp").mkdir(parents=True, exist_ok=True)
+    (RUN_DIR / "home" / agent["name"]).mkdir(parents=True, exist_ok=True)
     log_path = RUN_DIR / "logs" / f"{agent['name']}.log"
     proc = subprocess.Popen(
         [python, *[str(a) for a in agent["argv"]]],
@@ -352,20 +368,21 @@ def enforce_caps_once(procs: dict, caps: dict, over: dict) -> list[str]:
 # Commands
 # --------------------------------------------------------------------------
 def agent_env(manifest: dict, agent: dict) -> dict:
-    env = dict(os.environ)
+    # Don't leak parent provider keys, alternate DSNs, proxies, or private
+    # Python paths into a fixture process.
+    env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "TZ") if k in os.environ}
     env.update({k: str(v) for k, v in manifest.get("common_env", {}).items()})
     env.update({k: str(v) for k, v in agent.get("env", {}).items()})
     env["PORT"] = str(agent["port"])
-    pp = env.get("PYTHONPATH", "")
     # Mirror deploy/setup_fleet.sh exactly: PYTHONPATH=<agent path(s)>:$REPO_DIR
     # (the repo root carries the shared `mesh` package several agents import).
     # The manifest pythonpath field may hold several colon-separated entries.
     parts = [str(REPO_ROOT / p) for p in agent["pythonpath"].split(":") if p]
     parts.append(str(REPO_ROOT))
-    if pp:
-        parts.append(pp)
     env["PYTHONPATH"] = os.pathsep.join(parts)
-    env.setdefault("TMPDIR", str(RUN_DIR / "tmp"))
+    env["PYTHONNOUSERSITE"] = "1"
+    env["HOME"] = str(RUN_DIR / "home" / agent["name"])
+    env["TMPDIR"] = str(RUN_DIR / "tmp")
     return env
 
 
