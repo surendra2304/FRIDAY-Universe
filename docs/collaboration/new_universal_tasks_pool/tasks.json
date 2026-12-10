@@ -78,10 +78,10 @@
       "lane": "Stratex",
       "origin": "redesign",
       "title": "Reconcile one demo window against venue fixtures",
-      "source": "D02; FU-2047; FU-X24",
+      "source": "D02; FU-2047; FU-X24; Stratex.yaml FU-1351, FU-1360, FU-1545 et al. (review-batch-07-sources.csv)",
       "fixture": "Offline demo ledger and matched synthetic venue export; no exchange credentials",
-      "procedure": "Reconcile one populated demo window and an empty window. Include a signal missing a required forecast input.",
-      "pass": "Show matched/unmatched IDs, fees and realized P&L against expected fixture totals. The empty window is zero trades. The missing-input case has an explainable abstention and zero new orders.",
+      "procedure": "Compare a bounded demo daemon ledger and the corresponding synthetic venue positions and fill history for a populated window, a verified-empty window and a partially missing export. Each fixture shares one time zone and explicit start/end. Include a signal with a missing required forecast input.",
+      "pass": "Report fill and close counts, remaining positions, fees and net realized P&L from matching IDs; list mismatches and record venue-vs-daemon differences without silently filling gaps. Verified-empty means zero; missing export means incomplete. Missing forecast input causes an explainable abstention and zero new orders.",
       "fail": "Reject any reconciliation source marked live; no live trading, brokerage accounts, or orders.",
       "depends_on": [
         "UTP-005"
@@ -308,10 +308,10 @@
       "lane": "Cortex",
       "origin": "redesign",
       "title": "Reconcile escalation decisions with delivery receipts",
-      "source": "FU-0261 (TASK-COR-CANON-01); FU-1311 (TASK-CTX-016)",
+      "source": "FU-0261 (TASK-COR-CANON-01); FU-1311 (TASK-CTX-016); Cortex.yaml FU-1619, FU-1715, FU-1886 et al. (review-batch-07-sources.csv)",
       "fixture": "48-hour redacted synthetic escalation log and a local delivery sink",
-      "procedure": "Compare decisions and delivered receipts by tenant and ID in the same window, including duplicates, a pending delivery and a zero-decision tenant.",
-      "pass": "Return counts and an explicit undefined ratio for a zero denominator; distinguish pending and failed from delivered; duplicate retries cannot inflate deliveries.",
+      "procedure": "Freeze a half-open 48-hour fixture window. Compare distinct fired decisions and confirmed delivery receipts by tenant and action ID. Include duplicates, pending and failed attempts, boundary events, a zero-decision tenant and a tenant with incomplete log coverage.",
+      "pass": "Show deduplicated numerator (confirmed deliveries tied to decisions) and denominator (eligible fired decisions) for the same cohort and time window. A zero denominator reports undefined; incomplete logs report incomplete coverage. Separate pending and failed attempts, exclude out-of-window decisions, and prevent retries from inflating deliveries.",
       "fail": "A missing transport receipt is never counted as a delivered customer message. No real customer contact.",
       "depends_on": [
         "UTP-008"
@@ -323,10 +323,10 @@
       "lane": "FRIDAY",
       "origin": "new",
       "title": "Separate hearing, understanding, and speaking in the voice baseline",
-      "source": "Owner reports FRIDAY sometimes hears him but replies are unreliable; UTP-001 and UTP-016 test different later behaviors",
+      "source": "Owner reports FRIDAY sometimes hears him but replies are unreliable; UTP-001 and UTP-016 test different later behaviors; FRIDAY.yaml FU-0993, FU-1024, FU-1383 and FU-1630 et al. (review-batch-07-sources.csv)",
       "fixture": "Scripted LiveKit test room with short synthetic or consented Telugu, English and mixed-language audio; independent output capture",
-      "procedure": "Run two fixed utterances per language condition in quiet, then repeat with a bounded noise fixture. Save input playback receipt, transcript, extracted intent and returned audio independently.",
-      "pass": "Each quiet fixture recognizes the intended request, emits one intelligible audible response, and records speech-end to first-audio delay. Record transcript/intent accuracy and audio failures separately for noise; do not pool them into one pass.",
+      "procedure": "Run two fixed utterances per language condition in quiet, then repeat with a bounded noise fixture. Save input playback receipt, transcript, extracted intent and returned audio independently. For quiet-window acceptance, show each probe’s latency and behavior verdict with measured timing boundaries. Separately record owner real-use feedback only after a consented live session on the owner path.",
+      "pass": "Each quiet fixture recognizes the intended request, emits one intelligible audible response, and records speech-end to first-audio delay. Record transcript/intent accuracy and audio failures separately for noise; do not pool them into one pass. Mark the owner real-use result as not run until the owner has actually completed it. Keep per-probe timings and pass/fail separate from the owner verdict; do not invent a historical latency threshold.",
       "fail": "Missing transcript, wrong intent, empty output stream or no playback are distinct failures. Do not count a text-only response as voice success.",
       "depends_on": [],
       "status": "proposed"
@@ -536,6 +536,19 @@
       "procedure": "Seed two distinct resolved forecast IDs and one unresolved forecast. Run one scoring cycle and read scores in a fresh session. Repeat with the same IDs after reinitializing the worker against the same store.",
       "pass": "Each resolved forecast ID maps to exactly one persisted score whose outcome matches the fixture, and the unresolved ID maps to none. After replay the two IDs and score values match the first result; report new versus existing writes separately. Report persistence separately from forecast skill.",
       "fail": "Reject duplicate or conflicting scores for a forecast ID. Never label a successful scoring job as proof of accuracy; predictive quality is measured by UTP-019.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-040",
+      "lane": "IntelX",
+      "origin": "redesign",
+      "title": "Prove a watch is armed or delivered without confusing the two",
+      "source": "IntelX.yaml FU-1515; FU-1760; FU-1774; other fast-lane family members and their unresolved historical grades in review-batch-07-sources.csv",
+      "fixture": "Local configured read-only watch with a synthetic allowed feed, fixed clock and mock alert sink; no real message or account",
+      "procedure": "Arm one watch for a harmless, synthetic source update. Start with a valid watch predicate and an unchanged feed; capture persisted watch identity and next due observation. Then deliver one matching observation through the normal watch path and replay the same event.",
+      "pass": "The unchanged feed reports an armed waiting state with watch ID and schedule and zero delivery receipts. The matching observed item creates exactly one correlated mock delivery receipt with the correct source link and observation timestamp. Replaying it leaves the count at one. Record armed, delivery pending and delivered as distinct states.",
+      "fail": "A health response or silence without positive watch evidence is not proof the watch is armed. No third-party send or live switch change.",
       "depends_on": [],
       "status": "proposed"
     }

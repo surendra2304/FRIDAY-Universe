@@ -38,3 +38,4 @@ UTP-036,IntelX,redesign,proposed,"Keep unsynthesized evidence without presenting
 UTP-037,Cortex,redesign,proposed,"Reject incomplete recommendation inputs instead of inventing scores"
 UTP-038,Memora,redesign,proposed,"Verify the same memory across all three sharing scopes"
 UTP-039,Futuris,redesign,proposed,"Read back one persisted score per forecast after a replay"
+UTP-040,IntelX,redesign,proposed,"Prove a watch is armed or delivered without confusing the two"
