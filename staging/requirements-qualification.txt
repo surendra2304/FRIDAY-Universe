@@ -1,0 +1,11 @@
+# Direct fixture dependencies used by the qualification worker (Python 3.12).
+aiosqlite==0.20.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+SQLAlchemy==2.1.10
+greenlet==3.5.6
+oracledb==26.2.0
+structlog==26.1.0
+openai==3.66.0
+anthropic==1.17.0
+httpx==0.29.0

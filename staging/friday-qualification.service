@@ -1,0 +1,28 @@
+[Unit]
+Description=FRIDAY isolated qualification worker
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=friday-qualification
+StateDirectoryMode=0700
+WorkingDirectory=/opt/friday-qualification/current
+ExecStart=/opt/friday-qualification/venv/bin/python staging/qualification_worker.py --stage-state /var/lib/friday-qualification
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=15
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077
+MemoryMax=384M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target
