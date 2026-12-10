@@ -3863,6 +3863,36 @@
         "UTP-032"
       ],
       "status": "implemented"
+    },
+    {
+      "id": "UTP-277",
+      "lane": "Cortex",
+      "origin": "new",
+      "title": "Suppress drafts for opt-out aliases within the same tenant",
+      "source": "During Cortex draft-only fixture work, a second contact row could bypass an opt-out recorded on another row with the same email or phone.",
+      "fixture": "Synthetic prospects from two tenants, with a deliberately opted-out row, separate email and phone matches and an unrelated allowed row. No calls, sends, or business accounts.",
+      "procedure": "Run the real draft planner with the opted-out row first and last; verify exact contact matches under the same tenant are suppressed and exercise unrelated and cross-tenant controls.",
+      "pass": "No draft for any same-tenant matching alias regardless of row order. Unrelated synthetic contact remains eligible for a draft; the other tenant is not suppressed by this tenant's opt-out.",
+      "fail": "Opt-out depends on row order, an alias gets a draft, suppression crosses tenant boundaries, or the draft-only fixture sends anything.",
+      "depends_on": [
+        "UTP-009"
+      ],
+      "status": "implemented"
+    },
+    {
+      "id": "UTP-278",
+      "lane": "Forge",
+      "origin": "new",
+      "title": "Read back artifact manifests and refuse missing or changed files",
+      "source": "A consumer-path fixture exposed that Forge ArtifactManager cannot serialize its slots-backed metadata and needed a byte-integrity check on readback.",
+      "fixture": "An independently written arithmetic script and disposable local artifact root; negative controls are a missing file, a same-length byte change, and an invalid root. No external delivery or arbitrary generated code.",
+      "procedure": "Store the owned script through ArtifactManager, read its manifest, verify its digest against stored bytes, then run the known script in an isolated local Python process. Repeat manifest lookup with missing and changed artifacts.",
+      "pass": "The manifest serializes the stored metadata and verified digest. The owned script prints 38. Missing or changed bytes do not return a valid manifest; no out-of-root directory is created.",
+      "fail": "Valid slots metadata fails to serialize, a changed artifact appears intact, an invalid root modifies an outside directory, or the fixture triggers a real external tool.",
+      "depends_on": [
+        "UTP-007"
+      ],
+      "status": "implemented"
     }
   ]
 }
