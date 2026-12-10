@@ -259,4 +259,18 @@ class HardenedGateway:
                 pool and key and pool.quarantine(key)
                 raise
 
-        return await with_retries(call, self.config.max_retries)
+        # The caller's deadline covers all attempts and retry backoff together.
+        # Keep the inner cancellation handling so abandoned probes release permits.
+        timeout = request.timeout_seconds or self.config.request_timeout_seconds
+        try:
+            return await asyncio.wait_for(with_retries(call, self.config.max_retries), timeout)
+        except TimeoutError:
+            # Keep the typed timeout, not a transport's private error message.
+            timed_out = True
+        except Exception:
+            timed_out = False
+
+        # Raise outside the handler so the raw provider failure is not chained.
+        if timed_out:
+            raise TimeoutError("Inference provider deadline exceeded")
+        raise ProviderUnavailable("Inference provider request failed")
