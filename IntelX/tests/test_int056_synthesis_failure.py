@@ -144,3 +144,19 @@ async def test_succeeding_gateway_uses_llm_draft():
     ]
     assert result.overall_confidence_label == "High"
     assert "SYNTHESIS FAILED" not in result.report_markdown
+
+
+@pytest.mark.asyncio
+async def test_failed_integrity_cannot_reenter_as_a_grounded_excerpt():
+    """An active claim missing its source may appear only as unverified."""
+    claim = {**_claims()[0], "source_id": "missing-source", "status": "ACTIVE"}
+    result = await SynthesizerAgent(
+        gateway=FailingGateway(ProviderError("fixture provider unavailable"))
+    ).execute(objective="Compare anode energy densities", claims=[claim], session=object())
+
+    report, appendix = result.report_markdown.split("## Unverified Observations & Inferences")
+    assert claim["text"] not in report
+    assert claim["text"] in appendix
+    assert "Citation integrity check failed" in appendix
+    assert not result.findings
+    assert "No mechanically verified excerpts" in result.executive_summary

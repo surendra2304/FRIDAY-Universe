@@ -450,7 +450,8 @@ class SynthesizerAgent(BaseAgent):
             )
 
             # If LLM draft findings lacked grounded claims, synthesize directly from verified claims
-            if not grounded_findings and claims:
+            if not grounded_findings and not synthesis_failed:
+                fallback_findings = []
                 for c in claims[:5]:
                     cid = getattr(c, "id", None) or (c.get("id") if isinstance(c, dict) else None)
                     ctext = getattr(c, "text", None) or (
@@ -464,7 +465,7 @@ class SynthesizerAgent(BaseAgent):
                     except (ValueError, TypeError):
                         conf_val = 0.85
                     if ctext:
-                        grounded_findings.append(
+                        fallback_findings.append(
                             {
                                 "statement": ctext,
                                 "confidence": conf_val,
@@ -472,6 +473,24 @@ class SynthesizerAgent(BaseAgent):
                                 "claim_ids": [cid] if cid else [],
                             }
                         )
+
+                grounded_findings, _ = filter_and_ground_findings(
+                    fallback_findings, claims_by_id, integrity_by_claim=integrity_by_claim
+                )
+
+            if synthesis_failed:
+                # Return only vetted excerpts to API consumers; the Markdown
+                # appendix preserves the rejected excerpts with their reasons.
+                draft.key_findings = [DraftFinding.model_validate(f) for f in grounded_findings]
+                if not grounded_findings:
+                    qualification = (
+                        "No mechanically verified excerpts are available."
+                        if integrity_by_claim is not None
+                        else "No grounded excerpts are available."
+                    )
+                    draft.executive_answer = f"{draft.executive_answer.split(';', 1)[0]}. {qualification}"
+                    draft.gaps[-1] = qualification
+                    synthesis_failure = f"{draft.gaps[0]} {qualification}"
 
             # Overall confidence: max finding confidence that passed groundedness
             if grounded_findings:
