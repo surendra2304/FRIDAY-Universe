@@ -364,7 +364,7 @@ async def delegate_task(
         # told work was done that never ran, and FRIDAY's receipt
         # verification failed with "the peer returned no receipt". Schedule
         # the same supervised background execution POST /tasks uses and
-        # report the honest RUNNING state; completion is observable via the
+        # report PENDING until a worker actually starts; completion is observable via the
         # status endpoint and the completion webhook when a callback_url
         # was supplied.
         # TASK-FRG-038: execute_now used to await the whole DAG + battery
@@ -389,14 +389,17 @@ async def delegate_task(
         return TaskResultModel(
             task_id=envelope.task_id,
             target_agent="forge",
-            status="RUNNING",
+            status="PENDING",
             result={
                 "forge_task_id": task.id,
                 "goal": task.goal,
-                "state": "RUNNING",
+                "state": "PENDING",
                 "plan_stages": _plan_stage_count(plan),
             },
-            summary=f"Forge accepted engineering goal '{goal[:60]}...' (Task ID: {task.id}) and scheduled it for execution; status is RUNNING, not complete.",
+            summary=(
+                f"Forge queued engineering goal '{goal[:60]}...' (Task ID: {task.id}). "
+                "Poll task status to see when execution starts."
+            ),
             execution_time_ms=lat,
         )
 
