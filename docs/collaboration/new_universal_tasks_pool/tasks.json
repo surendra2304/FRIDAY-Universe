@@ -2137,6 +2137,71 @@
       "fail": "A departed caller receives output, a surviving caller loses its output, work lingers after the last cancellation, or retry reuses a cancelled job. No quota spend or real credentials.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-163",
+      "lane": "VyralX",
+      "origin": "redesign",
+      "title": "Prevent duplicate media projects when FRIDAY retries after a lost reply",
+      "source": "FU-0060 calls out stale dispatch and persistence assumptions. The current local VyralX/app/services/task_dispatch.py project.create route derives or accepts a project key, reads VideoProject, and checks settings consistency. Historical host and credential assumptions are not carried forward.",
+      "fixture": "Durable disposable local VyralX project store, current project.create dispatch entry point, one synthetic source and owned project and stub transport; no download or publication.",
+      "procedure": "Submit a repeatable request without a project key, interrupt transport after the first commit but before the caller gets a reply, and retry after reopening the store. Repeat with an explicit fixture key, then reuse that key with altered settings.",
+      "pass": "Original and retry share one stable project key and project ID in each two-attempt case. The altered retry returns a typed conflict, and persisted counts and original settings are unchanged. No render job or publish request is created.",
+      "fail": "A second project, a silent mutation, or a success receipt after a conflict fails; success at project creation is not proof of later rendering.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-164",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Keep the chosen ULTRON theme when old preferences reappear",
+      "source": "FU-0356; pinned FRIDAY/ui/lib/theme.ts records the owner choosing ULTRON and later removing Halo. The older request for both themes is stale; existing layout and motion tasks are separate.",
+      "fixture": "FRIDAY theme resolver plus local ThemeRoot in a disposable browser profile; do not modify owner preferences or redesign the visual system.",
+      "procedure": "Load a supported ULTRON link, stale Halo in storage, a stale Halo query with supported stored value, and an unknown query with empty storage. Reload the valid choice and exercise the same resolution on initial server render and client hydration.",
+      "pass": "Every case displays the shipped ULTRON theme. Supported identifiers survive reload; unsupported values do not resolve to a different visual state; there is no initial flash of another theme.",
+      "fail": "Old or misspelled input selects an unshipped theme, mounting visibly flashes a different theme, or switching locally writes an unsupported value.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-165",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Recover a mixed-language voice turn once after interruption and reconnect",
+      "source": "FU-X02 combined follow-up goes beyond UTP-016 and UTP-060; it joins code-switching, genuine interruption and session recovery in one scenario.",
+      "fixture": "Isolated FRIDAY/Inference test voice room; permitted Telugu–English fixture, canned background TV/noise from owned samples, stub provider, counted no-op response.",
+      "procedure": "Capture an uninterrupted baseline. Start a mixed-language request, play background speech during the system reply, then interrupt with the fixture speaker’s changed intent. Drop the connection after the corrected request is acknowledged; reconnect and resume the same conversation.",
+      "pass": "Background speech alone does not dispatch work. The deliberate interruption stops the original utterance, the corrected intent is heard in the reply after reconnect, and exactly one final receipt is visible for that corrected request.",
+      "fail": "Any false dispatch, lost correction, cross-session receipt, second completion or answer based on the cancelled intent fails. Record separate transcript, intent, playback and replay evidence.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-166",
+      "lane": "IntelX",
+      "origin": "redesign",
+      "title": "Deliver one syndicated finding to the right subscriber without erasing provenance",
+      "source": "FU-X03 combined follow-up. UTP-004 covers cited fanout; UTP-053 covers subscriber scope; this preserves both together when multiple publisher URLs point to the same upstream document.",
+      "fixture": "Disposable IntelX and Cortex subscription fixtures, a synthetic upstream document, two syndication copies with different URLs, and a second independent source reporting a distinct finding. No external fetch, CRM mutation or outbound message.",
+      "procedure": "Replay the two copies in reverse order after a consumer retry; include an allowed and a disallowed tenant and a distinct finding with its own source. Inspect both the source graph and consumer outbox.",
+      "pass": "Both copies point to the same upstream source and one persisted finding; the distinct source remains independently traceable. The authorized outbox records exactly one acknowledged receipt per distinct finding and the other tenant gets zero.",
+      "fail": "A derivative URL becomes a second independent confirmation; the downstream receipt has no source chain, or the wrong tenant sees either source.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-167",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Keep independent experiment evidence when a shared lesson is revoked",
+      "source": "FU-X16 combined Forge/Memora follow-up; UTP-029 covers local rollback, UTP-052 cross-agent deadlines, neither establishes per-agent experimental evidence with a scoped lesson revocation.",
+      "fixture": "Two disposable Forge variations of a harmless fixture project with distinct test artifacts and independent run IDs; two Memora fixture scopes and a no-op tool output collector.",
+      "procedure": "Run the projects with different known output digests and different owners. Promote the one allowed summary to Memora after inspecting both results. Revoke the summary grant and reopen the reader without deleting either authorized owner’s original evidence.",
+      "pass": "Two original result receipts remain separately readable only by their authorized owners, each with exact revision, outcome and digest. The recipient can see the allowed summary before revocation and neither its text nor private artifact after; the uncoupled run is unchanged.",
+      "fail": "A global success overwrites either run, a private artifact is copied into the lesson, or a warmed cache exposes the revoked summary after restart.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }

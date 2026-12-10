@@ -161,3 +161,8 @@ UTP-159,Stratex,redesign,proposed,Keep the demo GDP advisory within its declared
 UTP-160,Integration,redesign,proposed,Keep collaboration validation and regression results independent
 UTP-161,FRIDAY,redesign,proposed,Check honest memory absence without freezing one spoken phrase
 UTP-162,Inference,new,proposed,Cancel an unused shared model request without cancelling another caller
+UTP-163,VyralX,redesign,proposed,Prevent duplicate media projects when FRIDAY retries after a lost reply
+UTP-164,FRIDAY,redesign,proposed,Keep the chosen ULTRON theme when old preferences reappear
+UTP-165,FRIDAY,redesign,proposed,Recover a mixed-language voice turn once after interruption and reconnect
+UTP-166,IntelX,redesign,proposed,Deliver one syndicated finding to the right subscriber without erasing provenance
+UTP-167,Forge,redesign,proposed,Keep independent experiment evidence when a shared lesson is revoked

@@ -5,7 +5,7 @@ This separate queue is for selected, redesigned work and new assignments that cl
 ## Start here
 
 1. Open [the index](index.csv) and [task definitions](tasks.json).
-2. Advance the ten independent lanes together. [Batch 03](review-batch-03.md) gives each agent an isolated first stress scenario. Voice reliability (UTP-023) gates the sourced voice journey, not independent specialist work. Begin agent execution and behavioral testing after the task-design phase.
+2. Advance the ten independent lanes together. [Batch 03](review-batch-03.md) gives each agent an isolated first stress scenario. Voice reliability (UTP-023) gates the sourced voice journey, not independent specialist work. Execute ready tasks while source review and task design continue.
 3. A task counts as implemented only with a revision and a passing check. Production-verified is separate and requires evidence from the normal entry point. A health response is not a completed journey. The owner microphone session and deployments are not implied by these proposals.
 
 Each row specifies an input/entry point, expected output, failure case, dependencies, and source or documented gap. Attach sanitized evidence with actual result, target, time, and revision. Keep repeats as receipts, not new tasks, unless they prove a different behavior. Illustrative source links are in the original [assignment index](../muse_execution/redesign/index.csv) and [dispatch notes](../muse_execution/START_HERE.md).
@@ -14,7 +14,7 @@ All exchange testing is offline/demo only. No live trading, paid spend, producti
 
 ## Current queue
 
-162 assignments: 146 redesigns and 16 newly scoped tasks. [Batch 05](review-batch-05.md), [Batch 06](review-batch-06.md), and [Batch 07](review-batch-07.md) record dispositions for 406 historical assignments across eight repeat-run families. [Batch 08](review-batch-08.md) records 16 additional Forge and Inference decisions. [Batch 09](review-batch-09.md) records 29 assignments held for missing authoritative sources. See [the second source review batch](review-batch-02.md) for what was combined and why. All 2,100 indexed records have a queue decision, including [273 explicit holds](holds-index.csv). UTP-013 (pool validator), UTP-037 (Cortex refusal receipt), UTP-078 (Stratex Binance demo boundary), UTP-094 (Stratex archive reader), UTP-156 (Inference rolling quota replay), UTP-157 (Cortex decision sensitivity), and UTP-158 (Memora retention input) are implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
+167 assignments: 151 redesigns and 16 newly scoped tasks. [Batch 05](review-batch-05.md), [Batch 06](review-batch-06.md), and [Batch 07](review-batch-07.md) record dispositions for 406 historical assignments across eight repeat-run families. [Batch 08](review-batch-08.md) records 16 additional Forge and Inference decisions. [Batch 09](review-batch-09.md) records 29 assignments held for missing authoritative sources. See [the second source review batch](review-batch-02.md) for what was combined and why. All 2,100 indexed records have a queue decision, including [271 explicit holds](holds-index.csv). UTP-013 (pool validator), UTP-037 (Cortex refusal receipt), UTP-078 (Stratex Binance demo boundary), UTP-094 (Stratex archive reader), UTP-156 (Inference rolling quota replay), UTP-157 (Cortex decision sensitivity), and UTP-158 (Memora retention input) are implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
 
 [Batch 10](review-batch-10.md) widens duplicate review. [Batch 11](review-batch-11.md) follows up on the 170 candidate assignments and records which are only partially resolved.
 
@@ -74,7 +74,9 @@ See [review coverage](review-summary.md) for exact counts and the separately log
 
 [Task-design review 01](task-design-review-01.md) records the 72 newly resolved holds and four added definitions. It does not change implementation status.
 
-[Isolated execution results 01](fixture-results-01.md) distinguishes implemented work from component checks and untested owner workflows. [Staged qualification](staged-qualification.md) gives the next entry point and required evidence for each lane.
+[Task-design review 02](task-design-review-02.md) adds five scenarios with separate pass and fail conditions.
+
+[Isolated execution results 01](fixture-results-01.md) distinguishes implemented work from component checks and untested owner workflows. [Pool execution 02](pool-execution-02.md) records the new Stratex offline pass and separate Inference and FRIDAY component checks. [Staged qualification](staged-qualification.md) gives the next entry point and required evidence for each lane.
 
 ## Verify the pool offline
 

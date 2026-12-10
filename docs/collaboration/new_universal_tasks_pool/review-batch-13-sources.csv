@@ -4,7 +4,7 @@ FU-0009,Integration,TASK-REL-047-R1,/sections/batch_1a_stratex/batch/records/3,h
 FU-0014,Stratex,TASK-STR-CERT-B1A-01,/sections/batch_1a_stratex/batch/records/8,historical_parent_only,,Check each child result; do not open one additional parent execution.
 FU-0028,FRIDAY,TASK-FRD-CERT-B1B-01,/sections/batch_1b_friday_voice/batch/records/6,historical_parent_only,,Bundle references separate member work and proof; no independent all-pass claim.
 FU-0044,FRIDAY,TASK-VOI-CERT-B1B-02,/sections/batch_1b_friday_voice/batch/records/22,historical_parent_only,,Bundle references separate member work and proof; no independent all-pass claim.
-FU-0060,VyralX,TASK-VYR-002,/sections/batch_1c_onwards_weak_rest/sub_slices/0/records/1,hold_successor_binding,UTP-010,Old failed dispatch and auth errors do not prove current VyralX behavior. Identify exact supported successor before revisiting live scope.
+FU-0060,VyralX,TASK-VYR-002,/sections/batch_1c_onwards_weak_rest/sub_slices/0/records/1,redesign,UTP-163,"Current project.create retry contract, typed conflict and durable project key; no stale host or credential assumptions."
 FU-0083,Integration,TASK-REL-052,/sections/batch_1c_onwards_weak_rest/sub_slices/2/records/6,historical_evidence,UTP-085,"Prior CI-only evidence reference, not release or product proof."
 FU-0097,FRIDAY,TASK-REL-021,/sections/batch_1c_onwards_weak_rest/sub_slices/5/records/1,redesigned_scope,UTP-110,Preserve prompt budget and grounded source output; never reopen legacy route policy.
 FU-0132,Integration,TASK-WF-011,/sections/batch_1c_onwards_weak_rest/sub_slices/8/records/0,redesigned_scope,UTP-111,Preserve protected tests and repair outcome under genuinely comparable tests.
