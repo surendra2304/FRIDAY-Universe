@@ -868,6 +868,16 @@ class OrchestratorCore:
             if not executed:
                 break
 
+        # UTP-041: leaving the execution loop is not a completion signal.
+        # A paused/cancelled task or a stalled/iteration-limited DAG must
+        # not enter verification and self-repair (which can modify files
+        # and call providers). Re-read the persisted state at this boundary.
+        task = await self.store.get_task(task_id)
+        if task is None:
+            raise ValueError(f"Task '{task_id}' not found")
+        if task.state not in (TaskState.COMPLETED, TaskState.FAILED):
+            return task
+
         # TASK-FRG-010 backstop: a plan whose DAG contained no tester
         # gate (or whose files changed after it ran) reaches verification
         # with the same hole the in-DAG gate guards. Run the completeness
