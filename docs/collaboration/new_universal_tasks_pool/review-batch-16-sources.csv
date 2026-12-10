@@ -3,7 +3,7 @@ FU-0022,FRIDAY,TASK-VOI-004-R1,/sections/batch_1b_friday_voice/batch/records/0,U
 FU-0023,FRIDAY,TASK-VOI-005-R1,/sections/batch_1b_friday_voice/batch/records/1,UTP-122,redesigned_scope,Capture actual served-mode and quota decision through synthetic provider stubs. Historic vendor/quotas may differ; no real key probing.
 FU-0024,FRIDAY,TASK-FRD-017-R1,/sections/batch_1b_friday_voice/batch/records/2,UTP-118,redesigned_scope,Return the verified local recall without an unbounded remote wait.
 FU-0025,FRIDAY,TASK-VOI-009-R1,/sections/batch_1b_friday_voice/batch/records/3,UTP-122,redesigned_scope,Capture actual served-mode and quota decision through synthetic provider stubs. Historic vendor/quotas may differ; no real key probing.
-FU-0026,FRIDAY,TASK-WEB-002-R1,/sections/batch_1b_friday_voice/batch/records/4,,defer_current_surface_mapping,Historical web surface requirements and reference need current mapping; no deploy.
+FU-0026,FRIDAY,TASK-WEB-002-R1,/sections/batch_1b_friday_voice/batch/records/4,UTP-133,redesigned_scope,Validate fixture build identity and actual font files; live deployment and current selection stay separate.
 FU-0027,FRIDAY,TASK-LAP-001-R1,/sections/batch_1b_friday_voice/batch/records/5,,defer_local_device_scope,"Real laptop control is separate, requires device access and intended scope; do not operate the device."
 FU-0031,FRIDAY,TASK-REL-010-R1,/sections/batch_1b_friday_voice/batch/records/9,UTP-122,redesigned_scope,Capture actual served-mode and quota decision through synthetic provider stubs. Historic vendor/quotas may differ; no real key probing.
 FU-0032,FRIDAY,TASK-REL-012-R1,/sections/batch_1b_friday_voice/batch/records/10,UTP-059,redesign,Keep at least 12 stored exchanges and verify all render through normal history entry point.
@@ -17,7 +17,7 @@ FU-0039,FRIDAY,TASK-REL-044-R1,/sections/batch_1b_friday_voice/batch/records/17,
 FU-0040,FRIDAY,TASK-FRD-006-R1,/sections/batch_1b_friday_voice/batch/records/18,UTP-047,reuse_probe,"Capability-matched memory routing, not wrong peer success."
 FU-0041,FRIDAY,TASK-FRD-014-R1,/sections/batch_1b_friday_voice/batch/records/19,UTP-002,reuse_probe,Keep exact remembered synthetic fact in the answer.
 FU-0042,FRIDAY,TASK-FRD-021-R1,/sections/batch_1b_friday_voice/batch/records/20,UTP-120,redesigned_scope,"Keep snapshot figures traceable across a five-turn, demo-only voice fixture."
-FU-0043,FRIDAY,TASK-UI-FONTS-001-R1,/sections/batch_1b_friday_voice/batch/records/21,,defer_current_surface_mapping,"Compare active webfont delivery against current surface, no duplicate legacy deployment."
+FU-0043,FRIDAY,TASK-UI-FONTS-001-R1,/sections/batch_1b_friday_voice/batch/records/21,UTP-133,redesigned_scope,Validate fixture build identity and actual font files; live deployment and current selection stay separate.
 FU-0047,FRIDAY,TASK-VOICE-ROOM-001-R1,/sections/batch_1b_friday_voice/batch/records/25,UTP-058,redesign,Fresh room per call and exactly one remote agent audio track.
 FU-0048,FRIDAY,TASK-VOICE-DISPATCH-001-R1,/sections/batch_1b_friday_voice/batch/records/26,UTP-058,redesign,Dispatch matches fixture room and actual worker; not a bare join with no audio.
 FU-0049,FRIDAY,TASK-VOI-006-R1,/sections/batch_1b_friday_voice/batch/records/27,UTP-120,redesigned_scope,"Keep snapshot figures traceable across a five-turn, demo-only voice fixture."
@@ -27,6 +27,6 @@ FU-0052,FRIDAY,TASK-FRD-015-R1,/sections/batch_1b_friday_voice/batch/records/30,
 FU-0053,FRIDAY,TASK-WF-006-R1,/sections/batch_1b_friday_voice/batch/records/33,UTP-085;UTP-104,reuse_probe,Keep empty discovery and genuine nonempty passing positive control.
 FU-0054,FRIDAY,TASK-FRD-CERT-B1B-01C,/sections/batch_1b_friday_voice/batch/records/36,,historical_parent,"Repartition C references existing members, not independent evidence."
 FU-0055,FRIDAY,TASK-FRD-CERT-B1B-01D,/sections/batch_1b_friday_voice/batch/records/37,,historical_parent,"Repartition D references existing members, not independent evidence."
-FU-0056,FRIDAY,TASK-FRD-CERT-B1B-01E,/sections/batch_1b_friday_voice/batch/records/38,,defer_current_surface_mapping,Repartitioned standalone font claim overlaps FU-0043; resolve current UI surface.
+FU-0056,FRIDAY,TASK-FRD-CERT-B1B-01E,/sections/batch_1b_friday_voice/batch/records/38,UTP-133,redesigned_scope,Validate fixture build identity and actual font files; live deployment and current selection stay separate.
 FU-0057,FRIDAY,TASK-VOI-CERT-B1B-02C,/sections/batch_1b_friday_voice/batch/records/39,,historical_parent,Voice repartition C; per-record proof needed.
 FU-0058,FRIDAY,V1-AC-04,/sections/batch_1b_friday_voice/batch/records/40,UTP-023,hold_owner_acceptance_scope,Actual owner language and continued live performance must not be inferred from scripted local fixtures.
