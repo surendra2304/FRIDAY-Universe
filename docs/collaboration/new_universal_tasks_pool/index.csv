@@ -244,3 +244,17 @@ UTP-242,Forge,redesign,proposed,Separate authorization to inspect a local utilit
 UTP-243,Forge,redesign,proposed,Run a five-case reliability battery without granting a generated artifact extra permission
 UTP-244,Integration,redesign,proposed,Create a synthetic life-calendar artifact and keep local generation separate from delivery
 UTP-245,Stratex,redesign,proposed,Validate research provenance and flags without activating synthetic strategies
+UTP-246,Stratex,redesign,proposed,Keep incomplete market bars out of offline research at every time resolution
+UTP-247,Stratex,redesign,proposed,Compare versioned research variants on independent offline fixtures
+UTP-248,Stratex,redesign,proposed,Explain which demo-only constraints won when fixture requests overlap
+UTP-249,Stratex,redesign,proposed,Check numeric units and invalid inputs in an offline research calculator
+UTP-250,Stratex,redesign,proposed,Keep archived depth and chart annotations tied to observed fixture data
+UTP-251,Stratex,redesign,proposed,Record one traceable result from a synthetic research desk
+UTP-252,Stratex,redesign,proposed,Keep simulated scenario comparisons separate from real decision or deployment claims
+UTP-253,Stratex,redesign,proposed,Compare two local research snapshots without treating a spread as an executable opportunity
+UTP-254,Sentinel,redesign,proposed,Validate an audit schema plan without migrating a live database
+UTP-255,Forge,redesign,proposed,Verify sandbox requirements with a read-only configuration check
+UTP-256,Integration,redesign,proposed,Keep console connection failure distinct from known service or incident causes
+UTP-257,FRIDAY,redesign,proposed,Keep an unavailable sign-in state distinct from failure to complete a real task
+UTP-258,Stratex,redesign,proposed,Render a dated demo ledger report without sending it to a real channel
+UTP-259,Inference,redesign,proposed,Expose aggregate provider readiness without including credential material

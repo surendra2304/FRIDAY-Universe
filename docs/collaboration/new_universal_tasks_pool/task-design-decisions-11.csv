@@ -1,0 +1,39 @@
+assignment_id,previous,new_task,redesigned_scope
+FU-0165,hold_production_schema_scope,UTP-254,Validate an audit schema plan without migrating a live database
+FU-0197,hold_defensive_sandbox_scope,UTP-255,Verify sandbox requirements with a read-only configuration check
+FU-0206,hold_network_interface_scope,UTP-255,Verify sandbox requirements with a read-only configuration check
+FU-0321,hold_live_surface_identity,UTP-256,Keep console connection failure distinct from known service or incident causes
+FU-0369,hold_real_credential_scope,UTP-257,Keep an unavailable sign-in state distinct from failure to complete a real task
+FU-0374,hold_historical_incident_evidence,UTP-256,Keep console connection failure distinct from known service or incident causes
+FU-0461,hold_demo_research_scope,UTP-248,Explain which demo-only constraints won when fixture requests overlap
+FU-0466,hold_demo_research_scope,UTP-248,Explain which demo-only constraints won when fixture requests overlap
+FU-0467,hold_demo_research_scope,UTP-248,Explain which demo-only constraints won when fixture requests overlap
+FU-0686,hold_external_delivery_scope,UTP-258,Render a dated demo ledger report without sending it to a real channel
+FU-0689,hold_demo_research_scope,UTP-248,Explain which demo-only constraints won when fixture requests overlap
+FU-0694,hold_demo_research_scope,UTP-248,Explain which demo-only constraints won when fixture requests overlap
+FU-0695,hold_demo_research_scope,UTP-248,Explain which demo-only constraints won when fixture requests overlap
+FU-0787,hold_demo_research_scope,UTP-248,Explain which demo-only constraints won when fixture requests overlap
+FU-0789,hold_demo_research_scope,UTP-248,Explain which demo-only constraints won when fixture requests overlap
+FU-0791,hold_demo_research_scope,UTP-246,Keep incomplete market bars out of offline research at every time resolution
+FU-0813,hold_demo_research_scope,UTP-247,Compare versioned research variants on independent offline fixtures
+FU-0814,hold_demo_research_scope,UTP-247,Compare versioned research variants on independent offline fixtures
+FU-0815,hold_demo_research_scope,UTP-247,Compare versioned research variants on independent offline fixtures
+FU-0816,hold_demo_research_scope,UTP-247,Compare versioned research variants on independent offline fixtures
+FU-0817,hold_demo_research_scope,UTP-247,Compare versioned research variants on independent offline fixtures
+FU-0818,hold_demo_research_scope,UTP-246,Keep incomplete market bars out of offline research at every time resolution
+FU-0819,hold_demo_research_scope,UTP-247,Compare versioned research variants on independent offline fixtures
+FU-0823,hold_demo_research_scope,UTP-247,Compare versioned research variants on independent offline fixtures
+FU-0871,hold_demo_research_scope,UTP-249,Check numeric units and invalid inputs in an offline research calculator
+FU-0872,hold_demo_research_scope,UTP-250,Keep archived depth and chart annotations tied to observed fixture data
+FU-0873,hold_demo_research_scope,UTP-250,Keep archived depth and chart annotations tied to observed fixture data
+FU-0874,hold_demo_research_scope,UTP-252,Keep simulated scenario comparisons separate from real decision or deployment claims
+FU-0875,hold_demo_research_scope,UTP-251,Record one traceable result from a synthetic research desk
+FU-0876,hold_demo_research_scope,UTP-253,Compare two local research snapshots without treating a spread as an executable opportunity
+FU-0877,hold_demo_research_scope,UTP-251,Record one traceable result from a synthetic research desk
+FU-0878,hold_demo_research_scope,UTP-253,Compare two local research snapshots without treating a spread as an executable opportunity
+FU-0879,hold_demo_research_scope,UTP-252,Keep simulated scenario comparisons separate from real decision or deployment claims
+FU-0889,hold_real_credential_scope,UTP-259,Expose aggregate provider readiness without including credential material
+FU-1532,hold_historical_checkpoint_evidence,UTP-256,Keep console connection failure distinct from known service or incident causes
+FU-2077,hold_demo_research_scope,UTP-247,Compare versioned research variants on independent offline fixtures
+FU-2078,hold_demo_research_scope,UTP-247,Compare versioned research variants on independent offline fixtures
+FU-2083,hold_demo_research_scope,UTP-247,Compare versioned research variants on independent offline fixtures

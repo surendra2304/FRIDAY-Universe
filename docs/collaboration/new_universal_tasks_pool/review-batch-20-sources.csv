@@ -55,7 +55,7 @@ FU-0881,Inference,TASK-INF-044,/sections/surge_2026_12_05/records/80,UTP-129,red
 FU-0882,Inference,TASK-INF-047,/sections/surge_2026_12_05/records/81,UTP-018,consolidate,Long-input timing belongs to one traceable evidence family; live benchmark thresholds are not invented from local fixtures.
 FU-0883,Inference,TASK-INF-048,/sections/surge_2026_12_05/records/82,UTP-018,consolidate,Long-input timing belongs to one traceable evidence family; live benchmark thresholds are not invented from local fixtures.
 FU-0884,Inference,TASK-INF-050,/sections/surge_2026_12_05/records/83,UTP-018,consolidate,Long-input timing belongs to one traceable evidence family; live benchmark thresholds are not invented from local fixtures.
-FU-0889,Inference,TASK-INF-LLM-001,/sections/surge_2026_12_05/records/88,,hold_real_credential_scope,No search for or probing of real provider keys; log only allowed fixture identifiers.
+FU-0889,Inference,TASK-INF-LLM-001,/sections/surge_2026_12_05/records/88,UTP-259,redesign_narrowed,Expose aggregate provider readiness without including credential material. Exact historical results or real operational action are not claimed.
 FU-0890,Inference,TASK-INF-LLM-002,/sections/surge_2026_12_05/records/89,UTP-003,consolidate,Approved fallback or sanitized terminal outcome with a measured deadline.
 FU-0891,Inference,TASK-INF-NEW-001,/sections/surge_2026_12_05/records/90,UTP-011;UTP-047;UTP-076,reuse_probe,"Same routed-workflow contract and result identity, no imaginary tool success."
 FU-0892,Inference,TASK-INF-NEW-002,/sections/surge_2026_12_05/records/91,UTP-076,redesign,Explicit model and served-model attribution persist through cache and completion.

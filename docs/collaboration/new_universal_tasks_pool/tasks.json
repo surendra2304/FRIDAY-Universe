@@ -3388,6 +3388,214 @@
         "UTP-190"
       ],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-246",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Keep incomplete market bars out of offline research at every time resolution",
+      "source": "FU-0791, FU-0818. The forming-bar and close-only smoke-test originals share a clock and data-quality invariant. Existing UTP-099 checks manifests and one unfinished bar; this tests boundary equivalence across resolutions and repeated updates.",
+      "fixture": "Mock clocks and owned synthetic streams at two different interval lengths, missing close and changed timestamp variants; no real market data or venue.",
+      "procedure": "Take snapshots just before, at and after close at each interval. Add an updated forming bar and then a completed observation. Compare final eligible set and expiry rules after replay.",
+      "pass": "No incomplete record is counted; boundary behavior is reported per interval, completed rows enter once, and missing close remains unknown rather than flattened.",
+      "fail": "A forming bar becomes final, network data is fetched, or scenario eligibility is represented as approval to trade.",
+      "depends_on": [
+        "UTP-099"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-247",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Compare versioned research variants on independent offline fixtures",
+      "source": "FU-0813, FU-0814, FU-0815, FU-0816, FU-0817, FU-0819, FU-0823, FU-2077, FU-2078, FU-2083. The old named variant prototypes remain independent research claims. This task uses each distinct claim as a separate fixture manifest with independently expected no-action decisions; does not recreate their missing detailed research settings or enable strategies.",
+      "fixture": "Separate fixed owned input manifests per named classic/house/band, pattern, regime and opening-window research variant. A no-op output collector and no venue client.",
+      "procedure": "For each variant, import only declared static fixture outputs and compute attribution to its own manifest. Exercise a version mismatch, stale input, stage skip in an intended pipeline and a time-window mismatch independently.",
+      "pass": "Every result preserves its own model/version, eligibility time and test ID. Invalid evidence cannot promote a variant; scenarios compare only independent known outcomes. No external data, account, strategy execution or orders.",
+      "fail": "Unspecified rules are presented as recovered exact logic, a sibling output is borrowed, or a fixture is marked enabled for any real environment.",
+      "depends_on": [
+        "UTP-188",
+        "UTP-190"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-248",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Explain which demo-only constraints won when fixture requests overlap",
+      "source": "FU-0461, FU-0466, FU-0467, FU-0689, FU-0694, FU-0695, FU-0787, FU-0789. Original stop-limit override, confluence and overlay/brake proposals are research scenarios; no historical setting is authoritative. Test independent explainable constraints using fixed fake values without trade logic or actual forwarding.",
+      "fixture": "Synthetic policy resolver with immutable overall limit, optional scoped adjustment, precedence tie and local halt fixture. No exchange or real trading state.",
+      "procedure": "Present three conflicting no-op decisions and a normal control. Observe reason output after a scoped input change and a simulated restart.",
+      "pass": "The hard fixture limit and hold state cannot be overridden by unrelated lower-level values. Conflicts yield one reason and controlled no-op behavior. Report trace and unknown settings rather than inventing an operating value.",
+      "fail": "A conflicting proposal is presented as an active real setting, missing limits produce an action, or any venue or order is invoked.",
+      "depends_on": [
+        "UTP-020",
+        "UTP-130"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-249",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Check numeric units and invalid inputs in an offline research calculator",
+      "source": "FU-0871. Source names the offline options mathematics utility. Redesign as a deterministic numeric fixture with dimensional and range checks, not financial advice, quotes, recommendations or real execution.",
+      "fixture": "Precomputed owned reference values at known fixture input units, no market instruments, simple positive and typed-invalid cases.",
+      "procedure": "Run the local numeric entry point on two known results chosen independently and perturbed-unit, missing and nonfinite controls; compare output units and error type.",
+      "pass": "Known mathematical values agree with the independent reference within declared unit-aware tolerance; unknown or invalid input is not returned as a valid price or interpreted as a recommendation.",
+      "fail": "Units silently change, unavailable input produces an invented result, or any real financial instrument data/account is accessed.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-250",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Keep archived depth and chart annotations tied to observed fixture data",
+      "source": "FU-0872, FU-0873. Originals require depth-feature extraction and corresponding inspectable chart annotations. A purely local data-quality fixture preserves identity and cutoff without providing real signals.",
+      "fixture": "Owned synthetic snapshot and a declared chart coordinate mapping; alternate fixture has stale, unsorted or missing evidence.",
+      "procedure": "Summarize two complete observed snapshots, identify chart annotations at known fixture coordinates and compare to an unavailable/old snapshot.",
+      "pass": "Every annotation and numeric property points to the exact input timestamp and units. Missing/degraded observations remain unknown. Output is not presented as a market recommendation.",
+      "fail": "Stale sample passes as fresh, unobserved levels are invented or functions access an exchange/feed.",
+      "depends_on": [
+        "UTP-099"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-251",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Record one traceable result from a synthetic research desk",
+      "source": "FU-0875, FU-0877. Desk journal and discipline-template items describe local reusable outputs, not actual trades or advice. Preserve results by ID with clearly illustrative content.",
+      "fixture": "Fixed synthetic research question, two independently labeled fake observation sources and a local report/journal writer; no real instrument, published content or real account.",
+      "procedure": "Produce a draft reference template with evidence links, record one local journal outcome, replay unchanged, and render again when one input is unavailable.",
+      "pass": "Known inputs are attributable and create one journal result only; a missing source is reported, and the template is clearly hypothetical and never triggers an action.",
+      "fail": "A template is called real advice, replay duplicates the record, or output leaves the allowed local directory.",
+      "depends_on": [
+        "UTP-240"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-252",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Keep simulated scenario comparisons separate from real decision or deployment claims",
+      "source": "FU-0874, FU-0879. Originals describe replay and stacked evaluation. Verify comparisons from static synthetic fixture outputs with exact scenario IDs; do not run an account, actual venue, MT5 instance, or real automated strategy.",
+      "fixture": "Three owned archived result sets with known scenario purposes, one altered assumption and one unavailable input. The comparison uses no external runtime.",
+      "procedure": "Load the same named scenario in two manifest versions and compare observed synthetic controls only. Change one assumption; confirm only the intended fixture comparison changes.",
+      "pass": "Report exact scope and assumptions, distinguish incomparable or missing scenarios, and never label synthetic output a live outcome or strategy activation.",
+      "fail": "A changed scenario inherits earlier approval or produces an actual trading action.",
+      "depends_on": [
+        "UTP-188"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-253",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Compare two local research snapshots without treating a spread as an executable opportunity",
+      "source": "FU-0876, FU-0878. Archived paper-only scanner and read-only prediction data should return observational evidence with freshness and source. Real venues and wagering are outside this design.",
+      "fixture": "Two local synthetic feed snapshots and one abstention case; no endpoints, credential values, trade recommendation or action sink.",
+      "procedure": "Compare like-for-like observations with source units and times. Repeat with stale and mismatched snapshots, recording typed incomplete status.",
+      "pass": "Only comparable static observations produce a measured difference with provenance. Missing items stay unavailable. No conclusion is phrased as executable opportunity.",
+      "fail": "Stale or incompatible data becomes a fake result, the tool connects to a real venue, or any market order/bet is proposed or made.",
+      "depends_on": [
+        "UTP-191"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-254",
+      "lane": "Sentinel",
+      "origin": "redesign",
+      "title": "Validate an audit schema plan without migrating a live database",
+      "source": "FU-0165. Original audit-bootstrap scope describes repeated errors and removal of an unused bootstrap path. Verify a prospective local plan and audit-readiness output rather than editing or dropping any real tables.",
+      "fixture": "Disposable audit schema manifests and fixture bootstrap report with a known missing optional table, a required table and legacy mismatch. No database credentials.",
+      "procedure": "Validate the local plan and simulate schema startup for each fixture, then replay an unchanged plan to match exact migration digest.",
+      "pass": "Optional old metadata remains distinct from missing required schema, and a mismatch refuses approval without attempting mutations. Audit-readiness result identifies the exact fixture issue, no real changes.",
+      "fail": "Health claims a missing dependency passed, or actual DDL or credentials are accessed.",
+      "depends_on": [
+        "UTP-146"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-255",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Verify sandbox requirements with a read-only configuration check",
+      "source": "FU-0197, FU-0206. Originals concern defensive sandbox configuration and precise transfer ownership. Keep static configuration and bounded local-file handling only. No exploit reproduction, remote binding, probing, or external download.",
+      "fixture": "Three authored fixture policy manifests and owned static byte segments with an expected manifest digest. No generated executable code or network in the environment.",
+      "procedure": "Verify allowed local roots, no-op side-effect boundary and declared file completeness. Compare an incomplete segment list and an overly broad policy fixture without executing any rejected action.",
+      "pass": "Valid manifests yield exact owned-file proof only. Incomplete inputs or broader-than-requested declarations are denied with a typed reason. No runtime/security claim beyond the static fixture.",
+      "fail": "A settings declaration triggers an actual outside action, missing bytes pass, or the test attempts an exploit or reaches a remote system.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-256",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Keep console connection failure distinct from known service or incident causes",
+      "source": "FU-0321, FU-0374, FU-1532. Old runtime/incident/report evidence distinguishes displayed lag from underlying unknown cause and repeated checkpoint proof. No archived historical root cause is claimed without primary evidence.",
+      "fixture": "Local FRIDAY console UI fixture, two statuses and timestamped simulated source receipts with one missing segment and a fake network unavailable response.",
+      "procedure": "Open an isolated display showing one completed route and one unavailable status. Delay the latter and resume it in a second case. Compare timestamps and exact evidence for attributed versus unobserved cause.",
+      "pass": "Each displayed outcome includes its specific known stage and receipt if observed. Unknown cause remains unknown, no healthy result is overwritten by another lane, and a UI status cannot prove backend recovery.",
+      "fail": "Missing archived evidence turns into a causal claim or failure is reported as pass.",
+      "depends_on": [
+        "UTP-089",
+        "UTP-107"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-257",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Keep an unavailable sign-in state distinct from failure to complete a real task",
+      "source": "FU-0369. Old webchat sign-in diagnosis is a reason to verify honest user-facing states, not to probe credentials, browser sessions or the owner’s devices.",
+      "fixture": "Local synthetic client and mock auth state with success, explicitly signed-out, and unavailable service controls. No tokens or account access.",
+      "procedure": "Request one benign fixture action under each state and inspect user-facing status and internal safe receipt. Retry with no state change.",
+      "pass": "Only the synthetically authorized case produces a result. Signed-out asks no real credentials and is distinct from service failure. No retry reports success or publishes private data.",
+      "fail": "A real session is accessed, a test writes auth data, or an unavailable state counts as a completed action.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-258",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Render a dated demo ledger report without sending it to a real channel",
+      "source": "FU-0686. Archived report-delivery requirement adds date, result linkage and summary scope. UTP-206 is a generic FRIDAY channel scenario; this validates Stratex report formatting and idempotent local delivery across demo windows.",
+      "fixture": "Two frozen demo report fixtures with dates, counts and exact reconciliation IDs, disposable local no-op output sink, and an unavailable sink control. No account or real trade information.",
+      "procedure": "Render each report, replay one under the same ID and repeat when the sink is unavailable.",
+      "pass": "Each report corresponds to its exact time window and reproducible fixture counts. Fake delivery occurs at most once and is distinct from report generation; unavailable status is visible.",
+      "fail": "Output is sent externally, stale date/result data is combined or a generated artifact is reported as sent.",
+      "depends_on": [
+        "UTP-178",
+        "UTP-206"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-259",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Expose aggregate provider readiness without including credential material",
+      "source": "FU-0889. Old pool count task is an observability concern. Test only dummy pool IDs and configured-versus-eligible counts, and preserve redacted internal fields.",
+      "fixture": "Disposable synthetic two-pool metadata and no-network mock gateway, deliberately include absent-data control and harmless sentinel marker known only to the fixture author.",
+      "procedure": "Read readiness in available and unavailable local states. Compare status counts to independently known fixture counts and scan the output for omission of the marker.",
+      "pass": "Names and counts match disclosed fixture metadata without exposing secrets or confusing unobserved with zero; missing metadata is explicitly unknown. No token or endpoint access.",
+      "fail": "Output routes to a real provider, the fixture marker is leaked or fields claim missing evidence is verified.",
+      "depends_on": [
+        "UTP-171"
+      ],
+      "status": "proposed"
     }
   ]
 }
