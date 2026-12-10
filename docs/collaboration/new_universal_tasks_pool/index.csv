@@ -52,3 +52,6 @@ UTP-050,Cortex,redesign,proposed,"Clarify a same-name CRM reschedule before writ
 UTP-051,Stratex,redesign,proposed,"Explain a demo abstention from its actual decision receipts"
 UTP-052,Integration,redesign,proposed,"Verify every agent client respects the inference deadline"
 UTP-053,Cortex,redesign,proposed,"Deliver cited CRM intelligence only to subscribed test tenants"
+UTP-054,Inference,redesign,proposed,"Drain a local inference worker without losing its result"
+UTP-055,Stratex,redesign,proposed,"Distinguish a live demo heartbeat from a stale scan"
+UTP-056,VyralX,redesign,proposed,"Reject a preview with missing or blank frames before review"

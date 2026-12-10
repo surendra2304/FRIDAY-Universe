@@ -720,6 +720,45 @@
       "fail": "Missing or ambiguous subscription cannot default to broadcast; no external recipients or customer accounts.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-054",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Drain a local inference worker without losing its result",
+      "source": "FU-0238; FU-0637 (TASK-INF-014)",
+      "fixture": "Disposable local inference worker, counted in-flight request, stub provider and short configured shutdown deadline",
+      "procedure": "Start a harmless local request. Ask the disposable worker to shut down after the provider accepts it, then repeat with a stub that cannot return before the deadline. Read client and lifecycle receipts.",
+      "pass": "The first request returns its valid matching response once if it completes before cutoff; the delayed case is cancelled or returns a typed terminal outcome by the configured shutdown budget. The worker stops accepting new work and exits cleanly.",
+      "fail": "No production process or remote server is stopped. Silent loss or a fabricated completion fails.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-055",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Distinguish a live demo heartbeat from a stale scan",
+      "source": "FU-0462; FU-0690 (TASK-STR-FWD-015); production continuity cited by FU-0480/FU-0708 is not being rerun",
+      "fixture": "Offline demo heartbeat writer and dashboard reader with frozen clock, one progressing scan and one stalled scan",
+      "procedure": "Advance the heartbeat clock while the scan is still blocked, then stop the writer while retaining its last file. Read the dashboard through its normal fixture entry point after each transition.",
+      "pass": "Heartbeat timestamp changes while writer runs but last completed scan ID and time do not advance. A stalled scan shows stale processing even with fresh heartbeat. After the configured heartbeat expiry the writer is reported unavailable instead of appearing healthy.",
+      "fail": "Never feed a heartbeat into order entry or treat liveness as a fill or a profitable run. No network, live configuration changes or trades.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-056",
+      "lane": "VyralX",
+      "origin": "redesign",
+      "title": "Reject a preview with missing or blank frames before review",
+      "source": "FU-0301; FU-0717 (TASK-VYR-061). Original live delivery/visibility claims remain unresolved.",
+      "fixture": "Local rights-cleared sequence with a known duration and expected frames, plus an independently encoded fixture containing an unexpected blank segment",
+      "procedure": "Render both fixtures through the supervised preview path. Decode the entire output and compare clip duration and intended opening/ending frames; record exact failed ranges in the blank fixture.",
+      "pass": "Clean preview is playable and contains the expected visual interval. The blank segment is flagged with its observed time range, and the preview is rejected before any publishing step. Intentional fixture fades are distinguished using the declared timeline.",
+      "fail": "A render file hash, successful process exit or health response alone cannot pass. No upload or platform access.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }

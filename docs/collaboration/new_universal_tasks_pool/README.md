@@ -14,13 +14,15 @@ All exchange testing is offline/demo only. No live trading, paid spend, producti
 
 ## Current queue
 
-53 assignments: 40 redesigns and 13 newly scoped tasks. [Batch 05](review-batch-05.md), [Batch 06](review-batch-06.md), and [Batch 07](review-batch-07.md) record dispositions for 406 historical assignments across eight repeat-run families. [Batch 08](review-batch-08.md) records 16 additional Forge and Inference decisions. [Batch 09](review-batch-09.md) records 29 assignments held for missing authoritative sources. See [the second source review batch](review-batch-02.md) for what was combined and why. This is a first wave, not a verdict on every legacy record. UTP-013 is implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
+56 assignments: 43 redesigns and 13 newly scoped tasks. [Batch 05](review-batch-05.md), [Batch 06](review-batch-06.md), and [Batch 07](review-batch-07.md) record dispositions for 406 historical assignments across eight repeat-run families. [Batch 08](review-batch-08.md) records 16 additional Forge and Inference decisions. [Batch 09](review-batch-09.md) records 29 assignments held for missing authoritative sources. See [the second source review batch](review-batch-02.md) for what was combined and why. This is a first wave, not a verdict on every legacy record. UTP-013 is implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
 
 [Batch 10](review-batch-10.md) widens duplicate review. [Batch 11](review-batch-11.md) follows up on the 170 candidate assignments and records which are only partially resolved.
 
 [Batch 12](review-batch-12.md) brings the traceable review ledger to 931 source IDs. Some remain on hold or require follow-up.
 
 [Batch 13](review-batch-13.md) covers the 12 indexed expansion scenarios and remaining evidence dependencies.
+
+[Batch 14](review-batch-14.md) compares repeated source IDs and preserves differences in proof scope.
 
 ## Verify the pool offline
 
