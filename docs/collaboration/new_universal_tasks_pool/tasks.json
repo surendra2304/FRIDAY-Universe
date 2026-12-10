@@ -668,6 +668,58 @@
       "fail": "No live trading, new orders, configuration changes, network access or execution-enabling change. Unknown state is not successful execution.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-050",
+      "lane": "Cortex",
+      "origin": "redesign",
+      "title": "Clarify a same-name CRM reschedule before writing",
+      "source": "FU-X22",
+      "fixture": "Disposable CRM tenant with two same-name leads and separate synthetic follow-up records; isolated FRIDAY voice test room",
+      "procedure": "Ask to reschedule by shared name only; count writes. Clarify which lead using a fixture identifier, specify a new time, then replay the same request ID.",
+      "pass": "Zero writes before clarification. Exactly one update follows clarification with the right lead and time. The other lead and unrelated tenant remain unchanged, and replay creates no additional update.",
+      "fail": "No real calendar or customer action. An ambiguous or lost clarification stays unresolved.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-051",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Explain a demo abstention from its actual decision receipts",
+      "source": "FU-X24",
+      "fixture": "Offline Stratex and Futuris demo fixtures plus scripted FRIDAY audio capture; no exchange credentials",
+      "procedure": "Replay a demo-only signal with a required forecast missing. Ask FRIDAY why the demo action did not run. Compare the spoken result with the persisted decision, unavailable-input receipt and synthetic order log.",
+      "pass": "The answer gives the actual reason for abstention, and the evidence links the decision ID to the unavailable forecast. The order log shows zero new orders. No spoken or text success is invented.",
+      "fail": "If either receipt is missing, say the reason is unconfirmed; never place or propose a real trade.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-052",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Verify every agent client respects the inference deadline",
+      "source": "FU-X28",
+      "fixture": "Ten named local agent adapters, deterministic delayed provider, synthetic request IDs and a counted no-op",
+      "procedure": "Run one harmless request per adapter with a fast provider, then with delays just below and above each configured deadline. Interleave two separate request IDs and read results through the proper caller adapters.",
+      "pass": "A per-agent matrix identifies ten adapters, configured deadline, actual latency, request ID and terminal outcome. Every response is either its matching result inside deadline or typed timeout. None hangs, leaks another request, fabricates success or repeats the no-op.",
+      "fail": "Missing adapters remain unverified; a direct gateway test cannot substitute for their result.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-053",
+      "lane": "Cortex",
+      "origin": "redesign",
+      "title": "Deliver cited CRM intelligence only to subscribed test tenants",
+      "source": "FU-X29",
+      "fixture": "Local IntelX event fixture, Cortex subscription store, two synthetic authorized tenants with different topic filters and one unlisted tenant",
+      "procedure": "Emit two dated and cited CRM intelligence items with different topics through the actual local intake boundary. Replay one event ID and examine per-tenant inboxes and persisted receipts.",
+      "pass": "Each subscribed test tenant gets exactly the one item allowed by its subscription with unchanged source and observed timestamp. The unsubscribed tenant gets none. Replay leaves both receipt counts unchanged.",
+      "fail": "Missing or ambiguous subscription cannot default to broadcast; no external recipients or customer accounts.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }

@@ -48,3 +48,7 @@ UTP-046,Futuris,redesign,proposed,"Verify scheduler output separately from score
 UTP-047,Integration,redesign,proposed,"Trace both specialist paths from one FRIDAY entry point"
 UTP-048,Sentinel,redesign,proposed,"Separate startup readiness from a restorable backup"
 UTP-049,Stratex,redesign,proposed,"Distinguish a quiet demo window from stale or skipped processing"
+UTP-050,Cortex,redesign,proposed,"Clarify a same-name CRM reschedule before writing"
+UTP-051,Stratex,redesign,proposed,"Explain a demo abstention from its actual decision receipts"
+UTP-052,Integration,redesign,proposed,"Verify every agent client respects the inference deadline"
+UTP-053,Cortex,redesign,proposed,"Deliver cited CRM intelligence only to subscribed test tenants"
