@@ -139,6 +139,13 @@ async def _run_task_body(
     try:
         orchestrator = OrchestratorCore(store=store)
         final = await orchestrator.run_task(task_id)
+        # UTP-041: a stopped wave loop is not necessarily a settled build.
+        # Do not advertise pending/paused work as terminal, or run a second
+        # verification battery on work that the caller stopped.
+        terminal = (TaskState.COMPLETED, TaskState.FAILED, TaskState.CANCELLED)
+        final = await store.get_task(task_id) or final
+        if final.state not in terminal:
+            return
         # TASK-FRG-038: the delegate execute_now path used to do its
         # verification re-run, Sentinel gate and Memora writeback inline
         # on the request. They now run here, after run_task's own
@@ -147,7 +154,9 @@ async def _run_task_body(
         # The flags ride the runner, not the task record: a duplicate
         # submission reuses the live runner and its flags (see
         # _schedule_execution).
-        if require_sentinel or memora_goal is not None:
+        if final.state != TaskState.CANCELLED and (
+            require_sentinel or memora_goal is not None
+        ):
             report = await verification_engine.verify_task(task_id)
             manifest = verification_engine.generate_manifest(task_id, report)
             # TASK-FRG-011: re-settle against THIS battery run, the same
@@ -204,6 +213,9 @@ async def _run_task_body(
                     logger.info(f"Recorded verified build experience to Memora for task {task_id}")
                 except Exception as mem_err:
                     logger.warning(f"Memora writeback non-fatal warning: {mem_err}")
+        final = await store.get_task(task_id) or final
+        if final.state not in terminal:
+            return
         if tracker:
             await tracker.complete_task(success=final.state == TaskState.COMPLETED)
         # TASK-P22-379: FRG-009 provider stamp for the completion webhook —
