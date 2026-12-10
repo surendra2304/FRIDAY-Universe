@@ -876,6 +876,58 @@
       "fail": "No paid resources, no silent cap increase, and no fabricated score for skipped work.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-066",
+      "lane": "Sentinel",
+      "origin": "redesign",
+      "title": "Separate readiness and simulated findings from verified results",
+      "source": "FU-0084; FU-0155; FU-0609",
+      "fixture": "Disposable Sentinel status service; configured stub connector reporting available, failed and synthetic states; no network scanning",
+      "procedure": "Query the normal status/readiness surfaces with all dependencies available, then fail the required stub. Inject one explicitly simulated finding fixture and compare status-level counts and finding labels.",
+      "pass": "Liveness remains separate from readiness; absent required dependency is reported with typed reason. Simulated finding stays simulated and contributes zero verified findings. A healthy response is not presented as security assurance.",
+      "fail": "No external target, active scan, account credential, or simulated report presented as observed evidence.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-067",
+      "lane": "Memora",
+      "origin": "redesign",
+      "title": "Automatically promote only eligible, supported lessons",
+      "source": "FU-0117; FU-0586; FU-0986; FU-0989; FU-0994",
+      "fixture": "Isolated Memora promotion scheduler with one eligible synthetic lesson and one ambiguous/disallowed sample",
+      "procedure": "Trigger the automatic sweep using disposable eligibility evidence and replay with the same lesson ID. Inspect source-to-lesson links and compare allowed readers before and after.",
+      "pass": "Exactly one eligible promotion occurs and preserves item lineage and intended scope. The ineligible lesson neither promotes nor broadens visibility. Replaying retains the same single promotion receipt and no fabricated lesson text.",
+      "fail": "A scheduling event or health signal alone does not prove a valid promotion. Never use the owner’s real memory.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-068",
+      "lane": "Memora",
+      "origin": "redesign",
+      "title": "Show that an authorized agent actually adopts a shared memory",
+      "source": "FU-0118; FU-0587; FU-0920; FU-1049; FU-1666",
+      "fixture": "Synthetic shared and private facts with independently known owners and two disposable agent clients",
+      "procedure": "Store a harmless allowed shared fact and a private decoy; issue a test request whose outcome depends on the allowed fact. Compare retrieval receipt to exact consumer result, then remove the fact and repeat.",
+      "pass": "The result only adopts the allowed fact when it is present and permitted. Consumer receipt references the exact retrieved item; private decoy stays absent from responses and logs. When removed the agent reports missing evidence rather than inventing the value.",
+      "fail": "A search hit with no downstream use cannot be called adoption. No personal data or real service action.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-069",
+      "lane": "Memora",
+      "origin": "redesign",
+      "title": "Verify acknowledged memory writes survive an isolated reload",
+      "source": "FU-0124; FU-0627; write-persistence portion of FU-0599",
+      "fixture": "Local Memora API and temporary store, ten registered local client fixtures, unique nonpersonal markers",
+      "procedure": "Write one unique marker through each client’s real adapter, read it back, reinitialize only the disposable service, and read it back again. Withhold storage for one follow-up request.",
+      "pass": "One evidence row per adapter lists its actual client path, marker ID, write result and durable read-back. After reload each acknowledged record matches exactly once; a storage outage yields a typed failure and cannot acknowledge a write it did not persist.",
+      "fail": "A missing adapter is untested, not a pass. No remote database, production credentials or user memory.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }

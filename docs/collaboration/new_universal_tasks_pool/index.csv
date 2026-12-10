@@ -64,3 +64,7 @@ UTP-062,Cortex,redesign,proposed,"Report A/B uncertainty instead of declaring a 
 UTP-063,Cortex,redesign,proposed,"Return a truthful risk report on a fresh service"
 UTP-064,Futuris,redesign,proposed,"Compute interval coverage from observed outcomes only"
 UTP-065,Futuris,redesign,proposed,"Respect the configured fit-cost cap while scoring forecasts"
+UTP-066,Sentinel,redesign,proposed,"Separate readiness and simulated findings from verified results"
+UTP-067,Memora,redesign,proposed,"Automatically promote only eligible, supported lessons"
+UTP-068,Memora,redesign,proposed,"Show that an authorized agent actually adopts a shared memory"
+UTP-069,Memora,redesign,proposed,"Verify acknowledged memory writes survive an isolated reload"
