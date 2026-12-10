@@ -1292,6 +1292,71 @@
       "fail": "No orders, production restart, exchange credentials or reported connection based on synthetic liveness.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-098",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Require comparable evidence before admitting a candidate model",
+      "source": "FU-0246; FU-0645; FU-0247; FU-0646",
+      "fixture": "Local candidate registry, deterministic stub clients, fixed versioned examples and graders for each supported class",
+      "procedure": "Compare one compatible and one unsupported candidate against the same fixture set and the recorded baseline. Repeat with a missing declared capability or unavailable observation.",
+      "pass": "Every result names model id, fixture version, number of graded examples and actual serve status. Only the fully supported candidate is eligible to be presented for approval; incomplete measurements stay unqualified and never silently change the catalogue.",
+      "fail": "No real model calls, quota use, credential handling or deployment.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-099",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Validate missing-data manifests and exclude unfinished bars",
+      "source": "FU-0463; FU-0691; FU-0472; FU-0700",
+      "fixture": "Synthetic demo research input with current missing_bars metadata, one valid closed bar and one unfinished bar with explicit time unit",
+      "procedure": "Load the fixture through the data adapter, compare the equivalent timestamps in supported representations, and attempt another read with missing provenance metadata.",
+      "pass": "Supported timestamp representations give the same closed-bar result. The unfinished bar is absent, missing row counts are explicit, and an unavailable manifest reports a typed missing-input state.",
+      "fail": "No strategy decisions, trades, real exchange data, or silent assumption of zero gaps.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-100",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Forward the exact continuation marker in a local data fixture",
+      "source": "FU-0464; FU-0692",
+      "fixture": "Synthetic paged demo data response adapter with opaque markers, duplicate page and explicit final page",
+      "procedure": "Read the first page and use the returned continuation token to locate the next mock page. Introduce a repeated token and a premature missing token as negative cases.",
+      "pass": "Every next request uses the supplied opaque marker unchanged. Valid fixture returns each page once; repeated/incomplete token sequence is reported as incomplete rather than looped or treated as complete.",
+      "fail": "No real data vendor call, credentials or trading.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-101",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Preserve original opening time when reading an adopted demo position",
+      "source": "FU-0474; FU-0702",
+      "fixture": "Local synthetic archived position/tag snapshots with known original and adoption timestamps",
+      "procedure": "Reload the adopted fixture position and compare its displayed age to the original timestamp. Repeat with no authoritative tag and contradictory timestamps.",
+      "pass": "Known original timestamp stays unchanged and age matches the fixture reference. Missing or contradictory source shows unknown age rather than using adoption time.",
+      "fail": "No order, exit rule execution, account access or venue requests.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-102",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Inspect complete demo export fields without inventing values",
+      "source": "FU-0478; FU-0706",
+      "fixture": "Synthetic demo result rows and expected export schema with a real-zero fee and a missing-field row",
+      "procedure": "Export the fixture through the normal local reporting path. Compare headings, units, row IDs and totals to independent fixture expectations, including true zero and unavailable data.",
+      "pass": "Every required field has its recorded value or explicit unavailable marker. True zero and missing data remain distinct; matched demo totals agree and incomplete rows are identified.",
+      "fail": "No real tax filing, financial guidance, account data, or live venue records.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }

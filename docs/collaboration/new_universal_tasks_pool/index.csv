@@ -96,3 +96,8 @@ UTP-094,Stratex,redesign,proposed,"Recognize equivalent side spellings in a hist
 UTP-095,Stratex,redesign,proposed,"Restore an isolated Stratex demo snapshot and check its manifest"
 UTP-096,Stratex,redesign,proposed,"Verify Stratex dashboard assets resolve at root and one supported prefix"
 UTP-097,Stratex,redesign,proposed,"Report actual demo capability during degraded and recovered states"
+UTP-098,Inference,redesign,proposed,"Require comparable evidence before admitting a candidate model"
+UTP-099,Stratex,redesign,proposed,"Validate missing-data manifests and exclude unfinished bars"
+UTP-100,Stratex,redesign,proposed,"Forward the exact continuation marker in a local data fixture"
+UTP-101,Stratex,redesign,proposed,"Preserve original opening time when reading an adopted demo position"
+UTP-102,Stratex,redesign,proposed,"Inspect complete demo export fields without inventing values"
