@@ -167,6 +167,27 @@ def main():
     run_case("no reply audio fails", make_timeline(silent),
              make_journal(), good_status, 1, "FAIL")
 
+    missing_final = "\n".join(
+        line for line in make_journal().splitlines()
+        if not ("user_input_transcribed" in line and PROMPTS[0] in line)
+    )
+    r = run_case("missing final cannot be proven by journal order",
+                 make_timeline(good_gaps), missing_final,
+                 good_status, 3, "UNVERIFIED")
+    assert r["turns"][0]["content"] == "UNVERIFIED"
+    assert len(r["journal_order_answers"]) == 7
+
+    r = run_case("known slow turn still fails with a missing final",
+                 make_timeline(slow), missing_final, good_status, 1, "FAIL")
+    assert r["turns"][0]["verdict"] == "FAIL"
+
+    text_only = make_timeline(good_gaps)
+    text_only["turns"][2]["speech_s"] = 0.0
+    r = run_case("journal answer and a timestamp do not prove speech",
+                 text_only, make_journal(), good_status, 1, "FAIL")
+    assert r["turns"][2]["content"] == "PASS"
+    assert r["turns"][2]["audio"] == "FAIL"
+
     print("all score checks passed")
     return 0
 

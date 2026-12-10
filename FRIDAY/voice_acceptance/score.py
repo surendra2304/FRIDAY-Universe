@@ -10,8 +10,8 @@ Combines three evidence sources from one run:
 
 Verdicts follow the owner's criterion: SPEED first — a correct
 answer after a long silence is a FAIL. A turn PASSes only if its
-silence gap is within the battery's pre-declared threshold AND its
-content check passes. The provider verdict enforces the post-
+silence gap is within the battery's pre-declared threshold, speech
+was recorded, and its attributed content passes. The provider verdict enforces the post-
 TASK-VOI-009 contract: Gemini Live only; any journal evidence of a
 Groq/Whisper/Orpheus serving path is an automatic FAIL.
 
@@ -77,7 +77,7 @@ def align_answers(stream, n_turns):
     final. Each turn then takes the assistant items inside its
     window: after its own user final, before the next turn's. If the
     user finals don't line up with the battery (STT gaps), fall back
-    to plain order and say so.
+    to plain order for diagnostics only, not acceptance.
 
     Out-of-order answers (run 1, 2026-11-15: the delegation's answer
     was logged only after the follow-up had already been transcribed)
@@ -237,6 +237,7 @@ def main():
     assistant, user_finals, contamination, serving_hits, stream = \
         parse_journal(journal_text)
     turns_cfg = battery["turns"]
+    count_mismatch = len(user_finals) != len(turns_cfg)
     greeting_texts, per_turn_texts, align_note, degraded = align_answers(
         stream, len(turns_cfg)
     )
@@ -250,6 +251,8 @@ def main():
         "turns": [],
     }
     reasons = []
+    if count_mismatch:
+        reasons.append("Turn content is unverified: final transcript count does not match the battery.")
 
     # ---- greeting ------------------------------------------------------
     g = timeline.get("greeting", {})
@@ -275,9 +278,13 @@ def main():
     for idx, cfg in enumerate(turns_cfg):
         tl = next((t for t in timeline.get("turns", []) if t["id"] == cfg["id"]), {})
         answer = per_turn_texts[idx] if idx < len(per_turn_texts) else ""
-        heard = user_finals[idx] if idx < len(user_finals) else ""
+        heard = user_finals[idx] if not count_mismatch and idx < len(user_finals) else ""
+        if count_mismatch:
+            answer = ""  # journal order is retained separately; no per-turn attribution
         lat_v, _ = latency_verdict(tl.get("gap_s"), cfg["threshold_s"])
-        if degraded and not answer.strip():
+        if count_mismatch:
+            con_v, con_d = "UNVERIFIED", "reply is not tied to a matching final transcript"
+        elif degraded and not answer.strip():
             # The answer may exist but sit in a later turn's window;
             # never present a guessed attribution as a content FAIL.
             con_v, con_d = "UNVERIFIED", (
@@ -291,8 +298,12 @@ def main():
             )
         if cfg["id"] == "delegation_stratex":
             delegation_count = extract_closed_trade_count(answer)
-        verdict = "PASS" if (lat_v == "PASS" and con_v == "PASS") else (
-            "UNVERIFIED" if "UNVERIFIED" in (lat_v, con_v) else "FAIL")
+        audio_v, audio_d = content_check(
+            "any_speech", "", {"speech_s": tl.get("speech_s", 0)}
+        )
+        checks = (lat_v, con_v, audio_v)
+        verdict = "FAIL" if "FAIL" in checks else (
+            "UNVERIFIED" if "UNVERIFIED" in checks else "PASS")
         overlap = word_overlap(cfg["text"], heard)
         results["turns"].append({
             "id": cfg["id"],
@@ -303,11 +314,12 @@ def main():
             "heard_overlap": overlap,
             "answer": answer,
             "latency": lat_v, "content": con_v, "content_detail": con_d,
+            "audio": audio_v, "audio_detail": audio_d,
             "verdict": verdict,
         })
         if verdict != "PASS":
             reasons.append(
-                f"{cfg['id']}: latency={lat_v} content={con_v} ({con_d})")
+                f"{cfg['id']}: latency={lat_v} audio={audio_v} ({audio_d}) content={con_v} ({con_d})")
 
     # ---- provider ---------------------------------------------------------
     provider = (status or {}).get("provider")
