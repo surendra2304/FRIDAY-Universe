@@ -1,6 +1,6 @@
 assignment_id,lane,legacy_id,source_location,queue_tasks,disposition,retained_scope,historical_gap
 FU-0006,Stratex,TASK-P22-447,/sections/batch_1a_stratex/batch/records/0/successor_verification/successors/1,UTP-049;UTP-006,reuse_probe,"Keep fresh/verified-empty/unknown window and exact reconciliation per receipt, not a new task per numbered watch.",
-FU-0245,Inference,TASK-INF-003-W5,/sections/batch_1c_onwards_weak_rest/sub_slices/14/records/11,,hold_source_scope,Different actions (implementation and source recovery); no real key or provider probe.,
+FU-0245,Inference,TASK-INF-003-W5,/sections/batch_1c_onwards_weak_rest/sub_slices/14/records/11,UTP-171,redesign_narrowed,"Separate available, exhausted and unhealthy provider pools using local simulated outcomes. Exact historical results or real operational action are not claimed.",
 FU-0415,Earning,TASK-EARN-055,/sections/batch_1c_onwards_weak_rest/sub_slices/18/records/25/members_close_dead/0,,historical_closed,Source explicitly closes the route; no accounts or crowdtesting.,
 FU-0560,Earning,TASK-EARN-055,/sections/batch_1c_onwards_weak_rest/sub_slices/20/records/49,,historical_closed,Source explicitly closes the route; no accounts or crowdtesting.,
 FU-0684,Stratex,TASK-TRUST-001,/sections/batch_1c_onwards_weak_rest/sub_slices/29/records/0,UTP-078,reuse_probe,One current demo-only fixture without any earlier conditional live access. Retain both source paths.,
@@ -166,6 +166,6 @@ FU-1984,Stratex,TASK-P22-843,/sections/all_tasks_surge_2026_12_05/records/676,UT
 FU-1990,Futuris,TASK-P22-849,/sections/all_tasks_surge_2026_12_05/records/682,UTP-046,consolidate_as_evidence,Keep scheduler window and oldest eligible cohort separate; check exact count only where stated.,
 FU-1993,Stratex,TASK-P22-851,/sections/all_tasks_surge_2026_12_05/records/685,UTP-049,consolidate_as_evidence,Count distinct trials and distinguish observed zero from unknown.,
 FU-1994,Stratex,TASK-P22-852,/sections/all_tasks_surge_2026_12_05/records/686,UTP-049,consolidate_as_evidence,Count distinct trials and distinguish observed zero from unknown.,
-FU-2019,Inference,TASK-RP-INF-003-W5,/sections/all_tasks_surge_2026_12_05/records/711,,hold_source_scope,Different actions (implementation and source recovery); no real key or provider probe.,
+FU-2019,Inference,TASK-RP-INF-003-W5,/sections/all_tasks_surge_2026_12_05/records/711,UTP-171,redesign_narrowed,"Separate available, exhausted and unhealthy provider pools using local simulated outcomes. Exact historical results or real operational action are not claimed.",
 FU-2036,Sentinel,TASK-SEN-042,/sections/all_tasks_surge_2026_12_05/records/728,UTP-008,consolidate_as_evidence,Auto-approval and manual review remain distinct; mock sinks only.,
 FU-2037,Sentinel,TASK-SEN-043,/sections/all_tasks_surge_2026_12_05/records/729,UTP-008,consolidate_as_evidence,Auto-approval and manual review remain distinct; mock sinks only.,

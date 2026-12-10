@@ -1,0 +1,20 @@
+assignment_id,previous,new_task,redesigned_scope
+FU-0193,hold_named_self_upgrade_evidence,UTP-175,Record before-and-after evidence for one approved change to a fixture project
+FU-0231,hold_source_and_write_scope,UTP-168,Resolve every forecast in a frozen synthetic cohort or state why
+FU-0245,hold_source_scope,UTP-171,"Separate available, exhausted and unhealthy provider pools using local simulated outcomes"
+FU-0308,hold_publication_or_account_scope,UTP-173,Keep attribution intact when a reviewed video is copied between draft channels
+FU-0309,hold_publication_or_account_scope,UTP-173,Keep attribution intact when a reviewed video is copied between draft channels
+FU-0310,hold_publication_or_account_scope,UTP-174,Require fresh review when a scheduled draft misses its approved release window
+FU-0431,hold_operational_retention_scope,UTP-170,Measure two complete journal windows before trusting a 48-hour escalation ratio
+FU-0579,hold_named_self_upgrade_evidence,UTP-175,Record before-and-after evidence for one approved change to a fixture project
+FU-0621,hold_source_and_write_scope,UTP-168,Resolve every forecast in a frozen synthetic cohort or state why
+FU-0644,hold_live_load_profile,UTP-172,Account for every request in a controlled mixed-load routing rehearsal
+FU-0869,hold_source_and_write_scope,UTP-168,Resolve every forecast in a frozen synthetic cohort or state why
+FU-0893,hold_live_load_profile,UTP-172,Account for every request in a controlled mixed-load routing rehearsal
+FU-0947,hold_destructive_cleanup_scope,UTP-169,Report whether a disk cleanup plan can restore headroom without deleting protected data
+FU-1076,hold_destructive_cleanup_scope,UTP-169,Report whether a disk cleanup plan can restore headroom without deleting protected data
+FU-1231,hold_destructive_cleanup_scope,UTP-169,Report whether a disk cleanup plan can restore headroom without deleting protected data
+FU-1234,hold_destructive_cleanup_scope,UTP-169,Report whether a disk cleanup plan can restore headroom without deleting protected data
+FU-1242,hold_destructive_cleanup_scope,UTP-169,Report whether a disk cleanup plan can restore headroom without deleting protected data
+FU-1671,hold_destructive_cleanup_scope,UTP-169,Report whether a disk cleanup plan can restore headroom without deleting protected data
+FU-2019,hold_source_scope,UTP-171,"Separate available, exhausted and unhealthy provider pools using local simulated outcomes"

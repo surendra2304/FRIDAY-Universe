@@ -2202,6 +2202,155 @@
       "fail": "A global success overwrites either run, a private artifact is copied into the lesson, or a warmed cache exposes the revoked summary after restart.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-168",
+      "lane": "Futuris",
+      "origin": "redesign",
+      "title": "Resolve every forecast in a frozen synthetic cohort or state why",
+      "source": "FU-0231, FU-0621, FU-0869. Pinned TASK-P17-02-EVIDENCE recovers the median-of-last-eligible-timestamp rule, explicit deferral and exclusion of fleet/capacity targets. Exact historical 389 membership and past results are not certified by this new cohort.",
+      "fixture": "Versioned synthetic cohort with six forecast IDs, a local disposable outcome/score store, fixed clock, explicit target/horizon and observation timestamps. No feed credentials, live writes or real forecast.",
+      "procedure": "Seal the cohort before evaluation. Include an observed single-value target, a last-timestamp tie containing 2 and 8, post-expiry and pre-window observations, wholly missing observations, duplicate attempt and independent fleet target. Reopen the store and replay the same cohort.",
+      "pass": "Each ID has exactly one outcome status; last eligible tie produces median 5 plus range 2–8; only numerically scoreable IDs have score rows, missing stays deferred with reason and unrelated fleet rule is not reused. Replay leaves outcomes and scores unchanged.",
+      "fail": "A future observation is used, unresolved becomes zero, fleet is silently treated as synthetic, a member disappears or is counted twice, or the fixture is advertised as historical/production repopulation.",
+      "depends_on": [
+        "UTP-039"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-169",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Report whether a disk cleanup plan can restore headroom without deleting protected data",
+      "source": "FU-0947, FU-1076, FU-1231, FU-1234, FU-1242, FU-1671. Source repeats the Server 2 five-GiB floor and later attribution/85% warning. Preserve stricter suggested headroom as a separate scenario, not an action against any live server. Current entry point scripts/disk_guard.py inventory and capacity checks.",
+      "fixture": "Temporary in-memory volume metadata plus local disposable allowed-file fixture with protected subfolder, files above/below age threshold, symlink, and second unrelated volume. Plan only; write no removal operations.",
+      "procedure": "Run a planned reclaim from 0.66 GiB to a fixture with more than 5 GiB of eligible unique bytes and then a fixture where eligibility is insufficient. Also evaluate an 85%-used volume and a variant with fast backup growth; compare file hashes before and after.",
+      "pass": "Report affected volume, eligible byte total and projected headroom, with expected insufficiency marked explicitly. No protected path, duplicate inode, symlink target or other volume contributes to estimated gain. All fixture hashes and paths remain unchanged.",
+      "fail": "Any file is deleted, foreign/protected storage contributes to gain, stale capacity reads imply recovery, or the dry run is presented as real disk reclaimed.",
+      "depends_on": [
+        "UTP-145"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-170",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Measure two complete journal windows before trusting a 48-hour escalation ratio",
+      "source": "FU-0431. Pinned TASK-P22-387-EVIDENCE documents first-full-window and second-window distinction, the denominator dependency, and rate-based capacity sizing. No live journald configuration or owner logs.",
+      "fixture": "Disposable timestamped journal stream, frozen clock, synthetic fired and sent events, per-service completeness and synthetic rate/volume budget.",
+      "procedure": "Replay two consecutive 48-hour windows. In one variant remove a segment from the second window although it has events at both boundaries; also test a full measured zero-delivery window and a synthetic configuration below rate-times-retention headroom.",
+      "pass": "Only complete windows yield ratios. A measured zero stays distinct from missing coverage. Detect the missing segment, report observed span separately from coverage, and calculate why undersized capacity cannot retain 48 hours.",
+      "fail": "Boundary timestamps alone certify continuity, unsupported denominator yields a ratio, or evaluating the fixture modifies any logging setting.",
+      "depends_on": [
+        "UTP-022"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-171",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Separate available, exhausted and unhealthy provider pools using local simulated outcomes",
+      "source": "FU-0245, FU-2019. Original Wave 5 extracts describe a recurring per-pool monitor. Current app/inference_runtime/key_pool.py supports local pool transitions; safe redesign uses arbitrary fixture aliases, not probing or gathering real API keys.",
+      "fixture": "Three isolated fake provider endpoints, empty credential environment and controlled clock. Use synthetic pool identifiers unrelated to accounts; no sockets or external provider.",
+      "procedure": "Feed success, hard exhaustion and transient failure signals independently to built-in and third-party fake pools. Advance the clock to recovery, reset one pool only, and inspect selected provider and safe summary.",
+      "pass": "Each summary reserves separate healthy, exhausted and temporarily unavailable states; one pool recovering never changes another, and routing sends zero calls to an unavailable fake pool. Output uses only fixture status labels and IDs.",
+      "fail": "A live provider or credential is contacted, a token or input appears in diagnostics, failure is counted healthy, or one pool inherits another’s state.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-172",
+      "lane": "Inference",
+      "origin": "redesign",
+      "title": "Account for every request in a controlled mixed-load routing rehearsal",
+      "source": "FU-0644, FU-0893. Original Wave 5 load-profile requirements include typed completions, route latency and truncation honesty. Historical thresholds are not recovered; this defines an independent, bounded local rehearsal through HardenedGateway, not a live load test.",
+      "fixture": "Offline HardenedGateway, frozen profile of 12 requests in three capability classes, local fake endpoints, deterministic service delays and a 1-second fixture deadline.",
+      "procedure": "Issue four requests per class through the real gateway with concurrency capped at three; delay one route and inject one schema mismatch. Collect per-request outcome, chosen model, latency, and known expected counts from the profile.",
+      "pass": "All 12 IDs have one terminal outcome; successful jobs select the capability-compatible fake route, delayed or invalid results are typed failures, and per-class totals reconcile without omitted/truncated successes.",
+      "fail": "Any request disappears, retries create multiple terminal outcomes, failure counts as complete, or these fixture thresholds are advertised as Wave 5 or production capacity.",
+      "depends_on": [
+        "UTP-129"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-173",
+      "lane": "VyralX",
+      "origin": "redesign",
+      "title": "Keep attribution intact when a reviewed video is copied between draft channels",
+      "source": "FU-0308, FU-0309. Originals refer to two distinct referral contexts (profile and video description). Preserve trace separation in a sandbox; no monetization, checkout, affiliate-account access, publication or real click tracking.",
+      "fixture": "Two synthetic draft channels with non-resolving referral URLs, a shared video ID, a local metadata renderer and a no-op event collector.",
+      "procedure": "Generate one profile preview and one video-description preview. Replay one synthetic engagement event twice and present a second distinct event. Review draft metadata and separate counts before and after a channel copy.",
+      "pass": "Each draft retains its channel-specific source and ID; replay never increases the count, the distinct event does, and the recorded fields exclude personal info. The publication and monetization sinks see zero calls.",
+      "fail": "The copy silently changes attribution, the same event counts twice, or any external account, actual money or URL is contacted.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-174",
+      "lane": "VyralX",
+      "origin": "redesign",
+      "title": "Require fresh review when a scheduled draft misses its approved release window",
+      "source": "FU-0310. The original is a deadline-bound one-off release; the durable requirement is reviewed exact-artifact scheduling. Current VyralX task dispatch exposes explicit scheduled/private publication settings. No historical render or public channel action is recreated.",
+      "fixture": "Persisted disposable VyralX draft, deterministic artifact digest, fixture clock, synthetic approval, and no-op publish boundary.",
+      "procedure": "Authorize only artifact A for one scheduled time. Test the same draft inside the approved window, a scheduler outage followed by recovery after the window, and new artifact B at the original time.",
+      "pass": "The synthetic allowed case generates one attributable counted no-op intent. Late recovery and changed digest require fresh review and produce zero publish calls; scheduling data remains visible as expired or changed, never successful.",
+      "fail": "An expired approval or different bytes can result in release, duplicate scheduling creates two actions, or a real publication endpoint is used.",
+      "depends_on": [
+        "UTP-074",
+        "UTP-146"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-175",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Record before-and-after evidence for one approved change to a fixture project",
+      "source": "FU-0193, FU-0579. The two exact TASK-P22-401 references have one durable contract: demonstrate observable change with evidence. The historical deployment leg remains unverified. Limit the change to an owned disposable project; no tools with external effects, deploying or automatic edits to repositories.",
+      "fixture": "Local Forge work route, two revisions of an allowlisted toy text-processing project, immutable known-answer fixtures and non-networked runner.",
+      "procedure": "Measure the failing target behavior on the pinned baseline, make one bounded candidate change under the declared fixture project, then rerun negative and positive controls. Repeat once with an unrelated change that does not fix the target.",
+      "pass": "Save two separately attributable results with source digests, exact input, observed output and revision; only the valid candidate satisfies the target and existing controls. The rejected change remains visible without promotion.",
+      "fail": "The baseline was never observed, acceptance criteria were weakened, the change touches outside the fixture, or an unchanged outcome is called an upgrade.",
+      "depends_on": [
+        "UTP-072",
+        "UTP-111"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-176",
+      "lane": "Memora",
+      "origin": "new",
+      "title": "Find and remove a corrected fact from a stale search-result cache",
+      "source": "New gap between UTP-024 deletion/cache and UTP-002 correction-by-voice: verify stale vector search cannot outrank the replacement when the older fact is still a near match.",
+      "fixture": "Three synthetic memories with nearly identical text, one narrowly corrected value, disposable vector/cache scope and deterministic rank proxy. No real memories or external embedding service.",
+      "procedure": "Warm search with the original value. Correct one fact without deleting the two legitimate near-matches, then query using both the old and new phrasing through the local search route after reopening the reader.",
+      "pass": "The corrected record is visible, the prior version is never returned as current, and both legitimate near-matches remain discoverable. Correlate the vector result with current revision and scope.",
+      "fail": "A stale rank or cache restores the old value, unrelated nearby records disappear, or owner info is used.",
+      "depends_on": [
+        "UTP-024"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-177",
+      "lane": "IntelX",
+      "origin": "new",
+      "title": "Show source freshness per cited item, not one timestamp for a mixed result",
+      "source": "New owner-visible gap between UTP-070 freshness and UTP-036 incomplete synthesis: explicitly show which evidence in a single answer is old or current and what can be concluded.",
+      "fixture": "Disposable IntelX synthesis path, clock, one newly observed fixture, one stale citation that is still relevant, and a mock source unavailable during refresh.",
+      "procedure": "Ask for a single answer using all three positions. Move the clock across the staleness threshold and replay with only one source refreshed. Compare the separately exposed observation time and reliability labels.",
+      "pass": "The answer labels each cited item with its own observation and retrieval facts; never describes older evidence as refreshed and explicitly notes missing corroboration. An unsupported claim is not promoted to verified.",
+      "fail": "One fresh import makes the whole result look fresh, an unavailable refresh deletes historical context, or an old date is overwritten by synthesis time.",
+      "depends_on": [
+        "UTP-036",
+        "UTP-070"
+      ],
+      "status": "proposed"
     }
   ]
 }

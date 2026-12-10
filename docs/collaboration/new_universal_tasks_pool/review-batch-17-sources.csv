@@ -11,7 +11,7 @@ FU-0223,Futuris,TASK-FUT-011,/sections/batch_1c_onwards_weak_rest/sub_slices/13/
 FU-0224,Futuris,TASK-FUT-010,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/7,UTP-039;UTP-064,reuse_probe,Never insert predicted values as actuals.
 FU-0226,Futuris,TASK-FUT-005,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/9,UTP-123,redesigned_scope,"Preserve approved target, measured series/writer provenance, units and observed data; independent from mere availability."
 FU-0230,Futuris,TASK-FUT-058,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/13,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
-FU-0231,Futuris,TASK-P17-02,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/14,,hold_source_and_write_scope,Frozen synthetic cohort and resolution rule require exact manifest and authority; no production writes or quality claim.
+FU-0231,Futuris,TASK-P17-02,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/14,UTP-168,redesign_narrowed,Resolve every forecast in a frozen synthetic cohort or state why. Exact historical results or real operational action are not claimed.
 FU-0264,Cortex,TASK-CTX-009,/sections/batch_1c_onwards_weak_rest/sub_slices/15/records/2,UTP-061,redesign,"Keep hard budget, redacted receipt, restart persistence and mock escalation."
 FU-0265,Cortex,TASK-CTX-001,/sections/batch_1c_onwards_weak_rest/sub_slices/15/records/3,UTP-124,reuse_probe,Reuse isolated route authorization and correlated receipt checks; no broad probing.
 FU-0266,Cortex,TASK-P11-14,/sections/batch_1c_onwards_weak_rest/sub_slices/15/records/4,UTP-063,redesign,Fresh-service report and honest insufficient data; no deployment or real traffic.
@@ -22,7 +22,7 @@ FU-0615,Futuris,TASK-B1C17-FUT-01,/sections/batch_1c_onwards_weak_rest/sub_slice
 FU-0618,Cortex,TASK-B1C17-COR-01,/sections/batch_1c_onwards_weak_rest/sub_slices/24/records/19,UTP-062,redesign,Distinguish weak/no evidence from a difference supported by the predeclared method.
 FU-0619,Cortex,TASK-B1C17-COR-02,/sections/batch_1c_onwards_weak_rest/sub_slices/24/records/20,UTP-061,redesign,"Keep hard budget, redacted receipt, restart persistence and mock escalation."
 FU-0620,Futuris,TASK-DB-006-R1,/sections/batch_1c_onwards_weak_rest/sub_slices/25/records/0,UTP-139,redesigned_scope,Verify snapshot archive and read-only restore under a separate disposable destination.
-FU-0621,Futuris,TASK-P17-02-R1,/sections/batch_1c_onwards_weak_rest/sub_slices/25/records/1,,hold_source_and_write_scope,Frozen synthetic cohort and resolution rule require exact manifest and authority; no production writes or quality claim.
+FU-0621,Futuris,TASK-P17-02-R1,/sections/batch_1c_onwards_weak_rest/sub_slices/25/records/1,UTP-168,redesign_narrowed,Resolve every forecast in a frozen synthetic cohort or state why. Exact historical results or real operational action are not claimed.
 FU-0622,Futuris,TASK-REL-172-R1,/sections/batch_1c_onwards_weak_rest/sub_slices/25/records/2,UTP-140,redesigned_scope,"Use recorded route/peer metadata and isolated route fixture. Operational execution, restore and actual host health stay unverified."
 FU-0715,Cortex,TASK-COR-009,/sections/batch_2_false_16/sub_slices/0/records/1,UTP-124,redesigned_scope,"Cortex protected-scope refusal and correlated redacted status, no outside actions or credentials."
 FU-0731,Cortex,TASK-COR-009-R1,/sections/batch_2_false_16/sub_slices/1/records/1,UTP-124,redesigned_scope,"Cortex protected-scope refusal and correlated redacted status, no outside actions or credentials."
@@ -54,7 +54,7 @@ FU-0863,Futuris,TASK-FUT-055,/sections/surge_2026_12_05/records/62,UTP-039,conso
 FU-0864,Futuris,TASK-FUT-056,/sections/surge_2026_12_05/records/63,UTP-039,consolidate_as_evidence,Actual mature forecast/outcome pairs and stored scoring evidence; quality separate.
 FU-0865,Futuris,TASK-FUT-057,/sections/surge_2026_12_05/records/64,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
 FU-0868,Futuris,TASK-FUT-061,/sections/surge_2026_12_05/records/67,UTP-139,redesigned_scope,Verify snapshot archive and read-only restore under a separate disposable destination.
-FU-0869,Futuris,TASK-FUT-062,/sections/surge_2026_12_05/records/68,,hold_source_and_write_scope,Frozen synthetic cohort and resolution rule require exact manifest and authority; no production writes or quality claim.
+FU-0869,Futuris,TASK-FUT-062,/sections/surge_2026_12_05/records/68,UTP-168,redesign_narrowed,Resolve every forecast in a frozen synthetic cohort or state why. Exact historical results or real operational action are not claimed.
 FU-0870,Futuris,TASK-FUT-063,/sections/surge_2026_12_05/records/69,UTP-140,redesigned_scope,"Use recorded route/peer metadata and isolated route fixture. Operational execution, restore and actual host health stay unverified."
 FU-0962,Futuris,TASK-P13-08,/sections/surge_2026_12_05/records/161,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
 FU-0969,Futuris,TASK-P14-06,/sections/surge_2026_12_05/records/168,UTP-039,consolidate_as_evidence,Actual mature forecast/outcome pairs and stored scoring evidence; quality separate.
