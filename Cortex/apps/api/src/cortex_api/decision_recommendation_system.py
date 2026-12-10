@@ -206,7 +206,9 @@ class DecisionRecommendationSystem:
         # (TASK-COR-002) and snapshot (TASK-COR-003); with the gate, the
         # defaulted-cells list is always empty.
         defaulted_cells: list[str] = []
-        scores = {}
+        weighted_totals = {}
+        total_weight = sum(c.weight for c in self._criteria.values())
+        scale = total_weight if total_weight > 0 else 1.0
         provenance_inputs = []
         for alt_id, alt in self._alternatives.items():
             total_score = 0.0
@@ -224,9 +226,8 @@ class DecisionRecommendationSystem:
                 # Weight by criterion weight
                 total_score += score * crit.weight
 
-            # Average by total weight
-            total_weight = sum(c.weight for c in self._criteria.values())
-            scores[alt_id] = total_score / max(1, total_weight)
+            weighted_totals[alt_id] = total_score
+        scores = {alt_id: score / scale for alt_id, score in weighted_totals.items()}
 
         for crit in self._criteria.values():
             provenance_inputs.append(input_record(
@@ -251,22 +252,35 @@ class DecisionRecommendationSystem:
         risk = best_alt.risk_score if best_alt else 0.5
         risk_level = "high" if risk > 0.7 else "medium" if risk > 0.4 else "low"
 
-        # Sensitivity analysis
+        # Vary one weight at a time; all other criteria still contribute.
+        # Compare both directions and measure the original winner's score shift.
         sensitivity = {}
         for crit_id, crit in self._criteria.items():
-            # Vary weight by ±20%
-            varied_scores = {}
-            for alt_id, alt in self._alternatives.items():
-                score = alt.criteria_scores[crit_id]
-                if crit.direction == "minimize":
-                    score = 1.0 - score
-                varied_scores[alt_id] = score * crit.weight * 1.2
-
-            # Check if ranking changes
-            varied_ranking = sorted(varied_scores.items(), key=lambda x: x[1], reverse=True)
+            scenarios = {}
+            shifts = []
+            winners = []
+            for label, factor in (("minus_20_percent", 0.8), ("plus_20_percent", 1.2)):
+                delta = crit.weight * (factor - 1.0)
+                adjusted_weight = total_weight + delta
+                adjusted_scale = adjusted_weight if adjusted_weight > 0 else 1.0
+                varied_scores = {}
+                for alt_id, alt in self._alternatives.items():
+                    score = alt.criteria_scores[crit_id]
+                    if crit.direction == "minimize":
+                        score = 1.0 - score
+                    varied_scores[alt_id] = (weighted_totals[alt_id] + delta * score) / adjusted_scale
+                winner = max(varied_scores, key=varied_scores.__getitem__)
+                winners.append(winner)
+                adjusted_original = varied_scores[best_alt_id]
+                shifts.append(abs(adjusted_original - best_score) / max(0.01, abs(best_score)))
+                scenarios[label] = {
+                    "winner": self._alternatives[winner].name,
+                    "original_winner_score": round(adjusted_original, 4),
+                }
             sensitivity[crit.name] = {
-                "ranking_change": varied_ranking[0][0] != best_alt_id,
-                "impact": abs(varied_ranking[0][1] - best_score) / max(0.01, best_score),
+                "ranking_change": any(winner != best_alt_id for winner in winners),
+                "impact": round(max(shifts), 6),
+                "scenarios": scenarios,
             }
 
         recommendation = Recommendation(
