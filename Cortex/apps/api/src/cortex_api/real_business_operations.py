@@ -44,19 +44,40 @@ class BusinessOperationsEngine:
         if not 1<=overdue_days<=365 or not 1<=lookback_days<=365 or not math.isfinite(now):
             raise ValueError('invalid lead review window')
         reviewed,excluded,duplicates = [],[],[]
-        seen: dict[str,str] = {}
+        seen: dict[tuple[str, str], str] = {}
+
+        def scope(record: dict) -> str:
+            return str(record.get('tenant_id') or '').strip()
+
+        def contact_keys(record: dict) -> set[tuple[str, str, str]]:
+            keys = set()
+            for field in ('email', 'phone', 'id'):
+                value = str(record.get(field) or '').strip()
+                if value:
+                    keys.add((scope(record), field, value if field == 'id' else value.lower()))
+            return keys
+
+        # Process consent before drafting so record order cannot undo an
+        # explicit opt-out for the same contact within its tenant.
+        suppressed = set()
+        for record in records:
+            if record.get('opted_out') or record.get('do_not_contact'):
+                suppressed.update(contact_keys(record))
+
         from dataclasses import asdict
         for record in records:
             identifier = str(record.get('id',''))
-            if record.get('opted_out') or record.get('do_not_contact'):
+            if (record.get('opted_out') or record.get('do_not_contact')
+                    or contact_keys(record) & suppressed):
                 excluded.append({'id':identifier,'reason':'opted_out'})
                 continue
             contact = str(record.get('email') or record.get('phone') or identifier).strip().lower()
-            if contact and contact in seen:
-                duplicates.append({'id':identifier,'duplicate_of':seen[contact]})
+            dedupe_key = (scope(record), contact)
+            if contact and dedupe_key in seen:
+                duplicates.append({'id':identifier,'duplicate_of':seen[dedupe_key]})
                 continue
             if contact:
-                seen[contact] = identifier
+                seen[dedupe_key] = identifier
             updated = timestamp(record.get('updated_at') or record.get('added_at'))
             last = timestamp(record.get('last_interaction'))
             if updated is not None and now-updated>lookback_days*86400 and (last is None or now-last<overdue_days*86400):
