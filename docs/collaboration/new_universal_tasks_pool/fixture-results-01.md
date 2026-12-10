@@ -14,6 +14,10 @@ Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce
 
 [Calibration revision 5e60ebf](https://github.com/surendra2304/FRIDAY-Universe/commit/5e60ebffab9d02b6febc986f439ad85fd1c0c588) is on `dot/fix-futuris-calibration-pairs-20261210`. The metrics wrapper no longer reports measured scores from mismatched, nonfinite, out-of-range, or nonbinary input. Valid cohorts retain the original calculation; invalid cohorts have an explicit uncalibrated result and no fabricated scores. Five deterministic tests passed, including parameterized invalid cases. Re-run with the Futuris dependencies present: `PYTHONPATH=Futuris python3 -m unittest discover -s Futuris/tests/evaluation -p test_calibration_input_integrity.py`. This does not verify a holdout forecast, greenlight providers, or repair the separate service degradation.
 
+## Fixed false completion in FRIDAY dispatch (partial UTP-033 / UTP-047)
+
+[Dispatch revision 158d434](https://github.com/surendra2304/FRIDAY-Universe/commit/158d4342b7783b52626cb7591b78ffbbca3a5ecf) is on `dot/fix-dispatch-outcome-20261210`. Two tests found that a peer's HTTP 200 body explicitly saying `failed` was recorded as completed; sync and async now record the failure without retrying it as a network outage. A third test confirms that repeated HTTP 503 still opens only that peer's circuit. The actual dispatch bus and in-memory task-record store passed all three using local HTTP stubs, including a completed IntelX fixture and pending VyralX fixture when Futuris failed. Re-run with FRIDAY core dependencies: `FRIDAY_ENV=testing PYTHONPATH=FRIDAY/apps/core/src python3 -m unittest discover -s FRIDAY/tests -p test_dispatch_outcome_evidence.py`. No Oracle-backed persistence or production calls were exercised.
+
 ## Other components assessed, not implemented or accepted on this evidence
 
 | Agent | Passing cases | Actual scope | Not proved |
@@ -29,3 +33,8 @@ Checked on 2026-12-10 against source snapshot `5b2a4b7a9e57716e69e03e74e2cf933ce
 | VyralX | 9 | QA controls with a fake command runner | Rendering or publication; one app-configuration check was deliberately not run |
 
 The next evidence threshold is a full staged workflow via the normal entry point. Check both result and safe failure (for example, reconnect/retry without a duplicate action), then record the revision, receipt and observable output. A component pass does not close an owner workflow or clear a source/authority hold.
+
+
+## Read-only live health, 2026-12-10 at about 09:32 IST
+
+Nine of ten health routes returned HTTP 200. Futuris returned HTTP 503, forecasting degraded, `SYNTHETIC_SOURCE_DISABLED`. FRIDAY, Stratex, IntelX and Memora returned capability reports; Inference, Forge, Sentinel, Cortex and VyralX returned liveness only. FRIDAY's own report still said peer mesh configured but unverified. Both host resource endpoints answered. These observations neither verify any end-to-end workflow nor show a fix deployed.
