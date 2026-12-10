@@ -2719,6 +2719,155 @@
         "UTP-182"
       ],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-202",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Respect a wake-word disarm even when the browser cannot save preferences",
+      "source": "FU-0359. Pinned FRIDAY/ui/lib/wakeWord.ts and WakeListener.tsx preserve the owner-chosen startup default and explicitly expose an arm and disarm control. Distinguish a page-local choice from a persisted one.",
+      "fixture": "Local disposable browser profile with fake SpeechRecognition, safe text-only fixture, writable, read-only and unavailable preference storage. No physical mic permissions or actual voice capture.",
+      "procedure": "First observe the declared startup default without requesting OS microphone permission. Explicitly disarm the stage in each storage condition, then issue two fake nominal wake events and simulate a recognizer end. Rearm once; separately check the reload expectation for working storage.",
+      "pass": "In all conditions the disarm updates the visible control and suppresses every fake restart and wake event in that page. A working store persists the change across reload. If persistence is denied, report that limitation without undoing the page-local disarm.",
+      "fail": "A failed storage write leaves recognition armed, reload is falsely reported as persisted, or a real mic is accessed.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-203",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Record owner voice acceptance separately from isolated voice fixtures",
+      "source": "FU-0058, FU-0119, FU-0340, FU-0583. The old acceptance records require real owner interaction, one canonical specialist journey and sustained bounded behavior. UTP-023/165 are synthetic fixtures and cannot answer whether the owner found the real interaction understandable.",
+      "fixture": "Consented owner acceptance checklist, approved version and test window, owned phrases selected at test time, and sanitized route summaries. Prepare using local fixtures; do not run a real session unless the owner knowingly joins and chooses inputs.",
+      "procedure": "Prepare three short interaction goals across English, Telugu and mixed speech, one background-noise control and a representative useful specialist handoff. Observe a second distinct use window, recording tester feedback, transcript correctness, audible response, failure reason, and time to first audible response.",
+      "pass": "The owner confirms hearing and being understood in the actual two windows; observable results and failures are recorded for each goal separately from mock evidence. Missing owner observation stays explicitly not run.",
+      "fail": "Synthetic speech or a health probe is passed off as owner acceptance, failed turns are dropped, or private conversation/audio is retained or shared without consent.",
+      "depends_on": [
+        "UTP-023",
+        "UTP-165"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-204",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Distinguish an unavailable device from permission to change it",
+      "source": "FU-0027, FU-0317, FU-0318, FU-0432. Pinned FRIDAY remote laptop bridge and dedicated PC-care/control fixtures show independent connectivity and permission surfaces. Preserve the first useful safe device journey without accessing the owner laptop.",
+      "fixture": "Disposable fake bridge with explicit online, offline, unsupported and consented modes; no-op counters and synthetic free-space report. No physical device, lock, launch or actual modification.",
+      "procedure": "Ask FRIDAY for current device state and a proposed reversible fixture action. Repeat with offline/unsupported bridge and with consent revoked between preview and attempt. Supply one diagnostic report with missing measurements.",
+      "pass": "Offline and unsupported are explained distinctly, unknown measurements stay unknown, and only a valid same-fixture preview plus consent can increment the no-op effect once. Revoked or missing permission always results in zero effects.",
+      "fail": "A fake device status is represented as real, a stale approval grants an effect, or a physical device is contacted.",
+      "depends_on": [
+        "UTP-015"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-205",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Compose one morning brief without inventing inbox or calendar status",
+      "source": "FU-0358, FU-0365, FU-0955. Pinned FRIDAY/src/friday/proactive/morning_brief.py explicitly separates overnight items, inbox triage, calendar and work state. Preserve composition and timed one-delivery behavior rather than turning on a real inbox.",
+      "fixture": "Synthetic owner-time clock, three stub data sources and a counted no-op delivery sink. No real mail, calendar or outbound messaging.",
+      "procedure": "Compose just before and just after the declared local window boundary. Supply an available-empty inbox, unavailable inbox and calendar with one consented synthetic appointment; repeat the run and restart local fixture state.",
+      "pass": "Only the allowed window sends a single fixture brief. Available-empty is not unavailable, the appointment local time is correct, and replay does not duplicate delivery or fill an unavailable source with guesses.",
+      "fail": "An incomplete source claims no messages, a local time is misread as UTC, an external address is used, or a retry emits a duplicate.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-206",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Keep a completion alert scoped when switching between mock channels",
+      "source": "FU-0366, FU-0458. FRIDAY/src/friday/proactive/whatsapp_gateway.py and the historical completion notifications distinguish channel selection from content and delivery. Both are tested only with named mock channel IDs.",
+      "fixture": "Local WhatsApp-style and Telegram-style sink fixtures, disposable recipients and consent snapshot, stored pending notification, synthetic task result.",
+      "procedure": "Route one completion to a permitted fixture channel and replay after restart. Block that channel in another case while a second connector is online but not approved. Use identical task titles to challenge routing.",
+      "pass": "One permitted sink gets one correctly bound receipt; failure remains pending or explicitly undeliverable and does not silently jump to another channel. No personal inputs or external connectors.",
+      "fail": "A default connector sends without scoped consent, same-title task leaks into another recipient, or unverified delivery is reported as success.",
+      "depends_on": [
+        "UTP-030"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-207",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Preserve typed draft and controls when a visual layout is resized",
+      "source": "FU-0328, FU-0364, FU-0380, FU-0388, FU-0389. Current selected ULTRON layout is the frozen reference, not past visual styles or fabricated redesign instructions. UTP-131/132/134 handle distinct motion/session cases; this fixture exercises viewport and input-control survival with observed fleet data.",
+      "fixture": "Local FRIDAY stage with keyboard navigation, disposable conversation, fixture fleet status and one incomplete record. Desktop/narrow viewport, no real mic or accounts.",
+      "procedure": "Enter a draft and focus controls, resize to narrow and back while fixture status refreshes, then open and close the optional panel. Use named fixture reference controls, not old motif details.",
+      "pass": "Draft and current focus remain accessible, the same session stays selected, chat and voice controls remain reachable, and fleet counts only show measured fixture statuses. Main layout must remain stable around incomplete data.",
+      "fail": "Resize discards text, hides a control, loses focus, creates a duplicate speech session, or invents fleet numbers.",
+      "depends_on": [
+        "UTP-131",
+        "UTP-134",
+        "UTP-164"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-208",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Validate a proposed host move before it can touch a service or registry",
+      "source": "FU-0771, FU-0778, FU-1213. Scope recovered from VER-TTL-003/earlier suite and FRIDAY interpreter transition scripts. Preserve distinct inventory, prerequisite and rollback checks without performing a move or restart.",
+      "fixture": "Two synthetic hosts, staged and current registry copies, versioned authorization receipt, fresh prerequisite test IDs and old/new runtime version labels. No host, proxy or configuration writes.",
+      "procedure": "Compare named old/new bindings and dry-plan one service move. Replay wrong-host, stale prerequisite, missing rollback and two-simultaneous-service controls against the exact input digest.",
+      "pass": "Only one compatible approved move produces a dry plan with exact bounded diff and rollback pointer. Allow no real apply call. Every invalid control names the unmet requirement.",
+      "fail": "Health alone certifies a move, incorrect host passes, rollback is absent, or code modifies a registry or service outside the temporary fixture.",
+      "depends_on": [
+        "UTP-088",
+        "UTP-146"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-209",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Separate a capacity observation from a provisioning decision",
+      "source": "FU-0408, FU-0943. Historical capacity watch and allocation-loop entries are rewritten as read-only evidence and no-op decision fixtures, not authority to request or spend cloud resources.",
+      "fixture": "Frozen synthetic capacity results, explicit budget and age policy, current versus stale observations, no-op request sink and no cloud account.",
+      "procedure": "Run observed-available, exhausted, stale and wrong-location scenarios. Present a valid scoped owner-intent marker only in one fixture; replay the same decision after restart.",
+      "pass": "Typed availability, age and observed location remain visible. A stale or wrong-location result cannot become eligible, and the allowed no-op decision is recorded once. No service or spend is initiated.",
+      "fail": "A free-looking headline counts as availability, nonmatching location gets a request, retry duplicates approval, or any real cloud API is called.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-210",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Recover an interrupted dispatch in a fixture without resetting healthy lanes",
+      "source": "FU-0992, FU-1233, FU-1469. The older bus recovery and outage claims distinguish trigger, exact unavailable lane and actual restored completion. UTP-089 is crash classification; this scenario verifies bounded local recovery and independent neighbor preservation.",
+      "fixture": "Local dispatch bus, named failing fixture peer, healthy control peer, disposable journal with before/after snapshots. No actual reset, service manipulation or production logging.",
+      "procedure": "Cause the local peer to reject a controlled request; submit an independent healthy job concurrently. Reopen only the local failed peer and resume the request, with a journal segment intentionally missing in another case.",
+      "pass": "Healthy receipt and timestamps are unchanged. Failed lane resumes with correct single terminal receipt and attributable cause if observed; missing journal keeps attribution unknown rather than guessing.",
+      "fail": "All lanes reset, process recovery alone creates a green workflow, an incomplete journal is treated as proof, or a real operation is attempted.",
+      "depends_on": [
+        "UTP-011",
+        "UTP-033"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-211",
+      "lane": "VyralX",
+      "origin": "new",
+      "title": "Do not certify a clip using invalid audio or caption measurements",
+      "source": "New scoped defect found in UTP-197 during actual local compliance gate exercise. Keep real finite values as evidence, invalid physical quantities must be a typed review block. This does not change publishing classifications or grant publication.",
+      "fixture": "Local compliance gate and owned synthetic media metadata, fixed validated control, invalid-audio and invalid-captions fixtures, no uploader or public endpoint.",
+      "procedure": "Inspect the actual gate on measured, unavailable, nonfinite, out-of-range and nonnumeric input. Verify a result lists the corresponding blocking checks without treating malformed input as a crash or a pass.",
+      "pass": "Known measured control passes all declared policy checks. Invalid measurements are denied and cannot lead to readiness, including duration of a fixture explicitly labeled possibly claimed. No upload or externally visible action runs.",
+      "fail": "An implausible duration, coverage, match rate or offset counts as evidence, policy decision crashes, or passing local metadata is presented as authorization.",
+      "depends_on": [
+        "UTP-197"
+      ],
+      "status": "proposed"
     }
   ]
 }

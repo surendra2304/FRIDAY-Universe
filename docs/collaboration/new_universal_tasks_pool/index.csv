@@ -200,3 +200,13 @@ UTP-198,VyralX,redesign,proposed,Compare an owned creative against examples with
 UTP-199,Futuris,redesign,proposed,Keep self-graded forecasts out of reported measured accuracy
 UTP-200,IntelX,redesign,proposed,Attribute a stored evidence event to its declared producer without exposing private inputs
 UTP-201,Forge,new,proposed,Distinguish unhealthy clock data from an idle event loop
+UTP-202,FRIDAY,redesign,proposed,Respect a wake-word disarm even when the browser cannot save preferences
+UTP-203,FRIDAY,redesign,proposed,Record owner voice acceptance separately from isolated voice fixtures
+UTP-204,FRIDAY,redesign,proposed,Distinguish an unavailable device from permission to change it
+UTP-205,FRIDAY,redesign,proposed,Compose one morning brief without inventing inbox or calendar status
+UTP-206,FRIDAY,redesign,proposed,Keep a completion alert scoped when switching between mock channels
+UTP-207,FRIDAY,redesign,proposed,Preserve typed draft and controls when a visual layout is resized
+UTP-208,Integration,redesign,proposed,Validate a proposed host move before it can touch a service or registry
+UTP-209,Integration,redesign,proposed,Separate a capacity observation from a provisioning decision
+UTP-210,Integration,redesign,proposed,Recover an interrupted dispatch in a fixture without resetting healthy lanes
+UTP-211,VyralX,new,proposed,Do not certify a clip using invalid audio or caption measurements

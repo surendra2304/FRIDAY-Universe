@@ -1,0 +1,28 @@
+assignment_id,previous,new_task,redesigned_scope
+FU-0027,hold_owner_device_scope,UTP-204,Distinguish an unavailable device from permission to change it
+FU-0058,hold_owner_acceptance_scope,UTP-203,Record owner voice acceptance separately from isolated voice fixtures
+FU-0119,hold_owner_acceptance_scope,UTP-203,Record owner voice acceptance separately from isolated voice fixtures
+FU-0317,hold_user_device_scope,UTP-204,Distinguish an unavailable device from permission to change it
+FU-0318,hold_user_device_scope,UTP-204,Distinguish an unavailable device from permission to change it
+FU-0328,hold_current_design_binding,UTP-207,Preserve typed draft and controls when a visual layout is resized
+FU-0340,hold_owner_acceptance_scope,UTP-203,Record owner voice acceptance separately from isolated voice fixtures
+FU-0358,hold_account_and_delivery_scope,UTP-205,Compose one morning brief without inventing inbox or calendar status
+FU-0359,hold_consent_or_provider_scope,UTP-202,Respect a wake-word disarm even when the browser cannot save preferences
+FU-0364,hold_current_design_binding,UTP-207,Preserve typed draft and controls when a visual layout is resized
+FU-0365,hold_account_and_delivery_scope,UTP-205,Compose one morning brief without inventing inbox or calendar status
+FU-0366,hold_account_and_delivery_scope,UTP-206,Keep a completion alert scoped when switching between mock channels
+FU-0380,hold_current_design_binding,UTP-207,Preserve typed draft and controls when a visual layout is resized
+FU-0388,hold_current_design_binding,UTP-207,Preserve typed draft and controls when a visual layout is resized
+FU-0389,hold_current_design_binding,UTP-207,Preserve typed draft and controls when a visual layout is resized
+FU-0408,hold_provisioning_scope,UTP-209,Separate a capacity observation from a provisioning decision
+FU-0432,hold_owner_device_scope,UTP-204,Distinguish an unavailable device from permission to change it
+FU-0458,hold_account_and_delivery_scope,UTP-206,Keep a completion alert scoped when switching between mock channels
+FU-0583,hold_owner_acceptance_scope,UTP-203,Record owner voice acceptance separately from isolated voice fixtures
+FU-0771,hold_host_move_scope,UTP-208,Validate a proposed host move before it can touch a service or registry
+FU-0778,hold_host_move_scope,UTP-208,Validate a proposed host move before it can touch a service or registry
+FU-0943,hold_provisioning_scope,UTP-209,Separate a capacity observation from a provisioning decision
+FU-0955,hold_automation_or_delivery_scope,UTP-205,Compose one morning brief without inventing inbox or calendar status
+FU-0992,hold_operational_action,UTP-210,Recover an interrupted dispatch in a fixture without resetting healthy lanes
+FU-1213,hold_operational_change_scope,UTP-208,Validate a proposed host move before it can touch a service or registry
+FU-1233,hold_operational_change_scope,UTP-210,Recover an interrupted dispatch in a fixture without resetting healthy lanes
+FU-1469,hold_operational_change_scope,UTP-210,Recover an interrupted dispatch in a fixture without resetting healthy lanes
