@@ -134,7 +134,8 @@ async def test_deliver_acks_poison():
     attempts: dict[str, int] = {}
     acked = await deliver_message(redis_client, "1-2", "NOT JSON", _ok_orchestrator(), attempts)
     assert acked is True
-    redis_client.xack.assert_awaited_once()
+    redis_client.eval.assert_awaited_once()
+    redis_client.xack.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -154,7 +155,8 @@ async def test_deliver_acks_after_max_attempts(monkeypatch):
     attempts: dict[str, int] = {"1-4": 2}  # already failed twice
     acked = await deliver_message(redis_client, "1-4", _valid_payload(), _failing_orchestrator(), attempts)
     assert acked is True
-    redis_client.xack.assert_awaited_once()
+    redis_client.eval.assert_awaited_once()
+    redis_client.xack.assert_not_awaited()
     assert attempts == {}
 
 
@@ -193,9 +195,9 @@ async def test_pel_recovery_quarantines_exhausted_messages_without_reprocessing(
     orchestrator = _ok_orchestrator()
     await run_pel_recovery(redis_client, orchestrator, attempts)
     redis_client.xclaim.assert_awaited_once()
-    redis_client.xadd.assert_awaited_once()
-    assert redis_client.xadd.await_args.args[1]["original_message_id"] == stranded_id
-    redis_client.xack.assert_awaited_once_with(worker_main.STREAM_NAME, worker_main.CONSUMER_GROUP, stranded_id)
+    redis_client.eval.assert_awaited_once()
+    assert redis_client.eval.await_args.args[5] == stranded_id
+    redis_client.xack.assert_not_awaited()
     orchestrator.run_cognitive_loop.assert_not_called()
 
 

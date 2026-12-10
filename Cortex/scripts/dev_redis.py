@@ -19,7 +19,8 @@ persistence, no replication, no ACLs, no eviction.
 Supported commands
 ------------------
 PING, ECHO, HELLO, AUTH, SET (EX/PX/NX/XX), GET, DEL, EXISTS, INCR, DECR,
-EXPIRE, TTL, XADD, XLEN, XRANGE, XGROUP CREATE, XREADGROUP, XACK, INFO, DBSIZE,
+EXPIRE, TTL, XADD, XLEN, XRANGE, XGROUP CREATE, XREADGROUP, XACK,
+EVAL (only the built-in Cortex quarantine operation), INFO, DBSIZE,
 FLUSHALL, COMMAND (returns an empty array so client libraries can probe
 capabilities), CLIENT SETINFO/SETNAME/GETNAME, SELECT, QUIT.
 
@@ -212,6 +213,27 @@ class Store:
                 return 0
             del pending[entry_id]
             return 1
+
+    def quarantine_pending(
+        self, stream: str, dlq: str, group: str, entry_id: str,
+        payload: str, reason: str, timestamp: str,
+    ) -> int:
+        with self._lock:
+            key = (stream, group)
+            if key not in self._groups:
+                raise RedisError("NOGROUP No such consumer group")
+            if entry_id not in self._pending.get(key, {}):
+                return 0
+            self._expire_if_needed(dlq)
+            if dlq in self._strings:
+                raise RedisError("WRONGTYPE Operation against a key holding the wrong kind of value")
+            self.xadd(dlq, {
+                "original_message_id": entry_id,
+                "payload": payload,
+                "reason": reason,
+                "timestamp": timestamp,
+            })
+            return self.xack(stream, group, entry_id)
 
     def xpending_summary(self, stream: str, group: str) -> list:
         """XPENDING key group — [count, min-id, max-id, [[consumer, count], ...]]."""
@@ -562,6 +584,12 @@ class RespHandler(socketserver.StreamRequestHandler):
             ]
         if name == "XACK":
             return STORE.xack(decoded[0], decoded[1], decoded[2])
+        if name == "EVAL":
+            # This development double does not execute user-provided Lua.
+            if (len(decoded) != 9 or decoded[1] != "2"
+                    or not decoded[0].startswith("-- cortex:quarantine-and-ack:v1\n")):
+                raise RedisError("ERR unsupported development Redis script")
+            return STORE.quarantine_pending(*decoded[2:])
         if name == "XPENDING":
             stream, group = decoded[0], decoded[1]
             if len(decoded) <= 2:

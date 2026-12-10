@@ -1,5 +1,6 @@
 """Cortex worker-process recovery against a disposable loopback Redis."""
 
+import asyncio
 import os
 from pathlib import Path
 import secrets
@@ -36,7 +37,7 @@ def stop(process):
             process.wait(timeout=3)
 
 
-def test_worker_recovers_pending_poison_after_dlq_storage_returns():
+def test_worker_recovers_pending_poison_after_dlq_storage_returns(monkeypatch):
     binary = shutil.which(os.getenv("CORTEX_TEST_REDIS_SERVER", "redis-server"))
     if not binary:
         pytest.skip("requires a local redis-server executable")
@@ -110,6 +111,55 @@ def test_worker_recovers_pending_poison_after_dlq_storage_returns():
             assert len(rows) == 1
             assert rows[0][1]["original_message_id"] == event_id
             assert rows[0][1]["payload"] == payload
+            assert client.xpending(stream, group)["pending"] == 0
+            stop(worker)
+
+            # Now exercise the window where Redis has written the quarantine
+            # entry but the client observes a failed acknowledgment. The
+            # legacy split write/ack is interrupted before XACK; the revised
+            # operation receives the same failure after Redis executes EVAL.
+            from cortex_worker import main as worker_main
+            from redis import asyncio as aioredis
+
+            monkeypatch.setattr(worker_main, "STREAM_NAME", stream)
+            monkeypatch.setattr(worker_main, "CONSUMER_GROUP", group)
+            monkeypatch.setattr(worker_main, "DLQ_STREAM", dlq)
+            interrupted_id = client.xadd(stream, {"payload": payload})
+            assert client.xreadgroup(group, "interrupted", {stream: ">"}, count=1)
+
+            async def interrupt_reply_then_repeat():
+                async with aioredis.Redis.from_url(url, decode_responses=True, protocol=2) as backend:
+                    class InterruptedReply:
+                        async def eval(self, *args):
+                            await backend.eval(*args)
+                            raise ConnectionError("reply lost after Redis executed the command")
+
+                        async def xadd(self, *args):
+                            return await backend.xadd(*args)
+
+                        async def xack(self, *args):
+                            raise ConnectionError("acknowledgment interrupted after dead-letter write")
+
+                    try:
+                        confirmed = await worker_main.quarantine_and_ack(
+                            InterruptedReply(), interrupted_id, payload, "fixture", {},
+                        )
+                    except ConnectionError:
+                        confirmed = False
+                    assert not confirmed
+
+                    # Retry using a fresh caller without relying on client memory.
+                    assert await worker_main.quarantine_and_ack(
+                        backend, interrupted_id, payload, "fixture", {},
+                    )
+
+            asyncio.run(interrupt_reply_then_repeat())
+            worker = start_worker("lost-reply-reopen")
+            reopen_log = work / "lost-reply-reopen.log"
+            wait_until(lambda: reopen_log.exists()
+                       and "autonomous worker listening" in reopen_log.read_text())
+            ids = [fields["original_message_id"] for _, fields in client.xrange(dlq)]
+            assert ids.count(interrupted_id) == 1, ids
             assert client.xpending(stream, group)["pending"] == 0
         finally:
             stop(worker)

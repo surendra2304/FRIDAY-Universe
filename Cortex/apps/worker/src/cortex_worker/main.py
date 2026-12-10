@@ -67,23 +67,22 @@ PEL_RECOVERY_BATCH = int(os.getenv("WORKER_PEL_RECOVERY_BATCH", "100"))
 DLQ_STREAM = os.getenv("REDIS_DLQ_STREAM", "cortex:events:dlq")
 
 
-async def route_to_dlq(redis_client: aioredis.Redis, message_id: str, payload_str: str, reason: str) -> bool:
-    """Quarantine unprocessable or poison events into the dead-letter stream."""
-    try:
-        await redis_client.xadd(
-            DLQ_STREAM,
-            {
-                "original_message_id": str(message_id),
-                "payload": str(payload_str),
-                "reason": str(reason),
-                "timestamp": _utcnow().isoformat(),
-            },
-        )
-        logger.warning(f"Event [stream_id={message_id}] quarantined to DLQ stream '{DLQ_STREAM}': {reason}")
-        return True
-    except Exception as exc:
-        logger.error(f"Failed to quarantine message {message_id} to DLQ; leaving it pending: {exc}")
-        return False
+# Test and production Redis execute this as one serialized operation.
+# The pending-list check makes a retried call harmless even if Redis committed
+# the first call but the worker never received the reply.
+QUARANTINE_AND_ACK = """-- cortex:quarantine-and-ack:v1
+local pending = redis.call('XPENDING', KEYS[1], ARGV[1], ARGV[2], ARGV[2], 1)
+if #pending == 0 then return 0 end
+if redis.acl_check_cmd and not redis.acl_check_cmd('XACK', KEYS[1], ARGV[1], ARGV[2]) then
+    return redis.error_reply('NOPERM Cortex quarantine requires XACK permission')
+end
+redis.call('XADD', KEYS[2], '*',
+    'original_message_id', ARGV[2],
+    'payload', ARGV[3],
+    'reason', ARGV[4],
+    'timestamp', ARGV[5])
+return redis.call('XACK', KEYS[1], ARGV[1], ARGV[2])
+"""
 
 
 async def quarantine_and_ack(
@@ -93,9 +92,23 @@ async def quarantine_and_ack(
     reason: str,
     delivery_attempts: dict[str, int],
 ) -> bool:
-    if not await route_to_dlq(redis_client, message_id, payload_str, reason):
+    try:
+        result = await redis_client.eval(
+            QUARANTINE_AND_ACK,
+            2, STREAM_NAME, DLQ_STREAM, CONSUMER_GROUP, message_id,
+            payload_str, reason, _utcnow().isoformat(),
+        )
+    except Exception as exc:
+        logger.error(
+            "Failed to quarantine message %s to DLQ; recovery will check Redis: %s",
+            message_id, exc,
+        )
         return False
-    await redis_client.xack(STREAM_NAME, CONSUMER_GROUP, message_id)
+    if result == 1:
+        logger.warning(
+            "Event [stream_id=%s] quarantined to DLQ stream %r: %s",
+            message_id, DLQ_STREAM, reason,
+        )
     delivery_attempts.pop(message_id, None)
     return True
 

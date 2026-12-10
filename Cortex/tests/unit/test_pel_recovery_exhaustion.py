@@ -28,7 +28,8 @@ async def test_poison_message_handling():
     # deliver_message immediately acks poison messages
     acked = await deliver_message(mock_redis, "msg_poison_1", "invalid json {{", mock_orchestrator, delivery_attempts)
     assert acked is True
-    mock_redis.xack.assert_called_once()
+    mock_redis.eval.assert_awaited_once()
+    mock_redis.xack.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -67,6 +68,6 @@ async def test_pel_recovery_exhaustion_via_times_delivered(monkeypatch):
     await run_pel_recovery(mock_redis, mock_orchestrator, delivery_attempts)
 
     mock_orchestrator.run_cognitive_loop.assert_not_called()
-    mock_redis.xadd.assert_awaited_once()
-    assert mock_redis.xadd.await_args.args[1]["payload"] == "fixture"
-    mock_redis.xack.assert_awaited_once_with(worker.STREAM_NAME, worker.CONSUMER_GROUP, "msg_exhausted_99")
+    mock_redis.eval.assert_awaited_once()
+    assert mock_redis.eval.await_args.args[5:7] == ("msg_exhausted_99", "fixture")
+    mock_redis.xack.assert_not_awaited()

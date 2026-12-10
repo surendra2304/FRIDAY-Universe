@@ -11,28 +11,30 @@ from Cortex.apps.worker.src.cortex_worker.main import (
     STREAM_NAME,
     CONSUMER_GROUP,
     deliver_message,
-    route_to_dlq,
+    quarantine_and_ack,
+    QUARANTINE_AND_ACK,
     run_pel_recovery,
 )
 
 
 @pytest.mark.asyncio
-async def test_route_to_dlq_publishes_event_to_dlq_stream():
+async def test_route_to_dlq_submits_event_and_ack_as_one_operation():
     redis_mock = AsyncMock()
+    redis_mock.eval.return_value = 1
     message_id = "1729000000-0"
     payload = '{"bad": "data"}'
     reason = "Poison validation failure"
 
-    await route_to_dlq(redis_mock, message_id, payload, reason)
+    assert await quarantine_and_ack(redis_mock, message_id, payload, reason, {})
 
-    redis_mock.xadd.assert_awaited_once()
-    call_args = redis_mock.xadd.call_args
-    assert call_args[0][0] == DLQ_STREAM
-    fields = call_args[0][1]
-    assert fields["original_message_id"] == message_id
-    assert fields["payload"] == payload
-    assert fields["reason"] == reason
-    assert "timestamp" in fields
+    redis_mock.eval.assert_awaited_once()
+    assert redis_mock.eval.await_args.args[:-1] == (
+        QUARANTINE_AND_ACK, 2, STREAM_NAME, DLQ_STREAM, CONSUMER_GROUP,
+        message_id, payload, reason,
+    )
+    assert redis_mock.eval.await_args.args[-1]
+    redis_mock.xadd.assert_not_awaited()
+    redis_mock.xack.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -54,10 +56,9 @@ async def test_deliver_message_poison_quarantined_and_acknowledged():
 
     assert acknowledged is True
     # Verify DLQ quarantine
-    redis_mock.xadd.assert_awaited_once()
-    assert redis_mock.xadd.call_args[0][0] == DLQ_STREAM
-    # Verify XACK
-    redis_mock.xack.assert_awaited_once_with(STREAM_NAME, CONSUMER_GROUP, "msg_poison_1")
+    redis_mock.eval.assert_awaited_once()
+    assert redis_mock.eval.await_args.args[5:7] == ("msg_poison_1", poison_payload)
+    redis_mock.xack.assert_not_awaited()
     assert "msg_poison_1" not in delivery_attempts
 
 
@@ -82,16 +83,15 @@ async def test_deliver_message_max_attempts_quarantined_to_dlq():
 
     assert acknowledged is True
     # Verify quarantined to DLQ after exhausting attempts
-    redis_mock.xadd.assert_awaited_once()
-    assert redis_mock.xadd.call_args[0][0] == DLQ_STREAM
-    # Verify XACK
-    redis_mock.xack.assert_awaited_once_with(STREAM_NAME, CONSUMER_GROUP, "msg_retry_1")
+    redis_mock.eval.assert_awaited_once()
+    assert redis_mock.eval.await_args.args[5:7] == ("msg_retry_1", valid_payload)
+    redis_mock.xack.assert_not_awaited()
     assert "msg_retry_1" not in delivery_attempts
 
 @pytest.mark.asyncio
 async def test_poison_message_stays_pending_when_quarantine_is_unavailable():
     redis_mock = AsyncMock()
-    redis_mock.xadd.side_effect = ConnectionError("DLQ unavailable")
+    redis_mock.eval.side_effect = ConnectionError("DLQ unavailable")
     orchestrator = MagicMock()
     assert not await deliver_message(redis_mock, "2-0", "{broken", orchestrator, {})
     redis_mock.xack.assert_not_awaited()
@@ -106,12 +106,30 @@ async def test_restarted_worker_retains_exhausted_payload_until_quarantine_retur
     pending = [{"message_id": "3-0", "times_delivered": MAX_DELIVERY_ATTEMPTS}]
     redis_mock.xpending_range.side_effect = [pending, pending, asyncio.CancelledError()]
     redis_mock.xclaim.return_value = [("3-0", {"payload": '{"original": "body"}'})]
-    redis_mock.xadd.side_effect = [ConnectionError("DLQ unavailable"), "4-0"]
+    redis_mock.eval.side_effect = [ConnectionError("DLQ unavailable"), 1]
     orchestrator = MagicMock()
 
     await run_pel_recovery(redis_mock, orchestrator, {})
 
-    assert redis_mock.xadd.await_count == 2
-    assert redis_mock.xadd.await_args.args[1]["payload"] == '{"original": "body"}'
-    redis_mock.xack.assert_awaited_once_with(STREAM_NAME, CONSUMER_GROUP, "3-0")
+    assert redis_mock.eval.await_count == 2
+    assert redis_mock.eval.await_args.args[5:7] == ("3-0", '{"original": "body"}')
+    redis_mock.xack.assert_not_awaited()
     orchestrator.run_cognitive_loop.assert_not_called()
+
+
+def test_development_redis_quarantine_preserves_pending_on_bad_destination_and_dedupes():
+    from Cortex.scripts.dev_redis import Store, RedisError
+
+    store = Store()
+    store.xgroup_create("events", "workers", mkstream=True)
+    message = store.xadd("events", {"payload": "fixture"})
+    store.xreadgroup("workers", "w1", "events", 1, None)
+    store.set("dead", "wrong type")
+    with pytest.raises(RedisError, match="WRONGTYPE"):
+        store.quarantine_pending("events", "dead", "workers", message, "fixture", "reason", "now")
+    assert store.xpending_summary("events", "workers")[0] == 1
+    store.delete("dead")
+    assert store.quarantine_pending("events", "dead", "workers", message, "fixture", "reason", "now") == 1
+    assert store.quarantine_pending("events", "dead", "workers", message, "fixture", "reason", "now") == 0
+    assert store.xlen("dead") == 1
+    assert store.xpending_summary("events", "workers")[0] == 0
