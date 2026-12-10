@@ -44,6 +44,8 @@ All exchange testing is offline/demo only. No live trading, paid spend, producti
 
 See [review coverage](review-summary.md) for exact counts and the separately logged 18 unindexed ideas.
 
+[Parallel fixture order](parallel-fixture-plan.md) gives one independent check per lane. [Source priorities](source-priorities.md) documents why some historical scopes are still open.
+
 ## Verify the pool offline
 
 From this directory run `python3 validate_pool.py` and `python3 -m unittest -v test_validate_pool.py`. No external dependency or network is required. To check membership against the historical index from this directory, run `python3 validate_pool.py --source-index ../muse_execution/redesign/index.csv`. Review counts include recorded holds and follow-ups, not final historical or production verdicts.

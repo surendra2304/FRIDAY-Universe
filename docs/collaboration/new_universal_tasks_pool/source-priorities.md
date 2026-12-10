@@ -1,0 +1,8 @@
+# Resolve source gaps before closing the audit
+
+The [coverage summary](review-summary.md) distinguishes active mappings, history, holds and follow-ups.
+
+1. **Recover original acceptance, not only a gate label.** The repository's [TOP3 gate](../rebuild-programme/reviews/gemini-top3-gate-2026-12-04.md), [NEXT3 gate](../rebuild-programme/reviews/gemini-next3-gate-2026-12-04.md) and [NEXT4 gate](../rebuild-programme/reviews/gemini-next4-gate-2026-12-04.md) summarize earlier design readiness. Muse's [acceptance audit](../muse_execution/acceptance-repairs.md) explicitly lists missing full acceptance text and bindings. The structured extracts and targeted conversation search did not recover that text. The earlier readiness label does not supply missing criteria. Keep the exact [29 source gaps](review-batch-09-sources.csv) on hold, with separate coverage from independently designed fixtures.
+2. **Separate fixture results from deployment proof.** A live claim needs the serving revision, entry point, observable result and proof class. The historical [pin-recovery plan](../rebuild-programme/reviews/batch1c-pin-recovery-plan-2026-12-05.md) describes missing bindings; it is not current evidence or authority to deploy. Use independent isolated checks first.
+3. **Do not reopen out-of-scope work to inflate counts.** Historical external accounts, devices, publication, attack workflows and live trades remain outside execution. Preserve their history. Identify a specific user decision only when it is the next legitimate blocker.
+4. **Resolve overlap before creating another task.** Compare exact owner-visible outcome, inputs, negatives and what the repeat measures. Additional iterations belong in evidence unless they prove genuinely different behavior.
