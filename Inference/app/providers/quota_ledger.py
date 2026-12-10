@@ -40,9 +40,10 @@ The picture is served at ``GET /v1/quota``.
 Honesty bounds (also stated in every snapshot)
 ----------------------------------------------
 * Counts are attempts made **through this Inference process** since the
-  ledger started, plus today's events replayed from the JSONL ledger after
-  a restart. Usage of the same keys by other clients (e.g. FRIDAY's own
-  direct Gemini pool) is not visible here and is not claimed.
+  ledger started, plus today's JSONL events and any previous-day Groq
+  events still in its rolling minute at restart. Usage of the same keys
+  by other clients (e.g. FRIDAY's own direct Gemini pool) is not visible
+  here and is not claimed.
 * Token figures are the providers' own reported usage. A response that
   reports no usage is counted as a request with *unmeasured* tokens —
   never as zero tokens.
@@ -153,22 +154,32 @@ class QuotaLedger:
         return self._dir / f"quota_ledger-{date_iso}.jsonl"
 
     def _load_today(self) -> None:
-        """Replay today's JSONL events (post-restart continuity)."""
-        path = self._path_for(pacific_date(time.time()))
-        try:
-            lines = path.read_text(encoding="utf-8").splitlines()
-        except OSError:
-            return
-        for line in lines:
-            line = line.strip()
-            if not line:
-                continue
+        """Replay today's records and the recent Groq tail across midnight."""
+        now = time.time()
+        today = pacific_date(now)
+        first_window_day = pacific_date(now - 60.0)
+        days = (today,) if first_window_day == today else (first_window_day, today)
+        for day in days:
             try:
-                event = json.loads(line)
-                self._apply(event)
-                self._events_replayed += 1
-            except (ValueError, KeyError, TypeError):
-                continue  # a torn final line must not kill startup
+                lines = self._path_for(day).read_text(encoding="utf-8").splitlines()
+            except OSError:
+                continue
+            for line in lines:
+                if not line.strip():
+                    continue
+                try:
+                    event = json.loads(line)
+                    if not isinstance(event, dict) or event.get("date") != day:
+                        continue
+                    if day != today:
+                        ts = float(event["ts"])
+                        if event.get("provider") != "groq" or not now - 60.0 <= ts <= now:
+                            continue
+                    self._apply(event)
+                    self._events_replayed += 1
+                except (ValueError, KeyError, TypeError):
+                    continue  # a torn final line must not kill startup
+        self._prune(now)
 
     def _persist(self, event: dict[str, Any]) -> None:
         try:
@@ -469,7 +480,8 @@ class QuotaLedger:
             "honesty": {
                 "basis": (
                     "Counts are provider attempts made through this Inference process since the "
-                    "ledger started, plus today's JSONL events replayed after a restart. Usage of "
+                    "ledger started, plus today's JSONL events and any previous-day Groq events "
+                    "still in its rolling minute at restart. Usage of "
                     "the same keys by other clients (e.g. FRIDAY's own direct pool) is not visible "
                     "here. Unmeasured token counts are reported as null, never as zero."
                 )
