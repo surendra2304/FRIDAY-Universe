@@ -1071,6 +1071,58 @@
       "fail": "No real venue call, no account changes or order submission. Missing data is never substituted with zero or a guessed price.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-081",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Explain forecast horizon and uncertainty without inventing numbers",
+      "source": "FU-0227",
+      "fixture": "Local FRIDAY chat/audio capture, two fixture Futuris results (with interval and with insufficient evidence)",
+      "procedure": "Ask for each fixture result through the normal owner-style request. Compare spoken and text output against actual returned horizon, units and uncertainty markers.",
+      "pass": "Both surfaces preserve the provided horizon and units; quantitative interval is verbalized only when observed in the fixture. No-confidence result explicitly says insufficient data. No input is converted into advice, permission or a command.",
+      "fail": "If source fields are absent or stale, say that explicitly rather than filling them in.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-082",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Stay responsive under a constrained local worker memory budget",
+      "source": "FU-0243; FU-0828; FU-0830–0833; FU-1107 and related historical pressure rows",
+      "fixture": "Disposable local chat/voice worker with test-only bounded memory, synthetic queued requests and counted resident memory",
+      "procedure": "Run comparable fixture workloads at ordinary and stressed load. Trigger controlled pressure inside the isolated worker and log available budget, any shedding decision and one follow-up response.",
+      "pass": "At configured limit no new work is silently lost; use bounded rejection or deferment with a receipt. A subsequent safe request gets a result after recovery. Report worker/host memory separately and never claim a service was restarted or deployed.",
+      "fail": "No production cap changes, deliberate production stress or outside notifications.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-083",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Keep one task ID from owner request to final visible result",
+      "source": "FU-0323; FU-0716; FU-0732",
+      "fixture": "Local FRIDAY console/chat and router, disposable task store, no-op specialist and controlled timeout",
+      "procedure": "Submit an owner-style benign task and trace it through request, dispatcher, worker and user-visible status. Replay the same task ID and inject one missing receipt case.",
+      "pass": "One ID binds all surfaces and replay creates no new worker task. A result appears only with the matching worker receipt; without it the UI reports pending/failed rather than completed.",
+      "fail": "No external interaction or real message. A progress indicator cannot substitute for a result.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-084",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Keep speech intact when a test voice queue backs up",
+      "source": "FU-0379; FU-1258; FU-1259; FU-1260",
+      "fixture": "Isolated voice frame queue, fixture speech markers and known silence, controlled receiver delay",
+      "procedure": "Fill a bounded local queue using a known mix of silence and speech, let it drain, and separately simulate dead input. Record queued, sent and dropped speech/silence frames and final transcript.",
+      "pass": "Only permitted silence is shed in the stress scenario. Expected speech markers are preserved in order and yield one intended transcript. A dead-input fixture is classified separately from ready playback and does not invent a turn.",
+      "fail": "Never simulate congestion against a live room; masked audio loss cannot be scored as a pass.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }

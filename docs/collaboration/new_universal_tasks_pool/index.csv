@@ -79,3 +79,7 @@ UTP-077,Inference,redesign,proposed,"Compare versioned prompts before admitting 
 UTP-078,Stratex,redesign,proposed,"Enforce an unconditional demo-only execution boundary"
 UTP-079,Stratex,redesign,proposed,"Reconstruct a frozen demo ledger without promoting it"
 UTP-080,Stratex,redesign,proposed,"Keep unreadable or incomplete demo venue state explicitly unknown"
+UTP-081,FRIDAY,redesign,proposed,"Explain forecast horizon and uncertainty without inventing numbers"
+UTP-082,FRIDAY,redesign,proposed,"Stay responsive under a constrained local worker memory budget"
+UTP-083,FRIDAY,redesign,proposed,"Keep one task ID from owner request to final visible result"
+UTP-084,FRIDAY,redesign,proposed,"Keep speech intact when a test voice queue backs up"
