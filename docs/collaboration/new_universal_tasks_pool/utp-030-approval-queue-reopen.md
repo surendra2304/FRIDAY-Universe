@@ -1,0 +1,7 @@
+# UTP-030: Sentinel approval queue reopen and expiry
+
+[Review-branch patch](https://github.com/surendra2304/FRIDAY-Universe/commit/d97d79f97ecb9370180540dd94da3962ef659dcd). The owner-review dispatcher now saves the queued request before attempting its notification, restores it on the first read, and does not resend just because a process reopened the file. A shorter caller wait no longer expires a still-valid request. Denied and expired approvals cannot reopen; repeat approval keeps the first acceptance time. The owner can still explicitly deny a previously approved request while it is valid, and waiting code will not treat an expired approval as executable.
+
+Four tests passed through the actual dispatcher using a disposable JSON queue, controlled clock and mock sink. A delivery interruption restored the same request and token with no second sink call. The base dispatcher overwrote a recorded denial; this version returns the recorded denial. A separate isolated ASGI check called the actual source handlers: GET recovered and displayed a pending review without approving or denying it; attempts to approve denied and expired reviews were refused.
+
+No notification channel, owner credentials, action executor or production queue was used. Full application startup, multi-process file ownership, recovery of unsent notifications, and exactly-once execution of the approved action remain unverified. Nothing was deployed.
