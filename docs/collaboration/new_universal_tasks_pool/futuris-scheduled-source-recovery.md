@@ -1,0 +1,9 @@
+# Futuris scheduled recovery through HTTP and a disposable ledger
+
+Review commit [`f165a23d125af6f54397f4b6c7cf5fdeb89abfab`](https://github.com/surendra2304/FRIDAY-Universe/commit/f165a23d125af6f54397f4b6c7cf5fdeb89abfab), parent `2ce3ce5d206c6e876affe9f45b7fdb6347f8a49c`.
+
+With a configured Nexus connector, a checkout HTTP 503 used to abort both resolution sweeps before an independent fleet-demand forecast could resolve. The revised checkout fetch defers that target on HTTP or malformed-response errors; it does not substitute a zero, and the sweep keeps resolving targets with separate evidence.
+
+The isolated test ran both real job entry points on the actual async scheduler at a short fixture cadence, used the real Nexus connector on a loopback HTTP server, and validated outcomes from fresh sessions against a disposable SQLite ledger. The fixture recorded 24 real local HTTP checkout requests into 12 controlled historical slots. With the source returning 503, fleet demand resolved independently and checkout stayed unresolved. Restoring the source let the next scheduled job resolve checkout from the 12 measured fixture points. A later tick made no extra successful telemetry fetch and the ledger showed exactly two outcomes, one per forecast. Each scenario failed against the parent; seven scoped checks passed on the review tree, with two unrelated checks deselected (forecast refresh dependency and live-price fixture).
+
+This is an isolated scheduling, source-recovery, and outcome-resolution result, not forecast-generation or live owner-path proof. No external network besides loopback, no trades, no production changes, and zero product tasks credited. Production checkout source still needs qualification. Next independent lane: inspect the VyralX worker's normal candidate path for retry/idempotency around the actual captioned render, building on the prior isolated render fixture rather than repeating it.
