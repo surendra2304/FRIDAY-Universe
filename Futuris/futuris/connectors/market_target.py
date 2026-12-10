@@ -14,7 +14,7 @@ import io
 import logging
 import math
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 import httpx
 
@@ -123,10 +123,13 @@ async def _fetch_fred_series(
     target: str, series_id: str, unit: str, *, start: datetime, end: datetime
 ) -> list[Observation]:
     """Fetch public FRED CSV observations; missing values remain missing."""
+    start_date, end_date = _utc(start).date(), _utc(end).date()
+    if _utc(end) < _utc(start):
+        raise ValueError("FRED observation window ends before it starts")
     params = {
         "id": series_id,
-        "cosd": _utc(start).date().isoformat(),
-        "coed": _utc(end).date().isoformat(),
+        "cosd": start_date.isoformat(),
+        "coed": end_date.isoformat(),
     }
     async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
         response = await client.get(
@@ -134,29 +137,37 @@ async def _fetch_fred_series(
         )
         response.raise_for_status()
     rows = csv.DictReader(io.StringIO(response.text))
-    output: list[Observation] = []
+    values: dict[date, float] = {}
     for row in rows:
         raw_date, raw_value = row.get("observation_date"), row.get(series_id)
         if not raw_date or not raw_value or raw_value == ".":
             continue
-        observed_at = datetime.fromisoformat(raw_date).replace(tzinfo=UTC)
+        observed = date.fromisoformat(raw_date)
+        # Date filters at the source are not enough: cached or stale
+        # responses can contain rows from outside the requested window.
+        if not start_date <= observed <= end_date:
+            continue
         value = float(raw_value)
-        if math.isfinite(value):
-            output.append(
-                Observation(
-                    observed_at=observed_at,
-                    source=f"fred:{series_id}",
-                    series_id=target,
-                    value=value,
-                    unit=unit,
-                    tags={
-                        "provider": "FRED",
-                        "series_id": series_id,
-                        "frequency": "monthly" if series_id == "UNRATE" else "daily",
-                    },
-                )
-            )
-    return output
+        if not math.isfinite(value):
+            continue
+        if observed in values and values[observed] != value:
+            raise ValueError("FRED returned conflicting values for one observation date")
+        values[observed] = value
+    return [
+        Observation(
+            observed_at=datetime.combine(observed, time.min, tzinfo=UTC),
+            source=f"fred:{series_id}",
+            series_id=target,
+            value=value,
+            unit=unit,
+            tags={
+                "provider": "FRED",
+                "series_id": series_id,
+                "frequency": "monthly" if series_id == "UNRATE" else "daily",
+            },
+        )
+        for observed, value in sorted(values.items())
+    ]
 
 
 def _derive_observations(
