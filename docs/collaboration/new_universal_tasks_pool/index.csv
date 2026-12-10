@@ -39,3 +39,7 @@ UTP-037,Cortex,redesign,proposed,"Reject incomplete recommendation inputs instea
 UTP-038,Memora,redesign,proposed,"Verify the same memory across all three sharing scopes"
 UTP-039,Futuris,redesign,proposed,"Read back one persisted score per forecast after a replay"
 UTP-040,IntelX,redesign,proposed,"Prove a watch is armed or delivered without confusing the two"
+UTP-041,Forge,redesign,proposed,"Keep terminal task verdicts consistent across surfaces"
+UTP-042,Forge,redesign,proposed,"Do not settle a build while declared files are missing"
+UTP-043,Forge,redesign,proposed,"Check generated expected values against an independent reference"
+UTP-044,Inference,redesign,proposed,"Keep adaptive routing inside the verified model catalogue"

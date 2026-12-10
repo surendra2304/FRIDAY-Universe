@@ -14,7 +14,7 @@ All exchange testing is offline/demo only. No live trading, paid spend, producti
 
 ## Current queue
 
-40 assignments: 28 redesigns and 12 newly scoped tasks. [Batch 05](review-batch-05.md), [Batch 06](review-batch-06.md), and [Batch 07](review-batch-07.md) record dispositions for 406 historical assignments across eight repeat-run families. See [the second source review batch](review-batch-02.md) for what was combined and why. This is a first wave, not a verdict on every legacy record. UTP-013 is implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
+44 assignments: 32 redesigns and 12 newly scoped tasks. [Batch 05](review-batch-05.md), [Batch 06](review-batch-06.md), and [Batch 07](review-batch-07.md) record dispositions for 406 historical assignments across eight repeat-run families. [Batch 08](review-batch-08.md) records 16 additional Forge and Inference decisions. See [the second source review batch](review-batch-02.md) for what was combined and why. This is a first wave, not a verdict on every legacy record. UTP-013 is implemented and checked offline; no product workflow is production-verified. Source snapshot: `5b2a4b7a9e57716e69e03e74e2cf933ce83b4b17`.
 
 ## Verify the pool offline
 
