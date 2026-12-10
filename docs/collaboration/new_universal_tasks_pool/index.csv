@@ -192,3 +192,11 @@ UTP-190,Stratex,redesign,proposed,Qualify the evidence for a demo candidate befo
 UTP-191,Stratex,redesign,proposed,Keep demo price observations distinct from unavailable quotes
 UTP-192,Stratex,redesign,proposed,Attribute every demo archive write to one current fixture owner after restart
 UTP-193,Integration,new,proposed,Readiness must show stale artifact approvals after a change in supported input
+UTP-194,Memora,redesign,proposed,Preserve usable event-feed state when two local migration histories converge
+UTP-195,Memora,redesign,proposed,Require provenance for a new memory revision and revoke only its derived chain
+UTP-196,Cortex,redesign,proposed,"Keep call understanding, permission to act, and the resulting record separate"
+UTP-197,VyralX,redesign,proposed,"Keep the chosen format, preserved audio, review and metrics tied to one video revision"
+UTP-198,VyralX,redesign,proposed,Compare an owned creative against examples without guessing the reasons behind their performance
+UTP-199,Futuris,redesign,proposed,Keep self-graded forecasts out of reported measured accuracy
+UTP-200,IntelX,redesign,proposed,Attribute a stored evidence event to its declared producer without exposing private inputs
+UTP-201,Forge,new,proposed,Distinguish unhealthy clock data from an idle event loop

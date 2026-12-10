@@ -1,0 +1,20 @@
+assignment_id,previous,new_task,redesigned_scope
+FU-0074,hold_production_schema_scope,UTP-194,Preserve usable event-feed state when two local migration histories converge
+FU-0190,hold_operational_writer_identity,UTP-200,Attribute a stored evidence event to its declared producer without exposing private inputs
+FU-0223,hold_historical_database_scope,UTP-199,Keep self-graded forecasts out of reported measured accuracy
+FU-0300,hold_external_source_scope,UTP-198,Compare an owned creative against examples without guessing the reasons behind their performance
+FU-0672,hold_production_schema_scope,UTP-194,Preserve usable event-feed state when two local migration histories converge
+FU-0677,hold_production_schema_scope,UTP-194,Preserve usable event-feed state when two local migration histories converge
+FU-0801,blocked_authoritative_source,UTP-196,"Keep call understanding, permission to act, and the resulting record separate"
+FU-0802,blocked_authoritative_source,UTP-196,"Keep call understanding, permission to act, and the resulting record separate"
+FU-0805,blocked_authoritative_source,UTP-196,"Keep call understanding, permission to act, and the resulting record separate"
+FU-0806,blocked_authoritative_source,UTP-196,"Keep call understanding, permission to act, and the resulting record separate"
+FU-0822,hold_owner_acceptance_scope,UTP-196,"Keep call understanding, permission to act, and the resulting record separate"
+FU-0939,blocked_authoritative_source,UTP-195,Require provenance for a new memory revision and revoke only its derived chain
+FU-0940,blocked_authoritative_source,UTP-195,Require provenance for a new memory revision and revoke only its derived chain
+FU-0941,blocked_authoritative_source,UTP-195,Require provenance for a new memory revision and revoke only its derived chain
+FU-0942,blocked_authoritative_source,UTP-195,Require provenance for a new memory revision and revoke only its derived chain
+FU-1304,blocked_authoritative_source,UTP-197,"Keep the chosen format, preserved audio, review and metrics tied to one video revision"
+FU-1305,blocked_authoritative_source,UTP-197,"Keep the chosen format, preserved audio, review and metrics tied to one video revision"
+FU-1306,blocked_authoritative_source,UTP-197,"Keep the chosen format, preserved audio, review and metrics tied to one video revision"
+FU-1307,blocked_authoritative_source,UTP-197,"Keep the chosen format, preserved audio, review and metrics tied to one video revision"

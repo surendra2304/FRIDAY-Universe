@@ -2594,6 +2594,131 @@
         "UTP-146"
       ],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-194",
+      "lane": "Memora",
+      "origin": "redesign",
+      "title": "Preserve usable event-feed state when two local migration histories converge",
+      "source": "FU-0074, FU-0672, FU-0677. Existing Memora event-feed migration convergence tests, run_migrations script and convergence revision provide the present local contract. Historic Oracle deployment details are not credentials, current requirements or permission.",
+      "fixture": "Two disposable local schema snapshots with legacy event payloads and opposite valid predecessor histories. Isolated throwaway database plus explicit migration target; never connect to or mutate owner stores.",
+      "procedure": "Record event count and IDs, dry-check both migration paths, apply only in each disposable local fixture, reopen and replay the migration. Include a database-identification negative control with no invocation on unexpected target.",
+      "pass": "Both paths produce the same head, retain the original IDs and event feed order, expose the expected lifecycle fields, and produce zero additional changes on replay. A mismatched local target is rejected before any operation.",
+      "fail": "Unexpected lineage is auto-repaired, stored event count/order changes, restart is mistaken for completion, or a real storage endpoint is touched.",
+      "depends_on": [
+        "UTP-069"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-195",
+      "lane": "Memora",
+      "origin": "redesign",
+      "title": "Require provenance for a new memory revision and revoke only its derived chain",
+      "source": "FU-0939, FU-0940, FU-0941, FU-0942. These four source names identify visibility, provenance, promotion and revocation. UTP-017/024 cover narrow permission and deletion; use current promotion and event contracts for one inspectable multi-hop lineage workflow, not the unavailable historical text.",
+      "fixture": "Disposable Memora promotion/retrieval routes, three synthetic scopes, parent, two linked revisions and a similarly worded unrelated record. No owner history.",
+      "procedure": "Write the parent and promote twice into permitted scopes, recording source version and grant ID. Attempt retrieval from the intended and unrelated fixture readers, then revoke the branch and reopen read indexes.",
+      "pass": "Every derived record points to the exact allowed source version and each intended reader sees only its authorized version. Revocation removes both branch descendants from retrieval without touching the unrelated record, leaving an audit entry that identifies the affected IDs.",
+      "fail": "A derived record has no source, a child survives revocation, a same-title unrelated record is removed, or actual owner data is accessed.",
+      "depends_on": [
+        "UTP-017",
+        "UTP-024"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-196",
+      "lane": "Cortex",
+      "origin": "redesign",
+      "title": "Keep call understanding, permission to act, and the resulting record separate",
+      "source": "FU-0801, FU-0802, FU-0805, FU-0806, FU-0822. Original names and business-call source establish tenant, structured intent, clarification and single outcome. Modern scoped scenario joins these on one Cortex and FRIDAY trace; it is not live business-call acceptance or a replacement for consent.",
+      "fixture": "Sanitized prerecorded synthetic audio as a deterministic stand-in, actual Cortex understanding/outcome route, two disposable tenant fixtures with same lead display name, and no-op calling/escalation sinks.",
+      "procedure": "Process one decisive call and one ambiguous call. In the second, correct the lead after a reconnect and retry the same call ID twice. Keep a separate other-tenant same-name control. Obtain transcript, normalized intent, decision and stored outcome independently.",
+      "pass": "Decisive call has one tenant-scoped outcome. The ambiguous stage writes none before clarification. Corrected call persists one action or one escalation only, retries return the same receipt, and other-tenant records remain untouched. Transcript cannot by itself count as a result.",
+      "fail": "A repeated call causes a second action, another tenant is selected, uncertainty writes a state prematurely, or a real contact is called.",
+      "depends_on": [
+        "UTP-031",
+        "UTP-050"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-197",
+      "lane": "VyralX",
+      "origin": "redesign",
+      "title": "Keep the chosen format, preserved audio, review and metrics tied to one video revision",
+      "source": "FU-1304, FU-1305, FU-1306, FU-1307. The four source cases describe the next video stages. UTP-010, UTP-074 and UTP-092 verify stages individually; this scope binds them end to end and treats evidence ownership distinctly. Do not infer unavailable legacy source-specific UI details.",
+      "fixture": "Owned synthetic audio/video and two fixed local format profiles, disposable renderer and review sink, fake publication receipt and two synthetic counters.",
+      "procedure": "Generate a format-qualified draft, render captions and assess audio preservation with separately measured fixture samples. Approve exact old bytes, replace one render, then inject analytics for both exact artifact IDs and review order.",
+      "pass": "Render receipts preserve source, profile, caption timing and audible output. Approval must match the exact digest and full watch evidence. Counters link to exact released revision only; an edit invalidates old approval without rewriting history.",
+      "fail": "Old approval carries to new bytes, audio disappears without a failure, counters attach to the wrong revision, or live publication is attempted.",
+      "depends_on": [
+        "UTP-010",
+        "UTP-074",
+        "UTP-092"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-198",
+      "lane": "VyralX",
+      "origin": "redesign",
+      "title": "Compare an owned creative against examples without guessing the reasons behind their performance",
+      "source": "FU-0300. Existing format-fit and creative review paths can work with permitted example data. The archived request names competitor comparisons but supplies no access to private ad accounts.",
+      "fixture": "Local authorized creative samples and a fixed rubric with known dimensions, per-item timestamps, unknown performance fields and one disallowed media marker.",
+      "procedure": "Audit the supplied examples on format fit, caption timing and accessibility. Separate observed features from intentionally unavailable outcomes; reject the disallowed sample without requesting credentials or external fetch.",
+      "pass": "Comparison names observable differences and exact sample IDs, cites missing metrics as unavailable, and creates one fixture-backed improvement hypothesis rather than a causal or performance claim.",
+      "fail": "An estimate is passed off as measured, private recordings are obtained, or unapproved samples are queued for use.",
+      "depends_on": [
+        "UTP-021"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-199",
+      "lane": "Futuris",
+      "origin": "redesign",
+      "title": "Keep self-graded forecasts out of reported measured accuracy",
+      "source": "FU-0223. Current backtest and score repository separate historically empty/incomplete proof from available measured outcomes. Design an offline evidence census, not any mutation of a production outcomes table. Differentiates origin of actual values from UTP-064 interval coverage.",
+      "fixture": "Disposable backtest report fixture with four forecasts: verified observed outcome, synthetic self-assessment, missing outcome, and a claimed outcome with no source.",
+      "procedure": "Produce the summary before and after replay, with the same frozen outcomes. Check separate eligibility and counts for each failure shape and compare the score of the only independently measured item to a fixed reference.",
+      "pass": "Only the independently measured outcome contributes to reported measured accuracy. Other categories remain visible individually with reasons and no made-up scores. Resubmission cannot change provenance or totals.",
+      "fail": "An estimated outcome is scored as measured, no rows become good results, or the test reaches any real outcome table.",
+      "depends_on": [
+        "UTP-039"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-200",
+      "lane": "IntelX",
+      "origin": "redesign",
+      "title": "Attribute a stored evidence event to its declared producer without exposing private inputs",
+      "source": "FU-0190. Current event/outbox contract makes writer attribution actionable in a fixture. Do not request unmasking of original private write paths, files, credentials or accounts.",
+      "fixture": "Two synthetic IntelX producers with distinct allowed IDs, no-op outbox and a fixture causal chain containing one event with missing producer metadata.",
+      "procedure": "Store two otherwise identical events from distinct sources, re-open the consumer and read the exact source receipts. Include the unattributed marker and a deliberately mislabeled fixture event.",
+      "pass": "Each permitted event carries the right fixture writer and evidence ID without personal/source payload disclosure. Missing or conflicting attribution is shown as unknown and cannot be promoted to a verified writer.",
+      "fail": "An unattributed event gets an invented owner, raw input is exposed in receipts, or a real producer is probed.",
+      "depends_on": [
+        "UTP-070",
+        "UTP-114"
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-201",
+      "lane": "Forge",
+      "origin": "new",
+      "title": "Distinguish unhealthy clock data from an idle event loop",
+      "source": "New gap exposed by UTP-182: non-finite measurements must not count as zero/healthy; process uptime and an empty sampler are different facts. Current loop_lag.py patch establishes component behavior, this task validates the route.",
+      "fixture": "Staged local Forge detailed-health handler backed by fresh sampler, injected invalid measurement, valid sampled stall and supervised recovery; no real load or restart.",
+      "procedure": "Request detailed status with no samples, record a valid stall then inject invalid values repeatedly, read the response JSON and repeat after fresh valid samples replace the stall.",
+      "pass": "First and invalid-only status are unknown, not zero. Valid stall remains visible while invalid inputs do not replace it. Response is standards-compliant JSON, accepts recovered timestamps, and still reports liveness independently.",
+      "fail": "Any invalid numerical token reaches JSON, invalid input evicts a real stall from the rolling window or healthy liveness erases sampler uncertainty.",
+      "depends_on": [
+        "UTP-182"
+      ],
+      "status": "proposed"
     }
   ]
 }
