@@ -759,6 +759,58 @@
       "fail": "A render file hash, successful process exit or health response alone cannot pass. No upload or platform access.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-057",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Recover a stalled voice turn without losing safe session context",
+      "source": "FU-0022; FU-0023 (credential failure portion)",
+      "fixture": "Isolated voice session with a synthetic room, scoped short utterance sequence, stub voice providers and bounded reconnect clock",
+      "procedure": "Start an owner-scope fixture call. Stall its current worker mid-turn after storing a synthetic session marker, then let the test system recreate the worker. Repeat with an unavailable primary provider using a stub error.",
+      "pass": "Rebuilt session preserves only the intended session marker, resumes with one audible intelligible reply or reports bounded unavailability, and never dispatches an action twice. The trace shows how the worker was replaced. No marker appears in a different fixture room.",
+      "fail": "No real credentials or provider account calls. An old wedged worker cannot play a second result or be mistaken for the new worker.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-058",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Join the correct voice worker exactly once per call",
+      "source": "FU-0047; FU-0048; audible-greeting portion of FU-0051",
+      "fixture": "Two short simultaneous rooms in an isolated LiveKit-compatible test setup, disposable test tokens and audio capture",
+      "procedure": "Start both calls through the normal fixture dispatch path. Verify each receives a worker for its own room, count remote audio tracks, and record join-to-first-audio time. Simulate a room join whose worker dispatch is missing.",
+      "pass": "Each successful call has exactly one intended worker and one remote agent audio track with an audible greeting. Correlation IDs match across dispatch and audio. The missing dispatch reports no ready voice session rather than treating a bare join as success.",
+      "fail": "A different room, second audible track or silence labeled connected-and-ready fails. Do not expose any token in evidence.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-059",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Restore all isolated chat history after parallel writes and restart",
+      "source": "FU-0032; FU-0033; FU-0035; FU-0038",
+      "fixture": "Disposable FRIDAY application, temporary history store, synthetic session markers and local console/history client",
+      "procedure": "Generate 20 distinct fixture turn markers under parallel load, then restart only the disposable worker. Retrieve the original session through the normal history API and render/reconcile the set. Include a different session as a separation control.",
+      "pass": "No state-transition 500 and exactly the 20 expected markers are recovered in the correct session once each, including after restart. The rendered console agrees with the fetched set and contains none from the unrelated session.",
+      "fail": "Missing, duplicated or cross-session items fail. This test never restarts or reads production.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-060",
+      "lane": "FRIDAY",
+      "origin": "redesign",
+      "title": "Recombine split voice transcripts before a single safe action",
+      "source": "FU-0052 (TASK-FRD-015-R1)",
+      "fixture": "Local speech event fixture with two final transcript fragments for one utterance, plus two distinct utterances as a control; counted no-op",
+      "procedure": "Send a single benign request as two finals spaced 2–3 seconds, then send two separately delimited requests. Read the accepted turn text, action receipts and audible reply or capture.",
+      "pass": "The split input yields one joined intended request, one counted no-op, and one result. The control yields two separate turns, not one concatenation. No first-fragment action occurs before the complete fixture turn.",
+      "fail": "If completion cannot be determined, do not execute a partial instruction; a user can safely clarify. No actual external side effect.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }

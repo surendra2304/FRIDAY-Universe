@@ -55,3 +55,7 @@ UTP-053,Cortex,redesign,proposed,"Deliver cited CRM intelligence only to subscri
 UTP-054,Inference,redesign,proposed,"Drain a local inference worker without losing its result"
 UTP-055,Stratex,redesign,proposed,"Distinguish a live demo heartbeat from a stale scan"
 UTP-056,VyralX,redesign,proposed,"Reject a preview with missing or blank frames before review"
+UTP-057,FRIDAY,redesign,proposed,"Recover a stalled voice turn without losing safe session context"
+UTP-058,FRIDAY,redesign,proposed,"Join the correct voice worker exactly once per call"
+UTP-059,FRIDAY,redesign,proposed,"Restore all isolated chat history after parallel writes and restart"
+UTP-060,FRIDAY,redesign,proposed,"Recombine split voice transcripts before a single safe action"
