@@ -16,7 +16,7 @@ Mapping multiple evidence runs to one check does not remove any source record or
 
 No old entry is waiting for a review decision. The final dozen that were not promoted include exact historical duplicates, closed or superseded records, a legacy execution proposal outside the present demo-only scope, and records with no recoverable concrete requirement. They remain available in the original pool. A row can be reconsidered if a specific missing source or a new current requirement surfaces; leaving it out is not claiming it ever worked.
 
-The 273 executable definitions in the new pool include 249 redesigns and 24 brand-new tasks, including one added after the old pool review closed. These counts are not implementation or production verification counts.
+The 274 executable definitions in the new pool include 249 redesigns and 25 brand-new tasks, including two added after the old pool review closed. These counts are not implementation or production verification counts.
 
 ## Source coverage by lane
 

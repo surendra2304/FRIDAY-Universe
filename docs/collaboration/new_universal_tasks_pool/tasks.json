@@ -3815,6 +3815,22 @@
         "UTP-037"
       ],
       "status": "implemented"
+    },
+    {
+      "id": "UTP-274",
+      "lane": "IntelX",
+      "origin": "new",
+      "title": "Recover a lost local watch delivery acknowledgment without a duplicate note",
+      "source": "New gap found while executing UTP-040/114 through the actual WatchService and staged local OutboxShipper. Local staged transport only; no proof claim for SSH or production.",
+      "fixture": "Owned synthetic feed, real local watcher and outbox, isolated single-writer destination, counted no-op transport wrapper and fresh local state.",
+      "procedure": "Observe exactly one valid fixture story. Append it locally but lose the first acknowledgement; reopen and retry. Separately submit evidence with a reused ID and changed contents, and an incomplete local destination tail.",
+      "pass": "A restart cannot create a second local envelope for the same evidence; the acknowledged record matches its source. Conflicting evidence and incomplete destinations fail without changing fixture bytes. Audit sees no missing ID in the first scenario.",
+      "fail": "A lost acknowledgement duplicates a note, a conflicting ID is silently accepted, a damaged tail is appended to, or a remote service or real notification is accessed.",
+      "depends_on": [
+        "UTP-040",
+        "UTP-114"
+      ],
+      "status": "implemented"
     }
   ]
 }
