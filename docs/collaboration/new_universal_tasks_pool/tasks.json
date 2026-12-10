@@ -1240,6 +1240,19 @@
       "fail": "No owner or client records, no autonomous CRM action, and no claim that a fixture proves real-world quality.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-094",
+      "lane": "Stratex",
+      "origin": "redesign",
+      "title": "Recognize equivalent side spellings in a historical demo close",
+      "source": "FU-2073: TASK-STR-FWD-010 design record and pinned Stratex/measurement/fill_ledger.py position_closed_in_ledger behavior; historical live acceptance remains blocked.",
+      "fixture": "Local synthetic archived demo ledger and tag snapshots, no venue client, credential, or trading enabled",
+      "procedure": "Compare an archived close using the existing canonical side spelling with an otherwise identical synthetic close using the paired historic spelling. Also compare a true opposite-side row and a close older than the fixture reference.",
+      "pass": "Equivalent historic spellings yield the same already-closed verdict on the same identified fixture position. Opposite-side and older rows do not accidentally close the fixture. The read-only helper changes no ledger or tag data, and the retired venue remains disabled.",
+      "fail": "No real broker connection, order submission, historic data migration or venue reactivation. Do not infer a close from a different position.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }
