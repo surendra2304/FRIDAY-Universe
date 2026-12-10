@@ -1123,6 +1123,84 @@
       "fail": "Never simulate congestion against a live room; masked audio loss cannot be scored as a pass.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-085",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Make missing or timed-out test runs visibly incomplete",
+      "source": "FU-0387; FU-0400; FU-1210; related FRIDAY FU-0053",
+      "fixture": "Local integration test entry point with one passing suite, one empty discovery result and one delayed stub runner",
+      "procedure": "Run all three fixture cases and compare discovered, executed and passed totals plus timeout reason from the real entry point.",
+      "pass": "Only the actually executed nonempty passing suite can report PASS. Empty collection is incomplete, timed-out runs have a typed timeout, and the recorded discovered/executed counts match the fixture.",
+      "fail": "A zero-test exit code or a partially ignored suite cannot certify a task.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-086",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Prove targeted CI selection never replaces the full baseline",
+      "source": "FU-0396; FU-1199; FU-1216; FU-1218; FU-1236; FU-2011",
+      "fixture": "Local fixture repository with changes in two agent directories, a shared dependency change and harmless fake test commands",
+      "procedure": "Compare selected tests for a narrow change, a shared change, no cache baseline and the full merge/nightly check. Capture job and suite selection reasons and one expiring quarantine record.",
+      "pass": "Narrow change selects its agent and dependencies; shared/unknown case fails safe to broader or full coverage. Full check includes every expected suite. Quarantined failures remain visible as quarantine, not green.",
+      "fail": "Do not alter real CI settings, deploy, or skip an impacted suite to meet a timing goal.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-087",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Require complete evidence before reporting a task verified",
+      "source": "FU-0398; FU-1200; FU-1211; FU-1217; FU-1660",
+      "fixture": "Disposable task registry with synthetic commit, CI, deployed revision, behavior receipt and reviewer record",
+      "procedure": "Attempt one verified status with all matching evidence, one without a receipt, one with a receipt for a different revision and one with a duplicated assignment ID. Include an expired historical receipt.",
+      "pass": "Only the complete matching set can produce verified status. A missing, mismatched, duplicate or expired element blocks or demotes the claim and records the real reason. The stored source IDs stay unique.",
+      "fail": "No actual publication, GitHub issue change or production proof is implied by a fixture pass.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-088",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Report deployment drift without making a deployment",
+      "source": "FU-0151; FU-0407; FU-0598; FU-1325",
+      "fixture": "Local expected revision mapping and fixture service revision receipts, no host credentials",
+      "procedure": "Compare matching service revision, divergent revision, unknown/unreadable report and a fixture checkout on an unexpected branch. Evaluate reporting and safe no-action result.",
+      "pass": "Matching is current; divergent is reported with expected and observed revision; unreadable is unknown. An unexpected branch does not authorize synchronization/reset. No host state changes.",
+      "fail": "A healthy response or branch name alone cannot replace actual revision evidence.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-089",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Distinguish a crash loop from a transient health failure",
+      "source": "FU-0150; FU-0427; FU-0597; FU-1324",
+      "fixture": "Disposable synthetic health sequence, fake clock, local event sink and documented classification window",
+      "procedure": "Feed a baseline, one missed check, repeated restart indicators and stale telemetry as separately labeled cases. Replay the same crash-loop sequence.",
+      "pass": "One miss stays transient; repeated verified restart sequence produces one deduplicated local incident record with timestamps and affected fixture service. Stale telemetry is unknown, not recovered or down by inference.",
+      "fail": "No new production outage, real alert or restart. A stale receipt alone cannot prove live failure.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-090",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Bound intent classification and ask rather than dispatch ambiguously",
+      "source": "FU-0319; FU-0325; FU-0334",
+      "fixture": "Local FRIDAY classifier boundary, explicit fixture table, fake inference and counted mock agent router",
+      "procedure": "Send one clear matching request, one ambiguous request and one blank or delayed classifier result. Record route decision, elapsed time and no-op counts for every case.",
+      "pass": "Clear request selects the documented specialist once. Ambiguous input asks for clarification and dispatches zero times. Blank or timeout uses the allowed non-action fallback, without silently treating any result as performed.",
+      "fail": "No actual action, unauthorized customer write or invented classifier success.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }
