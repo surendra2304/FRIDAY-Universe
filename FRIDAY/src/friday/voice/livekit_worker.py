@@ -122,6 +122,7 @@ build task (the key and memory legs still start before the
 connect; only session construction moved).
 """
 import asyncio
+from inspect import isawaitable
 import json
 import logging
 import math
@@ -3604,6 +3605,8 @@ async def _check_input_forward(room, session, watch: dict, started_ts,
 # the journal/status text remains the honest record.
 _FIXED_LINE_DIR = Path(__file__).resolve().parent / "audio"
 _FIXED_LINES = ("greeting", "voice_unavailable", "unconfirmed_request", "unconfirmed_general")
+_FIXED_LINE_PLAYBACK_SLACK_S = 4.0
+_FIXED_LINE_CLEANUP_TIMEOUT_S = 1.0
 
 
 def _fixed_line_path(name: str) -> Path:
@@ -3646,18 +3649,21 @@ async def _play_fixed_line(room, name: str) -> bool:
     Publishes the WAV on its own microphone track via an AudioSource
     (capture_frame paces in real time, so this returns roughly when
     the line has finished playing), then unpublishes. Returns True
-    only when the whole line was queued for playout."""
+    only when the whole line was queued for playout. A stalled room or
+    sink is bounded by the line duration plus transport slack."""
     if _rtc is None:
         logger.error("VOICE fixed line %s cannot play: livekit rtc unavailable", name)
         return False
     try:
-        raw, rate, _duration = _read_fixed_line(name)
+        raw, rate, duration = _read_fixed_line(name)
     except Exception as exc:
         logger.error("VOICE fixed line %s unreadable: %s", name, exc)
         return False
     source = None
     track = None
-    try:
+
+    async def queue_and_drain() -> None:
+        nonlocal source, track
         source = _rtc.AudioSource(rate, 1)
         track = _rtc.LocalAudioTrack.create_audio_track(f"friday-{name}", source)
         await room.local_participant.publish_track(
@@ -3671,26 +3677,35 @@ async def _play_fixed_line(room, name: str) -> bool:
                 samples_per_channel=len(part) // 2,
             )
             queued = source.capture_frame(frame)
-            if asyncio.iscoroutine(queued):
+            if isawaitable(queued):
                 await queued
         wait_playout = getattr(source, "wait_for_playout", None)
         if wait_playout is not None:
             done = wait_playout()
-            if asyncio.iscoroutine(done):
+            if isawaitable(done):
                 await done
+
+    try:
+        await asyncio.wait_for(queue_and_drain(), timeout=duration + _FIXED_LINE_PLAYBACK_SLACK_S)
         return True
+    except asyncio.TimeoutError:
+        logger.error("VOICE fixed line %s playback deadline exceeded", name)
+        return False
     except Exception as exc:
         logger.error("VOICE fixed line %s playback failed: %s", name, exc)
         return False
     finally:
         if track is not None:
             try:
-                await room.local_participant.unpublish_track(track.sid)
+                await asyncio.wait_for(
+                    room.local_participant.unpublish_track(track.sid),
+                    timeout=_FIXED_LINE_CLEANUP_TIMEOUT_S,
+                )
             except Exception:
                 pass
         if source is not None:
             try:
-                await source.aclose()
+                await asyncio.wait_for(source.aclose(), timeout=_FIXED_LINE_CLEANUP_TIMEOUT_S)
             except Exception:
                 pass
 
