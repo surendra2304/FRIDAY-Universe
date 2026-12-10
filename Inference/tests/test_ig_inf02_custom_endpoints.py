@@ -134,9 +134,13 @@ def test_get_provider_builds_adapter_and_rejects_unknown(custom_config):
     assert adapter.base_url == "http://192.0.2.10:8080/v1"
     assert adapter.supported_models == ["desk-llama-70b"]
     assert adapter.api_keys == []
+    assert adapter._require_key_or_raise() is None
 
     keyed = get_provider("custom-aggregator")
     assert keyed.api_keys == [AGG_KEY]
+    stripped = get_provider("custom-aggregator", api_key=None)
+    with pytest.raises(ValueError, match="API_KEY is not configured"):
+        stripped._require_key_or_raise()
 
     with pytest.raises(ValueError):
         get_provider("custom-not-configured")

@@ -71,6 +71,9 @@ def _get_custom_provider(normalized_name: str, kwargs: dict) -> BaseLLMProvider:
         supported_models=endpoint.model_ids,
         timeout=float(kwargs.get("timeout", 60.0)),
     )
+    # Only an explicitly keyless custom endpoint may omit authentication.
+    # The generic adapter otherwise rejects before making the HTTP request.
+    instance.requires_api_key = endpoint.api_key_env is not None
     if not kwargs:
         _PROVIDER_CACHE[normalized_name] = instance
     return instance
