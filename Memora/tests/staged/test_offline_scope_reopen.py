@@ -89,6 +89,68 @@ class OfflineScopeReopen(unittest.TestCase):
         finally:
             engine.dispose()
 
+    def test_failed_lesson_retry_reuses_copy_and_keeps_one_audit_after_reopen(self):
+        with patch("core.security.provenance.get_provenance_secret", return_value="owned-signing-fixture"), \
+             patch("core.memory.promotion._upsert_copy_embedding", return_value=True) as index:
+            engine = create_engine(self.uri)
+            try:
+                with Session(engine) as db:
+                    row = db.get(MemoryRecord, self.mid)
+                    row.provenance = {"failed_experiment": True}
+                    row.content_hash = "owned-content-fingerprint"
+                    db.commit()
+                    first = MemoryPromotionService.promote_scope(
+                        db, owner_name="stratex", memory_id=self.mid, target_scope="UNIVERSAL",
+                    )
+            finally:
+                engine.dispose()
+            engine = create_engine(self.uri)
+            try:
+                with Session(engine) as db:
+                    repeat = MemoryPromotionService.promote_scope(
+                        db, owner_name="stratex", memory_id=self.mid, target_scope="UNIVERSAL",
+                    )
+                    audit = db.query(AuditLog).filter_by(memory_id=self.mid, action=ACTION_PROMOTED).all()
+                    self.assertEqual(len(audit), 1)
+                    self.assertEqual(first["status"], "promoted_dual_copy")
+                    self.assertEqual(repeat["status"], "already_promoted_dual_copy")
+                    self.assertEqual(repeat["universal_copy_id"], first["universal_copy_id"])
+                    self.assertEqual(audit[0].details["universal_copy_id"], first["universal_copy_id"])
+                    self.assertEqual(self.visible(db, "forge"), {first["universal_copy_id"]})
+                    self.assertEqual(db.get(MemoryRecord, self.mid).scope, MemoryScopeType.PRIVATE)
+                    self.assertEqual(db.query(MemoryRecord).count(), 3)
+            finally:
+                engine.dispose()
+            index.assert_called_once()
+
+    def test_repeat_need_sweep_reports_only_one_universal_lesson_copy(self):
+        with patch("core.security.provenance.get_provenance_secret", return_value="owned-signing-fixture"), \
+             patch("core.memory.promotion._upsert_copy_embedding", return_value=True) as index:
+            engine = create_engine(self.uri)
+            try:
+                with Session(engine) as db:
+                    IdentityService.register_agent(db, "cortex")
+                    row = db.get(MemoryRecord, self.mid)
+                    row.provenance = {"failed_experiment": True}
+                    row.content_hash = "owned-sweep-fingerprint"
+                    db.commit()
+                    MemoryPromotionService.promote_scope(
+                        db, owner_name="stratex", memory_id=self.mid, target_scope="SHARED",
+                        shared_with=["forge", "sentinel"],
+                    )
+                    for peer in ("forge", "sentinel", "intelx", "cortex"):
+                        for _ in range(2):
+                            MemoryPromotionService.record_need(db, requester_name=peer, memory_id=self.mid)
+                    original = MemoryPromotionService.run_auto_promotion_sweep(db)
+                    self.assertEqual([r["status"] for r in original], ["promoted_dual_copy"])
+                    self.assertEqual(MemoryPromotionService.run_auto_promotion_sweep(db), [])
+                    promotions = db.query(AuditLog).filter_by(memory_id=self.mid, action=ACTION_PROMOTED).all()
+                    self.assertEqual(len(promotions), 2)  # Owner share, then one autonomous copy.
+                    self.assertEqual(self.visible(db, "cortex"), {original[0]["universal_copy_id"]})
+            finally:
+                engine.dispose()
+            index.assert_called_once()
+
     def test_three_scopes_change_only_the_selected_record_across_reopens(self):
         engine = create_engine(self.uri)
         try:

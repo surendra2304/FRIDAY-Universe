@@ -792,7 +792,8 @@ class MemoryPromotionService:
                 db.rollback()
                 logger.exception("auto-promotion failed for memory %s", record.id)
                 continue
-            results.append(result)
+            if result["status"] != "already_promoted_dual_copy":
+                results.append(result)
         return results
 
     # ------------------------------------------------------------ internals
@@ -816,7 +817,16 @@ class MemoryPromotionService:
         # Failed-experiment dual rule: the original stays PRIVATE and a
         # UNIVERSAL copy carries the lesson to the whole universe.
         if target == MemoryScopeType.UNIVERSAL and is_failed_experiment_lesson(record):
-            copy = cls._make_universal_copy(db, record, path=path, actor_name=actor_name)
+            copy, created = cls._make_universal_copy(db, record, path=path, actor_name=actor_name)
+            result = cls._result(
+                record,
+                status="promoted_dual_copy" if created else "already_promoted_dual_copy",
+                path=path,
+            )
+            result["universal_copy_id"] = copy.id
+            result["to_scope"] = MemoryScopeType.UNIVERSAL.value
+            if not created:
+                return result
             _audit(
                 db,
                 actor_id=actor_id,
@@ -834,9 +844,6 @@ class MemoryPromotionService:
                     "evidence": evidence,
                 },
             )
-            result = cls._result(record, status="promoted_dual_copy", path=path)
-            result["universal_copy_id"] = copy.id
-            result["to_scope"] = MemoryScopeType.UNIVERSAL.value
             return result
 
         if target == MemoryScopeType.SHARED:
@@ -876,8 +883,8 @@ class MemoryPromotionService:
     @staticmethod
     def _make_universal_copy(
         db: Session, record: MemoryRecord, *, path: str, actor_name: str
-    ) -> MemoryRecord:
-        """Create the UNIVERSAL twin of a failed-experiment lesson."""
+    ) -> tuple[MemoryRecord, bool]:
+        """Return the UNIVERSAL twin and whether this request created it."""
         existing = (
             db.query(MemoryRecord)
             .filter(
@@ -889,7 +896,7 @@ class MemoryPromotionService:
         for candidate in existing:
             prov = candidate.provenance if isinstance(candidate.provenance, dict) else {}
             if prov.get("promoted_from_memory_id") == record.id:
-                return candidate
+                return candidate, False
 
         provenance = dict(record.provenance) if isinstance(record.provenance, dict) else {}
         provenance["promoted_from_memory_id"] = record.id
@@ -931,7 +938,7 @@ class MemoryPromotionService:
         _sign_copy_provenance(copy)
         db.flush()
         _upsert_copy_embedding(db, copy, actor_name=actor_name)
-        return copy
+        return copy, True
 
     @staticmethod
     def _result(record: MemoryRecord, *, status: str, path: str) -> Dict[str, Any]:
