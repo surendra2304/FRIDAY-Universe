@@ -37,6 +37,17 @@ class RateLimitError(GatewayError):
         return True
 
 
+class GeminiAdmissionDenied(RateLimitError):
+    """Local quota admission refused before any Gemini request was sent."""
+
+    def __init__(self, reason: str, model: str, retry_after: float):
+        self.reason = reason
+        super().__init__(
+            f"Gemini attempt was not sent: local quota admission {reason}.",
+            provider="gemini", model=model, retry_after=retry_after,
+        )
+
+
 class TemporaryUnavailableError(GatewayError):
     """Provider returned 502/503 Service Unavailable or server overload."""
 

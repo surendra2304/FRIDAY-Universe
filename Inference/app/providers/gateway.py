@@ -27,6 +27,7 @@ from app.providers.base import (
 )
 from app.providers.errors import (
     GatewayError,
+    GeminiAdmissionDenied,
     ProviderUnconfiguredError,
     RateLimitError,
     TemporaryUnavailableError,
@@ -206,6 +207,8 @@ def _primary_failure_reason(last_error: Exception | None) -> str:
         return "primary_slice_exhausted"
     if isinstance(last_error, TimeoutError):
         return "primary_timeout"
+    if isinstance(last_error, GeminiAdmissionDenied):
+        return "gemini_local_quota_exhausted" if last_error.reason == "exhausted" else "gemini_local_admission_unavailable"
     if isinstance(last_error, RateLimitError):
         return "primary_rate_limited"
     if isinstance(last_error, ProviderUnconfiguredError):
@@ -337,6 +340,7 @@ def _quota_record(
     api_key: str | None,
     outcome: str,
     response: ProviderResponse | None = None,
+    *, adapter: Any = None,
 ) -> None:
     """Best-effort free-tier quota accounting (TASK-INF-007).
 
@@ -345,6 +349,8 @@ def _quota_record(
     must never break serving, so any failure here is swallowed; the ledger
     itself also swallows its own errors.
     """
+    if getattr(adapter, "manages_daily_quota", False) is True:
+        return  # The concrete adapter already settled every HTTP call.
     try:
         quota_ledger.record_response(
             provider=provider, model=model, api_key=api_key, outcome=outcome, response=response
@@ -962,6 +968,7 @@ class ModelGateway:
                 break
 
             start_time = time.perf_counter()
+            provider_instance = None
 
             try:
                 import app.providers
@@ -1010,9 +1017,15 @@ class ModelGateway:
                     )
                     break
                 self.health_tracker.record_success(prov_name, latency)
-                _quota_record(prov_name, request.model, current_key, "success", resp)
+                _quota_record(prov_name, request.model, current_key, "success", resp, adapter=provider_instance)
                 return resp
 
+            except GeminiAdmissionDenied as exc:
+                last_error = exc
+                if exc.reason == "exhausted":
+                    # Rotate the pool without counting a provider failure.
+                    continue
+                break
             except (asyncio.TimeoutError, TimeoutError) as exc:
                 # A timeout is the most likely provider failure and must NOT abort the
                 # request: six other providers may be perfectly healthy. Record it,
@@ -1027,7 +1040,7 @@ class ModelGateway:
                     is_503=True,
                     latency_seconds=latency,
                 )
-                _quota_record(prov_name, request.model, current_key, "timeout")
+                _quota_record(prov_name, request.model, current_key, "timeout", adapter=provider_instance)
                 last_error = TimeoutError(
                     f"Request deadline exceeded for provider '{prov_name}' after {latency:.1f}s"
                 )
@@ -1051,7 +1064,7 @@ class ModelGateway:
                 self.health_tracker.record_failure(
                     prov_name, err_str, is_429=is_429, is_503=is_503, latency_seconds=latency
                 )
-                _quota_record(prov_name, request.model, current_key, _quota_outcome(typed_err))
+                _quota_record(prov_name, request.model, current_key, _quota_outcome(typed_err), adapter=provider_instance)
 
                 if pool and current_key and typed_err.is_retryable():
                     pool.quarantine(current_key, duration_seconds=60.0)
@@ -1419,6 +1432,7 @@ class ModelGateway:
                     logger.debug("GATEWAY FALLBACK: Skipping '%s' — no credentials configured.", sec_name)
                     continue
 
+                sec_prov = None
                 try:
                     import app.providers
 
@@ -1473,15 +1487,19 @@ class ModelGateway:
                         "fallback_reason": clean_reason,
                     }
                     self.health_tracker.record_success(sec_name, resp.latency_seconds)
-                    _quota_record(sec_name, sec_model, None, "success", resp)
+                    _quota_record(sec_name, sec_model, None, "success", resp, adapter=sec_prov)
                     _record_ladder_rung_outcome(request.model, sec_model, served=True)
                     return resp
+                except GeminiAdmissionDenied:
+                    logger.info("GATEWAY FALLBACK: Skipping Gemini after local quota admission denied.")
+                    continue
                 except Exception as sec_exc:
                     _quota_record(
                         sec_name,
                         sec_model,
                         None,
                         _quota_outcome(normalize_provider_exception(sec_exc, provider=sec_name, model=sec_model)),
+                        adapter=sec_prov,
                     )
                     _record_ladder_rung_outcome(request.model, sec_model, served=False)
                     scrubbed_exc = scrub_credentials(str(sec_exc))
@@ -1729,6 +1747,7 @@ class ModelGateway:
         started = time.perf_counter()
         acquired = False
         iterator: AsyncIterator[str] | None = None
+        provider_instance = None
         try:
             import app.providers
 
@@ -1752,9 +1771,11 @@ class ModelGateway:
                     chunk = await asyncio.wait_for(iterator.__anext__(), timeout=remaining)
                 except StopAsyncIteration:
                     self.health_tracker.record_success(prov_name, time.perf_counter() - started)
-                    _quota_record(prov_name, request.model, current_key, "success")
+                    _quota_record(prov_name, request.model, current_key, "success", adapter=provider_instance)
                     return
                 yield chunk
+        except GeminiAdmissionDenied:
+            raise
         except asyncio.CancelledError:
             raise
         except (asyncio.TimeoutError, ProviderTimeoutError) as exc:
@@ -1772,7 +1793,7 @@ class ModelGateway:
                 is_503=True,
                 latency_seconds=time.perf_counter() - started,
             )
-            _quota_record(prov_name, request.model, current_key, "timeout")
+            _quota_record(prov_name, request.model, current_key, "timeout", adapter=provider_instance)
             raise typed_error from exc
         except Exception as exc:
             typed_error = normalize_provider_exception(exc, provider=prov_name, model=request.model)
@@ -1783,7 +1804,7 @@ class ModelGateway:
                 is_503=isinstance(typed_error, TemporaryUnavailableError),
                 latency_seconds=time.perf_counter() - started,
             )
-            _quota_record(prov_name, request.model, current_key, _quota_outcome(typed_error))
+            _quota_record(prov_name, request.model, current_key, _quota_outcome(typed_error), adapter=provider_instance)
             raise typed_error from exc
         finally:
             try:

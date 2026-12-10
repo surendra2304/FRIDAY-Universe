@@ -17,12 +17,19 @@ from app.providers.base import (
     ProviderResponse,
     UsageEstimate,
 )
+from app.providers.errors import GeminiAdmissionDenied
 from app.providers.http_client import get_shared_client
+from app.providers.quota_ledger import GeminiAdmission, next_reset_ts, quota_ledger
 from app.utils.logger import logger
 
 
 class GeminiProvider(BaseLLMProvider):
     """Adapter for Google Gemini API via async HTTP."""
+
+    # This adapter admits and settles each HTTP attempt, even on an
+    # internal retry or switch to another model. The gateway must not
+    # count the entire adapter call as an extra provider attempt.
+    manages_daily_quota = True
 
     BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
     DEFAULT_MODEL = "gemini-flash-latest"
@@ -275,12 +282,21 @@ class GeminiProvider(BaseLLMProvider):
 
         return payload
 
+    @staticmethod
+    def _admit_daily(model: str, key: str | None) -> GeminiAdmission:
+        admission, reason = quota_ledger.start_gemini_attempt(model, key)
+        if admission is None:
+            now = time.time()
+            retry = max(1.0, next_reset_ts(now) - now) if reason == "exhausted" else 1.0
+            raise GeminiAdmissionDenied(reason or "unavailable", model, retry)
+        return admission
+
     async def generate(self, request: ProviderRequest) -> ProviderResponse:
         """Generate full completion using Gemini REST API."""
-        if not self.api_key:
+        if not self.api_keys:
             raise ValueError("GEMINI_API_KEY is not configured.")
 
-        model = request.model or self.default_model
+        model = (request.model or self.default_model).strip()
         url = f"{self.BASE_URL}/models/{model}:generateContent"
         payload = self._build_payload(request, model)
         max_attempts = min(3, len(self.api_keys)) if self.api_keys else 1
@@ -289,11 +305,19 @@ class GeminiProvider(BaseLLMProvider):
             active_key = self.api_key
             headers = {"Content-Type": "application/json", "x-goog-api-key": active_key}
             start_time = time.perf_counter()
+            admission = None
+            outcome = "error"
+            measured_response = None
             try:
                 client = await get_shared_client()
+                admission = self._admit_daily(model, active_key)
                 response = await client.post(url, headers=headers, json=payload, timeout=self.timeout)
                 latency = time.perf_counter() - start_time
 
+                if response.status_code == 429:
+                    outcome = "rate_limited"
+                elif response.status_code == 503:
+                    outcome = "unavailable"
                 if response.status_code == 503 and model != "gemini-3.6-flash":
                     logger.warning(
                         "Gemini model %s experienced 503 high demand; failing over to gemini-3.6-flash",
@@ -337,9 +361,8 @@ class GeminiProvider(BaseLLMProvider):
                 if response.status_code in (429, 503):
                     if attempt < max_attempts - 1:
                         logger.warning(
-                            "Gemini transient error (%d) on key %s... for model %s; rotating to next key (attempt %d/%d)",
+                            "Gemini transient error (%d) for model %s; rotating to next key (attempt %d/%d)",
                             response.status_code,
-                            active_key[:8] if active_key else "unknown",
                             model,
                             attempt + 1,
                             max_attempts,
@@ -361,6 +384,7 @@ class GeminiProvider(BaseLLMProvider):
                 # Extract text from response candidates
                 candidates = data.get("candidates", [])
                 if not candidates:
+                    outcome = "unavailable"
                     return ProviderResponse(
                         content="",
                         model=model,
@@ -422,7 +446,7 @@ class GeminiProvider(BaseLLMProvider):
                 raw = dict(data)
                 raw["token_accounting"] = accounting
 
-                return ProviderResponse(
+                measured_response = ProviderResponse(
                     content=generated_text,
                     model=model,
                     provider=self.provider_name,
@@ -434,28 +458,42 @@ class GeminiProvider(BaseLLMProvider):
                     finish_reason=finish_reason,
                     raw_response=raw,
                 )
+                outcome = "success" if generated_text.strip() else "unavailable"
+                return measured_response
 
+            except GeminiAdmissionDenied as exc:
+                if exc.reason == "exhausted" and attempt < max_attempts - 1:
+                    continue
+                raise
+            except asyncio.CancelledError:
+                outcome = "cancelled"
+                raise
             except httpx.TimeoutException as exc:
+                outcome = "timeout"
                 if attempt < max_attempts - 1:
-                    logger.warning("Gemini request timed out on key %s...; retrying next key", active_key[:8] if active_key else "unknown")
+                    logger.warning("Gemini request timed out; retrying next key")
                     continue
                 logger.error("Gemini request timed out after %.1fs", self.timeout)
                 raise TimeoutError(f"Gemini API request timed out after {self.timeout}s") from exc
             except httpx.RequestError as exc:
+                outcome = "unavailable"
                 if attempt < max_attempts - 1:
-                    logger.warning("Gemini network error on key %s...; retrying next key", active_key[:8] if active_key else "unknown")
+                    logger.warning("Gemini network error; retrying next key")
                     continue
                 logger.error("Gemini network request failure: %s", type(exc).__name__)
                 raise RuntimeError(f"Gemini network connection error: {type(exc).__name__}") from exc
+            finally:
+                if admission is not None:
+                    quota_ledger.finish_gemini_attempt(admission, outcome, measured_response)
 
         raise RuntimeError("Gemini request exhausted all retry attempts without a response.")
 
     async def stream(self, request: ProviderRequest) -> AsyncIterator[str]:
         """Stream generated chunks using Gemini Server-Sent Events (SSE)."""
-        if not self.api_key:
+        if not self.api_keys:
             raise ValueError("GEMINI_API_KEY is not configured.")
 
-        model = request.model or self.default_model
+        model = (request.model or self.default_model).strip()
         url = f"{self.BASE_URL}/models/{model}:streamGenerateContent?alt=sse"
         payload = self._build_payload(request, model)
         max_attempts = min(3, len(self.api_keys)) if self.api_keys else 1
@@ -463,9 +501,18 @@ class GeminiProvider(BaseLLMProvider):
         for attempt in range(max_attempts):
             active_key = self.api_key
             headers = {"Content-Type": "application/json", "x-goog-api-key": active_key}
+            admission = None
+            outcome = "cancelled"
             try:
                 client = await get_shared_client()
+                admission = self._admit_daily(model, active_key)
                 async with client.stream("POST", url, headers=headers, json=payload, timeout=self.timeout) as stream_resp:
+                    if stream_resp.status_code == 429:
+                        outcome = "rate_limited"
+                    elif stream_resp.status_code == 503:
+                        outcome = "unavailable"
+                    elif stream_resp.status_code != 200:
+                        outcome = "error"
                     if stream_resp.status_code == 503 and model != "gemini-3.6-flash":
                         logger.warning(
                             "Gemini model %s stream experienced 503 high demand; failing over to gemini-3.6-flash",
@@ -486,9 +533,8 @@ class GeminiProvider(BaseLLMProvider):
 
                     if stream_resp.status_code in (429, 503) and attempt < max_attempts - 1:
                         logger.warning(
-                            "Gemini stream transient error (%d) on key %s...; rotating to next key (attempt %d/%d)",
+                            "Gemini stream transient error (%d); rotating to next key (attempt %d/%d)",
                             stream_resp.status_code,
-                            active_key[:8] if active_key else "unknown",
                             attempt + 1,
                             max_attempts,
                         )
@@ -517,12 +563,28 @@ class GeminiProvider(BaseLLMProvider):
                                             yield text_chunk
                             except json.JSONDecodeError:
                                 continue
+                    outcome = "success"
                     return
+            except GeminiAdmissionDenied as exc:
+                if exc.reason == "exhausted" and attempt < max_attempts - 1:
+                    continue
+                raise
+            except (asyncio.CancelledError, GeneratorExit):
+                raise
+            except httpx.TimeoutException:
+                outcome = "timeout"
+                if attempt < max_attempts - 1:
+                    continue
+                raise
             except httpx.RequestError as exc:
+                outcome = "unavailable"
                 if attempt < max_attempts - 1:
                     continue
                 logger.error("Gemini streaming network error: %s", type(exc).__name__)
                 raise RuntimeError(f"Gemini streaming connection error: {type(exc).__name__}") from exc
+            finally:
+                if admission is not None:
+                    quota_ledger.finish_gemini_attempt(admission, outcome)
 
     async def health(self) -> bool:
         """Check provider health and key validity with a minimal probe."""

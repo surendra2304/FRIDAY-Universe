@@ -52,8 +52,11 @@ Honesty bounds (also stated in every snapshot)
   or written to the ledger file.
 
 Persistence is an append-only JSONL file per Pacific day under
-``app/.data/`` (repo house rule: no SQLite). Writes are best-effort: a
-persistence failure is counted in the snapshot and never breaks serving.
+``app/.data/`` (repo house rule: no SQLite). Observational writes remain
+best effort. A Gemini admission must be saved before the adapter sends;
+an unreadable or unwritable journal prevents that attempt. Admission
+is serialized in one process, not across multiple workers or API keys
+that share a provider project.
 """
 
 from __future__ import annotations
@@ -63,7 +66,9 @@ import json
 import os
 import threading
 import time
+import uuid
 from collections import deque
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -91,7 +96,7 @@ UNMETERED_PROVIDERS = frozenset({"local", "litellm", "llamacpp", "vllm", "sglang
 #: an operator declares a measured limit for it in code.
 UNPROVEN_FREE_TIER_PROVIDERS = frozenset({"bytez"})
 
-OUTCOMES = frozenset({"success", "rate_limited", "unavailable", "timeout", "error"})
+OUTCOMES = frozenset({"success", "rate_limited", "unavailable", "timeout", "error", "cancelled"})
 
 def key_fingerprint(api_key: str | None) -> str | None:
     """Stable, non-reversible identity for a key. Never returns the key."""
@@ -124,12 +129,24 @@ def _new_bucket() -> dict[str, Any]:
         "unavailable": 0,
         "timeouts": 0,
         "errors": 0,
+        "cancelled": 0,
+        "admitted_unsettled": 0,
         "tokens_measured_requests": 0,
         "total_tokens": 0,
         "exhausted_by_provider_429": False,
         "first_ts": None,
         "last_ts": None,
     }
+
+
+@dataclass(frozen=True)
+class GeminiAdmission:
+    """A persisted, process-local Gemini slot; no raw key is retained."""
+
+    attempt_id: str
+    ts: float
+    model: str
+    key_fp: str
 
 
 class QuotaLedger:
@@ -139,6 +156,8 @@ class QuotaLedger:
         self._dir = Path(ledger_dir) if ledger_dir is not None else LEDGER_DIR
         self._lock = threading.Lock()
         # (provider, key_fp|"unattributed", model, pacific_date) -> counters
+        self._gemini_admissions: set[GeminiAdmission] = set()
+        self._unreadable_days: set[str] = set()
         self._daily: dict[tuple[str, str, str, str], dict[str, Any]] = {}
         # Rolling Groq window: (ts, total_tokens|None) for every Groq attempt.
         self._groq_window: deque[tuple[float, int | None]] = deque()
@@ -162,32 +181,51 @@ class QuotaLedger:
         for day in days:
             try:
                 lines = self._path_for(day).read_text(encoding="utf-8").splitlines()
-            except OSError:
+            except FileNotFoundError:
                 continue
+            except (OSError, UnicodeError):
+                self._unreadable_days.add(day)
+                continue
+            seen_phases: set[tuple[str, str]] = set()
             for line in lines:
                 if not line.strip():
                     continue
                 try:
                     event = json.loads(line)
                     if not isinstance(event, dict) or event.get("date") != day:
+                        self._unreadable_days.add(day)
                         continue
                     if day != today:
                         ts = float(event["ts"])
                         if event.get("provider") != "groq" or not now - 60.0 <= ts <= now:
                             continue
+                    if event.get("phase") in {"admitted", "outcome"}:
+                        attempt_id, phase = str(event["attempt_id"]), event["phase"]
+                        marker = (attempt_id, phase)
+                        if marker in seen_phases:
+                            continue
+                        if phase == "outcome" and (attempt_id, "admitted") not in seen_phases:
+                            self._unreadable_days.add(day)
+                            continue
+                        seen_phases.add(marker)
                     self._apply(event)
                     self._events_replayed += 1
                 except (ValueError, KeyError, TypeError):
-                    continue  # a torn final line must not kill startup
+                    # Keep the service available but refuse new Gemini
+                    # admissions against an incomplete current ledger.
+                    self._unreadable_days.add(day)
+                    continue
         self._prune(now)
 
-    def _persist(self, event: dict[str, Any]) -> None:
+    def _persist(self, event: dict[str, Any]) -> bool:
         try:
             self._dir.mkdir(parents=True, exist_ok=True)
             with open(self._path_for(event["date"]), "a", encoding="utf-8") as fh:
                 fh.write(json.dumps(event) + "\n")
+            return True
         except OSError:
             self._persist_failures += 1
+            return False
 
     # ------------------------------------------------------------------
     # recording
@@ -200,8 +238,18 @@ class QuotaLedger:
             bucket = _new_bucket()
             self._daily[key] = bucket
         outcome = event.get("outcome") or "error"
-        bucket["requests"] += 1
-        if outcome == "success":
+        phase = event.get("phase")
+        if phase == "admitted":
+            bucket["requests"] += 1
+            bucket["admitted_unsettled"] += 1
+        elif phase == "outcome":
+            bucket["admitted_unsettled"] = max(0, bucket["admitted_unsettled"] - 1)
+        else:
+            bucket["requests"] += 1
+
+        if phase == "admitted":
+            pass
+        elif outcome == "success":
             bucket["successes"] += 1
         elif outcome == "rate_limited":
             bucket["rate_limited"] += 1
@@ -214,6 +262,8 @@ class QuotaLedger:
             bucket["unavailable"] += 1
         elif outcome == "timeout":
             bucket["timeouts"] += 1
+        elif outcome == "cancelled":
+            bucket["cancelled"] += 1
         else:
             bucket["errors"] += 1
         total = event.get("total_tokens")
@@ -227,6 +277,65 @@ class QuotaLedger:
             bucket["last_ts"] = ts
         if provider == "groq":
             self._groq_window.append((ts, total if isinstance(total, int) and total > 0 else None))
+
+    def start_gemini_attempt(
+        self, model: str | None, api_key: str | None,
+    ) -> tuple[GeminiAdmission | None, str | None]:
+        """Reserve a slot once before outbound work. An unfinished slot stays charged.
+
+        The lock covers the check and journal append within this process; this
+        file is not a cross-process reservation or a provider-global quota.
+        """
+        fp = key_fingerprint(api_key)
+        if not fp:
+            return None, "unattributed"
+        if not model or not model.strip():
+            return None, "unknown_model"
+        model = model.strip()
+        with self._lock:
+            when = time.time()
+            day = pacific_date(when)
+            if day in self._unreadable_days:
+                return None, "ledger_unavailable"
+            admission = GeminiAdmission(uuid.uuid4().hex, when, model, fp)
+            event = self._gemini_event(admission, "admitted")
+            self._prune(when)
+            bucket = self._daily.get(("gemini", fp, model, day))
+            if bucket is not None and self._gemini_bucket_state(bucket) == "exhausted":
+                return None, "exhausted"
+            if not self._persist(event):
+                return None, "ledger_unavailable"
+            self._apply(event)
+            self._events_recorded += 1
+            self._gemini_admissions.add(admission)
+        return admission, None
+
+    @staticmethod
+    def _gemini_event(admission: GeminiAdmission, phase: str) -> dict[str, Any]:
+        return {
+            "phase": phase, "attempt_id": admission.attempt_id,
+            "provider": "gemini", "date": pacific_date(admission.ts),
+            "ts": admission.ts, "model": admission.model, "key_fp": admission.key_fp,
+        }
+
+    def finish_gemini_attempt(
+        self, admission: GeminiAdmission, outcome: str, response: Any | None = None,
+    ) -> None:
+        """Attach the outcome without charging the original admission again."""
+        p, c, t = self._response_tokens(response)
+        event = self._gemini_event(admission, "outcome")
+        event.update(
+            outcome=outcome if outcome in OUTCOMES else "error",
+            prompt_tokens=p, completion_tokens=c, total_tokens=t,
+        )
+        with self._lock:
+            if admission not in self._gemini_admissions:
+                return
+            self._gemini_admissions.remove(admission)
+            self._apply(event)
+            self._events_recorded += 1
+            self._prune(time.time())
+            self._persist(event)
 
     def record(
         self,
@@ -279,6 +388,19 @@ class QuotaLedger:
         A response reporting 0/None usage is *unmeasured*, not zero: the
         request counts, the tokens do not.
         """
+        prompt, completion, total = self._response_tokens(response)
+        self.record(
+            provider=provider,
+            model=(getattr(response, "model", None) or model),
+            api_key=api_key,
+            outcome=outcome,
+            prompt_tokens=prompt,
+            completion_tokens=completion,
+            total_tokens=total,
+        )
+
+    @staticmethod
+    def _response_tokens(response: Any | None) -> tuple[int | None, int | None, int | None]:
         prompt = completion = total = None
         if response is not None:
             p = getattr(response, "prompt_tokens", None)
@@ -290,15 +412,7 @@ class QuotaLedger:
                 completion = c if isinstance(c, int) and c > 0 else None
             elif isinstance(p, int) and isinstance(c, int) and (p + c) > 0:
                 prompt, completion, total = p, c, p + c
-        self.record(
-            provider=provider,
-            model=(getattr(response, "model", None) or model),
-            api_key=api_key,
-            outcome=outcome,
-            prompt_tokens=prompt,
-            completion_tokens=completion,
-            total_tokens=total,
-        )
+        return prompt, completion, total
 
     def _prune(self, now: float) -> None:
         today = pacific_date(now)
@@ -350,6 +464,7 @@ class QuotaLedger:
                 "events_recorded_this_process": self._events_recorded,
                 "events_replayed_on_start": self._events_replayed,
                 "persist_failures": self._persist_failures,
+                "gemini_admission_journal_readable_today": today not in self._unreadable_days,
             }
 
         providers: dict[str, dict[str, Any]] = {}
@@ -372,6 +487,8 @@ class QuotaLedger:
                 "unavailable": b["unavailable"],
                 "timeouts": b["timeouts"],
                 "errors": b["errors"],
+                "cancelled": b["cancelled"],
+                "admitted_unsettled": b["admitted_unsettled"],
                 "total_tokens": b["total_tokens"] if b["tokens_measured_requests"] else None,
                 "tokens_measured_requests": b["tokens_measured_requests"],
                 "first_seen_utc": _iso_utc(b["first_ts"]) if b["first_ts"] else None,
@@ -479,7 +596,8 @@ class QuotaLedger:
             "coverage": coverage,
             "honesty": {
                 "basis": (
-                    "Counts are provider attempts made through this Inference process since the "
+                    "Counts include Gemini admissions reserved before I/O, even if an outcome was "
+                    "lost on restart. Other counts are provider attempts made through this Inference process since the "
                     "ledger started, plus today's JSONL events and any previous-day Groq events "
                     "still in its rolling minute at restart. Usage of "
                     "the same keys by other clients (e.g. FRIDAY's own direct pool) is not visible "
