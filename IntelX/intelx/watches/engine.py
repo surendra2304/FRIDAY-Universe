@@ -981,8 +981,15 @@ class WatchService:
         )
         budget_left = watch.max_alerts_per_day - self.store.alerts_today(watch.id, now)
         allowance = max(0, min(watch.max_alerts_per_poll, budget_left))
-        for idx, (item, score, reasons) in enumerate(candidates):
-            if idx < allowance:
+        for item, score, reasons in candidates:
+            # Other copies may have passed the initial scan together. Recheck
+            # after each ranked item is marked; duplicates spend no alert slot.
+            fp = url_fingerprint(item.url)
+            tfp = title_fingerprint(item.title)
+            if fp in section["seen"] or (tfp and tfp in section["title_fps"]):
+                result.duplicates += 1
+                continue
+            if len(result.alerted) < allowance:
                 # TASK-INT-015: classify against the watch's instant bar.
                 alert_class = (
                     "instant"
