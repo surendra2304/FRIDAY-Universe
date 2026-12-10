@@ -3800,6 +3800,21 @@
         "UTP-214"
       ],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-273",
+      "lane": "Integration",
+      "origin": "new",
+      "title": "Stop FRIDAY from retrying a terminal Cortex decision refusal",
+      "source": "New cross-agent defect found testing UTP-037 through actual FRIDAY dispatcher and Cortex recommendation router. UTP-037 established a local Cortex refusal receipt; this proves its preservation across the FRIDAY boundary.",
+      "fixture": "FRIDAY task router and dispatcher in process, real local Cortex direct recommendation ASGI route, owned synthetic abstract choices and in-memory receipts. No generic deployed task endpoint or real external connector.",
+      "procedure": "Send one incomplete matrix with permitted retries and one complete control through the direct local recommendation route; count actual peer calls and records, then reopen the local dispatcher view to confirm refusal trace. Compare unrelated or untyped responses.",
+      "pass": "Incomplete matrix creates exactly one terminal refusal, without wrong transport failure counters or fabricated score; FRIDAY retains its matching decision ID. The distinct complete case returns one actual recommendation, and unrelated routes do not inherit the special interpretation.",
+      "fail": "Repeated requests create duplicate Cortex records, failure is uncorrelated, refusal is treated as network unavailability, or any live endpoint is invoked.",
+      "depends_on": [
+        "UTP-037"
+      ],
+      "status": "implemented"
     }
   ]
 }
