@@ -35,7 +35,7 @@ export const THEME_STORAGE_KEY = "friday.theme";
 
 /** The value as a ThemeName, or null when it names no shipped theme. */
 export function parseTheme(value?: string | null): ThemeName | null {
-  if (!value) return null;
+  if (typeof value !== "string" || !value) return null;
   const v = value.trim().toLowerCase();
   return (THEMES as readonly string[]).includes(v) ? (v as ThemeName) : null;
 }
@@ -64,8 +64,10 @@ export function loadThemePref(storage: ThemeStorageLike): ThemeName | null {
 }
 
 export function saveThemePref(storage: ThemeStorageLike, theme: ThemeName): void {
+  const supported = parseTheme(theme);
+  if (!supported) return;
   try {
-    storage.setItem(THEME_STORAGE_KEY, theme);
+    storage.setItem(THEME_STORAGE_KEY, supported);
   } catch {
     /* private mode / storage disabled — the preference simply won't persist */
   }
@@ -87,6 +89,8 @@ export function getThemeSnapshot(): ThemeName {
 }
 
 export function setThemePref(theme: ThemeName): void {
-  if (typeof window !== "undefined") saveThemePref(window.localStorage, theme);
+  const supported = parseTheme(theme);
+  if (!supported) return;
+  if (typeof window !== "undefined") saveThemePref(window.localStorage, supported);
   for (const listener of themeListeners) listener();
 }
