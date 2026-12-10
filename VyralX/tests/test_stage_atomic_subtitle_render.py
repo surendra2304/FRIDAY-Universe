@@ -1,0 +1,127 @@
+"""Real local rendering with owned generated pixels and synthetic tone only."""
+from __future__ import annotations
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from array import array
+from pathlib import Path
+from unittest.mock import patch
+
+from app.config import get_settings
+from app.services.captions import write_ass
+from app.services.renderer import render_video
+
+
+def ffmpeg(*args):
+    return subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", *args],
+                          check=True, capture_output=True, timeout=35).stdout
+
+
+def probe(path):
+    return json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(path)],
+                                     check=True, capture_output=True, timeout=15).stdout)
+
+
+def audio_metrics(path):
+    raw = ffmpeg("-ss", "0.2", "-i", str(path), "-t", "0.8", "-map", "0:a:0",
+                 "-ac", "1", "-ar", "16000", "-f", "s16le", "-")
+    samples = array("h")
+    samples.frombytes(raw)
+    assert len(samples) > 10000
+    crossings = sum(a < 0 <= b for a, b in zip(samples, samples[1:]))
+    hz = crossings * 16000 / len(samples)
+    rms = (sum(x*x for x in samples) / len(samples)) ** 0.5
+    return hz, rms
+
+
+def gray_frame(path, t):
+    return ffmpeg("-ss", str(t), "-i", str(path), "-frames:v", "1",
+                  "-vf", "scale=135:240,format=gray", "-f", "rawvideo", "-")
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs local FFmpeg")
+class AtomicSubtitleRender(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.data = self.root / "data"
+        self.media = self.root / "media"
+        self.renders = self.root / "renders"
+        for folder in (self.data, self.media, self.renders):
+            folder.mkdir()
+        env = patch.dict(os.environ, {
+            "PATH": os.environ.get("PATH", ""),
+            "APP_ENV": "development", "DATA_DIR": str(self.data), "MEDIA_DIR": str(self.media),
+            "RENDER_DIR": str(self.renders), "MAX_RENDER_SECONDS": "35",
+        }, clear=True)
+        env.start()
+        self.addCleanup(env.stop)
+        get_settings.cache_clear()
+        self.addCleanup(get_settings.cache_clear)
+
+    def test_actual_render_burns_timed_caption_and_preserves_source_tone(self):
+        source = self.media / "owned-source.mp4"
+        ffmpeg("-f", "lavfi", "-i", "color=c=black:s=180x320:r=10",
+               "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=16000",
+               "-t", "1.5", "-c:v", "libx264", "-threads", "1", "-c:a", "aac", str(source))
+        caption = write_ass([{"start_seconds": 0.3, "end_seconds": 1.0, "text": "OWNED TEST CAPTION"}],
+                            self.data / "owned.ass")
+        final = self.renders / "owned-preview.mp4"
+        self.assertEqual(Path(render_video(source, final, "shorts", subtitle_file=caption,
+                                            cpu_threads=1, max_memory_mb=2048)), final)
+        streams = probe(final)["streams"]
+        video = next(stream for stream in streams if stream["codec_type"] == "video")
+        self.assertEqual((video["width"], video["height"]), (1080, 1920))
+        self.assertEqual(sum(s["codec_type"] == "audio" for s in streams), 1)
+        before, during, after = [gray_frame(final, t) for t in (0.1, 0.5, 1.1)]
+        self.assertEqual(len(before), 135 * 240)
+        self.assertEqual(len(during), len(before))
+        self.assertEqual(len(after), len(before))
+        self.assertGreater(sum(v > 60 for v in during), 50)
+        self.assertLess(sum(v > 60 for v in before), 3)
+        self.assertLess(sum(v > 60 for v in after), 3)
+        source_hz, source_rms = audio_metrics(source)
+        rendered_hz, rendered_rms = audio_metrics(final)
+        self.assertLess(abs(rendered_hz - source_hz), 4)
+        self.assertGreater(source_rms, 10)
+        self.assertTrue(0.80 < rendered_rms / source_rms < 1.20)
+        self.assertEqual(list(self.renders.iterdir()), [final])
+        print(json.dumps({"render":"1080x1920","timed_caption_checked":True,
+                          "source_hz":source_hz,"rendered_hz":rendered_hz,
+                          "rms_ratio":round(rendered_rms/source_rms,4),"narration_added":False}))
+
+    def test_failed_replacement_does_not_remove_previously_received_file(self):
+        source = self.media / "corrupt-owned-input.mp4"
+        source.write_bytes(b"not a media file")
+        final = self.renders / "previous-preview.mp4"
+        baseline = b"previous independent fixture artifact"
+        final.write_bytes(baseline)
+        with self.assertRaises(RuntimeError):
+            render_video(source, final, "shorts", cpu_threads=1, max_memory_mb=2048)
+        self.assertTrue(final.is_file())
+        self.assertEqual(final.read_bytes(), baseline)
+        self.assertEqual(list(self.renders.iterdir()), [final])
+
+    def test_timeout_hides_partial_file_and_preserves_previous_result(self):
+        source = self.media / "owned-input.mp4"
+        source.write_bytes(b"fake fixture source for controlled timeout")
+        final = self.renders / "previous-preview.mp4"
+        previous = b"previous complete fixture"
+        final.write_bytes(previous)
+
+        def timed_out(command, **kwargs):
+            candidate = Path(command[-1])
+            self.assertNotEqual(candidate, final)
+            self.assertEqual(final.read_bytes(), previous)
+            candidate.write_bytes(b"partial bytes for this attempt only")
+            raise subprocess.TimeoutExpired(command, 1)
+
+        with patch("app.services.renderer.subprocess.run", side_effect=timed_out):
+            with self.assertRaisesRegex(RuntimeError, "Render exceeded"):
+                render_video(source, final, "shorts")
+        self.assertEqual(final.read_bytes(), previous)
+        self.assertEqual(list(self.renders.iterdir()), [final])

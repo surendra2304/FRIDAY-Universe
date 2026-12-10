@@ -77,7 +77,10 @@ def test_render_video_ffmpeg_command_and_resource_bounds(tmp_path, monkeypatch):
 
     def fake_run(cmd, **kwargs):
         executed_commands.append((cmd, kwargs))
-        dest.write_bytes(b"rendered-mp4-data")
+        staged = Path(cmd[-1])
+        assert staged != dest
+        assert staged.parent.parent == dest.parent
+        staged.write_bytes(b"rendered-mp4-data")
         return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
@@ -111,16 +114,19 @@ def test_render_video_timeout_cleanup(tmp_path, monkeypatch):
     source = tmp_path / "source.mp4"
     source.write_bytes(b"video-data")
     dest = tmp_path / "output.mp4"
-    dest.write_bytes(b"partial-data")
+    previous = b"previous-complete-data"
+    dest.write_bytes(previous)
 
-    def timeout_run(*args, **kwargs):
+    def timeout_run(cmd, **kwargs):
+        Path(cmd[-1]).write_bytes(b"partial-data-for-this-run")
         raise subprocess.TimeoutExpired(cmd=["ffmpeg"], timeout=10)
 
     monkeypatch.setattr(subprocess, "run", timeout_run)
 
     with pytest.raises(RuntimeError, match="Render exceeded configured time limit"):
         render_video(source, dest, "shorts")
-    assert not dest.exists()
+    assert dest.read_bytes() == previous
+    assert not list(tmp_path.glob(".render-*"))
 
 
 def test_render_video_with_moviepy_fallback(tmp_path, monkeypatch):

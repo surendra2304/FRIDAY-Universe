@@ -4,6 +4,7 @@ import logging
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 from app.config import get_settings
@@ -201,30 +202,30 @@ def render_video(
         "-c:a", "aac",
         "-b:a", "128k",
         "-movflags", "+faststart",
-        str(out),
     ])
 
     preexec = _posix_resource_limiter(memory_mb) if os.name == "posix" else None
 
-    try:
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            timeout=settings.max_render_seconds,
-            check=False,
-            preexec_fn=preexec,
-        )
-    except subprocess.TimeoutExpired as exc:
-        out.unlink(missing_ok=True)
-        raise RuntimeError("Render exceeded configured time limit") from exc
-    except Exception:
-        out.unlink(missing_ok=True)
-        raise
+    # The worker may be replacing a previously reviewed output. Keep this
+    # attempt private and on the same filesystem, then replace only after
+    # FFmpeg reports success and produced actual output bytes.
+    with tempfile.TemporaryDirectory(prefix=".render-", dir=out.parent) as staged:
+        candidate = Path(staged) / out.name
+        try:
+            result = subprocess.run(
+                [*command, str(candidate)],
+                capture_output=True,
+                text=True,
+                timeout=settings.max_render_seconds,
+                check=False,
+                preexec_fn=preexec,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError("Render exceeded configured time limit") from exc
 
-    if result.returncode != 0 or not out.is_file() or out.stat().st_size == 0:
-        out.unlink(missing_ok=True)
-        raise RuntimeError((result.stderr or "FFmpeg failed")[-3000:])
+        if result.returncode != 0 or not candidate.is_file() or candidate.stat().st_size == 0:
+            raise RuntimeError((result.stderr or "FFmpeg failed")[-3000:])
+        os.replace(candidate, out)
     return str(out)
 
 
