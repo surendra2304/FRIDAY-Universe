@@ -1,13 +1,12 @@
 """
-exchanges/binance_futures_adapter.py — Binance USD-M Futures Adapter (Demo/Live).
+exchanges/binance_futures_adapter.py — Binance USD-M Futures Adapter (demo only).
 
 Features:
 - Real balance/equity from futures account
 - Real positions with unrealized PnL
 - Native SL/TP on orders
 - Real candles from Binance API (no Yahoo)
-- Demo/Live switchable (the classic-testnet venue was retired by owner
-  decision 2026-11-15, TASK-STR-RETIRE-001; TASK-STR-FWD-032 excised it)
+- Demo only; the retired classic-testnet and live venues are not supported.
 - Cloud-native: Pure REST, no gateway needed
 """
 from __future__ import annotations
@@ -40,46 +39,19 @@ logger = get_logger("binance_futures_adapter")
 OWNER_LEVERAGE_PIN = 3
 
 
-def _env_flag(name: str, default: str = "false") -> bool:
-    """True when the env var holds a truthy value (1/true/yes/on, case-insensitive)."""
-    return os.getenv(name, default).strip().lower() in ("1", "true", "yes", "on")
-
-
-def _live_trading_authorized() -> bool:
-    """True only when BOTH live-trading gates are open (TASK-STR-SAFETY-001).
-
-    1. The env opt-in ALLOW_LIVE_TRADING=true, AND
-    2. the code-level PERMANENT SECURITY INVARIANT in config.py
-       (LIVE_TRADING_ENABLED) has been flipped by a human editing source.
-
-    Environment alone can NEVER authorize live trading: with the shipped
-    invariant (False) this always returns False, so no env change, .env
-    edit, or deployment variable can unlock live endpoints — only a
-    deliberate, reviewable code change can. A failure to import config
-    fails closed. Default false: this adapter refuses to construct against
-    live endpoints (and refuses live order paths) unless both gates hold —
-    the same invariant exchange_implementations.py enforces for its adapters.
-    """
-    if not _env_flag("ALLOW_LIVE_TRADING", "false"):
-        return False
-    try:
-        import config as _stratex_config
-
-        return bool(getattr(_stratex_config, "LIVE_TRADING_ENABLED", False))
-    except Exception:
-        return False
+DEMO_BASE_URL = "https://demo-fapi.binance.com"
 
 
 class BinanceFuturesAdapter(BaseExchange):
     """
-    Binance USD-M Futures Adapter (Demo/Live).
+    Binance USD-M Futures Adapter (demo only).
     
     Features:
     - Real balance/equity from futures account
     - Real positions with unrealized PnL
     - Native SL/TP on orders (bracket orders)
     - Real candles from Binance API
-    - Demo/Live switchable (classic-testnet retired 2026-11-15; TASK-STR-FWD-032)
+    - Demo only; no live venue can be enabled in this adapter.
     - Cloud-native: Pure REST, no gateway
     """
 
@@ -99,9 +71,6 @@ class BinanceFuturesAdapter(BaseExchange):
         )
         super().__init__("binance_futures", capabilities=capabilities)
 
-        self.api_key = api_key or os.getenv("BINANCE_API_KEY", "")
-        self.secret_key = secret_key or os.getenv("BINANCE_API_SECRET", "")
-
         # TASK-TRUST-001 fail-closed gate, checked BEFORE any venue resolution:
         # TRADING_MODE=LIVE stays permanently blocked by design regardless of
         # ALLOW_LIVE_TRADING, mirroring exchange_implementations.py.
@@ -112,50 +81,17 @@ class BinanceFuturesAdapter(BaseExchange):
                 f"(venue=binance_futures, TRADING_MODE={trading_mode})."
             )
 
-        # Environment: BINANCE_ENV=demo|live (demo-fapi is the only
-        # non-production venue; keys are not interchangeable across venues).
-        # The classic-testnet venue was retired by owner decision 2026-11-15
-        # (TASK-STR-RETIRE-001) and excised here (TASK-STR-FWD-032): a testnet
-        # resolution, or an unset BINANCE_ENV, is refused fail-closed instead
-        # of silently resolving to the retired venue.
         env = (os.getenv("BINANCE_ENV", "") or "").strip().lower()
-        if env in ("live", "prod", "production", "real"):
-            self.environment = "live"
-        elif env in ("demo", "demo_trading", "demotrading"):
-            self.environment = "demo"
-        elif env == "testnet" or not env:
-            raise PermissionError(
-                "SECURITY CRITICAL: BINANCE_ENV=testnet (or unset) resolves to the retired "
-                "Binance classic-testnet venue (testnet.binancefuture.com), retired by owner "
-                "decision 2026-11-15 (TASK-STR-RETIRE-001). Set BINANCE_ENV=demo."
-            )
-        else:
-            raise PermissionError(
-                f"SECURITY CRITICAL: unrecognized BINANCE_ENV={env!r}; set BINANCE_ENV=demo."
-            )
+        if env == "testnet" or not env:
+            raise PermissionError("Binance classic testnet is retired or environment unset; use demo.")
+        if env not in {"demo", "demo_trading", "demotrading"}:
+            raise PermissionError("Binance futures adapter is demo-only; refusing a non-demo environment.")
 
-        self.testnet = self.environment != "live"
-
-        # API endpoints (demo is the only non-production venue)
-        if self.environment == "live":
-            self.base_url = "https://fapi.binance.com"
-        else:
-            self.base_url = "https://demo-fapi.binance.com"
-
-        # A live-endpoint adapter must never exist without the owner's explicit
-        # opt-in. Checked BEFORE any network activity (_sync_time /
-        # _ensure_position_mode fire signed requests), so an unguarded live
-        # resolution cannot even reach fapi.binance.com. (The permanent
-        # TRADING_MODE=LIVE block now runs before venue resolution, above.)
-        if self.environment == "live" and not _live_trading_authorized():
-            raise PermissionError(
-                "SECURITY CRITICAL: refusing to construct a live-endpoint "
-                "BinanceFuturesAdapter without explicit ALLOW_LIVE_TRADING=true "
-                "AND the code-level LIVE_TRADING_ENABLED invariant in config.py "
-                f"flipped by a human code edit (resolved environment={self.environment}, "
-                f"base_url={self.base_url}). Environment alone can never authorize "
-                "live trading. Set BINANCE_ENV=demo."
-            )
+        self.environment = "demo"
+        self.testnet = True
+        self.base_url = DEMO_BASE_URL
+        self.api_key = api_key or os.getenv("BINANCE_API_KEY", "")
+        self.secret_key = secret_key or os.getenv("BINANCE_API_SECRET", "")
 
         logger.info(f"[BINANCE_FUTURES] Environment: {self.environment} ({self.base_url})")
 
@@ -195,25 +131,15 @@ class BinanceFuturesAdapter(BaseExchange):
         self.target_leverage = max(1, _lev_raw)
 
     def _enforce_no_live_trading(self) -> None:
-        """Re-checked on every order/cancel path (defense in depth).
-
-        Covers the window after construction where the environment could have
-        been re-resolved or env changed: TRADING_MODE=LIVE /
-        LIVE_TRADING_ENABLED=1 is permanently blocked, and a live-endpoint
-        adapter still requires ALLOW_LIVE_TRADING=true (TASK-TRUST-001).
-        """
+        """Keep all requests on the fixed demo venue, even after config drift."""
         trading_mode = os.environ.get("TRADING_MODE", "TESTNET").upper()
         if trading_mode == "LIVE" or os.environ.get("LIVE_TRADING_ENABLED") == "1":
             raise PermissionError(
                 "SECURITY CRITICAL: LIVE trading is permanently blocked by design "
                 f"(venue=binance_futures, TRADING_MODE={trading_mode})."
             )
-        if self.environment == "live" and not _live_trading_authorized():
-            raise PermissionError(
-                "SECURITY CRITICAL: live-endpoint order refused without explicit "
-                "ALLOW_LIVE_TRADING=true AND the code-level LIVE_TRADING_ENABLED "
-                "invariant in config.py (venue=binance_futures)."
-            )
+        if self.environment != "demo" or self.base_url != DEMO_BASE_URL:
+            raise PermissionError("Binance futures adapter is demo-only; live-endpoint order refused.")
 
     def _ensure_position_mode(self) -> None:
         """Prefer one-way mode; fall back to tagging orders with positionSide."""
@@ -328,7 +254,8 @@ class BinanceFuturesAdapter(BaseExchange):
         signed: bool = False,
         **kwargs
     ) -> Optional[Dict]:
-        """Make HTTP request, signing the exact query string that is sent."""
+        """Make a demo HTTP request, signing the exact query string that is sent."""
+        self._enforce_no_live_trading()
         url = f"{self.base_url}{endpoint}"
         params = dict(kwargs.get("params") or {})
         data = kwargs.get("data")
