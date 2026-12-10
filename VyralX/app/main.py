@@ -92,17 +92,31 @@ def _queue_worker_should_start(cfg) -> bool:
     starts it only in production, so test/dev imports never spawn it;
     QUEUE_WORKER_ENABLED forces the decision either way.
     """
-    if cfg.queue_worker_enabled is not None:
-        return bool(cfg.queue_worker_enabled)
-    return cfg.app_env.lower() in ("production", "prod")
+    configured = getattr(cfg, "queue_worker_enabled", None)
+    if configured is not None:
+        return bool(configured)
+    return str(getattr(cfg, "app_env", "")).lower() in ("production", "prod")
 
 
 _queue_worker_started = False
+_queue_worker_thread = None
+_queue_worker_state = "starting"
+
+
+def _queue_consumer_status(cfg) -> dict:
+    if not _queue_worker_should_start(cfg):
+        return {"state": "not_required", "ready": True}
+    if _queue_worker_thread is None:
+        return {"state": "starting", "ready": False}
+    state = _queue_worker_state
+    if not _queue_worker_thread.is_alive():
+        state = "degraded" if state == "degraded" else "stopped"
+    return {"state": state, "ready": state == "healthy"}
 
 
 @app.on_event("startup")
 def _start_queue_worker() -> None:
-    global _queue_worker_started
+    global _queue_worker_started, _queue_worker_thread
     if _queue_worker_started or not _queue_worker_should_start(settings):
         return
     _queue_worker_started = True
@@ -110,21 +124,27 @@ def _start_queue_worker() -> None:
     import time
 
     def _loop() -> None:
+        global _queue_worker_state
         try:
             from app.worker import run_once
         except Exception:
+            _queue_worker_state = "degraded"
             log.exception("Queue worker could not import app.worker; tasks will not be consumed by this process")
             return
         while True:
             try:
                 worked = run_once()
             except Exception:
+                _queue_worker_state = "degraded"
                 log.exception("Queue worker iteration failed; continuing")
                 worked = False
+            else:
+                _queue_worker_state = "healthy"
             if not worked:
                 time.sleep(max(0.5, settings.worker_poll_seconds))
 
-    threading.Thread(target=_loop, name="vyralx-queue-worker", daemon=True).start()
+    _queue_worker_thread = threading.Thread(target=_loop, name="vyralx-queue-worker", daemon=True)
+    _queue_worker_thread.start()
     log.info("In-process queue worker started (durable task queues will be consumed)")
 
 
@@ -179,7 +199,8 @@ def ready():
         not media_receipt["configured"]
         or (media_receipt["connected"] and bool(media_receipt["tables_found"]))
     )
-    ready_state = database_ok and ffmpeg_ok and worker_ok and media_ok
+    queue_status = _queue_consumer_status(settings)
+    ready_state = database_ok and ffmpeg_ok and worker_ok and media_ok and queue_status["ready"]
     response = {
         "status": "ready" if ready_state else "degraded",
         "database": "connected" if database_ok else "unavailable",
@@ -187,6 +208,7 @@ def ready():
         "media_database": media_receipt,
         "ffmpeg": ffmpeg_ok,
         "worker": worker_status,
+        "queue_consumer": queue_status,
     }
     return JSONResponse(content=response, status_code=200 if ready_state else 503)
 

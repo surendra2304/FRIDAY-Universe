@@ -120,7 +120,7 @@ async def test_exactly_ten_http_calls_then_restart_denial_and_independent_key(tm
 @pytest.mark.asyncio
 async def test_chat_reports_exhausted_local_quota_with_retry_after(tmp_path, monkeypatch):
     """Submit through the public handler, real gateway and real adapter."""
-    from app.providers import gateway, unified_manager
+    from app.providers import gateway, groq, openai_compatible, unified_manager
 
     requests = []
 
@@ -128,7 +128,10 @@ async def test_chat_reports_exhausted_local_quota_with_retry_after(tmp_path, mon
         def do_POST(self):
             self.rfile.read(int(self.headers["Content-Length"]))
             requests.append(self.path)
-            payload = b'{"candidates":[{"content":{"parts":[{"text":"owned reply"}]}}],"usageMetadata":{"promptTokenCount":3,"candidatesTokenCount":1}}'
+            if self.path == "/groq-fixture/chat/completions":
+                payload = b'{"choices":[{"message":{"content":"owned alternate reply"},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":1,"total_tokens":4}}'
+            else:
+                payload = b'{"candidates":[{"content":{"parts":[{"text":"owned reply"}]}}],"usageMetadata":{"promptTokenCount":3,"candidatesTokenCount":1}}'
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(payload)))
@@ -191,6 +194,7 @@ async def test_chat_reports_exhausted_local_quota_with_retry_after(tmp_path, mon
                 # A corrupt/unreadable journal is not evidence of quota
                 # exhaustion. It must still fail closed, but distinctly.
                 [journal] = tmp_path.glob("quota_ledger-*.jsonl")
+                valid_journal = journal.read_bytes()
                 with journal.open("a") as out:
                     out.write("not-json\n")
                 broken = ledger_module.QuotaLedger(ledger_dir=tmp_path)
@@ -204,6 +208,36 @@ async def test_chat_reports_exhausted_local_quota_with_retry_after(tmp_path, mon
                 assert unavailable.json()["error"]["code"] == "provider_degraded"
                 assert "retry-after" not in unavailable.headers
                 assert len(requests) == 1
+
+                # An independent, actually eligible provider must still
+                # serve successfully through the real gateway waterfall.
+                journal.write_bytes(valid_journal)
+                recovered_ledger = ledger_module.QuotaLedger(ledger_dir=tmp_path)
+                monkeypatch.setattr(gemini, "quota_ledger", recovered_ledger)
+                monkeypatch.setattr(gateway, "quota_ledger", recovered_ledger)
+                monkeypatch.setattr(gateway, "provider_has_credentials", lambda p: p in {"gemini", "groq"})
+                monkeypatch.setattr(gateway.settings, "GROQ_API_KEY", "owned-chat-groq")
+                monkeypatch.setattr(groq.GroqProvider, "BASE_URL", f"http://127.0.0.1:{upstream.server_port}/groq-fixture")
+                monkeypatch.setattr(openai_compatible, "get_shared_client", AsyncMock(return_value=outbound))
+                monkeypatch.setattr(gateway, "ProviderSwitchingPolicy", SimpleNamespace(
+                    get_waterfall_sequence=lambda _: [("groq", "openai/gpt-oss-120b")],
+                    get_fallback_provider=lambda *a, **kw: SimpleNamespace(
+                        fallback_provider="groq", fallback_model="openai/gpt-oss-120b",
+                    ),
+                ))
+                bus._execute_dynamic_fallback = gateway.ModelGateway._execute_dynamic_fallback.__get__(bus)
+                fallback = await client.post("/v1/chat/completions", json={
+                    "model": "gemini-3.5-flash-lite",
+                    "messages": [{"role": "user", "content": "owned eligible fallback turn"}],
+                })
+                assert fallback.status_code == 200, fallback.text
+                assert fallback.json()["model"] == "openai/gpt-oss-120b"
+                assert fallback.json()["choices"][0]["message"]["content"] == "owned alternate reply"
+                assert "retry-after" not in fallback.headers
+                assert requests == [
+                    "/v1beta/models/gemini-3.5-flash-lite:generateContent",
+                    "/groq-fixture/chat/completions",
+                ]
         finally:
             upstream.shutdown()
             thread.join(timeout=2.0)
