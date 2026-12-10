@@ -51,9 +51,9 @@ FU-0370,FRIDAY,TASK-FRD-067,/sections/batch_1c_onwards_weak_rest/sub_slices/17/r
 FU-0371,FRIDAY,TASK-EARN-054,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/60,,hold_outside_ten_agent_execution,Historical course/account scope separate; preserve record and do not open/publish anything.
 FU-0372,FRIDAY,TASK-EARN-060,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/61,,hold_outside_ten_agent_execution,Historical course/account scope separate; preserve record and do not open/publish anything.
 FU-0373,FRIDAY,TASK-FRD-069,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/62,UTP-105,reuse_probe,Keep local contiguous tool-turn shape and sanitized failure; no raw error or captured private memory.
-FU-0374,FRIDAY,TASK-FRD-070,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/63,,operational_followup,Host/gateway and deployment history needs current identity and reversible safety planning. No restart or state change.
+FU-0374,FRIDAY,TASK-FRD-070,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/63,,hold_historical_incident_evidence,Historical incident root cause only with verified archived logs; no guessed attribution.
 FU-0375,FRIDAY,TASK-P12-08,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/64,UTP-040;UTP-114,reuse_probe,Durable handoff and consumer acknowledgment are measured independently. No live delivery.
-FU-0376,FRIDAY,TASK-RATE-LIMIT-POLL-90S,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/65,,operational_followup,Host/gateway and deployment history needs current identity and reversible safety planning. No restart or state change.
+FU-0376,FRIDAY,TASK-RATE-LIMIT-POLL-90S,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/65,UTP-144,redesigned_scope,"Measure relay stages and local watchdog cadence, not current network latency."
 FU-0377,FRIDAY,TASK-P18-01,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/66,UTP-023,reuse_probe,Keep bilingual code-switching fixtures and clear spoken output.
 FU-0378,FRIDAY,TASK-P18-02,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/67,UTP-119,redesigned_scope,Time individual startup segments and label generated greeting versus explicit fallback; never greet before readiness.
 FU-0379,FRIDAY,TASK-P18-03,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/68,UTP-059;UTP-084,reuse_probe,Keep both audio preservation and durable final history under stress.
@@ -63,7 +63,7 @@ FU-0382,FRIDAY,TASK-VOI-SPEAKER-ID,/sections/batch_1c_onwards_weak_rest/sub_slic
 FU-0383,FRIDAY,TASK-P22-04,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/72,UTP-047,consolidate,Keep real output and per-hop attribution; a simulated trace is not a historical production receipt.
 FU-0384,FRIDAY,TASK-P22-09,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/73,UTP-047,consolidate,Keep real output and per-hop attribution; a simulated trace is not a historical production receipt.
 FU-0385,FRIDAY,TASK-P22-446,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/74,,historical_parent,Bundle does not certify its child tests.
-FU-0386,FRIDAY,TASK-P22-461,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/75,,operational_followup,Host/gateway and deployment history needs current identity and reversible safety planning. No restart or state change.
+FU-0386,FRIDAY,TASK-P22-461,/sections/batch_1c_onwards_weak_rest/sub_slices/17/records/75,UTP-144,redesigned_scope,"Measure relay stages and local watchdog cadence, not current network latency."
 FU-0458,FRIDAY,TASK-NOTIF-001,/sections/batch_1c_onwards_weak_rest/sub_slices/19/records/7,,hold_account_and_delivery_scope,"Mail, calendar and external notifications need authorized scope; do not activate accounts."
 FU-0582,FRIDAY,TASK-VOI-001,/sections/batch_1c_onwards_weak_rest/sub_slices/22/records/6,UTP-023,consolidate,"Keep per-probe timing, accuracy and actual hearing/speaking. Owner session remains separate and unrun."
 FU-0583,FRIDAY,TASK-REL-006,/sections/batch_1c_onwards_weak_rest/sub_slices/22/records/7,UTP-023,hold_owner_acceptance_scope,Actual owner language and continued live performance must not be inferred from scripted local fixtures.
@@ -94,12 +94,12 @@ FU-1066,FRIDAY,TASK-P22-190,/sections/surge_2026_12_05/records/265,UTP-082,redes
 FU-1091,FRIDAY,TASK-P22-241,/sections/surge_2026_12_05/records/290,UTP-082,redesign,"Preserve app budget pressure, actual allocator evidence and separate host/service measurements. No production cap change."
 FU-1105,FRIDAY,TASK-P22-270,/sections/surge_2026_12_05/records/304,UTP-082,redesign,"Preserve app budget pressure, actual allocator evidence and separate host/service measurements. No production cap change."
 FU-1107,FRIDAY,TASK-P22-277,/sections/surge_2026_12_05/records/306,UTP-082,redesign,"Preserve app budget pressure, actual allocator evidence and separate host/service measurements. No production cap change."
-FU-1108,FRIDAY,TASK-P22-279,/sections/surge_2026_12_05/records/307,,operational_followup,Host/gateway and deployment history needs current identity and reversible safety planning. No restart or state change.
-FU-1176,FRIDAY,TASK-P22-43,/sections/surge_2026_12_05/records/375,,operational_followup,Host/gateway and deployment history needs current identity and reversible safety planning. No restart or state change.
-FU-1181,FRIDAY,TASK-P22-53,/sections/surge_2026_12_05/records/380,,operational_followup,Host/gateway and deployment history needs current identity and reversible safety planning. No restart or state change.
+FU-1108,FRIDAY,TASK-P22-279,/sections/surge_2026_12_05/records/307,UTP-088,reuse_probe,Keep expected service identity separate from drift and do not mutate remote URL settings.
+FU-1176,FRIDAY,TASK-P22-43,/sections/surge_2026_12_05/records/375,UTP-057,reuse_probe,Rebuild a hung local fixture and report actual recovery; no production restart/load.
+FU-1181,FRIDAY,TASK-P22-53,/sections/surge_2026_12_05/records/380,UTP-140,redesigned_scope,"Use recorded route/peer metadata and isolated route fixture. Operational execution, restore and actual host health stay unverified."
 FU-1206,FRIDAY,TASK-P9-13,/sections/surge_2026_12_05/records/405,UTP-023,consolidate,"Keep per-probe timing, accuracy and actual hearing/speaking. Owner session remains separate and unrun."
-FU-1213,FRIDAY,TASK-REL-090,/sections/surge_2026_12_05/records/412,,operational_followup,Host/gateway and deployment history needs current identity and reversible safety planning. No restart or state change.
-FU-1233,FRIDAY,TASK-REL-131,/sections/surge_2026_12_05/records/432,,operational_followup,Host/gateway and deployment history needs current identity and reversible safety planning. No restart or state change.
+FU-1213,FRIDAY,TASK-REL-090,/sections/surge_2026_12_05/records/412,,hold_operational_change_scope,"Historical remediation, restart timeline and upgrade cannot be assumed runnable. No live deployment."
+FU-1233,FRIDAY,TASK-REL-131,/sections/surge_2026_12_05/records/432,,hold_operational_change_scope,"Historical remediation, restart timeline and upgrade cannot be assumed runnable. No live deployment."
 FU-1253,FRIDAY,TASK-VOI-016,/sections/surge_2026_12_05/records/452,UTP-119,redesigned_scope,Time individual startup segments and label generated greeting versus explicit fallback; never greet before readiness.
 FU-1254,FRIDAY,TASK-VOI-017,/sections/surge_2026_12_05/records/453,UTP-057,reuse_probe,"Recovery requires actual subsequent transcript or completed re-asked turn, not bare room state."
 FU-1255,FRIDAY,TASK-VOI-018,/sections/surge_2026_12_05/records/454,UTP-122,redesigned_scope,Capture actual served-mode and quota decision through synthetic provider stubs. Historic vendor/quotas may differ; no real key probing.

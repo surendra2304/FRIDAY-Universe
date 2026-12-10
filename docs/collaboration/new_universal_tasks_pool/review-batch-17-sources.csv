@@ -1,6 +1,6 @@
 assignment_id,lane,legacy_id,source_location,queue_tasks,disposition,retained_scope
-FU-0071,Futuris,TASK-MEM-005-R3,/sections/batch_1c_onwards_weak_rest/sub_slices/1/records/7,,distinct_scope_followup,"Reconcile service binding or row existence before operational decisions. No deploy, credential use or host changes."
-FU-0076,Cortex,TASK-MEM-012,/sections/batch_1c_onwards_weak_rest/sub_slices/1/records/12,,distinct_scope_followup,Historical resource or route-wide audit requires baseline and authorized read-only scope. No load or live edits.
+FU-0071,Futuris,TASK-MEM-005-R3,/sections/batch_1c_onwards_weak_rest/sub_slices/1/records/7,,hold_operational_identity,Historical one-time registry row evidence needs actual documented store and permission; no mutation.
+FU-0076,Cortex,TASK-MEM-012,/sections/batch_1c_onwards_weak_rest/sub_slices/1/records/12,UTP-082,reuse_probe,Measure pressure separately by service; no production cap change or restart.
 FU-0095,Futuris,TASK-FUT-033,/sections/batch_1c_onwards_weak_rest/sub_slices/4/records/3,,historical_exempt,Preserve the audit exemption; do not recreate a previously exempt record.
 FU-0104,Cortex,TASK-REL-030,/sections/batch_1c_onwards_weak_rest/sub_slices/6/records/0,UTP-062,redesign,Distinguish weak/no evidence from a difference supported by the predeclared method.
 FU-0105,Cortex,TASK-COR-010,/sections/batch_1c_onwards_weak_rest/sub_slices/6/records/1,UTP-061,redesign,"Keep hard budget, redacted receipt, restart persistence and mock escalation."
@@ -13,7 +13,7 @@ FU-0226,Futuris,TASK-FUT-005,/sections/batch_1c_onwards_weak_rest/sub_slices/13/
 FU-0230,Futuris,TASK-FUT-058,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/13,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
 FU-0231,Futuris,TASK-P17-02,/sections/batch_1c_onwards_weak_rest/sub_slices/13/records/14,,hold_source_and_write_scope,Frozen synthetic cohort and resolution rule require exact manifest and authority; no production writes or quality claim.
 FU-0264,Cortex,TASK-CTX-009,/sections/batch_1c_onwards_weak_rest/sub_slices/15/records/2,UTP-061,redesign,"Keep hard budget, redacted receipt, restart persistence and mock escalation."
-FU-0265,Cortex,TASK-CTX-001,/sections/batch_1c_onwards_weak_rest/sub_slices/15/records/3,,distinct_scope_followup,Historical resource or route-wide audit requires baseline and authorized read-only scope. No load or live edits.
+FU-0265,Cortex,TASK-CTX-001,/sections/batch_1c_onwards_weak_rest/sub_slices/15/records/3,UTP-124,reuse_probe,Reuse isolated route authorization and correlated receipt checks; no broad probing.
 FU-0266,Cortex,TASK-P11-14,/sections/batch_1c_onwards_weak_rest/sub_slices/15/records/4,UTP-063,redesign,Fresh-service report and honest insufficient data; no deployment or real traffic.
 FU-0268,Cortex,TASK-P13-01,/sections/batch_1c_onwards_weak_rest/sub_slices/15/records/6,UTP-063,redesign,Fresh-service report and honest insufficient data; no deployment or real traffic.
 FU-0269,Cortex,TASK-P13-12,/sections/batch_1c_onwards_weak_rest/sub_slices/15/records/7,UTP-022,consolidate_as_evidence,Same-window decision-versus-delivery proof; keep exact evidence and time ranges.
@@ -21,9 +21,9 @@ FU-0576,Futuris,TASK-FUT-006,/sections/batch_1c_onwards_weak_rest/sub_slices/22/
 FU-0615,Futuris,TASK-B1C17-FUT-01,/sections/batch_1c_onwards_weak_rest/sub_slices/24/records/16,UTP-123,redesigned_scope,"Preserve approved target, measured series/writer provenance, units and observed data; independent from mere availability."
 FU-0618,Cortex,TASK-B1C17-COR-01,/sections/batch_1c_onwards_weak_rest/sub_slices/24/records/19,UTP-062,redesign,Distinguish weak/no evidence from a difference supported by the predeclared method.
 FU-0619,Cortex,TASK-B1C17-COR-02,/sections/batch_1c_onwards_weak_rest/sub_slices/24/records/20,UTP-061,redesign,"Keep hard budget, redacted receipt, restart persistence and mock escalation."
-FU-0620,Futuris,TASK-DB-006-R1,/sections/batch_1c_onwards_weak_rest/sub_slices/25/records/0,,distinct_scope_followup,Snapshot integrity/restore need an isolated Futuris store fixture; Sentinel backup proof is not a substitute.
+FU-0620,Futuris,TASK-DB-006-R1,/sections/batch_1c_onwards_weak_rest/sub_slices/25/records/0,UTP-139,redesigned_scope,Verify snapshot archive and read-only restore under a separate disposable destination.
 FU-0621,Futuris,TASK-P17-02-R1,/sections/batch_1c_onwards_weak_rest/sub_slices/25/records/1,,hold_source_and_write_scope,Frozen synthetic cohort and resolution rule require exact manifest and authority; no production writes or quality claim.
-FU-0622,Futuris,TASK-REL-172-R1,/sections/batch_1c_onwards_weak_rest/sub_slices/25/records/2,,distinct_scope_followup,"Reconcile service binding or row existence before operational decisions. No deploy, credential use or host changes."
+FU-0622,Futuris,TASK-REL-172-R1,/sections/batch_1c_onwards_weak_rest/sub_slices/25/records/2,UTP-140,redesigned_scope,"Use recorded route/peer metadata and isolated route fixture. Operational execution, restore and actual host health stay unverified."
 FU-0715,Cortex,TASK-COR-009,/sections/batch_2_false_16/sub_slices/0/records/1,UTP-124,redesigned_scope,"Cortex protected-scope refusal and correlated redacted status, no outside actions or credentials."
 FU-0731,Cortex,TASK-COR-009-R1,/sections/batch_2_false_16/sub_slices/1/records/1,UTP-124,redesigned_scope,"Cortex protected-scope refusal and correlated redacted status, no outside actions or credentials."
 FU-0821,Cortex,TASK-COR-CRM-LIVE-01,/sections/surge_2026_12_05/records/20,UTP-009;UTP-050;UTP-031,reuse_probe,Keep one accountable tenant workflow with clean read-back; do not imply historic live execution.
@@ -53,13 +53,13 @@ FU-0862,Futuris,TASK-FUT-054,/sections/surge_2026_12_05/records/61,UTP-039,conso
 FU-0863,Futuris,TASK-FUT-055,/sections/surge_2026_12_05/records/62,UTP-039,consolidate_as_evidence,Actual mature forecast/outcome pairs and stored scoring evidence; quality separate.
 FU-0864,Futuris,TASK-FUT-056,/sections/surge_2026_12_05/records/63,UTP-039,consolidate_as_evidence,Actual mature forecast/outcome pairs and stored scoring evidence; quality separate.
 FU-0865,Futuris,TASK-FUT-057,/sections/surge_2026_12_05/records/64,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
-FU-0868,Futuris,TASK-FUT-061,/sections/surge_2026_12_05/records/67,,distinct_scope_followup,Snapshot integrity/restore need an isolated Futuris store fixture; Sentinel backup proof is not a substitute.
+FU-0868,Futuris,TASK-FUT-061,/sections/surge_2026_12_05/records/67,UTP-139,redesigned_scope,Verify snapshot archive and read-only restore under a separate disposable destination.
 FU-0869,Futuris,TASK-FUT-062,/sections/surge_2026_12_05/records/68,,hold_source_and_write_scope,Frozen synthetic cohort and resolution rule require exact manifest and authority; no production writes or quality claim.
-FU-0870,Futuris,TASK-FUT-063,/sections/surge_2026_12_05/records/69,,distinct_scope_followup,"Reconcile service binding or row existence before operational decisions. No deploy, credential use or host changes."
+FU-0870,Futuris,TASK-FUT-063,/sections/surge_2026_12_05/records/69,UTP-140,redesigned_scope,"Use recorded route/peer metadata and isolated route fixture. Operational execution, restore and actual host health stay unverified."
 FU-0962,Futuris,TASK-P13-08,/sections/surge_2026_12_05/records/161,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
 FU-0969,Futuris,TASK-P14-06,/sections/surge_2026_12_05/records/168,UTP-039,consolidate_as_evidence,Actual mature forecast/outcome pairs and stored scoring evidence; quality separate.
-FU-0973,Futuris,TASK-P15-03,/sections/surge_2026_12_05/records/172,UTP-046,distinct_scope_followup,Retain lifecycle/window anomaly and memory/misfire semantics separately; no production restarts.
-FU-0990,Futuris,TASK-P16-05,/sections/surge_2026_12_05/records/189,UTP-046,distinct_scope_followup,Retain lifecycle/window anomaly and memory/misfire semantics separately; no production restarts.
+FU-0973,Futuris,TASK-P15-03,/sections/surge_2026_12_05/records/172,UTP-082,reuse_probe,Measure pressure separately by service; no production cap change or restart.
+FU-0990,Futuris,TASK-P16-05,/sections/surge_2026_12_05/records/189,UTP-082,reuse_probe,Measure pressure separately by service; no production cap change or restart.
 FU-1043,Futuris,TASK-P22-127,/sections/surge_2026_12_05/records/242,UTP-039,consolidate_as_evidence,Actual mature forecast/outcome pairs and stored scoring evidence; quality separate.
 FU-1044,Futuris,TASK-P22-128,/sections/surge_2026_12_05/records/243,UTP-064,redesign,"Aligned, observed interval coverage separate from score-job success."
 FU-1068,Futuris,TASK-P22-193,/sections/surge_2026_12_05/records/267,UTP-064,redesign,"Aligned, observed interval coverage separate from score-job success."
@@ -80,8 +80,8 @@ FU-1696,Futuris,TASK-P22-569,/sections/all_tasks_surge_2026_12_05/records/388,UT
 FU-1703,Futuris,TASK-P22-575,/sections/all_tasks_surge_2026_12_05/records/395,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
 FU-1713,Futuris,TASK-P22-584,/sections/all_tasks_surge_2026_12_05/records/405,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
 FU-1720,Futuris,TASK-P22-591,/sections/all_tasks_surge_2026_12_05/records/412,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
-FU-1723,Futuris,TASK-P22-594,/sections/all_tasks_surge_2026_12_05/records/415,UTP-046,distinct_scope_followup,Retain lifecycle/window anomaly and memory/misfire semantics separately; no production restarts.
+FU-1723,Futuris,TASK-P22-594,/sections/all_tasks_surge_2026_12_05/records/415,UTP-141,redesigned_scope,Keep scheduler skipped/misfire and observed-window coverage separate; no production restart.
 FU-1731,Futuris,TASK-P22-602,/sections/all_tasks_surge_2026_12_05/records/423,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
 FU-1735,Futuris,TASK-P22-607,/sections/all_tasks_surge_2026_12_05/records/427,UTP-046,consolidate_as_evidence,"Scheduler window coverage and oldest eligible scored cohort, never proof by health alone."
-FU-1881,Futuris,TASK-P22-746,/sections/all_tasks_surge_2026_12_05/records/573,UTP-046,distinct_scope_followup,Retain lifecycle/window anomaly and memory/misfire semantics separately; no production restarts.
-FU-1999,Futuris,TASK-P22-857,/sections/all_tasks_surge_2026_12_05/records/691,UTP-046,distinct_scope_followup,Retain lifecycle/window anomaly and memory/misfire semantics separately; no production restarts.
+FU-1881,Futuris,TASK-P22-746,/sections/all_tasks_surge_2026_12_05/records/573,UTP-141,redesigned_scope,Keep scheduler skipped/misfire and observed-window coverage separate; no production restart.
+FU-1999,Futuris,TASK-P22-857,/sections/all_tasks_surge_2026_12_05/records/691,UTP-141,redesigned_scope,Keep scheduler skipped/misfire and observed-window coverage separate; no production restart.

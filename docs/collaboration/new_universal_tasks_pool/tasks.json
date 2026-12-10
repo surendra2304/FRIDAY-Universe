@@ -1825,6 +1825,97 @@
       "fail": "No voice biometrics, real authentication, device interaction or account action.",
       "depends_on": [],
       "status": "proposed"
+    },
+    {
+      "id": "UTP-139",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Verify backup manifests and protected retention with synthetic data",
+      "source": "FU-0620; FU-0868; FU-0946; FU-1743; FU-1767; FU-2013",
+      "fixture": "Disposable fixtures for three archived snapshots, a protected marker and a corrupted candidate; separate restore directory",
+      "procedure": "Read manifest and digests; simulate retention preview with protected bundle; restore only accepted local fixtures and compare record count and content.",
+      "pass": "Protected bundle remains retained despite age. Intact fixture restores with matching digest/shape; corrupted candidate is refused with reason without altering originals.",
+      "fail": "No actual account backup, deletion or production database.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-140",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Check observed gateway bindings with a local route table",
+      "source": "FU-0622; FU-0870; FU-0216; FU-0217; FU-0232; FU-0428; FU-1042; FU-1096; FU-1180; FU-1181, and related old restore scopes",
+      "fixture": "Local route fixture and declared peer map; one known backend, one missing declared backend, no remote endpoints",
+      "procedure": "Request a harmless route through the local simulated router and compare actual adapter identity and result to direct controlled callback. Test a wrong backend and an unavailable route.",
+      "pass": "Known route actually returns the correct peer fixture result. Missing or wrong binding shows explicit mismatch/unavailable, not a successful claim based on shared gateway liveness.",
+      "fail": "No external requests, credential probing, port scans, deploys or live configuration changes.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-141",
+      "lane": "Futuris",
+      "origin": "redesign",
+      "title": "Track a missed scheduler window as incomplete through recovery",
+      "source": "FU-1723; FU-1881; FU-1999",
+      "fixture": "Fake clock with isolated scheduler store, one skipped expected window and later successful fixture run",
+      "procedure": "Advance through normal, missed and resumed windows; link each recorded output to its window id and compare actual measured counts.",
+      "pass": "Missed window stays explicitly missing after recovery; later completion records its own output and timestamps without rewriting older coverage or spawning duplicate runs.",
+      "fail": "No production restart, synthetic output counted as real, or forecast quality claim.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-142",
+      "lane": "Forge",
+      "origin": "redesign",
+      "title": "Keep independent local client event loops from stranding a job",
+      "source": "FU-0660",
+      "fixture": "Two disposable client loops, fake transport and harmless Forge jobs with stable task IDs",
+      "procedure": "Submit one fixture on each loop, close one loop while its result is pending and verify isolation and later completed result for the other.",
+      "pass": "Healthy loop completes the right result once. Closing the first yields a bounded cancellation or unavailable result, not an indefinite ready status or shared client error leaking to the other.",
+      "fail": "No external calls, access changes, remote jobs or side effects.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-143",
+      "lane": "IntelX",
+      "origin": "redesign",
+      "title": "Handle a short-lived local data write failure without false freshness",
+      "source": "FU-0913; FU-1902; FU-1903; FU-1928",
+      "fixture": "Synthetic feed and local mock store throwing a timed failure, fake clock and stable source event ids",
+      "procedure": "Trigger one transient adapter failure, retry after recovery and compare attempt counts, acknowledged records and freshness timestamp.",
+      "pass": "Failed request does not mark item current or delivered. Successful retry preserves one record and actual timestamp. Persistent failure is typed with bounded retries, not a fake success.",
+      "fail": "Do not contact, restart or repair a production store.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-144",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Measure local bridge timing by stage without sending external traffic",
+      "source": "FU-0376; FU-0386; FU-1245",
+      "fixture": "No-op local bridge, controlled timestamps, synthetic enqueue, dispatch and receive steps",
+      "procedure": "Send one harmless local fixture and record each timing boundary, then omit a downstream receipt and run once again.",
+      "pass": "Timing values are derived from actual fixture trace IDs, and missing stages are visibly incomplete. Watchdog/poll metrics are separate from observed user result.",
+      "fail": "No remote bridge, production poll changes or outage tests.",
+      "depends_on": [],
+      "status": "proposed"
+    },
+    {
+      "id": "UTP-145",
+      "lane": "Integration",
+      "origin": "redesign",
+      "title": "Attribute storage pressure to the correct local volume in dry run",
+      "source": "FU-0401; FU-0824; FU-0980; FU-1113; FU-1664",
+      "fixture": "Disposable volume inventory fixture with two labelled filesystems, known usage and one unavailable measurement",
+      "procedure": "Read the exact requested volume and run warning/dry-run classification near the configured fixture threshold. Compare reported total, available, unit and measurement timestamp.",
+      "pass": "Warning references the measured volume and actual values. A second volume cannot overwrite the first finding; unavailable measurement remains unknown. Nothing is removed or modified.",
+      "fail": "No live cleanup, shell on owner machine, or production disk limit changes.",
+      "depends_on": [],
+      "status": "proposed"
     }
   ]
 }
