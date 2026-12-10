@@ -172,9 +172,52 @@ class LocalAppendTransport:
     def append_lines(self, dest_name: str, lines: list[bytes]) -> None:
         dest = self.dest_dir / dest_name
         dest.parent.mkdir(parents=True, exist_ok=True)
-        with dest.open("ab") as fh:
-            for line in lines:
-                fh.write(line + b"\n")
+        # A staged single-writer retry can follow a successful append whose
+        # acknowledgement was lost. Check the local destination before retry.
+        try:
+            with dest.open("rb") as prior:
+                prior.seek(0, os.SEEK_END)
+                if prior.tell():
+                    prior.seek(-1, os.SEEK_END)
+                    if prior.read(1) != b"\n":
+                        raise ShipperError("local outbox ends with an incomplete record")
+        except FileNotFoundError:
+            pass
+        def receipt_id(line: bytes) -> str | None:
+            try:
+                record = json.loads(line)
+            except (ValueError, UnicodeError):
+                return None
+            key = record.get("envelope_id") if isinstance(record, dict) else None
+            return key if isinstance(key, str) and key else None
+
+        seen: dict[str, bytes] = {}
+        try:
+            with dest.open("rb") as prior:
+                for old_line in prior:
+                    canonical = old_line.strip()
+                    key = receipt_id(canonical)
+                    if key:
+                        if key in seen and seen[key] != canonical:
+                            raise ShipperError("conflicting envelope evidence in the local outbox")
+                        seen[key] = canonical
+        except FileNotFoundError:
+            pass
+
+        pending: list[bytes] = []
+        for line in lines:
+            key = receipt_id(line)
+            if key and key in seen:
+                if seen[key] != line.strip():
+                    raise ShipperError("local outbox receipt conflicts with earlier evidence")
+                continue
+            if key:
+                seen[key] = line.strip()
+            pending.append(line)
+        if pending:
+            with dest.open("ab") as fh:
+                for line in pending:
+                    fh.write(line + b"\n")
 
 
 @dataclass
