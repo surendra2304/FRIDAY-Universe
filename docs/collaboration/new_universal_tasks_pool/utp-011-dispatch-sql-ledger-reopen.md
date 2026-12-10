@@ -7,3 +7,9 @@
 3. The pending record had no terminal receipt. A repeated request with either ID returned 409; the pending case explicitly reported an unknown outcome. The fixture saw exactly the two original outbound attempts.
 
 One regression test passed. No production Oracle, concurrent process claim, real specialist action or post-restart completion callback was tested. The callback's current in-memory ownership check is the next recovery gap to investigate; do not change its authorization contract to make the test pass. No deployment or product code change.
+
+## Follow-up gap reproduced
+
+In a separate run using the same persisted accepted record and a fresh bus, a correctly configured fixture specialist sent its legitimate completion via the actual callback route. The route returned 404 instead of 200 after restart. No production or third-party action was taken. The passing receipt/replay test above is unchanged.
+
+Next recovery slice: preserve a verifiable binding between the original dispatch and its authenticated specialist across restart, then make the first terminal outcome authoritative across independent workers. Verify the real callback route, preserving current authorization, no resends, and one ledger transition. A record that is only submitted/assigned is not proof the task was handed off.
