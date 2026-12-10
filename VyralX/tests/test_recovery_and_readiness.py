@@ -308,3 +308,75 @@ def test_run_once_cycles_through_queues(monkeypatch: pytest.MonkeyPatch):
             if item:
                 db.delete(item)
                 db.commit()
+
+
+def test_real_worker_heartbeat_readiness_changes_when_a_queue_error_clears(tmp_path, monkeypatch):
+    import os
+    import subprocess
+    import sys
+    from time import monotonic, sleep
+
+    data = tmp_path / "worker-data"
+    data.mkdir()
+    heartbeat = data / "worker-heartbeat.json"
+    release = tmp_path / "owned-fixture-release"
+    env = {
+        "PATH": os.environ["PATH"], "HOME": str(tmp_path),
+        "PYTHONPATH": os.pathsep.join(p for p in sys.path if p),
+        "APP_ENV": "development", "DATA_DIR": str(data),
+        "DATABASE_URL": f"sqlite:///{tmp_path / 'worker.sqlite'}",
+        "WORKER_POLL_SECONDS": "0.5", "OWNED_FIXTURE_RELEASE": str(release),
+    }
+    child_code = r"""
+import os
+from pathlib import Path
+from app import worker
+original = worker.run_once
+def fail_before_release():
+    if not Path(os.environ["OWNED_FIXTURE_RELEASE"]).exists():
+        raise RuntimeError("owned queue fault")
+    return original()
+worker.run_once = fail_before_release
+worker.main()
+"""
+    monkeypatch.setattr("app.main.shutil.which", lambda _: "/usr/bin/ffmpeg")
+    monkeypatch.setattr("app.main.settings", SimpleNamespace(
+        worker_required=True, ffmpeg_bin="ffmpeg", data_dir=data,
+        worker_heartbeat_timeout_seconds=30,
+    ))
+    with (tmp_path / "worker.log").open("wb") as log:
+        process = subprocess.Popen(
+            [sys.executable, "-c", child_code], env=env, cwd=tmp_path,
+            stdout=log, stderr=subprocess.STDOUT,
+        )
+        try:
+            def wait_for_state(expected):
+                deadline = monotonic() + 9
+                while monotonic() < deadline and process.poll() is None:
+                    try:
+                        if json.loads(heartbeat.read_text())["state"] == expected:
+                            return
+                    except (OSError, ValueError, KeyError):
+                        pass
+                    sleep(0.025)
+                pytest.fail((tmp_path / "worker.log").read_text())
+
+            wait_for_state("degraded")
+            unavailable = client.get("/ready")
+            assert unavailable.status_code == 503, unavailable.text
+            assert unavailable.json()["worker"] == "degraded"
+            assert client.get("/health").status_code == 200
+
+            release.touch()
+            wait_for_state("idle")
+            recovered = client.get("/ready")
+            assert recovered.status_code == 200
+            assert recovered.json()["worker"] == "healthy"
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=3)

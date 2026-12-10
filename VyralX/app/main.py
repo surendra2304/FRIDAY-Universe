@@ -162,8 +162,16 @@ def ready():
             if updated.tzinfo is None:
                 updated = updated.replace(tzinfo=timezone.utc)
             age = max(0.0, (datetime.now(timezone.utc) - updated.astimezone(timezone.utc)).total_seconds())
-            worker_ok = age <= settings.worker_heartbeat_timeout_seconds and heartbeat.get("state") != "stopped"
-            worker_status = "healthy" if worker_ok else "stale"
+            worker_state = heartbeat.get("state")
+            if age > settings.worker_heartbeat_timeout_seconds:
+                worker_status = "stale"
+            elif worker_state in ("idle", "busy"):
+                worker_ok = True
+                worker_status = "healthy"
+            elif worker_state in ("degraded", "stopped"):
+                worker_status = worker_state
+            else:
+                worker_status = "invalid"
         except (OSError, ValueError, KeyError, TypeError):
             worker_status = "missing"
     media_receipt = media_warehouse_status()

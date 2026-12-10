@@ -1861,13 +1861,28 @@ async def chat_completions(req: ChatCompletionRequest):
                     res = retry_res
                     selection = retry
     if _attempt_failed(res):
+        # Keep the normal routing/fallback policy. Only classify an exhausted
+        # quota after no candidate served; an unavailable journal or other
+        # provider failure is still unavailable (503), not exhausted (429).
+        quota_exhausted = (
+            req.model != "auto"
+            and req.model.lower() == (res.model_used or "").lower()
+            and getattr(res, "failure_kind", None) == "provider_quota_exhausted"
+        )
+        retry_after = getattr(res, "retry_after_seconds", None)
+        response_status = (
+            status.HTTP_429_TOO_MANY_REQUESTS if quota_exhausted
+            else status.HTTP_503_SERVICE_UNAVAILABLE
+        )
+        response_headers = {"Retry-After": str(retry_after)} if quota_exhausted and retry_after else None
         # TASK-REL-030: a degraded unified result means NO model answered.
         # The pre-fix handler returned it as HTTP 200 with an empty
         # completion, presenting an infrastructure failure as a successful
         # answer. Fail honestly instead, in the REL-026 shape: a retryable
         # error naming the requested route and the public failure reason.
         return JSONResponse(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            status_code=response_status,
+            headers=response_headers,
             content={
                 "error": {
                     "message": res.error
@@ -1877,7 +1892,7 @@ async def chat_completions(req: ChatCompletionRequest):
                         else "The request could only be served by a model outside the verified catalogue, which the model-selection policy does not allow."
                     ),
                     "type": "gateway_error",
-                    "code": "provider_degraded",
+                    "code": "provider_quota_exhausted" if quota_exhausted else "provider_degraded",
                 },
                 "requested_model": req.model,
                 "requested_provider": exec_provider,

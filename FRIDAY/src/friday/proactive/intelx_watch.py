@@ -701,6 +701,12 @@ class IntelxWatchDrainer:
                 report["envelopes"] = len(envelopes)
 
                 if not state["baseline_done"]:
+                    # An unreachable or unreadable source is not an empty
+                    # snapshot. Otherwise the recovered backlog is treated
+                    # as fresh activity, sending historical alerts upstream.
+                    if report["source_errors"]:
+                        state["offset"] = previous_offset
+                        return report
                     # Silent baseline: record the world as seen; announce
                     # nothing. The offset has already advanced past every
                     # line read, and the keys guard a rebuilt outbox too.
@@ -793,6 +799,9 @@ class IntelxWatchDrainer:
                 report["envelopes"] = len(envelopes)
 
                 if not state.get("instant_baseline_done"):
+                    if report["source_errors"]:
+                        state["instant_offset"] = previous_offset
+                        return report
                     # Silent instant baseline, mirroring the main lane:
                     # a pre-existing instant backlog is recorded as
                     # seen, never announced.

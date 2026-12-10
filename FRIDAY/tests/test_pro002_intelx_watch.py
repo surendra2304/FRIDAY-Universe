@@ -637,3 +637,79 @@ def test_digest_is_not_posted_without_a_durable_checkpoint(world, monkeypatch):
     assert not world.notifications.posted
     report = world.drainer().run_cycle(world.notifications, now=_at(7, 5, day=16))
     assert report["flushed"] == 1 and len(world.notifications.posted) == 1
+
+
+@pytest.mark.parametrize("lane", ["main", "instant"])
+def test_cold_http_outage_never_turns_old_intelx_alerts_into_new_notifications(
+    world, tmp_path, monkeypatch, lane,
+):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+
+    intelx_root = Path(__file__).resolve().parents[2] / "IntelX"
+    if not (intelx_root / "intelx").is_dir():
+        pytest.skip("requires the FRIDAY Universe monorepo fixture")
+    monkeypatch.syspath_prepend(str(intelx_root))
+    from intelx.watches.engine import read_outbox_envelopes
+    from friday.observability.notifications import NotificationManager
+
+    source = tmp_path / "owned-intelx-outbox.jsonl"
+    old = _envelope("owned-old", title="Historical alert")
+    new = _envelope("owned-new", title="New permitted alert")
+    source.write_text(json.dumps(old) + "\n")
+    status = [503]
+    route = "/v1/watches/outbox" + ("?lane=instant" if lane == "instant" else "")
+    fixture_key = "owned-cold-start-key"
+
+    class Producer(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != route or self.headers.get("X-API-Key") != fixture_key:
+                self.send_error(403)
+                return
+            if status[0] != 200:
+                self.send_error(status[0])
+                return
+            body = json.dumps({"lane": lane, **read_outbox_envelopes(source)}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    monkeypatch.setenv("INTELX_WATCH_API_KEY", fixture_key)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+    path = str(tmp_path / "friday-real-queue.sqlite")
+    with ThreadingHTTPServer(("127.0.0.1", 0), Producer) as producer:
+        worker = Thread(target=producer.serve_forever, kwargs={"poll_interval": 0.025}, daemon=True)
+        worker.start()
+        try:
+            url = f"http://127.0.0.1:{producer.server_port}{route}"
+
+            def cycle(minute):
+                drainer = iw.IntelxWatchDrainer(
+                    state_path=world.state_path, enabled_fn=lambda: True,
+                    outbox_url=url if lane == "main" else "",
+                    instant_outbox_url=url if lane == "instant" else "",
+                )
+                sink = NotificationManager(path)
+                run = drainer.run_cycle if lane == "main" else drainer.run_instant_cycle
+                return run(sink, now=_at(10, minute))
+
+            first = cycle(0)
+            assert first["source_errors"] and first["baseline"] is False
+            status[0] = 200
+            recovered = cycle(5)
+            assert recovered["baseline"] is True and recovered["posted"] == 0
+            assert NotificationManager(path).fetch_pending_notifications(mark_delivered=False) == []
+            with source.open("a") as outbox:
+                outbox.write(json.dumps(new) + "\n")
+            assert cycle(10)["posted"] == 1
+            assert cycle(15)["posted"] == 0
+            [receipt] = NotificationManager(path).fetch_pending_notifications(mark_delivered=False)
+            assert receipt.metadata["dedupe_key"] == new["dedupe_key"]
+            assert "Historical alert" not in receipt.message
+        finally:
+            producer.shutdown()
+            worker.join(timeout=2)

@@ -1,5 +1,6 @@
 """Unified API Provider Manager for centralized execution across supported providers."""
 
+import math
 import time
 from typing import Any, Literal
 
@@ -10,6 +11,7 @@ from app.inference_runtime.config import RuntimeConfig
 from app.inference_runtime.response_cache import CachePolicy, SafeResponseCache
 from app.performance_cache import as_answer_pair, perf_cache
 from app.providers.base import ProviderMessage, ProviderRequest, ProviderResponse
+from app.providers.errors import GeminiAdmissionDenied
 from app.providers.gateway import (
     GROQ_PROMPT_TOKEN_LIMIT,
     estimate_prompt_tokens,
@@ -93,6 +95,8 @@ class UnifiedExecutionResponse(BaseModel):
     # is empty and `error` carries the real reason no model could be reached.
     degraded: bool = False
     error: str | None = None
+    failure_kind: Literal["provider_quota_exhausted"] | None = None
+    retry_after_seconds: int | None = Field(default=None, ge=1)
     # Why the model stopped generating ("stop", "length", ...). Callers that present
     # `content` as an answer need this: an answer cut off at the token ceiling is
     # materially incomplete and must be priced as such rather than published as if it
@@ -513,6 +517,11 @@ class UnifiedProviderManager:
             # only provider + failure kind, because ``error`` is copied into batch items, task
             # results and code-generation responses that reach clients.
             public_reason = provider_failure_reason(logger, target_provider, exc)
+            quota_exhausted = isinstance(exc, GeminiAdmissionDenied) and exc.reason == "exhausted"
+            retry_after = (
+                max(1, math.ceil(exc.retry_after))
+                if quota_exhausted and math.isfinite(exc.retry_after) else None
+            )
             return UnifiedExecutionResponse(
                 provider_used=target_provider,
                 model_used=target_model or "none",
@@ -524,6 +533,8 @@ class UnifiedProviderManager:
                 status="degraded",
                 degraded=True,
                 error=public_reason,
+                failure_kind="provider_quota_exhausted" if quota_exhausted else None,
+                retry_after_seconds=retry_after,
             )
 
 

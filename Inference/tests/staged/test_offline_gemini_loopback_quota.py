@@ -115,3 +115,95 @@ async def test_exactly_ten_http_calls_then_restart_denial_and_independent_key(tm
         finally:
             server.shutdown()
             thread.join(timeout=2.0)
+
+
+@pytest.mark.asyncio
+async def test_chat_reports_exhausted_local_quota_with_retry_after(tmp_path, monkeypatch):
+    """Submit through the public handler, real gateway and real adapter."""
+    from app.providers import gateway, unified_manager
+
+    requests = []
+
+    class FixtureProvider(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            requests.append(self.path)
+            payload = b'{"candidates":[{"content":{"parts":[{"text":"owned reply"}]}}],"usageMetadata":{"promptTokenCount":3,"candidatesTokenCount":1}}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, *_):
+            pass
+
+    monkeypatch.setattr(ledger_module, "GEMINI_DAILY_REQUEST_LIMIT", 1)
+    ledger = ledger_module.QuotaLedger(ledger_dir=tmp_path)
+    monkeypatch.setattr(gemini, "quota_ledger", ledger)
+    monkeypatch.setattr(gateway, "quota_ledger", ledger)
+    monkeypatch.setattr(gateway.settings, "LOCAL_ENABLED", False)
+    monkeypatch.setattr(gateway.settings, "LOCAL_PREFERRED", False)
+    monkeypatch.setattr(gateway, "provider_has_credentials", lambda prov: prov == "gemini")
+    monkeypatch.setattr(v1_core_routes, "_select_best_suitable", lambda *a, **kw: None)
+    monkeypatch.setattr(unified_manager, "response_cache", None)
+    bus = gateway.ModelGateway.__new__(gateway.ModelGateway)
+    bus.key_pools = {"gemini": gateway.KeyPool("gemini", ["owned-chat-quota"])}
+    bus.rate_limiters = {"gemini": gateway.ProviderRateLimiter("gemini", requests_per_second=100)}
+    bus.health_tracker = SimpleNamespace(record_success=lambda *a, **k: None)
+
+    async def no_other_capable_provider(**kw):
+        raise kw["last_error"]
+
+    bus._execute_dynamic_fallback = no_other_capable_provider
+    monkeypatch.setattr(unified_manager, "model_gateway", bus)
+
+    # Disable the alternate performance cache for this probe: distinguish
+    # each real user turn and count actual upstream requests.
+    app = FastAPI()
+    app.include_router(v1_core_routes.v1_router)
+    with ThreadingHTTPServer(("127.0.0.1", 0), FixtureProvider) as upstream:
+        thread = Thread(target=upstream.serve_forever, kwargs={"poll_interval": 0.025}, daemon=True)
+        thread.start()
+        try:
+            monkeypatch.setattr(gemini.GeminiProvider, "BASE_URL", f"http://127.0.0.1:{upstream.server_port}/v1beta")
+            async with (
+                httpx.AsyncClient(trust_env=False, timeout=2) as outbound,
+                httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://owned-gateway") as client,
+            ):
+                monkeypatch.setattr(gemini, "get_shared_client", AsyncMock(return_value=outbound))
+                first = await client.post("/v1/chat/completions", json={
+                    "model": "gemini-3.5-flash-lite",
+                    "messages": [{"role": "user", "content": "owned first quota turn"}],
+                })
+                assert first.status_code == 200, first.text
+                assert first.json()["choices"][0]["message"]["content"] == "owned reply"
+                denied = await client.post("/v1/chat/completions", json={
+                    "model": "gemini-3.5-flash-lite",
+                    "messages": [{"role": "user", "content": "owned next quota turn"}],
+                })
+                assert requests == ["/v1beta/models/gemini-3.5-flash-lite:generateContent"]
+                assert denied.status_code == 429, denied.text
+                assert denied.json()["error"]["code"] == "provider_quota_exhausted"
+                assert int(denied.headers["retry-after"]) >= 1
+                assert "owned-chat-quota" not in denied.text
+
+                # A corrupt/unreadable journal is not evidence of quota
+                # exhaustion. It must still fail closed, but distinctly.
+                [journal] = tmp_path.glob("quota_ledger-*.jsonl")
+                with journal.open("a") as out:
+                    out.write("not-json\n")
+                broken = ledger_module.QuotaLedger(ledger_dir=tmp_path)
+                monkeypatch.setattr(gemini, "quota_ledger", broken)
+                monkeypatch.setattr(gateway, "quota_ledger", broken)
+                unavailable = await client.post("/v1/chat/completions", json={
+                    "model": "gemini-3.5-flash-lite",
+                    "messages": [{"role": "user", "content": "owned journal unavailable turn"}],
+                })
+                assert unavailable.status_code == 503, unavailable.text
+                assert unavailable.json()["error"]["code"] == "provider_degraded"
+                assert "retry-after" not in unavailable.headers
+                assert len(requests) == 1
+        finally:
+            upstream.shutdown()
+            thread.join(timeout=2.0)
