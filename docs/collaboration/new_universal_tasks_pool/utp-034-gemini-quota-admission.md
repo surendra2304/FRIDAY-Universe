@@ -1,0 +1,9 @@
+# UTP-034: Inference Gemini quota admission at the HTTP boundary
+
+[Review-branch repair](https://github.com/surendra2304/FRIDAY-Universe/commit/608b639b3ee6bb99c3a3f2f2e07b11e784848fef). The concrete Gemini adapter now journals a single slot before each generation or streaming HTTP attempt. The outcome is attached without another charge. A refusal is local, does not count as a provider call, and does not quarantine the credential in the gateway. Internal model fallback must obtain its own slot; so must requests routed through the gateway waterfall.
+
+- Under a five-request synthetic cap, four prior attempts produced a warning. The fifth made one fixture transport call and exhausted the bucket. The sixth was refused before transport. Concurrent requests for the last slot yielded one outbound attempt. A store reopen kept the pending slot charged and replayed duplicate journal records only once.
+- Streaming close did not refund the attempted slot, an exhausted fallback model was not called, and a provider-side fixture 429 closed only the matching key/model bucket. Pacific-midnight reset used a new bucket without charging the new day for a delayed old outcome. An unreadable or unwritable ledger refused admission before transport.
+- Eight executable local tests passed using the real gateway, Gemini adapter and ledger with synthetic keys, a counted HTTP substitute and no socket connections. Nineteen existing ledger assertions also passed in a direct fixture harness. The full application quota HTTP route was not run.
+
+This is conservative admission within one Inference process, per configured key and requested model. It is not a project-wide or cross-worker/provider billing guarantee; other processes, shared keys and model aliases may share real provider quota. Groq fleet-budget enforcement, real provider and production-stage qualification remain open. No deployment, real requests, keys or quota were used.
