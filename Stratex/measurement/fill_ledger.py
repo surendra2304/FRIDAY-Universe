@@ -384,7 +384,7 @@ def _tag_matches_position(
     not assert (0 / "") are not checked, and a zero recorded in the tag
     does not fail a dimension either — the tag stream's older rows do
     not all carry every field."""
-    if side and str(tag.get("side") or "").upper() not in ("", str(side).upper()):
+    if side and _ledger_close_side(tag.get("side")) not in ("", _ledger_close_side(side)):
         return False
     if qty:
         tag_qty = abs(_finite(tag.get("qty")))
@@ -494,7 +494,7 @@ def earliest_position_tag(
 
 
 def _ledger_close_side(value: Any) -> str:
-    """Normalize historical position-side labels for close matching only."""
+    """Normalize historical position-side labels for archived ledger and tag matching."""
     label = str(value or "").upper()
     return {"BUY": "LONG", "SELL": "SHORT"}.get(label, label)
 
