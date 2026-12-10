@@ -101,7 +101,7 @@ class DagScheduler:
         ]
 
     def complete(self) -> bool:
-        return all(
+        return bool(self.runtime) and all(
             state.status in {NodeStatus.PASSED, NodeStatus.SKIPPED}
             for state in self.runtime.values()
         )
@@ -111,7 +111,7 @@ class DagScheduler:
 
     def progress(self) -> float:
         if not self.runtime:
-            return 1.0
+            return 0.0
         done = sum(
             state.status in {NodeStatus.PASSED, NodeStatus.SKIPPED, NodeStatus.FAILED, NodeStatus.BLOCKED}
             for state in self.runtime.values()

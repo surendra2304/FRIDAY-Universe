@@ -93,6 +93,8 @@ class PlanGraph:
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
     def validate(self) -> list[str]:
+        if not self.nodes:
+            return ["plan graph has no nodes"]
         errors: list[str] = []
         for key, node in self.nodes.items():
             if key != node.node_id:
@@ -102,6 +104,9 @@ class PlanGraph:
                     errors.append(f"self dependency: {node.node_id}")
                 elif dep not in self.nodes:
                     errors.append(f"missing dependency: {node.node_id}->{dep}")
+        if errors:
+            # Cycle detection assumes the node keys and edges have resolved.
+            return errors
         # Kahn cycle detection
         indeg = {k: 0 for k in self.nodes}
         out: dict[str, list[str]] = {k: [] for k in self.nodes}
