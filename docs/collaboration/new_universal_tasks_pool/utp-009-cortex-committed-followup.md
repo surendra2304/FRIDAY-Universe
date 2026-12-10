@@ -1,0 +1,7 @@
+# UTP-009: Cortex follow-up suggestion uses the committed tenant score
+
+[Review-branch patch and test](https://github.com/surendra2304/FRIDAY-Universe/commit/4b694b39187884e2aad10d9fdb73a5fc7773a932). Partial UTP-009/031 evidence. Cortex's actual score and follow-up HTTP routes were exercised in-process against the repository's SQL models, a temporary file-backed database and synthetic tenant identities. No real customer, call, follow-up delivery, credentials or production service was used.
+
+The old route returned 404 after the store reopened and the score cache was gone. The new route follows the most recent committed score receipt and checks tenant ownership on both the lead and the history row. The owner read the same recommendation and score receipt after reopening with a fresh service object. A separate tenant's read and score attempt both returned 404. An injected failure before commit kept one saved score and did not alter the recommendation; a subsequent committed update produced its own receipt, which then became the one used. The recommendation says it comes from stored state and does not claim the original scoring inputs are available.
+
+One route scenario passed, including the reopening, isolation and rollback controls. The fixture substituted the request identity dependency and used an inert Redis constructor, not production login, Redis or Oracle. FRIDAY-routed acceptance, actual end-to-end lead follow-up creation, and a telephony interruption are still open. Nothing was deployed or sent.
