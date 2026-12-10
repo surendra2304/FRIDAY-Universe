@@ -89,6 +89,8 @@ export function WakeListener({
     rec.interimResults = true;
     rec.lang = "en-IN";
     rec.onresult = (event) => {
+      // The browser can deliver a queued final result after stop or cleanup.
+      if (stopped) return;
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const text = event.results[i]?.[0]?.transcript ?? "";
         if (matchWakePhrase(text)) {
@@ -104,6 +106,7 @@ export function WakeListener({
       }
     };
     rec.onerror = (event) => {
+      if (stopped) return;
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
         stopped = true;
         blockedRef.current?.("mic-denied");
