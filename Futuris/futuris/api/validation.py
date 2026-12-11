@@ -8,7 +8,13 @@ context honest about what it accepts: a non-numeric ``point_estimate`` is a
 
 from __future__ import annotations
 
+from math import isfinite
 from typing import Any
+
+from fastapi import HTTPException
+
+from futuris.core.enums import ForecastStatus
+from futuris.core.schemas import Forecast
 
 #: Context keys the forecasting path coerces to float. Anything else in
 #: ``context`` is carried through as a labelled driver and never coerced.
@@ -59,3 +65,21 @@ def validate_context_numeric_keys(value: dict[str, Any]) -> dict[str, Any]:
     if lower is not None and upper is not None and lower > upper:
         raise ValueError("context.range_lower must not exceed context.range_upper")
     return cleaned
+
+
+def require_scenario_baseline(
+    forecast: Forecast, *, expected_target: str | None = None,
+) -> None:
+    """Refuse a different target or a status that contains no usable prediction."""
+    if expected_target is not None and forecast.target != expected_target:
+        raise HTTPException(status_code=409, detail="Parent forecast does not match the requested target")
+    usable_statuses = {ForecastStatus.ACTIVE, ForecastStatus.RESOLVED, ForecastStatus.EXPIRED}
+    if forecast.status not in usable_statuses:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Parent forecast is not usable for simulation ({forecast.status.value})",
+        )
+    if not all(isfinite(value) for value in (
+        forecast.prediction, forecast.range_lower, forecast.range_upper,
+    )):
+        raise HTTPException(status_code=409, detail="Parent forecast has a non-finite estimate")

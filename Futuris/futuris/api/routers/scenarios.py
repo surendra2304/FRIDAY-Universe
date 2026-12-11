@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from futuris.api.deps import get_db_session, get_forecast_repo, get_scenario_repo
 from futuris.api.routers.streaming import stream_hub
+from futuris.api.validation import require_scenario_baseline
 from futuris.core.enums import EvidenceClass
 from futuris.infra.audit import AuditLogger
 from futuris.infra.auth import AllowAnonymousRead, RequireAnalyst
@@ -109,6 +110,7 @@ async def run_scenarios(
     f = await forecast_repo.get(forecast_id)
     if not f:
         raise HTTPException(status_code=404, detail="Parent forecast not found")
+    require_scenario_baseline(f)
 
     engine = ScenarioEngine(scenario_repo=scenario_repo)
     results: list[ScenarioResult] = []
@@ -151,6 +153,7 @@ async def compare_scenarios(
     f = await forecast_repo.get(forecast_id)
     if not f:
         raise HTTPException(status_code=404, detail="Parent forecast not found")
+    require_scenario_baseline(f)
 
     engine = ScenarioEngine(scenario_repo=scenario_repo)
     results: list[ScenarioResult] = []

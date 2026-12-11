@@ -830,6 +830,7 @@ async def quick_simulate(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     from datetime import timedelta
     from uuid import UUID
 
+    from futuris.api.validation import require_scenario_baseline
     from futuris.core.engine import ForecastEngine
     from futuris.core.enums import ScenarioType
     from futuris.scenarios.engine import ScenarioEngine
@@ -837,29 +838,34 @@ async def quick_simulate(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     from futuris.storage.db import async_session_factory
     from futuris.storage.repositories import ForecastRepository, ScenarioRepository
 
-    forecast_id_raw = body.get("forecast_id") or body.get("base_forecast_id")
+    explicit_ids = [body[field] for field in ("forecast_id", "base_forecast_id") if body.get(field) is not None]
+    try:
+        forecast_ids = {UUID(str(raw)) for raw in explicit_ids}
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail="Parent forecast ID must be a UUID") from exc
+    if len(forecast_ids) > 1:
+        raise HTTPException(status_code=422, detail="Parent forecast IDs must match")
+    target = body.get("target")
+    if target is not None and (not isinstance(target, str) or not target.strip()):
+        raise HTTPException(status_code=422, detail="Target must be a non-empty string")
+
     async with async_session_factory() as session:
         f_repo = ForecastRepository(session)
         s_repo = ScenarioRepository(session)
-        base = None
-        if forecast_id_raw:
-            try:
-                base = await f_repo.get(UUID(str(forecast_id_raw)))
-            except Exception:
-                base = None
-        if not base:
-            # TASK-FUT-002: ForecastRepository has no list_recent method --
-            # this fallback (and /trends below) 500'd on AttributeError.
-            # list_filtered is the repository's paginated listing.
-            recent = await f_repo.list_filtered(limit=1)
+        if forecast_ids:
+            base = await f_repo.get(next(iter(forecast_ids)))
+            if base is None:
+                raise HTTPException(status_code=404, detail="Parent forecast not found")
+        else:
+            recent = await f_repo.list_filtered(target=target, limit=1)
             base = recent[0] if recent else None
-        if not base:
+        if base is None:
             engine = ForecastEngine()
             from futuris.models.adapters import StatsForecastUnavailableError
 
             try:
                 forecasts = await engine.orchestrate(
-                    target=str(body.get("target") or "service:checkout:capacity_exceedance_24h"),
+                    target=target or "service:checkout:capacity_exceedance_24h",
                     as_of=datetime.now(UTC),
                     horizon=timedelta(hours=24),
                 )
@@ -869,9 +875,14 @@ async def quick_simulate(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
                     status_code=503,
                     detail=f"statsforecast_unavailable: no forecast was computed. {exc}",
                 ) from exc
+            if not forecasts:
+                raise HTTPException(status_code=503, detail="No parent forecast was computed")
             base = forecasts[0]
+            require_scenario_baseline(base, expected_target=target)
             await f_repo.create(base)
             await session.commit()
+        else:
+            require_scenario_baseline(base, expected_target=target)
 
         name = str(body.get("name") or "Operational Stress Simulation")
         overrides_raw = body.get("assumption_overrides") or {
