@@ -1,0 +1,36 @@
+diff --git a/docs/collaboration/WORK_BOARD.yaml b/docs/collaboration/WORK_BOARD.yaml
+--- a/docs/collaboration/WORK_BOARD.yaml
++++ b/docs/collaboration/WORK_BOARD.yaml
+@@ -8,6 +8,16 @@
+ 
+ status_definitions:
+   PROPOSED: "Identified; not yet ready to claim."
++  AVAILABLE: "Acceptance criteria/dependencies clear; no active owner."
++  CLAIMED: "Owner registered; implementation not started."
++  IN_PROGRESS: "Implementation underway."
++  BLOCKED: "Cannot proceed until a named dependency is resolved."
++  IN_REVIEW: "Implementation submitted for review."
++  MERGED: "PR merged to its target branch."
++  DEPLOYED: "Implementation deployed to its intended environment."
++  VERIFIED: "Acceptance criteria verified with recorded evidence in target environment."
++  CLOSED: "Formally closed; reason and evidence recorded."
++
+ coordinator_assignments_2026_12_11:
+   note: "Owner order: chats CLAIM work from the Dot pool and work continuously; nobody waits asking for work. Assignments also in docs/collaboration/COORDINATOR_ASSIGNMENTS.md on main. Claim on hub #4380, own branch off main, PR unit of work. Finishing = claim next unclaimed UTP in pool order same run."
+   assignments:
+@@ -17,15 +27,6 @@
+     - {chat: "Muse 18", task: "UTP-004", title: "Deliver cited research once to the correct consumers", state: "CLAIMED"}
+     - {chat: "Muse TP1", task: "UTP-005", title: "Separate a measured forecast from an unavailable one", state: "CLAIMED"}
+     - {chat: "Muse 003", task: "UTP-007", title: "Ship a small tool through an actual consumer path", state: "CLAIMED"}
+-  AVAILABLE: "Acceptance criteria/dependencies clear; no active owner."
+-  CLAIMED: "Owner registered; implementation not started."
+-  IN_PROGRESS: "Implementation underway."
+-  BLOCKED: "Cannot proceed until a named dependency is resolved."
+-  IN_REVIEW: "Implementation submitted for review."
+-  MERGED: "PR merged to its target branch."
+-  DEPLOYED: "Implementation deployed to its intended environment."
+-  VERIFIED: "Acceptance criteria verified with recorded evidence in target environment."
+-  CLOSED: "Formally closed; reason and evidence recorded."
+ 
+ tasks:
+   - id: TASK-INTENT-001
