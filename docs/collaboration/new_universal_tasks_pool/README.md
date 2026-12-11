@@ -111,3 +111,5 @@ From this directory run `python3 validate_pool.py` and `python3 -m unittest -v t
 [UTP-255 read-only sandbox manifest check](utp-255-execution-20261211.md) verifies declared scope and exact owned-file bytes without applying policy; five isolated checks passed. This is static fixture evidence, not runtime or production certification.
 
 [UTP-244 local calendar artifact](utp-244-execution-20261211.md) renders synthetic date-keyed SVGs atomically and keeps delivery unverified; four isolated checks passed. This is not a real calendar or device workflow.
+
+[UTP-218 read-only posture checklist](utp-218-execution-20261211.md) distinguishes fresh supplied observations from stale or missing evidence and never changes settings; three isolated checks passed. This is not a real-device assessment.
