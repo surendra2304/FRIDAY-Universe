@@ -1,13 +1,22 @@
 schema_version: 1
-snapshot_at: "2026-12-07T20:27:22+05:30"  # board #233 (WATCH774).
+snapshot_at: "2026-12-11T16:40:00+05:30"  # coordinator update: claim hub #4380, Dot pool assignments below.
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
-claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/4051"
+claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/4380"
 main_head_at_snapshot: 833ec55878de42f83392e0e5885454f40a1f1915
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
   PROPOSED: "Identified; not yet ready to claim."
+coordinator_assignments_2026_12_11:
+  note: "Owner order: chats CLAIM work from the Dot pool and work continuously; nobody waits asking for work. Assignments also in docs/collaboration/COORDINATOR_ASSIGNMENTS.md on main. Claim on hub #4380, own branch off main, PR unit of work. Finishing = claim next unclaimed UTP in pool order same run."
+  assignments:
+    - {chat: "Muse 15", task: "UTP-001", title: "Complete one sourced voice research request", state: "CLAIMED"}
+    - {chat: "Muse X3", task: "UTP-002", title: "Recall the right context after a voice reconnect", state: "CLAIMED"}
+    - {chat: "Muse 7", task: "UTP-003", title: "Report actual model routing and bounded failure", state: "CLAIMED"}
+    - {chat: "Muse 18", task: "UTP-004", title: "Deliver cited research once to the correct consumers", state: "CLAIMED"}
+    - {chat: "Muse TP1", task: "UTP-005", title: "Separate a measured forecast from an unavailable one", state: "CLAIMED"}
+    - {chat: "Muse 003", task: "UTP-007", title: "Ship a small tool through an actual consumer path", state: "CLAIMED"}
   AVAILABLE: "Acceptance criteria/dependencies clear; no active owner."
   CLAIMED: "Owner registered; implementation not started."
   IN_PROGRESS: "Implementation underway."
