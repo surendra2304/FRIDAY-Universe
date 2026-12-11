@@ -1,6 +1,6 @@
 # UTP-218 execution — 2026-12-11
 
-Implemented and checked on review branch `codex/utp-224-job-board-truth`. Product revision tested: `f2d46b9b2326a744bc5a2aced6992e8c0bfe0a8b`.
+Implemented and checked on review branch `codex/utp-224-job-board-truth`. Product revision tested: `a2e1d9658b80f38093547910841b5465ef4b71a9`.
 
 ## Change
 
@@ -14,6 +14,6 @@ From `FRIDAY/`:
 PYTHONPATH=src /opt/friday_universe/venv/bin/python -m pytest -q -o addopts='' --confcutdir=tests/staged tests/staged/test_utp_218_posture_checklist.py
 ```
 
-Result: **3 passed**. Fixtures cover fresh approved and unapproved concerns, stale/missing/unknown/future observations, source attribution, and no-leakage behavior. Python compilation and `git diff --check` passed.
+Result: **3 passed**. Fixtures cover fresh approved and unapproved concerns, stale/missing/unknown/future/malformed observations, source attribution, and no-leakage behavior. Python compilation and `git diff --check` passed.
 
 All records are synthetic fixtures. No device, account, network, or settings path was accessed. This is local checklist evidence, not a real-device assessment.
