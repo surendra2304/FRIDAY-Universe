@@ -1,0 +1,96 @@
+diff --git a/.github/workflows/fleet-backup.yml b/.github/workflows/fleet-backup.yml
+index a534ae6..6ab87cd 100644
+--- a/.github/workflows/fleet-backup.yml
++++ b/.github/workflows/fleet-backup.yml
+@@ -321,16 +321,26 @@ jobs:
+             exec > >(tee /tmp/rel096-unify-s1.log) 2>&1
+             ROOT=/var/backups/friday-universe
+             SSHOPT="ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key"
+-            SET=$(sudo ls -1d $ROOT/[0-9]*/ | sort | tail -1)
+-            REMOTE=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key ubuntu@${{ secrets.SERVER2_HOST }} "sudo ls -1d $ROOT/[0-9]*/ | grep -v fleetstate | sort | tail -1; sudo ls -1d $ROOT/*-fleetstate/ | sort | tail -1")
+-            MEDIA_SET=$(echo "$REMOTE" | sed -n '1p')
+-            BUNDLE=$(echo "$REMOTE" | sed -n '2p')
++            set -o pipefail
++            # Expand selectors inside privileged find, not in the SSH user's shell.
++            SET=$(sudo find $ROOT -mindepth 1 -maxdepth 1 -type d -name '[0-9]*Z' -print | LC_ALL=C sort | tail -1)
++            MEDIA_SET=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key ubuntu@${{ secrets.SERVER2_HOST }} "set -o pipefail; sudo find $ROOT -mindepth 1 -maxdepth 1 -type d -name '[0-9]*Z' -print | LC_ALL=C sort | tail -1")
++            BUNDLE=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key ubuntu@${{ secrets.SERVER2_HOST }} "set -o pipefail; sudo find $ROOT -mindepth 1 -maxdepth 1 -type d -name '[0-9]*Z-fleetstate' -print | LC_ALL=C sort | tail -1")
++            if [ -z "$SET" ] || [ -z "$MEDIA_SET" ] || [ -z "$BUNDLE" ]; then
++              echo "::error::Unified backup inputs missing: require Server 1 set, Server 2 media and fleet-state bundle."
++              exit 1
++            fi
++            ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key ubuntu@${{ secrets.SERVER2_HOST }} \
++              "sudo test -f '$MEDIA_SET/manifest.json' && sudo test -d '$MEDIA_SET/VYRALX_MEDIA' && sudo test -f '$BUNDLE/bundle_manifest.json'" || {
++              echo "::error::Newest Server 2 backup inputs are missing required files."
++              exit 1
++            }
+             echo "Unifying set $SET with media $MEDIA_SET and bundle $BUNDLE"
+             sudo rm -rf /tmp/rel096-media-set /tmp/rel096-bundle
+             sudo mkdir -p /tmp/rel096-media-set /tmp/rel096-bundle
+-            sudo rsync -az --rsync-path="sudo rsync" -e "$SSHOPT" "ubuntu@${{ secrets.SERVER2_HOST }}:${MEDIA_SET}manifest.json" /tmp/rel096-media-set/
+-            sudo rsync -az --rsync-path="sudo rsync" -e "$SSHOPT" "ubuntu@${{ secrets.SERVER2_HOST }}:${MEDIA_SET}VYRALX_MEDIA" /tmp/rel096-media-set/
+-            sudo rsync -az --rsync-path="sudo rsync" -e "$SSHOPT" "ubuntu@${{ secrets.SERVER2_HOST }}:${BUNDLE}" /tmp/rel096-bundle/
++            sudo rsync -az --rsync-path="sudo rsync" -e "$SSHOPT" "ubuntu@${{ secrets.SERVER2_HOST }}:${MEDIA_SET}/manifest.json" /tmp/rel096-media-set/
++            sudo rsync -az --rsync-path="sudo rsync" -e "$SSHOPT" "ubuntu@${{ secrets.SERVER2_HOST }}:${MEDIA_SET}/VYRALX_MEDIA" /tmp/rel096-media-set/
++            sudo rsync -az --rsync-path="sudo rsync" -e "$SSHOPT" "ubuntu@${{ secrets.SERVER2_HOST }}:${BUNDLE}/" /tmp/rel096-bundle/
+             sudo curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/${{ github.sha }}/scripts/backup_fleet_databases.py" -o /tmp/rel096-backup-script.py || sudo curl -fsSL "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/main/scripts/backup_fleet_databases.py" -o /tmp/rel096-backup-script.py
+             sudo curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/${{ github.sha }}/scripts/oracle_db.py" -o /tmp/oracle_db.py || sudo curl -fsSL "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/main/scripts/oracle_db.py" -o /tmp/oracle_db.py
+             sudo /opt/friday_universe/venv/bin/python -u /tmp/rel096-backup-script.py \
+@@ -352,9 +362,14 @@ jobs:
+             ROOT=/var/backups/friday-universe
+             SSHOPT="ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key"
+             sudo curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/${{ github.sha }}/scripts/backup_fleet_databases.py" -o /tmp/rel096-backup-script.py || sudo curl -fsSL "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/main/scripts/backup_fleet_databases.py" -o /tmp/rel096-backup-script.py
+-            SET_NAME=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key ubuntu@${{ secrets.SERVER1_HOST }} "sudo ls -1d $ROOT/[0-9]*/ | sort | tail -1 | xargs -n1 basename")
+-            BUNDLE=$(sudo ls -1d $ROOT/*-fleetstate/ | sort | tail -1)
+-            MEDIA_SET=$(sudo ls -1d $ROOT/[0-9]*/ | grep -v fleetstate | sort | tail -1)
++            set -o pipefail
++            SET_NAME=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key ubuntu@${{ secrets.SERVER1_HOST }} "set -o pipefail; sudo find $ROOT -mindepth 1 -maxdepth 1 -type d -name '[0-9]*Z' -printf '%f\\n' | LC_ALL=C sort | tail -1")
++            BUNDLE=$(sudo find $ROOT -mindepth 1 -maxdepth 1 -type d -name '[0-9]*Z-fleetstate' -print | LC_ALL=C sort | tail -1)
++            if [ -z "$SET_NAME" ] || [ -z "$BUNDLE" ]; then
++              echo "::error::Cannot mirror without a Server 1 set and Server 2 staging bundle."
++              exit 1
++            fi
++            sudo test -f "$BUNDLE/bundle_manifest.json"
+             echo "Mirroring unified set $SET_NAME from Server 1"
+             # Server 1 finalized and checksum-verified this exact bundle.
+             # Discard its staging copy on Server 2 only after its inventory
+@@ -387,13 +402,17 @@ jobs:
+           printf '%s' "${{ secrets.ORACLE_SSH_KEY }}" > ~/.ssh/unify_key
+           chmod 600 ~/.ssh/unify_key
+           ROOT=/var/backups/friday-universe
+-          SET_NAME=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo ls -1d $ROOT/[0-9]*/ | sort | tail -1 | xargs -n1 basename")
++          SET_NAME=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "set -o pipefail; sudo find $ROOT -mindepth 1 -maxdepth 1 -type d -name '[0-9]*Z' -printf '%f\\n' | LC_ALL=C sort | tail -1")
++          if [ -z "$SET_NAME" ]; then
++            echo "::error::Cannot compare backups without a Server 1 set."
++            exit 1
++          fi
+           echo "Comparing unified set $SET_NAME on both Oracle servers"
+-          H1=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
+-          H2=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER2_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
++          H1=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo bash -o pipefail -c 'cd $ROOT/$SET_NAME && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
++          H2=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER2_HOST }} "sudo bash -o pipefail -c 'cd $ROOT/$SET_NAME && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
+           echo "Server 1 tree hash: $H1"
+           echo "Server 2 tree hash: $H2"
+-          if [ "$H1" != "$H2" ]; then
++          if [[ ! "$H1" =~ ^[0-9a-f]{64}$ ]] || [ "$H1" != "$H2" ]; then
+             echo "::error::Unified backup sets DIFFER between the two Oracle servers."
+             exit 1
+           fi
+@@ -448,10 +467,14 @@ jobs:
+             "ubuntu@$SERVER1_HOST" 'set -euo pipefail
+               IFS= read -r BACKUP_ARTIFACT_PASSPHRASE
+               export BACKUP_ARTIFACT_PASSPHRASE
+-              cd /var/backups/friday-universe
+-              LATEST=$(sudo ls -1d [0-9]*/ | sort | tail -1)
++              ROOT=/var/backups/friday-universe
++              LATEST=$(sudo find "$ROOT" -mindepth 1 -maxdepth 1 -type d -name "[0-9]*Z" -printf "%f\n" | LC_ALL=C sort | tail -1)
++              if [ -z "$LATEST" ]; then
++                echo "::error::Cannot encrypt a missing unified backup."
++                exit 1
++              fi
+               echo "Encrypting newest unified backup: $LATEST"
+-              sudo tar czf - "$LATEST" | openssl enc -aes-256-cbc -salt -pbkdf2 \
++              sudo tar czf - -C "$ROOT" "$LATEST" | openssl enc -aes-256-cbc -salt -pbkdf2 \
+                 -pass env:BACKUP_ARTIFACT_PASSPHRASE \
+                 -out "$HOME/friday-backup-offsite.tar.gz.enc"
+               sha256sum "$HOME/friday-backup-offsite.tar.gz.enc"' \
