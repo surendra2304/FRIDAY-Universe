@@ -664,8 +664,8 @@ class StratexTradingEngine:
         """Detect a venue book that went flat outside the daemon.
 
         Runs BEFORE _reconcile_positions() each scan. A venue is marked
-        for latch re-arm when its live book is CONFIRMED empty (a failed
-        read returns None and is never treated as flat) while either
+        for latch re-arm only when its tri-state reader confirms an empty
+        list (failed reads and legacy ambiguous reads are unknown) while either
         the daemon still tracks positions on it (they vanished between
         scans — account reset / manual flatten) or the previous
         confirmed read showed a non-empty book (non-empty -> flat
@@ -685,14 +685,18 @@ class StratexTradingEngine:
         for venue, adapter in venues.items():
             try:
                 getter = getattr(adapter, "get_positions_or_none", None)
-                live = getter() if callable(getter) else adapter.get_positions()
+                # A legacy read may swallow an error and return []. It
+                # cannot supply the positive confirmation required here.
+                if not callable(getter):
+                    continue
+                live = getter()
             except Exception as e:
                 logger.debug(
                     f"[STRATEX] Venue book read failed for {venue}: {e}"
                 )
                 continue
-            if live is None:
-                # Unknown state is NOT flat; keep prior observation.
+            if not isinstance(live, list):
+                # None or a malformed response is not a confirmed book.
                 continue
             live_count = len(live)
             tracked_count = sum(
