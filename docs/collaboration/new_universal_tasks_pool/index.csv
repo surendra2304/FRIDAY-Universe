@@ -255,7 +255,7 @@ UTP-253,Stratex,redesign,proposed,Compare two local research snapshots without t
 UTP-254,Sentinel,redesign,proposed,Validate an audit schema plan without migrating a live database
 UTP-255,Forge,redesign,implemented,Verify sandbox requirements with a read-only configuration check
 UTP-256,Integration,redesign,proposed,Keep console connection failure distinct from known service or incident causes
-UTP-257,FRIDAY,redesign,proposed,Keep an unavailable sign-in state distinct from failure to complete a real task
+UTP-257,FRIDAY,redesign,implemented,Keep an unavailable sign-in state distinct from failure to complete a real task
 UTP-258,Stratex,redesign,proposed,Render a dated demo ledger report without sending it to a real channel
 UTP-259,Inference,redesign,proposed,Expose aggregate provider readiness without including credential material
 UTP-260,Integration,redesign,proposed,Keep Cortex and VyralX analytics capability separate from measured data coverage
