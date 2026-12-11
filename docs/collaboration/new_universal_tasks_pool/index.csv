@@ -2,7 +2,7 @@ id,lane,origin,status,title
 UTP-001,FRIDAY,redesign,proposed,"Complete one sourced voice research request"
 UTP-002,Memora,redesign,proposed,"Recall the right context after a voice reconnect"
 UTP-003,Inference,redesign,implemented,"Report actual model routing and bounded failure"
-UTP-004,IntelX,redesign,proposed,"Deliver cited research once to the correct consumers"
+UTP-004,IntelX,redesign,implemented,"Deliver cited research once to the correct consumers"
 UTP-005,Futuris,redesign,proposed,"Separate a measured forecast from an unavailable one"
 UTP-006,Stratex,redesign,proposed,"Reconcile one demo window against venue fixtures"
 UTP-007,Forge,redesign,proposed,"Ship a small tool through an actual consumer path"
