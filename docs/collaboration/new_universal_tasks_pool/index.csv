@@ -222,7 +222,7 @@ UTP-220,Forge,redesign,proposed,Return a requester-verifiable tool artifact befo
 UTP-221,Forge,redesign,proposed,Separate lab completion from delivery of a scoped experiment lesson
 UTP-222,IntelX,redesign,proposed,Keep public-source transformation results traceable when fixture formats vary
 UTP-223,VyralX,redesign,proposed,Evaluate an external format reference without installing or copying it into the pipeline
-UTP-224,FRIDAY,redesign,proposed,Distinguish a stale job-board layout from an actually empty search
+UTP-224,FRIDAY,redesign,implemented,Distinguish a stale job-board layout from an actually empty search
 UTP-225,FRIDAY,redesign,proposed,"Speak the actual specialist result including units, uncertainty and failure"
 UTP-226,FRIDAY,redesign,proposed,Resume a voice session with the latest authorized memory revision
 UTP-227,FRIDAY,redesign,proposed,Explain why a changed action needs fresh consent rather than silently retrying
