@@ -6,7 +6,7 @@ UTP-004,IntelX,redesign,proposed,"Deliver cited research once to the correct con
 UTP-005,Futuris,redesign,proposed,"Separate a measured forecast from an unavailable one"
 UTP-006,Stratex,redesign,proposed,"Reconcile one demo window against venue fixtures"
 UTP-007,Forge,redesign,proposed,"Ship a small tool through an actual consumer path"
-UTP-008,Sentinel,redesign,proposed,"Bind approval to the exact proposed action"
+UTP-008,Sentinel,redesign,implemented,"Bind approval to the exact proposed action"
 UTP-009,Cortex,new,proposed,"Complete a tenant-scoped lead follow-up through FRIDAY"
 UTP-010,VyralX,redesign,proposed,"Render one reviewable subtitle-first short"
 UTP-011,Integration,new,proposed,"Resume a specialist task without running it twice"
