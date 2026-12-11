@@ -56,7 +56,7 @@ def build_posture_checklist(
         observed_label = observed.isoformat() if observed else None
         status = observation.get("status")
 
-        if observed is None or source_ref is None or status not in {"concern", "clear"}:
+        if observed is None or source_ref is None or not isinstance(status, str) or status not in {"concern", "clear"}:
             items.append(PostureChecklistItem(
                 category, "not_checked", observed_label, source_ref, False,
                 f"{category}: not checked; the supplied evidence is missing or invalid.",
