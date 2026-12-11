@@ -127,3 +127,4 @@ From this directory run `python3 validate_pool.py` and `python3 -m unittest -v t
 [UTP-008 exact action approval](utp-008-execution-20261211.md) verifies the local approval flow against a no-op executor, rejects target changes and duplicate replay, and keeps the fixture policy and emergency-stop state unchanged; 105 focused checks passed.
 
 [UTP-035 Forge graph recovery](utp-035-execution-20261211.md) now fails missing, malformed, and empty graphs with audit receipts, and proves an oversized dependency graph drains after a store/worker reconstruction; eleven focused checks passed. Oracle production adapter behavior remains unverified.
+
