@@ -106,7 +106,7 @@ From this directory run `python3 validate_pool.py` and `python3 -m unittest -v t
 
 [UTP-224 local job-board extraction](utp-224-execution-20261211.md) now distinguishes malformed source markup from a valid empty board and deduplicates repeated listings; 20 focused checks passed on the review branch. This is an offline implementation result, not production verification.
 
-[UTP-249 offline numeric validation](utp-249-execution-20261211.md) adds explicit unit handling and rejects non-finite calculator inputs; 21 focused checks passed. This is offline research tooling, not trading or production verification.
+[UTP-249 offline numeric validation](utp-249-execution-20261211.md) adds explicit unit handling and rejects non-finite calculator inputs; 22 focused checks passed. This is offline research tooling, not trading or production verification.
 
 [UTP-255 read-only sandbox manifest check](utp-255-execution-20261211.md) verifies declared scope and exact owned-file bytes without applying policy; five isolated checks passed. This is static fixture evidence, not runtime or production certification.
 
