@@ -532,3 +532,31 @@ async def test_reconcile_never_expires_a_delivered_plan(monkeypatch):
     assert expired == 1  # only the genuine zombie work task
     assert stale_work.state == TaskState.CANCELLED
     assert stale_plan.state == TaskState.READY  # a delivered plan is not a zombie
+
+
+@pytest.mark.asyncio
+async def test_cancelled_task_status_remains_stable_across_repeated_polls(tmp_path, monkeypatch):
+    task = SimpleNamespace(
+        id="task_cancel_poll",
+        state=TaskState.CANCELLED,
+        mode=TaskMode.AUTONOMOUS,
+        goal="Disposable fixture task",
+        progress_percentage=0,
+        created_at=datetime.now(UTC),
+        error_message=None,
+    )
+    monkeypatch.setattr(
+        delegate.workspace_manager,
+        "get_workspace_paths",
+        lambda _: SimpleNamespace(artifacts=tmp_path),
+    )
+    store = SimpleNamespace(get_task=AsyncMock(return_value=task))
+
+    first = await delegate.get_task_status(task.id, store=store)
+    second = await delegate.get_task_status(task.id, store=store)
+
+    assert first.status == second.status == "CANCELLED"
+    assert first.result["build_verdict"] == second.result["build_verdict"] == "CANCELLED"
+    assert first.verification_manifest is None
+    assert second.verification_manifest is None
+    assert store.get_task.await_count == 2
