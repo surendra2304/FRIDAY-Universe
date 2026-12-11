@@ -34,7 +34,7 @@ UTP-032,VyralX,new,proposed,"Recover a failed render without losing permissions 
 UTP-033,Integration,new,proposed,"Prove independent agent work continues when one lane is blocked"
 UTP-034,Inference,redesign,proposed,"Enforce provider quota without spending real quota"
 UTP-035,Forge,redesign,implemented,"Do not complete a build from a missing task graph"
-UTP-036,IntelX,redesign,proposed,"Keep unsynthesized evidence without presenting it as a verified answer"
+UTP-036,IntelX,redesign,implemented,"Keep unsynthesized evidence without presenting it as a verified answer"
 UTP-037,Cortex,redesign,implemented,"Reject incomplete recommendation inputs instead of inventing scores"
 UTP-038,Memora,redesign,proposed,"Verify the same memory across all three sharing scopes"
 UTP-039,Futuris,redesign,proposed,"Read back one persisted score per forecast after a replay"
