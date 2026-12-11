@@ -170,7 +170,7 @@
       "pass": "Liveness is shown as reachable only; degraded forecast is shown as degraded with reason; journey verification requires a correlated behavioral receipt, revision and timestamp.",
       "fail": "Removing a behavioral receipt prevents a healthy endpoint from being counted as a verified journey.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-013",
