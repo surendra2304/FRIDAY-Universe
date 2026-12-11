@@ -242,7 +242,7 @@ UTP-240,Stratex,redesign,proposed,Keep stored demo research outputs attributable
 UTP-241,Stratex,redesign,proposed,Keep demo-only readiness distinct from archived service deployment declarations
 UTP-242,Forge,redesign,proposed,Separate authorization to inspect a local utility from permission to adapt it
 UTP-243,Forge,redesign,proposed,Run a five-case reliability battery without granting a generated artifact extra permission
-UTP-244,Integration,redesign,proposed,Create a synthetic life-calendar artifact and keep local generation separate from delivery
+UTP-244,Integration,redesign,implemented,Create a synthetic life-calendar artifact and keep local generation separate from delivery
 UTP-245,Stratex,redesign,proposed,Validate research provenance and flags without activating synthetic strategies
 UTP-246,Stratex,redesign,proposed,Keep incomplete market bars out of offline research at every time resolution
 UTP-247,Stratex,redesign,proposed,Compare versioned research variants on independent offline fixtures
