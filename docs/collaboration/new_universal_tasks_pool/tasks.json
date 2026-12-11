@@ -48,7 +48,6 @@
     {
       "id": "UTP-004",
       "lane": "IntelX",
-
       "origin": "redesign",
       "title": "Deliver cited research once to the correct consumers",
       "source": "D06; FU-1515; FU-X03",
@@ -57,7 +56,7 @@
       "pass": "Each subscribed sink sees exactly one relevant event with source, observation time and correlation ID; FRIDAY can retrieve the AI item and Futuris can trace all subscribed observations.",
       "fail": "An unsupported or unavailable source is labeled unverified and cannot produce a verified finding.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-005",
@@ -99,7 +98,6 @@
       "procedure": "Check whether a formatter already meets the consumer contract. If not, make the smallest compatible formatter change on a branch and invoke it through the consumer test harness.",
       "pass": "The consumer returns the expected source URL and timestamp for the original fixture. Capture test result, artifact revision, consumer receipt and case where input is missing.",
       "fail": "Malformed receipts fail clearly rather than inventing a source. Do not deploy or access credentials.",
-
       "depends_on": [
         "UTP-004"
       ],
@@ -150,7 +148,6 @@
       "id": "UTP-011",
       "lane": "Integration",
       "origin": "new",
-
       "title": "Resume a specialist task without running it twice",
       "source": "Gap: normalize distinct retry checks across FU-1636 and FU-X23",
       "fixture": "Local FRIDAY dispatch harness and disposable specialist with a counted no-op",
@@ -201,7 +198,6 @@
       "depends_on": [
         "UTP-004",
         "UTP-005"
-
       ],
       "status": "proposed"
     },
@@ -252,7 +248,6 @@
     {
       "id": "UTP-018",
       "lane": "Inference",
-
       "origin": "redesign",
       "title": "Route a long request above the configured small-context limit",
       "source": "FU-0233 and FU-0590 (TASK-INF-CANON-01); FU-0642 (TASK-INF-002); FU-1677 timing evidence separately requires at least five ~9k-input observations for its historical comparison.",
@@ -303,7 +298,6 @@
       "source": "FU-0277 (TASK-P22-462); FU-0949 (TASK-P11-16); FU-0950 (TASK-P12-01); VyralX.yaml FU-1013, FU-1371, FU-1502 et al. (review-batch-06-sources.csv)",
       "fixture": "Permitted ranked candidate feed with clips testing multiple caption tracks, absent BGM, watermark, loudness, duplicate ID and missing rights; uploader and automatic loop disabled in the isolated environment",
       "procedure": "Run the supervised discovery path against the fixture feed and apply the versioned subtitle-Short QA rules. Record every candidate ID, policy revision and gate observation before handing eligible work to a counted offline render queue.",
-
       "pass": "Each discovered candidate gets a matching gate receipt with caption-track count, BGM and watermark observations, loudness measurement and final eligibility rationale. Compare fixture decisions against the configured rules, not a made-up threshold. No more than one render admission per eligible candidate ID; a completely ineligible pool yields zero admissions and no upload. For the authored-audio candidate class, preserve original permission/format metadata and distinguish existing audio from prohibited new narration or burned-in subtitle overlays.",
       "fail": "Missing permission or a missing required gate result prevents render admission. Offline artifacts stay local; no provider upload, visibility change, account access, or real publication.",
       "depends_on": [],
@@ -354,7 +348,6 @@
       "id": "UTP-025",
       "lane": "Inference",
       "origin": "redesign",
-
       "title": "Prevent fallback and cache results from crossing tenant boundaries",
       "source": "FU-X10; UTP-003 checks model identity and deadline but not isolation",
       "fixture": "Offline gateway with two synthetic tenants and distinct cached summaries using the same prompt key",
@@ -405,7 +398,6 @@
     },
     {
       "id": "UTP-029",
-
       "lane": "Forge",
       "origin": "redesign",
       "title": "Restore a working tool revision and retain a scoped lesson",
@@ -456,7 +448,6 @@
       "depends_on": [],
       "status": "proposed"
     },
-
     {
       "id": "UTP-033",
       "lane": "Integration",
@@ -507,7 +498,6 @@
       "pass": "The normal result links the supported quote to its source and excludes the unsupported quote from verified claims. On synthesis failure the receipt retains the raw findings with their original source IDs and an explicit unsynthesized state, and supplies zero newly verified claims downstream.",
       "fail": "Neither a stale prior summary nor raw search text is presented as a new verified synthesis. A recovered attempt is counted separately from the failed receipt.",
       "depends_on": [],
-
       "status": "implemented"
     },
     {
@@ -558,7 +548,6 @@
       "fixture": "Local configured read-only watch with a synthetic allowed feed, fixed clock and mock alert sink; no real message or account",
       "procedure": "Arm one watch for a harmless, synthetic source update. Start with a valid watch predicate and an unchanged feed; capture persisted watch identity and next due observation. Then deliver one matching observation through the normal watch path and replay the same event.",
       "pass": "The unchanged feed reports an armed waiting state with watch ID and schedule and zero delivery receipts. The matching observed item creates exactly one correlated mock delivery receipt with the correct source link and observation timestamp. Replaying it leaves the count at one. Record armed, delivery pending and delivered as distinct states.",
-
       "fail": "A health response or silence without positive watch evidence is not proof the watch is armed. No third-party send or live switch change.",
       "depends_on": [],
       "status": "implemented"
@@ -609,7 +598,6 @@
       "title": "Keep adaptive routing inside the verified model catalogue",
       "source": "FU-0236 and FU-0592 (TASK-INF-CANON-03); FU-0639 (TASK-INF-016); remaining catalogue and degraded scope from FU-0078 (TASK-REL-032)",
       "fixture": "Local Inference API with fixed-version verified catalogue and deterministic fast/quality provider stubs",
-
       "procedure": "Read the advertised models and submit one documented simple and one complex canonical prompt repeatedly. Then mark the preferred provider unavailable and repeat with an eligible fallback and with no eligible model. Compare actual stub invocations with the response and route receipt.",
       "pass": "Healthy simple requests are served by the configured fast tier, complex requests by the configured quality tier; repetitions agree when no policy or health state changes. Fallback uses an advertised approved model with a typed reason. No eligible model returns degraded 503 and produces no fabricated model identity.",
       "fail": "A request or fallback cannot silently use a model outside the verified catalogue or claim a model that did not actually answer.",
@@ -660,7 +648,6 @@
       "lane": "Sentinel",
       "origin": "redesign",
       "title": "Separate startup readiness from a restorable backup",
-
       "source": "FU-1375 (startup self-check); FU-1799 (manifest verification)",
       "fixture": "Disposable Sentinel configuration and synthetic backup archive in local storage; isolated restore destination",
       "procedure": "Run startup self-check with the expected configuration and verify the archive manifest and content digests. Restore only the fixture into a clean temporary destination. Repeat with a mismatched digest or missing expected backup entry.",
@@ -711,7 +698,6 @@
     {
       "id": "UTP-052",
       "lane": "Integration",
-
       "origin": "redesign",
       "title": "Verify every agent client respects the inference deadline",
       "source": "FU-X28",
@@ -762,7 +748,6 @@
       "status": "proposed"
     },
     {
-
       "id": "UTP-056",
       "lane": "VyralX",
       "origin": "redesign",
@@ -813,7 +798,6 @@
       "fail": "Missing, duplicated or cross-session items fail. This test never restarts or reads production.",
       "depends_on": [],
       "status": "proposed"
-
     },
     {
       "id": "UTP-060",
@@ -864,7 +848,6 @@
       "procedure": "Start the local service with the empty store and request its normal risk report; seed one known record and repeat. Run one store-unavailable control without restarting production.",
       "pass": "Empty store returns a well-formed report declaring no data, seeded fixture returns exactly the expected record and totals, and unavailable store returns a typed incomplete/degraded result. No unhandled HTTP 500 for the healthy empty store.",
       "fail": "No invented risk items, no deployment, no real CRM data.",
-
       "depends_on": [],
       "status": "proposed"
     },
@@ -915,7 +898,6 @@
       "source": "FU-0117; FU-0586; FU-0986; FU-0989; FU-0994",
       "fixture": "Isolated Memora promotion scheduler with one eligible synthetic lesson and one ambiguous/disallowed sample",
       "procedure": "Trigger the automatic sweep using disposable eligibility evidence and replay with the same lesson ID. Inspect source-to-lesson links and compare allowed readers before and after.",
-
       "pass": "Exactly one eligible promotion occurs and preserves item lineage and intended scope. The ineligible lesson neither promotes nor broadens visibility. Replaying retains the same single promotion receipt and no fabricated lesson text.",
       "fail": "A scheduling event or health signal alone does not prove a valid promotion. Never use the owner’s real memory.",
       "depends_on": [],
@@ -966,7 +948,6 @@
       "origin": "redesign",
       "title": "Route priority alerts and routine digest items without replay duplicates",
       "source": "FU-0178; FU-0186; FU-0577; FU-0896; FU-0910",
-
       "fixture": "Local safe feed with one material update and two routine updates, mock sink and fake clock",
       "procedure": "Process the three permitted fixture items. Replay the material update and add a stale item; advance to the digest boundary. Record how the versioned fixture rules classified or suppressed each item.",
       "pass": "Exactly one instant test alert links to the material item. One digest contains the two routine items, with links and timestamps. Replay and stale fixture produce no additional sends; each skip has a reason.",
@@ -1017,7 +998,6 @@
       "id": "UTP-075",
       "lane": "VyralX",
       "origin": "redesign",
-
       "title": "Re-render a double-caption defect and verify the replacement",
       "source": "FU-0304; FU-1296; FU-1297; FU-1299; FU-1377; FU-1385",
       "fixture": "Synthetic rights-cleared local clip with two duplicate subtitle tracks and one valid replacement",
@@ -1068,7 +1048,6 @@
     },
     {
       "id": "UTP-079",
-
       "lane": "Stratex",
       "origin": "redesign",
       "title": "Reconstruct a frozen demo ledger without promoting it",
@@ -1119,7 +1098,6 @@
       "depends_on": [],
       "status": "proposed"
     },
-
     {
       "id": "UTP-083",
       "lane": "FRIDAY",
@@ -1170,7 +1148,6 @@
       "pass": "Narrow change selects its agent and dependencies; shared/unknown case fails safe to broader or full coverage. Full check includes every expected suite. Quarantined failures remain visible as quarantine, not green.",
       "fail": "Do not alter real CI settings, deploy, or skip an impacted suite to meet a timing goal.",
       "depends_on": [],
-
       "status": "proposed"
     },
     {
@@ -1221,7 +1198,6 @@
       "fixture": "Local FRIDAY classifier boundary, explicit fixture table, fake inference and counted mock agent router",
       "procedure": "Send one clear matching request, one ambiguous request and one blank or delayed classifier result. Record route decision, elapsed time and no-op counts for every case.",
       "pass": "Clear request selects the documented specialist once. Ambiguous input asks for clarification and dispatches zero times. Blank or timeout uses the allowed non-action fallback, without silently treating any result as performed.",
-
       "fail": "No actual action, unauthorized customer write or invented classifier success.",
       "depends_on": [],
       "status": "proposed"
@@ -1272,7 +1248,6 @@
       "title": "Recognize equivalent side spellings in a historical demo close",
       "source": "FU-2073: TASK-STR-FWD-010 design record and pinned Stratex/measurement/fill_ledger.py position_closed_in_ledger behavior; historical live acceptance remains blocked.",
       "fixture": "Local synthetic archived demo ledger and tag snapshots, no venue client, credential, or trading enabled",
-
       "procedure": "Compare an archived close using the existing canonical side spelling with an otherwise identical synthetic close using the paired historic spelling. Also compare a true opposite-side row and a close older than the fixture reference.",
       "pass": "Equivalent historic spellings yield the same already-closed verdict on the same identified fixture position. Opposite-side and older rows do not accidentally close the fixture. The read-only helper changes no ledger or tag data, and the retired venue remains disabled.",
       "fail": "No real broker connection, order submission, historic data migration or venue reactivation. Do not infer a close from a different position.",
@@ -1323,7 +1298,6 @@
       "lane": "Inference",
       "origin": "redesign",
       "title": "Require comparable evidence before admitting a candidate model",
-
       "source": "FU-0246; FU-0645; FU-0247; FU-0646",
       "fixture": "Local candidate registry, deterministic stub clients, fixed versioned examples and graders for each supported class",
       "procedure": "Compare one compatible and one unsupported candidate against the same fixture set and the recorded baseline. Repeat with a missing declared capability or unavailable observation.",
@@ -1374,7 +1348,6 @@
     {
       "id": "UTP-102",
       "lane": "Stratex",
-
       "origin": "redesign",
       "title": "Inspect complete demo export fields without inventing values",
       "source": "FU-0478; FU-0706",
@@ -1425,7 +1398,6 @@
       "status": "proposed"
     },
     {
-
       "id": "UTP-106",
       "lane": "Integration",
       "origin": "redesign",
@@ -1476,7 +1448,6 @@
       "fail": "No live strategy, trading, governance changes, real venue or deletion of strategy files.",
       "depends_on": [],
       "status": "proposed"
-
     },
     {
       "id": "UTP-110",
@@ -1527,7 +1498,6 @@
       "procedure": "Instantiate via the actual service-side construction path. Use one fixture result just below configured deadline and one above it, with no real delay or outbound callback.",
       "pass": "Receipt identifies the threshold on the actual instantiated client. One below-threshold response succeeds with matching data; one above-threshold fixture yields typed timeout. Config defaults alone cannot pass.",
       "fail": "No production provider or credential, no claim about deployed timeout.",
-
       "depends_on": [],
       "status": "proposed"
     },
@@ -1578,7 +1548,6 @@
       "source": "FU-0037 (TASK-REL-040-R1)",
       "fixture": "Local fixed UTC clock and installed timezone data, three documented place aliases and one ambiguous place fixture",
       "procedure": "Ask the place-qualified question through the normal local chat time route. Compare resulting local time and date to the independent timezone expectation, including a day-boundary case. Ask an ambiguous place name once.",
-
       "pass": "Observed output preserves correct place and local date/time with a trace to the clock path. Ambiguous place requests clarification rather than a guessed zone. No use of a language model’s remembered time.",
       "fail": "No external call or user calendar read.",
       "depends_on": [],
@@ -1629,7 +1598,6 @@
       "origin": "redesign",
       "title": "Keep a simple FRIDAY turn local and route a suitable complex task once",
       "source": "FU-0039 (TASK-REL-044-R1)",
-
       "fixture": "Disposable FRIDAY route table with local response stub, one counted specialist stub and synthetic simple/complex examples",
       "procedure": "Send simple chat and complex bounded task, then repeat with unavailable specialist. Compare dispatch counts and attributed output.",
       "pass": "Simple fixture uses its documented local route with zero specialist calls. Complex case invokes the proper specialist once and reports the actual output. Unavailable path reports the failure without pretending output.",
@@ -1680,7 +1648,6 @@
       "id": "UTP-125",
       "lane": "Futuris",
       "origin": "redesign",
-
       "title": "Make a calibration write and its parent evaluation atomic",
       "source": "FU-0856; FU-1207",
       "fixture": "Local disposable relational store with fixture forecasts and a temporary injected write failure",
@@ -1731,7 +1698,6 @@
     },
     {
       "id": "UTP-129",
-
       "lane": "Inference",
       "origin": "redesign",
       "title": "Report route outcomes and deadlines separately by request class",
@@ -1782,7 +1748,6 @@
       "depends_on": [],
       "status": "proposed"
     },
-
     {
       "id": "UTP-133",
       "lane": "FRIDAY",
@@ -1833,7 +1798,6 @@
       "pass": "Only the exact matched reconciliation clears its own synthetic warning once. Unrelated, mismatched and unknown rows stay unresolved, with reason.",
       "fail": "No real broker, exchange state change, or order.",
       "depends_on": [],
-
       "status": "proposed"
     },
     {
@@ -1884,7 +1848,6 @@
       "fixture": "Local route fixture and declared peer map; one known backend, one missing declared backend, no remote endpoints",
       "procedure": "Request a harmless route through the local simulated router and compare actual adapter identity and result to direct controlled callback. Test a wrong backend and an unavailable route.",
       "pass": "Known route actually returns the correct peer fixture result. Missing or wrong binding shows explicit mismatch/unavailable, not a successful claim based on shared gateway liveness.",
-
       "fail": "No external requests, credential probing, port scans, deploys or live configuration changes.",
       "depends_on": [],
       "status": "proposed"
@@ -1935,7 +1898,6 @@
       "title": "Measure local bridge timing by stage without sending external traffic",
       "source": "FU-0376; FU-0386; FU-1245",
       "fixture": "No-op local bridge, controlled timestamps, synthetic enqueue, dispatch and receive steps",
-
       "procedure": "Send one harmless local fixture and record each timing boundary, then omit a downstream receipt and run once again.",
       "pass": "Timing values are derived from actual fixture trace IDs, and missing stages are visibly incomplete. Watchdog/poll metrics are separate from observed user result.",
       "fail": "No remote bridge, production poll changes or outage tests.",
@@ -1986,7 +1948,6 @@
       "lane": "Memora",
       "origin": "redesign",
       "title": "Retrieve one versioned procedural lesson within its approved scope",
-
       "source": "FU-0073; FU-0676; related FU-1663",
       "fixture": "Disposable procedural lesson registry, two tasks and role-tagged mock memories",
       "procedure": "Request a scoped lesson for one matching task and draft a local no-send output. Then use an unrelated and an out-of-scope fixture.",
@@ -2037,7 +1998,6 @@
     {
       "id": "UTP-152",
       "lane": "Sentinel",
-
       "origin": "redesign",
       "title": "Report a synthetic secret finding without copying sensitive-looking content",
       "source": "FU-0163; FU-0421",
@@ -2088,7 +2048,6 @@
       "status": "proposed"
     },
     {
-
       "id": "UTP-156",
       "lane": "Inference",
       "origin": "redesign",
@@ -2139,7 +2098,6 @@
       "fail": "A non-release ratio or non-US GDP headline qualifies on the GDP token alone, or the two ingestion paths disagree. No production freshness or historical 32→16 count may be inferred.",
       "depends_on": [],
       "status": "proposed"
-
     },
     {
       "id": "UTP-160",
@@ -2190,7 +2148,6 @@
       "procedure": "Submit a repeatable request without a project key, interrupt transport after the first commit but before the caller gets a reply, and retry after reopening the store. Repeat with an explicit fixture key, then reuse that key with altered settings.",
       "pass": "Original and retry share one stable project key and project ID in each two-attempt case. The altered retry returns a typed conflict, and persisted counts and original settings are unchanged. No render job or publish request is created.",
       "fail": "A second project, a silent mutation, or a success receipt after a conflict fails; success at project creation is not proof of later rendering.",
-
       "depends_on": [],
       "status": "proposed"
     },
@@ -2241,7 +2198,6 @@
       "source": "FU-X16 combined Forge/Memora follow-up; UTP-029 covers local rollback, UTP-052 cross-agent deadlines, neither establishes per-agent experimental evidence with a scoped lesson revocation.",
       "fixture": "Two disposable Forge variations of a harmless fixture project with distinct test artifacts and independent run IDs; two Memora fixture scopes and a no-op tool output collector.",
       "procedure": "Run the projects with different known output digests and different owners. Promote the one allowed summary to Memora after inspecting both results. Revoke the summary grant and reopen the reader without deleting either authorized owner’s original evidence.",
-
       "pass": "Two original result receipts remain separately readable only by their authorized owners, each with exact revision, outcome and digest. The recipient can see the allowed summary before revocation and neither its text nor private artifact after; the uncoupled run is unchanged.",
       "fail": "A global success overwrites either run, a private artifact is copied into the lesson, or a warmed cache exposes the revoked summary after restart.",
       "depends_on": [],
@@ -2292,7 +2248,6 @@
       ],
       "status": "proposed"
     },
-
     {
       "id": "UTP-171",
       "lane": "Inference",
@@ -2343,7 +2298,6 @@
       "fixture": "Persisted disposable VyralX draft, deterministic artifact digest, fixture clock, synthetic approval, and no-op publish boundary.",
       "procedure": "Authorize only artifact A for one scheduled time. Test the same draft inside the approved window, a scheduler outage followed by recovery after the window, and new artifact B at the original time.",
       "pass": "The synthetic allowed case generates one attributable counted no-op intent. Late recovery and changed digest require fresh review and produce zero publish calls; scheduling data remains visible as expired or changed, never successful.",
-
       "fail": "An expired approval or different bytes can result in release, duplicate scheduling creates two actions, or a real publication endpoint is used.",
       "depends_on": [
         "UTP-074",
@@ -2394,7 +2348,6 @@
       "fail": "One fresh import makes the whole result look fresh, an unavailable refresh deletes historical context, or an old date is overwritten by synthesis time.",
       "depends_on": [
         "UTP-036",
-
         "UTP-070"
       ],
       "status": "proposed"
@@ -2445,7 +2398,6 @@
     },
     {
       "id": "UTP-181",
-
       "lane": "Forge",
       "origin": "redesign",
       "title": "Do not promote a fast challenger that failed to produce a usable project",
@@ -2496,7 +2448,6 @@
       "fixture": "Two sanitized evidence manifests with unique agent IDs, same known contract version, one regression, one recovery, one unchanged failure and unknown timing. Add a nonmatching schema control.",
       "procedure": "Compare by agent and separate health/execution outcome. Use one actual comparable latency pair; repeat with an absent leg, duplicate ID and incompatible version.",
       "pass": "Transitions and reversals are named independently, numeric deltas only for comparable measured pairs, missing values remain unknown, and invalid manifests cannot manufacture recovery.",
-
       "fail": "Health-only recovery becomes task success, absent latency becomes zero, or an incompatible manifest is silently compared.",
       "depends_on": [
         "UTP-107"
@@ -2547,7 +2498,6 @@
       "fail": "One failure drops both results, a retry duplicates the completed answer, or status implies the unavailable forecast was delivered.",
       "depends_on": [
         "UTP-033"
-
       ],
       "status": "proposed"
     },
@@ -2598,7 +2548,6 @@
       ],
       "status": "proposed"
     },
-
     {
       "id": "UTP-191",
       "lane": "Stratex",
@@ -2649,7 +2598,6 @@
     {
       "id": "UTP-194",
       "lane": "Memora",
-
       "origin": "redesign",
       "title": "Preserve usable event-feed state when two local migration histories converge",
       "source": "FU-0074, FU-0672, FU-0677. Existing Memora event-feed migration convergence tests, run_migrations script and convergence revision provide the present local contract. Historic Oracle deployment details are not credentials, current requirements or permission.",
@@ -2700,7 +2648,6 @@
       "origin": "redesign",
       "title": "Keep the chosen format, preserved audio, review and metrics tied to one video revision",
       "source": "FU-1304, FU-1305, FU-1306, FU-1307. The four source cases describe the next video stages. UTP-010, UTP-074 and UTP-092 verify stages individually; this scope binds them end to end and treats evidence ownership distinctly. Do not infer unavailable legacy source-specific UI details.",
-
       "fixture": "Owned synthetic audio/video and two fixed local format profiles, disposable renderer and review sink, fake publication receipt and two synthetic counters.",
       "procedure": "Generate a format-qualified draft, render captions and assess audio preservation with separately measured fixture samples. Approve exact old bytes, replace one render, then inject analytics for both exact artifact IDs and review order.",
       "pass": "Render receipts preserve source, profile, caption timing and audible output. Approval must match the exact digest and full watch evidence. Counters link to exact released revision only; an edit invalidates old approval without rewriting history.",
@@ -2751,7 +2698,6 @@
       "fixture": "Two synthetic IntelX producers with distinct allowed IDs, no-op outbox and a fixture causal chain containing one event with missing producer metadata.",
       "procedure": "Store two otherwise identical events from distinct sources, re-open the consumer and read the exact source receipts. Include the unattributed marker and a deliberately mislabeled fixture event.",
       "pass": "Each permitted event carries the right fixture writer and evidence ID without personal/source payload disclosure. Missing or conflicting attribution is shown as unknown and cannot be promoted to a verified writer.",
-
       "fail": "An unattributed event gets an invented owner, raw input is exposed in receipts, or a real producer is probed.",
       "depends_on": [
         "UTP-070",
@@ -2802,7 +2748,6 @@
         "UTP-165"
       ],
       "status": "proposed"
-
     },
     {
       "id": "UTP-204",
@@ -2853,7 +2798,6 @@
       "origin": "redesign",
       "title": "Preserve typed draft and controls when a visual layout is resized",
       "source": "FU-0328, FU-0364, FU-0380, FU-0388, FU-0389. Current selected ULTRON layout is the frozen reference, not past visual styles or fabricated redesign instructions. UTP-131/132/134 handle distinct motion/session cases; this fixture exercises viewport and input-control survival with observed fleet data.",
-
       "fixture": "Local FRIDAY stage with keyboard navigation, disposable conversation, fixture fleet status and one incomplete record. Desktop/narrow viewport, no real mic or accounts.",
       "procedure": "Enter a draft and focus controls, resize to narrow and back while fixture status refreshes, then open and close the optional panel. Use named fixture reference controls, not old motif details.",
       "pass": "Draft and current focus remain accessible, the same session stays selected, chat and voice controls remain reachable, and fleet counts only show measured fixture statuses. Main layout must remain stable around incomplete data.",
@@ -2904,7 +2848,6 @@
       "procedure": "Cause the local peer to reject a controlled request; submit an independent healthy job concurrently. Reopen only the local failed peer and resume the request, with a journal segment intentionally missing in another case.",
       "pass": "Healthy receipt and timestamps are unchanged. Failed lane resumes with correct single terminal receipt and attributable cause if observed; missing journal keeps attribution unknown rather than guessing.",
       "fail": "All lanes reset, process recovery alone creates a green workflow, an incomplete journal is treated as proof, or a real operation is attempted.",
-
       "depends_on": [
         "UTP-011",
         "UTP-033"
@@ -2955,7 +2898,6 @@
       "status": "proposed"
     },
     {
-
       "id": "UTP-214",
       "lane": "Inference",
       "origin": "redesign",
@@ -3006,7 +2948,6 @@
       "lane": "Sentinel",
       "origin": "redesign",
       "title": "Bind a one-time mock approval to the exact planned action at execution",
-
       "source": "FU-1246, FU-1247, FU-1248, FU-1249. Source names describe the action envelope, message decision binding, last execution-boundary enforcement and single-use expiry. UTP-008/030 are adjacent narrower cases; current fixture joins the full state sequence using no-op action and no outbound messenger.",
       "fixture": "Disposable Sentinel approval store, fake clock, authorized fixture identities and typed no-op action counter; permitted local payloads and replayed fixture events only.",
       "procedure": "Create and bind expiration to one exact action. Approve in the local mock decision sink, execute once, repeat, and compare changed arguments, elapsed expiry and unrecognized approval cases.",
@@ -3057,7 +2998,6 @@
       "procedure": "Request one tool through FRIDAY, inspect resulting digest and use it via the allowed consumer fixture; then substitute a lookalike wrong app and a case with failed verification.",
       "pass": "Both builders and consumers record same exact artifact when successful; known output matches independently. Wrong file and failed verification yield an honest failure with no acceptance or publication.",
       "fail": "A claimed build has no artifact, requester cannot reproduce the output, or any publication or external connector is reached.",
-
       "depends_on": [
         "UTP-007",
         "UTP-042",
@@ -3108,7 +3048,6 @@
       "depends_on": [
         "UTP-021"
       ],
-
       "status": "proposed"
     },
     {
@@ -3159,7 +3098,6 @@
     {
       "id": "UTP-227",
       "lane": "FRIDAY",
-
       "origin": "redesign",
       "title": "Explain why a changed action needs fresh consent rather than silently retrying",
       "source": "FU-0834, FU-0948. Historical FRIDAY approval and Sentinel proof are complementary. The design exercises FRIDAY user communication plus mock approval lifecycle; UTP-217 verifies enforcement independently.",
@@ -3210,7 +3148,6 @@
       "id": "UTP-230",
       "lane": "Forge",
       "origin": "redesign",
-
       "title": "Keep the self-improvement report useful when only partial evidence is available",
       "source": "FU-1395, FU-1432, FU-1933. Pinned P22-146 report, P22-210 test repairs and P22-795 evidence-only readiness explicitly distinguish internal diagnostics, test maintenance and actual behavior change. This fixture reports their status honestly and does not exercise security attack scenarios.",
       "fixture": "Local Forge report aggregator with three benign versioned fixtures: one baseline, one test-only correction, and one measured candidate change; permitted synthetic report viewer.",
@@ -3261,7 +3198,6 @@
       "lane": "FRIDAY",
       "origin": "redesign",
       "title": "Keep the real Inference model identity intact when a cached answer is replayed",
-
       "source": "FU-2030. Pinned Inference gateway returns cache-marked results and FRIDAY surfaces specialist receipts. UTP-076 checks the gateway metadata alone; this verifies the owner-facing presentation and truthful failure distinction.",
       "fixture": "Local FRIDAY route, fake named Inference providers with version labels and actual local cache, two harmless request fixtures. No provider traffic.",
       "procedure": "Produce one answer through a named fallback, then repeat to hit cache; execute a second request with a distinct scope that cannot reuse the first. Compare emitted answer and displayed proof.",
@@ -3312,7 +3248,6 @@
       "pass": "The new artifact alone is eligible when the dummy marker is absent. Older references remain explicitly historical, declared checked paths are reproducible, and no objects are changed.",
       "fail": "A new artifact claim implies historical erasure, an older object is modified, or raw secret-looking data is exposed.",
       "depends_on": [
-
         "UTP-152"
       ],
       "status": "proposed"
@@ -3363,7 +3298,6 @@
         "UTP-069"
       ],
       "status": "proposed"
-
     },
     {
       "id": "UTP-240",
@@ -3414,7 +3348,6 @@
       "id": "UTP-243",
       "lane": "Forge",
       "origin": "redesign",
-
       "title": "Run a five-case reliability battery without granting a generated artifact extra permission",
       "source": "FU-0669. Narrow Forge certification includes ordinary builds, valid artifact recovery and refusal of unverifiable assumptions. This safe isolated battery uses benign inputs, never exploit development or execution outside the test fixture.",
       "fixture": "Five simple owned text or data tasks, deterministic local builder, verification manifest and artifact digest, no accounts or production repo mutation.",
@@ -3465,7 +3398,6 @@
       "fixture": "Mock clocks and owned synthetic streams at two different interval lengths, missing close and changed timestamp variants; no real market data or venue.",
       "procedure": "Take snapshots just before, at and after close at each interval. Add an updated forming bar and then a completed observation. Compare final eligible set and expiry rules after replay.",
       "pass": "No incomplete record is counted; boundary behavior is reported per interval, completed rows enter once, and missing close remains unknown rather than flattened.",
-
       "fail": "A forming bar becomes final, network data is fetched, or scenario eligibility is represented as approval to trade.",
       "depends_on": [
         "UTP-099"
@@ -3516,7 +3448,6 @@
       "fail": "Units silently change, unavailable input produces an invented result, or any real financial instrument data/account is accessed.",
       "depends_on": [],
       "status": "implemented"
-
     },
     {
       "id": "UTP-250",
@@ -3567,7 +3498,6 @@
       "id": "UTP-253",
       "lane": "Stratex",
       "origin": "redesign",
-
       "title": "Compare two local research snapshots without treating a spread as an executable opportunity",
       "source": "FU-0876, FU-0878. Archived paper-only scanner and read-only prediction data should return observational evidence with freshness and source. Real venues and wagering are outside this design.",
       "fixture": "Two local synthetic feed snapshots and one abstention case; no endpoints, credential values, trade recommendation or action sink.",
@@ -3618,7 +3548,6 @@
       "pass": "Each displayed outcome includes its specific known stage and receipt if observed. Unknown cause remains unknown, no healthy result is overwritten by another lane, and a UI status cannot prove backend recovery.",
       "fail": "Missing archived evidence turns into a causal claim or failure is reported as pass.",
       "depends_on": [
-
         "UTP-089",
         "UTP-107"
       ],
@@ -3669,7 +3598,6 @@
       "status": "proposed"
     },
     {
-
       "id": "UTP-260",
       "lane": "Integration",
       "origin": "redesign",
@@ -3720,7 +3648,6 @@
       "lane": "Integration",
       "origin": "redesign",
       "title": "Check declared cross-agent registry membership without seeding any records",
-
       "source": "FU-0071. Pinned MEM-005-R3 was a one-time seeded state claim with incomplete corroboration. Current scoped need is a read-only fixture check of required role bindings, not to seed a real store.",
       "fixture": "Synthetic registry bundle for three named fixture roles, missing entry, stale revision and permission denied variants. No real names, host or database access.",
       "procedure": "Compare declared role records to local read-back and current revision; one deniable fixture, one stale entry and one valid binding. Verify checked counts and unknowns.",
@@ -3771,7 +3698,6 @@
       "source": "FU-0974, FU-2029. Pinned P15-04 and REL-167 checkpoints recover the stale binding and substitute responder issues. UTP-215 handles Inference identity; this checks preflight planning and alignment of the registry, dispatcher and monitor.",
       "fixture": "Disposable registry dictionary, three simulated route metadata views, expected revision and isolated valid/abandoned revision fixture. No host probes or route changes.",
       "procedure": "Compare the three declared route targets with the versioned expected binding. Introduce one stale node and then a converged proposal without applying it.",
-
       "pass": "Old binding is reported by source and revision with no attempted reach. A converged proposal confirms only static agreement, not completion or health of a live application.",
       "fail": "Wrong target status turns green, past address is followed or any service changes.",
       "depends_on": [
@@ -3822,7 +3748,6 @@
       "procedure": "Compare exact proposed, loaded and measured fixture metadata before and after a local reinitialization and a control with old effective threshold.",
       "pass": "Report declared vs applied separately. Effective limit must match independently read fixture state, with unknown if absent. No storage or microphone input is accessed.",
       "fail": "A configured number is called applied, or the local task modifies a real worker.",
-
       "depends_on": [
         "UTP-082"
       ],
@@ -3873,7 +3798,6 @@
       "depends_on": [
         "UTP-090",
         "UTP-214"
-
       ],
       "status": "proposed"
     },
@@ -3924,7 +3848,6 @@
       ],
       "status": "implemented"
     },
-
     {
       "id": "UTP-276",
       "lane": "VyralX",
