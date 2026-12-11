@@ -1,4 +1,4 @@
-# UTP-040 execution  2026-12-11
+# UTP-040 execution - 2026-12-11
 
 Implemented on the open review PR branch `codex/utp-224-job-board-truth`. Tested source revision: `7f9d24355372fe9a5e9a78916a62634611688d4f`.
 
