@@ -1,6 +1,6 @@
 # UTP-249 execution — 2026-12-11
 
-Implemented and checked on review branch `codex/utp-224-job-board-truth`. Product revision tested: `3ca8bb0d82a903958b0161f01a933c3fddbea3ff`.
+Implemented and checked on review branch `codex/utp-224-job-board-truth`. Product revision tested: `a2e1d9658b80f38093547910841b5465ef4b71a9`.
 
 ## Change
 
@@ -17,6 +17,6 @@ From `Stratex/rigorous_backtest/`:
 /opt/friday_universe/venv/bin/python -m pytest -q -o addopts='' ig/tests/test_options_pricing.py
 ```
 
-Result: **21 passed**. The suite includes the independent Hull reference values, a dividend-yield reference, expiry intrinsic values, decimal-unit documentation controls, non-finite/type rejection, solver-bound validation, and finite output checks. Python compilation and `git diff --check` passed.
+Result: **22 passed**. The suite includes the independent Hull reference values, a dividend-yield reference, expiry intrinsic values, decimal-unit documentation controls, non-finite/type rejection, solver-bound validation, overflow rejection, an iteration cap, and finite output checks. Python compilation and `git diff --check` passed.
 
 This is an offline research-calculator implementation, not trading or production verification.
