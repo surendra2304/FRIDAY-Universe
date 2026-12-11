@@ -216,7 +216,7 @@ UTP-214,Inference,redesign,proposed,Explain each fixture routing decision with t
 UTP-215,Inference,redesign,proposed,Distinguish a responding endpoint from the intended worker and resource state
 UTP-216,Inference,redesign,proposed,Keep offline model capability honest when the local device has limited memory
 UTP-217,Sentinel,redesign,proposed,Bind a one-time mock approval to the exact planned action at execution
-UTP-218,Sentinel,redesign,proposed,Report owner-approved posture observations without changing any device setting
+UTP-218,Sentinel,redesign,implemented,Report owner-approved posture observations without changing any device setting
 UTP-219,Memora,redesign,proposed,"Prove scoped vector recall through the supported local backend, not health alone"
 UTP-220,Forge,redesign,proposed,Return a requester-verifiable tool artifact before calling a build useful
 UTP-221,Forge,redesign,proposed,Separate lab completion from delivery of a scoped experiment lesson
