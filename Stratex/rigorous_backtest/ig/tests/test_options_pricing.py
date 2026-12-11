@@ -109,7 +109,7 @@ def test_implied_vol_refuses_nonfinite_price(price):
 def test_implied_vol_requires_valid_solver_bounds():
     with pytest.raises(ValueError, match="solver tolerance must be > 0"):
         implied_vol(10.0, 100.0, 100.0, 1.0, 0.05, tol=0.0)
-    with pytest.raises(ValueError, match="max_iter must be a positive integer"):
+    with pytest.raises(ValueError, match="max_iter must be an integer from 1 to 1000"):
         implied_vol(10.0, 100.0, 100.0, 1.0, 0.05, max_iter=0)
 
 
@@ -118,3 +118,10 @@ def test_greeks_refuse_nonfinite_or_unrepresentable_results():
         greeks(100.0, 100.0, 1.0, float("inf"), 0.2)
     with pytest.raises(ValueError, match="finite Black-Scholes calculation range"):
         greeks(100.0, 100.0, 1.0, -1000.0, 0.2)
+
+
+def test_implied_vol_rejects_overflowing_finite_inputs_and_excessive_iterations():
+    with pytest.raises(ValueError, match="finite Black-Scholes calculation range"):
+        implied_vol(10.0, 100.0, 100.0, 1.0, -1000.0)
+    with pytest.raises(ValueError, match="integer from 1 to 1000"):
+        implied_vol(10.0, 100.0, 100.0, 1.0, 0.05, max_iter=1001)
