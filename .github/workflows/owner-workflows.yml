@@ -466,6 +466,7 @@ jobs:
             Stratex/tests/test_quant_agent.py \
             Stratex/tests/test_telegram_bot.py \
             Stratex/tests/test_daemon_heartbeat_health.py \
+            Stratex/tests/test_daemon_bar_latch_rearm.py \
             Stratex/tests/test_rel_071_stratex_health_path.py \
             Stratex/tests/test_str076_repo_implement_wave1.py \
             Stratex/tests/test_daily_fill_ledger_reconciliation.py \

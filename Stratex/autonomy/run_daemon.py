@@ -238,6 +238,18 @@ class StratexTradingEngine:
         self._confluence_signals: dict[tuple[str, str, str], list[tuple[str, dict, str]]] = {}
         # Latched closed bar per (venue, symbol, strategy, tf)
         self._last_signal_bar: dict[tuple[str, str, str, str], object] = {}
+        # External-flat latch re-arm (2026-12-11 incident): the owner
+        # reset the demo account, the venue book went flat outside the
+        # daemon, but _last_signal_bar had already consumed the current
+        # closed bars' signals while the old positions were open, so
+        # nothing could re-enter until the next bar close (up to a day
+        # on 1d). _venue_book_nonempty remembers, per venue, whether the
+        # last confirmed venue read showed a non-empty book;
+        # _pending_latch_rearm_venues carries venues observed vanished
+        # (tracked positions, live book confirmed empty) across the
+        # _reconcile_positions() pass that books those closes.
+        self._venue_book_nonempty: dict[str, bool] = {}
+        self._pending_latch_rearm_venues: set[str] = set()
         # TASK-STR-FWD-016: sleeve candidates blocked by an existing open
         # position are deferred (not consumed) and retried on later cycles
         # while their weekly bucket is still the last closed bucket.
@@ -648,6 +660,94 @@ class StratexTradingEngine:
                     f"{venue}:{symbol}: {e}"
                 )
 
+    def _observe_venue_book_flat(self) -> None:
+        """Detect a venue book that went flat outside the daemon.
+
+        Runs BEFORE _reconcile_positions() each scan. A venue is marked
+        for latch re-arm when its live book is CONFIRMED empty (a failed
+        read returns None and is never treated as flat) while either
+        the daemon still tracks positions on it (they vanished between
+        scans — account reset / manual flatten) or the previous
+        confirmed read showed a non-empty book (non-empty -> flat
+        transition). The actual latch clearing happens in
+        _rearm_signal_latch_after_reconcile(), after reconciliation has
+        booked the closes, so entry decisions later in the same scan
+        see both a booked ledger and a re-armed latch.
+        """
+        pending = getattr(self, "_pending_latch_rearm_venues", None)
+        if pending is None:
+            pending = self._pending_latch_rearm_venues = set()
+        state = getattr(self, "_venue_book_nonempty", None)
+        if state is None:
+            state = self._venue_book_nonempty = {}
+        venues = getattr(self.engine, "venues", {}) or {}
+        tracked = getattr(self.engine, "positions", {}) or {}
+        for venue, adapter in venues.items():
+            try:
+                getter = getattr(adapter, "get_positions_or_none", None)
+                live = getter() if callable(getter) else adapter.get_positions()
+            except Exception as e:
+                logger.debug(
+                    f"[STRATEX] Venue book read failed for {venue}: {e}"
+                )
+                continue
+            if live is None:
+                # Unknown state is NOT flat; keep prior observation.
+                continue
+            live_count = len(live)
+            tracked_count = sum(
+                1 for key in tracked if key.startswith(f"{venue}:")
+            )
+            if live_count == 0 and (tracked_count > 0 or state.get(venue)):
+                pending.add(venue)
+            # State tracks the CONFIRMED LIVE book only: after a flat
+            # read it must reset, or every later flat scan would
+            # re-clear bars latched after the re-arm. A tracked-but-
+            # vanished book re-marks via tracked_count above until
+            # reconciliation pops it.
+            state[venue] = live_count > 0
+
+    def _rearm_signal_latch_after_reconcile(self) -> int:
+        """Clear latched signal bars for venues that went flat externally.
+
+        Only venues marked by _observe_venue_book_flat() and still
+        tracked-flat after reconciliation are cleared, and only their
+        own latch keys (key = (strategy, venue, symbol, tf, bar)).
+        Duplicate-entry risk is bounded: re-fired signals re-latch
+        immediately in the scan loop, so each bar can produce at most
+        one extra entry attempt per flat transition, and the ordinary
+        gates (has_open_position / can_open_position / mark_exit
+        re-entry cooldown / confluence) still apply unchanged.
+        Returns the number of latch keys cleared.
+        """
+        pending = getattr(self, "_pending_latch_rearm_venues", None)
+        if not pending:
+            return 0
+        latch = getattr(self, "_last_signal_bar", None)
+        if latch is None:
+            latch = self._last_signal_bar = {}
+        tracked = getattr(self.engine, "positions", {}) or {}
+        cleared = 0
+        for venue in sorted(pending):
+            if any(key.startswith(f"{venue}:") for key in tracked):
+                # Reconciliation could not book everything (e.g. a
+                # position is still tracked); do not re-arm into a
+                # book that is not actually flat.
+                continue
+            keys = [k for k in latch if len(k) > 1 and k[1] == venue]
+            for key in keys:
+                del latch[key]
+            cleared += len(keys)
+            if keys:
+                logger.warning(
+                    f"[STRATEX] Venue {venue} book went flat outside "
+                    f"the daemon (account reset / external flatten); "
+                    f"re-armed {len(keys)} latched signal bar(s) so "
+                    f"current-bar signals can re-enter this scan"
+                )
+        pending.clear()
+        return cleared
+
     def scan_and_execute(self) -> dict:
         """Run one scan cycle across all symbols and timeframes."""
         results = {"scanned": 0, "signals": 0, "executed": 0, "errors": 0}
@@ -666,9 +766,16 @@ class StratexTradingEngine:
         # and the phase-3 kill criteria still govern them.
         forward_names = set(self._forward_protocol_entries())
 
+        # Observe venue books BEFORE reconciliation pops tracked
+        # positions: a book that vanished externally (account reset)
+        # must re-arm the bar latch, or current-bar signals consumed
+        # while the old positions were open can never re-enter.
+        self._observe_venue_book_flat()
+
         # Detect broker-side exits first: a position closed by SL/TP must be
         # booked even when the daily loss limit stops us from scanning.
         self._reconcile_positions()
+        self._rearm_signal_latch_after_reconcile()
 
         # Daily trend positions exit on an EMA20 close cross, not a fixed target.
         # Runs before the loss-limit gate so a losing book can still be exited.
