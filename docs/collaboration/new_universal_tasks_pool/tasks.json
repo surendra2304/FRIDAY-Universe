@@ -3061,7 +3061,7 @@
       "pass": "Equivalent valid pages compile the same unique postings and timestamps. Valid-empty is zero; markup failure is labeled unavailable, not empty. No application is submitted and no CV is read.",
       "fail": "A malformed scrape becomes a false zero, duplicate listings inflate totals, or the task reaches a real user account or contacts anyone.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-225",
