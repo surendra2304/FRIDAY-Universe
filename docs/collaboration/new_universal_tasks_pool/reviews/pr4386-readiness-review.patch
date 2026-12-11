@@ -1,0 +1,149 @@
+diff --git a/FRIDAY/src/friday/skills/ecosystem_status.py b/FRIDAY/src/friday/skills/ecosystem_status.py
+--- a/FRIDAY/src/friday/skills/ecosystem_status.py
++++ b/FRIDAY/src/friday/skills/ecosystem_status.py
+@@ -10,6 +10,8 @@
+ from friday.ecosystem.registry import EcosystemRegistry
+ from friday.ecosystem.readiness_evidence import classify_readiness_evidence, readiness_claim_dict
+ from friday.skills.base_skill import BaseSkill, SkillExecutionResult
++
++logger = get_logger("skills.ecosystem_status")
+ 
+ _AGENT_NAMES = {
+     "inference": "Inference",
+@@ -107,10 +109,13 @@
+                 exported = {"agent": display, **readiness_claim_dict(claim)}
+                 claims.append(exported)
+                 evidence = " ".join(str(evidence).split()).replace("|", "\\|")
+-                detail = claim.reason or (
+-                    f"task {claim.task_id}; receipt {claim.receipt_id}; revision {claim.revision}; {claim.timestamp}"
+-                    if claim.grade == "journey_verified" else ""
+-                )
++                detail = claim.reason or ""
++                if claim.receipt_id:
++                    detail += (
++                        f"; task {claim.task_id}; receipt {claim.receipt_id}; "
++                        f"revision {claim.revision}; {claim.timestamp}"
++                    )
++                detail = " ".join(detail.split()).replace("|", "\\|")
+                 lines.append(f"| {display} | {status} | {evidence} | {claim.grade}{(': ' + detail) if detail else ''} |")
+ 
+             local_claim = classify_readiness_evidence("RUNNING")
+diff --git a/FRIDAY/src/friday/ecosystem/readiness_evidence.py b/FRIDAY/src/friday/ecosystem/readiness_evidence.py
+--- a/FRIDAY/src/friday/ecosystem/readiness_evidence.py
++++ b/FRIDAY/src/friday/ecosystem/readiness_evidence.py
+@@ -2,7 +2,7 @@
+ from __future__ import annotations
+ 
+ from dataclasses import asdict, dataclass
+-from datetime import datetime
++from datetime import datetime, timezone
+ from typing import Any, Mapping
+ 
+ 
+@@ -32,7 +32,7 @@
+         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+     except ValueError:
+         return None
+-    if parsed.tzinfo is None:
++    if parsed.tzinfo is None or parsed > datetime.now(timezone.utc):
+         return None
+     return parsed.isoformat()
+ 
+@@ -45,9 +45,9 @@
+ ) -> ReadinessClaim:
+     """Return one conservative evidence grade from supplied local facts.
+ 
+-    A behavioral journey is verified only when its receipt carries a task ID,
+-    receipt ID, revision, and timezone-aware timestamp. Health statuses alone
+-    can establish reachability, never task completion.
++    Registry-provided metadata can report a receipt reference, not verify a
++    behavioral journey. Verification must come from a trusted receipt store
++    that binds a passing outcome to the agent, task and candidate revision.
+     """
+     normalized = status.strip().upper() if isinstance(status, str) else ""
+     if normalized in _DEGRADED:
+@@ -58,10 +58,13 @@
+         receipt_id = _nonempty(behavioral_receipt.get("receipt_id"))
+         revision = _nonempty(behavioral_receipt.get("revision"))
+         timestamp = _valid_timestamp(behavioral_receipt.get("timestamp"))
+-        if task_id and receipt_id and revision and timestamp:
++        outcome = _nonempty(behavioral_receipt.get("status"))
++        if task_id and receipt_id and revision and timestamp and (
++            outcome is None or outcome.lower() in {"pass", "passed", "success", "completed"}
++        ):
+             return ReadinessClaim(
+-                "journey_verified", task_id=task_id, receipt_id=receipt_id,
+-                revision=revision, timestamp=timestamp,
++                "receipt_reported", reason="receipt metadata has not been verified",
++                task_id=task_id, receipt_id=receipt_id, revision=revision, timestamp=timestamp,
+             )
+ 
+     if normalized in _HEALTHY:
+diff --git a/FRIDAY/tests/staged/test_utp_012_readiness_evidence.py b/FRIDAY/tests/staged/test_utp_012_readiness_evidence.py
+--- a/FRIDAY/tests/staged/test_utp_012_readiness_evidence.py
++++ b/FRIDAY/tests/staged/test_utp_012_readiness_evidence.py
+@@ -14,7 +14,7 @@
+             "task_id": "fixture-task-1",
+             "receipt_id": "fixture-receipt-1",
+             "revision": "rev-fixture-2",
+-            "timestamp": "2026-12-11T09:30:00Z",
++            "timestamp": "2026-12-08T09:30:00Z",
+         },
+     )
+ 
+@@ -22,7 +22,7 @@
+     assert health.reason == "health evidence does not verify a behavioral journey"
+     assert degraded.grade == "degraded"
+     assert degraded.reason == "forecast sample is stale"
+-    assert journey.grade == "journey_verified"
++    assert journey.grade == "receipt_reported"
+     assert journey.task_id == "fixture-task-1"
+     assert journey.receipt_id == "fixture-receipt-1"
+     assert journey.revision == "rev-fixture-2"
+@@ -53,7 +53,7 @@
+             "forge": {"display_name": "Forge", "data": {
+                 "status": "HEALTHY", "behavioral_receipt": {
+                     "task_id": "fixture-build", "receipt_id": "fixture-r1",
+-                    "revision": "rev-fixture", "timestamp": "2026-12-11T09:30:00Z",
++                    "revision": "rev-fixture", "timestamp": "2026-12-08T09:30:00Z",
+                 },
+             }},
+         },
+@@ -64,8 +64,8 @@
+     assert "| Memora | ONLINE | fixture health | reachable_only" in report.output
+     assert "| Futuris | DEGRADED |" in report.output
+     assert "degraded: fixture source is unavailable" in report.output
+-    assert "journey_verified" in report.output
++    assert "receipt_reported" in report.output
+     claims = report.step_results[0]["readiness_claims"]
+     assert {row["agent"]: row["grade"] for row in claims}["Memora"] == "reachable_only"
+     assert {row["agent"]: row["grade"] for row in claims}["Futuris"] == "degraded"
+-    assert {row["agent"]: row["grade"] for row in claims}["Forge"] == "journey_verified"
++    assert {row["agent"]: row["grade"] for row in claims}["Forge"] == "receipt_reported"
+diff --git a/FRIDAY/tests/staged/test_review_pr4386_readiness.py b/FRIDAY/tests/staged/test_review_pr4386_readiness.py
+new file mode 100644
+--- /dev/null
++++ b/FRIDAY/tests/staged/test_review_pr4386_readiness.py
+@@ -0,0 +1,22 @@
++from types import SimpleNamespace
++
++from friday.ecosystem.readiness_evidence import classify_readiness_evidence
++from friday.skills.ecosystem_status import EcosystemStatusSkill
++
++
++def test_status_probe_exception_returns_error_result():
++    def failed_probe():
++        raise ConnectionError("controlled status fixture")
++    skill = EcosystemStatusSkill(registry=SimpleNamespace(get_ecosystem_status=failed_probe))
++    assert skill.execute("check status").success is False
++
++
++def test_failed_future_receipt_cannot_verify_a_journey():
++    receipt = {
++        "task_id": "owned-fixture",
++        "receipt_id": "failed-fixture",
++        "revision": "candidate",
++        "timestamp": "2099-01-01T00:00:00Z",
++        "status": "FAILED",
++    }
++    assert classify_readiness_evidence("ONLINE", behavioral_receipt=receipt).grade == "reachable_only"
