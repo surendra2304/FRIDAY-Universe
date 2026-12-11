@@ -128,3 +128,6 @@ From this directory run `python3 validate_pool.py` and `python3 -m unittest -v t
 
 [UTP-035 Forge graph recovery](utp-035-execution-20261211.md) now fails missing, malformed, and empty graphs with audit receipts, and proves an oversized dependency graph drains after a store/worker reconstruction; eleven focused checks passed. Oracle production adapter behavior remains unverified.
 
+[UTP-036 IntelX unsynthesized evidence](utp-036-execution-20261211.md) keeps supported source-linked findings, excludes unsupported draft claims, and persists a failed-synthesis receipt with zero verified claims; 55 focused IntelX checks passed across the new fixture and related contracts. This is offline fixture evidence.
+
+[UTP-039 Futuris score replay](utp-039-execution-20261211.md) reports new and pre-existing score rows separately and verifies exact persisted score identity after scheduler reinitialization; nine focused SQLite-backed scoring checks passed. This measures persistence only, not forecast skill.
