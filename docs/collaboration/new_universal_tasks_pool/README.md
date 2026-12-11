@@ -131,3 +131,5 @@ From this directory run `python3 validate_pool.py` and `python3 -m unittest -v t
 [UTP-036 IntelX unsynthesized evidence](utp-036-execution-20261211.md) keeps supported source-linked findings, excludes unsupported draft claims, and persists a failed-synthesis receipt with zero verified claims; 55 focused IntelX checks passed across the new fixture and related contracts. This is offline fixture evidence.
 
 [UTP-039 Futuris score replay](utp-039-execution-20261211.md) reports new and pre-existing score rows separately and verifies exact persisted score identity after scheduler reinitialization; nine focused SQLite-backed scoring checks passed. This measures persistence only, not forecast skill.
+
+[UTP-040 watch delivery truth](utp-040-execution-20261211.md) distinguishes an armed watch, a durable pending alert and a sink-confirmed correlated receipt; 21 focused offline checks passed. No owner-path or production delivery was exercised.
