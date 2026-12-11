@@ -115,8 +115,15 @@ From this directory run `python3 validate_pool.py` and `python3 -m unittest -v t
 [UTP-218 read-only posture checklist](utp-218-execution-20261211.md) distinguishes fresh supplied observations from stale or missing evidence and never changes settings; three isolated checks passed. This is not a real-device assessment.
 
 [UTP-235 static ingress comparison](utp-235-execution-20261211.md) separates unexpected public declarations, retired routes, absent routes, and missing facts without probing or applying changes; four isolated checks passed.
+
 [UTP-257 synthetic auth task gate](utp-257-execution-20261211.md) distinguishes signed-out from unavailable, invokes only an explicitly authorized fixture action, and prevents duplicate fixture completion on replay; three isolated checks passed. This is not account or owner-path verification.
+
 [UTP-012 readiness evidence grades](utp-012-execution-20261211.md) keeps endpoint reachability, degraded capability, and receipt-backed journey verification distinct in rendered and structured status; eight focused checks passed. The read-only live check established health endpoint response only.
+
 [UTP-003 bounded provider failure](utp-003-execution-20261211.md) records actual fixture routing, deadline-bound fallback, and a stable caller error that omits raw provider exception details; twelve focused checks passed. This is offline fixture evidence.
+
 [UTP-041 stable Forge verdict polling](utp-041-execution-20261211.md) adds a repeated-cancellation status check and exercises plan-only, verify-only, cancellation, verdict, manifest, and status surfaces; forty focused fixture checks passed.
+
 [UTP-008 exact action approval](utp-008-execution-20261211.md) verifies the local approval flow against a no-op executor, rejects target changes and duplicate replay, and keeps the fixture policy and emergency-stop state unchanged; 105 focused checks passed.
+
+[UTP-035 Forge graph recovery](utp-035-execution-20261211.md) now fails missing, malformed, and empty graphs with audit receipts, and proves an oversized dependency graph drains after a store/worker reconstruction; eleven focused checks passed. Oracle production adapter behavior remains unverified.
