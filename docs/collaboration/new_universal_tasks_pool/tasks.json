@@ -537,7 +537,7 @@
       "pass": "Each resolved forecast ID maps to exactly one persisted score whose outcome matches the fixture, and the unresolved ID maps to none. After replay the two IDs and score values match the first result; report new versus existing writes separately. Report persistence separately from forecast skill.",
       "fail": "Reject duplicate or conflicting scores for a forecast ID. Never label a successful scoring job as proof of accuracy; predictive quality is measured by UTP-019.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-040",
