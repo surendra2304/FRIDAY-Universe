@@ -3371,7 +3371,7 @@
       "pass": "Each valid date yields exactly one attributable local artifact; replay does not duplicate, and delivery remains explicitly unverified/failed independently of successful generation.",
       "fail": "Owner date or screen is accessed, artifact contains other personal data, or absence of destination is reported as installed.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-245",
