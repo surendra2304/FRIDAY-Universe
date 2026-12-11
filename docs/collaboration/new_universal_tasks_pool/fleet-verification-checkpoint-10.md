@@ -1,0 +1,17 @@
+# Fleet verification checkpoint 10
+
+2026-12-11 UTC. No production changes, rollout, laptop use, exchange calls, or owner-path task acceptance. The reviews below are scoped to what was checked, not blanket approval of any contributor’s work.
+
+## Independent GitHub reviews
+
+- [Board and assignment review, #4385](https://github.com/surendra2304/FRIDAY-Universe/pull/4385#issuecomment-7626330361) also covers #4384. The hub correction to #4380 is valid. After #4385 the YAML still parsed but nine status definitions moved into the assignments block. [The checked patch](https://github.com/surendra2304/FRIDAY-Universe/blob/dot/universal-tasks-pool/docs/collaboration/new_universal_tasks_pool/reviews/work-board-status-definitions-4385.patch) restores 1 → 10 status definitions, preserving all 1,667 task rows and six assignment records. The claimed handoffs themselves remain unconfirmed; no ownership was changed.
+- [FRIDAY readiness review, #4386](https://github.com/surendra2304/FRIDAY-Universe/pull/4386#issuecomment-7626442670) covers UTP-012 only. On the exact PR revision, a fixture probe failure crashed because the error handler referenced an undefined logger, and a failed future-dated receipt was marked verified. The eight original checks plus the two regression checks passed with [the proposed patch](https://github.com/surendra2304/FRIDAY-Universe/blob/dot/universal-tasks-pool/docs/collaboration/new_universal_tasks_pool/reviews/pr4386-readiness-review.patch). The patch labels supplied receipt metadata as reported, not verified. The other thirteen changes were not independently reviewed in this pass.
+- [Stratex demo-safety review, #4387](https://github.com/surendra2304/FRIDAY-Universe/pull/4387#issuecomment-7626362628). Exact code from the PR and the legacy Bybit adapter reproduced one latch being cleared when a fixture position read timed out. The [proposed patch](https://github.com/surendra2304/FRIDAY-Universe/blob/dot/universal-tasks-pool/docs/collaboration/new_universal_tasks_pool/reviews/pr4387-stratex-fail-closed.patch) left the latch and previous observation intact; APIs that cannot distinguish failure from an empty book are skipped. No daemon, venue, account or order was touched. No deployment recommendation; Stratex stays demo-only.
+
+## Independent Futuris repair
+
+[Review-branch commit](https://github.com/surendra2304/FRIDAY-Universe/commit/89c35c10205e2af6ea595d01ae3caea14f4991ae). The actual Futuris HTTP handlers and scenario engine, using disposable SQLite and a fixture analyst identity, returned successful what-if results from nonexistent IDs, the wrong target or a stored insufficient-data placeholder. Seven of eight initial checks reproduced old behavior; the valid control passed.
+
+Now the quick route rejects malformed or conflicting IDs, does not substitute another forecast for a missing ID, and filters implicit selection by the requested target. Both detailed scenario routes and the quick route refuse unusable forecast statuses without returning or persisting a scenario. An active zero still works and is not mistaken for missing input. Twenty-four checks passed in isolation with repository SQLite fixtures. No model or Oracle rollout was tested.
+
+Live Futuris remained HTTP 503 on its read-only health route. This scenario repair does not fix the missing verified production forecast inputs. Nothing here changes the owner-path acceptance count.
