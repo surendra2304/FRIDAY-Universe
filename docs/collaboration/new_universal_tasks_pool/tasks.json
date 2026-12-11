@@ -2970,7 +2970,7 @@
       "pass": "Clearly distinguish observed concern, not checked, and optional owner action; every item refers back to a known fixture fact. Any action remains a recommendation and writes zero settings.",
       "fail": "A missing check is represented as safe, private data is inferred, or producing a checklist modifies an account/device.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-219",
