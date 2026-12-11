@@ -37,7 +37,7 @@ UTP-035,Forge,redesign,implemented,"Do not complete a build from a missing task 
 UTP-036,IntelX,redesign,implemented,"Keep unsynthesized evidence without presenting it as a verified answer"
 UTP-037,Cortex,redesign,implemented,"Reject incomplete recommendation inputs instead of inventing scores"
 UTP-038,Memora,redesign,proposed,"Verify the same memory across all three sharing scopes"
-UTP-039,Futuris,redesign,proposed,"Read back one persisted score per forecast after a replay"
+UTP-039,Futuris,redesign,implemented,"Read back one persisted score per forecast after a replay"
 UTP-040,IntelX,redesign,proposed,"Prove a watch is armed or delivered without confusing the two"
 UTP-041,Forge,redesign,implemented,"Keep terminal task verdicts consistent across surfaces"
 UTP-042,Forge,redesign,proposed,"Do not settle a build while declared files are missing"
