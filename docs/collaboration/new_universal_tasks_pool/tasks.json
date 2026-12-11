@@ -114,7 +114,7 @@
       "pass": "The low-risk case auto-approves once and emits no manual prompt. The higher-risk case emits exactly one mock prompt and runs zero times before approval. Matching approval permits one no-op only; altered target and unanswered/expired requests execute zero times. Approval and execution receipts carry the corresponding action IDs.",
       "fail": "Missing or ambiguous classification cannot auto-approve. No real notification, high-risk execution, or live setting change. A fixture without attributable classification cannot prove either branch.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-009",
