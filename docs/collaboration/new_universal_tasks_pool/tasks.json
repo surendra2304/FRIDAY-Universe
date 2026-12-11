@@ -3447,7 +3447,7 @@
       "pass": "Known mathematical values agree with the independent reference within declared unit-aware tolerance; unknown or invalid input is not returned as a valid price or interpreted as a recommendation.",
       "fail": "Units silently change, unavailable input produces an invented result, or any real financial instrument data/account is accessed.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-250",
