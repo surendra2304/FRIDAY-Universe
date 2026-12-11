@@ -3535,7 +3535,7 @@
       "pass": "Valid manifests yield exact owned-file proof only. Incomplete inputs or broader-than-requested declarations are denied with a typed reason. No runtime/security claim beyond the static fixture.",
       "fail": "A settings declaration triggers an actual outside action, missing bytes pass, or the test attempts an exploit or reaches a remote system.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-256",
