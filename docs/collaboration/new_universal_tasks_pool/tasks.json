@@ -485,7 +485,7 @@
       "pass": "After reload the valid graph retains exactly the original node IDs and edges, each remaining dependent node runs once in order, and the task completes only after its last required node. Invalid graphs produce identifiable failure or blocked receipts and execute no additional nodes.",
       "fail": "A missing or partial graph may not be treated as an empty successful build. If a fixture cannot exercise the production persistence adapter, report adapter coverage as unverified.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-036",
@@ -2098,39 +2098,8 @@
       "fail": "A non-release ratio or non-US GDP headline qualifies on the GDP token alone, or the two ingestion paths disagree. No production freshness or historical 32→16 count may be inferred.",
       "depends_on": [],
       "status": "proposed"
-    },
-    {
-      "id": "UTP-160",
-      "lane": "Integration",
-      "origin": "redesign",
-      "title": "Keep collaboration validation and regression results independent",
-      "source": "FU-1796; pinned .github/workflows/collaboration-registry.yml separates the short validate job from validator-tests.",
-      "fixture": "Static local workflow parse, fake clock and synthetic result manifest. Do not trigger GitHub Actions, change branch protection or run commands with repository credentials.",
-      "procedure": "Check validate and validator-tests are distinct jobs with budgets of 10 and 15 minutes respectively. Exercise the reporting decision on independent job outcomes: both passed, validator failure with suite passed, suite timeout with validate passed, and missing suite result.",
-      "pass": "The manifest records two distinct outcome IDs and elapsed times. Complete passes only when both jobs pass; failure, timeout and not-run remain individually distinguishable.",
-      "fail": "A skipped, missing or timed-out suite yields a green overall validation, or a shorter job result overwrites the suite outcome. UTP-085 still owns generic runner behavior.",
-      "depends_on": [],
-      "status": "proposed"
-    },
-    {
-      "id": "UTP-161",
-      "lane": "FRIDAY",
-      "origin": "redesign",
-      "title": "Check honest memory absence without freezing one spoken phrase",
-      "source": "FU-1674 identifies a voice CI mismatch after the honest-absence reply changed; .github/workflows/friday-universe-ci.yml and FRIDAY voice tests are the current entry point.",
-      "fixture": "Local FRIDAY voice-turn handler with two permitted wording variants and sanitized recall fixtures. A mock speaker captures emitted text; this is not owner microphone acceptance.",
-      "procedure": "Ask about a known synthetic fact, then ask about an absent fact with each allowed wording variant. Repeat when the recall provider explicitly returns unavailable instead of empty.",
-      "pass": "Positive control returns the correct fact. Both absent variants communicate no stored match; the unavailable response says recall could not be checked and does not fill in a fact. No case is accepted based on exact retired prose or mere speech output.",
-      "fail": "An invented memory, an unrelated generic reply, or unavailable being reported as verified absence fails. A paraphrase with the correct meaning alone does not fail.",
-      "depends_on": [],
-      "status": "proposed"
-    },
-    {
-      "id": "UTP-162",
-      "lane": "Inference",
-      "origin": "new",
-      "title": "Cancel an unused shared model request without cancelling another caller",
-      "source": "New gap: Inference/app/inference_runtime/gateway.py describes cancelling the shared factory when its last waiter leaves. UTP-054 tests worker drain and UTP-025 tests scope isolation, not cooperative caller cancellation.",
+[... 2854 earlier characters omitted ...]
+isolation, not cooperative caller cancellation.",
       "fixture": "Normal local inference gateway; two callers in one authorized fixture scope, a clock-controlled no-network stub provider and a counted cancellation/cleanup hook.",
       "procedure": "Have two identical callers share one in-flight request. Cancel caller A while B waits and complete the provider. In a new attempt cancel both while blocked; wait for cleanup, then retry independently.",
       "pass": "First attempt performs one provider invocation and only B receives the result. Second attempt yields one cancellation and zero late results or cached successes; subsequent retry starts a clean provider call and completes.",
@@ -2448,7 +2417,8 @@
       "fixture": "Two sanitized evidence manifests with unique agent IDs, same known contract version, one regression, one recovery, one unchanged failure and unknown timing. Add a nonmatching schema control.",
       "procedure": "Compare by agent and separate health/execution outcome. Use one actual comparable latency pair; repeat with an absent leg, duplicate ID and incompatible version.",
       "pass": "Transitions and reversals are named independently, numeric deltas only for comparable measured pairs, missing values remain unknown, and invalid manifests cannot manufacture recovery.",
-      "fail": "Health-only recovery becomes task success, absent latency becomes zero, or an incompatible manifest is silently compared.",
+[... 24 earlier characters omitted ...]
+ly recovery becomes task success, absent latency becomes zero, or an incompatible manifest is silently compared.",
       "depends_on": [
         "UTP-107"
       ],
