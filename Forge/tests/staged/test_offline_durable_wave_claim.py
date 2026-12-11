@@ -143,5 +143,74 @@ async def test_two_workers_cannot_both_dispatch_a_ready_wave(tmp_path):
         await asyncio.gather(*tasks, return_exceptions=True)
 
 
+
+async def extended_worker(root, scenario):
+    db = store(root)
+
+    class FixtureAgent:
+        async def execute_step(self, *, node_title, **_):
+            with (root / "journal.txt").open("a") as stream:
+                stream.write(node_title + "\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            if node_title == "sibling" and scenario == "parallel_crash":
+                # Allow the other specialist to return. Exit only after the
+                # completion was durably visible or the old behavior times out.
+                for _ in range(35):
+                    saved = await db.get_latest_task_graph_for_project(TASK)
+                    if saved.nodes["first"].status == TaskState.COMPLETED:
+                        break
+                    await asyncio.sleep(0.03)
+                os._exit(72)
+            return {"fixture_receipt": node_title}
+
+    instance = orchestrator(db, FixtureAgent())
+    if scenario == "checkpoint_crash":
+        task, executed = await instance.step_task(TASK)
+        assert task.state == TaskState.RUNNING and executed == ["first"]
+        os._exit(73)
+    if scenario == "parallel_crash":
+        await instance.step_task(TASK)
+        raise AssertionError("the fixture worker never crashed")
+    task, executed = await instance.step_task(TASK)
+    assert executed == (["sibling"] if scenario == "continue_after_checkpoint" else [])
+    assert task.state == (TaskState.COMPLETED if executed else TaskState.RUNNING)
+
+
+@pytest.mark.parametrize("scenario", ["checkpoint_crash", "parallel_crash"])
+@pytest.mark.asyncio
+async def test_real_worker_restart_preserves_known_results_without_repeating_work(tmp_path, scenario):
+    db = await seed(tmp_path)
+    graph = await db.get_latest_task_graph_for_project(TASK)
+    graph.add_node(TaskNode(id="sibling", title="sibling"))
+    if scenario == "checkpoint_crash":
+        graph.add_edge("first", "sibling")
+    await db.save_task_graph(graph)
+
+    def run(action, code):
+        result = subprocess.run(
+            [sys.executable, __file__, str(tmp_path), action],
+            capture_output=True, text=True, timeout=25,
+        )
+        assert result.returncode == code, result.stdout + result.stderr
+
+    run(scenario, 73 if scenario == "checkpoint_crash" else 72)
+    after = await db.get_latest_task_graph_for_project(TASK)
+    assert after.nodes["first"].status == TaskState.COMPLETED
+    assert after.nodes["first"].result["fixture_receipt"] == "fixture node"
+    if scenario == "checkpoint_crash":
+        assert after.nodes["sibling"].status == TaskState.PENDING
+        run("continue_after_checkpoint", 0)
+        assert (tmp_path / "journal.txt").read_text().splitlines() == ["fixture node", "sibling"]
+    else:
+        assert after.nodes["sibling"].status == TaskState.RUNNING
+        assert after.nodes["sibling"].result is None
+        before = (tmp_path / "journal.txt").read_text().splitlines()
+        assert sorted(before) == ["fixture node", "sibling"]
+        run("refuse_ambiguous_sibling", 0)
+        assert (tmp_path / "journal.txt").read_text().splitlines() == before
+
+
 if __name__ == "__main__":
-    asyncio.run(worker(Path(sys.argv[1])))
+    root = Path(sys.argv[1])
+    asyncio.run(extended_worker(root, sys.argv[2]) if len(sys.argv) > 2 else worker(root))

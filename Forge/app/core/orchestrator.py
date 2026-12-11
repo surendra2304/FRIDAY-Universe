@@ -416,6 +416,14 @@ class OrchestratorCore:
         if not await self.store.save_wave_if_current(dag.graph, require_running_task=True):
             return (await self.store.get_task(task_id)) or task, []
 
+        # Claim was committed before dispatch. Store confirmed successful
+        # ordinary nodes while siblings are still in flight, so interruption
+        # of a slow sibling cannot erase results a fast node already returned.
+        partial_result_lock = asyncio.Lock()
+
+        class WaveRevisionLost(Exception):
+            pass
+
         # Execute all ready nodes concurrently in parallel wave
         async def _execute_single_node(
             node,
@@ -493,10 +501,24 @@ class OrchestratorCore:
                         await tracker.complete_stage(stage, details={"node": node.title})
                     except Exception:
                         logger.debug("Progress tracker complete_stage failed", exc_info=True)
-                return node.id, True, result, None, role_name
             except Exception as e:
                 logger.error(f"Execution error on node '{node.title}': {e}")
                 return node.id, False, None, str(e), role_name
+
+            if (
+                isinstance(result, dict)
+                and node.metadata.get("node_type") != "verification_gate"
+                and result.get("status") not in ("failed", "blocked")
+            ):
+                async with partial_result_lock:
+                    # Leave at least one RUNNING node until the original
+                    # owner settles the entire wave, so another worker
+                    # cannot start a dependent wave mid-finalization.
+                    if sum(n.status == TaskState.RUNNING for n in ready_nodes) > 1:
+                        dag.mark_completed(node.id, result=result)
+                        if not await self.store.save_wave_if_current(dag.graph):
+                            raise WaveRevisionLost
+            return node.id, True, result, None, role_name
 
         # TASK-FRG-010: module completeness gate. When the tester gate
         # is about to run, every module the goal or the architect's
@@ -532,8 +554,19 @@ class OrchestratorCore:
                                 "tester",
                             )
                         )
-        wave_tasks = [_execute_single_node(node) for node in dispatch_nodes]
-        wave_results = await asyncio.gather(*wave_tasks) if wave_tasks else []
+        wave_tasks = [asyncio.create_task(_execute_single_node(node)) for node in dispatch_nodes]
+        try:
+            wave_results = await asyncio.gather(*wave_tasks) if wave_tasks else []
+        except WaveRevisionLost:
+            return (await self.store.get_task(task_id)) or task, []
+        finally:
+            # An error or cancellation must not leave sibling coroutines
+            # running in the background after this claim is abandoned.
+            pending = [task for task in wave_tasks if not task.done()]
+            for sibling in pending:
+                sibling.cancel()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
         wave_results = [*gate_results, *wave_results]
 
         has_failed = False
