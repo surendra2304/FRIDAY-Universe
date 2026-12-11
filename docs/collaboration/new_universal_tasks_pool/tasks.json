@@ -3235,7 +3235,7 @@
       "pass": "Report unexpected public declarations, obsolete entries and missing facts as distinct labels; matching declarations are not called an external test. No firewall, host or router change.",
       "fail": "A missing manifest is reported secure, a recommendation is applied, or a real network/service is accessed.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-236",
