@@ -116,3 +116,4 @@ From this directory run `python3 validate_pool.py` and `python3 -m unittest -v t
 
 [UTP-235 static ingress comparison](utp-235-execution-20261211.md) separates unexpected public declarations, retired routes, absent routes, and missing facts without probing or applying changes; four isolated checks passed.
 [UTP-257 synthetic auth task gate](utp-257-execution-20261211.md) distinguishes signed-out from unavailable, invokes only an explicitly authorized fixture action, and prevents duplicate fixture completion on replay; three isolated checks passed. This is not account or owner-path verification.
+[UTP-012 readiness evidence grades](utp-012-execution-20261211.md) keeps endpoint reachability, degraded capability, and receipt-backed journey verification distinct in rendered and structured status; eight focused checks passed. The read-only live check established health endpoint response only.
