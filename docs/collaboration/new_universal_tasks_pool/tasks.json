@@ -563,7 +563,7 @@
       "pass": "Every surface reports the same supported final verdict for a given run. Failed and partial results identify the failing stage; cancelled tasks cannot later appear successful. A plan without executed verification never claims verified output.",
       "fail": "Any success derived merely from an optimistic or stale intermediate signal fails. This check does not re-certify the older live execute record.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-042",
