@@ -43,7 +43,7 @@
       "pass": "Both baseline receipts identify the actual provider and model. The delayed call yields a valid fallback with the actual provider or typed timeout within the configured total deadline. The caller sees a stable error code or valid fallback result without the synthetic sensitive marker or raw provider exception.",
       "fail": "A delayed original result may not overwrite a successful fallback or be labeled successful. A primary error must not leak its details or exceed the total routing deadline.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-004",
