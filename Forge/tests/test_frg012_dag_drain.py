@@ -28,6 +28,9 @@ These tests pin the three-part fix:
 
 from __future__ import annotations
 
+import json
+from unittest.mock import AsyncMock, Mock
+
 import pytest
 
 import pytest_asyncio
@@ -256,3 +259,52 @@ async def test_large_graph_round_trips_through_store(
     first = next(iter(loaded.nodes.values()))
     assert first.result is not None
     assert len(first.result["spec"]) == 45_000
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case,reason", [
+    ("missing", "missing"),
+    ("empty", "empty"),
+    ("corrupt", "invalid"),
+    ("partial", "invalid"),
+    ("malformed_node", "invalid"),
+])
+async def test_invalid_graph_persists_failure_receipt_on_reopen(state_store, temp_dir, case, reason):
+    graph = _graph("placeholder", nodes=0 if case == "empty" else 2)
+    task = await _persist_task_and_graph(state_store, temp_dir, graph)
+    if case == "corrupt":
+        await _corrupt_stored_nodes(state_store, graph.id)
+    elif case in ("missing", "partial", "malformed_node"):
+        async with state_store.db.connection() as conn:
+            if case == "missing":
+                await conn.execute("DELETE FROM task_graphs WHERE id = :id", {"id": graph.id})
+            else:
+                nodes = {k: v.model_dump(mode="json") for k, v in graph.nodes.items()}
+                if case == "partial":
+                    del nodes[next(iter(nodes))]
+                else:
+                    nodes[next(iter(nodes))] = None
+                await conn.execute(
+                    "UPDATE task_graphs SET nodes = :nodes WHERE id = :id",
+                    {"id": graph.id, "nodes": json.dumps(nodes)},
+                )
+            await conn.commit()
+
+    fresh = StateStore(SQLiteTestDatabase(temp_dir / "frg012.db"))
+    orchestrator = _orchestrator(fresh, temp_dir)
+    orchestrator.registry = Mock()
+    orchestrator._verify_and_repair = AsyncMock()
+    with pytest.raises(ValueError):
+        await orchestrator.run_task(task.id)
+    assert orchestrator.registry.mock_calls == []
+    orchestrator._verify_and_repair.assert_not_awaited()
+
+    reopened = StateStore(SQLiteTestDatabase(temp_dir / "frg012.db"))
+    restored = await reopened.get_task(task.id)
+    assert restored.state == TaskState.FAILED
+    assert restored.error_message
+    events = await reopened.get_audit_trail(task.id)
+    receipts = [e for e in events if e.event_type == "task.state_changed.failed"]
+    assert len(receipts) == 1
+    assert receipts[0].payload["graph_error"] == reason
+    assert not any(e.event_type == "task.completed" for e in events)
