@@ -8,7 +8,7 @@ records. Every statement targets Oracle Autonomous Database and uses named
 """
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any
 
@@ -624,6 +624,41 @@ class StateStore:
                     )
             await conn.commit()
         return graph
+
+    async def save_wave_if_current(
+        self, graph: TaskGraph, *, require_running_task: bool = False,
+    ) -> bool:
+        """Commit a claim or settlement only against the loaded graph revision."""
+        previous = graph.updated_at
+        updated = max(datetime.now(UTC), previous + timedelta(microseconds=1))
+        params = {
+            "id": graph.id,
+            "prior": previous.isoformat(),
+            "updated": updated.isoformat(),
+            "nodes": json.dumps({key: node.model_dump(mode="json") for key, node in graph.nodes.items()}),
+            "status": graph.status.value,
+            "current_node_id": _text(graph.current_node_id),
+        }
+        check_task = ""
+        if require_running_task:
+            check_task = " AND EXISTS (SELECT 1 FROM tasks WHERE id = :task_id AND state = :task_state)"
+            params.update(task_id=graph.project_id, task_state=TaskState.RUNNING.value)
+        async with self.db.connection() as conn:
+            result = await conn.execute(
+                """
+                UPDATE task_graphs
+                SET nodes = :nodes, status = :status, current_node_id = :current_node_id,
+                    updated_at = :updated
+                WHERE id = :id AND updated_at = :prior
+                """ + check_task,
+                params, clob_params=("nodes",),
+            )
+            if result.rowcount != 1:
+                await conn.rollback()
+                return False
+            await conn.commit()
+        graph.updated_at = updated
+        return True
 
     async def get_task_graph(self, graph_id: str) -> TaskGraph | None:
         """Load a task graph by ID."""

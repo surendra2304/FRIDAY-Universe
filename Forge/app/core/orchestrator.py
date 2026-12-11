@@ -354,6 +354,11 @@ class OrchestratorCore:
             )
 
         dag = ExecutableTaskDAG(graph)
+        # A persisted RUNNING node is a claim, not proof of a live worker.
+        # It may already have produced side effects. Do not replay it or
+        # start a sibling until the in-flight wave's outcome is reconciled.
+        if any(node.status == TaskState.RUNNING for node in dag.graph.nodes.values()):
+            return task, []
         ready_nodes = dag.get_ready_nodes()
         executed_nodes: list[str] = []
 
@@ -403,6 +408,14 @@ class OrchestratorCore:
                     await _finalize_tracker(task_id, success=True)
             return task, []
 
+        # Write ahead of every potentially mutating call (including
+        # completeness repair). Concurrent workers with the same snapshot
+        # cannot both claim it; a dying worker leaves a durable replay fence.
+        for node in ready_nodes:
+            dag.mark_running(node.id)
+        if not await self.store.save_wave_if_current(dag.graph, require_running_task=True):
+            return (await self.store.get_task(task_id)) or task, []
+
         # Execute all ready nodes concurrently in parallel wave
         async def _execute_single_node(
             node,
@@ -429,7 +442,6 @@ class OrchestratorCore:
                 node_provider_label = "unknown"
                 node_provider_kind = "unknown"
                 node_provider_mock = False
-            dag.mark_running(node.id)
 
             # Drive the fine-grained progress tracker. ProgressTracker.start_stage
             # / complete_stage had no callers anywhere in the codebase, so every
@@ -647,8 +659,9 @@ class OrchestratorCore:
                     payload={"node_id": nid, "error": first_error, "gate_failed": gate_failed},
                 )
 
-        # Update saved graph and task progress
-        await self.store.save_task_graph(dag.graph)
+        # Do not overwrite a concurrently revised graph with stale outcomes.
+        if not await self.store.save_wave_if_current(dag.graph):
+            return (await self.store.get_task(task_id)) or task, []
 
         # Finding 27 (critical, live-reproduced): a concurrent pause() or
         # cancel() can land on this task while the wave above was still
@@ -847,6 +860,11 @@ class OrchestratorCore:
                 break
             if not executed:
                 break
+
+        if task.state not in (TaskState.COMPLETED, TaskState.FAILED):
+            # A blocked, cancelled or unsettled run has no final deliverable
+            # to certify. Verification/repair can itself mutate the workspace.
+            return task
 
         # TASK-FRG-010 backstop: a plan whose DAG contained no tester
         # gate (or whose files changed after it ran) reaches verification

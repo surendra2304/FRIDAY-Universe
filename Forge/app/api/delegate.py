@@ -16,6 +16,7 @@ from app.api.tasks import (
     execute_task_cancellation,
     get_orchestrator,
     get_state_store,
+    has_local_execution_slot,
 )
 from app.api.provider_stamp import get_provider_stamp
 from app.core.logging import get_logger
@@ -446,6 +447,18 @@ async def get_task_status(
 
     task_state_str = task.state.value if hasattr(task.state, "value") else str(task.state)
 
+    execution_evidence = None
+    if task.state == TaskState.RUNNING and not has_local_execution_slot(task_id):
+        graph_getter = getattr(store, "get_latest_task_graph_for_project", None)
+        if graph_getter is not None:
+            try:
+                graph = await graph_getter(task_id)
+            except Exception as exc:
+                logger.warning("Forge wave status unavailable: %s", type(exc).__name__)
+                graph = None
+            if graph is not None and any(node.status == TaskState.RUNNING for node in graph.nodes.values()):
+                execution_evidence = "wave_claimed_worker_unconfirmed"
+
     status_str = "RUNNING"
     verification_error = None
     verdict_reasons: list[str] = []
@@ -578,6 +591,11 @@ async def get_task_status(
         status_str = "BLOCKED"
 
     summary = f"Task '{task_id}' execution state {task_state_str}; verification status {status_str}."
+    if execution_evidence:
+        summary += (
+            " A persisted wave has no confirmed worker in this process. "
+            "It may already have had effects; do not replay before reconciliation."
+        )
     if verdict_superseded:
         summary += (
             " Superseded in-graph gate verdict(s): "
@@ -590,6 +608,7 @@ async def get_task_status(
         target_agent="forge",
         status=status_str,
         result={
+            **({"execution_evidence": execution_evidence} if execution_evidence else {}),
             "goal": task.goal,
             "state": task_state_str,
             "mode": _task_mode_value(task),

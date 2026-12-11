@@ -131,6 +131,11 @@ class SQLiteTestCursor:
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         await self._cursor.close()
 
+    @property
+    def rowcount(self) -> int:
+        """Rows affected by the latest data-changing statement."""
+        return self._cursor.rowcount if self._cursor is not None else -1
+
     async def fetchone(self) -> DbRow | None:
         row = await self._cursor.fetchone()
         return DbRow(dict(row)) if row is not None else None

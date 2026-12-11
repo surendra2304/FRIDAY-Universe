@@ -265,6 +265,11 @@ class AsyncCursorWrapper:
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         pass
 
+    @property
+    def rowcount(self) -> int:
+        """Rows affected by the latest data-changing statement."""
+        return self._result.rowcount if self._result is not None else -1
+
     async def fetchone(self) -> DbRow | None:
         if self._result is None:
             return None

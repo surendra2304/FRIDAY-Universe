@@ -117,6 +117,11 @@ MAX_CONCURRENT_TASKS = _parse_concurrency_limit(
 _execution_slots = asyncio.Semaphore(MAX_CONCURRENT_TASKS)
 
 
+def has_local_execution_slot(task_id: str) -> bool:
+    """Only describes this process; absence does not prove a remote worker died."""
+    return task_id in _active_slot_holders
+
+
 async def _run_task_supervised(
     task_id: str,
     webhook_url: str | None,
@@ -143,6 +148,10 @@ async def _run_task_body(
     try:
         orchestrator = OrchestratorCore(store=store)
         final = await orchestrator.run_task(task_id)
+        if final.state in (TaskState.RUNNING, TaskState.PENDING, TaskState.READY, TaskState.VERIFYING):
+            # Another worker may own the durable wave, or its result may
+            # require reconciliation. Do not verify, notify or close its tracker.
+            return
         # TASK-FRG-038: the delegate execute_now path used to do its
         # verification re-run, Sentinel gate and Memora writeback inline
         # on the request. They now run here, after run_task's own
@@ -151,7 +160,9 @@ async def _run_task_body(
         # The flags ride the runner, not the task record: a duplicate
         # submission reuses the live runner and its flags (see
         # _schedule_execution).
-        if require_sentinel or memora_goal is not None:
+        if final.state in (TaskState.COMPLETED, TaskState.FAILED) and (
+            require_sentinel or memora_goal is not None
+        ):
             report = await verification_engine.verify_task(task_id)
             manifest = verification_engine.generate_manifest(task_id, report)
             # TASK-FRG-011: re-settle against THIS battery run, the same
