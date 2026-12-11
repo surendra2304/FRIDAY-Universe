@@ -164,14 +164,19 @@ def implied_vol(price, S, K, T, r, option_type="call", q=0.0,
     _validate(S, K, T, None, r, q)
     price = _finite_number("option price", price)
     tol = _finite_number("solver tolerance", tol)
-    if isinstance(max_iter, bool) or not isinstance(max_iter, int) or max_iter <= 0:
-        raise ValueError("max_iter must be a positive integer")
+    if isinstance(max_iter, bool) or not isinstance(max_iter, int) or not 1 <= max_iter <= 1000:
+        raise ValueError("max_iter must be an integer from 1 to 1000")
     if tol <= 0:
         raise ValueError("solver tolerance must be > 0")
     if T == 0:
         raise ValueError("implied vol is undefined at expiry (T == 0)")
-    disc_r = math.exp(-r * T)
-    disc_q = math.exp(-q * T)
+    try:
+        disc_r = math.exp(-r * T)
+        disc_q = math.exp(-q * T)
+    except OverflowError as exc:
+        raise ValueError("inputs exceed the finite Black-Scholes calculation range") from exc
+    if not math.isfinite(disc_r) or not math.isfinite(disc_q):
+        raise ValueError("inputs exceed the finite Black-Scholes calculation range")
     if option_type == "call":
         lo_bound = max(S * disc_q - K * disc_r, 0.0)
         hi_bound = S * disc_q
