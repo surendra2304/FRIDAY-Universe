@@ -233,7 +233,7 @@ UTP-231,Stratex,redesign,proposed,Keep historical research closure separate from
 UTP-232,Stratex,redesign,implemented,Use the correct archived reopen time across demo side-label aliases
 UTP-233,FRIDAY,redesign,proposed,Keep the real Inference model identity intact when a cached answer is replayed
 UTP-234,Memora,redesign,proposed,Detect an inconsistent fixture service identity before dispatching a stored-memory request
-UTP-235,Sentinel,redesign,proposed,Compare declared private ingress with a local configuration manifest
+UTP-235,Sentinel,redesign,implemented,Compare declared private ingress with a local configuration manifest
 UTP-236,Integration,redesign,proposed,Verify a dummy secret no longer appears in a proposed artifact without rewriting history
 UTP-237,FRIDAY,redesign,proposed,Compare two configured speech modes using the same consented local audio
 UTP-238,FRIDAY,redesign,proposed,Never infer permission to act from a voice name or greeting alone
