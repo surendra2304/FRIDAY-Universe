@@ -1,0 +1,118 @@
+--- a/Futuris/futuris/api/routers/market.py
++++ b/Futuris/futuris/api/routers/market.py
+@@ -1,6 +1,7 @@
+ """Market forecasting: real market data, IntelX context and Memora persistence."""
+ 
+ import asyncio
++from math import isfinite
+ from datetime import datetime, timedelta, timezone
+ UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
+ from typing import Annotated, Any
+@@ -446,33 +447,53 @@
+         )
+     except Exception as exc:
+         logger.warning("market_data_unavailable", error=type(exc).__name__)
+-    source_label = (
+-        f"{getattr(market_data, 'source', '')} "
+-        f"{getattr(market_data, 'provider', '')}"
+-    ).lower()
+-    synthetic_input = "synthetic" in source_label or "simulation" in source_label
++    source = getattr(market_data, "source", None)
++    provider = getattr(market_data, "provider", None)
+     raw_bars = list(getattr(market_data, "bars", []) or [])
++
++    def is_synthetic(source_label: str | None, provider_label: str | None) -> bool:
++        labels = f"{source_label or ''} {provider_label or ''}".lower()
++        return "synthetic" in labels or "simulation" in labels
++
++    synthetic_input = is_synthetic(source, provider) or any(
++        is_synthetic(bar.source, bar.provider) for bar in raw_bars
++    )
++    invalid_input = bool(raw_bars) and (
++        not source or not source.strip() or not provider or not provider.strip()
++        or any(
++            bar.provider != provider
++            or bar.source != source
++            or bar.symbol != clean_sym
++            or bar.timestamp.utcoffset() is None
++            or bar.timestamp > now
++            or not isfinite(bar.close)
++            or bar.close <= 0
++            for bar in raw_bars
++        )
++        or len({bar.timestamp for bar in raw_bars}) != len(raw_bars)
++    )
+     bars = sorted(
+         raw_bars
+-        if market_data and market_data.status == "ok" and not synthetic_input
++        if market_data and market_data.status == "ok" and not (synthetic_input or invalid_input)
+         else [],
+         key=lambda bar: bar.timestamp,
+     )
+     # Need 24 hourly returns for a daily realized-vol estimate and a week of
+-    # closes to measure the observed peak-to-current drawdown.
+-    closes = [float(bar.close) for bar in bars if float(bar.close) > 0]
++    # hourly history for regime context; do not manufacture missing observations.
++    closes = [float(bar.close) for bar in bars]
+     fresh = bool(bars and (now - bars[-1].timestamp).total_seconds() <= 3 * 3600)
+     if len(closes) < 169 or not fresh:
+         last_observed = (
+             max(raw_bars, key=lambda bar: bar.timestamp).timestamp.isoformat()
+-            if raw_bars
++            if raw_bars and not invalid_input
+             else None
+         )
+-        reason = (
+-            "synthetic_input_not_eligible"
+-            if synthetic_input
+-            else "measured_market_data_unavailable"
+-        )
++        if synthetic_input:
++            reason = "synthetic_input_not_eligible"
++        elif invalid_input:
++            reason = "invalid_measured_market_data"
++        else:
++            reason = "measured_market_data_unavailable"
+         raise HTTPException(
+             status_code=503,
+             detail={
+--- a/Futuris/tests/test_utp005_measured_market_abstention.py
++++ b/Futuris/tests/test_utp005_measured_market_abstention.py
+@@ -132,3 +132,37 @@
+         "unit": "USD",
+     }
+     dispatch.assert_not_awaited()
++
++
++@pytest.mark.asyncio
++@pytest.mark.parametrize(
++    "field,value,reason",
++    [
++        ("timestamp", "future", "invalid_measured_market_data"),
++        ("source", "synthetic:fixture:BTC-USD", "synthetic_input_not_eligible"),
++        ("close", float("inf"), "invalid_measured_market_data"),
++    ],
++)
++async def test_bad_bar_cannot_be_labeled_measured(monkeypatch, field, value, reason):
++    from futuris.api.routers import market as market_module
++
++    class BadBarBackbone(FixtureBackbone):
++        async def get_ohlcv(self, symbol, start, end, interval):
++            result = await super().get_ohlcv(symbol, start, end, interval)
++            result.bars[-1] = result.bars[-1].model_copy(
++                update={field: end + timedelta(hours=1) if value == "future" else value}
++            )
++            return result
++
++    dispatch = AsyncMock(return_value=None)
++    monkeypatch.setattr(market_module, "MarketDataBackbone", BadBarBackbone)
++    monkeypatch.setattr(market_module.ecosystem_adapter, "dispatch_market_forecast_to_stratex", dispatch)
++    with pytest.raises(HTTPException) as caught:
++        await market_module._generate_market_prediction(
++            symbol="BTCUSDT", horizon_hours=24, include_intelx=False,
++            include_calendar=False, include_inference=False, forecast_repo=None,
++        )
++    assert caught.value.status_code == 503
++    assert caught.value.detail["reason"] == reason
++    assert caught.value.detail["prediction"] is None
++    dispatch.assert_not_awaited()
