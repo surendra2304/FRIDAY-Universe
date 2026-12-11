@@ -247,7 +247,7 @@ UTP-245,Stratex,redesign,proposed,Validate research provenance and flags without
 UTP-246,Stratex,redesign,proposed,Keep incomplete market bars out of offline research at every time resolution
 UTP-247,Stratex,redesign,proposed,Compare versioned research variants on independent offline fixtures
 UTP-248,Stratex,redesign,proposed,Explain which demo-only constraints won when fixture requests overlap
-UTP-249,Stratex,redesign,proposed,Check numeric units and invalid inputs in an offline research calculator
+UTP-249,Stratex,redesign,implemented,Check numeric units and invalid inputs in an offline research calculator
 UTP-250,Stratex,redesign,proposed,Keep archived depth and chart annotations tied to observed fixture data
 UTP-251,Stratex,redesign,proposed,Record one traceable result from a synthetic research desk
 UTP-252,Stratex,redesign,proposed,Keep simulated scenario comparisons separate from real decision or deployment claims
