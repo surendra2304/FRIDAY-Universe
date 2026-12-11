@@ -1,0 +1,22 @@
+{
+  "claim": "New model nvidia/EgoHand-v2-EA published on Hugging Face by nvidia",
+  "date": "2026-12-11",
+  "discovered_at": "2026-12-11",
+  "evaluation": "pending \u2014 IG-INF-03 gate (benchmarks/evaluate_candidate.py); not admitted, not routed",
+  "filed_by": "discovery-feed",
+  "id": "huggingface-nvidia-egohand-v2-ea",
+  "kind": "model",
+  "name": "nvidia/EgoHand-v2-EA",
+  "provenance": "Filed automatically by the Inference discovery feed (TASK-INF-041) from huggingface on 2026-12-11. Source listing only \u2014 no serve-check, no bench, no free-tier verification has been run on this record.",
+  "route": {
+    "api_key_env": "",
+    "base_url": "",
+    "model_id": "nvidia/EgoHand-v2-EA",
+    "provider": "huggingface"
+  },
+  "schema": "inference.discovery-record/v1",
+  "source": "huggingface",
+  "source_url": "https://huggingface.co/nvidia/EgoHand-v2-EA",
+  "status": "filed",
+  "verification": "pending \u2014 source listing only; not evaluated"
+}
