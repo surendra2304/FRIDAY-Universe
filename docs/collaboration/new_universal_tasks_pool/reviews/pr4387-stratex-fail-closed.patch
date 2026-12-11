@@ -1,0 +1,16 @@
+diff --git a/Stratex/autonomy/run_daemon.py b/Stratex/autonomy/run_daemon.py
+--- a/Stratex/autonomy/run_daemon.py
++++ b/Stratex/autonomy/run_daemon.py
+@@ -685,7 +685,11 @@
+         for venue, adapter in venues.items():
+             try:
+                 getter = getattr(adapter, "get_positions_or_none", None)
+-                live = getter() if callable(getter) else adapter.get_positions()
++                # Legacy get_positions() can return [] after an API error.
++                # Unknown must not be treated as a confirmed empty book.
++                if not callable(getter):
++                    continue
++                live = getter()
+             except Exception as e:
+                 logger.debug(
+                     f"[STRATEX] Venue book read failed for {venue}: {e}"
