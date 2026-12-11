@@ -1,0 +1,97 @@
+WINDOW 2026-12-05 21:04:00 -> 2026-12-07 21:04:00 lines: 4265
+first: 1796484849.397920 friday-universe-vnic python[2565506]: [2026-12-05 21:04:09] [INFO] [cortex]: HTTP Request: GET http://10.0.0.121:8001/ready "HTTP/1.1 200 OK"
+last: 1796657575.428532 friday-universe-vnic python[773]: INFO:     127.0.0.1:57802 - "GET /v1/friday/self_healing HTTP/1.1" 200 OK
+ready probes: 2572 200: 2572 non-200: 0
+max ready gaps (s): [(35936, '12-07 04:26', '12-07 14:25'), (2738, '12-06 18:35', '12-06 19:20'), (1455, '12-06 16:32', '12-06 16:57'), (1407, '12-07 04:01', '12-07 04:24'), (935, '12-07 03:32', '12-07 03:48')]
+sendMessage POSTs: 5
+  SEND: 1796501372.807646 friday-universe-vnic python[2565506]: [2026-12-06 01:39:32] [INFO] [cortex]: HTTP Request: POST https://api.telegram.org/bot***/sendMessage "HTTP/1.1 200 OK"
+  SEND: 1796524151.012496 friday-universe-vnic python[2565506]: [2026-12-06 07:59:10] [INFO] [cortex]: HTTP Request: POST https://api.telegram.org/bot***/sendMessage "HTTP/1.1 200 OK"
+  SEND: 1796549649.707006 friday-universe-vnic python[2565506]: [2026-12-06 15:04:09] [INFO] [cortex]: HTTP Request: POST https://api.telegram.org/bot***/sendMessage "HTTP/1.1 200 OK"
+  SEND: 1796571661.906739 friday-universe-vnic python[2565506]: [2026-12-06 21:11:01] [INFO] [cortex]: HTTP Request: POST https://api.telegram.org/bot***/sendMessage "HTTP/1.1 200 OK"
+  SEND: 1796598736.197304 friday-universe-vnic python[4026776]: [2026-12-07 04:42:16] [INFO] [cortex]: HTTP Request: POST https://api.telegram.org/bot***/sendMessage "HTTP/1.1 200 OK"
+ai_universe lines: 3
+  AIU: 1796576072.097766 friday-universe-vnic python[2565506]: [2026-12-06 22:24:30] [WARNING] [cortex]: circuit[ai_universe] CLOSED -> OPEN (3 consecutive failures)
+  AIU: 1796576223.114977 friday-universe-vnic python[2565506]: [2026-12-06 22:27:03] [WARNING] [cortex]: circuit[ai_universe] OPEN -> CLOSED (probe succeeded)
+  AIU: 1796622843.015249 friday-universe-vnic python[4026776]: [2026-12-07 11:24:00] [WARNING] [cortex]: circuit[ai_universe] CLOSED -> OPEN (3 consecutive failures)
+match escalat: 0
+match self-healing: 10
+match delivered: 0
+match suppressed: 0
+match breach: 0
+match notifier: 0
+match ratio-check: 0
+match deterministic fallback: 5
+match pool-dispose: 0
+match pool dispose: 0
+health lines: 448
+self_healing endpoint lines: 203
+risk/report lines: 0
+ERROR lines: 22
+WARN lines: 64
+  ERR: 1796575944.100062 friday-universe-vnic python[2565506]: [2026-12-06 22:22:19] [ERROR] [cortex]: Exception in callback <bound method SSLProtocol.connection_made of <uvloop.loop.SSLProtocol object at 0x
+  ERR: 1796583645.107524 friday-universe-vnic python[4026776]: [2026-12-07 00:30:44] [ERROR] [cortex]: agent budget store: database load failed (TimeoutError: ); falling back to the in-process mirror
+  ERR: 1796584801.608392 friday-universe-vnic python[4026776]: [2026-12-07 00:50:00] [ERROR] [cortex]: Schema bootstrap failed: (oracledb.exceptions.DatabaseError) DPY-4011: the database or network closed th
+  ERR: 1796616715.214480 friday-universe-vnic python[4026776]: [2026-12-07 09:41:45] [ERROR] [cortex]: Exception in callback <bound method SSLProtocol.connection_made of <uvloop.loop.SSLProtocol object at 0x
+  ERR: 1796616720.708953 friday-universe-vnic python[4026776]: [2026-12-07 09:42:00] [ERROR] [cortex]: Exception in callback <bound method SSLProtocol.connection_made of <uvloop.loop.SSLProtocol object at 0x
+  ERR: 1796616827.099984 friday-universe-vnic python[4026776]: [2026-12-07 09:43:42] [ERROR] [cortex]: Exception in callback <bound method SSLProtocol.connection_made of <uvloop.loop.SSLProtocol object at 0x
+  ERR: 1796617448.318797 friday-universe-vnic python[4026776]: [2026-12-07 09:54:07] [ERROR] [cortex]: Exception in callback <bound method SSLProtocol.connection_made of <uvloop.loop.SSLProtocol object at 0x
+  ERR: 1796619622.407128 friday-universe-vnic python[4026776]: [2026-12-07 10:30:14] [ERROR] [cortex]: Exception in callback <bound method SSLProtocol.connection_made of <uvloop.loop.SSLProtocol object at 0x
+  ERR: 1796619825.811314 friday-universe-vnic python[4026776]: [2026-12-07 10:33:39] [ERROR] [cortex]: Exception in callback <bound method SSLProtocol.connection_made of <uvloop.loop.SSLProtocol object at 0x
+  ERR: 1796620825.617102 friday-universe-vnic python[4026776]: [2026-12-07 10:50:14] [ERROR] [cortex]: Exception in callback <bound method SSLProtocol.connection_made of <uvloop.loop.SSLProtocol object at 0x
+  ERR: 1796622078.805114 friday-universe-vnic python[4026776]: [2026-12-07 11:11:08] [ERROR] [cortex]: Exception in callback <bound method SSLProtocol.connection_made of <uvloop.loop.SSLProtocol object at 0x
+  ERR: 1796629261.862281 friday-universe-vnic python[4026776]: [2026-12-07 13:10:24] [ERROR] [cortex]: Exception in callback <bound method SSLProtocol.connection_made of <uvloop.loop.SSLProtocol object at 0x
+  WARN: 1796493175.905119 friday-universe-vnic python[2565506]: [2026-12-05 23:22:55] [WARNING] [cortex]: FRIDAY authentication attempt with invalid API key rejected (client=unknown path=unknown).
+  WARN: 1796493178.198251 friday-universe-vnic python[2565506]: [2026-12-05 23:22:58] [WARNING] [cortex]: FRIDAY authentication attempt with missing API key rejected (client=127.0.0.1 path=/v1/friday/self_hea
+  WARN: 1796493187.801370 friday-universe-vnic python[2565506]: [2026-12-05 23:23:07] [WARNING] [cortex]: FRIDAY authentication attempt with missing API key rejected (client=127.0.0.1 path=/v1/friday/self_hea
+  WARN: 1796493187.908603 friday-universe-vnic python[2565506]: [2026-12-05 23:23:07] [WARNING] [cortex]: FRIDAY authentication attempt with missing API key rejected (client=127.0.0.1 path=/v1/friday/self_hea
+  WARN: 1796493188.006155 friday-universe-vnic python[2565506]: [2026-12-05 23:23:08] [WARNING] [cortex]: FRIDAY authentication attempt with missing API key rejected (client=127.0.0.1 path=/v1/friday/self_hea
+  WARN: 1796496736.135217 friday-universe-vnic python[2565506]: [2026-12-06 00:22:16] [WARNING] [cortex]: FRIDAY authentication attempt with invalid API key rejected (client=unknown path=unknown).
+  WARN: 1796496736.244758 friday-universe-vnic python[2565506]: [2026-12-06 00:22:16] [WARNING] [cortex]: FRIDAY authentication attempt with invalid API key rejected (client=unknown path=unknown).
+  WARN: 1796507342.405614 friday-universe-vnic python[2565506]: [2026-12-06 03:19:02] [WARNING] [cortex]: FRIDAY authentication attempt with missing API key rejected (client=127.0.0.1 path=/v1/friday/self_hea
+  WARN: 1796507342.536875 friday-universe-vnic python[2565506]: [2026-12-06 03:19:02] [WARNING] [cortex]: FRIDAY authentication attempt with missing API key rejected (client=127.0.0.1 path=/v1/friday/self_hea
+  WARN: 1796507342.604477 friday-universe-vnic python[2565506]: [2026-12-06 03:19:02] [WARNING] [cortex]: FRIDAY authentication attempt with missing API key rejected (client=127.0.0.1 path=/v1/friday/self_hea
+  WARN: 1796507342.614966 friday-universe-vnic python[2565506]: [2026-12-06 03:19:02] [WARNING] [cortex]: FRIDAY authentication attempt with missing API key rejected (client=127.0.0.1 path=/v1/friday/self_hea
+  WARN: 1796507510.720678 friday-universe-vnic python[2565506]: [2026-12-06 03:21:50] [WARNING] [cortex]: FRIDAY authentication attempt with missing API key rejected (client=127.0.0.1 path=/v1/friday/self_hea
+PIDs in window: ['2565506', '4026776', '773']
+lifecycle 'Stopped Cortex': 0
+lifecycle 'Started Cortex': 0
+lifecycle 'Main process exited': 1
+    1796582415.110182 friday-universe-vnic systemd[1]: Cortex.service: Main process exited, code=killed, status=9/KILL
+lifecycle 'Failed with result': 1
+    1796582415.115133 friday-universe-vnic systemd[1]: Cortex.service: Failed with result 'signal'.
+lifecycle 'Reached target': 0
+lifecycle 'Stopping Cortex': 0
+lifecycle 'Startup finished': 0
+lifecycle 'Boot ': 2
+    -- Boot cb3e7b456d884974a87acfb986af2e1b --
+    -- Boot c7a205adeb82409c95840b911bc7430b --
+last pre-reboot probe: 1796657573.491824 friday-universe-vnic python[773]: [2026-12-07 21:02:53] [INFO] [cortex]: HTTP Request: GET http://10.0.0.121:8001/ready "HTTP/1.1 200 OK"
+lines since reboot 19:53: 241
+  POST-REBOOT: 1796653430.698554 friday-universe-vnic systemd[1]: Started FRIDAY Universe - Autonomous Operations Engine.
+  POST-REBOOT: 1796653479.699388 friday-universe-vnic python[773]: [2026-12-07 19:54:39] [INFO] [cortex]: Registered web property: site_storefront (E-Commerce Storefront) in production
+  POST-REBOOT: 1796653479.699388 friday-universe-vnic python[773]: [2026-12-07 19:54:39] [INFO] [cortex]: Registered web property: site_main (Corporate Marketing Portal) in production
+  POST-REBOOT: 1796653479.699388 friday-universe-vnic python[773]: [2026-12-07 19:54:39] [INFO] [cortex]: Registered web property: app_dashboard (SaaS Web Application Dashboard) in production
+  POST-REBOOT: 1796653479.699388 friday-universe-vnic python[773]: [2026-12-07 19:54:39] [INFO] [cortex]: Registered web property: site_friday_universe (FRIDAY Universe Central Portal) in production
+  POST-REBOOT: 1796653479.699388 friday-universe-vnic python[773]: [2026-12-07 19:54:39] [INFO] [cortex]: Registered web property: site_staging (Staging Testing Environment) in staging
+DONE-CTX017-PROBE
+=== service state ===
+active
+MainPID=773
+NRestarts=0
+ActiveState=active
+SubState=running
+=== health/ready ===
+health 200 2.218973s
+ready 200 4.797247s
+status 200 0.122040s
+=== fix present ===
+4
+1000:class EscalationNotifier:
+=== endpoint snapshot (key read inside shell only, never printed) ===
+envfile: 
+ENDPOINT-SKIPPED: no key found in service env
+=== load/uptime ===
+3.75 3.19 2.23 2/261 4175
+ 21:07:32 up  1:14,  0 users,  load average: 3.75, 3.19, 2.23
+               total        used        free      shared  buff/cache   available
+Mem:             956         331          73           0         550         472
