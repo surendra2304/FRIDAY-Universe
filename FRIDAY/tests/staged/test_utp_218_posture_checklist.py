@@ -31,10 +31,11 @@ def test_stale_missing_unknown_and_future_records_are_not_checked():
             {"category": "missing time", "status": "clear", "source_ref": "fixture:m"},
             {"category": "unknown", "status": "safe", "observed_at": "2026-12-11T09:00:00Z", "source_ref": "fixture:u"},
             {"category": "future", "status": "concern", "observed_at": "2026-12-12T09:00:00Z", "source_ref": "fixture:f", "owner_action_eligible": True},
+            {"category": "malformed status", "status": ["clear"], "observed_at": "2026-12-11T09:00:00Z", "source_ref": "fixture:x"},
         ],
         now=NOW,
     )
-    assert [item.state for item in items] == ["not_checked"] * 4
+    assert [item.state for item in items] == ["not_checked"] * 5
     assert all(not item.optional_owner_action for item in items)
 
 
