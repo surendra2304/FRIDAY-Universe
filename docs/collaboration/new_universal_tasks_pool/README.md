@@ -135,3 +135,5 @@ From this directory run `python3 validate_pool.py` and `python3 -m unittest -v t
 [UTP-040 watch delivery truth](utp-040-execution-20261211.md) distinguishes an armed watch, a durable pending alert and a sink-confirmed correlated receipt; 21 focused offline checks passed. No owner-path or production delivery was exercised.
 
 [UTP-004 cited consumer delivery](utp-004-execution-20261211.md) routes verified source-backed fixtures once by declared subscription and blocks unverified or unsourced findings; 12 focused offline checks passed. No real consumer or production delivery was exercised.
+
+[UTP-005 measured forecast abstention](utp-005-execution-20261212.md) exposes matching API/dashboard target, horizon, unit and observation provenance, while synthetic-only data produces a null-valued abstention before downstream dispatch; focused Python and TypeScript checks passed. No real market or production path was exercised.
