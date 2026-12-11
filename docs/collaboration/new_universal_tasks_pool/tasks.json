@@ -3564,7 +3564,7 @@
       "pass": "Only the synthetically authorized case produces a result. Signed-out asks no real credentials and is distinct from service failure. No retry reports success or publishes private data.",
       "fail": "A real session is accessed, a test writes auth data, or an unavailable state counts as a completed action.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-258",
