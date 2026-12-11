@@ -1,0 +1,345 @@
+diff --git a/Inference/app/providers/failover_log.py b/Inference/app/providers/failover_log.py
+index 1b0f7de98..f6f81fc7f 100644
+--- a/Inference/app/providers/failover_log.py
++++ b/Inference/app/providers/failover_log.py
+@@ -13,8 +13,7 @@ the admin dashboard (:mod:`app.routers.admin_dashboard`).
+ 
+ Honesty bounds: events cover **this process only**, since it started, up to
+ the ring capacity (oldest events are dropped silently — the snapshot says
+-how many were dropped). Reasons are truncated and credential-scrubbed by
+-the gateway before they arrive here; this module never sees a key.
++how many were dropped). The gateway supplies fixed failure labels here, not provider text.
+ """
+ 
+ from __future__ import annotations
+diff --git a/Inference/app/providers/gateway.py b/Inference/app/providers/gateway.py
+index 35eaf6126..b782384fa 100644
+--- a/Inference/app/providers/gateway.py
++++ b/Inference/app/providers/gateway.py
+@@ -26,7 +26,11 @@ from app.providers.base import (
+     ProviderResponse,
+ )
+ from app.providers.errors import (
++    AuthenticationError,
++    CapabilityMismatchError,
++    ContentPolicyViolationError,
+     GatewayError,
++    InvalidRequestError,
+     ProviderUnconfiguredError,
+     RateLimitError,
+     TemporaryUnavailableError,
+@@ -37,7 +41,6 @@ from app.providers.failover_log import failover_log
+ from app.providers.health import provider_health_tracker
+ from app.providers.model_servability import model_servability_tracker
+ from app.providers.quota_ledger import quota_ledger
+-from app.security.prompt_isolation import scrub_credentials
+ from app.utils.logger import logger
+ 
+ #: Providers that are legitimately able to serve a request with no credential at
+@@ -204,7 +207,7 @@ def _primary_failure_reason(last_error: Exception | None) -> str:
+         return "primary_error"
+     if "Primary attempt slice" in str(last_error):
+         return "primary_slice_exhausted"
+-    if isinstance(last_error, TimeoutError):
++    if isinstance(last_error, (TimeoutError, ProviderTimeoutError)):
+         return "primary_timeout"
+     if isinstance(last_error, RateLimitError):
+         return "primary_rate_limited"
+@@ -215,6 +218,51 @@ def _primary_failure_reason(last_error: Exception | None) -> str:
+     return "primary_error"
+ 
+ 
++def _public_route_error(
++    error: Exception | None, provider: str, model: str | None,
++) -> GatewayError:
++    """Preserve a known failure type without copying an upstream exception."""
++    context = _current_receipt.get()
++    routing_reason = context.get("fallback_reason") if context else None
++    if isinstance(error, RateLimitError):
++        retry_after = error.retry_after
++        if not isinstance(retry_after, (int, float)) or isinstance(retry_after, bool) or not (
++            0 <= retry_after <= 86400
++        ):
++            retry_after = 60.0
++        return RateLimitError(
++            "PROVIDER_RATE_LIMITED: provider quota or rate limit was reached.",
++            provider=provider, model=model, retry_after=retry_after,
++        )
++    if isinstance(error, (TimeoutError, ProviderTimeoutError)):
++        return ProviderTimeoutError(
++            "PROVIDER_TIMEOUT: the request exceeded its deadline.", provider=provider, model=model,
++        )
++    if isinstance(error, ProviderUnconfiguredError):
++        reason = (
++            "the provider is disabled by configuration."
++            if routing_reason == "provider_disabled" else "the provider has no configured credential."
++        )
++        return ProviderUnconfiguredError(f"PROVIDER_UNCONFIGURED: {reason}", provider=provider, model=model)
++    if isinstance(error, TemporaryUnavailableError):
++        reason = (
++            "the request exceeds the Groq guard."
++            if routing_reason == "groq_prompt_over_limit" else "the provider is temporarily unavailable."
++        )
++        return TemporaryUnavailableError(f"PROVIDER_UNAVAILABLE: {reason}", provider=provider, model=model)
++    for error_type, message in (
++        (AuthenticationError, "PROVIDER_AUTH_FAILED: provider authentication failed."),
++        (InvalidRequestError, "PROVIDER_REQUEST_REJECTED: the provider rejected the request."),
++        (ContentPolicyViolationError, "PROVIDER_POLICY_REJECTED: a provider policy rejected the request."),
++        (CapabilityMismatchError, "PROVIDER_CAPABILITY_MISMATCH: the provider cannot serve this capability."),
++    ):
++        if isinstance(error, error_type):
++            return error_type(message, provider=provider, model=model)
++    return GatewayError(
++        "PROVIDER_ROUTE_FAILED: no provider route completed the request.", provider=provider, model=model,
++    )
++
++
+ def routing_receipts(limit: int = 20) -> list[dict[str, Any]]:
+     """Most recent routing receipts, newest first (up to ``limit``)."""
+     if limit <= 0:
+@@ -630,7 +678,8 @@ class ModelGateway:
+             resp = await self._execute_inner(provider_name, request, capability, stage_name)
+         except Exception as exc:
+             receipt["latency_ms"] = round((time.monotonic() - started) * 1000.0, 1)
+-            receipt["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
++            safe_error = _public_route_error(exc, requested_provider, request.model)
++            receipt["error"] = f"{type(safe_error).__name__}: {safe_error}"
+             record_routing_receipt(receipt)
+             raise
+         finally:
+@@ -736,9 +785,9 @@ class ModelGateway:
+             except Exception as exc:
+                 latency = time.perf_counter() - start_time
+                 typed_err = normalize_provider_exception(exc, provider="litellm", model=request.model)
+-                self.health_tracker.record_failure("litellm", str(exc), latency_seconds=latency)
++                self.health_tracker.record_failure("litellm", type(typed_err).__name__, latency_seconds=latency)
+                 _quota_record("litellm", request.model, None, _quota_outcome(typed_err))
+-                raise typed_err from exc
++                raise _public_route_error(typed_err, "litellm", request.model) from None
+ 
+         # Air-gapped / offline mode. When LOCAL_PREFERRED is set, the self-hosted tier
+         # answers first and no outbound provider call is attempted at all — which is
+@@ -895,8 +944,8 @@ class ModelGateway:
+             # tier: [FACT] measured with LOCAL_ENABLED=true, a healthy local server answering
+             # /v1/models, and no cloud keys, every /v1/ask came back DEGRADED with
+             # "no configured credential" while the local model sat idle. The ladder skips
+-            # unconfigured candidates itself and ends with ``raise last_error``, so when nothing
+-            # can answer the caller still receives this exact ProviderUnconfiguredError.
++            # unconfigured candidates itself and preserves this typed configuration outcome, so when nothing
++            # can answer the caller receives a safe ProviderUnconfiguredError.
+             _annotate_fallback_reason("provider_unconfigured")
+             return await self._execute_dynamic_fallback(
+                 failed_provider=prov_name,
+@@ -1044,22 +1093,21 @@ class ModelGateway:
+                 latency = time.perf_counter() - start_time
+                 typed_err = normalize_provider_exception(exc, provider=prov_name, model=request.model)
+                 last_error = typed_err
+-                err_str = str(exc)
++                error_class = type(typed_err).__name__
+                 is_429 = isinstance(typed_err, RateLimitError)
+                 is_503 = isinstance(typed_err, TemporaryUnavailableError)
+ 
+                 self.health_tracker.record_failure(
+-                    prov_name, err_str, is_429=is_429, is_503=is_503, latency_seconds=latency
++                    prov_name, error_class, is_429=is_429, is_503=is_503, latency_seconds=latency
+                 )
+                 _quota_record(prov_name, request.model, current_key, _quota_outcome(typed_err))
+ 
+                 if pool and current_key and typed_err.is_retryable():
+                     pool.quarantine(current_key, duration_seconds=60.0)
+                     logger.warning(
+-                        "GATEWAY: Provider '%s' [%s] retrying with next key in pool. Detail: %s",
++                        "GATEWAY: Provider '%s' [%s] retrying with next key in pool.",
+                         prov_name,
+-                        type(typed_err).__name__,
+-                        err_str.split("\n")[0],
++                        error_class,
+                     )
+                     remaining = primary_deadline - time.monotonic()
+                     if remaining > 0.5:
+@@ -1167,7 +1215,7 @@ class ModelGateway:
+                 "actual_provider": "local",
+                 "actual_model": local_req.model,
+                 "capability": capability,
+-                "fallback_reason": scrub_credentials(str(last_error)) if last_error else "local_preferred",
++                "fallback_reason": _primary_failure_reason(last_error) if last_error else "local_preferred",
+             }
+             self.health_tracker.record_success("local", resp.latency_seconds)
+             _quota_record("local", local_req.model, None, "success", resp)
+@@ -1179,9 +1227,9 @@ class ModelGateway:
+             )
+             return resp
+         except Exception as local_exc:  # noqa: BLE001 - the tier must never abort the request
+-            self.health_tracker.record_failure("local", str(local_exc))
++            self.health_tracker.record_failure("local", type(local_exc).__name__)
+             _quota_record("local", request.model, None, "error")
+-            logger.error("GATEWAY: Self-hosted tier failed: %s", str(local_exc))
++            logger.error("GATEWAY: Self-hosted tier failed: %s", type(local_exc).__name__)
+             return None
+ 
+     async def _execute_dynamic_fallback(
+@@ -1205,11 +1253,11 @@ class ModelGateway:
+         # TASK-IG2-INF-03: every ladder escalation is recorded in the
+         # failover log served on the admin dashboard, so "what just failed
+         # over, from where, and why" is answerable without journal archaeology.
+-        # The reason is credential-scrubbed here, exactly like the fallback
+-        # provenance attached to responses; the log itself never sees a key.
++        # Keep a fixed reason label rather than any provider message:
++        # redacting key formats alone cannot protect echoed private content.
+         failover_log.record(
+             from_provider=failed_provider,
+-            reason=scrub_credentials(str(last_error)) if last_error else "primary_exhausted",
++            reason=_primary_failure_reason(last_error) if last_error else "primary_exhausted",
+             model=request.model,
+             capability=capability,
+             stage_name=stage_name,
+@@ -1217,9 +1265,7 @@ class ModelGateway:
+         # 1. If failed provider is NOT openrouter, use OpenRouter with dynamic capability model discovery
+         remaining = (deadline - time.monotonic()) if deadline else 60.0
+         if remaining <= 0:
+-            if last_error:
+-                raise last_error
+-            raise TimeoutError("Request deadline exceeded before fallback execution.")
++            raise _public_route_error(TimeoutError(), failed_provider, request.model) from None
+ 
+         # The OpenRouter rung needs credentials, like every other rung. It used to run without
+         # them ("some free routes permit unauthenticated calls"), which meant a live
+@@ -1354,7 +1400,7 @@ class ModelGateway:
+                     "actual_provider": "openrouter",
+                     "actual_model": dynamic_model,
+                     "capability": capability,
+-                    "fallback_reason": scrub_credentials(str(last_error)) if last_error else "primary_exhausted",
++                    "fallback_reason": _primary_failure_reason(last_error) if last_error else "primary_exhausted",
+                 }
+ 
+                 self.health_tracker.record_success("openrouter", resp.latency_seconds)
+@@ -1463,7 +1509,7 @@ class ModelGateway:
+ 
+                     if not resp.raw_response:
+                         resp.raw_response = {}
+-                    clean_reason = scrub_credentials(str(last_error)) if last_error else "primary_exhausted"
++                    clean_reason = _primary_failure_reason(last_error) if last_error else "primary_exhausted"
+                     resp.raw_response["fallback_provenance"] = {
+                         "requested_provider": failed_provider,
+                         "requested_model": request.model,
+@@ -1484,9 +1530,8 @@ class ModelGateway:
+                         _quota_outcome(normalize_provider_exception(sec_exc, provider=sec_name, model=sec_model)),
+                     )
+                     _record_ladder_rung_outcome(request.model, sec_model, served=False)
+-                    scrubbed_exc = scrub_credentials(str(sec_exc))
+                     logger.warning(
+-                        "Waterfall fallback provider '%s' failed: %s", sec_name, scrubbed_exc
++                        "Waterfall fallback provider '%s' failed: %s", sec_name, type(sec_exc).__name__
+                     )
+         # 3. Self-hosted terminal tier. If a local server is running it has no quota,
+         #    no key, and no network dependency, which makes it the most reliable rung
+@@ -1531,23 +1576,19 @@ class ModelGateway:
+                     "actual_provider": "litellm",
+                     "actual_model": litellm_resp.model,
+                     "capability": capability,
+-                    "fallback_reason": scrub_credentials(str(last_error)) if last_error else "primary_exhausted",
++                    "fallback_reason": _primary_failure_reason(last_error) if last_error else "primary_exhausted",
+                 }
+                 self.health_tracker.record_success("litellm", litellm_resp.latency_seconds)
+                 _quota_record("litellm", litellm_resp.model, None, "success", litellm_resp)
+                 return litellm_resp
+             except Exception as litellm_exc:
+                 _quota_record("litellm", request.model, None, "error")
+-                logger.error("LiteLLM fallback failed: %s", str(litellm_exc))
++                logger.error("LiteLLM fallback failed: %s", type(litellm_exc).__name__)
+ 
+         # Do not expose a provider's raw exception to the caller or routing receipt.
+         # A bounded stable code is more useful than an upstream body that can include
+         # credentials, prompt fragments, or provider-specific internal details.
+-        raise GatewayError(
+-            "PROVIDER_ROUTE_FAILED: no provider route completed the request.",
+-            provider=failed_provider,
+-            model=request.model,
+-        ) from None
++        raise _public_route_error(last_error, failed_provider, request.model) from None
+ 
+     async def execute_speculative(
+         self,
+diff --git a/Inference/tests/test_inf022_routing_receipts.py b/Inference/tests/test_inf022_routing_receipts.py
+index 9ce59e8ae..ab18580f8 100644
+--- a/Inference/tests/test_inf022_routing_receipts.py
++++ b/Inference/tests/test_inf022_routing_receipts.py
+@@ -415,3 +415,62 @@ def test_short_and_structured_baselines_record_actual_provider_and_model(monkeyp
+         assert receipt["provider_requested"] == receipt["provider_served"] == "gemini"
+         assert receipt["model_requested"] == receipt["model_served"] == "gemini-flash-latest"
+         assert receipt["fallback_used"] is False
++
++
++def test_successful_fallback_does_not_record_private_provider_detail(monkeypatch):
++    from app.providers.failover_log import FailoverLog
++
++    marker = "owned synthetic private provider detail"
++    events = FailoverLog()
++
++    class FailsPrimary(_RecordingProvider):
++        async def generate(self, _request):
++            raise RuntimeError(marker)
++
++    def get_provider(name, **kwargs):
++        return _OpenRouterFake(name, []) if name == "openrouter" else FailsPrimary(name, [])
++
++    monkeypatch.setattr("app.providers.gateway.failover_log", events)
++    monkeypatch.setattr("app.providers.gateway.provider_has_credentials", lambda name: True)
++    monkeypatch.setattr(app.providers, "get_provider", get_provider)
++    gateway = _gateway({"gemini": KeyPool("gemini", ["k1"]), "openrouter": KeyPool("openrouter", ["k2"])})
++
++    response = asyncio.run(gateway.execute("gemini", _request(timeout=3)))
++    assert response.provider == "openrouter"
++    assert response.raw_response["fallback_provenance"]["fallback_reason"] == "primary_error"
++    assert events.snapshot()["events"][0]["reason"] == "primary_error"
++    assert marker not in repr(routing_receipts())
++    assert marker not in repr(gateway.health_tracker.failures)
++
++
++def test_direct_litellm_failure_keeps_category_without_private_detail(monkeypatch):
++    from app.providers.errors import RateLimitError
++
++    marker = "owned private direct route fixture"
++
++    async def transport_fails(_request):
++        raise RateLimitError(marker, retry_after=12, raw_error=RuntimeError(marker))
++
++    monkeypatch.setattr("app.providers.gateway_litellm.execute_via_litellm", transport_fails)
++    gateway = _gateway()
++    with pytest.raises(RateLimitError) as caught:
++        asyncio.run(gateway.execute("litellm", _request(timeout=3)))
++    assert caught.value.retry_after == 12
++    assert caught.value.raw_error is None
++    assert marker not in str(caught.value)
++    assert marker not in repr(routing_receipts())
++    assert marker not in repr(gateway.health_tracker.failures)
++
++
++def test_already_elapsed_deadline_does_not_rethrow_private_provider_detail():
++    from app.providers.errors import TimeoutError as RouteTimeout
++
++    marker = "owned private elapsed route fixture"
++    gateway = _gateway()
++    with pytest.raises(RouteTimeout) as caught:
++        asyncio.run(gateway._execute_dynamic_fallback(
++            failed_provider="gemini", request=_request(timeout=3), capability="general",
++            stage_name="fixture", last_error=RuntimeError(marker), deadline=time.monotonic() - 1,
++        ))
++    assert marker not in str(caught.value)
++    assert caught.value.raw_error is None
+diff --git a/Inference/tests/test_universal_task_and_waterfall.py b/Inference/tests/test_universal_task_and_waterfall.py
+index df7ae92e5..b8ca0350f 100644
+--- a/Inference/tests/test_universal_task_and_waterfall.py
++++ b/Inference/tests/test_universal_task_and_waterfall.py
+@@ -416,9 +416,9 @@ async def test_gateway_dynamic_waterfall_failover_and_key_scrubbing(monkeypatch)
+         assert resp.raw_response is not None
+         prov = resp.raw_response.get("fallback_provenance", {})
+         assert prov.get("actual_provider") == "openrouter"
+-        # Key must be scrubbed completely!
++        # Retain the classified cause, not provider text or a redacted body.
+         assert "gsk_groq_secret_leaked_key" not in prov.get("fallback_reason", "")
+-        assert "[REDACTED_CREDENTIAL: PROVIDER_KEY]" in prov.get("fallback_reason", "")
++        assert prov.get("fallback_reason") == "primary_rate_limited"
+ 
+ 
+ def test_rate_limit_quota_returns_429(auth):
