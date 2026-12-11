@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { fetchPeers, triggerForecast, triggerDemoSeed, triggerMarketForecast, requestUniversePrediction } from '../api/client';
+import { formatMarketForecastSummary } from '../utils/marketForecast';
 import { EcosystemOverview, PeerAgent } from '../api/types';
 import { Radio, CheckCircle, AlertTriangle, XCircle, RefreshCw, Zap, Server, Activity, ShieldCheck, Shield, Cpu, Terminal, Database } from 'lucide-react';
 
@@ -45,7 +46,7 @@ export const EcosystemPage: React.FC = () => {
     setActionMsg(null);
     try {
       const fc = await triggerMarketForecast('BTCUSDT');
-      setActionMsg(`Successfully generated BTCUSDT market forecast! Regime: ${fc.regime_outlook.current} (${fc.regime_outlook.predicted_direction}), Volatility Prob: ${(fc.volatility_forecast.probability * 100).toFixed(1)}%, IntelX: ${fc.intelx_context_included ? 'ONLINE' : 'FALLBACK'}, Stratex Dispatch: SENT`);
+      setActionMsg(formatMarketForecastSummary(fc));
     } catch (err: unknown) {
       setActionMsg(err instanceof Error ? err.message : 'Failed to generate market forecast');
     } finally {
