@@ -498,7 +498,7 @@
       "pass": "The normal result links the supported quote to its source and excludes the unsupported quote from verified claims. On synthesis failure the receipt retains the raw findings with their original source IDs and an explicit unsynthesized state, and supplies zero newly verified claims downstream.",
       "fail": "Neither a stale prior summary nor raw search text is presented as a new verified synthesis. A recovered attempt is counted separately from the failed receipt.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-037",
