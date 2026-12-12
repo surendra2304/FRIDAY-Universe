@@ -69,17 +69,11 @@ jobs:
             gh issue create --title "$TITLE" --body "$BODY"
           fi
 
-      - name: Recover — close the alert when freshness is back
-        if: success()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          EXISTING=$(gh issue list --search "[BACKUP-ALERT] in:title state:open" --json number --jq '.[0].number')
-          if [ -n "$EXISTING" ]; then
-            gh issue comment "$EXISTING" --body "Backup Watchdog run ${{ github.run_id }}: freshness check PASSED — a complete backup is within the 30h window again. Closing this alert."
-            gh issue close "$EXISTING"
-          fi
-
+  # NOTE: there is deliberately NO Recover step in either freshness job.
+  # The [BACKUP-ALERT] issue is SHARED by both servers, so closing it
+  # from one server's success would hide the other server's staleness
+  # (Server 1 was fresh while Server 2 had zero complete backups).
+  # The `recover` job below closes it only when BOTH jobs pass.
   freshness-server2:
     name: Check backup freshness on Server 2 (TASK-REL-096)
     runs-on: ubuntu-latest
@@ -112,4 +106,24 @@ jobs:
             gh issue comment "$EXISTING" --body "$BODY"
           else
             gh issue create --title "$TITLE" --body "$BODY"
+          fi
+
+  # The [BACKUP-ALERT] issue is shared by both servers (both freshness
+  # jobs comment/create the same title). It must close only when BOTH
+  # servers are fresh: `needs` + the default success condition means
+  # this job is skipped if either freshness job fails, so a stale
+  # Server 2 can never be hidden by a fresh Server 1 again.
+  recover:
+    name: Close the alert only when both servers are fresh
+    needs: [freshness, freshness-server2]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Recover — close the alert when both servers are fresh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          EXISTING=$(gh issue list --search "[BACKUP-ALERT] in:title state:open" --json number --jq '.[0].number')
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "Backup Watchdog run ${{ github.run_id }}: freshness checks PASSED on BOTH Server 1 and Server 2 — a complete backup is within the 30h window on each. Closing this alert."
+            gh issue close "$EXISTING"
           fi
