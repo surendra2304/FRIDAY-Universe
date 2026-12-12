@@ -1,5 +1,6 @@
 import type {
   Forecast,
+  MarketForecastResponse,
   Outcome,
   CalibrationCurve,
   BacktestRun,
@@ -129,7 +130,9 @@ export async function triggerDemoSeed(): Promise<{ status: string; message: stri
   return handleResponse<{ status: string; message: string }>(res, 'Failed to trigger seed');
 }
 
-export async function triggerMarketForecast(symbol: string = 'BTCUSDT'): Promise<any> {
+export async function triggerMarketForecast(
+  symbol: string = 'BTCUSDT',
+): Promise<MarketForecastResponse> {
   const res = await fetch(`/v1/futuris/forecast`, {
     method: 'POST',
     headers: getHeaders(),
@@ -140,7 +143,10 @@ export async function triggerMarketForecast(symbol: string = 'BTCUSDT'): Promise
       include_inference: true,
     }),
   });
-  return handleResponse<any>(res, `Failed to generate market forecast for ${symbol}`);
+  return handleResponse<MarketForecastResponse>(
+    res,
+    `Failed to generate market forecast for ${symbol}`,
+  );
 }
 
 export async function fetchUniverseMatrix(): Promise<UniverseMatrixResponse> {

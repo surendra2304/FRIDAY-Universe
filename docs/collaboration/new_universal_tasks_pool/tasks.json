@@ -43,7 +43,7 @@
       "pass": "Both baseline receipts identify the actual provider and model. The delayed call yields a valid fallback with the actual provider or typed timeout within the configured total deadline. The caller sees a stable error code or valid fallback result without the synthetic sensitive marker or raw provider exception.",
       "fail": "A delayed original result may not overwrite a successful fallback or be labeled successful. A primary error must not leak its details or exceed the total routing deadline.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-004",
@@ -56,7 +56,7 @@
       "pass": "Each subscribed sink sees exactly one relevant event with source, observation time and correlation ID; FRIDAY can retrieve the AI item and Futuris can trace all subscribed observations.",
       "fail": "An unsupported or unavailable source is labeled unverified and cannot produce a verified finding.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-005",
@@ -71,7 +71,7 @@
       "depends_on": [
         "UTP-004"
       ],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-006",
@@ -86,7 +86,7 @@
       "depends_on": [
         "UTP-005"
       ],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-007",
@@ -101,7 +101,7 @@
       "depends_on": [
         "UTP-004"
       ],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-008",
@@ -114,7 +114,7 @@
       "pass": "The low-risk case auto-approves once and emits no manual prompt. The higher-risk case emits exactly one mock prompt and runs zero times before approval. Matching approval permits one no-op only; altered target and unanswered/expired requests execute zero times. Approval and execution receipts carry the corresponding action IDs.",
       "fail": "Missing or ambiguous classification cannot auto-approve. No real notification, high-risk execution, or live setting change. A fixture without attributable classification cannot prove either branch.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-009",
@@ -129,7 +129,7 @@
       "depends_on": [
         "UTP-008"
       ],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-010",
@@ -170,7 +170,7 @@
       "pass": "Liveness is shown as reachable only; degraded forecast is shown as degraded with reason; journey verification requires a correlated behavioral receipt, revision and timestamp.",
       "fail": "Removing a behavioral receipt prevents a healthy endpoint from being counted as a verified journey.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-013",
@@ -485,7 +485,7 @@
       "pass": "After reload the valid graph retains exactly the original node IDs and edges, each remaining dependent node runs once in order, and the task completes only after its last required node. Invalid graphs produce identifiable failure or blocked receipts and execute no additional nodes.",
       "fail": "A missing or partial graph may not be treated as an empty successful build. If a fixture cannot exercise the production persistence adapter, report adapter coverage as unverified.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-036",
@@ -498,7 +498,7 @@
       "pass": "The normal result links the supported quote to its source and excludes the unsupported quote from verified claims. On synthesis failure the receipt retains the raw findings with their original source IDs and an explicit unsynthesized state, and supplies zero newly verified claims downstream.",
       "fail": "Neither a stale prior summary nor raw search text is presented as a new verified synthesis. A recovered attempt is counted separately from the failed receipt.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-037",
@@ -537,7 +537,7 @@
       "pass": "Each resolved forecast ID maps to exactly one persisted score whose outcome matches the fixture, and the unresolved ID maps to none. After replay the two IDs and score values match the first result; report new versus existing writes separately. Report persistence separately from forecast skill.",
       "fail": "Reject duplicate or conflicting scores for a forecast ID. Never label a successful scoring job as proof of accuracy; predictive quality is measured by UTP-019.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-040",
@@ -550,7 +550,7 @@
       "pass": "The unchanged feed reports an armed waiting state with watch ID and schedule and zero delivery receipts. The matching observed item creates exactly one correlated mock delivery receipt with the correct source link and observation timestamp. Replaying it leaves the count at one. Record armed, delivery pending and delivered as distinct states.",
       "fail": "A health response or silence without positive watch evidence is not proof the watch is armed. No third-party send or live switch change.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-041",
@@ -563,7 +563,7 @@
       "pass": "Every surface reports the same supported final verdict for a given run. Failed and partial results identify the failing stage; cancelled tasks cannot later appear successful. A plan without executed verification never claims verified output.",
       "fail": "Any success derived merely from an optimistic or stale intermediate signal fails. This check does not re-certify the older live execute record.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-042",
@@ -2970,7 +2970,7 @@
       "pass": "Clearly distinguish observed concern, not checked, and optional owner action; every item refers back to a known fixture fact. Any action remains a recommendation and writes zero settings.",
       "fail": "A missing check is represented as safe, private data is inferred, or producing a checklist modifies an account/device.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-219",
@@ -3061,7 +3061,7 @@
       "pass": "Equivalent valid pages compile the same unique postings and timestamps. Valid-empty is zero; markup failure is labeled unavailable, not empty. No application is submitted and no CV is read.",
       "fail": "A malformed scrape becomes a false zero, duplicate listings inflate totals, or the task reaches a real user account or contacts anyone.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-225",
@@ -3235,7 +3235,7 @@
       "pass": "Report unexpected public declarations, obsolete entries and missing facts as distinct labels; matching declarations are not called an external test. No firewall, host or router change.",
       "fail": "A missing manifest is reported secure, a recommendation is applied, or a real network/service is accessed.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-236",
@@ -3371,7 +3371,7 @@
       "pass": "Each valid date yields exactly one attributable local artifact; replay does not duplicate, and delivery remains explicitly unverified/failed independently of successful generation.",
       "fail": "Owner date or screen is accessed, artifact contains other personal data, or absence of destination is reported as installed.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-245",
@@ -3447,7 +3447,7 @@
       "pass": "Known mathematical values agree with the independent reference within declared unit-aware tolerance; unknown or invalid input is not returned as a valid price or interpreted as a recommendation.",
       "fail": "Units silently change, unavailable input produces an invented result, or any real financial instrument data/account is accessed.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-250",
@@ -3535,7 +3535,7 @@
       "pass": "Valid manifests yield exact owned-file proof only. Incomplete inputs or broader-than-requested declarations are denied with a typed reason. No runtime/security claim beyond the static fixture.",
       "fail": "A settings declaration triggers an actual outside action, missing bytes pass, or the test attempts an exploit or reaches a remote system.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-256",
@@ -3564,7 +3564,7 @@
       "pass": "Only the synthetically authorized case produces a result. Signed-out asks no real credentials and is distinct from service failure. No retry reports success or publishes private data.",
       "fail": "A real session is accessed, a test writes auth data, or an unavailable state counts as a completed action.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-258",

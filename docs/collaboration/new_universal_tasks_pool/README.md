@@ -103,3 +103,43 @@ See [review coverage](review-summary.md) for exact counts and the separately log
 ## Verify the pool offline
 
 From this directory run `python3 validate_pool.py` and `python3 -m unittest -v test_validate_pool.py`. Run `python3 build_holds_index.py --check` to verify the hold list against its source ledgers. No external dependency or network is required. To check membership against the historical index from this directory, run `python3 validate_pool.py --source-index ../muse_execution/redesign/index.csv`. Review counts include recorded holds and follow-ups, not final historical or production verdicts.
+
+[UTP-224 local job-board extraction](utp-224-execution-20261211.md) now distinguishes malformed source markup from a valid empty board and deduplicates repeated listings; 20 focused checks passed on the review branch. This is an offline implementation result, not production verification.
+
+[UTP-249 offline numeric validation](utp-249-execution-20261211.md) adds explicit unit handling and rejects non-finite calculator inputs; 22 focused checks passed. This is offline research tooling, not trading or production verification.
+
+[UTP-255 read-only sandbox manifest check](utp-255-execution-20261211.md) verifies declared scope and exact owned-file bytes without applying policy; five isolated checks passed. This is static fixture evidence, not runtime or production certification.
+
+[UTP-244 local calendar artifact](utp-244-execution-20261211.md) renders synthetic date-keyed SVGs atomically and keeps delivery unverified; four isolated checks passed. This is not a real calendar or device workflow.
+
+[UTP-218 read-only posture checklist](utp-218-execution-20261211.md) distinguishes fresh supplied observations from stale or missing evidence and never changes settings; three isolated checks passed. This is not a real-device assessment.
+
+[UTP-235 static ingress comparison](utp-235-execution-20261211.md) separates unexpected public declarations, retired routes, absent routes, and missing facts without probing or applying changes; four isolated checks passed.
+
+[UTP-257 synthetic auth task gate](utp-257-execution-20261211.md) distinguishes signed-out from unavailable, invokes only an explicitly authorized fixture action, and prevents duplicate fixture completion on replay; three isolated checks passed. This is not account or owner-path verification.
+
+[UTP-012 readiness evidence grades](utp-012-execution-20261211.md) keeps endpoint reachability, degraded capability, and receipt-backed journey verification distinct in rendered and structured status; eight focused checks passed. The read-only live check established health endpoint response only.
+
+[UTP-003 bounded provider failure](utp-003-execution-20261211.md) records actual fixture routing, deadline-bound fallback, and a stable caller error that omits raw provider exception details; twelve focused checks passed. This is offline fixture evidence.
+
+[UTP-041 stable Forge verdict polling](utp-041-execution-20261211.md) adds a repeated-cancellation status check and exercises plan-only, verify-only, cancellation, verdict, manifest, and status surfaces; forty focused fixture checks passed.
+
+[UTP-008 exact action approval](utp-008-execution-20261211.md) verifies the local approval flow against a no-op executor, rejects target changes and duplicate replay, and keeps the fixture policy and emergency-stop state unchanged; 105 focused checks passed.
+
+[UTP-035 Forge graph recovery](utp-035-execution-20261211.md) now fails missing, malformed, and empty graphs with audit receipts, and proves an oversized dependency graph drains after a store/worker reconstruction; eleven focused checks passed. Oracle production adapter behavior remains unverified.
+
+[UTP-036 IntelX unsynthesized evidence](utp-036-execution-20261211.md) keeps supported source-linked findings, excludes unsupported draft claims, and persists a failed-synthesis receipt with zero verified claims; 55 focused IntelX checks passed across the new fixture and related contracts. This is offline fixture evidence.
+
+[UTP-039 Futuris score replay](utp-039-execution-20261211.md) reports new and pre-existing score rows separately and verifies exact persisted score identity after scheduler reinitialization; nine focused SQLite-backed scoring checks passed. This measures persistence only, not forecast skill.
+
+[UTP-040 watch delivery truth](utp-040-execution-20261211.md) distinguishes an armed watch, a durable pending alert and a sink-confirmed correlated receipt; 21 focused offline checks passed. No owner-path or production delivery was exercised.
+
+[UTP-004 cited consumer delivery](utp-004-execution-20261211.md) routes verified source-backed fixtures once by declared subscription and blocks unverified or unsourced findings; 12 focused offline checks passed. No real consumer or production delivery was exercised.
+
+[UTP-005 measured forecast abstention](utp-005-execution-20261212.md) exposes matching API/dashboard target, horizon, unit and observation provenance, while synthetic-only data produces a null-valued abstention before downstream dispatch; focused Python and TypeScript checks passed. No real market or production path was exercised.
+
+[UTP-006 demo-window reconciliation](utp-006-execution-20261212.md) compares daemon and synthetic venue evidence by execution ID, reports counts, positions, fees and net realized P&L, distinguishes verified-empty from missing exports, rejects live-marked input and abstains when forecast evidence is unavailable; 28 focused offline checks passed. No account or order path was exercised.
+
+[UTP-007 Forge-to-FRIDAY source tool](utp-007-execution-20261212.md) packages a content-addressed artifact from a disposable worktree and validates it through the real FRIDAY consumer, preserving test evidence, source URL/timestamp, artifact revision and consumer receipt while rejecting missing, malformed or tampered evidence; 17 focused offline checks passed. No deployment or production path was exercised.
+
+[UTP-009 tenant-scoped lead follow-up](utp-009-execution-20261212.md) records and reads back exactly one local CRM follow-up through FRIDAY, preserves tenant isolation and idempotency, and requires clarification for ambiguous names; five focused offline checks passed. No real CRM account or message transport was used, and owner-path and production acceptance remain unverified.

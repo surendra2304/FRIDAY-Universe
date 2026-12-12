@@ -1,16 +1,16 @@
 id,lane,origin,status,title
 UTP-001,FRIDAY,redesign,proposed,"Complete one sourced voice research request"
 UTP-002,Memora,redesign,proposed,"Recall the right context after a voice reconnect"
-UTP-003,Inference,redesign,proposed,"Report actual model routing and bounded failure"
-UTP-004,IntelX,redesign,proposed,"Deliver cited research once to the correct consumers"
-UTP-005,Futuris,redesign,proposed,"Separate a measured forecast from an unavailable one"
-UTP-006,Stratex,redesign,proposed,"Reconcile one demo window against venue fixtures"
-UTP-007,Forge,redesign,proposed,"Ship a small tool through an actual consumer path"
-UTP-008,Sentinel,redesign,proposed,"Bind approval to the exact proposed action"
-UTP-009,Cortex,new,proposed,"Complete a tenant-scoped lead follow-up through FRIDAY"
+UTP-003,Inference,redesign,implemented,"Report actual model routing and bounded failure"
+UTP-004,IntelX,redesign,implemented,"Deliver cited research once to the correct consumers"
+UTP-005,Futuris,redesign,implemented,"Separate a measured forecast from an unavailable one"
+UTP-006,Stratex,redesign,implemented,"Reconcile one demo window against venue fixtures"
+UTP-007,Forge,redesign,implemented,"Ship a small tool through an actual consumer path"
+UTP-008,Sentinel,redesign,implemented,"Bind approval to the exact proposed action"
+UTP-009,Cortex,new,implemented,"Complete a tenant-scoped lead follow-up through FRIDAY"
 UTP-010,VyralX,redesign,proposed,"Render one reviewable subtitle-first short"
 UTP-011,Integration,new,proposed,"Resume a specialist task without running it twice"
-UTP-012,Integration,new,proposed,"Make readiness evidence distinguish health from results"
+UTP-012,Integration,new,implemented,"Make readiness evidence distinguish health from results"
 UTP-013,Integration,new,implemented,"Reconcile task source, definition and routing before dispatch"
 UTP-014,Integration,new,proposed,"Carry source corrections through the decision trail"
 UTP-015,FRIDAY,new,proposed,"Prove one safe, reversible voice action on the owner path"
@@ -33,13 +33,13 @@ UTP-031,Cortex,new,proposed,"Record one tenant-scoped outcome after an interrupt
 UTP-032,VyralX,new,proposed,"Recover a failed render without losing permissions or duplicating output"
 UTP-033,Integration,new,proposed,"Prove independent agent work continues when one lane is blocked"
 UTP-034,Inference,redesign,proposed,"Enforce provider quota without spending real quota"
-UTP-035,Forge,redesign,proposed,"Do not complete a build from a missing task graph"
-UTP-036,IntelX,redesign,proposed,"Keep unsynthesized evidence without presenting it as a verified answer"
+UTP-035,Forge,redesign,implemented,"Do not complete a build from a missing task graph"
+UTP-036,IntelX,redesign,implemented,"Keep unsynthesized evidence without presenting it as a verified answer"
 UTP-037,Cortex,redesign,implemented,"Reject incomplete recommendation inputs instead of inventing scores"
 UTP-038,Memora,redesign,proposed,"Verify the same memory across all three sharing scopes"
-UTP-039,Futuris,redesign,proposed,"Read back one persisted score per forecast after a replay"
-UTP-040,IntelX,redesign,proposed,"Prove a watch is armed or delivered without confusing the two"
-UTP-041,Forge,redesign,proposed,"Keep terminal task verdicts consistent across surfaces"
+UTP-039,Futuris,redesign,implemented,"Read back one persisted score per forecast after a replay"
+UTP-040,IntelX,redesign,implemented,"Prove a watch is armed or delivered without confusing the two"
+UTP-041,Forge,redesign,implemented,"Keep terminal task verdicts consistent across surfaces"
 UTP-042,Forge,redesign,proposed,"Do not settle a build while declared files are missing"
 UTP-043,Forge,redesign,proposed,"Check generated expected values against an independent reference"
 UTP-044,Inference,redesign,proposed,"Keep adaptive routing inside the verified model catalogue"
@@ -198,6 +198,7 @@ UTP-196,Cortex,redesign,proposed,"Keep call understanding, permission to act, an
 UTP-197,VyralX,redesign,proposed,"Keep the chosen format, preserved audio, review and metrics tied to one video revision"
 UTP-198,VyralX,redesign,proposed,Compare an owned creative against examples without guessing the reasons behind their performance
 UTP-199,Futuris,redesign,proposed,Keep self-graded forecasts out of reported measured accuracy
+
 UTP-200,IntelX,redesign,proposed,Attribute a stored evidence event to its declared producer without exposing private inputs
 UTP-201,Forge,new,proposed,Distinguish unhealthy clock data from an idle event loop
 UTP-202,FRIDAY,redesign,proposed,Respect a wake-word disarm even when the browser cannot save preferences
@@ -216,13 +217,13 @@ UTP-214,Inference,redesign,proposed,Explain each fixture routing decision with t
 UTP-215,Inference,redesign,proposed,Distinguish a responding endpoint from the intended worker and resource state
 UTP-216,Inference,redesign,proposed,Keep offline model capability honest when the local device has limited memory
 UTP-217,Sentinel,redesign,proposed,Bind a one-time mock approval to the exact planned action at execution
-UTP-218,Sentinel,redesign,proposed,Report owner-approved posture observations without changing any device setting
+UTP-218,Sentinel,redesign,implemented,Report owner-approved posture observations without changing any device setting
 UTP-219,Memora,redesign,proposed,"Prove scoped vector recall through the supported local backend, not health alone"
 UTP-220,Forge,redesign,proposed,Return a requester-verifiable tool artifact before calling a build useful
 UTP-221,Forge,redesign,proposed,Separate lab completion from delivery of a scoped experiment lesson
 UTP-222,IntelX,redesign,proposed,Keep public-source transformation results traceable when fixture formats vary
 UTP-223,VyralX,redesign,proposed,Evaluate an external format reference without installing or copying it into the pipeline
-UTP-224,FRIDAY,redesign,proposed,Distinguish a stale job-board layout from an actually empty search
+UTP-224,FRIDAY,redesign,implemented,Distinguish a stale job-board layout from an actually empty search
 UTP-225,FRIDAY,redesign,proposed,"Speak the actual specialist result including units, uncertainty and failure"
 UTP-226,FRIDAY,redesign,proposed,Resume a voice session with the latest authorized memory revision
 UTP-227,FRIDAY,redesign,proposed,Explain why a changed action needs fresh consent rather than silently retrying
@@ -233,7 +234,7 @@ UTP-231,Stratex,redesign,proposed,Keep historical research closure separate from
 UTP-232,Stratex,redesign,implemented,Use the correct archived reopen time across demo side-label aliases
 UTP-233,FRIDAY,redesign,proposed,Keep the real Inference model identity intact when a cached answer is replayed
 UTP-234,Memora,redesign,proposed,Detect an inconsistent fixture service identity before dispatching a stored-memory request
-UTP-235,Sentinel,redesign,proposed,Compare declared private ingress with a local configuration manifest
+UTP-235,Sentinel,redesign,implemented,Compare declared private ingress with a local configuration manifest
 UTP-236,Integration,redesign,proposed,Verify a dummy secret no longer appears in a proposed artifact without rewriting history
 UTP-237,FRIDAY,redesign,proposed,Compare two configured speech modes using the same consented local audio
 UTP-238,FRIDAY,redesign,proposed,Never infer permission to act from a voice name or greeting alone
@@ -242,20 +243,20 @@ UTP-240,Stratex,redesign,proposed,Keep stored demo research outputs attributable
 UTP-241,Stratex,redesign,proposed,Keep demo-only readiness distinct from archived service deployment declarations
 UTP-242,Forge,redesign,proposed,Separate authorization to inspect a local utility from permission to adapt it
 UTP-243,Forge,redesign,proposed,Run a five-case reliability battery without granting a generated artifact extra permission
-UTP-244,Integration,redesign,proposed,Create a synthetic life-calendar artifact and keep local generation separate from delivery
+UTP-244,Integration,redesign,implemented,Create a synthetic life-calendar artifact and keep local generation separate from delivery
 UTP-245,Stratex,redesign,proposed,Validate research provenance and flags without activating synthetic strategies
 UTP-246,Stratex,redesign,proposed,Keep incomplete market bars out of offline research at every time resolution
 UTP-247,Stratex,redesign,proposed,Compare versioned research variants on independent offline fixtures
 UTP-248,Stratex,redesign,proposed,Explain which demo-only constraints won when fixture requests overlap
-UTP-249,Stratex,redesign,proposed,Check numeric units and invalid inputs in an offline research calculator
+UTP-249,Stratex,redesign,implemented,Check numeric units and invalid inputs in an offline research calculator
 UTP-250,Stratex,redesign,proposed,Keep archived depth and chart annotations tied to observed fixture data
 UTP-251,Stratex,redesign,proposed,Record one traceable result from a synthetic research desk
 UTP-252,Stratex,redesign,proposed,Keep simulated scenario comparisons separate from real decision or deployment claims
 UTP-253,Stratex,redesign,proposed,Compare two local research snapshots without treating a spread as an executable opportunity
 UTP-254,Sentinel,redesign,proposed,Validate an audit schema plan without migrating a live database
-UTP-255,Forge,redesign,proposed,Verify sandbox requirements with a read-only configuration check
+UTP-255,Forge,redesign,implemented,Verify sandbox requirements with a read-only configuration check
 UTP-256,Integration,redesign,proposed,Keep console connection failure distinct from known service or incident causes
-UTP-257,FRIDAY,redesign,proposed,Keep an unavailable sign-in state distinct from failure to complete a real task
+UTP-257,FRIDAY,redesign,implemented,Keep an unavailable sign-in state distinct from failure to complete a real task
 UTP-258,Stratex,redesign,proposed,Render a dated demo ledger report without sending it to a real channel
 UTP-259,Inference,redesign,proposed,Expose aggregate provider readiness without including credential material
 UTP-260,Integration,redesign,proposed,Keep Cortex and VyralX analytics capability separate from measured data coverage
@@ -277,3 +278,4 @@ UTP-275,Cortex,new,implemented,Refuse malformed decision scores without overwrit
 UTP-276,VyralX,new,implemented,Publish a local FFmpeg preview atomically without deleting a previously completed result
 UTP-277,Cortex,new,implemented,Suppress drafts for opt-out aliases within the same tenant
 UTP-278,Forge,new,implemented,Read back artifact manifests and refuse missing or changed files
+

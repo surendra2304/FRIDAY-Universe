@@ -12,6 +12,7 @@ from friday.workflows.job_hunt import (
     draft_outreach,
     extract_listings,
     extract_listings_from_greenhouse_json,
+    extract_listings_with_status,
     greenhouse_api_url,
     load_profile,
     rank_listings,
@@ -158,6 +159,23 @@ def test_run_scan_greenhouse_api_failure_is_fetch_failed(tmp_path):
     assert scan["total_listings"] == 0
 
 
+def test_scan_deduplicates_a_posting_seen_on_two_pages(tmp_path):
+    duplicate = PAGE.replace("utm_source=feed", "utm_source=feed")
+
+    def fetcher(_url: str) -> str:
+        return duplicate
+
+    scan = run_scan(
+        PROFILE,
+        ["https://example.com/careers-v1", "https://example.com/careers-v2"],
+        fetcher=fetcher,
+        state_path=str(tmp_path / "scan.json"),
+    )
+    assert [source["count"] for source in scan["sources"]] == [2, 2]
+    assert scan["total_listings"] == 2
+    assert len(scan["shortlist"]) == 1  # unpaid posting excluded; one unique good role
+
+
 def test_extract_listings_from_json_ld():
     # Pin "now" to the fixture's datePosted + 1 day: the recency assertion
     # is about the formula, not the calendar — a wall-clock now would rot
@@ -295,3 +313,57 @@ def test_module_has_no_send_or_apply_path():
     names = [n for n in dir(jh) if not n.startswith("_")]
     for forbidden in ("send", "apply", "submit", "post_application"):
         assert not any(forbidden in n.lower() for n in names), names
+
+
+def test_repeated_postings_across_markup_versions_are_unique_and_stable():
+    first = '''<!doctype html><html><body><script type="application/ld+json">
+    {"@type":"JobPosting","title":"Backend Engineer","url":"https://jobs.example/role/7?utm_source=feed",
+     "hiringOrganization":{"name":"Acme"},"jobLocation":{"address":{"addressLocality":"Remote"}}}
+    </script></body></html>'''
+    second = '''<html><head><script type='application/ld+json'>
+    {"@type":"JobPosting","title":"Backend Engineer","url":"https://jobs.example/role/7",
+     "hiringOrganization":{"name":"Acme"},"jobLocation":{"address":{"addressLocality":"Remote"}}}
+    </script><script type='application/ld+json'>
+    {"@type":"JobPosting","title":"Backend Engineer","url":"https://jobs.example/role/7?utm_campaign=copy",
+     "hiringOrganization":{"name":"Acme"},"jobLocation":{"address":{"addressLocality":"Remote"}}}
+    </script></head><body><main>updated layout</main></body></html>'''
+    one, status_one = extract_listings_with_status(first, "https://jobs.example")
+    two, status_two = extract_listings_with_status(second, "https://jobs.example")
+    assert status_one == status_two == "ok"
+    assert len(one) == len(two) == 1
+    assert one[0]["id"] == two[0]["id"]
+
+
+def test_scan_distinguishes_valid_empty_from_malformed_source(tmp_path):
+    malformed = "<html><body><script type=\"application/ld+json\">{\"@type\":"
+
+    def fetcher(url: str) -> str:
+        return EMPTY_PAGE if "empty" in url else malformed
+
+    scan = run_scan(
+        PROFILE,
+        ["https://empty.example/jobs", "https://broken.example/jobs"],
+        fetcher=fetcher,
+        state_path=str(tmp_path / "scan.json"),
+    )
+    statuses = {row["url"]: row["status"] for row in scan["sources"]}
+    assert statuses["https://empty.example/jobs"] == "no_postings_found"
+    assert statuses["https://broken.example/jobs"] == "parse_failed"
+    assert scan["total_listings"] == 0
+
+
+def test_scan_deduplicates_a_posting_seen_on_two_pages(tmp_path):
+    duplicate = PAGE.replace("utm_source=feed", "utm_source=feed")
+
+    def fetcher(_url: str) -> str:
+        return duplicate
+
+    scan = run_scan(
+        PROFILE,
+        ["https://example.com/careers-v1", "https://example.com/careers-v2"],
+        fetcher=fetcher,
+        state_path=str(tmp_path / "scan.json"),
+    )
+    assert [source["count"] for source in scan["sources"]] == [2, 2]
+    assert scan["total_listings"] == 2
+    assert len(scan["shortlist"]) == 1  # unpaid posting excluded; one unique good role

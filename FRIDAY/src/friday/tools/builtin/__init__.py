@@ -70,6 +70,7 @@ from friday.tools.builtin.vyralx_render import VyralXRenderTool
 from friday.tools.builtin.vyralx_publish import VyralXPublishTool
 from friday.tools.builtin.vyralx_script import VyralXScriptTool
 from friday.tools.builtin.cortex_web_ops import CortexWebOpsTool
+from friday.tools.builtin.cortex_lead_follow_up import CortexLeadFollowUpTool
 from friday.tools.builtin.memora_memory import MemoraMemoryTool
 from friday.tools.builtin.task_status_query import TaskStatusQueryTool
 from friday.tools.builtin.calculator import CalculatorTool
@@ -197,6 +198,7 @@ from friday.tools.builtin.web_tools import FetchWebpageTool, WebSearchTool
 from friday.tools.builtin.webapp_knowledge_tool import LookupWebAppTemplateTool
 from friday.tools.builtin.wikipedia_tool import WikipediaTool
 from friday.tools.builtin.youtube import YouTubeTool
+
 from friday.vision.screen_prediction import ScreenPredictionTool
 
 __all__ = [
