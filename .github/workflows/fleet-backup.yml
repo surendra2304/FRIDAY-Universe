@@ -322,7 +322,12 @@ jobs:
             ROOT=/var/backups/friday-universe
             SSHOPT="ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key"
             SET=$(sudo ls -1d $ROOT/[0-9]*/ | sort | tail -1)
-            REMOTE=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key ubuntu@${{ secrets.SERVER2_HOST }} "sudo ls -1d $ROOT/[0-9]*/ | grep -v fleetstate | sort | tail -1; sudo ls -1d $ROOT/*-fleetstate/ | sort | tail -1")
+            # Root-cause fix: /var/backups on Server 2 is drwx------ root, so a
+            # glob in `sudo ls <glob>` expands in the ubuntu shell BEFORE sudo
+            # runs and fails (Permission denied) — the remote selector came
+            # back empty and unify never saw Server 2's sets. Wrap it in
+            # `sudo bash -c '...'` so the glob expands as root instead.
+            REMOTE=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key ubuntu@${{ secrets.SERVER2_HOST }} "sudo bash -c 'ls -1d $ROOT/[0-9]*/ | grep -v fleetstate | sort | tail -1'; sudo bash -c 'ls -1d $ROOT/*-fleetstate/ | sort | tail -1'")
             MEDIA_SET=$(echo "$REMOTE" | sed -n '1p')
             BUNDLE=$(echo "$REMOTE" | sed -n '2p')
             echo "Unifying set $SET with media $MEDIA_SET and bundle $BUNDLE"
@@ -352,9 +357,17 @@ jobs:
             ROOT=/var/backups/friday-universe
             SSHOPT="ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key"
             sudo curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/${{ github.sha }}/scripts/backup_fleet_databases.py" -o /tmp/rel096-backup-script.py || sudo curl -fsSL "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/main/scripts/backup_fleet_databases.py" -o /tmp/rel096-backup-script.py
-            SET_NAME=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key ubuntu@${{ secrets.SERVER1_HOST }} "sudo ls -1d $ROOT/[0-9]*/ | sort | tail -1 | xargs -n1 basename")
-            BUNDLE=$(sudo ls -1d $ROOT/*-fleetstate/ | sort | tail -1)
-            MEDIA_SET=$(sudo ls -1d $ROOT/[0-9]*/ | grep -v fleetstate | sort | tail -1)
+            # Same glob-as-root fix for the remote selector (uniform pattern;
+            # Server 1's /var/backups is world-readable today, so the old
+            # form worked there — this survives a future perms change).
+            SET_NAME=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key ubuntu@${{ secrets.SERVER1_HOST }} "sudo bash -c 'ls -1d $ROOT/[0-9]*/ | sort | tail -1 | xargs -n1 basename'")
+            # Same fix for the Server 2 LOCAL selectors: this step runs as
+            # ubuntu on Server 2, whose /var/backups is drwx------ root, so
+            # `sudo ls <glob>` fails the same way. (Double quotes here:
+            # $ROOT must expand in this shell; the quotes still suppress
+            # globbing until root expands it inside bash -c.)
+            BUNDLE=$(sudo bash -c "ls -1d $ROOT/*-fleetstate/ | sort | tail -1")
+            MEDIA_SET=$(sudo bash -c "ls -1d $ROOT/[0-9]*/ | grep -v fleetstate | sort | tail -1")
             echo "Mirroring unified set $SET_NAME from Server 1"
             # Server 1 finalized and checksum-verified this exact bundle.
             # Discard its staging copy on Server 2 only after its inventory
