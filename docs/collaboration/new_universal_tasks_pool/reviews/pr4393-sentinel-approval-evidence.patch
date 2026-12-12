@@ -1,0 +1,32 @@
+diff --git a/docs/collaboration/TASK-P22-888-EVIDENCE.md b/docs/collaboration/TASK-P22-888-EVIDENCE.md
+--- a/docs/collaboration/TASK-P22-888-EVIDENCE.md
++++ b/docs/collaboration/TASK-P22-888-EVIDENCE.md
+@@ -1,9 +1,9 @@
+-# TASK-P22-888 — Sentinel approval-path live proof, run 48
++# TASK-P22-888 — Sentinel approval-path run 48 evidence (partial)
+ 
+-**Task:** Sentinel run 48 — one low-risk action auto-approved and one high-risk action prompting on Telegram, each exactly once, kill switch untouched, with evidence.
++**Intended Sentinel test:** one low-risk auto-approval, one high-risk owner prompt with verified delivery, and no change to the kill switch.
+ **Chat:** Muse 1 (worker). **Coordinator:** Muse. **Hub:** issue #4380, claim comment 7655916015 (2026-12-12 22:21 IST).
+ **Main at execution:** `2e77e5e53b585535009dffc4876f8f74e54a8eac` (unchanged since 2026-12-11).
+ 
+-> Board acceptance-text note (flagged in the claim post, coordinator board flip owed): the board record's acceptance line carries IntelX armed-state wording ("One real alert end-to-end, or the armed-state evidence and wait state (kill switch stays OFF) (sequel run 47)"), while the title/series is the Sentinel approval-path series (run 47 = TASK-P22-873, run 49 = TASK-P22-896 sequel to run 48, run 50 = TASK-P22-901, all approval-path). This run executed the approval-path procedure; the kill switch stayed OFF throughout, satisfying that clause under either reading. No IntelX alert was fired.
++> **Acceptance unresolved:** The board’s recorded acceptance is for IntelX, not Sentinel. This run does not satisfy that record. Resolve the board mismatch before assigning a pass or closing the task.
+ 
+ ## Clearance
+@@ -39,5 +39,5 @@
+ - Cross-check: `/health` audit entries 908 → 909 after the legs, `audit_chain_valid: true` (the one new entry is the leg-1 auto-approval ledger write; leg 2 writes no ledger entry).
+ 
+-## LEG 2 — high-risk action prompted on Telegram (exactly once)
++## LEG 2 — high-risk request became pending; Telegram delivery unverified
+ 
+ - Submitted 2026-12-12 22:56:38 IST by `MUSE_1`, `risk_level: HIGH`, details `{"purpose": "TASK-P22-888 leg2 proof prompt only", "task": "TASK-P22-888"}` → HTTP 200, 1.094 s.
+@@ -60,6 +60,6 @@
+ 
+ - implemented: n/a (live-proof run, no code change; evidence only)
+-- tested: YES — both legs executed live, each exactly once, with health/pending/classifier cross-checks
++- tested: PARTIAL — the worker reported one low-risk auto-approval and one pending high-risk request excluded from the active list after its deadline; receipt of the prompt was not verified.
+ - merged: NO — evidence PR open, paired peer verdict + step-2 merge owed (never merge own PR)
+ - deployed: n/a
+-- production-verified: PARTIAL until the paired verdict re-probes; leg results above are first-hand live reads
++- production-verified: PARTIAL — worker-reported live observations only. An unapproved, expired request did not exercise a valid owner decision or downstream execution; the recorded PID/health show no observed service restart, not a full no-side-effect audit.
