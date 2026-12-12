@@ -1,0 +1,116 @@
+diff --git a/Cortex/apps/api/src/cortex_api/public_gateway.py b/Cortex/apps/api/src/cortex_api/public_gateway.py
+index 9ce5a2e..bad4ce5 100644
+--- a/Cortex/apps/api/src/cortex_api/public_gateway.py
++++ b/Cortex/apps/api/src/cortex_api/public_gateway.py
+@@ -276,6 +276,11 @@ async def create_lead_follow_up(
+         None,
+     )
+     if existing is not None:
++        if existing.get("note") != note:
++            raise HTTPException(
++                status_code=409,
++                detail={"code": "follow_up_request_conflict"},
++            )
+         return {
+             "status": "recorded",
+             "created": False,
+diff --git a/Cortex/tests/unit/test_utp009_friday_lead_follow_up.py b/Cortex/tests/unit/test_utp009_friday_lead_follow_up.py
+index a0e793a..f788552 100644
+--- a/Cortex/tests/unit/test_utp009_friday_lead_follow_up.py
++++ b/Cortex/tests/unit/test_utp009_friday_lead_follow_up.py
+@@ -182,3 +182,43 @@ def test_missing_friday_input_changes_nothing(api_client):
+         "created": False,
+     }
+     assert "nothing was changed" in result.content
++
++
++def test_reused_request_id_with_different_note_is_not_success(
++    api_client, session_factory
++):
++    _seed(session_factory, [("lead-a", TENANT_A, "Alex Rao")])
++    tool = CortexLeadFollowUpTool(_friday_client(api_client, TENANT_A))
++    assert not tool.execute(lead_name="Alex Rao", note="Original", request_id="same").is_error
++    result = tool.execute(lead_name="Alex Rao", note="Changed", request_id="same")
++    assert result.is_error
++    assert result.metadata["status"] == "request_id_conflict"
++    assert result.metadata["created"] is False
++    assert result.metadata["message_sent"] is False
++    stored = api_client.get(
++        "/v1/leads/lead-a/follow-ups", headers=auth_headers(tenant_id=TENANT_A)
++    ).json()["follow_ups"]
++    assert [item["note"] for item in stored] == ["Original"]
++
++
++def test_readback_checks_note_and_not_only_receipt_id(api_client, session_factory):
++    _seed(session_factory, [("lead-a", TENANT_A, "Alex Rao")])
++
++    class StaleReadback(_AsyncApiClient):
++        async def get(self, url, headers, timeout):
++            response = await super().get(url, headers, timeout)
++            data = response.json()
++            data["follow_ups"][0]["note"] = "Stale note"
++            from httpx import Response
++
++            return Response(200, json=data)
++
++    fleet = _friday_client(api_client, TENANT_A)
++    fleet.get_shared_client = lambda: StaleReadback(api_client, TENANT_A)
++    result = CortexLeadFollowUpTool(fleet).execute(
++        lead_name="Alex Rao", note="Fresh note", request_id="fresh"
++    )
++    assert result.is_error
++    assert result.metadata["status"] == "readback_mismatch"
++    assert result.metadata["created"] is True
++    assert result.metadata["message_sent"] is False
+diff --git a/FRIDAY/src/friday/ecosystem/fleet_client.py b/FRIDAY/src/friday/ecosystem/fleet_client.py
+index 68ad46a..8b8e390 100644
+--- a/FRIDAY/src/friday/ecosystem/fleet_client.py
++++ b/FRIDAY/src/friday/ecosystem/fleet_client.py
+@@ -2313,6 +2313,19 @@ class FleetClient:
+             )
+             if response.status_code == 409:
+                 detail = response.json().get("detail", {})
++                if not isinstance(detail, dict) or detail.get("code") != "lead_name_ambiguous":
++                    conflict = isinstance(detail, dict) and detail.get("code") == "follow_up_request_conflict"
++                    return {
++                        "reply": (
++                            "That request ID already belongs to a different note; nothing was changed."
++                            if conflict else "Cortex returned a conflict; the follow-up was not confirmed."
++                        ),
++                        "metadata": {
++                            "status": "request_id_conflict" if conflict else "conflict",
++                            "created": False,
++                        },
++                        "success": False,
++                    }
+                 return {
+                     "reply": (
+                         f"More than one lead matches {lead_name!r}. "
+@@ -2358,15 +2371,24 @@ class FleetClient:
+                     },
+                     "success": False,
+                 }
+-            follow_ups = readback.json().get("follow_ups") or []
++            readback_data = readback.json()
++            follow_ups = readback_data.get("follow_ups") or []
+             matched = [
+                 item
+                 for item in follow_ups
+                 if isinstance(item, dict) and item.get("id") == follow_up.get("id")
+             ]
+-            if len(matched) != 1:
++            if (
++                not lead_id
++                or readback_data.get("lead_id") != lead_id
++                or not follow_up.get("id")
++                or len(matched) != 1
++                or matched[0].get("request_id") != request_id
++                or matched[0].get("note") != note
++                or matched[0].get("delivery_status") != "not_sent"
++            ):
+                 return {
+-                    "reply": "Cortex read-back did not contain exactly one matching follow-up.",
++                    "reply": "Cortex read-back did not confirm the requested follow-up.",
+                     "metadata": {
+                         "status": "readback_mismatch",
+                         "lead_id": lead_id,
