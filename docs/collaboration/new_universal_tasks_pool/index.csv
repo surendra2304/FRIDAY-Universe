@@ -4,7 +4,7 @@ UTP-002,Memora,redesign,proposed,"Recall the right context after a voice reconne
 UTP-003,Inference,redesign,implemented,"Report actual model routing and bounded failure"
 UTP-004,IntelX,redesign,implemented,"Deliver cited research once to the correct consumers"
 UTP-005,Futuris,redesign,implemented,"Separate a measured forecast from an unavailable one"
-UTP-006,Stratex,redesign,proposed,"Reconcile one demo window against venue fixtures"
+UTP-006,Stratex,redesign,implemented,"Reconcile one demo window against venue fixtures"
 UTP-007,Forge,redesign,proposed,"Ship a small tool through an actual consumer path"
 UTP-008,Sentinel,redesign,implemented,"Bind approval to the exact proposed action"
 UTP-009,Cortex,new,proposed,"Complete a tenant-scoped lead follow-up through FRIDAY"
