@@ -39,42 +39,53 @@ def _assert_offline(payload: Mapping[str, Any], label: str) -> None:
             raise DemoReconciliationError(f"{label} {field} is marked live")
 
 
-def _index_records(payload: Mapping[str, Any], label: str):
-    raw = payload.get("records", [])
+def _required_text(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise DemoReconciliationError(f"{field} must be nonempty text")
+    return value.strip()
+
+
+def _required_rows(payload: Mapping[str, Any], name: str, label: str):
+    if name not in payload:
+        raise DemoReconciliationError(f"{label} is missing {name}")
+    raw = payload[name]
     if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)):
-        raise DemoReconciliationError(f"{label} records must be a list")
+        raise DemoReconciliationError(f"{label} {name} must be a list")
+    return raw
+
+
+def _index_records(payload: Mapping[str, Any], label: str):
+    raw = _required_rows(payload, "records", label)
     result = {}
     for offset, row in enumerate(raw):
         if not isinstance(row, Mapping):
             raise DemoReconciliationError(f"{label} record {offset} must be an object")
-        key = str(row.get("execution_id", "")).strip()
-        if not key:
-            raise DemoReconciliationError(f"{label} record {offset} has no execution_id")
+        key = _required_text(row.get("execution_id"), f"{label} record {offset}.execution_id")
         if key in result:
             raise DemoReconciliationError(f"{label} contains duplicate execution_id {key}")
         event = str(row.get("event", "")).strip().lower()
         if event not in {"fill", "close"}:
             raise DemoReconciliationError(f"{label} record {key} has invalid event")
+        for field in ("position_id", "symbol"):
+            _required_text(row.get(field), f"{label}.{key}.{field}")
         for field in _NUMERIC:
-            _decimal(row.get(field, 0), f"{label}.{key}.{field}")
+            _decimal(row.get(field), f"{label}.{key}.{field}")
         result[key] = row
     return result
 
 
 def _index_positions(payload: Mapping[str, Any], label: str):
-    raw = payload.get("remaining_positions", [])
-    if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)):
-        raise DemoReconciliationError(f"{label} remaining_positions must be a list")
+    raw = _required_rows(payload, "remaining_positions", label)
     result = {}
     for offset, row in enumerate(raw):
         if not isinstance(row, Mapping):
             raise DemoReconciliationError(f"{label} position {offset} must be an object")
-        key = str(row.get("position_id", "")).strip()
-        if not key:
-            raise DemoReconciliationError(f"{label} position {offset} has no position_id")
+        key = _required_text(row.get("position_id"), f"{label} position {offset}.position_id")
         if key in result:
             raise DemoReconciliationError(f"{label} contains duplicate position_id {key}")
-        _decimal(row.get("quantity", 0), f"{label}.{key}.quantity")
+        for field in ("symbol", "side"):
+            _required_text(row.get(field), f"{label}.{key}.{field}")
+        _decimal(row.get("quantity"), f"{label}.{key}.quantity")
         result[key] = row
     return result
 
@@ -84,8 +95,8 @@ def _summary(records):
     fees = sum((_decimal(row.get("fee", 0), "fee") for row in rows), Decimal())
     pnl = sum((_decimal(row.get("realized_pnl", 0), "realized_pnl") for row in rows), Decimal())
     return {
-        "fill_count": sum(str(row.get("event", "")).lower() == "fill" for row in rows),
-        "close_count": sum(str(row.get("event", "")).lower() == "close" for row in rows),
+        "fill_count": sum(str(row.get("event", "")).strip().lower() == "fill" for row in rows),
+        "close_count": sum(str(row.get("event", "")).strip().lower() == "close" for row in rows),
         "fees": _number(fees),
         "net_realized_pnl": _number(pnl - fees),
     }
@@ -149,9 +160,7 @@ def reconcile_demo_window(
 ) -> dict[str, Any]:
     """Compare offline evidence only; this function has no order or venue adapter."""
     _assert_offline(demo_ledger, "demo ledger")
-    window_id = str(demo_ledger.get("window_id", "")).strip()
-    if not window_id:
-        raise DemoReconciliationError("demo ledger has no window_id")
+    window_id = _required_text(demo_ledger.get("window_id"), "demo ledger.window_id")
     decision = _decision(forecast)
     if venue_export is None:
         return {
@@ -166,9 +175,9 @@ def reconcile_demo_window(
             "decision": decision,
         }
     _assert_offline(venue_export, "venue export")
-    if str(venue_export.get("window_id", "")).strip() != window_id:
+    if _required_text(venue_export.get("window_id"), "venue export.window_id") != window_id:
         raise DemoReconciliationError("ledger and venue window IDs differ")
-    export_status = str(venue_export.get("export_status", "complete")).strip().lower()
+    export_status = _required_text(venue_export.get("export_status"), "venue export.export_status").lower()
     if export_status not in {"complete", "verified_empty"}:
         raise DemoReconciliationError(f"invalid venue export_status {export_status!r}")
     ledger_records = _index_records(demo_ledger, "demo ledger")

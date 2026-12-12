@@ -44,7 +44,7 @@ class IntelFeedEntry:
     sources: list[dict[str, Any]] = field(default_factory=list)
     observed_at: str | None = None
     correlation_id: str | None = None
-    verification_status: str = "verified"
+    verification_status: str = "unverified"
 
     def finding_text(self) -> str:
         """The single text the mesh publisher carries (headline+summary)."""

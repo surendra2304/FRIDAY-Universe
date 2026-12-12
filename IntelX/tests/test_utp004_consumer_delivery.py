@@ -44,6 +44,7 @@ def test_routes_three_cited_findings_and_deduplicates_replay() -> None:
             return {
                 "status": "accepted",
                 "receipt_id": f"{agent}:{payload['entry_id']}",
+                "entry_id": payload["entry_id"],
             }
 
         return sink
@@ -137,6 +138,7 @@ def test_unverified_or_unsourced_findings_never_reach_a_sink() -> None:
         domain="ai_models",
         observed_at=OBSERVED_AT,
         correlation_id=CORRELATION_ID,
+        verification_status="verified",
     )
 
     first = asyncio.run(router.deliver(unverified))
@@ -148,3 +150,83 @@ def test_unverified_or_unsourced_findings_never_reach_a_sink() -> None:
     assert second["reason"] == "at least one source is required"
     assert calls == []
     assert router.trace_for("futuris", CORRELATION_ID) == ()
+
+
+def _verified_fixture():
+    return finding(
+        "id-ack", domain="general", headline="Fixture cited finding",
+        url="https://fixture.local/evidence",
+    )
+
+
+def test_missing_ack_does_not_consume_the_delivery_key() -> None:
+    calls = []
+    entry = _verified_fixture()
+
+    def sink(payload):
+        calls.append(payload)
+        if len(calls) == 1:
+            return None
+        if len(calls) == 2:
+            return {"status": "accepted", "receipt_id": "wrong",
+                    "entry_id": "different-finding"}
+        return {"status": "accepted", "receipt_id": "fixture-ack",
+                "entry_id": payload["entry_id"]}
+
+    router = FeedConsumerRouter({"friday": sink})
+    first = asyncio.run(router.deliver(entry))
+    assert first["status"] == "failed"
+    assert first["receipts"] == []
+    assert router.entries_for("friday") == ()
+    second = asyncio.run(router.deliver(entry))
+    assert second["status"] == "failed"
+    assert second["receipts"] == []
+    third = asyncio.run(router.deliver(entry))
+    assert third["status"] == "delivered"
+    assert len(calls) == 3
+
+
+def test_concurrent_poll_does_not_call_the_same_sink_twice() -> None:
+    async def exercise():
+        entered = asyncio.Event()
+        release = asyncio.Event()
+        calls = []
+        entry = _verified_fixture()
+
+        async def sink(payload):
+            calls.append(payload)
+            entered.set()
+            await release.wait()
+            return {"status": "accepted", "receipt_id": "fixture-ack",
+                    "entry_id": payload["entry_id"]}
+
+        router = FeedConsumerRouter({"friday": sink})
+        first = asyncio.create_task(router.deliver(entry))
+        await entered.wait()
+        overlap = asyncio.create_task(router.deliver(entry))
+        await asyncio.sleep(0)
+        release.set()
+        original, concurrent = await asyncio.gather(first, overlap)
+        assert original["status"] == "delivered"
+        assert concurrent["status"] == "in_flight"
+        assert len(calls) == 1
+
+    asyncio.run(exercise())
+
+
+def test_omitted_verification_never_reaches_the_sink() -> None:
+    entry = IntelFeedEntry(
+        entry_id="implicit", headline="Not verified", summary="Fixture only",
+        domain="general", observed_at=OBSERVED_AT,
+        sources=[{"url": "https://fixture.local/evidence"}],
+    )
+    calls = []
+
+    def sink(payload):
+        calls.append(payload)
+        return {"status": "accepted", "receipt_id": "fixture-ack",
+                "entry_id": payload["entry_id"]}
+
+    router = FeedConsumerRouter({"friday": sink})
+    assert asyncio.run(router.deliver(entry))["status"] == "unverified"
+    assert calls == []

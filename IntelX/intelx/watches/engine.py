@@ -1030,7 +1030,6 @@ class WatchService:
                     "observed_at": now.isoformat(),
                 }
                 result.delivery_pending.append(pending)
-                result.state = "delivery_pending"
                 await self._deliver_alert(envelope, pending, result)
                 await self._publish_to_feed(watch, envelope, result)
             else:
@@ -1038,6 +1037,11 @@ class WatchService:
                 result.suppressed_budget.append(
                     {"title": item.title, "url": item.url, "score": score}
                 )
+        # This state describes new alerts in this poll, not the durable backlog.
+        if result.delivery_pending:
+            result.state = "delivery_pending"
+        elif result.delivery_receipts:
+            result.state = "delivered"
         self.store.save()
         logger.info(
             "[Watch:%s] fetched=%d alerted=%d suppressed=%d dup=%d baseline=%d below=%d",
@@ -1062,10 +1066,11 @@ class WatchService:
             return
         try:
             receipt = await self.alert_sink(envelope)
-            if not isinstance(receipt, dict) or not receipt.get("receipt_id"):
+            receipt_id = receipt.get("receipt_id") if isinstance(receipt, dict) else None
+            if not isinstance(receipt_id, str) or not receipt_id.strip():
                 raise ValueError("alert sink did not return a receipt")
             receipt_envelope_id = receipt.get("envelope_id")
-            if receipt_envelope_id not in (None, envelope["envelope_id"]):
+            if receipt_envelope_id != pending["envelope_id"]:
                 raise ValueError("alert sink receipt does not match envelope")
             correlated = {
                 **receipt,
@@ -1077,7 +1082,6 @@ class WatchService:
             }
             result.delivery_receipts.append(correlated)
             result.delivery_pending.remove(pending)
-            result.state = "delivered"
         except Exception as err:
             # The durable outbox remains available for retry; an unacknowledged
             # attempt must never be reported as delivered.

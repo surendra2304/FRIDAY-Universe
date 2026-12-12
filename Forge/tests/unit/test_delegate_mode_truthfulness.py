@@ -560,3 +560,32 @@ async def test_cancelled_task_status_remains_stable_across_repeated_polls(tmp_pa
     assert first.verification_manifest is None
     assert second.verification_manifest is None
     assert store.get_task.await_count == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stopped", [TaskState.CANCELLED, TaskState.BLOCKED])
+async def test_stopped_poll_does_not_publish_a_stale_success_manifest(tmp_path, monkeypatch, stopped):
+    task = SimpleNamespace(
+        id="task_stopped_with_manifest",
+        state=stopped,
+        mode=TaskMode.AUTONOMOUS,
+        goal="Disposable fixture task",
+        progress_percentage=80,
+        created_at=datetime.now(UTC),
+        error_message=None,
+    )
+    manifest = tmp_path / "verification_manifest.json"
+    original = '{"build_verdict":"SUCCESS","all_passed":true}'
+    manifest.write_text(original, encoding="utf-8")
+    monkeypatch.setattr(
+        delegate.workspace_manager,
+        "get_workspace_paths",
+        lambda _: SimpleNamespace(artifacts=tmp_path),
+    )
+    store = SimpleNamespace(get_task=AsyncMock(return_value=task))
+
+    for _ in range(2):
+        result = await delegate.get_task_status(task.id, store=store)
+        assert result.status == result.result["build_verdict"] == stopped.value
+        assert result.verification_manifest is None
+    assert manifest.read_text(encoding="utf-8") == original

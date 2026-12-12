@@ -125,6 +125,10 @@ class SQLiteTestCursor:
     def __init__(self, cursor: aiosqlite.Cursor):
         self._cursor = cursor
 
+    @property
+    def rowcount(self) -> int:
+        return self._cursor.rowcount
+
     async def __aenter__(self):
         return self
 

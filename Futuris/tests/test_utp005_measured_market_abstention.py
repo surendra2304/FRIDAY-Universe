@@ -132,3 +132,37 @@ async def test_synthetic_only_input_abstains_without_numeric_or_dispatch(monkeyp
         "unit": "USD",
     }
     dispatch.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "field,value,reason",
+    [
+        ("timestamp", "future", "invalid_measured_market_data"),
+        ("source", "synthetic:fixture:BTC-USD", "synthetic_input_not_eligible"),
+        ("close", float("inf"), "invalid_measured_market_data"),
+    ],
+)
+async def test_bad_bar_cannot_be_labeled_measured(monkeypatch, field, value, reason):
+    from futuris.api.routers import market as market_module
+
+    class BadBarBackbone(FixtureBackbone):
+        async def get_ohlcv(self, symbol, start, end, interval):
+            result = await super().get_ohlcv(symbol, start, end, interval)
+            result.bars[-1] = result.bars[-1].model_copy(
+                update={field: end + timedelta(hours=1) if value == "future" else value}
+            )
+            return result
+
+    dispatch = AsyncMock(return_value=None)
+    monkeypatch.setattr(market_module, "MarketDataBackbone", BadBarBackbone)
+    monkeypatch.setattr(market_module.ecosystem_adapter, "dispatch_market_forecast_to_stratex", dispatch)
+    with pytest.raises(HTTPException) as caught:
+        await market_module._generate_market_prediction(
+            symbol="BTCUSDT", horizon_hours=24, include_intelx=False,
+            include_calendar=False, include_inference=False, forecast_repo=None,
+        )
+    assert caught.value.status_code == 503
+    assert caught.value.detail["reason"] == reason
+    assert caught.value.detail["prediction"] is None
+    dispatch.assert_not_awaited()

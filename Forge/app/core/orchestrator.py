@@ -323,21 +323,13 @@ class OrchestratorCore:
                 },
             )
 
-    async def _reject_invalid_task_graph(self, task_id: str, reason: str) -> None:
-        """Fail closed with an audit receipt when an in-progress graph is unusable."""
-        current = await self.store.get_task(task_id)
-        if current and current.state not in (TaskState.FAILED, TaskState.COMPLETED):
-            await self.lifecycle.transition(
-                task_id,
-                TaskState.FAILED,
-                reason=f"Task graph could not be safely resumed: {reason}",
-                progress_percentage=100,
-            )
-        await self.store.record_event(
-            task_id=task_id,
-            event_type="task.graph_invalid",
-            payload={"reason": reason, "executed_nodes": []},
-        )
+    async def _reject_invalid_task_graph(
+        self, task: TaskEntity, reason: str
+    ) -> TaskEntity | None:
+        """Do not turn a stale graph read into a failure of a newer task state."""
+        if await self.store.fail_invalid_running_graph(task, reason):
+            return None
+        return await self.store.get_task(task.id)
 
     async def step_task(self, task_id: str) -> tuple[TaskEntity, list[str]]:
         """
@@ -347,7 +339,9 @@ class OrchestratorCore:
         if not task:
             raise ValueError(f"Task '{task_id}' not found")
 
-        if task.state in [TaskState.COMPLETED, TaskState.CANCELLED, TaskState.BLOCKED]:
+        if task.state in (
+            TaskState.COMPLETED, TaskState.CANCELLED, TaskState.BLOCKED, TaskState.FAILED
+        ):
             return task, []
 
         # Ensure task is marked RUNNING
@@ -359,11 +353,15 @@ class OrchestratorCore:
         try:
             graph = await self.store.get_latest_task_graph_for_project(task_id)
         except ValueError as exc:
-            await self._reject_invalid_task_graph(task_id, str(exc))
+            current = await self._reject_invalid_task_graph(task, str(exc))
+            if current is not None:
+                return current, []
             raise
         if not graph:
             reason = f"Task graph for task '{task_id}' not found"
-            await self._reject_invalid_task_graph(task_id, reason)
+            current = await self._reject_invalid_task_graph(task, reason)
+            if current is not None:
+                return current, []
             raise ValueError(reason)
         if not graph.nodes:
             # TASK-FRG-012: an existing graph row with zero nodes is store
@@ -374,7 +372,9 @@ class OrchestratorCore:
                 f"Task graph '{graph.id}' for task '{task_id}' contains no "
                 "nodes; refusing to treat an empty graph as a completed build."
             )
-            await self._reject_invalid_task_graph(task_id, reason)
+            current = await self._reject_invalid_task_graph(task, reason)
+            if current is not None:
+                return current, []
             raise ValueError(reason)
 
         dag = ExecutableTaskDAG(graph)

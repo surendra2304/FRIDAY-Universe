@@ -182,3 +182,43 @@ def test_missing_friday_input_changes_nothing(api_client):
         "created": False,
     }
     assert "nothing was changed" in result.content
+
+
+def test_reused_request_id_with_different_note_is_not_success(
+    api_client, session_factory
+):
+    _seed(session_factory, [("lead-a", TENANT_A, "Alex Rao")])
+    tool = CortexLeadFollowUpTool(_friday_client(api_client, TENANT_A))
+    assert not tool.execute(lead_name="Alex Rao", note="Original", request_id="same").is_error
+    result = tool.execute(lead_name="Alex Rao", note="Changed", request_id="same")
+    assert result.is_error
+    assert result.metadata["status"] == "request_id_conflict"
+    assert result.metadata["created"] is False
+    assert result.metadata["message_sent"] is False
+    stored = api_client.get(
+        "/v1/leads/lead-a/follow-ups", headers=auth_headers(tenant_id=TENANT_A)
+    ).json()["follow_ups"]
+    assert [item["note"] for item in stored] == ["Original"]
+
+
+def test_readback_checks_note_and_not_only_receipt_id(api_client, session_factory):
+    _seed(session_factory, [("lead-a", TENANT_A, "Alex Rao")])
+
+    class StaleReadback(_AsyncApiClient):
+        async def get(self, url, headers, timeout):
+            response = await super().get(url, headers, timeout)
+            data = response.json()
+            data["follow_ups"][0]["note"] = "Stale note"
+            from httpx import Response
+
+            return Response(200, json=data)
+
+    fleet = _friday_client(api_client, TENANT_A)
+    fleet.get_shared_client = lambda: StaleReadback(api_client, TENANT_A)
+    result = CortexLeadFollowUpTool(fleet).execute(
+        lead_name="Alex Rao", note="Fresh note", request_id="fresh"
+    )
+    assert result.is_error
+    assert result.metadata["status"] == "readback_mismatch"
+    assert result.metadata["created"] is True
+    assert result.metadata["message_sent"] is False

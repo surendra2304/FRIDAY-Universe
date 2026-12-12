@@ -31,6 +31,7 @@ class FeedConsumerRouter:
     ) -> None:
         self._sinks = dict(sinks)
         self._subscription_env = subscription_env
+        self._in_flight: set[tuple[str, str]] = set()
         self._delivered: set[tuple[str, str]] = set()
         self._items: dict[str, list[IntelFeedEntry]] = {
             agent: [] for agent in self._sinks
@@ -79,12 +80,14 @@ class FeedConsumerRouter:
                 "receipts": [],
                 "failures": [],
                 "duplicates": [],
+                "in_flight": [],
             }
 
         payload = self._payload(entry)
         receipts: list[dict[str, Any]] = []
         failures: list[dict[str, str]] = []
         duplicates: list[str] = []
+        in_flight: list[str] = []
         subscribed = 0
 
         for agent, sink in self._sinks.items():
@@ -96,19 +99,36 @@ class FeedConsumerRouter:
                 duplicates.append(agent)
                 continue
 
+            if delivery_key in self._in_flight:
+                in_flight.append(agent)
+                continue
+            # Claim before yielding to the sink. This only coordinates coroutines
+            # on the same router/event loop; it is not a durable dispatch ledger.
+            self._in_flight.add(delivery_key)
             try:
                 outcome = sink(dict(payload))
                 if inspect.isawaitable(outcome):
                     outcome = await outcome
                 if not isinstance(outcome, dict):
-                    outcome = {"status": "accepted"}
-                sink_status = str(outcome.get("status", "accepted"))
-                if sink_status not in self._SUCCESS:
-                    failures.append({"agent": agent, "status": sink_status})
+                    failures.append({"agent": agent, "status": "missing_acknowledgment"})
+                    continue
+                sink_status = outcome.get("status")
+                if not isinstance(sink_status, str) or sink_status not in self._SUCCESS:
+                    failures.append({"agent": agent, "status": "sink_not_confirmed"})
+                    continue
+                receipt_id = outcome.get("receipt_id")
+                if (
+                    not isinstance(receipt_id, str)
+                    or not receipt_id.strip()
+                    or outcome.get("entry_id") != entry.entry_id
+                ):
+                    failures.append({"agent": agent, "status": "invalid_acknowledgment"})
                     continue
             except Exception as err:
                 failures.append({"agent": agent, "status": type(err).__name__})
                 continue
+            finally:
+                self._in_flight.discard(delivery_key)
 
             self._delivered.add(delivery_key)
             self._items[agent].append(entry)
@@ -120,12 +140,14 @@ class FeedConsumerRouter:
                     "observed_at": entry.observed_at,
                     "source_urls": [source["url"] for source in entry.sources],
                     "sink_status": sink_status,
-                    "sink_receipt_id": outcome.get("receipt_id"),
+                    "sink_receipt_id": receipt_id,
                 }
             )
 
         if failures:
             status = "partial_failure" if receipts else "failed"
+        elif in_flight:
+            status = "in_flight"
         elif receipts:
             status = "delivered"
         elif duplicates:
@@ -141,6 +163,7 @@ class FeedConsumerRouter:
             "receipts": receipts,
             "failures": failures,
             "duplicates": duplicates,
+            "in_flight": in_flight,
         }
 
     def entries_for(

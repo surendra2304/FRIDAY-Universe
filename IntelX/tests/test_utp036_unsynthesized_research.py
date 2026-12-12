@@ -103,3 +103,54 @@ async def test_synthesis_failure_retains_and_archives_raw_findings_with_negative
     assert record["receipt"]["failure_reason"] == "synthesis_failed_cited_findings"
     assert record["receipt"]["verification_evidence"]["newly_verified_claims"] == 0
     assert record["receipt"]["verification_evidence"]["durable_run"] is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure_point", ["draft_metadata", "reverification"])
+async def test_failure_after_draft_creation_preserves_only_original_excerpts(
+    monkeypatch, failure_point
+):
+    from intelx.api import grounded_live_research
+
+    if failure_point == "reverification":
+        def unavailable(*args, **kwargs):
+            raise RuntimeError("fixture verification unavailable")
+
+        monkeypatch.setattr(
+            grounded_live_research, "reverify_findings_against_texts", unavailable
+        )
+
+    async def draft_then_fail(query, documents):
+        class LocalGateway:
+            async def complete(self, **kwargs):
+                source_id = documents[0]["source_id"]
+                return SimpleNamespace(
+                    provider="fixture",
+                    parsed=GroundedDraft(
+                        findings=[GroundedFinding(
+                            statement=SUPPORTED, source_id=source_id, quote=QUOTE
+                        )],
+                        insufficient_evidence=False,
+                    ),
+                )
+
+        draft = await synthesize_grounded(query, documents, gateway=LocalGateway())
+        assert draft["status"] == "SUCCESS"
+        assert [item["statement"] for item in draft["findings"]] == [SUPPORTED]
+        if failure_point == "draft_metadata":
+            draft.pop("quotes_verified")
+        return draft
+
+    result = await collect_live_brief(
+        "committee aspartame safety", _Search(), _Fetch(), synthesize=draft_then_fail
+    )
+    assert result["status"] == "DEGRADED"
+    assert result["answer_kind"] == "unsynthesised_raw_findings"
+    expected_reason = "synthesis_KeyError" if failure_point == "draft_metadata" else "synthesis_RuntimeError"
+    assert result["synthesis_error"]["reason"] == expected_reason
+    assert result["findings"]
+    assert all(finding["status"] == "source_excerpt" for finding in result["findings"])
+    assert all(finding["statement"] in SOURCE_TEXT for finding in result["findings"])
+    assert SUPPORTED not in result["text_response"]
+    assert not result.get("quotes_verified")
+    assert not result.get("semantic_entailment_verified")

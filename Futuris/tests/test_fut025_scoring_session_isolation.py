@@ -495,3 +495,32 @@ async def test_score_rows_read_back_once_after_worker_reinitialization(
     assert replay_values == first_values
     assert await _count_scores(session_factory) == 2
     assert await _unscored_count(session_factory) == 0
+
+
+@pytest.mark.asyncio
+async def test_score_totals_are_not_limited_by_calibration_sample(session_factory, monkeypatch):
+    scheduler = ForecastScheduler(session_factory=session_factory)
+    async with session_factory() as session:
+        await _issue_and_resolve(session, _forecast(), 100.0)
+    first = await scheduler.forecast_scoring_job()
+    assert first["newly_scored"] == 1
+
+    original_list = ForecastScoreRepository.list_scores
+
+    async def small_calibration_sample(self, **kwargs):
+        kwargs["limit"] = 1  # same repository cap exercised with a two-row store
+        return await original_list(self, **kwargs)
+
+    monkeypatch.setattr(ForecastScoreRepository, "list_scores", small_calibration_sample)
+    async with session_factory() as session:
+        await _issue_and_resolve(session, _forecast(as_of=AS_OF + timedelta(days=1)), 101.0)
+
+    second = await scheduler.forecast_scoring_job()
+    assert await _count_scores(session_factory) == 2
+    assert second["n_scored_total"] == 2
+    assert second["newly_scored"] == 1
+    assert second["existing_scores"] == 1
+    assert second["calibration_rows"] == 1
+    assert second["rolling_hit_rate_30d"]["n_scored_total"] == 2
+    assert second["rolling_hit_rate_30d"]["rows_read"] == 1
+    assert second["rolling_hit_rate_30d"]["sample_is_partial"] is True

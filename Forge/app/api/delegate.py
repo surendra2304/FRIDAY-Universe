@@ -427,10 +427,12 @@ async def get_task_status(
     # for a clean build.
     provider_stamp = await get_provider_stamp(store, task_id)
 
-    # Check for verification manifest artifact
+    # A stopped task can still have artifacts from an earlier verification
+    # run. Keep those files for diagnosis, but never return their verdict as
+    # the current verification manifest after cancellation or a block.
     manifest_data = None
     paths = workspace_manager.get_workspace_paths(task_id)
-    if paths:
+    if paths and task.state not in (TaskState.CANCELLED, TaskState.BLOCKED):
         manifest_file = paths.artifacts / "verification_manifest.json"
         if manifest_file.exists():
             import json

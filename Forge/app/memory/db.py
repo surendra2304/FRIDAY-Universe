@@ -259,6 +259,10 @@ class AsyncCursorWrapper:
     def __init__(self, result: Any):
         self._result = result
 
+    @property
+    def rowcount(self) -> int:
+        return self._result.rowcount
+
     async def __aenter__(self):
         return self
 

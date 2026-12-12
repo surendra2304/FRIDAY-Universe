@@ -487,35 +487,36 @@ async def collect_live_brief(query: str, search, fetch, max_sources: int = 5, sy
                     synthesis_failure["entailment_failures"] = draft["entailment_failures"]
                 failures.append(dict(synthesis_failure))
             else:
-                extractive_findings = findings
-                findings = draft["findings"]
-                answer_kind = draft["answer_kind"]
-                synthesis_metadata = {k: draft[k] for k in ["quotes_verified", "semantic_entailment_verified", "synthesis_provider"]}
+                # Stage the draft separately. Only replace the retrieved
+                # excerpts after validation and re-verification both finish.
+                draft_findings = draft["findings"]
+                draft_kind = draft["answer_kind"]
+                draft_metadata = {k: draft[k] for k in ["quotes_verified", "semantic_entailment_verified", "synthesis_provider"]}
                 excluded = draft.get("excluded_findings")
                 if isinstance(excluded, list) and excluded:
                     failures.append({"reason": "unsupported_draft_findings_excluded",
                                      "excluded_findings": excluded})
-                kept, downgraded = await _reverify_against_live(findings)
+                kept, downgraded = await _reverify_against_live(draft_findings)
                 if downgraded:
                     downgraded_findings = downgraded
-                    live_reverification = {"checked": len(findings), "kept": len(kept),
+                    live_reverification = {"checked": len(draft_findings), "kept": len(kept),
                                            "downgraded": len(downgraded)}
                     for entry in downgraded:
                         entry_url = str((entry.get("citations") or [{}])[0].get("source_url") or "")
                         failures.append({"url": entry_url, "reason": entry["downgrade_reason"]})
                     # The run as synthesised claimed every quote verified;
                     # after live re-verification that claim no longer holds.
-                    synthesis_metadata["quotes_verified"] = False
+                    draft_metadata["quotes_verified"] = False
                 if kept:
-                    findings = kept
-                    used_ids = {c["source_id"] for f in findings for c in f["citations"]}
-                    sources = [s for s in sources if s["id"] in used_ids]
+                    used_ids = {c["source_id"] for f in kept for c in f["citations"]}
+                    kept_sources = [s for s in sources if s["id"] in used_ids]
+                    findings, sources = kept, kept_sources
+                    answer_kind, synthesis_metadata = draft_kind, draft_metadata
                 else:
                     # Every draft finding failed live re-verification: fail
                     # closed exactly like a synthesis failure (TASK-REL-016)
                     # — extractive findings, labelled unsynthesised, no
                     # verified brief claimed.
-                    findings = extractive_findings
                     synthesis_failure = {"reason": "quote_live_reverification_failed"}
                     failures.append(dict(synthesis_failure))
         except asyncio.CancelledError:
@@ -533,6 +534,10 @@ async def collect_live_brief(query: str, search, fetch, max_sources: int = 5, sy
             failures.append(failure)
     if synthesis_failure is not None:
         answer_kind = "unsynthesised_raw_findings"
+        synthesis_metadata = {
+            "quotes_verified": False,
+            "semantic_entailment_verified": False,
+        }
     # TASK-INT-004: annotate the final findings (extractive or synthesised)
     # with independent-source counts from the pre-synthesis clustering and
     # build the run-level diversity report. A finding whose citations reach

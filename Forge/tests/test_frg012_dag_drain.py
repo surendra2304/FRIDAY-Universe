@@ -28,6 +28,8 @@ These tests pin the three-part fix:
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 import pytest_asyncio
@@ -353,3 +355,103 @@ async def test_large_graph_worker_reload_drains_remaining_nodes_once(
     assert drained is not None
     assert set(drained.nodes) == set(graph.nodes)
     assert all(node.status == TaskState.COMPLETED for node in drained.nodes.values())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("intervening", [TaskState.CANCELLED, TaskState.BLOCKED, TaskState.COMPLETED])
+async def test_invalid_graph_does_not_overwrite_a_newer_state(
+    state_store: StateStore, temp_dir, monkeypatch, intervening
+):
+    task = TaskEntity(goal="fixture", workspace_path=str(temp_dir))
+    await state_store.create_task(task)
+    await state_store.update_task_state(task.id, TaskState.RUNNING)
+    orchestrator = _orchestrator(state_store, temp_dir)
+    second_store = StateStore(SQLiteTestDatabase(temp_dir / "frg012.db"))
+
+    async def interrupted_graph_load(task_id):
+        await second_store.update_task_state(task_id, intervening)
+        raise ValueError("fixture: unreadable graph")
+
+    monkeypatch.setattr(state_store, "get_latest_task_graph_for_project", interrupted_graph_load)
+    actual, ran = await orchestrator.step_task(task.id)
+    assert actual.state == intervening
+    assert ran == []
+    assert (await state_store.get_task(task.id)).state == intervening
+    assert not any(e.event_type == "task.graph_invalid" for e in await state_store.get_audit_trail(task.id))
+
+
+@pytest.mark.asyncio
+async def test_repeated_poll_keeps_failed_graph_terminal(state_store: StateStore, temp_dir):
+    task = TaskEntity(goal="fixture", workspace_path=str(temp_dir))
+    await state_store.create_task(task)
+    orchestrator = _orchestrator(state_store, temp_dir)
+    with pytest.raises(ValueError, match="not found"):
+        await orchestrator.step_task(task.id)
+
+    for _ in range(2):
+        actual, ran = await orchestrator.step_task(task.id)
+        assert actual.state == TaskState.FAILED
+        assert ran == []
+    events = await state_store.get_audit_trail(task.id)
+    assert sum(e.event_type == "task.graph_invalid" for e in events) == 1
+    assert sum(e.event_type == "task.state_changed.failed" for e in events) == 1
+
+
+@pytest.mark.asyncio
+async def test_stale_read_does_not_fail_new_running_revision(
+    state_store: StateStore, temp_dir, monkeypatch
+):
+    task = TaskEntity(goal="fixture", workspace_path=str(temp_dir))
+    await state_store.create_task(task)
+    await state_store.update_task_state(task.id, TaskState.RUNNING)
+    orchestrator = _orchestrator(state_store, temp_dir)
+    second_store = StateStore(SQLiteTestDatabase(temp_dir / "frg012.db"))
+
+    async def interrupted_graph_load(task_id):
+        await second_store.update_task_state(task_id, TaskState.BLOCKED)
+        await second_store.update_task_state(task_id, TaskState.RUNNING, progress_percentage=25)
+        raise ValueError("fixture: stale graph result")
+
+    monkeypatch.setattr(state_store, "get_latest_task_graph_for_project", interrupted_graph_load)
+    current, ran = await orchestrator.step_task(task.id)
+    assert current.state == TaskState.RUNNING
+    assert current.progress_percentage == 25
+    assert ran == []
+    assert not any(e.event_type == "task.graph_invalid" for e in await state_store.get_audit_trail(task.id))
+
+
+@pytest.mark.asyncio
+async def test_graph_failure_receipt_and_state_rollback_together(
+    state_store: StateStore, temp_dir, monkeypatch
+):
+    task = TaskEntity(goal="fixture", workspace_path=str(temp_dir))
+    await state_store.create_task(task)
+    running = await state_store.update_task_state(task.id, TaskState.RUNNING)
+    original_insert = state_store._insert_event
+
+    async def fail_on_second_receipt(conn, event):
+        if event.event_type == "task.graph_invalid":
+            raise RuntimeError("fixture: audit insert was interrupted")
+        await original_insert(conn, event)
+
+    monkeypatch.setattr(state_store, "_insert_event", fail_on_second_receipt)
+    with pytest.raises(RuntimeError, match="audit insert was interrupted"):
+        await state_store.fail_invalid_running_graph(running, "fixture: corrupt")
+    assert (await state_store.get_task(task.id)).state == TaskState.RUNNING
+    assert await state_store.get_audit_trail(task.id) == []
+
+
+@pytest.mark.asyncio
+async def test_two_workers_cannot_both_commit_a_graph_failure(state_store: StateStore, temp_dir):
+    task = TaskEntity(goal="fixture", workspace_path=str(temp_dir))
+    await state_store.create_task(task)
+    running = await state_store.update_task_state(task.id, TaskState.RUNNING)
+    peer = StateStore(SQLiteTestDatabase(temp_dir / "frg012.db"))
+    verdicts = await asyncio.gather(
+        state_store.fail_invalid_running_graph(running, "fixture: corrupt"),
+        peer.fail_invalid_running_graph(running, "fixture: corrupt"),
+    )
+    assert sorted(verdicts) == [False, True]
+    assert (await peer.get_task(task.id)).state == TaskState.FAILED
+    events = await peer.get_audit_trail(task.id)
+    assert [e.event_type for e in events] == ["task.state_changed.failed", "task.graph_invalid"]

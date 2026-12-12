@@ -122,3 +122,37 @@ def test_outbox_without_sink_is_pending_not_delivered(tmp_path: Path) -> None:
     assert result.delivery_receipts == []
     assert result.delivery_errors == []
 
+
+
+def test_mixed_sink_outcomes_remain_pending(tmp_path: Path) -> None:
+    payload = rss("Introducing GPT-9 Turbo for developers via the API", MATCH_URL)
+    second_url = "https://fixture.local/releases/claude7"
+    second_item = rss("Introducing Claude 7 for developers via the API", second_url)
+    second_item_xml = second_item.split(b"<item>", 1)[1].split(b"</channel>", 1)[0]
+    feed = payload.replace(b"</channel>", b"<item>" + second_item_xml + b"</channel>")
+    calls = []
+
+    async def sink(envelope: dict) -> dict:
+        calls.append(envelope["envelope_id"])
+        if len(calls) == 1:
+            raise TimeoutError("not acknowledged")
+        return {"receipt_id": "verified-2", "envelope_id": envelope["envelope_id"]}
+
+    instance = service(tmp_path, MutableFetcher(feed), sink)
+    definition = with_overrides(watch(), max_alerts_per_poll=2, max_alerts_per_day=2)
+    result = asyncio.run(instance.poll_once(definition, now=NOW))
+    assert len(calls) == 2
+    assert result.state == "delivery_pending"
+    assert [row["envelope_id"] for row in result.delivery_pending] == calls[:1]
+    assert [row["envelope_id"] for row in result.delivery_receipts] == calls[1:]
+
+
+def test_receipt_must_identify_exact_envelope(tmp_path: Path) -> None:
+    async def sink(envelope: dict) -> dict:
+        return {"receipt_id": "unbound"}
+
+    fetcher = MutableFetcher(rss("Introducing GPT-9 Turbo for developers via the API", MATCH_URL))
+    result = poll(service(tmp_path, fetcher, sink), now=NOW)
+    assert result.state == "delivery_pending"
+    assert len(result.delivery_pending) == 1
+    assert result.delivery_receipts == []

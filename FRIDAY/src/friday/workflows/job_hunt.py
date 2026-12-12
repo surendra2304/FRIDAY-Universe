@@ -37,7 +37,7 @@ import re
 import time
 import urllib.request
 import uuid
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 from typing import Any, Callable, Optional
 
 logger = logging.getLogger(__name__)
@@ -151,6 +151,20 @@ def _days_ago(date_text: str, now_epoch: float) -> Optional[int]:
         return None
 
 
+def _resolve_listing_url(value: Any, source_url: str) -> str:
+    """Resolve a posting link against the page that supplied it."""
+    if not isinstance(value, str) or not value.strip():
+        return source_url
+    try:
+        resolved = urljoin(source_url, value.strip())
+        parts = urlsplit(resolved)
+        if parts.scheme in {"http", "https"} and parts.hostname:
+            return resolved
+    except ValueError:
+        pass
+    return source_url
+
+
 def _canonical_listing_url(value: str) -> str:
     """Normalize a listing URL for identity and duplicate suppression."""
     try:
@@ -226,7 +240,7 @@ def extract_listings(page_text: str, source_url: str, *, now_epoch: Optional[flo
             )
             if posting.get("jobLocationType") == "TELECOMMUTE":
                 location = (location + " remote").strip()
-            listing_url = str(posting.get("url") or source_url)
+            listing_url = _resolve_listing_url(posting.get("url"), source_url)
             stable_key = _canonical_listing_url(listing_url)
             if listing_url == source_url:
                 stable_key = "|".join((str(posting.get("title") or "").strip().casefold(),
@@ -272,11 +286,12 @@ def extract_listings_from_greenhouse_json(
 ) -> list[dict[str, Any]]:
     """Map one Greenhouse Job Board API job object onto the listing schema.
 
-    Returns [] when the payload is not a usable job object — an honest
-    empty, same as a page with no JobPosting blocks. ``content`` arrives
-    double-entity-encoded; unescape twice, then strip tags.
+    Returns [] for an unusable payload. The single-job endpoint caller
+    must distinguish this from a valid HTML board with no postings.
+    ``content`` arrives double-entity-encoded; unescape twice, then strip tags.
     """
-    if not isinstance(job, dict) or not str(job.get("title") or "").strip():
+    title = job.get("title") if isinstance(job, dict) else None
+    if not isinstance(title, str) or not title.strip():
         return []
     now = now_epoch if now_epoch is not None else time.time()
     location = job.get("location") or {}
@@ -286,7 +301,7 @@ def extract_listings_from_greenhouse_json(
     return [
         {
             "id": f"gh-{job_id}" if job_id is not None else f"job-{uuid.uuid4().hex[:10]}",
-            "title": str(job.get("title") or "").strip(),
+            "title": title.strip(),
             "company": str(job.get("company_name") or "").strip(),
             "url": str(job.get("absolute_url") or source_url),
             "location": str(location.get("name") or "").strip() if isinstance(location, dict) else "",
@@ -422,10 +437,12 @@ def run_scan(
                 text = fetcher(greenhouse_api_url(gh.group(1), gh.group(2)))
                 try:
                     payload = json.loads(text)
-                except Exception as exc:
-                    raise ValueError(f"Greenhouse API returned non-JSON: {exc}") from exc
+                except json.JSONDecodeError:
+                    payload = None
                 found = extract_listings_from_greenhouse_json(payload, url)
-                source_status = "ok" if found else "no_postings_found"
+                # A successful single-job response must contain a usable job;
+                # an error envelope is not an empty board.
+                source_status = "ok" if found else "parse_failed"
             else:
                 text = fetcher(url)
                 found, source_status = extract_listings_with_status(text, url)

@@ -99,7 +99,7 @@ def test_greenhouse_double_encoded_content_decodes():
     assert "<" not in listing["description"]
 
 
-def test_greenhouse_non_job_payload_is_honest_empty():
+def test_greenhouse_non_job_payload_does_not_create_listing():
     url = "https://job-boards.greenhouse.io/gitlab/jobs/1"
     assert extract_listings_from_greenhouse_json({}, url) == []
     assert extract_listings_from_greenhouse_json({"error": "not found"}, url) == []
@@ -135,7 +135,7 @@ def test_run_scan_greenhouse_url_uses_api(tmp_path):
     assert "https://job-boards.greenhouse.io/gitlab/jobs/8623389002" not in fetched
     statuses = {s["url"]: s["status"] for s in scan["sources"]}
     assert statuses["https://job-boards.greenhouse.io/gitlab/jobs/8623389002"] == "ok"
-    assert statuses["https://job-boards.greenhouse.io/gitlab/jobs/9999999999"] == "no_postings_found"
+    assert statuses["https://job-boards.greenhouse.io/gitlab/jobs/9999999999"] == "parse_failed"
     assert statuses["https://example.com/careers"] == "ok"
     gh = [l for l in scan["shortlist"] if l["company"] == "GitLab"]
     assert len(gh) == 1
@@ -143,7 +143,33 @@ def test_run_scan_greenhouse_url_uses_api(tmp_path):
     assert json.loads(state.read_text())["total_listings"] == 3  # 1 Greenhouse + 2 LD-JSON
 
 
-def test_run_scan_greenhouse_api_failure_is_fetch_failed(tmp_path):
+def test_scan_distinguishes_greenhouse_parse_and_transport_failures(tmp_path):
+    base = "https://job-boards.greenhouse.io/fixture/jobs/"
+    state = tmp_path / "scan.json"
+    responses = {
+        "1": '{"error":"temporarily unavailable"}',
+        "2": "[]",
+        "3": "<html>service temporarily unavailable</html>",
+        "4": '{"title":" "}',
+        "5": '{"title":{"message":"not a job"}}',
+        "6": json.dumps(GREENHOUSE_JOB),
+    }
+
+    def fetcher(api_url):
+        assert api_url.startswith("https://boards-api.greenhouse.io/v1/boards/fixture/jobs/")
+        job_number = api_url.rsplit("/", 1)[-1]
+        if job_number == "7":
+            raise ConnectionError("fixture transport failure")
+        return responses[job_number]
+
+    scan = run_scan(PROFILE, [base + str(i) for i in range(1, 8)],
+                    fetcher=fetcher, state_path=str(state))
+    expected = ["parse_failed"] * 5 + ["ok", "fetch_failed"]
+    assert [row["status"] for row in scan["sources"]] == expected
+    assert scan["total_listings"] == 1
+    assert json.loads(state.read_text())["sources"] == scan["sources"]
+
+def test_run_scan_greenhouse_non_json_is_parse_failed(tmp_path):
     def fetcher(url: str) -> str:
         if "boards-api.greenhouse.io" in url:
             return "<html>not json</html>"
@@ -155,7 +181,7 @@ def test_run_scan_greenhouse_api_failure_is_fetch_failed(tmp_path):
         fetcher=fetcher,
         state_path=str(tmp_path / "scan.json"),
     )
-    assert scan["sources"][0]["status"] == "fetch_failed"
+    assert scan["sources"][0]["status"] == "parse_failed"
     assert scan["total_listings"] == 0
 
 
@@ -367,3 +393,40 @@ def test_scan_deduplicates_a_posting_seen_on_two_pages(tmp_path):
     assert [source["count"] for source in scan["sources"]] == [2, 2]
     assert scan["total_listings"] == 2
     assert len(scan["shortlist"]) == 1  # unpaid posting excluded; one unique good role
+
+
+def _posting_page(href, company):
+    payload = {
+        "@type": "JobPosting",
+        "title": "Backend Engineer",
+        "url": href,
+        "hiringOrganization": {"name": company},
+    }
+    return f'<html><script type="application/ld+json">{json.dumps(payload)}</script></html>'
+
+
+def test_job_scan_keeps_the_same_relative_path_on_distinct_boards(tmp_path):
+    a = "https://alpha.example/careers"
+    b = "https://beta.example/careers"
+    pages = {a: _posting_page("/jobs/42", "Alpha"), b: _posting_page("/jobs/42", "Beta")}
+    result = run_scan(PROFILE, [a, b], fetcher=pages.__getitem__,
+                      state_path=str(tmp_path / "scan.json"))
+    assert result["total_listings"] == 2
+    assert {row["url"] for row in result["shortlist"]} == {
+        "https://alpha.example/jobs/42", "https://beta.example/jobs/42",
+    }
+
+
+def test_relative_and_absolute_aliases_retain_the_same_job_identity():
+    source = "https://jobs.example/company/careers/"
+    one = extract_listings(_posting_page("../roles/7?utm_source=page", "Alpha"), source)
+    two = extract_listings(_posting_page("https://jobs.example/company/roles/7", "Alpha"), source)
+    assert one[0]["url"] == "https://jobs.example/company/roles/7?utm_source=page"
+    assert one[0]["id"] == two[0]["id"]
+
+
+def test_path_case_is_preserved_for_relative_job_links():
+    source = "https://jobs.example/careers/"
+    one = extract_listings(_posting_page("/Apply/A", "Alpha"), source)
+    two = extract_listings(_posting_page("/Apply/a", "Alpha"), source)
+    assert one[0]["id"] != two[0]["id"]

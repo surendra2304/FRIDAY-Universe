@@ -196,3 +196,41 @@ def test_forge_code_tool_preserves_consumer_receipt_in_metadata(tmp_path, monkey
     assert receipt["source"]["url"] == SOURCE_URL
     assert receipt["source"]["observed_at"] == OBSERVED_AT
     assert receipt["artifact_revision"] == artifact["artifact_revision"]
+
+
+@pytest.mark.parametrize("source_state", ["valid", "missing", "unpermitted"])
+def test_source_handoff_and_dispatch_history_agree(tmp_path, monkeypatch, source_state):
+    artifact = _artifact(tmp_path)
+    if source_state == "missing":
+        artifact.pop("source_receipt")
+    elif source_state == "unpermitted":
+        artifact["source_receipt"]["permission"] = "unknown"
+
+    class FixtureClient:
+        async def dispatch_task(self, envelope):
+            return SimpleNamespace(
+                status="COMPLETED",
+                task_id="source-fixture",
+                summary=artifact["summary"],
+                result=copy.deepcopy(artifact),
+            )
+
+    recorded = []
+    monkeypatch.setattr(
+        forge_code_task,
+        "record_specialist_dispatch",
+        lambda task_id, agent, goal, status, **kwargs: recorded.append((task_id, status)),
+    )
+    result = forge_code_task.ForgeCodeTool(fleet_client=FixtureClient()).execute(
+        goal="package the fixture source lookup"
+    )
+    if source_state == "valid":
+        assert result.is_error is False
+        assert recorded == [("source-fixture", "success")]
+        assert result.metadata["consumer_source_receipt"]["status"] == "consumed"
+    else:
+        assert result.is_error is True
+        assert recorded == [("source-fixture", "failed")]
+        assert result.metadata["forge"]["status"] == "COMPLETED"
+        assert result.metadata["completion_verified"] is False
+        assert result.content.startswith("FRIDAY did not accept Forge's source handoff")

@@ -317,6 +317,43 @@ class StateStore:
 
         return await self.get_task(task_id)
 
+    async def fail_invalid_running_graph(self, task: TaskEntity, reason: str) -> bool:
+        """Only fail the exact running task revision whose graph could not be loaded."""
+        transition_reason = f"Task graph could not be safely resumed: {reason}"
+        async with self.db.connection() as conn:
+            async with conn.execute(
+                """
+                UPDATE tasks
+                SET state = :failed, progress_percentage = 100,
+                    error_message = :error_message, updated_at = :now
+                WHERE id = :id AND state = :running AND updated_at = :expected_updated_at
+                """,
+                {
+                    "failed": TaskState.FAILED.value,
+                    "running": TaskState.RUNNING.value,
+                    "error_message": transition_reason,
+                    "now": datetime.now(UTC).isoformat(),
+                    "id": task.id,
+                    "expected_updated_at": task.updated_at.isoformat(),
+                },
+                clob_params=("error_message",),
+            ) as cursor:
+                if cursor.rowcount != 1:
+                    return False
+            await self._insert_event(conn, AuditEvent(
+                task_id=task.id, event_type="task.state_changed.failed", payload={
+                    "from_state": TaskState.RUNNING.value,
+                    "to_state": TaskState.FAILED.value,
+                    "reason": transition_reason,
+                },
+            ))
+            await self._insert_event(conn, AuditEvent(
+                task_id=task.id, event_type="task.graph_invalid",
+                payload={"reason": reason, "executed_nodes": []},
+            ))
+            await conn.commit()
+        return True
+
     async def save_task(self, task: TaskEntity) -> TaskEntity:
         """Upsert a task entity (Oracle ``MERGE``)."""
         now = datetime.now(UTC).isoformat()
@@ -445,23 +482,27 @@ class StateStore:
             payload=payload or {},
         )
         async with self.db.connection() as conn:
-            await conn.execute(
-                """
-                INSERT INTO audit_events (id, task_id, event_type, payload, timestamp)
-                VALUES (:id, :task_id, :event_type, :payload, :timestamp)
-                """,
-                {
-                    "id": event.id,
-                    "task_id": event.task_id,
-                    "event_type": _required_text(event.event_type, "unknown"),
-                    "payload": json.dumps(event.payload),
-                    "timestamp": event.timestamp.isoformat(),
-                },
-                clob_params=("payload",),
-            )
+            await self._insert_event(conn, event)
             await conn.commit()
         logger.debug(f"Audit event recorded [{event_type}] for task {task_id}")
         return event
+
+    @staticmethod
+    async def _insert_event(conn: Any, event: AuditEvent) -> None:
+        await conn.execute(
+            """
+            INSERT INTO audit_events (id, task_id, event_type, payload, timestamp)
+            VALUES (:id, :task_id, :event_type, :payload, :timestamp)
+            """,
+            {
+                "id": event.id,
+                "task_id": event.task_id,
+                "event_type": _required_text(event.event_type, "unknown"),
+                "payload": json.dumps(event.payload),
+                "timestamp": event.timestamp.isoformat(),
+            },
+            clob_params=("payload",),
+        )
 
     async def get_audit_trail(self, task_id: str) -> list[AuditEvent]:
         """Retrieve chronological audit trail for a task/run."""

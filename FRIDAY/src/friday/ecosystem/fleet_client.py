@@ -2313,6 +2313,19 @@ class FleetClient:
             )
             if response.status_code == 409:
                 detail = response.json().get("detail", {})
+                if not isinstance(detail, dict) or detail.get("code") != "lead_name_ambiguous":
+                    conflict = isinstance(detail, dict) and detail.get("code") == "follow_up_request_conflict"
+                    return {
+                        "reply": (
+                            "That request ID already belongs to a different note; nothing was changed."
+                            if conflict else "Cortex returned a conflict; the follow-up was not confirmed."
+                        ),
+                        "metadata": {
+                            "status": "request_id_conflict" if conflict else "conflict",
+                            "created": False,
+                        },
+                        "success": False,
+                    }
                 return {
                     "reply": (
                         f"More than one lead matches {lead_name!r}. "
@@ -2358,15 +2371,24 @@ class FleetClient:
                     },
                     "success": False,
                 }
-            follow_ups = readback.json().get("follow_ups") or []
+            readback_data = readback.json()
+            follow_ups = readback_data.get("follow_ups") or []
             matched = [
                 item
                 for item in follow_ups
                 if isinstance(item, dict) and item.get("id") == follow_up.get("id")
             ]
-            if len(matched) != 1:
+            if (
+                not lead_id
+                or readback_data.get("lead_id") != lead_id
+                or not follow_up.get("id")
+                or len(matched) != 1
+                or matched[0].get("request_id") != request_id
+                or matched[0].get("note") != note
+                or matched[0].get("delivery_status") != "not_sent"
+            ):
                 return {
-                    "reply": "Cortex read-back did not contain exactly one matching follow-up.",
+                    "reply": "Cortex read-back did not confirm the requested follow-up.",
                     "metadata": {
                         "status": "readback_mismatch",
                         "lead_id": lead_id,

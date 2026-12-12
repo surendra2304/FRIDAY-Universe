@@ -132,3 +132,40 @@ def test_duplicate_execution_ids_fail_instead_of_double_counting():
     book = ledger(records=[record("exec-1", "fill"), record("exec-1", "close")])
     with pytest.raises(DemoReconciliationError, match="duplicate execution_id"):
         reconcile_demo_window(book, venue())
+
+
+@pytest.mark.parametrize("field", ["records", "remaining_positions", "export_status"])
+def test_incomplete_export_cannot_claim_empty_coverage(field):
+    book = ledger(records=[], remaining_positions=[])
+    export = venue(export_status="verified_empty", records=[], remaining_positions=[])
+    del export[field]
+    with pytest.raises(DemoReconciliationError, match=field):
+        reconcile_demo_window(book, export)
+
+
+@pytest.mark.parametrize("field", ["execution_id", "position_id", "symbol", "quantity", "fee", "realized_pnl"])
+def test_identically_missing_fields_do_not_reconcile(field):
+    row = record("exec-1", "fill")
+    row.pop(field)
+    with pytest.raises(DemoReconciliationError, match=field):
+        reconcile_demo_window(ledger(records=[row]), venue(records=[row]))
+
+
+@pytest.mark.parametrize("key", ["position_id", "symbol", "side", "quantity"])
+def test_identically_incomplete_position_does_not_reconcile(key):
+    pos = position()
+    pos.pop(key)
+    with pytest.raises(DemoReconciliationError, match=key):
+        reconcile_demo_window(ledger(remaining_positions=[pos]), venue(remaining_positions=[pos]))
+
+
+def test_null_execution_id_cannot_match_null_execution_id():
+    row = record("exec-1", "fill", execution_id=None)
+    with pytest.raises(DemoReconciliationError, match="execution_id"):
+        reconcile_demo_window(ledger(records=[row]), venue(records=[row]))
+
+
+def test_event_summary_uses_same_normalization_as_validation():
+    row = record("exec-1", " Fill ")
+    summary = reconcile_demo_window(ledger(records=[row]), venue(records=[row]))
+    assert summary["matched"]["fill_count"] == 1

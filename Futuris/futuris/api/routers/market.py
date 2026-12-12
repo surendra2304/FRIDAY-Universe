@@ -1,6 +1,7 @@
 """Market forecasting: real market data, IntelX context and Memora persistence."""
 
 import asyncio
+from math import isfinite
 from datetime import datetime, timedelta, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Annotated, Any
@@ -446,33 +447,53 @@ async def _generate_market_prediction(
         )
     except Exception as exc:
         logger.warning("market_data_unavailable", error=type(exc).__name__)
-    source_label = (
-        f"{getattr(market_data, 'source', '')} "
-        f"{getattr(market_data, 'provider', '')}"
-    ).lower()
-    synthetic_input = "synthetic" in source_label or "simulation" in source_label
+    source = getattr(market_data, "source", None)
+    provider = getattr(market_data, "provider", None)
     raw_bars = list(getattr(market_data, "bars", []) or [])
+
+    def is_synthetic(source_label: str | None, provider_label: str | None) -> bool:
+        labels = f"{source_label or ''} {provider_label or ''}".lower()
+        return "synthetic" in labels or "simulation" in labels
+
+    synthetic_input = is_synthetic(source, provider) or any(
+        is_synthetic(bar.source, bar.provider) for bar in raw_bars
+    )
+    invalid_input = bool(raw_bars) and (
+        not source or not source.strip() or not provider or not provider.strip()
+        or any(
+            bar.provider != provider
+            or bar.source != source
+            or bar.symbol != clean_sym
+            or bar.timestamp.utcoffset() is None
+            or bar.timestamp > now
+            or not isfinite(bar.close)
+            or bar.close <= 0
+            for bar in raw_bars
+        )
+        or len({bar.timestamp for bar in raw_bars}) != len(raw_bars)
+    )
     bars = sorted(
         raw_bars
-        if market_data and market_data.status == "ok" and not synthetic_input
+        if market_data and market_data.status == "ok" and not (synthetic_input or invalid_input)
         else [],
         key=lambda bar: bar.timestamp,
     )
     # Need 24 hourly returns for a daily realized-vol estimate and a week of
-    # closes to measure the observed peak-to-current drawdown.
-    closes = [float(bar.close) for bar in bars if float(bar.close) > 0]
+    # hourly history for regime context; do not manufacture missing observations.
+    closes = [float(bar.close) for bar in bars]
     fresh = bool(bars and (now - bars[-1].timestamp).total_seconds() <= 3 * 3600)
     if len(closes) < 169 or not fresh:
         last_observed = (
             max(raw_bars, key=lambda bar: bar.timestamp).timestamp.isoformat()
-            if raw_bars
+            if raw_bars and not invalid_input
             else None
         )
-        reason = (
-            "synthetic_input_not_eligible"
-            if synthetic_input
-            else "measured_market_data_unavailable"
-        )
+        if synthetic_input:
+            reason = "synthetic_input_not_eligible"
+        elif invalid_input:
+            reason = "invalid_measured_market_data"
+        else:
+            reason = "measured_market_data_unavailable"
         raise HTTPException(
             status_code=503,
             detail={

@@ -1106,15 +1106,20 @@ class ForecastScheduler:
                 await scope.commit()
                 report = await tracker.calibration_report()
                 result["report_status"] = report["status"]
-                result["n_scored_total"] = report["n_scored"]
-                # Distinguish rows this cycle inserted from rows already
-                # present in the durable score store. This is persistence
-                # accounting only; it says nothing about forecast skill.
+                # Calibration operates on a bounded set of rows, not the
+                # full durable store. Keep its sample separate from accounting.
+                total = await tracker.score_repo.count_scores()
+                calibration_rows = int(report["n_scored"])
+                result["n_scored_total"] = total
+                result["calibration_rows"] = calibration_rows
                 result["newly_scored"] = int(result.get("scored", 0))
-                result["existing_scores"] = max(
-                    0, int(report["n_scored"]) - result["newly_scored"]
-                )
-                result["rolling_hit_rate_30d"] = report["rolling_hit_rate_30d"]
+                result["existing_scores"] = max(0, total - result["newly_scored"])
+                result["rolling_hit_rate_30d"] = {
+                    **report["rolling_hit_rate_30d"],
+                    "n_scored_total": total,
+                    "rows_read": calibration_rows,
+                    "sample_is_partial": calibration_rows < total,
+                }
             self.last_scoring_summary = {
                 **result,
                 "scored_at": datetime.now(UTC).isoformat(),

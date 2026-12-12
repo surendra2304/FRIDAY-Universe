@@ -125,3 +125,21 @@ def test_implied_vol_rejects_overflowing_finite_inputs_and_excessive_iterations(
         implied_vol(10.0, 100.0, 100.0, 1.0, -1000.0)
     with pytest.raises(ValueError, match="integer from 1 to 1000"):
         implied_vol(10.0, 100.0, 100.0, 1.0, 0.05, max_iter=1001)
+
+
+@pytest.mark.parametrize("fn", [bs_price, greeks])
+@pytest.mark.parametrize("time", [0.0, 1.0])
+def test_pricing_entry_points_require_volatility(fn, time):
+    with pytest.raises(ValueError, match="volatility.*finite real number"):
+        fn(**dict(HULL, sigma=None, T=time))
+
+
+def test_unrepresentable_integer_uses_documented_error_type():
+    with pytest.raises(ValueError, match="spot S must be a finite real number"):
+        bs_price(**dict(HULL, S=10**400))
+
+
+def test_greeks_reject_underflowed_gamma_denominator():
+    # Same scaled spot and strike, so the log-moneyness is still valid.
+    with pytest.raises(ValueError, match="finite Black-Scholes calculation range"):
+        greeks(S=1e-300, K=1e-300, T=1.0, r=0.0, sigma=1e-50)

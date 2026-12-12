@@ -276,6 +276,11 @@ async def create_lead_follow_up(
         None,
     )
     if existing is not None:
+        if existing.get("note") != note:
+            raise HTTPException(
+                status_code=409,
+                detail={"code": "follow_up_request_conflict"},
+            )
         return {
             "status": "recorded",
             "created": False,

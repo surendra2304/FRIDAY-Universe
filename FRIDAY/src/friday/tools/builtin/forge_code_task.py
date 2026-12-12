@@ -111,6 +111,13 @@ def _format_build(
     consumer_source_receipt: dict[str, Any] | None = None,
 ) -> str:
     """Render Forge's build result for the owner."""
+    if consumer_source_receipt is None:
+        consumer_source_receipt = _consume_source_tool_artifact(data)
+    if consumer_source_receipt is not None and consumer_source_receipt.get("status") != "consumed":
+        return (
+            "FRIDAY did not accept Forge's source handoff: "
+            f"{consumer_source_receipt.get('error', 'invalid evidence')}."
+        )
     lines: list[str] = []
     if summary:
         lines.append(summary)
@@ -148,26 +155,18 @@ def _format_build(
     if artifacts:
         names = [str(a.get("name", a.get("path", a))) if isinstance(a, dict) else str(a) for a in artifacts[:6]]
         lines.append(f"Artifacts: {', '.join(names)}")
-    if consumer_source_receipt is None:
-        consumer_source_receipt = _consume_source_tool_artifact(data)
     if consumer_source_receipt is not None:
-        lines.append("")
-        if consumer_source_receipt.get("status") == "consumed":
-            source = consumer_source_receipt["source"]
-            receipt = consumer_source_receipt["consumer_receipt"]
-            lines.extend(
-                [
-                    f"Source URL: {source['url']}",
-                    f"Source observed at: {source['observed_at']}",
-                    f"Artifact revision: {consumer_source_receipt['artifact_revision']}",
-                    f"FRIDAY consumer receipt: {receipt['receipt_id']}",
-                ]
-            )
-        else:
-            lines.append(
-                f"Source handoff {consumer_source_receipt.get('status', 'rejected')}: "
-                f"{consumer_source_receipt.get('error', 'invalid evidence')}"
-            )
+        source = consumer_source_receipt["source"]
+        receipt = consumer_source_receipt["consumer_receipt"]
+        lines.extend(
+            [
+                "",
+                f"Source URL: {source['url']}",
+                f"Source observed at: {source['observed_at']}",
+                f"Artifact revision: {consumer_source_receipt['artifact_revision']}",
+                f"FRIDAY consumer receipt: {receipt['receipt_id']}",
+            ]
+        )
     source_block = _source_block(data)
     if source_block:
         lines.append("")
@@ -347,13 +346,20 @@ class ForgeCodeTool(BaseTool):
                               is_error=True, safety_level=self.safety_level,
                               metadata={"verification_manifest": manifest, "completion_verified": False})
         summary = str(getattr(result, "summary", "") or data.get("summary", ""))
-        record_specialist_dispatch(getattr(result, "task_id", "") or "", "forge", goal, "success")
+        task_id = getattr(result, "task_id", "") or ""
         consumer_source_receipt = _consume_source_tool_artifact(data)
-        content = _format_build(data, summary, consumer_source_receipt)
         consumer_error = bool(
             consumer_source_receipt
             and consumer_source_receipt.get("status") != "consumed"
         )
+        if consumer_error:
+            record_specialist_dispatch(
+                task_id, "forge", goal, "failed",
+                error=f"source handoff: {consumer_source_receipt.get('error', 'invalid evidence')}",
+            )
+        else:
+            record_specialist_dispatch(task_id, "forge", goal, "success")
+        content = _format_build(data, summary, consumer_source_receipt)
         return ToolResult(
             name=self.name,
             content=content,
@@ -369,5 +375,6 @@ class ForgeCodeTool(BaseTool):
                 "artifacts": data.get("artifacts") or [],
                 "raw": json.dumps(data, default=str)[:4000],
                 "consumer_source_receipt": consumer_source_receipt,
+                **({"completion_verified": False} if consumer_error else {}),
             },
         )
