@@ -2196,6 +2196,71 @@ PRODUCTION_STRATEGY_REGISTRY: dict[str, dict[str, Any]] = {
         "forward_lane": "FORWARD_TEST",
         "reason": "TASK-STR-RD-002 near-miss re-audit 2026-11-18 (TASK-STR-FWD-018 wave 1): bollinger_trend/p50_sd2.0 @ CRYPTO30 4h — expectancy +0.4650%/trade, PF 1.1371, 3,211 pooled OOS trades, 4/5 positive folds, max symbol share 0.106 (grid_rows pooled_oos: bollinger_trend__p50_sd2.0__crypto30__4h). Admitted under the owner's second-tier demo-admission bar (2026-11-18: OOS expectancy>0, PF>=1.05, >=200 OOS trades, pre-Bonferroni); it does NOT pass the frozen promotion bar (PF>=1.2, >=4/5 folds, Bonferroni, holdout) — not a promotion. FORWARD_TEST lane terms as for bollinger_trend (demo venues only; FWD-006 package: 0.1% per-trade risk on venue equity, 2% heat cap, 3% daily breaker; kill at expectancy<0 or PF<1.0 after >=50 closed trades or MTM drawdown >5%; fills tagged FORWARD_TEST, never blended with the VALIDATED entrants' scorecards). FWD-012 stop-cap check (2026-11-18, harness signal bars over the full CRYPTO30 universe): signal-day judged stops (2.0 x ATR(14)) median 4.33%, p99 9.88%, max 17.82%, only 0.07% of judged signals above the 0.15 global cap — NO max_stop_pct override; the global cap binds as the sanity bound, as for the VALIDATED ichimoku_trend.",
     },
+    # ------------------------------------------------------------------
+    # Sleeve v4.3 (0.85*v4.2 + tqem exBTC XS leg) — FORWARD_TEST.
+    # Gates 1/2/4/5 cleared 2026-12-13 (see reason); gate 3 forward
+    # fix proven with a historical residual; gate 6 (owner sign-off)
+    # still open. DISABLED in the module (ENABLED=False); the daemon
+    # call-site is a separate follow-up PR. Do NOT add to
+    # STRATEX_STRATEGY_ALLOWLIST until that PR lands with a paired
+    # verdict + CI + owner sign-off.
+    # ------------------------------------------------------------------
+    "sleeve_v43": {'status': 'FORWARD_TEST',
+     'version': 'v1.0.0 (SPEC_V43, lane EV)',
+     'timeframe': '4h',
+     'execution_model': 'RULE_BASED',
+     'entry_conditions': 'Desired target weights from strategies/sleeve_v43.py desired_weights(): v2.9 '
+                         'base (Don45 breakout on BTC/ETH + BTC trend on ETH, vol-targeted) blended '
+                         'through the v3.0-v4.3 XS stack to 0.85*v4.2 + 0.00313275168254836*tqem '
+                         '(exBTC, top2/bottom2, rebalance 18 bars, posdelay1). Signals on CLOSED 4h '
+                         'bars only; entries within 1 bar of the signal close; exits only when a CLOSE '
+                         'crosses the trailing stop (3xATR, breakeven floor) — intrabar wicks do not '
+                         'exit. No take-profit.',
+     'sl_method': 'Breakout leg: 2.0 x ATR(14) at entry, then 3.0 x ATR trailing stop from the extreme '
+                  'with breakeven floor (entry + 0.25 x ATR once +2.0 x ATR favourable). XS/trend legs '
+                  'carry NO per-trade stop in the research model — heat policy (gate 4, DEFINED '
+                  "2026-12-13, measured in v43_heat_fwd012.py): a stop-less leg's risk distance is 2 x "
+                  'ATR(14) / price at the current bar; the breakout leg uses its live trailing-stop '
+                  "distance while a trade is open. A symbol's distance is the |weight|-blend of its "
+                  "legs' distances (sleeve_v43.risk_distances); heat = sum |weight| x distance, capped "
+                  'at 2% (measured max 0.47% over the 11,540-bar eval window, scale always 1.0). '
+                  'Sleeve-level 5% MTM DD kill.',
+     'tp_method': 'None (no take-profit; trailing-stop exit only)',
+     'rr_ratio': None,
+     'oos_win_rate_prior': None,
+     'total_friction_bps': None,
+     'expected_net_edge_bps': None,
+     'minimum_required_edge': 0.0005,
+     'lane_assets': ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT'],
+     'validated_assets': [],
+     'forward_protocol': True,
+     'risk_per_trade_pct': 0.001,
+     'max_heat_pct': 0.02,
+     'max_stop_pct': 0.15,
+     'sleeve_capital_pct': None,
+     'forward_lane': 'FORWARD_TEST',
+     'module': 'strategies.sleeve_v43',
+     'reason': 'V4.3 sleeve (lane EV, SPEC_V43): 0.85*v4.2 + tqem exBTC XS leg. Walk-forward 9 folds: '
+               'Sharpe 2.961, +14.59%, DD -0.47%, 9/9 folds, IS 2.84 / OOS 3.15 (research evidence '
+               'only). Port recon: adapter reproduces the research module exactly '
+               '(tests/test_sleeve_v43.py: v4.3 return series maxdiff 0.0; every leg return from the '
+               "adapter's positions maxdiff 0.0; gross return from desired weights maxdiff 2.0e-18). "
+               'FORWARD_TEST lane: DEMO venues only (Binance Futures USD-M demo perps for shorts), '
+               'phase-3 protocol (0.1% per-trade risk on venue equity, 2% aggregate heat cap, 3% daily '
+               'breaker, kill at expectancy<0 or PF<1.0 after >=50 closed trades or MTM drawdown >5% '
+               'of venue equity), fills tagged FORWARD_TEST, never blended with VALIDATED scorecards. '
+               'GATES (2026-12-13): (1) venue feed kline fields 7/10 — PASS (adapter patched on '
+               'server, live-verified); (2) short mapping — PASS (WLDUSDT demo short open+close, '
+               'ledger-reconciled); (3) STR-126 — forward fix PROVEN live, historical residual NOT '
+               'closable from venue data (14/139 backfilled); (4) XS/trend heat policy — DEFINED and '
+               'measured (stop-less legs 2 x ATR(14)/price, breakout leg live trailing-stop distance; '
+               'heat max 0.47% over 11,540 eval bars, cap 2%); (5) FWD-012 stop-cap — MEASURED (judged '
+               'entry stops max 9.44%, trailing max 14.15%, override 0.15 covers both); (6) owner '
+               'sign-off — OPEN. Daemon wiring: Stratex/autonomy/sleeve_v43_wiring.py (target-weight '
+               'adapter, DISABLED, no order path); the daemon call-site is a separate follow-up PR '
+               'after paired verdict + CI + owner sign-off. Sleeve capital allocation is NOT decided '
+               'in this entry (sleeve_capital_pct None) — the wiring module refuses without an '
+               'explicit allocation. Research model cost 0.07% per side on turnover.'},
     "bollinger_trend_p20": {
         "status": "FORWARD_TEST",
         "version": "v1.0.0 (TASK-STR-FWD-018)",
