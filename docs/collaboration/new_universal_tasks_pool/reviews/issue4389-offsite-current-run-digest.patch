@@ -1,0 +1,90 @@
+--- a/.github/workflows/fleet-backup.yml
++++ b/.github/workflows/fleet-backup.yml
+@@ -448,12 +448,14 @@
+             sudo /opt/friday_universe/venv/bin/python /tmp/rel096-backup-script.py --prune-only --out "$ROOT" --keep 4
+ 
+       - name: Encrypt newest unified backup for the offsite copy (G3)
++        id: encrypt_offsite
+         if: success()
+         timeout-minutes: 60
+         env:
+           BACKUP_ARTIFACT_PASSPHRASE: ${{ secrets.BACKUP_ARTIFACT_PASSPHRASE }}
+           SERVER1_HOST: ${{ secrets.SERVER1_HOST }}
+         run: |
++          set -euo pipefail
+           if [ -z "$BACKUP_ARTIFACT_PASSPHRASE" ]; then
+             echo "::warning::BACKUP_ARTIFACT_PASSPHRASE secret is not set — offsite copy SKIPPED (TASK-SEN-009 G3). Create the secret to enable encrypted offsite artifacts; plaintext is never uploaded."
+             exit 0
+@@ -463,53 +465,57 @@
+           chmod 600 ~/.ssh/offsite_key
+           # Send the passphrase only as SSH stdin. Embedding it in a remote
+           # shell export makes it visible in process listings on Server 1.
+-          ssh -i ~/.ssh/offsite_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
++          ENCRYPTED_SHA=$(ssh -i ~/.ssh/offsite_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
+             "ubuntu@$SERVER1_HOST" 'set -euo pipefail
+               IFS= read -r BACKUP_ARTIFACT_PASSPHRASE
+               export BACKUP_ARTIFACT_PASSPHRASE
+               ROOT=/var/backups/friday-universe
+               LATEST=$(sudo find "$ROOT" -mindepth 1 -maxdepth 1 -type d -name "[0-9]*Z" -printf "%f\n" | LC_ALL=C sort | tail -1)
+               if [ -z "$LATEST" ]; then
+-                echo "::error::Cannot encrypt a missing unified backup."
++                echo "::error::Cannot encrypt a missing unified backup." >&2
+                 exit 1
+               fi
+-              echo "Encrypting newest unified backup: $LATEST"
++              echo "Encrypting newest unified backup: $LATEST" >&2
+               sudo tar czf - -C "$ROOT" "$LATEST" | openssl enc -aes-256-cbc -salt -pbkdf2 \
+                 -pass env:BACKUP_ARTIFACT_PASSPHRASE \
+                 -out "$HOME/friday-backup-offsite.tar.gz.enc"
+               sha256sum "$HOME/friday-backup-offsite.tar.gz.enc"' \
+-            <<< "$BACKUP_ARTIFACT_PASSPHRASE"
++            <<< "$BACKUP_ARTIFACT_PASSPHRASE" | awk '{print $1}')
++          if [[ ! "$ENCRYPTED_SHA" =~ ^[0-9a-f]{64}$ ]]; then
++            echo "::error::Current encryption did not return one SHA-256 digest."
++            exit 1
++          fi
++          printf 'sha256=%s\n' "$ENCRYPTED_SHA" >> "$GITHUB_OUTPUT"
+ 
+       - name: Download the encrypted offsite copy
+-        if: success()
++        if: ${{ success() && steps.encrypt_offsite.outputs.sha256 != '' }}
+         timeout-minutes: 90
+         env:
+           SERVER1_HOST: ${{ secrets.SERVER1_HOST }}
++          EXPECTED_SHA: ${{ steps.encrypt_offsite.outputs.sha256 }}
+         run: |
++          set -euo pipefail
++          if [[ ! "$EXPECTED_SHA" =~ ^[0-9a-f]{64}$ ]]; then
++            echo "::error::No valid digest from this run's encryption step."
++            exit 1
++          fi
+           mkdir -p ~/.ssh
+           printf '%s' "${{ secrets.ORACLE_SSH_KEY }}" > ~/.ssh/offsite_key
+           chmod 600 ~/.ssh/offsite_key
+           SSH_OPTS=(-i ~/.ssh/offsite_key -o StrictHostKeyChecking=accept-new \
+             -o ConnectTimeout=30 -o ServerAliveInterval=60 -o ServerAliveCountMax=15)
+-          REMOTE_SHA=$(ssh "${SSH_OPTS[@]}" "ubuntu@$SERVER1_HOST" \
+-            'test -s "$HOME/friday-backup-offsite.tar.gz.enc" && sha256sum "$HOME/friday-backup-offsite.tar.gz.enc"' \
+-            | awk '{print $1}')
+-          if [[ ! "$REMOTE_SHA" =~ ^[0-9a-f]{64}$ ]]; then
+-            echo "::error::Remote encrypted backup did not return a SHA-256 digest."
+-            exit 1
+-          fi
+           scp "${SSH_OPTS[@]}" \
+             "ubuntu@$SERVER1_HOST:~/friday-backup-offsite.tar.gz.enc" ./
+           test -s friday-backup-offsite.tar.gz.enc
+           LOCAL_SHA=$(sha256sum friday-backup-offsite.tar.gz.enc | awk '{print $1}')
+-          if [ "$LOCAL_SHA" != "$REMOTE_SHA" ]; then
+-            echo "::error::Downloaded encrypted backup SHA-256 does not match the source file."
++          if [ "$LOCAL_SHA" != "$EXPECTED_SHA" ]; then
++            echo "::error::Downloaded encrypted backup SHA-256 does not match this run's encryption."
+             exit 1
+           fi
+           echo "Downloaded encrypted backup integrity verified (SHA-256 $LOCAL_SHA)."
+ 
+       - name: Upload offsite copy as a workflow artifact
+-        if: success()
++        if: ${{ success() && steps.encrypt_offsite.outputs.sha256 != '' }}
+         timeout-minutes: 90
+         uses: actions/upload-artifact@v4
+         with:
