@@ -11,6 +11,8 @@ from friday.ecosystem.registry import EcosystemRegistry
 from friday.ecosystem.readiness_evidence import classify_readiness_evidence, readiness_claim_dict
 from friday.skills.base_skill import BaseSkill, SkillExecutionResult
 
+logger = get_logger("skills.ecosystem_status")
+
 _AGENT_NAMES = {
     "inference": "Inference",
     "memora": "Memora",
@@ -107,10 +109,13 @@ class EcosystemStatusSkill(BaseSkill):
                 exported = {"agent": display, **readiness_claim_dict(claim)}
                 claims.append(exported)
                 evidence = " ".join(str(evidence).split()).replace("|", "\\|")
-                detail = claim.reason or (
-                    f"task {claim.task_id}; receipt {claim.receipt_id}; revision {claim.revision}; {claim.timestamp}"
-                    if claim.grade == "journey_verified" else ""
-                )
+                detail = claim.reason or ""
+                if claim.receipt_id:
+                    detail += (
+                        f"; task {claim.task_id}; receipt {claim.receipt_id}; "
+                        f"revision {claim.revision}; {claim.timestamp}"
+                    )
+                detail = " ".join(detail.split()).replace("|", "\\|")
                 lines.append(f"| {display} | {status} | {evidence} | {claim.grade}{(': ' + detail) if detail else ''} |")
 
             local_claim = classify_readiness_evidence("RUNNING")

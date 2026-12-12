@@ -14,7 +14,7 @@ def test_health_degraded_and_journey_evidence_keep_distinct_grades():
             "task_id": "fixture-task-1",
             "receipt_id": "fixture-receipt-1",
             "revision": "rev-fixture-2",
-            "timestamp": "2026-12-11T09:30:00Z",
+            "timestamp": "2026-12-08T09:30:00Z",
         },
     )
 
@@ -22,7 +22,7 @@ def test_health_degraded_and_journey_evidence_keep_distinct_grades():
     assert health.reason == "health evidence does not verify a behavioral journey"
     assert degraded.grade == "degraded"
     assert degraded.reason == "forecast sample is stale"
-    assert journey.grade == "journey_verified"
+    assert journey.grade == "receipt_reported"
     assert journey.task_id == "fixture-task-1"
     assert journey.receipt_id == "fixture-receipt-1"
     assert journey.revision == "rev-fixture-2"
@@ -53,7 +53,7 @@ def test_status_view_and_export_report_each_evidence_grade():
             "forge": {"display_name": "Forge", "data": {
                 "status": "HEALTHY", "behavioral_receipt": {
                     "task_id": "fixture-build", "receipt_id": "fixture-r1",
-                    "revision": "rev-fixture", "timestamp": "2026-12-11T09:30:00Z",
+                    "revision": "rev-fixture", "timestamp": "2026-12-08T09:30:00Z",
                 },
             }},
         },
@@ -64,8 +64,8 @@ def test_status_view_and_export_report_each_evidence_grade():
     assert "| Memora | ONLINE | fixture health | reachable_only" in report.output
     assert "| Futuris | DEGRADED |" in report.output
     assert "degraded: fixture source is unavailable" in report.output
-    assert "journey_verified" in report.output
+    assert "receipt_reported" in report.output
     claims = report.step_results[0]["readiness_claims"]
     assert {row["agent"]: row["grade"] for row in claims}["Memora"] == "reachable_only"
     assert {row["agent"]: row["grade"] for row in claims}["Futuris"] == "degraded"
-    assert {row["agent"]: row["grade"] for row in claims}["Forge"] == "journey_verified"
+    assert {row["agent"]: row["grade"] for row in claims}["Forge"] == "receipt_reported"

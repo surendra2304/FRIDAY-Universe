@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Mapping
 
 
@@ -32,7 +32,7 @@ def _valid_timestamp(value: Any) -> str | None:
         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError:
         return None
-    if parsed.tzinfo is None:
+    if parsed.tzinfo is None or parsed > datetime.now(timezone.utc):
         return None
     return parsed.isoformat()
 
@@ -45,9 +45,9 @@ def classify_readiness_evidence(
 ) -> ReadinessClaim:
     """Return one conservative evidence grade from supplied local facts.
 
-    A behavioral journey is verified only when its receipt carries a task ID,
-    receipt ID, revision, and timezone-aware timestamp. Health statuses alone
-    can establish reachability, never task completion.
+    Registry-provided metadata can report a receipt reference, not verify a
+    behavioral journey. Verification must come from a trusted receipt store
+    that binds a passing outcome to the agent, task and candidate revision.
     """
     normalized = status.strip().upper() if isinstance(status, str) else ""
     if normalized in _DEGRADED:
@@ -58,10 +58,13 @@ def classify_readiness_evidence(
         receipt_id = _nonempty(behavioral_receipt.get("receipt_id"))
         revision = _nonempty(behavioral_receipt.get("revision"))
         timestamp = _valid_timestamp(behavioral_receipt.get("timestamp"))
-        if task_id and receipt_id and revision and timestamp:
+        outcome = _nonempty(behavioral_receipt.get("status"))
+        if task_id and receipt_id and revision and timestamp and (
+            outcome is None or outcome.lower() in {"pass", "passed", "success", "completed"}
+        ):
             return ReadinessClaim(
-                "journey_verified", task_id=task_id, receipt_id=receipt_id,
-                revision=revision, timestamp=timestamp,
+                "receipt_reported", reason="receipt metadata has not been verified",
+                task_id=task_id, receipt_id=receipt_id, revision=revision, timestamp=timestamp,
             )
 
     if normalized in _HEALTHY:
