@@ -1,0 +1,88 @@
+diff --git a/FRIDAY/src/friday/workflows/job_hunt.py b/FRIDAY/src/friday/workflows/job_hunt.py
+index 42d8d2f..d81beb7 100644
+--- a/FRIDAY/src/friday/workflows/job_hunt.py
++++ b/FRIDAY/src/friday/workflows/job_hunt.py
+@@ -37,7 +37,7 @@ import re
+ import time
+ import urllib.request
+ import uuid
+-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
++from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
+ from typing import Any, Callable, Optional
+ 
+ logger = logging.getLogger(__name__)
+@@ -151,6 +151,20 @@ def _days_ago(date_text: str, now_epoch: float) -> Optional[int]:
+         return None
+ 
+ 
++def _resolve_listing_url(value: Any, source_url: str) -> str:
++    """Resolve a posting link against the page that supplied it."""
++    if not isinstance(value, str) or not value.strip():
++        return source_url
++    try:
++        resolved = urljoin(source_url, value.strip())
++        parts = urlsplit(resolved)
++        if parts.scheme in {"http", "https"} and parts.hostname:
++            return resolved
++    except ValueError:
++        pass
++    return source_url
++
++
+ def _canonical_listing_url(value: str) -> str:
+     """Normalize a listing URL for identity and duplicate suppression."""
+     try:
+@@ -226,7 +240,7 @@ def extract_listings(page_text: str, source_url: str, *, now_epoch: Optional[flo
+             )
+             if posting.get("jobLocationType") == "TELECOMMUTE":
+                 location = (location + " remote").strip()
+-            listing_url = str(posting.get("url") or source_url)
++            listing_url = _resolve_listing_url(posting.get("url"), source_url)
+             stable_key = _canonical_listing_url(listing_url)
+             if listing_url == source_url:
+                 stable_key = "|".join((str(posting.get("title") or "").strip().casefold(),
+diff --git a/FRIDAY/tests/test_ig_frd_003_job_hunt.py b/FRIDAY/tests/test_ig_frd_003_job_hunt.py
+index f021c37..67aa5a9 100644
+--- a/FRIDAY/tests/test_ig_frd_003_job_hunt.py
++++ b/FRIDAY/tests/test_ig_frd_003_job_hunt.py
+@@ -367,3 +367,40 @@ def test_scan_deduplicates_a_posting_seen_on_two_pages(tmp_path):
+     assert [source["count"] for source in scan["sources"]] == [2, 2]
+     assert scan["total_listings"] == 2
+     assert len(scan["shortlist"]) == 1  # unpaid posting excluded; one unique good role
++
++
++def _posting_page(href, company):
++    payload = {
++        "@type": "JobPosting",
++        "title": "Backend Engineer",
++        "url": href,
++        "hiringOrganization": {"name": company},
++    }
++    return f'<html><script type="application/ld+json">{json.dumps(payload)}</script></html>'
++
++
++def test_job_scan_keeps_the_same_relative_path_on_distinct_boards(tmp_path):
++    a = "https://alpha.example/careers"
++    b = "https://beta.example/careers"
++    pages = {a: _posting_page("/jobs/42", "Alpha"), b: _posting_page("/jobs/42", "Beta")}
++    result = run_scan(PROFILE, [a, b], fetcher=pages.__getitem__,
++                      state_path=str(tmp_path / "scan.json"))
++    assert result["total_listings"] == 2
++    assert {row["url"] for row in result["shortlist"]} == {
++        "https://alpha.example/jobs/42", "https://beta.example/jobs/42",
++    }
++
++
++def test_relative_and_absolute_aliases_retain_the_same_job_identity():
++    source = "https://jobs.example/company/careers/"
++    one = extract_listings(_posting_page("../roles/7?utm_source=page", "Alpha"), source)
++    two = extract_listings(_posting_page("https://jobs.example/company/roles/7", "Alpha"), source)
++    assert one[0]["url"] == "https://jobs.example/company/roles/7?utm_source=page"
++    assert one[0]["id"] == two[0]["id"]
++
++
++def test_path_case_is_preserved_for_relative_job_links():
++    source = "https://jobs.example/careers/"
++    one = extract_listings(_posting_page("/Apply/A", "Alpha"), source)
++    two = extract_listings(_posting_page("/Apply/a", "Alpha"), source)
++    assert one[0]["id"] != two[0]["id"]
