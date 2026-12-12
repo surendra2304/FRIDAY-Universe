@@ -7,7 +7,7 @@ UTP-005,Futuris,redesign,implemented,"Separate a measured forecast from an unava
 UTP-006,Stratex,redesign,implemented,"Reconcile one demo window against venue fixtures"
 UTP-007,Forge,redesign,implemented,"Ship a small tool through an actual consumer path"
 UTP-008,Sentinel,redesign,implemented,"Bind approval to the exact proposed action"
-UTP-009,Cortex,new,proposed,"Complete a tenant-scoped lead follow-up through FRIDAY"
+UTP-009,Cortex,new,implemented,"Complete a tenant-scoped lead follow-up through FRIDAY"
 UTP-010,VyralX,redesign,proposed,"Render one reviewable subtitle-first short"
 UTP-011,Integration,new,proposed,"Resume a specialist task without running it twice"
 UTP-012,Integration,new,implemented,"Make readiness evidence distinguish health from results"
@@ -198,6 +198,7 @@ UTP-196,Cortex,redesign,proposed,"Keep call understanding, permission to act, an
 UTP-197,VyralX,redesign,proposed,"Keep the chosen format, preserved audio, review and metrics tied to one video revision"
 UTP-198,VyralX,redesign,proposed,Compare an owned creative against examples without guessing the reasons behind their performance
 UTP-199,Futuris,redesign,proposed,Keep self-graded forecasts out of reported measured accuracy
+
 UTP-200,IntelX,redesign,proposed,Attribute a stored evidence event to its declared producer without exposing private inputs
 UTP-201,Forge,new,proposed,Distinguish unhealthy clock data from an idle event loop
 UTP-202,FRIDAY,redesign,proposed,Respect a wake-word disarm even when the browser cannot save preferences
@@ -277,3 +278,4 @@ UTP-275,Cortex,new,implemented,Refuse malformed decision scores without overwrit
 UTP-276,VyralX,new,implemented,Publish a local FFmpeg preview atomically without deleting a previously completed result
 UTP-277,Cortex,new,implemented,Suppress drafts for opt-out aliases within the same tenant
 UTP-278,Forge,new,implemented,Read back artifact manifests and refuse missing or changed files
+
