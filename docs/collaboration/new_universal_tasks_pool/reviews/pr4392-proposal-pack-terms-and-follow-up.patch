@@ -1,0 +1,110 @@
+diff --git a/earning/TASK-P22-866-PROPOSAL-FOLLOW-UP-PACK-LISTING.md b/earning/TASK-P22-866-PROPOSAL-FOLLOW-UP-PACK-LISTING.md
+--- a/earning/TASK-P22-866-PROPOSAL-FOLLOW-UP-PACK-LISTING.md
++++ b/earning/TASK-P22-866-PROPOSAL-FOLLOW-UP-PACK-LISTING.md
+@@ -11,15 +11,12 @@
+ - Counts re-verified first-hand from the deliverable file (not inherited):
+   - **8 templates**: day-3 useful addition, day-7 short check, day-14 close-the-loop, price-objection smaller-first-step, graceful loss exit, honest rush reply, scope-creep reset, month 2–3 re-open.
+   - **16 subject lines** (2 per template, pick one).
+-  - **Template sections 62–112 words each** (heading + subject + body, counted first-hand): 112 / 62 / 90 / 110 / 85 / 100 / 101 / 85 — **745 words across the 8 templates**.
+-  - **Deliverable file: 1,227 words total** (8 templates + how-to-use + personalisation checklist + cadence table + do-not list), counted first-hand.
+-  - **5–11 unique bracketed variables per template** (counted first-hand): 11 / 9 / 8 / 11 / 5 / 11 / 8 / 10.
+ - **Honest status, carried into the copy:** the 8 templates are **newly drafted and have never been sent to a real recipient**. This pack claims no reply rates, no won deals and no sales anywhere — there are none to claim. Every bracketed field must be filled from the real proposal before sending; the pack says so on its first page.
+ - Free-only: no paid tools, no paid promotion, no invented claims, no guaranteed-outcome promises anywhere in the copy.
+ 
+ ## Title
+ 
+-CometWorks Proposal Follow-Up Email Pack — 8 Ready-to-Send Templates for Freelancers & Small Businesses
++CometWorks Proposal Follow-Up Email Pack — 8 Templates for Freelancers & Small Businesses
+ 
+ ## Price
+ 
+@@ -31,9 +28,9 @@
+ 
+ ## Product description (paste-ready)
+ 
+-Most proposals don't get rejected. They get buried — under a busy week, a budget meeting, a decision that keeps slipping. The follow-up you send next decides whether yours resurfaces or rots.
++A proposal can go quiet for all sorts of reasons: a busy week, a budget meeting, or a decision that keeps slipping. A useful follow-up makes it easier to pick the conversation back up.
+ 
+-The Proposal Follow-Up Email Pack is eight ready-to-send templates for freelancers and small service businesses who sell by proposal. Not "just checking in" — every email adds something, restates the exact offer, and makes answering take under ten seconds.
++The Proposal Follow-Up Email Pack gives freelancers and small service businesses eight templates to personalize. Each email adds something useful and ends with a clear next step or a polite close.
+ 
+ **What's inside — all 8 templates, each with 2 subject lines and bracketed fields**
+ 
+@@ -41,18 +38,18 @@
+ 2. **Day 7 — the short check** — yes, not now, or no: three easy answers, any of them welcome.
+ 3. **Day 14 — close the loop** — the polite ending that leaves the door findable.
+ 4. **"It's too expensive"** — never discount the same work; offer a smaller first step instead.
+-5. **"We went with someone else"** — the graceful exit that wins the next round.
++5. **"We went with someone else"** — a polite reply that leaves the door open.
+ 6. **"Can you rush it?"** — an honest rush price, with the original date still on the table.
+ 7. **Scope-creep reset** — clarify the added item before signing, priced or phased, never absorbed silently.
+ 8. **Re-open, 2–3 months later** — one check-back built on something true, then stop.
+ 
+-**Plus the rules that make them work:** a how-to-use guide (one thread, follow up twice, then close), a personalisation checklist, a cadence table (day 0 / 3 / 7 / 14), and a do-not list. Every template shows exactly which bracketed fields to fill (5–11 per template).
++**Also included:** a how-to-use guide, a personalization checklist, a follow-up schedule, and a do-not list. Every template shows which bracketed fields to fill.
+ 
+ **Who this is for:** freelance writers, designers and editors; coaches and consultants selling packages; small agencies pitching projects — anyone whose income arrives by proposal and stalls in silence.
+ 
+ **What this is not:** no reply-rate promises and no "close more deals guaranteed" — the templates have never been sent, and the pack says so; no pressure tactics and no invented urgency (the pack forbids both); no proposal-writing course — this starts where the proposal ends.
+ 
+-**Format:** 1 Markdown/PDF-ready document, 1,227 words, 8 templates with 16 subject lines. Yours forever, updates included. Made by CometWorks — the content studio behind SEO articles, YouTube scripts and social media packs for small businesses.
++**Format:** One downloadable Markdown document with 8 templates and 16 subject lines. Made by CometWorks.
+ 
+ ## Cover brief (for the owner/designer — no cover art is committed by this task)
+ 
+diff --git a/earning/proposal-follow-up/proposal-follow-up-pack.md b/earning/proposal-follow-up/proposal-follow-up-pack.md
+--- a/earning/proposal-follow-up/proposal-follow-up-pack.md
++++ b/earning/proposal-follow-up/proposal-follow-up-pack.md
+@@ -7,7 +7,7 @@
+ ## How to use
+ 
+ 1. One proposal, one thread. Reply in the original thread so the proposal is one scroll away.
+-2. Follow up twice, then close politely. Day 3: a useful addition. Day 7: a short check. Day 14: the close-the-loop email. Then stop.
++2. For an unanswered proposal, follow up on days 3 and 7, then close the thread politely on day 14. Stop that sequence there. Only use template 8 if the recipient did not decline or ask you to stop and you have a concrete reason to get back in touch.
+ 3. Every follow-up adds something: a detail, a smaller first step, a clear deadline that is real. "Just checking in" adds nothing and gets treated that way.
+ 4. Never invent urgency. If your calendar is not actually filling, do not say it is.
+ 5. Fill every bracket. If a bracket cannot be filled from the real conversation, the template is the wrong one.
+@@ -15,7 +15,7 @@
+ ## Personalisation checklist (run before every send)
+ 
+ - Their name, their project, and one detail only someone who read the brief would know.
+-- The exact deliverable and price from your proposal, unchanged. A follow-up is not a renegotiation.
++- For the original follow-up, use the quoted deliverable and price. For a revised offer or a later re-open, confirm the scope, price, and dates before sending.
+ - One ask, answerable in under ten seconds: a yes, a no, or a date.
+ - No attachment they did not ask for. Link the proposal already sent.
+ 
+@@ -55,7 +55,7 @@
+ 
+ I have not heard back on [project], so I will assume the timing or the fit is not right and close this out on my side. No hard feelings — proposals land in busy weeks.
+ 
+-If it comes back to life, the proposal ([deliverable], [price]) stands until [date], and one reply reopens it. Either way, thanks for considering [your studio / me] for [their goal in their words].
++If it comes back to life, I can confirm whether the original proposal ([deliverable], [price]) is still available. Either way, thanks for considering [your studio / me] for [their goal in their words].
+ 
+ [Your name]
+ 
+@@ -117,9 +117,9 @@
+ 
+ Hi [first name],
+ 
+-Back in [month] we talked about [project] ([deliverable]) and the timing was not right. Since then [one true, specific change: a relevant result, a new slot, or an observation about their business — never invented].
++Back in [month] we talked about [project] ([deliverable]). Since then, [one true, specific change that makes it worth getting back in touch].
+ 
+-If [their goal] is back on the list, I can start [date] at the original [price]. If not, no reply needed — I will not chase this twice.
++If [their goal] is back on the list, I can start [confirmed date] at [current price]. If not, no reply needed; I will leave it here.
+ 
+ [Your name]
+ 
+@@ -134,11 +134,11 @@
+ | Day 7 | Template 2 | Make answering effortless |
+ | Day 14 | Template 3 | Close politely, leave the door open |
+ | On objection | Templates 4–7 | Price, loss, rush, scope |
+-| Month 2–3 | Template 8 | One re-open, then stop |
++| Month 2–3, if appropriate | Template 8 | One optional re-open when something relevant changes |
+ 
+ ## Do-not list
+ 
+-- Do not follow up more than three times on one proposal.
++- Stop after the day-14 close. A later re-open is optional, at most once, and never after a clear no or a request to stop.
+ - Do not discount without removing scope.
+ - Do not invent deadlines, other clients, or results.
+ - Do not send a template with a bracket still in it.
