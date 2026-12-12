@@ -1,0 +1,108 @@
+--- a/FRIDAY/src/friday/workflows/job_hunt.py
++++ b/FRIDAY/src/friday/workflows/job_hunt.py
+@@ -272,11 +272,12 @@
+ ) -> list[dict[str, Any]]:
+     """Map one Greenhouse Job Board API job object onto the listing schema.
+ 
+-    Returns [] when the payload is not a usable job object — an honest
+-    empty, same as a page with no JobPosting blocks. ``content`` arrives
+-    double-entity-encoded; unescape twice, then strip tags.
++    Returns [] for an unusable payload. The single-job endpoint caller
++    must distinguish this from a valid HTML board with no postings.
++    ``content`` arrives double-entity-encoded; unescape twice, then strip tags.
+     """
+-    if not isinstance(job, dict) or not str(job.get("title") or "").strip():
++    title = job.get("title") if isinstance(job, dict) else None
++    if not isinstance(title, str) or not title.strip():
+         return []
+     now = now_epoch if now_epoch is not None else time.time()
+     location = job.get("location") or {}
+@@ -286,7 +287,7 @@
+     return [
+         {
+             "id": f"gh-{job_id}" if job_id is not None else f"job-{uuid.uuid4().hex[:10]}",
+-            "title": str(job.get("title") or "").strip(),
++            "title": title.strip(),
+             "company": str(job.get("company_name") or "").strip(),
+             "url": str(job.get("absolute_url") or source_url),
+             "location": str(location.get("name") or "").strip() if isinstance(location, dict) else "",
+@@ -422,10 +423,12 @@
+                 text = fetcher(greenhouse_api_url(gh.group(1), gh.group(2)))
+                 try:
+                     payload = json.loads(text)
+-                except Exception as exc:
+-                    raise ValueError(f"Greenhouse API returned non-JSON: {exc}") from exc
++                except json.JSONDecodeError:
++                    payload = None
+                 found = extract_listings_from_greenhouse_json(payload, url)
+-                source_status = "ok" if found else "no_postings_found"
++                # A successful single-job response must contain a usable job;
++                # an error envelope is not an empty board.
++                source_status = "ok" if found else "parse_failed"
+             else:
+                 text = fetcher(url)
+                 found, source_status = extract_listings_with_status(text, url)
+--- a/FRIDAY/tests/test_ig_frd_003_job_hunt.py
++++ b/FRIDAY/tests/test_ig_frd_003_job_hunt.py
+@@ -99,7 +99,7 @@
+     assert "<" not in listing["description"]
+ 
+ 
+-def test_greenhouse_non_job_payload_is_honest_empty():
++def test_greenhouse_non_job_payload_does_not_create_listing():
+     url = "https://job-boards.greenhouse.io/gitlab/jobs/1"
+     assert extract_listings_from_greenhouse_json({}, url) == []
+     assert extract_listings_from_greenhouse_json({"error": "not found"}, url) == []
+@@ -135,7 +135,7 @@
+     assert "https://job-boards.greenhouse.io/gitlab/jobs/8623389002" not in fetched
+     statuses = {s["url"]: s["status"] for s in scan["sources"]}
+     assert statuses["https://job-boards.greenhouse.io/gitlab/jobs/8623389002"] == "ok"
+-    assert statuses["https://job-boards.greenhouse.io/gitlab/jobs/9999999999"] == "no_postings_found"
++    assert statuses["https://job-boards.greenhouse.io/gitlab/jobs/9999999999"] == "parse_failed"
+     assert statuses["https://example.com/careers"] == "ok"
+     gh = [l for l in scan["shortlist"] if l["company"] == "GitLab"]
+     assert len(gh) == 1
+@@ -143,7 +143,33 @@
+     assert json.loads(state.read_text())["total_listings"] == 3  # 1 Greenhouse + 2 LD-JSON
+ 
+ 
+-def test_run_scan_greenhouse_api_failure_is_fetch_failed(tmp_path):
++def test_scan_distinguishes_greenhouse_parse_and_transport_failures(tmp_path):
++    base = "https://job-boards.greenhouse.io/fixture/jobs/"
++    state = tmp_path / "scan.json"
++    responses = {
++        "1": '{"error":"temporarily unavailable"}',
++        "2": "[]",
++        "3": "<html>service temporarily unavailable</html>",
++        "4": '{"title":" "}',
++        "5": '{"title":{"message":"not a job"}}',
++        "6": json.dumps(GREENHOUSE_JOB),
++    }
++
++    def fetcher(api_url):
++        assert api_url.startswith("https://boards-api.greenhouse.io/v1/boards/fixture/jobs/")
++        job_number = api_url.rsplit("/", 1)[-1]
++        if job_number == "7":
++            raise ConnectionError("fixture transport failure")
++        return responses[job_number]
++
++    scan = run_scan(PROFILE, [base + str(i) for i in range(1, 8)],
++                    fetcher=fetcher, state_path=str(state))
++    expected = ["parse_failed"] * 5 + ["ok", "fetch_failed"]
++    assert [row["status"] for row in scan["sources"]] == expected
++    assert scan["total_listings"] == 1
++    assert json.loads(state.read_text())["sources"] == scan["sources"]
++
++def test_run_scan_greenhouse_non_json_is_parse_failed(tmp_path):
+     def fetcher(url: str) -> str:
+         if "boards-api.greenhouse.io" in url:
+             return "<html>not json</html>"
+@@ -155,7 +181,7 @@
+         fetcher=fetcher,
+         state_path=str(tmp_path / "scan.json"),
+     )
+-    assert scan["sources"][0]["status"] == "fetch_failed"
++    assert scan["sources"][0]["status"] == "parse_failed"
+     assert scan["total_listings"] == 0
+ 
+ 
