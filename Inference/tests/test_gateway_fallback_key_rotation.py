@@ -105,7 +105,7 @@ def test_openrouter_fallback_does_not_bypass_all_key_quarantines(monkeypatch):
     )
     primary_error = GatewayError("primary failed", provider="gemini")
 
-    with pytest.raises(GatewayError, match="primary failed"):
+    with pytest.raises(GatewayError, match=r"^PROVIDER_ROUTE_FAILED:"):
         asyncio.run(
             gateway._execute_dynamic_fallback(
                 failed_provider="gemini",
@@ -148,7 +148,7 @@ def test_openrouter_fallback_quarantines_only_the_key_that_was_rate_limited(monk
         "app.providers.gateway.settings.INFERENCE_LITELLM_FALLBACK_ENABLED", False
     )
 
-    with pytest.raises(GatewayError, match="primary failed"):
+    with pytest.raises(GatewayError, match=r"^PROVIDER_ROUTE_FAILED:"):
         asyncio.run(
             gateway._execute_dynamic_fallback(
                 failed_provider="gemini",

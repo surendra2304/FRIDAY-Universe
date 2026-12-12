@@ -13,6 +13,7 @@ import asyncio
 import json
 import time
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import pytest
 
@@ -306,7 +307,9 @@ def test_replay_restores_counts_from_jsonl(tmp_path):
     assert groq["total_tokens"] == 1500
 
 
-def test_persistence_roundtrip(tmp_path):
+def test_persistence_roundtrip(tmp_path, monkeypatch):
+    # Replay deliberately reads the current Pacific day's ledger.
+    monkeypatch.setattr("app.providers.quota_ledger.time", SimpleNamespace(time=lambda: NOW))
     ledger = QuotaLedger(ledger_dir=tmp_path)
     ledger.record(provider="gemini", model="gemini-3.6-flash", api_key="k",
                   outcome="success", total_tokens=99, ts=NOW)

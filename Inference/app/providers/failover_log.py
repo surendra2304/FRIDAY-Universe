@@ -13,8 +13,7 @@ the admin dashboard (:mod:`app.routers.admin_dashboard`).
 
 Honesty bounds: events cover **this process only**, since it started, up to
 the ring capacity (oldest events are dropped silently — the snapshot says
-how many were dropped). Reasons are truncated and credential-scrubbed by
-the gateway before they arrive here; this module never sees a key.
+how many were dropped). The gateway supplies fixed failure labels here, not provider text.
 """
 
 from __future__ import annotations

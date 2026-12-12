@@ -416,9 +416,9 @@ async def test_gateway_dynamic_waterfall_failover_and_key_scrubbing(monkeypatch)
         assert resp.raw_response is not None
         prov = resp.raw_response.get("fallback_provenance", {})
         assert prov.get("actual_provider") == "openrouter"
-        # Key must be scrubbed completely!
+        # Retain the classified cause, not provider text or a redacted body.
         assert "gsk_groq_secret_leaked_key" not in prov.get("fallback_reason", "")
-        assert "[REDACTED_CREDENTIAL: PROVIDER_KEY]" in prov.get("fallback_reason", "")
+        assert prov.get("fallback_reason") == "primary_rate_limited"
 
 
 def test_rate_limit_quota_returns_429(auth):
