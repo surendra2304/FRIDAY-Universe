@@ -1,13 +1,13 @@
 # CometWorks Proposal Follow-Up Email Pack
 
-Eight ready-to-send emails for the gap between sending a proposal and hearing back — the follow-ups, the price-objection reply, the polite close, and the re-open months later. Written for freelancers and small service businesses who sell by proposal: writers, designers, editors, coaches, and small agencies.
+Eight emails to personalise before sending, for the gap between sending a proposal and hearing back — the follow-ups, the price-objection reply, the polite close, and the re-open months later. Written for freelancers and small service businesses who sell by proposal: writers, designers, editors, coaches, and small agencies.
 
 **Honest status, first page:** these templates are newly drafted and have never been sent to a real recipient. This pack claims no reply rates, no won deals, and no sales. Every bracketed field must be filled from the real proposal you sent — a follow-up that could have been sent to anyone reads exactly like that.
 
 ## How to use
 
 1. One proposal, one thread. Reply in the original thread so the proposal is one scroll away.
-2. Follow up twice, then close politely. Day 3: a useful addition. Day 7: a short check. Day 14: the close-the-loop email. Then stop.
+2. Follow up twice, then close politely. Day 3: a useful addition. Day 7: a short check. Day 14: the close-the-loop email. Then stop. The only later exception is Template 8: one re-open, months later, only if they asked you to check back or something specific and true has changed — never after a decline or a request to stop.
 3. Every follow-up adds something: a detail, a smaller first step, a clear deadline that is real. "Just checking in" adds nothing and gets treated that way.
 4. Never invent urgency. If your calendar is not actually filling, do not say it is.
 5. Fill every bracket. If a bracket cannot be filled from the real conversation, the template is the wrong one.
@@ -113,13 +113,15 @@ Which do you prefer?
 
 ## Template 8 — Re-open, 2–3 months later
 
+*Send at most once, and only if they asked you to check back or something specific and true has changed. Never after a decline or a request to stop.*
+
 **Subject:** [Project name] — worth another look? / Checking back on [their goal]
 
 Hi [first name],
 
 Back in [month] we talked about [project] ([deliverable]) and the timing was not right. Since then [one true, specific change: a relevant result, a new slot, or an observation about their business — never invented].
 
-If [their goal] is back on the list, I can start [date] at the original [price]. If not, no reply needed — I will not chase this twice.
+If [their goal] is back on the list, tell me and I will reconfirm my availability and current terms before quoting — the old price and dates may no longer hold. If not, no reply needed — I will not chase this twice.
 
 [Your name]
 
@@ -134,11 +136,11 @@ If [their goal] is back on the list, I can start [date] at the original [price].
 | Day 7 | Template 2 | Make answering effortless |
 | Day 14 | Template 3 | Close politely, leave the door open |
 | On objection | Templates 4–7 | Price, loss, rush, scope |
-| Month 2–3 | Template 8 | One re-open, then stop |
+| Month 2–3 | Template 8 | One re-open only if invited, or something specific and true changed; then stop |
 
 ## Do-not list
 
-- Do not follow up more than three times on one proposal.
+- Do not follow up more than three times on one proposal, and never re-open after a decline or a request to stop. Template 8 is the single exception to the day-14 close, under its stated conditions only.
 - Do not discount without removing scope.
 - Do not invent deadlines, other clients, or results.
 - Do not send a template with a bracket still in it.
