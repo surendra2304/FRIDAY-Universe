@@ -1,0 +1,133 @@
+--- a/scripts/check_backup_freshness.py
++++ b/scripts/check_backup_freshness.py
+@@ -58,27 +58,40 @@
+     the watchdog passes the full fleet by default, so a subset run
+     cannot reset the clock.
+     """
+-    if "complete" in manifest and not manifest["complete"]:
++    if not isinstance(manifest, dict) or manifest.get("complete", True) is not True:
+         return False
+-    if manifest.get("failed_agents"):
++    if manifest.get("failed_agents", []) != []:
+         return False
+     verify = manifest.get("verify")
+-    if not isinstance(verify, dict) or verify.get("failed", 1) != 0:
++    if not isinstance(verify, dict) or type(verify.get("failed")) is not int or verify["failed"] != 0:
+         return False
+-    dumped = {entry.get("agent") for entry in manifest.get("agents") or []}
++    agents = manifest.get("agents")
++    if not isinstance(agents, list) or not agents:
++        return False
++    dumped = set()
++    for entry in agents:
++        if not isinstance(entry, dict):
++            return False
++        agent = entry.get("agent")
++        tables = entry.get("tables")
++        if not isinstance(agent, str) or not agent.strip() or not isinstance(tables, list) or not tables:
++            return False
++        if not all(isinstance(table, dict) for table in tables):
++            return False
++        dumped.add(agent)
+     requested = manifest.get("requested_agents")
+-    if requested is not None and any(a not in dumped for a in requested):
++    if requested is not None and (
++        not isinstance(requested, list)
++        or any(not isinstance(agent, str) or agent not in dumped for agent in requested)
++    ):
+         return False
+     if require_agents is not None and any(a not in dumped for a in require_agents):
+         return False
+-    for entry in manifest.get("agents") or []:
+-        if not entry.get("tables"):
+-            return False
+     return True
+ 
+ 
+ def _parse_ts(value: str | None) -> dt.datetime | None:
+-    if not value:
++    if not isinstance(value, str) or not value:
+         return None
+     try:
+         return dt.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(
+@@ -113,6 +126,7 @@
+         return report
+     dirs = sorted([d for d in root.iterdir() if d.is_dir()], reverse=True)
+     successes: list[dt.datetime] = []
++    latest_attempt: dt.datetime | None = None
+     for d in dirs:
+         manifest_path = d / "manifest.json"
+         if not manifest_path.is_file():
+@@ -121,19 +135,25 @@
+             manifest = json.loads(manifest_path.read_text())
+         except Exception:  # noqa: BLE001 — unreadable manifest: not evidence
+             continue
++        if not isinstance(manifest, dict):
++            continue
+         created = _parse_ts(manifest.get("created_at"))
++        if created is None or created > now:
++            continue  # an invalid/future clock is not evidence of a backup
+         complete = manifest_completeness(manifest, require_agents=require_agents)
+-        if report["latest_attempt_at"] is None and created is not None:
++        if latest_attempt is None or created > latest_attempt:
++            latest_attempt = created
+             report["latest_attempt_at"] = manifest["created_at"]
+             report["latest_attempt_complete"] = complete
+-        if complete and created is not None:
++        if complete:
+             successes.append(created)
+     report["complete_backups"] = len(successes)
+     if successes:
+         last = max(successes)
+         report["last_success_at"] = last.strftime("%Y-%m-%dT%H:%M:%SZ")
+-        report["age_hours"] = round((now - last).total_seconds() / 3600.0, 2)
+-        report["status"] = "stale" if report["age_hours"] > max_age_hours else "ok"
++        age_hours = (now - last).total_seconds() / 3600.0
++        report["age_hours"] = round(age_hours, 2)
++        report["status"] = "stale" if age_hours > max_age_hours else "ok"
+     report["max_age_hours"] = max_age_hours
+     return report
+ 
+--- a/tests/test_backup_sen022.py
++++ b/tests/test_backup_sen022.py
+@@ -339,3 +339,40 @@
+         mutate(manifest)
+         derived, _ = backup_mod.derive_manifest_complete(manifest)
+         assert fresh_mod.manifest_completeness(manifest, require_agents=None) is derived
++
++
++@pytest.mark.parametrize("bad", [
++    None, [], {"created_at": ["invalid"]},
++    _full_manifest(agents=[None]),
++    _full_manifest(verify={"ok": 10, "failed": False}),
++    _full_manifest(complete="yes"),
++])
++def test_freshness_does_not_count_or_crash_on_malformed_manifest(tmp_path, bad):
++    import datetime as dt
++    now = dt.datetime(2026, 11, 22, 12, 0, tzinfo=dt.UTC)
++    _write_manifest(tmp_path / "old-copy", _full_manifest("2026-11-20T03:00:00Z"))
++    _write_manifest(tmp_path / "zz-new-copy", bad)
++    report = fresh_mod.assess(tmp_path, now=now, max_age_hours=30)
++    assert report["status"] == "stale"
++    assert report["complete_backups"] == 1
++    assert report["last_success_at"] == "2026-11-20T03:00:00Z"
++
++
++def test_future_date_cannot_mask_a_stale_backup(tmp_path):
++    import datetime as dt
++    now = dt.datetime(2026, 11, 22, 12, 0, tzinfo=dt.UTC)
++    _write_manifest(tmp_path / "old-copy", _full_manifest("2026-11-20T03:00:00Z"))
++    _write_manifest(tmp_path / "zz-future-copy", _full_manifest("2026-11-22T13:00:00Z"))
++    report = fresh_mod.assess(tmp_path, now=now, max_age_hours=30)
++    assert report["status"] == "stale"
++    assert report["complete_backups"] == 1
++    assert report["last_success_at"] == "2026-11-20T03:00:00Z"
++
++
++def test_age_threshold_does_not_use_rounded_display_value(tmp_path):
++    import datetime as dt
++    now = dt.datetime(2026, 11, 22, 12, 0, 1, tzinfo=dt.UTC)
++    _write_manifest(tmp_path / "copy", _full_manifest("2026-11-21T06:00:00Z"))
++    report = fresh_mod.assess(tmp_path, now=now, max_age_hours=30)
++    assert report["age_hours"] == 30.0  # display rounding is intentional
++    assert report["status"] == "stale"
