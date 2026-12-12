@@ -1,0 +1,36 @@
+diff --git a/.github/workflows/backup-watchdog.yml b/.github/workflows/backup-watchdog.yml
+--- a/.github/workflows/backup-watchdog.yml
++++ b/.github/workflows/backup-watchdog.yml
+@@ -114,16 +114,30 @@
+   # this job is skipped if either freshness job fails, so a stale
+   # Server 2 can never be hidden by a fresh Server 1 again.
+   recover:
+-    name: Close the alert only when both servers are fresh
++    name: Close the alert after both checks and a successful Fleet Backup
+     needs: [freshness, freshness-server2]
+     runs-on: ubuntu-latest
++    permissions:
++      actions: read
++      issues: write
+     steps:
+       - name: Recover — close the alert when both servers are fresh
+         env:
+           GH_TOKEN: ${{ github.token }}
+         run: |
++          set -euo pipefail
++          if ! latest=$(gh api "repos/$GH_REPO/actions/workflows/fleet-backup.yml/runs?branch=main&per_page=1" \
++              --jq '.workflow_runs[0] | [(.id // ""), (.head_branch // ""), (.status // ""), (.conclusion // "")] | join("|")'); then
++            echo "::warning::Fleet Backup run lookup failed; leaving the alert open."
++            exit 1
++          fi
++          if [[ ! "$latest" =~ ^([0-9]+)\|main\|completed\|success$ ]]; then
++            echo "Latest main Fleet Backup run is not a verified success; leaving the alert open."
++            exit 0
++          fi
++          backup_run_id=${BASH_REMATCH[1]}
+           EXISTING=$(gh issue list --search "[BACKUP-ALERT] in:title state:open" --json number --jq '.[0].number')
+           if [ -n "$EXISTING" ]; then
+-            gh issue comment "$EXISTING" --body "Backup Watchdog run ${{ github.run_id }}: freshness checks PASSED on BOTH Server 1 and Server 2 — a complete backup is within the 30h window on each. Closing this alert."
++            gh issue comment "$EXISTING" --body "Backup Watchdog run ${{ github.run_id }}: both freshness checks passed and latest main Fleet Backup run $backup_run_id succeeded. Closing this alert."
+             gh issue close "$EXISTING"
+           fi
