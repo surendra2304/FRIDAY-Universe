@@ -1,0 +1,146 @@
+diff --git a/Stratex/autonomy/sleeve_v43_wiring.py b/Stratex/autonomy/sleeve_v43_wiring.py
+--- a/Stratex/autonomy/sleeve_v43_wiring.py
++++ b/Stratex/autonomy/sleeve_v43_wiring.py
+@@ -40,6 +40,9 @@
+ 
+ from __future__ import annotations
+ 
++from math import isfinite
++from numbers import Integral
++
+ try:  # repo layout: Stratex/ on sys.path, strategies is a package
+     from strategies import sleeve_v43 as S
+ except ImportError:  # port/test layout: sleeve_v43.py on sys.path
+@@ -75,11 +78,10 @@
+     sleeve_equity: the sleeve's equity in venue currency (the daemon
+     supplies this from the registry's sleeve_capital_pct x venue
+     equity — REQUIRED, no default, no invented allocation).
+-    equity_series: optional venue-equity Series for the daily breaker
+-    / DD kill checks (omitted -> both reported False, undecidable).
+-    signal_bar_index / current_bar_index: optional 4h-bar positions
+-    for the entry-delay check (omitted -> delay reported True,
+-    undecidable — the daemon must supply them at the call-site).
++    equity_series: required positive, finite equity history with at least two
++    observations for the breaker and drawdown checks.
++    signal_bar_index / current_bar_index: required nonnegative 4h-bar
++    positions; signal_bar_index cannot be in the future.
+ 
+     Returns dict(weights, notionals, stop_distances, stop_levels, heat,
+     entries_blocked, entry_delay_ok). Raises SleeveDisabledError while
+@@ -91,11 +93,20 @@
+             "sleeve_v43 is DISABLED: no daemon targets may be derived "
+             "until the coordinator wires the registry + daemon + risk "
+             "gates and the owner signs off.")
+-    if sleeve_equity is None or float(sleeve_equity) <= 0:
+-        raise ValueError(
+-            "sleeve_equity must be positive (registry sleeve_capital_pct "
+-            "is None: no allocation decided — the daemon must supply an "
+-            "explicit coordinator-set allocation, never an invented one)")
++    try:
++        equity = float(sleeve_equity)
++        observed = tuple(float(item) for item in equity_series)
++    except (TypeError, ValueError, OverflowError) as exc:
++        raise ValueError("positive finite equity and equity history are required") from exc
++    if isinstance(sleeve_equity, bool) or not isfinite(equity) or equity <= 0:
++        raise ValueError("sleeve_equity must be positive and finite")
++    if len(observed) < 2 or any(not isfinite(item) or item <= 0 for item in observed):
++        raise ValueError("equity history must contain at least two positive finite values")
++    if any(not isinstance(index, Integral) or isinstance(index, bool) or index < 0
++           for index in (signal_bar_index, current_bar_index)):
++        raise ValueError("both nonnegative integer bar indices are required")
++    if signal_bar_index > current_bar_index:
++        raise ValueError("signal bar cannot be after the current bar")
+     weights = S.desired_weights(frames)
+     heat = S.check_heat_v43(frames, weights)
+     if heat["scale"] < 1.0:
+@@ -115,25 +126,19 @@
+             continue
+         side = 1 if w > 0 else -1
+         stop_levels[s] = last_close[s] * (1.0 - side * distances[s])
+-    breaker = bool(S.daily_breaker_tripped(equity_series)) \
+-        if equity_series is not None else False
+-    kill = bool(S.dd_kill_tripped(equity_series)) \
+-        if equity_series is not None else False
+-    if signal_bar_index is not None and current_bar_index is not None:
+-        delay_ok = bool(S.check_entry_delay(signal_bar_index,
+-                                            current_bar_index))
+-    else:
+-        delay_ok = True
++    breaker = bool(S.daily_breaker_tripped(equity_series))
++    kill = bool(S.dd_kill_tripped(equity_series))
++    delay_ok = bool(S.check_entry_delay(signal_bar_index, current_bar_index))
+     return {
+         "weights": {s: float(w) for s, w in weights.items()},
+-        "notionals": {s: float(w) * float(sleeve_equity)
++        "notionals": {s: float(w) * equity
+                       for s, w in weights.items()},
+         "stop_distances": {s: float(d) for s, d in distances.items()},
+         "stop_levels": stop_levels,
+         "heat": heat,
+-        "entries_blocked": bool(breaker or kill),
++        "entries_blocked": bool(breaker or kill or not delay_ok),
+         "daily_breaker_tripped": breaker,
+         "dd_kill_tripped": kill,
+         "entry_delay_ok": delay_ok,
+-        "sleeve_equity": float(sleeve_equity),
++        "sleeve_equity": equity,
+     }
+diff --git a/Stratex/tests/test_sleeve_v43_wiring.py b/Stratex/tests/test_sleeve_v43_wiring.py
+--- a/Stratex/tests/test_sleeve_v43_wiring.py
++++ b/Stratex/tests/test_sleeve_v43_wiring.py
+@@ -89,7 +89,8 @@
+     F = synthetic_frames()
+     A.ENABLED = True
+     try:
+-        t = W.sleeve_v43_targets(F, 10000.0)
++        t = W.sleeve_v43_targets(F, 10000.0, equity_series=pd.Series([10000., 10001.]),
++                                 signal_bar_index=10, current_bar_index=11)
+         w = A.desired_weights(F)
+         for s in SYMS:
+             assert t["weights"][s] == w[s], s
+@@ -116,9 +117,10 @@
+     F = synthetic_frames()
+     A.ENABLED = True
+     try:
+-        for bad in (None, 0.0, -100.0):
++        for bad in (None, 0.0, -100.0, float("nan"), float("inf")):
+             try:
+-                W.sleeve_v43_targets(F, bad)
++                W.sleeve_v43_targets(F, bad, equity_series=pd.Series([10000., 10001.]),
++                                     signal_bar_index=10, current_bar_index=11)
+                 raise AssertionError(f"equity {bad!r} did not raise")
+             except ValueError:
+                 pass
+@@ -134,10 +136,12 @@
+     try:
+         idx = pd.date_range("2026-12-10", periods=3, freq="D", tz="UTC")
+         rising = pd.Series([10000.0, 10050.0, 10100.0], index=idx)
+-        t = W.sleeve_v43_targets(F, 10000.0, equity_series=rising)
++        t = W.sleeve_v43_targets(F, 10000.0, equity_series=rising,
++                                 signal_bar_index=10, current_bar_index=11)
+         assert t["entries_blocked"] is False
+         crash = pd.Series([10000.0, 10050.0, 9400.0], index=idx)
+-        t = W.sleeve_v43_targets(F, 10000.0, equity_series=crash)
++        t = W.sleeve_v43_targets(F, 10000.0, equity_series=crash,
++                                 signal_bar_index=10, current_bar_index=11)
+         assert t["daily_breaker_tripped"] is True
+         assert t["dd_kill_tripped"] is True
+         assert t["entries_blocked"] is True
+@@ -151,12 +155,15 @@
+     F = synthetic_frames()
+     A.ENABLED = True
+     try:
+-        t = W.sleeve_v43_targets(F, 10000.0, signal_bar_index=10,
++        t = W.sleeve_v43_targets(F, 10000.0, equity_series=pd.Series([10000., 10001.]),
++                                 signal_bar_index=10,
+                                  current_bar_index=11)
+         assert t["entry_delay_ok"] is True
+-        t = W.sleeve_v43_targets(F, 10000.0, signal_bar_index=10,
++        t = W.sleeve_v43_targets(F, 10000.0, equity_series=pd.Series([10000., 10001.]),
++                                 signal_bar_index=10,
+                                  current_bar_index=12)
+         assert t["entry_delay_ok"] is False
++        assert t["entries_blocked"] is True
+         print("  W5 delay 1 bar ok, 2 bars rejected: ok")
+     finally:
+         A.ENABLED = False
