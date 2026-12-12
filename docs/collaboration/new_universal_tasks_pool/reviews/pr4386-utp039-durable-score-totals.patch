@@ -1,0 +1,70 @@
+diff --git a/Futuris/futuris/infra/scheduler.py b/Futuris/futuris/infra/scheduler.py
+index 1e7fe71..524ca35 100644
+--- a/Futuris/futuris/infra/scheduler.py
++++ b/Futuris/futuris/infra/scheduler.py
+@@ -1106,15 +1106,20 @@ class ForecastScheduler:
+                 await scope.commit()
+                 report = await tracker.calibration_report()
+                 result["report_status"] = report["status"]
+-                result["n_scored_total"] = report["n_scored"]
+-                # Distinguish rows this cycle inserted from rows already
+-                # present in the durable score store. This is persistence
+-                # accounting only; it says nothing about forecast skill.
++                # Calibration operates on a bounded set of rows, not the
++                # full durable store. Keep its sample separate from accounting.
++                total = await tracker.score_repo.count_scores()
++                calibration_rows = int(report["n_scored"])
++                result["n_scored_total"] = total
++                result["calibration_rows"] = calibration_rows
+                 result["newly_scored"] = int(result.get("scored", 0))
+-                result["existing_scores"] = max(
+-                    0, int(report["n_scored"]) - result["newly_scored"]
+-                )
+-                result["rolling_hit_rate_30d"] = report["rolling_hit_rate_30d"]
++                result["existing_scores"] = max(0, total - result["newly_scored"])
++                result["rolling_hit_rate_30d"] = {
++                    **report["rolling_hit_rate_30d"],
++                    "n_scored_total": total,
++                    "rows_read": calibration_rows,
++                    "sample_is_partial": calibration_rows < total,
++                }
+             self.last_scoring_summary = {
+                 **result,
+                 "scored_at": datetime.now(UTC).isoformat(),
+diff --git a/Futuris/tests/test_fut025_scoring_session_isolation.py b/Futuris/tests/test_fut025_scoring_session_isolation.py
+index 79929a3..edccba2 100644
+--- a/Futuris/tests/test_fut025_scoring_session_isolation.py
++++ b/Futuris/tests/test_fut025_scoring_session_isolation.py
+@@ -495,3 +495,32 @@ async def test_score_rows_read_back_once_after_worker_reinitialization(
+     assert replay_values == first_values
+     assert await _count_scores(session_factory) == 2
+     assert await _unscored_count(session_factory) == 0
++
++
++@pytest.mark.asyncio
++async def test_score_totals_are_not_limited_by_calibration_sample(session_factory, monkeypatch):
++    scheduler = ForecastScheduler(session_factory=session_factory)
++    async with session_factory() as session:
++        await _issue_and_resolve(session, _forecast(), 100.0)
++    first = await scheduler.forecast_scoring_job()
++    assert first["newly_scored"] == 1
++
++    original_list = ForecastScoreRepository.list_scores
++
++    async def small_calibration_sample(self, **kwargs):
++        kwargs["limit"] = 1  # same repository cap exercised with a two-row store
++        return await original_list(self, **kwargs)
++
++    monkeypatch.setattr(ForecastScoreRepository, "list_scores", small_calibration_sample)
++    async with session_factory() as session:
++        await _issue_and_resolve(session, _forecast(as_of=AS_OF + timedelta(days=1)), 101.0)
++
++    second = await scheduler.forecast_scoring_job()
++    assert await _count_scores(session_factory) == 2
++    assert second["n_scored_total"] == 2
++    assert second["newly_scored"] == 1
++    assert second["existing_scores"] == 1
++    assert second["calibration_rows"] == 1
++    assert second["rolling_hit_rate_30d"]["n_scored_total"] == 2
++    assert second["rolling_hit_rate_30d"]["rows_read"] == 1
++    assert second["rolling_hit_rate_30d"]["sample_is_partial"] is True
