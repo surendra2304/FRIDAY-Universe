@@ -11,15 +11,15 @@
 - Counts re-verified first-hand from the deliverable file (not inherited):
   - **8 templates**: day-3 useful addition, day-7 short check, day-14 close-the-loop, price-objection smaller-first-step, graceful loss exit, honest rush reply, scope-creep reset, month 2–3 re-open.
   - **16 subject lines** (2 per template, pick one).
-  - **Template sections 62–112 words each** (heading + subject + body, counted first-hand): 112 / 62 / 90 / 110 / 85 / 100 / 101 / 85 — **745 words across the 8 templates**.
-  - **Deliverable file: 1,227 words total** (8 templates + how-to-use + personalisation checklist + cadence table + do-not list), counted first-hand.
+  - **Template sections 64–131 words each** (heading + subject + body, recounted first-hand 2026-12-13 after the review-comment fixes): 114 / 64 / 92 / 112 / 87 / 102 / 103 / 131 — **805 words across the 8 templates**.
+  - **Deliverable file: 1,345 words total** (8 templates + how-to-use + personalisation checklist + cadence table + do-not list), recounted first-hand 2026-12-13 (whitespace-split count, same method as the original 1,227).
   - **5–11 unique bracketed variables per template** (counted first-hand): 11 / 9 / 8 / 11 / 5 / 11 / 8 / 10.
 - **Honest status, carried into the copy:** the 8 templates are **newly drafted and have never been sent to a real recipient**. This pack claims no reply rates, no won deals and no sales anywhere — there are none to claim. Every bracketed field must be filled from the real proposal before sending; the pack says so on its first page.
 - Free-only: no paid tools, no paid promotion, no invented claims, no guaranteed-outcome promises anywhere in the copy.
 
 ## Title
 
-CometWorks Proposal Follow-Up Email Pack — 8 Ready-to-Send Templates for Freelancers & Small Businesses
+CometWorks Proposal Follow-Up Email Pack — 8 Templates to Personalise Before Sending for Freelancers & Small Businesses
 
 ## Price
 
@@ -33,7 +33,7 @@ CometWorks Proposal Follow-Up Email Pack — 8 Ready-to-Send Templates for Freel
 
 Most proposals don't get rejected. They get buried — under a busy week, a budget meeting, a decision that keeps slipping. The follow-up you send next decides whether yours resurfaces or rots.
 
-The Proposal Follow-Up Email Pack is eight ready-to-send templates for freelancers and small service businesses who sell by proposal. Not "just checking in" — every email adds something, restates the exact offer, and makes answering take under ten seconds.
+The Proposal Follow-Up Email Pack is eight templates to personalise before sending for freelancers and small service businesses who sell by proposal. Not "just checking in" — every email adds something, restates the exact offer, and makes answering take under ten seconds.
 
 **What's inside — all 8 templates, each with 2 subject lines and bracketed fields**
 
@@ -44,15 +44,15 @@ The Proposal Follow-Up Email Pack is eight ready-to-send templates for freelance
 5. **"We went with someone else"** — the graceful exit that wins the next round.
 6. **"Can you rush it?"** — an honest rush price, with the original date still on the table.
 7. **Scope-creep reset** — clarify the added item before signing, priced or phased, never absorbed silently.
-8. **Re-open, 2–3 months later** — one check-back built on something true, then stop.
+8. **Re-open, 2–3 months later** — one check-back only if they asked for it or something specific and true has changed, then stop; never after a decline or a request to stop.
 
-**Plus the rules that make them work:** a how-to-use guide (one thread, follow up twice, then close), a personalisation checklist, a cadence table (day 0 / 3 / 7 / 14), and a do-not list. Every template shows exactly which bracketed fields to fill (5–11 per template).
+**Plus the rules that make them work:** a how-to-use guide (one thread, follow up twice, then close; one conditional re-open months later), a personalisation checklist, a cadence table (day 0 / 3 / 7 / 14), and a do-not list. Every template shows exactly which bracketed fields to fill (5–11 per template).
 
 **Who this is for:** freelance writers, designers and editors; coaches and consultants selling packages; small agencies pitching projects — anyone whose income arrives by proposal and stalls in silence.
 
 **What this is not:** no reply-rate promises and no "close more deals guaranteed" — the templates have never been sent, and the pack says so; no pressure tactics and no invented urgency (the pack forbids both); no proposal-writing course — this starts where the proposal ends.
 
-**Format:** 1 Markdown/PDF-ready document, 1,227 words, 8 templates with 16 subject lines. Yours forever, updates included. Made by CometWorks — the content studio behind SEO articles, YouTube scripts and social media packs for small businesses.
+**Format:** 1 downloadable Markdown document (1,345 words), 8 templates with 16 subject lines, plus the how-to-use guide, personalisation checklist, cadence table and do-not list. Yours to keep and reuse. Made by CometWorks — the content studio behind SEO articles, YouTube scripts and social media packs for small businesses.
 
 ## Cover brief (for the owner/designer — no cover art is committed by this task)
 
