@@ -10,18 +10,24 @@ audio, no burned-in subtitles; end-to-end watch before publish
 (sequel Short #24)." Live proof route: VyralX-Server render + QA;
 end-to-end watch before publish.
 
-## Status — LEG 1 COMPLETE; NO SOURCE AT THE VEIN BAR; RENDER BLOCKED ON SOURCE
+## Status — LEG 1 COMPLETE; NO SOURCE SELECTED AMONG 12 SCREENED; SEVEN LENGTH-ELIGIBLE ROWS NOT FULLY SCREENED
 
 - No source selected, no render built, nothing uploaded, nothing
   published this leg.
 - The P22-745 candidate set is fully adjudicated (below), the local
   pool is unchanged and exhausted, and a fresh-seed discovery batch
   this run (8 queries, 80 rows, 19 Shorts-length, 12 full-info
-  screened) produced no meaning-gate passer at the bar the lane has
-  used (previous selections: 3,329+ views, 71+ de-duplicated
-  narration words).
-- Short #25 becomes workable when a full batch-12-scale discovery
-  round lands a passer, or the coordinator re-slots the task.
+  screened) produced no meaning-gate passer among the 12 screened at
+  the bar the lane has used (previous selections: 3,329+ views, 71+
+  de-duplicated narration words). Seven length-eligible rows were
+  not fully screened, so this leg does not establish that more
+  search is the only blocker.
+- Short #25 becomes workable when a screened passer is selected
+  (finishing the unscreened rows and/or a batch-12-scale discovery
+  round), or the coordinator re-slots the task. Correction filed
+  2026-12-13 after independent review comment 7658490441 on PR
+  #4394 (scope, screen rule, URL-resolution and reuse-permission
+  points accepted).
 
 ## Live state (first-hand, VyralX-Server / server 5, 2026-12-12 23:59 IST)
 
@@ -54,7 +60,13 @@ axolotl / peacock spider / tardigrade / bioluminescent plankton /
 monarch butterfly migration / lava lake / ice cave / sand waterfall,
 each + " short". 80 rows, 19 Shorts-length fresh candidates.
 
-Full-info + caption screen of the top 12 by views:
+Full-info + caption screen of 12 rows (table below, in screened
+order). Correction: this was NOT a strict top-12-by-views set — a
+6-view row was screened while a 37-view row sits last in the table
+and the 7 unscreened rows are only described as <=21 views; the
+exact ordered screen rule was not recorded this leg, so selection
+cannot be re-derived from views alone. The table is the record of
+what was actually screened:
 
 | Video | Title | Dur | Views | English captions | Verdict |
 |---|---|---|---|---|---|
@@ -74,9 +86,9 @@ Full-info + caption screen of the top 12 by views:
 Caption pass rate 2/12, meaning pass rate 0/12 at bar — consistent
 with the P22-745 tail (caption pass fell to 1-2/6 per batch). The
 remaining 7 Shorts-length rows are <=21 views and were not
-full-info screened. Download route itself is healthy: `--get-url`
-best <=720p for `6cYYiSfiE5k` exits 0 (no 403); the block is source
-supply, not tooling. Neither caption-track candidate is in the
+full-info screened. `--get-url` best <=720p for the rejected
+`6cYYiSfiE5k` exited 0 (no 403) — that is URL resolution only,
+not proof of a successful source fetch or render. Neither caption-track candidate is in the
 published manifest or the local pool (grep count 0 both).
 
 ## Five states
@@ -90,12 +102,18 @@ published manifest or the local pool (grep count 0 both).
 
 ## What remains
 
-- A batch-12-scale discovery round (20+ fresh-seed queries, ranked
-  full-info gates, storyboard frame screens) to land a passer, then
-  the standing leg 2: download, frame screen (no burned-in
-  subtitles), .ass build, render, machine QA, end-to-end watch,
-  leg-2 evidence PR. Publish only after the watch + owner format
-  gate.
+- Finish screening the 7 unscreened length-eligible rows and/or a
+  batch-12-scale discovery round (20+ fresh-seed queries, ranked
+  full-info gates with the ordered screen rule recorded,
+  storyboard frame screens) to land a passer, then the standing
+  leg 2: document permission to reuse the video and the audio
+  independently of captions/views, download, frame screen (no
+  burned-in subtitles), .ass build, render, machine QA,
+  end-to-end watch, leg-2 evidence PR. Publish only after the
+  watch + owner format gate. If discovery stays blocked, a
+  permitted representative clip may be used for a separate local
+  render/watch-through validation, tagged as a fixture — not
+  Short #25 acceptance.
 - Paired verdict + peer merge of this PR (never merge own PR).
   Board flip rides coordinator board PRs.
 
