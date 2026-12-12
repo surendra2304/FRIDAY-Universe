@@ -137,3 +137,5 @@ From this directory run `python3 validate_pool.py` and `python3 -m unittest -v t
 [UTP-004 cited consumer delivery](utp-004-execution-20261211.md) routes verified source-backed fixtures once by declared subscription and blocks unverified or unsourced findings; 12 focused offline checks passed. No real consumer or production delivery was exercised.
 
 [UTP-005 measured forecast abstention](utp-005-execution-20261212.md) exposes matching API/dashboard target, horizon, unit and observation provenance, while synthetic-only data produces a null-valued abstention before downstream dispatch; focused Python and TypeScript checks passed. No real market or production path was exercised.
+
+[UTP-006 demo-window reconciliation](utp-006-execution-20261212.md) compares daemon and synthetic venue evidence by execution ID, reports counts, positions, fees and net realized P&L, distinguishes verified-empty from missing exports, rejects live-marked input and abstains when forecast evidence is unavailable; 28 focused offline checks passed. No account or order path was exercised.
