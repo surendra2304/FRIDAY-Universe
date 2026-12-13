@@ -13,8 +13,8 @@ Fail-closed rules (all raise or refuse, never silently proceed):
   * sleeve DISABLED or ORDER_PATH_ENABLED False -> SleeveDisabledError
     (no targets at all).
   * sleeve_equity missing/<=0 -> ValueError (the registry entry sets
-    sleeve_capital_pct 0.10; the daemon supplies sleeve_equity =
-    0.10 x venue equity — no allocation is invented here).
+    sleeve_capital_pct 0.25; the daemon supplies sleeve_equity =
+    0.25 x venue equity — no allocation is invented here).
   * heat over the 2% cap -> weights are uniformly shrunk by
     apply_heat_cap() (measured heat max for v4.5 is far below the
     cap — this is a guard, not a sizing input).
@@ -115,7 +115,7 @@ def sleeve_v45_targets(frames, sleeve_equity, equity_series=None,
     if sleeve_equity is None or float(sleeve_equity) <= 0:
         raise ValueError(
             "sleeve_equity must be positive (registry sleeve_capital_pct "
-            "is 0.10: the daemon must supply 0.10 x venue equity — an "
+            "is 0.25: the daemon must supply 0.25 x venue equity — an "
             "explicit coordinator-set allocation, never an invented one)")
     weights = S.desired_weights(frames)
     heat = S.check_heat_v45(frames, weights)

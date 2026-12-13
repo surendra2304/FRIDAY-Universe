@@ -50,7 +50,7 @@
 # drawdown kill, max entry delay 1 bar, leverage pinned 3x.
 # Close-exit semantics only: exits trigger when a CLOSE crosses
 # the trailing stop; intrabar wicks do NOT exit. Registry
-# allocation: sleeve_capital_pct 0.10 (10% of demo venue equity;
+# allocation: sleeve_capital_pct 0.25 (25% of demo venue equity;
 # justification in the registry entry + gates doc). Demo treated
 # as real money (owner order).
 #
