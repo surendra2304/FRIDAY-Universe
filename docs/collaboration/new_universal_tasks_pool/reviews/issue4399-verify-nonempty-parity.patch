@@ -1,0 +1,32 @@
+diff --git a/.github/workflows/fleet-backup.yml b/.github/workflows/fleet-backup.yml
+--- a/.github/workflows/fleet-backup.yml
++++ b/.github/workflows/fleet-backup.yml
+@@ -396,16 +396,26 @@
+       - name: Verify both Oracle copies are identical
+         timeout-minutes: 20
+         run: |
++          set -euo pipefail
+           mkdir -p ~/.ssh
+           printf '%s' "${{ secrets.ORACLE_SSH_KEY }}" > ~/.ssh/unify_key
+           chmod 600 ~/.ssh/unify_key
+           ROOT=/var/backups/friday-universe
+           SET_NAME=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo ls -1d $ROOT/[0-9]*/ | sort | tail -1 | xargs -n1 basename")
++          if [[ ! "$SET_NAME" =~ ^[0-9]{8}T[0-9]{6}Z$ ]]; then
++            echo "::error::No valid unified backup set name was returned."
++            exit 1
++          fi
+           echo "Comparing unified set $SET_NAME on both Oracle servers"
+-          H1=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
+-          H2=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER2_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
++          H1=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo bash -o pipefail -c 'cd $ROOT/$SET_NAME && test -s manifest.json && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
++          H2=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER2_HOST }} "sudo bash -o pipefail -c 'cd $ROOT/$SET_NAME && test -s manifest.json && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
+           echo "Server 1 tree hash: $H1"
+           echo "Server 2 tree hash: $H2"
++          EMPTY_SHA=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
++          if [[ ! "$H1" =~ ^[0-9a-f]{64}$ || ! "$H2" =~ ^[0-9a-f]{64}$ || "$H1" == "$EMPTY_SHA" || "$H2" == "$EMPTY_SHA" ]]; then
++            echo "::error::A backup tree hash is missing, invalid, or represents an empty input."
++            exit 1
++          fi
+           if [ "$H1" != "$H2" ]; then
+             echo "::error::Unified backup sets DIFFER between the two Oracle servers."
+             exit 1
