@@ -1,0 +1,109 @@
+diff --git a/Stratex/autonomy/sleeve_v45_wiring.py b/Stratex/autonomy/sleeve_v45_wiring.py
+--- a/Stratex/autonomy/sleeve_v45_wiring.py
++++ b/Stratex/autonomy/sleeve_v45_wiring.py
+@@ -21,12 +21,8 @@
+   * daily breaker (3%) or MTM DD kill (5%) tripped -> targets are
+     returned with entries_blocked=True; the caller must not open new
+     positions (exits still run — this module does not close anything).
+-    NOTE: the daemon call-site passes equity_series=None (it holds
+-    no venue-equity series), so the sleeve's own breaker/kill read
+-    False there; the operative brakes at the call-site are the
+-    daemon's daily-loss gate and the forward guard, which run before
+-    any entry. The wiring checks still bind whenever a series IS
+-    supplied (proven in the wiring tests).
++    Missing equity history cannot establish that the breaker or kill passed.
++  Keep new and increased exposure blocked until that history is supplied.
+   * entry delay > 1 bar -> entry_delay_ok False; the caller must
+     REJECT the entry, not place it late.
+   * stop levels: per nonzero weight, stop = close x (1 - side x
+@@ -55,6 +51,8 @@
+ """
+ 
+ from __future__ import annotations
++
++from math import isfinite
+ 
+ try:  # repo layout: Stratex/ on sys.path, strategies is a package
+     from strategies import sleeve_v45 as S
+@@ -91,11 +89,9 @@
+     sleeve_equity: the sleeve's equity in venue currency (the daemon
+     supplies this from the registry's sleeve_capital_pct x venue
+     equity — REQUIRED, no default, no invented allocation).
+-    equity_series: optional venue-equity Series for the daily breaker
+-    / DD kill checks (omitted -> both reported False, undecidable).
+-    signal_bar_index / current_bar_index: optional 4h-bar positions
+-    for the entry-delay check (omitted -> delay reported True,
+-    undecidable — the daemon must supply them at the call-site).
++    Missing or invalid equity history blocks opening or increasing positions
++    while retaining targets for a separately verified reduce/exit path.
++    Signal and current bar positions must both be valid before adding exposure.
+ 
+     Returns dict(weights, notionals, stop_distances, stop_levels, heat,
+     entries_blocked, entry_delay_ok). Raises SleeveDisabledError while
+@@ -112,11 +108,12 @@
+             "sleeve_v45 order path is DISABLED (ORDER_PATH_ENABLED=False): "
+             "desired weights may be computed, but no daemon targets may "
+             "be derived for order placement.")
+-    if sleeve_equity is None or float(sleeve_equity) <= 0:
+-        raise ValueError(
+-            "sleeve_equity must be positive (registry sleeve_capital_pct "
+-            "is 0.25: the daemon must supply 0.25 x venue equity — an "
+-            "explicit coordinator-set allocation, never an invented one)")
++    try:
++        equity = float(sleeve_equity)
++    except (TypeError, ValueError, OverflowError) as exc:
++        raise ValueError("sleeve_equity must be positive and finite") from exc
++    if isinstance(sleeve_equity, bool) or not isfinite(equity) or equity <= 0:
++        raise ValueError("sleeve_equity must be positive and finite")
+     weights = S.desired_weights(frames)
+     heat = S.check_heat_v45(frames, weights)
+     if heat["scale"] < 1.0:
+@@ -136,25 +133,37 @@
+             continue
+         side = 1 if w > 0 else -1
+         stop_levels[s] = last_close[s] * (1.0 - side * distances[s])
+-    breaker = bool(S.daily_breaker_tripped(equity_series)) \
+-        if equity_series is not None else False
+-    kill = bool(S.dd_kill_tripped(equity_series)) \
+-        if equity_series is not None else False
++    history_verified = False
++    breaker = kill = False
++    if equity_series is not None:
++        try:
++            values = tuple(float(item) for item in equity_series)
++            if len(values) >= 2 and all(isfinite(v) and v > 0 for v in values):
++                breaker = bool(S.daily_breaker_tripped(equity_series))
++                kill = bool(S.dd_kill_tripped(equity_series))
++                history_verified = True
++        except (ValueError, TypeError, OverflowError, AttributeError, IndexError):
++            pass
++    delay_ok = False
+     if signal_bar_index is not None and current_bar_index is not None:
+-        delay_ok = bool(S.check_entry_delay(signal_bar_index,
+-                                            current_bar_index))
+-    else:
+-        delay_ok = True
++        try:
++            delay_ok = bool(
++                signal_bar_index <= current_bar_index
++                and S.check_entry_delay(signal_bar_index, current_bar_index)
++            )
++        except (ValueError, TypeError, OverflowError, AttributeError):
++            pass
+     return {
+         "weights": {s: float(w) for s, w in weights.items()},
+-        "notionals": {s: float(w) * float(sleeve_equity)
++        "notionals": {s: float(w) * equity
+                       for s, w in weights.items()},
+         "stop_distances": {s: float(d) for s, d in distances.items()},
+         "stop_levels": stop_levels,
+         "heat": heat,
+-        "entries_blocked": bool(breaker or kill),
++        "entries_blocked": bool(not history_verified or breaker or kill or not delay_ok),
++        "equity_history_checked": history_verified,
+         "daily_breaker_tripped": breaker,
+         "dd_kill_tripped": kill,
+         "entry_delay_ok": delay_ok,
+-        "sleeve_equity": float(sleeve_equity),
++        "sleeve_equity": equity,
+     }
