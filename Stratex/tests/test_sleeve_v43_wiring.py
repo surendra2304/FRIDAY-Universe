@@ -1,0 +1,212 @@
+"""Tests for the v4.3 daemon wiring adapter (DISABLED, no order path).
+
+Proves, first-hand, on seeded synthetic frames (same generator shape
+as test_sleeve_v43 T8 — self-contained so this file also runs on the
+server without the research module or kline data):
+  W1  sleeve_v43_targets() refuses while DISABLED (SleeveDisabledError).
+  W2  with the sleeve temporarily enabled: targets are sane — weights
+      match desired_weights, notionals = weights x sleeve_equity,
+      stop levels sit on the correct side of the last close, heat ok
+      with scale 1.0, entries not blocked, delay ok.
+  W3  missing/zero sleeve_equity raises ValueError (no invented
+      allocation — the registry sets sleeve_capital_pct None).
+  W4  daily breaker / DD kill on a crashing equity series block
+      entries (entries_blocked True); a rising series does not.
+  W5  entry delay > 1 bar reports entry_delay_ok False.
+  W6  wiring_status() reports DISABLED + MAX_STOP_PCT 0.15 + the
+      FWD-006 package.
+
+Run locally:  python3 test_sleeve_v43_wiring.py
+Run on server: /opt/friday_universe/venv/bin/python \\
+               Stratex/tests/test_sleeve_v43_wiring.py
+"""
+import os
+import sys
+
+import numpy as np
+import pandas as pd
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+try:
+    import sleeve_v43 as A
+except ImportError:  # shipped layout: Stratex/tests/test_...py
+    sys.path.insert(0, os.path.dirname(HERE))
+    from strategies import sleeve_v43 as A
+
+try:
+    import sleeve_v43_wiring as W
+except ImportError:  # shipped layout: wiring lives in Stratex/autonomy/
+    # Load by file location, not via the autonomy package: importing
+    # the package runs autonomy/__init__.py (heavy daemon deps).
+    import importlib.util
+    _spec = importlib.util.spec_from_file_location(
+        "sleeve_v43_wiring",
+        os.path.join(os.path.dirname(HERE), "autonomy",
+                     "sleeve_v43_wiring.py"))
+    W = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(W)
+
+SYMS = list(A.SYMBOLS_V43)
+
+
+def synthetic_frames(seed=7, n=600):
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range("2024-01-01", periods=n, freq="4h", tz="UTC")
+    frames = {}
+    for j, s in enumerate(SYMS):
+        lr = rng.normal(0.0004 + 0.0002 * j, 0.012 + 0.002 * j, size=n)
+        lr = lr + 0.004 * np.sin(np.arange(n) / 97.0 + j)
+        close = 100.0 * (1.0 + 0.05 * j) * np.exp(np.cumsum(lr))
+        o = np.empty(n)
+        o[0] = close[0] * (1 + rng.normal(0, 0.001))
+        o[1:] = close[:-1] * (1 + rng.normal(0, 0.001, n - 1))
+        h = np.maximum(o, close) * (1 + np.abs(rng.normal(0, 0.002, n)))
+        l = np.minimum(o, close) * (1 - np.abs(rng.normal(0, 0.002, n)))
+        v = np.abs(rng.normal(1000.0, 200.0, size=n)) + 10.0
+        qv = v * close * (0.9 + 0.2 * rng.random(n))
+        tq = qv * (0.45 + 0.1 * np.sin(np.arange(n) / 53.0 + j)
+                   + 0.02 * rng.normal(0, 1, size=n))
+        tq = np.clip(tq, qv * 0.05, qv * 0.95)
+        frames[s] = pd.DataFrame(
+            {"o": o, "h": h, "l": l, "c": close, "v": v, "qv": qv,
+             "tq": tq}, index=idx)
+    return frames
+
+
+def test_w1_disabled_refuses():
+    F = synthetic_frames()
+    try:
+        W.sleeve_v43_targets(F, 10000.0)
+        raise AssertionError("targets answered while DISABLED")
+    except A.SleeveDisabledError:
+        print("  W1 disabled gate raises SleeveDisabledError: ok")
+    return "PASS"
+
+
+def test_w2_targets_sane():
+    F = synthetic_frames()
+    A.ENABLED = True
+    try:
+        t = W.sleeve_v43_targets(F, 10000.0)
+        w = A.desired_weights(F)
+        for s in SYMS:
+            assert t["weights"][s] == w[s], s
+            assert abs(t["notionals"][s] - w[s] * 10000.0) < 1e-9, s
+        assert t["heat"]["ok"] and t["heat"]["scale"] == 1.0
+        assert t["entries_blocked"] is False
+        assert t["entry_delay_ok"] is True
+        norm = A.normalize_frames(F)
+        for s, stop in t["stop_levels"].items():
+            last = float(norm[s].c.iloc[-1])
+            if t["weights"][s] > 0:
+                assert stop < last, (s, stop, last)
+            else:
+                assert stop > last, (s, stop, last)
+            assert abs(stop - last) / last <= A.MAX_STOP_PCT, s
+        print(f"  W2 targets sane: heat={t['heat']['heat']:.5f} "
+              f"stops on correct side, inside 0.15 cap: ok")
+    finally:
+        A.ENABLED = False
+    return "PASS"
+
+
+def test_w3_equity_required():
+    F = synthetic_frames()
+    A.ENABLED = True
+    try:
+        for bad in (None, 0.0, -100.0):
+            try:
+                W.sleeve_v43_targets(F, bad)
+                raise AssertionError(f"equity {bad!r} did not raise")
+            except ValueError:
+                pass
+        print("  W3 missing/zero/negative sleeve_equity raises: ok")
+    finally:
+        A.ENABLED = False
+    return "PASS"
+
+
+def test_w4_breaker_and_kill():
+    F = synthetic_frames()
+    A.ENABLED = True
+    try:
+        idx = pd.date_range("2026-12-10", periods=3, freq="D", tz="UTC")
+        rising = pd.Series([10000.0, 10050.0, 10100.0], index=idx)
+        t = W.sleeve_v43_targets(F, 10000.0, equity_series=rising)
+        assert t["entries_blocked"] is False
+        crash = pd.Series([10000.0, 10050.0, 9400.0], index=idx)
+        t = W.sleeve_v43_targets(F, 10000.0, equity_series=crash)
+        assert t["daily_breaker_tripped"] is True
+        assert t["dd_kill_tripped"] is True
+        assert t["entries_blocked"] is True
+        print("  W4 breaker/kill block entries on crash, not on rise: ok")
+    finally:
+        A.ENABLED = False
+    return "PASS"
+
+
+def test_w5_delay():
+    F = synthetic_frames()
+    A.ENABLED = True
+    try:
+        t = W.sleeve_v43_targets(F, 10000.0, signal_bar_index=10,
+                                 current_bar_index=11)
+        assert t["entry_delay_ok"] is True
+        t = W.sleeve_v43_targets(F, 10000.0, signal_bar_index=10,
+                                 current_bar_index=12)
+        assert t["entry_delay_ok"] is False
+        print("  W5 delay 1 bar ok, 2 bars rejected: ok")
+    finally:
+        A.ENABLED = False
+    return "PASS"
+
+
+def test_w6_status():
+    st = W.wiring_status()
+    assert st["enabled"] is False
+    assert st["order_path_enabled"] is False
+    assert st["max_stop_pct"] == 0.15
+    assert st["max_heat_pct"] == 0.02
+    assert st["risk_per_trade_pct"] == 0.001
+    assert st["daily_breaker_pct"] == 0.03
+    assert st["dd_kill_pct"] == 0.05
+    assert st["max_entry_delay_bars"] == 1
+    assert st["leverage_max"] == 3.0
+    print(f"  W6 wiring_status disabled, cap 0.15, FWD-006 package: ok")
+    return "PASS"
+
+
+TESTS = [
+    ("W1 disabled refuses", test_w1_disabled_refuses),
+    ("W2 targets sane", test_w2_targets_sane),
+    ("W3 sleeve equity required", test_w3_equity_required),
+    ("W4 breaker / DD kill", test_w4_breaker_and_kill),
+    ("W5 entry delay", test_w5_delay),
+    ("W6 wiring status", test_w6_status),
+]
+
+
+def main():
+    print(f"sleeve_v43 ENABLED={A.ENABLED}")
+    failed = 0
+    for name, fn in TESTS:
+        print(f"[{name}]")
+        try:
+            res = fn()
+            print(f"  -> {res}")
+            if res != "PASS":
+                failed += 1
+        except Exception:  # noqa: BLE001 - report, don't hide
+            import traceback
+            traceback.print_exc()
+            print("  -> FAIL")
+            failed += 1
+    print(f"RESULT: {len(TESTS) - failed}/{len(TESTS)} passed "
+          f"(failures: {failed})")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
