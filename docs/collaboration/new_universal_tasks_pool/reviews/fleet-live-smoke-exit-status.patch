@@ -1,0 +1,78 @@
+diff --git a/scripts/validate_fleet_live.py b/scripts/validate_fleet_live.py
+index 6691aad..1c29172 100644
+--- a/scripts/validate_fleet_live.py
++++ b/scripts/validate_fleet_live.py
+@@ -287,18 +287,35 @@ def main() -> int:
+     report["finished_at"] = utcnow()
+ 
+     healthy = sum(1 for a in report["agents"].values() if a["health"]["healthy"])
++    probes = [fp for a in report["agents"].values() for fp in a["functional"]]
++    configured_probe_count = sum(len(p) for p in FUNCTIONAL_PROBES.values())
++    probe_agents = [name for name, a in report["agents"].items() if a["functional"]]
+     report["summary"] = {
+         "agents_healthy": healthy,
+         "agents_total": len(AGENTS),
+         "bridge_ok": report["bridge"]["ok"],
+-        "all_functional_ok": all(
+-            fp["ok"] for a in report["agents"].values() for fp in a["functional"]
+-        ),
++        "tls_ok": report["tls"]["ok"],
++        "functional_probe_count": len(probes),
++        "configured_functional_probe_count": configured_probe_count,
++        "functional_probe_agents": probe_agents,
++        "all_functional_ok": 0 < len(probes) == configured_probe_count
++        and all(fp["ok"] for fp in probes),
+     }
++    summary = report["summary"]
++    summary["smoke_ok"] = (
++        healthy == len(AGENTS)
++        and summary["bridge_ok"]
++        and summary["tls_ok"]
++        and summary["all_functional_ok"]
++    )
++    scope = ", ".join(probe_agents) or "none"
+     print(
+-        f"\nSUMMARY: {healthy}/{len(AGENTS)} agents healthy; bridge "
+-        f"{'OK' if report['bridge']['ok'] else 'FAIL'}; all functional probes "
+-        f"{'PASS' if report['summary']['all_functional_ok'] else 'SEE REPORT'}"
++        f"\nSUMMARY: {healthy}/{len(AGENTS)} health endpoints OK; "
++        f"bridge {'OK' if summary['bridge_ok'] else 'FAIL'}; "
++        f"TLS {'OK' if summary['tls_ok'] else 'FAIL'}; "
++        f"configured probes {'PASS' if summary['all_functional_ok'] else 'FAIL'} "
++        f"({len(probes)}/{configured_probe_count} collected; agents: {scope}). "
++        "Not an owner workflow acceptance test."
+     )
+ 
+     out_dir = Path(args.out)
+@@ -310,7 +327,7 @@ def main() -> int:
+         md_lines = [
+             f"# Live Fleet Validation — {report['started_at'][:10]} (TASK-VAL-001)",
+             "",
+-            f"Gateway: `{base}` — probed {report['started_at']} to {report['finished_at']} UTC from a remote network (the owner's path).",
++            f"Gateway: `{base}` — probed {report['started_at']} to {report['finished_at']} UTC. Smoke checks only, not owner workflow acceptance.",
+             "",
+             "| Agent | Health | HTTP | Latency | Detail |",
+             "|---|---|---|---|---|",
+@@ -337,16 +354,18 @@ def main() -> int:
+             "## TLS",
+             f"- {json.dumps(report['tls'])}",
+             "",
+-            f"**Summary:** {healthy}/{len(AGENTS)} agents healthy; "
+-            f"bridge {'OK' if br['ok'] else 'FAIL'}; functional probes "
+-            f"{'all PASS' if report['summary']['all_functional_ok'] else 'see failures above'}.",
++            f"**Summary:** {healthy}/{len(AGENTS)} health endpoints OK; "
++            f"bridge {'OK' if summary['bridge_ok'] else 'FAIL'}; "
++            f"TLS {'OK' if summary['tls_ok'] else 'FAIL'}; configured probes "
++            f"{'PASS' if summary['all_functional_ok'] else 'FAIL'} "
++            f"({len(probes)}/{configured_probe_count} collected; agents: {scope}).",
+             "",
+         ]
+         md_path = out_dir / f"FLEET_LIVE_VALIDATION_{report['started_at'][:10]}.md"
+         md_path.write_text("\n".join(md_lines))
+         print(f"Wrote {json_path} and {md_path}")
+ 
+-    return 0 if healthy == len(AGENTS) else 1
++    return 0 if summary["smoke_ok"] else 1
+ 
+ 
+ if __name__ == "__main__":
