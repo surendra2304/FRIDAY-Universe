@@ -7,8 +7,8 @@
 # this file; the live daemon keeps running decl_0044 untouched.
 #
 # Provenance (verbatim research core below the adapter marker):
-#   source: ~/workspace/stratex/vela/stratex_sleeve.py (584 lines)
-#   sha256: a4437f66ba6900ca38930f303053ea6f43f2f17e45f21e1992a03dcc2b24e496
+#   source: ~/workspace/stratex/vela/stratex_sleeve.py (644 lines)
+#   sha256: 11491d0e2d8ceb9bae7c57304bfc91dfd3b512f27791d8b294e4e039c2d3f705
 #   spec:   SPEC_V43 = 0.85 * v4.2 + 0.00313275168254836 * tqem exBTC leg
 #           4h, BTC/ETH/SOL/BNB/XRP, rebalance 18 bars, top2/bottom2,
 #           posdelay1. Walk-forward (lane EV, 9 folds): Sharpe 2.961,
@@ -17,6 +17,14 @@
 #           see tests/test_sleeve_v43.py. No profit figure is claimed
 #           for live trading — STR-126 reconciliation 2026-12-12 20:33
 #           UTC was DISCREPANCY and no profit figure is reportable.)
+#   core update 2026-12-13 (v4.5 PR): the verbatim core is now the
+#           current research file, which ADDS ONLY SPEC_V44 (lane FS,
+#           REJECTED — regime gate, research only), SPEC_V45 (lane GJ,
+#           ADOPTED — v4.3 with vol_target 0.175 + 70/30 weights,
+#           live in strategies/sleeve_v45.py), the sleeve_returns
+#           v4.4/v4.5 branches, and tqem_score /
+#           regime_3state_rv_disp_exposure. No v4.3 line changed:
+#           the v4.3 recon (T1 maxdiff 0.0) still proves it.
 #
 # What remains before ANY live enablement (all are gates, none is done
 # by this file):
@@ -190,6 +198,8 @@ SPEC_V40=dict(leadlag_win=126,top=2,reb=18,v39_weight=0.85,leadlag_weight=0.0048
 SPEC_V41=dict(rankcorr_win=126,top=2,reb=18,v40_weight=0.85,rankcorr_weight=0.004227289932635154,xs_symbols=('ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT'))  # lane BT candidate: v4.0 + negative rank-corr-to-BTC XS leg exBTC (b15 vol-matched blend), not default; in paper5 lane BU
 SPEC_V42=dict(overnight_win=252,elder_win=42,elder_ema=13,top=2,reb=18,posdelay=1,v41_weight=0.85,overnight_elder_weight=0.0041231569119432095,xs_symbols=SPEC_V30['xs_symbols'])  # lane EB candidate: v4.1 + overnight-momentum x elder-bear rank-average XS leg (5 sym, b15 vol-matched blend), not default; in paper5 lane EC
 SPEC_V43=dict(tq_win=252,on_win=252,elder_win=42,elder_ema=13,mom_win=252,top=2,reb=18,posdelay=1,v42_weight=0.85,tqem_weight=0.00313275168254836,xs_symbols=('ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT'))  # lane EV candidate: v4.2 + tq_share252 x overnight252 x elder42 x mom252neg rank-average XS leg exBTC (b15 vol-matched blend), not default; paper5 next lane
+SPEC_V44=dict(rv_win=21,trail_win=252,trail_min=100,v43_weight=1.0)  # lane FS REJECTED (not adopted): v4.3 x regime_3state_rv_disp sleeve-level gate (rv21 > trailing-252 median AND/OR tqem-dispersion > trailing-252 median; exposure 1.0 both / 0.5 exactly one / 0.0 neither, gate known at close t, applied t+1). Passes WF/MC/battery/heat (Sh 3.008, MC 97.0/98.0, battery 13/13 ex-cost) but FAILS gate-turnover cost: 1303 flips, mean|dg| 0.0578/bar, realistic cost drag 4.67pp (ret 8.76%->3.80%, Sh 3.008->1.330, MC 0.0/0.0). Flag retained for research only, NOT default, NOT deployed. Future regime work needs flip-rate control (hysteresis/min-hold) before any re-test.
+SPEC_V45=dict(vol_target=0.175,weights=(0.7,0.3))  # lane GJ ADOPTED (2026-12-13): v4.3 with base-sleeve vol_target 0.175 (was 0.25) + sleeve weights 70/30 breakout/trend (was 50/50); XS legs/weights/reb unchanged. WF +13.66% DD-0.41% Sharpe 3.179 9/9 IS 3.11/OOS 3.28 vs v4.3 +14.59/-0.47/2.961 IS 2.84/OOS 3.15; MC 96.8/97.8 med +1.05/+1.09; screen reb6s/reb9s/cx3s all >=88; battery reb36s 90.4/93.0 reb54s 89.6/91.0 pd1s 94.2/96.2 fairs 94.8/96.8, inverse 0.0; neighbours vt 0.15-0.225 and weights 55-80 plateaus (vt0.20+w6040 combo also battery-passed, Sh 3.111). Ret falls -0.93pp (smaller sizing, annvol 0.77% vs 0.87%) — accepted per the v4.3 adoption precedent (ret fell at adoption for Sharpe/OOS gains); vol-matched MC governs. vt0.20 alone FAILED battery on fair (73.0/77.4); clip-lo is a no-op (med 0.00). In paper5 parallel log since lane GJ; NOT default (paper headline stays v4.3), NOT deployed.
 SPEC_V27=dict(width_max=10.0,vol_target=0.25,vol_clip=(0.25,1.0),cmf_n=14,trend_asset='ETHUSDT',volmatch_win=60,volmatch_clip=(0.3,1.2),semivol_win=60,don=45,ema_n=150,breakeven_trig=2.0,breakeven_off=0.25)  # lane U candidate, not default
 def ema(s,n): return s.ewm(span=n,adjust=False).mean()
 def atr(df,n=14):
@@ -318,6 +328,25 @@ def sleeve_returns(dfs,weights=(0.5,0.5),heat=HEAT,spec='v1'):
         leg=xs_tqem_leg(dfs)
         r=(SPEC_V43['v42_weight']*base+SPEC_V43['tqem_weight']*leg.reindex(base.index).fillna(0))
         return r,trades,tot,tu
+    if spec=='v4.4':
+        base,trades,tot,tu=sleeve_returns(dfs,weights,heat,spec='v4.3')
+        g=regime_3state_rv_disp_exposure(dfs)
+        r=base*g.shift(1).fillna(0.0).reindex(base.index).fillna(0)
+        return r,trades,tot,tu
+    if spec=='v4.5':
+        # lane GJ adopted: v4.3 chain with base-sleeve vol_target 0.175 and
+        # weights 70/30 (SPEC_V45); XS legs/weights/reb identical to v4.3.
+        # Base is BTC/ETH-only v2.9 (same restriction as the v3.6/3.7/3.8
+        # branches); chain composed stepwise to mirror those branches.
+        base,trades,tot,tu=sleeve_returns_v2({s:dfs[s] for s in ('BTCUSDT','ETHUSDT')},weights=SPEC_V45['weights'],heat=heat,cmf_n=SPEC_V29['cmf_n'],trend_asset=SPEC_V29['trend_asset'],vol_target=SPEC_V45['vol_target'],semivol_win=SPEC_V29['semivol_win'],don=SPEC_V29['don'],ema_n=SPEC_V29['ema_n'],breakeven_trig=SPEC_V29['breakeven_trig'],breakeven_off=SPEC_V29['breakeven_off'],cooldown=SPEC_V29['cooldown'],vol_z=SPEC_V29['vol_z'])
+        xs=xs_stack_v36(dfs,spec=SPEC_V38)
+        v38=SPEC_V38['scale']*(SPEC_V38['base_weight']*base+xs.reindex(base.index).fillna(0))
+        v39=SPEC_V39['v38_weight']*v38+SPEC_V39['elder_weight']*xs_elder_bear_leg(dfs).reindex(v38.index).fillna(0)
+        v40=SPEC_V40['v39_weight']*v39+SPEC_V40['leadlag_weight']*xs_leadlag_btc_leg(dfs).reindex(v39.index).fillna(0)
+        v41=SPEC_V41['v40_weight']*v40+SPEC_V41['rankcorr_weight']*xs_rankcorr_neg_leg(dfs).reindex(v40.index).fillna(0)
+        v42=SPEC_V42['v41_weight']*v41+SPEC_V42['overnight_elder_weight']*xs_overnight_elder_leg(dfs).reindex(v41.index).fillna(0)
+        r=(SPEC_V43['v42_weight']*v42+SPEC_V43['tqem_weight']*xs_tqem_leg(dfs).reindex(v42.index).fillna(0))
+        return r,trades,tot,tu
     if spec=='v2.9': return sleeve_returns_v2(dfs,weights,heat,cmf_n=SPEC_V29['cmf_n'],trend_asset=SPEC_V29['trend_asset'],vol_target=SPEC_V29['vol_target'],semivol_win=SPEC_V29['semivol_win'],don=SPEC_V29['don'],ema_n=SPEC_V29['ema_n'],breakeven_trig=SPEC_V29['breakeven_trig'],breakeven_off=SPEC_V29['breakeven_off'],cooldown=SPEC_V29['cooldown'],vol_z=SPEC_V29['vol_z'])
     assert spec=='v1', spec
     wb,wt=weights; tot=None; all_trades=[]
@@ -405,6 +434,45 @@ def xs_overnight_elder_leg(dfs,reb=18,top=2,cost=0.0007):
         cur[sc.nsmallest(top).index]=-1.0/top; pos.iloc[i]=cur.values
     p=pos.ffill().fillna(0).shift(1+SPEC_V42['posdelay']).fillna(0)
     return (p*rets).sum(axis=1)-cost*p.diff().abs().sum(axis=1).fillna(0)
+
+
+def tqem_score(dfs):
+    """Lane EV tqem score (shared by xs_tqem_leg and the v4.4 regime gate):
+    rank-average of tq_share252, overnight252, elder42, mom252neg, components
+    percentile-ranked over ALL FIVE symbols; returned frame is ALT syms only
+    (exBTC). Requires 'tq'/'qv' columns."""
+    syms5 = ['BTCUSDT'] + list(SPEC_V43['xs_symbols'])
+    syms = list(SPEC_V43['xs_symbols'])
+    closes=pd.DataFrame({s:dfs[s].c for s in syms5})
+    opens=pd.DataFrame({s:dfs[s].o for s in syms5})
+    lows=pd.DataFrame({s:dfs[s].l for s in syms5})
+    qvs=pd.DataFrame({s:pd.to_numeric(dfs[s].qv) for s in syms5})
+    tqs=pd.DataFrame({s:pd.to_numeric(dfs[s].tq) for s in syms5})
+    tq=tqs.rolling(SPEC_V43['tq_win']).sum().div(qvs.rolling(SPEC_V43['tq_win']).sum(), axis=0)
+    on_ret=np.log(opens / closes.shift())
+    overnight=on_ret.rolling(SPEC_V43['on_win']).sum()
+    elder=-((lows-closes.ewm(span=SPEC_V43['elder_ema'],adjust=False).mean()).div(closes, axis=0)).rolling(SPEC_V43['elder_win']).mean()
+    momneg=-closes.pct_change(SPEC_V43['mom_win'])
+    return ((tq.rank(axis=1, pct=True) + overnight.rank(axis=1, pct=True)
+            + elder.rank(axis=1, pct=True) + momneg.rank(axis=1, pct=True)) / 4)[syms]
+
+
+def regime_3state_rv_disp_exposure(dfs):
+    """Lane FR/FS v4.4 regime exposure (EXACT FR definitions, no neighbours):
+    rv21 = std21 of BTC log returns; rv_gate = rv21 > trailing-252 median
+    (rolling 252, min_periods 100). disp = x-sec std of the raw tqem score
+    across ALT syms; disp_gate = disp > trailing-252 median. Exposure =
+    (rv_gate + disp_gate)/2 -> 1.0 both / 0.5 exactly one / 0.0 neither.
+    Unshifted: known at close t, applied t+1 by the caller (shift(1))."""
+    btc = dfs['BTCUSDT']
+    lr = np.log(btc.c).diff()
+    rv21 = lr.rolling(SPEC_V44['rv_win']).std()
+    trail_med = lambda s: s.rolling(SPEC_V44['trail_win'],
+                                    min_periods=SPEC_V44['trail_min']).quantile(0.5)
+    rv_gate = (rv21 > trail_med(rv21))
+    disp = tqem_score(dfs).std(axis=1)
+    disp_gate = (disp > trail_med(disp))
+    return (rv_gate.astype(float) + disp_gate.astype(float)) / 2
 
 
 def xs_tqem_leg(dfs,reb=18,top=2,cost=0.0007):
@@ -1017,21 +1085,27 @@ def _trend_positions(frames):
     return pd.DataFrame({"ETHUSDT": p}, index=frames["BTCUSDT"].index)
 
 
-def _base29_positions(frames):
+def _base29_positions(frames, vol_target=None, weights=None):
     """v2.9 base sleeve positions (fraction of sleeve equity, per bar).
 
-    base = (0.5*breakout + 0.5*trend) * HEAT * vol_target_factor,
+    base = (wb*breakout + wt*trend) * HEAT * vol_target_factor,
     factor from the PRIOR bar (vol_target_factor is already shifted)
     with NaN filled 1.0, exactly as sleeve_returns_v2() computes it.
+    Defaults are the v4.3 base (vol_target from SPEC_V29, 50/50);
+    v4.5 passes vol_target=0.175, weights=(0.7, 0.3) (SPEC_V45).
     Returns (positions DataFrame over all 5 symbols, factor Series).
     """
+    if vol_target is None:
+        vol_target = SPEC_V29["vol_target"]
+    if weights is None:
+        weights = (0.5, 0.5)
     idx = frames["BTCUSDT"].index
     f = vol_target_factor(
-        frames["BTCUSDT"], SPEC_V29["vol_target"], SPEC_V29["vol_clip"],
+        frames["BTCUSDT"], vol_target, SPEC_V29["vol_clip"],
         semivol_win=SPEC_V29["semivol_win"]).reindex(idx).fillna(1.0)
     br = _breakout_positions(frames)
     tr = _trend_positions(frames)
-    wb, wt = 0.5, 0.5
+    wb, wt = weights
     base = pd.DataFrame(0.0, index=idx, columns=list(SYMBOLS_V43))
     base = base.add(wb * br, fill_value=0).add(wt * tr, fill_value=0)
     return base.mul(HEAT * f, axis=0), f
@@ -1221,7 +1295,7 @@ def _stack_positions(frames, spec):
     return total.mul(gate, axis=0)
 
 
-def positions_v43(frames):
+def positions_v43(frames, vol_target=None, weights=None):
     """Per-symbol v4.3 positions (fraction of SLEEVE equity) per bar.
 
     Mirrors the sleeve_returns() v4.3 blend tree exactly, with
@@ -1229,7 +1303,13 @@ def positions_v43(frames):
     constants (v3.4/willr skipped — INVALIDATED, v3.5 builds on v3.3;
     v3.6/3.7/3.8 rebuild from the v2.9 base + XS stack, they do NOT
     build on v3.5). Row t is the position effective DURING bar t.
+    Defaults are the v4.3 base (SPEC_V29 vol_target, 50/50); v4.5
+    passes vol_target=0.175, weights=(0.7, 0.3) (SPEC_V45).
     """
+    if vol_target is None:
+        vol_target = SPEC_V29["vol_target"]
+    if weights is None:
+        weights = (0.5, 0.5)
     norm = normalize_frames(frames, require_flow=True)
     for s in SYMBOLS_V43:
         if len(norm[s]) < MIN_BARS:
@@ -1239,7 +1319,8 @@ def positions_v43(frames):
     idx = norm["BTCUSDT"].index
     syms5 = list(SPEC_V30["xs_symbols"])
     alts = list(SPEC_V43["xs_symbols"])
-    base29, _f = _base29_positions(norm)
+    base29, _f = _base29_positions(norm, vol_target=vol_target,
+                                   weights=weights)
 
     def leg(score_fn, syms, delay):
         return _xs_positions(score_fn(norm, syms), syms, top=2, reb=18,
@@ -1292,7 +1373,7 @@ def positions_v43(frames):
     return v43.reindex(columns=list(SYMBOLS_V43)).fillna(0.0)
 
 
-def desired_weights(frames):
+def desired_weights(frames, vol_target=None, weights=None, enabled=None):
     """Target weights for the NEXT bar (fractions of sleeve equity).
 
     Computed from all CLOSED 4h bars through the last bar in `frames`
@@ -1304,8 +1385,14 @@ def desired_weights(frames):
     FAILS CLOSED while ENABLED is False. This function never trades:
     it returns numbers; the daemon (not this module) owns execution,
     risk checks and the order path — none of which is wired here.
+    `enabled` defaults to this module's ENABLED; the v4.5 module
+    passes its own ENABLED=True through (and its wiring additionally
+    requires ORDER_PATH_ENABLED). vol_target/weights default to the
+    v4.3 base; v4.5 passes 0.175 / (0.7, 0.3).
     """
-    if not ENABLED:
+    if enabled is None:
+        enabled = ENABLED
+    if not enabled:
         raise SleeveDisabledError(
             "sleeve_v43 is DISABLED by default (ENABLED=False). No live "
             "orders may be derived from it until the coordinator wires "
@@ -1313,7 +1400,8 @@ def desired_weights(frames):
             "See the module header: venue/short mapping proof, STR-126 "
             "clean, feed qv/tq columns, owner sign-off.")
     norm = normalize_frames(frames, require_flow=True)
-    pos = positions_v43(_extend_frames(norm))
+    pos = positions_v43(_extend_frames(norm), vol_target=vol_target,
+                        weights=weights)
     last = pos.iloc[-1]
     return {s: float(last[s]) for s in SYMBOLS_V43}
 
@@ -1479,7 +1567,7 @@ MAX_STOP_PCT = 0.15
 # the cap only ever binds at the single max-weight bar. The policy
 # is therefore non-binding on research weights and binds only if
 # the sleeve is ever levered/scaled up — exactly what a cap is for.
-def leg_positions_v43(frames):
+def leg_positions_v43(frames, vol_target=None, weights=None):
     """Per-leg v4.3 positions (fraction of SLEEVE equity) per bar.
 
     Decomposes positions_v43() into its legs: breakout, trend, the
@@ -1489,20 +1577,29 @@ def leg_positions_v43(frames):
     final blend coefficient, so sum(legs) == positions_v43() (the
     test proves maxdiff < 1e-12). Row t is the position effective
     DURING bar t. Used by risk_distances() for the heat blend.
+    Defaults are the v4.3 base (SPEC_V29 vol_target, 50/50); v4.5
+    passes vol_target=0.175, weights=(0.7, 0.3) (SPEC_V45) — only
+    the breakout/trend split and the vol-target factor change, the
+    XS blend coefficients after the base are identical.
     """
+    if vol_target is None:
+        vol_target = SPEC_V29["vol_target"]
+    if weights is None:
+        weights = (0.5, 0.5)
     norm = normalize_frames(frames, require_flow=True)
     idx = norm["BTCUSDT"].index
-    base29, _f = _base29_positions(norm)
+    base29, _f = _base29_positions(norm, vol_target=vol_target,
+                                   weights=weights)
     br = _breakout_positions(norm)
     tr = _trend_positions(norm)
     f = vol_target_factor(
-        norm["BTCUSDT"], SPEC_V29["vol_target"], SPEC_V29["vol_clip"],
+        norm["BTCUSDT"], vol_target, SPEC_V29["vol_clip"],
         semivol_win=SPEC_V29["semivol_win"]).reindex(idx).fillna(1.0)
     br_pos = pd.DataFrame(0.0, index=idx, columns=list(SYMBOLS_V43))
     tr_pos = pd.DataFrame(0.0, index=idx, columns=list(SYMBOLS_V43))
     for s in BASE_SYMBOLS:
-        br_pos[s] = 0.5 * br[s] * HEAT * f
-    tr_pos["ETHUSDT"] = 0.5 * tr["ETHUSDT"] * HEAT * f
+        br_pos[s] = weights[0] * br[s] * HEAT * f
+    tr_pos["ETHUSDT"] = weights[1] * tr["ETHUSDT"] * HEAT * f
 
     def leg(score_fn, syms, delay):
         return _xs_positions(score_fn(norm, syms), syms, top=2, reb=18,
@@ -1541,7 +1638,7 @@ def leg_positions_v43(frames):
             for k, v in out.items()}
 
 
-def risk_distances(frames):
+def risk_distances(frames, vol_target=None, weights=None):
     """Per-symbol risk distance (fraction of price) at the last CLOSED bar.
 
     The heat-policy distances (see the gate-4 comment above): the
@@ -1553,9 +1650,11 @@ def risk_distances(frames):
     weight still gets its 2 x ATR distance (harmless — check_heat
     skips zero weights). Distances are from the last CLOSED bar:
     the dummy extension used for next-bar weights has no prices.
+    vol_target/weights default to the v4.3 base; v4.5 passes
+    0.175 / (0.7, 0.3) so the leg blend matches its positions.
     """
     norm = normalize_frames(frames, require_flow=True)
-    legs = leg_positions_v43(norm)
+    legs = leg_positions_v43(norm, vol_target=vol_target, weights=weights)
     last_close = {s: float(norm[s].c.iloc[-1]) for s in SYMBOLS_V43}
     atr2 = {s: float(2 * atr(norm[s]).iloc[-1] / last_close[s])
             for s in SYMBOLS_V43}
@@ -1582,7 +1681,8 @@ def risk_distances(frames):
     return out
 
 
-def check_heat_v43(frames, weights=None):
+def check_heat_v43(frames, weights=None, vol_target=None,
+                   base_weights=None):
     """Heat check for the v4.3 sleeve under the gate-4 policy.
 
     weights defaults to the desired next-bar weights (positions on
@@ -1590,12 +1690,16 @@ def check_heat_v43(frames, weights=None):
     risk_distances() at the last closed bar. Returns the check_heat()
     dict (heat, ok, scale, cap). Measured on the full history:
     heat never exceeded 0.47% over the 11,540-bar eval window.
+    vol_target/base_weights default to the v4.3 base; v4.5 passes
+    0.175 / (0.7, 0.3) (SPEC_V45) so the check matches its positions.
     """
     if weights is None:
         norm = normalize_frames(frames, require_flow=True)
-        pos = positions_v43(_extend_frames(norm))
+        pos = positions_v43(_extend_frames(norm), vol_target=vol_target,
+                            weights=base_weights)
         weights = {s: float(pos.iloc[-1][s]) for s in SYMBOLS_V43}
-    return check_heat(weights, risk_distances(frames))
+    return check_heat(weights, risk_distances(
+        frames, vol_target=vol_target, weights=base_weights))
 
 
 def check_entry_delay(signal_bar_index, current_bar_index):

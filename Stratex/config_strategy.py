@@ -2261,6 +2261,96 @@ PRODUCTION_STRATEGY_REGISTRY: dict[str, dict[str, Any]] = {
                'after paired verdict + CI + owner sign-off. Sleeve capital allocation is NOT decided '
                'in this entry (sleeve_capital_pct None) — the wiring module refuses without an '
                'explicit allocation. Research model cost 0.07% per side on turnover.'},
+    # ------------------------------------------------------------------
+    # Sleeve v4.5 (v4.3 with vol_target 0.175 + 70/30 weights) — FORWARD_TEST.
+    # The LIVE sleeve (owner order 2026-12-13 09:42 IST: implement every
+    # validated strategy, stop leaving them as code only — supersedes
+    # the gate-6 sign-off hold). ENABLED in strategies/sleeve_v45.py
+    # with the daemon call-site in autonomy/run_daemon.py
+    # (_manage_sleeve_v45_positions, via autonomy/sleeve_v45_wiring.py).
+    # decl_0044 keeps running untouched alongside it.
+    # ------------------------------------------------------------------
+    "sleeve_v45": {'status': 'FORWARD_TEST',
+     'version': 'v1.0.0 (SPEC_V45, lane GJ)',
+     'timeframe': '4h',
+     'execution_model': 'RULE_BASED',
+     'execution_mode': 'sleeve',
+     'entry_conditions': 'Desired target weights from strategies/sleeve_v45.py desired_weights(): v2.9 '
+                         'base (Don45 breakout on BTC/ETH + BTC trend on ETH, vol-target 0.175, '
+                         'weights 70/30 breakout/trend) blended through the v3.0-v4.3 XS stack to '
+                         '0.85*v4.2 + 0.00313275168254836*tqem (exBTC, top2/bottom2, rebalance 18 bars, '
+                         'posdelay1). Signals on CLOSED 4h bars only; entries within 1 bar of the '
+                         'signal close; exits only when a CLOSE crosses the trailing stop (3xATR, '
+                         'breakeven floor) — intrabar wicks do not exit. No take-profit. NO venue '
+                         'stop-loss is attached to entries: the judged exit is close-only and '
+                         'daemon-enforced through the desired weights (a venue SL would exit '
+                         'intrabar on a wick and re-enter on the next scan); see '
+                         'docs/sleeve_v45_gates.md.',
+     'sl_method': 'Breakout leg: 2.0 x ATR(14) at entry, then 3.0 x ATR trailing stop from the extreme '
+                  'with breakeven floor (entry + 0.25 x ATR once +2.0 x ATR favourable). XS/trend legs '
+                  'carry NO per-trade stop in the research model — heat policy (gate 4, DEFINED '
+                  "2026-12-13, re-measured for v4.5 in tests/test_sleeve_v45.py T9): a stop-less leg's "
+                  'risk distance is 2 x ATR(14) / price at the current bar; the breakout leg uses its '
+                  'live trailing-stop distance while a trade is open. A symbol\'s distance is the '
+                  "|weight|-blend of its legs' distances (sleeve_v45.risk_distances); heat = sum "
+                  '|weight| x distance, capped at 2% (measured median 0.077%, p95 0.18%, max 0.48% '
+                  'over the 11,540-bar eval window, scale always 1.0). Sleeve-level 5% MTM DD kill.',
+     'tp_method': 'None (no take-profit; trailing-stop exit only)',
+     'rr_ratio': None,
+     'oos_win_rate_prior': None,
+     'total_friction_bps': None,
+     'expected_net_edge_bps': None,
+     'minimum_required_edge': 0.0005,
+     'lane_assets': ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT'],
+     'validated_assets': [],
+     'forward_protocol': True,
+     'risk_per_trade_pct': 0.001,
+     'max_heat_pct': 0.02,
+     'max_stop_pct': 0.15,
+     'sleeve_capital_pct': 0.25,
+     'forward_lane': 'FORWARD_TEST',
+     'module': 'strategies.sleeve_v45',
+     'reason': 'V4.5 sleeve (lane GJ, SPEC_V45, ADOPTED 2026-12-13): v4.3 with base vol_target 0.175 '
+               '(was 0.25) + 70/30 breakout/trend weights (was 50/50); XS legs/weights/rebalance '
+               'unchanged. Walk-forward 9 folds: Sharpe 3.179, +13.66%, DD -0.41%, 9/9 folds, IS 3.11 / '
+               'OOS 3.28 (vs v4.3 +14.59% / -0.47% / 2.961, IS 2.84 / OOS 3.15; research evidence only). '
+               'Port recon: adapter reproduces the research module exactly '
+               '(tests/test_sleeve_v45.py: v4.5 return series maxdiff 0.0; every leg return from the '
+               "adapter's positions maxdiff 0.0; gross return from desired weights maxdiff <1e-12). "
+               'FORWARD_TEST lane: DEMO venues only (Binance Futures USD-M demo perps for shorts), '
+               'phase-3 protocol (0.1% per-trade risk on venue equity, 2% aggregate heat cap, 3% daily '
+               'breaker, kill at expectancy<0 or PF<1.0 after >=50 closed trades or MTM drawdown >5% '
+               'of venue equity), fills tagged FORWARD_TEST, never blended with VALIDATED scorecards. '
+               'ALLOCATION 0.25 (25% of demo venue equity), measured not assumed: the sleeve runs at '
+               'only ~2.0% median / 5.94% max gross weight of sleeve equity, so per-symbol notionals '
+               'are small — at the ~$10,389 demo equity of 2026-12-11 the median nonzero notional is '
+               'BTC $5.44 / ETH $13.17 / SOL $8.28 / BNB $9.07 / XRP $7.45 at 25%, vs $2-5 at 10%: at '
+               '10% the sleeve would almost never clear even the $5 altcoin venue minimums and would '
+               'be code-only in practice. At 25% the SOL/BNB/XRP legs trade at the median and ETH '
+               'trades on above-median bars, while venue risk stays small: max gross exposure 1.49% '
+               'of venue equity, max heat 0.12% (cap 2%), WF max DD 0.10% of venue equity, annvol '
+               'contribution 0.19%. The BTC leg is structurally blocked by the venue minimum '
+               '(MIN_NOTIONAL ~$50, minQty 0.001 BTC: max historical BTC weight 1.66% -> $43 max '
+               'notional at 25%) — disclosed, not hidden: the live sleeve is the paper sleeve minus '
+               'the BTC breakout component when blocked, bounded by BTC\'s ~10% share of the gross '
+               'book; the XS edge lives on the alts. The daemon reads the venue-true minimum per '
+               'symbol from the adapter (MIN_NOTIONAL + minQty x price) and never attempts a '
+               'sub-minimum open. GATES (2026-12-13): (1) venue feed kline fields 7/10 — PASS '
+               '(server; repo adapter patched in this PR); (2) short mapping — PASS (WLDUSDT demo '
+               'short open+close, ledger-reconciled); (3) STR-126 — forward fix PROVEN live, '
+               'historical residual NOT closable from venue data (14/139 backfilled); (4) XS/trend '
+               'heat policy — DEFINED and re-measured for v4.5 (stop-less legs 2 x ATR(14)/price, '
+               'breakout leg live trailing-stop distance; heat median 0.077%, p95 0.18%, max 0.48% '
+               'over 11,540 eval bars, cap '
+               '2%); (5) FWD-012 stop-cap — MEASURED (judged entry stops max 9.44%, trailing max '
+               '14.15%, override 0.15 covers both; breakout leg unchanged from v4.3); (6) owner '
+               'sign-off — SUPERSEDED by the owner order 2026-12-13 09:42 IST (implement every '
+               'validated strategy). Daemon wiring: Stratex/autonomy/sleeve_v45_wiring.py (target-weight '
+               'adapter, ENABLED + ORDER_PATH_ENABLED, no order path of its own) + daemon call-site in '
+               'autonomy/run_daemon.py _manage_sleeve_v45_positions (demo venues only, allowlist, '
+               'pause/panic + daily-loss + forward-guard denylist gates, contention skip on symbols '
+               'held by other strategies, venue-true minimum open notional, no venue stop-loss — '
+               'close-only exits daemon-enforced). Research model cost 0.07% per side on turnover.'},
     "bollinger_trend_p20": {
         "status": "FORWARD_TEST",
         "version": "v1.0.0 (TASK-STR-FWD-018)",

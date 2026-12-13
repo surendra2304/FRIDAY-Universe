@@ -31,6 +31,16 @@ logger = get_logger("stratex_daemon")
 # this timeframe (see _resolve_contradictions and
 # _maybe_defer_sleeve_candidate).
 SLEEVE_SHOCK_STRATEGY = "strategy_sleeve_shock_breakout"
+# Sleeve v4.5 live wiring (2026-12-13): the v4.5 sleeve's daemon
+# call-site (_manage_sleeve_v45_positions). Registry key "sleeve_v45",
+# strategy name "strategy_sleeve_v45", 4h, 5 symbols, execution_mode
+# "sleeve". The manager drives the venue book toward the wiring
+# targets (autonomy/sleeve_v45_wiring.py) on attested demo venues
+# only, under the registry allowlist; decl_0044 and the overlays
+# keep running untouched alongside it.
+SLEEVE_V45_KEY = "sleeve_v45"
+SLEEVE_V45_STRATEGY = "strategy_sleeve_v45"
+SLEEVE_V45_TIMEFRAME = "4h"
 # TASK-STR-FWD-035: the venue label for the weekly timeframe is "1w"
 # (Stratex/api/validation.py TIMEFRAMES; the Binance weekly interval),
 # not "1wk". The daemon env list historically carried "1wk", which
@@ -173,6 +183,59 @@ def trailing_stop_path(
         "exit_price": exit_price,
         "exit_reason": exit_reason,
     }
+
+
+def _sleeve_v45_drop_forming_bar(candles, now):
+    """Candles minus the still-forming 4h bar (None when empty).
+
+    The daemon's candle dicts carry the bar OPEN time (epoch s). A
+    4h bar opened at T closes at T+14400; the last candle is still
+    forming while T+14400 > now. The sleeve's signals are evaluated
+    on CLOSED bars only — the manager drops the forming bar before
+    computing targets.
+    """
+    if not candles:
+        return None
+    try:
+        last_ts = float(candles[-1].get("timestamp", 0))
+    except Exception:
+        return None
+    if last_ts + 14400 > now:
+        candles = candles[:-1]
+    return candles or None
+
+
+def _sleeve_v45_min_open_notional(adapter, symbol, price):
+    """Venue-true minimum open notional for one sleeve symbol.
+
+    The venue's MIN_NOTIONAL filter when the adapter can answer it
+    (live exchangeInfo, cached), else the $10 overlay floor; the
+    LOT_SIZE minQty x price bound when the adapter exposes it. A
+    target below this is never attempted: the venue would reject it
+    (-4164 MIN_NOTIONAL) on every scan. The sleeve's weights are
+    small fractions of sleeve equity, so this floor binds often —
+    notably BTCUSDT (MIN_NOTIONAL ~$50, minQty 0.001 BTC), whose
+    max historical weight never clears it at a conservative
+    allocation (see docs/sleeve_v45_gates.md).
+    """
+    floor = 10.0
+    try:
+        mn = getattr(adapter, "min_notional", None)
+        if callable(mn):
+            v = float(mn(symbol) or 0)
+            if v > 0:
+                floor = v
+    except Exception:
+        pass
+    try:
+        sf = getattr(adapter, "_symbol_filters", None)
+        if callable(sf):
+            min_qty = float((sf(symbol) or {}).get("minQty", 0) or 0)
+            if min_qty > 0 and price > 0:
+                floor = max(floor, min_qty * price)
+    except Exception:
+        pass
+    return float(floor)
 
 
 class StratexTradingEngine:
@@ -354,6 +417,10 @@ class StratexTradingEngine:
         # pre-gate exits pass and the post-gate entries pass).
         self._last_overlay_exits = 0.0
         self._last_overlay_entries = 0.0
+        # Sleeve v4.5 manager throttles (same 60s cadence as the
+        # overlay manager: the sleeve rebalances on 4h bars).
+        self._last_sleeve_v45_exits = 0.0
+        self._last_sleeve_v45_entries = 0.0
         # TASK-STR-FWD-022: WF-selection hook throttle.
         self._last_wf_select_check = 0.0
         # TASK-STR-FWD-023: trailing-exit manager throttle + the
@@ -792,6 +859,11 @@ class StratexTradingEngine:
         # gate, so a losing overlay book can always be reduced; entries
         # and increases run in the second pass below, after the gate.
         self._manage_overlay_positions(allow_entries=False)
+        # Sleeve v4.5: risk-reducing actions (closes, reductions) run
+        # here, before the loss-limit gate, so a losing sleeve book
+        # can always be reduced; entries run in the second pass
+        # below, after the gate.
+        self._manage_sleeve_v45_positions(allow_entries=False)
         # TASK-STR-FWD-023: judged trailing-stop exits (the donchian /
         # turtle TRAIL spec) are likewise daemon-side; enforce them here,
         # also before the loss-limit gate so exits are never blocked by it.
@@ -840,6 +912,10 @@ class StratexTradingEngine:
         # TASK-STR-FWD-021: overlay entries/increases, only once the
         # daily-loss gate above has passed.
         self._manage_overlay_positions(allow_entries=True)
+
+        # Sleeve v4.5 entries, only once the daily-loss gate above
+        # has passed.
+        self._manage_sleeve_v45_positions(allow_entries=True)
 
         # Prefetch candles for all symbols
         self._prefetch_candles()
@@ -2026,6 +2102,7 @@ class StratexTradingEngine:
             return
         entries_blocked = (not allow_entries) or self._overlay_entries_blocked()
         acted = 0
+        acted = 0
         contention = 0
         evaluated = 0
         for key in sorted(configs):
@@ -2348,6 +2425,331 @@ class StratexTradingEngine:
             pos.take_profit = float(take_profit)
         except Exception:
             pass
+
+    # ------------------------------------------------------------------
+    # Sleeve v4.5 manager (2026-12-13).
+    # Drives the venue book toward the v4.5 sleeve's desired weights
+    # (autonomy/sleeve_v45_wiring.py), one position per symbol, on
+    # attested demo venues only. Two passes per scan, mirroring the
+    # overlay manager: exits (closes/reductions) before the daily-
+    # loss gate, entries after it. Guards, in order:
+    #   * registry entry must be FORWARD_TEST, execution_mode
+    #     "sleeve", forward_protocol, with lane_assets; allocation
+    #     from sleeve_capital_pct (0.25) x venue equity — never
+    #     invented here.
+    #   * wiring must report enabled + order_path_enabled.
+    #   * a non-empty STRATEX_STRATEGY_ALLOWLIST must contain
+    #     strategy_sleeve_v45 (same mirror rule as the overlay
+    #     manager — FWD-028).
+    #   * venue must be attested demo (strategy_registry demo
+    #     venues); live venues never reach this code.
+    #   * entries additionally require: not the exits pass, no
+    #     pause/panic (_overlay_entries_blocked, fail-closed),
+    #     wiring entries_blocked False (breaker/DD kill), wiring
+    #     entry_delay_ok True (signal at most 1 bar old), a
+    #     venue-true minimum open notional, and can_open_position.
+    #   * contention: a symbol held by another strategy is skipped
+    #     and logged, never forced (decl_0044's book is never
+    #     touched; its positions stay owned by it).
+    #   * NO venue stop-loss is attached to entries: the judged
+    #     exit triggers ONLY when a CLOSE crosses the trailing stop
+    #     (close-exit semantics), and a venue SL would exit intrabar
+    #     on a wick and re-enter on the next scan (the weights still
+    #     show the trade open) — churn, not the judged model. Exits
+    #     are daemon-enforced through the desired weights: a
+    #     close-cross drops the breakout component from the next
+    #     bar's targets and the manager closes/reduces to match,
+    #     exactly like the FWD-002 bracket_time exits (which also
+    #     have no broker-native equivalent). The wiring stop levels
+    #     feed the heat math and the FWD-012 cap assertion only.
+    #   * feed: 4h candles with qv/tq (gate 1); the still-forming
+    #     bar is dropped before targets are computed; a feed without
+    #     flow columns fails closed (no targets, no orders).
+    # ------------------------------------------------------------------
+
+    _SLEEVE_V45_HISTORY_LIMIT = 600  # 4h bars per symbol (>= MIN_BARS 500 + forming bar)
+
+    def _manage_sleeve_v45_positions(self, allow_entries: bool) -> None:
+        now = time.time()
+        throttle_attr = (
+            "_last_sleeve_v45_entries" if allow_entries
+            else "_last_sleeve_v45_exits"
+        )
+        if now - getattr(self, throttle_attr, 0.0) < 60:
+            return
+        setattr(self, throttle_attr, now)
+        try:
+            from config_strategy import PRODUCTION_STRATEGY_REGISTRY
+
+            from autonomy import sleeve_v45_wiring as W45
+        except Exception as e:
+            logger.warning(f"[STRATEX] Sleeve v4.5 manager unavailable: {e}")
+            return
+        entry = PRODUCTION_STRATEGY_REGISTRY.get(SLEEVE_V45_KEY) or {}
+        if (
+            entry.get("status") != "FORWARD_TEST"
+            or entry.get("execution_mode") != "sleeve"
+            or not entry.get("forward_protocol")
+            or not entry.get("lane_assets")
+        ):
+            return
+        try:
+            status = W45.wiring_status()
+        except Exception as e:
+            logger.warning(
+                f"[STRATEX] Sleeve v4.5 wiring status read failed: {e}"
+            )
+            return
+        if not status.get("enabled") or not status.get("order_path_enabled"):
+            return
+        alloc = entry.get("sleeve_capital_pct")
+        if alloc is None:
+            logger.warning(
+                "[STRATEX] Sleeve v4.5: no allocation "
+                "(sleeve_capital_pct None) — skipped, no orders"
+            )
+            return
+        # FWD-028 mirror: with a non-empty allowlist, the sleeve is
+        # skipped entirely unless strategy_sleeve_v45 is in it.
+        allowlist = getattr(self, "strategy_allowlist", set())
+        if allowlist and SLEEVE_V45_STRATEGY not in allowlist:
+            if now - getattr(self, "_last_sleeve_v45_allowlist_log", 0.0) >= 60:
+                self._last_sleeve_v45_allowlist_log = now
+                logger.warning(
+                    "[STRATEX] Sleeve v4.5 WARNING: strategy_sleeve_v45 "
+                    "is NOT in STRATEX_STRATEGY_ALLOWLIST and will not "
+                    "be managed"
+                )
+            return
+        try:
+            demo_venues = strategy_registry.demo_venues()
+        except Exception as e:
+            logger.warning(
+                f"[STRATEX] Sleeve v4.5 demo-venue attestation read "
+                f"failed: {e}"
+            )
+            return
+        entries_blocked = (not allow_entries) or self._overlay_entries_blocked()
+        # Phase-3 kill: the forward guard auto-pauses a breached
+        # strategy by adding it to the persisted denylist (see
+        # _maybe_apply_forward_guard). A denylisted sleeve opens
+        # nothing new — exits still run, exactly like the overlay
+        # manager's entries_blocked-or-denylisted rule.
+        denylisted = SLEEVE_V45_STRATEGY in getattr(
+            self, "strategy_denylist", set())
+        if denylisted:
+            entries_blocked = True
+        acted = 0
+        contention = 0
+        evaluated = 0
+        for venue, venue_symbols in self.symbols.items():
+            if venue not in demo_venues:
+                continue
+            adapter = self.engine.venues.get(venue)
+            if adapter is None:
+                continue
+            try:
+                equity = float(self.engine.get_venue_equity(venue) or 0.0)
+            except Exception:
+                equity = 0.0
+            if equity <= 0:
+                continue
+            sleeve_equity = float(alloc) * equity
+            frames = {}
+            complete = True
+            for symbol in entry["lane_assets"]:
+                if symbol not in venue_symbols:
+                    complete = False
+                    break
+                try:
+                    candles = self.engine.get_candles(
+                        venue, symbol, SLEEVE_V45_TIMEFRAME,
+                        self._SLEEVE_V45_HISTORY_LIMIT,
+                    )
+                except Exception:
+                    candles = []
+                if not candles:
+                    complete = False
+                    break
+                closed = _sleeve_v45_drop_forming_bar(candles, now)
+                if not closed:
+                    complete = False
+                    break
+                frames[symbol] = closed
+            if not complete:
+                continue
+            try:
+                import pandas as pd
+
+                last_ts = max(
+                    float(frames[s][-1]["timestamp"]) for s in frames
+                )
+                signal_idx = pd.Timestamp(last_ts, unit="s", tz="UTC")
+                boundary = int(now // 14400) * 14400
+                current_idx = pd.Timestamp(boundary, unit="s", tz="UTC")
+                targets = W45.sleeve_v45_targets(
+                    frames, sleeve_equity, equity_series=None,
+                    signal_bar_index=signal_idx,
+                    current_bar_index=current_idx,
+                )
+            except Exception as e:
+                # Missing qv/tq, short history, disabled wiring, heat
+                # or stop-cap refusal: all fail closed here — no
+                # targets, no orders, one warning line.
+                logger.warning(
+                    f"[STRATEX] Sleeve v4.5 targets failed for "
+                    f"{venue}: {e}"
+                )
+                continue
+            blocked = bool(
+                entries_blocked
+                or targets.get("entries_blocked")
+                or not targets.get("entry_delay_ok", True)
+            )
+            last_close = {
+                s: float(frames[s][-1]["close"]) for s in frames
+            }
+            for symbol in entry["lane_assets"]:
+                try:
+                    done = self._sleeve_v45_manage_one(
+                        adapter=adapter,
+                        venue=venue,
+                        symbol=symbol,
+                        targets=targets,
+                        sleeve_equity=sleeve_equity,
+                        last_close=last_close[symbol],
+                        entries_blocked=blocked,
+                        now=now,
+                    )
+                    evaluated += 1
+                    if done == "acted":
+                        acted += 1
+                    elif done == "contention":
+                        contention += 1
+                except Exception as e:
+                    logger.warning(
+                        f"[STRATEX] Sleeve v4.5 manage failed for "
+                        f"{venue}:{symbol}: {e}"
+                    )
+        if acted or contention:
+            logger.info(
+                f"[STRATEX] Sleeve v4.5 manager "
+                f"({'entries' if allow_entries else 'exits'} pass): "
+                f"{acted} orders, {contention} contention skips, "
+                f"{evaluated} symbols evaluated"
+            )
+
+    def _sleeve_v45_manage_one(self, *, adapter, venue, symbol, targets,
+                               sleeve_equity, last_close, entries_blocked,
+                               now) -> str:
+        """Drive one sleeve symbol toward its target weight.
+
+        Returns "acted" (an order was placed), "contention" (symbol
+        held by another strategy) or "held".
+        """
+        vs_key = f"{venue}:{symbol}"
+        pos = self.engine.positions.get(vs_key)
+        if pos is not None and self.engine.position_strategy.get(vs_key) != SLEEVE_V45_STRATEGY:
+            return "contention"
+        weight = float(targets["weights"].get(symbol, 0.0))
+        target_notional = weight * sleeve_equity
+        ticker = self.engine.get_ticker(venue, symbol)
+        price = float(ticker.last) if ticker and ticker.last else last_close
+        if price <= 0 or last_close <= 0:
+            return "held"
+        cur_qty = 0.0
+        if pos is not None:
+            cur_qty = float(pos.quantity or 0.0)
+            if str(pos.side).upper() in ("SHORT", "SELL"):
+                cur_qty = -cur_qty
+        cur_notional = cur_qty * last_close
+        delta_notional = target_notional - cur_notional
+
+        def _log(action, qty):
+            logger.info(
+                f"[STRATEX] Sleeve v4.5 {action}: {venue}:{symbol} 4h "
+                f"qty={qty:.6f} target_w={weight:+.4f} "
+                f"target_notional=${target_notional:+.2f} "
+                f"heat={targets['heat']['heat']:.5f}"
+            )
+
+        # Close: no target, or a sign flip (the open side is taken in a
+        # later pass once the reconciler shows the symbol flat).
+        if pos is not None and (
+            target_notional == 0.0
+            or (target_notional > 0) != (cur_notional > 0)
+        ):
+            close_side = "SELL" if cur_qty > 0 else "BUY"
+            result = adapter.place_order(symbol, close_side, "MARKET", abs(cur_qty))
+            if result is None:
+                logger.warning(
+                    f"[STRATEX] Sleeve v4.5 close rejected for {venue}:{symbol}"
+                )
+                return "held"
+            _log("close", abs(cur_qty))
+            return "acted"
+        if abs(delta_notional) < self._OVERLAY_REBALANCE_TOLERANCE:
+            return "held"
+        if delta_notional * (1 if target_notional >= 0 else -1) < 0:
+            # Reduction toward (not past) the target.
+            reduce_qty = min(abs(delta_notional) / price, abs(cur_qty))
+            if reduce_qty <= 0:
+                return "held"
+            side = "SELL" if cur_qty > 0 else "BUY"
+            result = adapter.place_order(symbol, side, "MARKET", reduce_qty)
+            if result is None:
+                logger.warning(
+                    f"[STRATEX] Sleeve v4.5 reduce rejected for {venue}:{symbol}"
+                )
+                return "held"
+            _log("reduce", reduce_qty)
+            return "acted"
+        # Open or increase: entries only, under the entry gates.
+        if entries_blocked:
+            return "held"
+        add_notional = abs(delta_notional)
+        if pos is None:
+            floor = _sleeve_v45_min_open_notional(adapter, symbol, price)
+            if add_notional < floor:
+                logger.debug(
+                    f"[STRATEX] Sleeve v4.5 open skipped for {venue}:{symbol}: "
+                    f"target notional ${add_notional:.2f} below the "
+                    f"${floor:.2f} venue minimum"
+                )
+                return "held"
+        qty = add_notional / price
+        side = "BUY" if delta_notional > 0 else "SELL"
+        if pos is not None:
+            result = adapter.place_order(symbol, side, "MARKET", qty)
+            if result is None:
+                logger.warning(
+                    f"[STRATEX] Sleeve v4.5 increase rejected for {venue}:{symbol}"
+                )
+                return "held"
+            _log("increase", qty)
+            return "acted"
+        can_open, reason = self.engine.can_open_position(venue)
+        if not can_open:
+            logger.debug(
+                f"[STRATEX] Sleeve v4.5 open blocked for {venue}:{symbol}: {reason}"
+            )
+            return "held"
+        # No venue stop-loss is attached (see the manager header):
+        # the judged exit is close-only and daemon-enforced through
+        # the desired weights; a venue SL would exit intrabar on a
+        # wick and re-enter on the next scan.
+        result = self.engine.place_order(
+            venue, symbol, side, "MARKET", qty,
+            stop_loss=None, take_profit=None,
+            strategy_name=SLEEVE_V45_STRATEGY, timeframe=SLEEVE_V45_TIMEFRAME,
+        )
+        if result is None:
+            logger.warning(
+                f"[STRATEX] Sleeve v4.5 open rejected for {venue}:{symbol}"
+            )
+            return "held"
+        _log("open", qty)
+        return "acted"
 
     def _maybe_run_wf_selection(self) -> None:
         """TASK-STR-FWD-022: run due walk-forward selections.
