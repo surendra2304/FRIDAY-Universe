@@ -1,0 +1,27 @@
+diff --git a/.github/workflows/deploy-monorepo.yml b/.github/workflows/deploy-monorepo.yml
+--- a/.github/workflows/deploy-monorepo.yml
++++ b/.github/workflows/deploy-monorepo.yml
+@@ -750,7 +750,7 @@
+           if [ "${{ secrets.STRATEX_SSH_KEY != '' }}" = "true" ]; then echo "STRATEX_SSH_KEY: SET"; else echo "STRATEX_SSH_KEY: MISSING — owner step: populate from Server 2 /opt/friday_universe/CREDENTIALS.md (values never in the repo)"; fi
+           echo "No-op plan: read-only probe only — branch guard, rev reachability, change set, service states, /health. No checkout change, no restart."
+       - name: Update Changed Agents on Stratex-Server
+-        if: ${{ env.STRATEX_HOST_SET == 'true' && env.STRATEX_SSH_KEY_SET == 'true' }}
++        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true && env.STRATEX_HOST_SET == 'true' && env.STRATEX_SSH_KEY_SET == 'true' }}
+         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+         with:
+           host: ${{ secrets.STRATEX_HOST }}
+@@ -1014,7 +1014,11 @@
+               exit 1
+             fi
+             echo "=== Health gate passed on Stratex-Server ==="
+-      - name: Stratex-Server target not configured (owner step)
+-        if: ${{ inputs.dry_run != true && (env.STRATEX_HOST_SET != 'true' || env.STRATEX_SSH_KEY_SET != 'true') }}
++      - name: Stratex update held pending a separately approved release
++        if: ${{ inputs.dry_run != true }}
+         run: |
+-          echo "::warning::Stratex-Server deploy skipped: STRATEX_HOST / STRATEX_SSH_KEY secrets are not populated. Owner step: add both from Server 2 /opt/friday_universe/CREDENTIALS.md (values never in the repo). The target is wired; deploys start flowing once the secrets exist."
++          echo "::warning::Stratex update not run. This workflow permits only the existing dry-run probe until a separate target-specific, exact-revision approval path is reviewed."
++      - name: Stratex-Server read-only target unavailable
++        if: ${{ inputs.dry_run == true && (env.STRATEX_HOST_SET != 'true' || env.STRATEX_SSH_KEY_SET != 'true') }}
++        run: |
++          echo "::warning::The read-only Stratex probe was skipped because the target is unconfigured."
