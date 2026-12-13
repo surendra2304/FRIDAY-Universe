@@ -1,0 +1,35 @@
+diff --git a/.github/workflows/deploy-monorepo.yml b/.github/workflows/deploy-monorepo.yml
+--- a/.github/workflows/deploy-monorepo.yml
++++ b/.github/workflows/deploy-monorepo.yml
+@@ -43,6 +43,7 @@
+               - 'scripts/**'
+               - 'tests/**'
+               - '.github/workflows/**'
++              - '!.github/workflows/friday-universe-ci.yml'
+               - '!scripts/deploy_aws_specialists.py'
+               - '!tests/test_fleet_cd_aws_specialists.py'
+               - '!deploy/friday-inference-tunnel.service'
+@@ -59,6 +60,7 @@
+               - 'scripts/**'
+               - 'tests/**'
+               - '.github/workflows/**'
++              - '!.github/workflows/friday-universe-ci.yml'
+             server6:
+               - 'IntelX/**'
+               - 'Futuris/**'
+@@ -67,6 +69,7 @@
+               - 'scripts/**'
+               - 'tests/**'
+               - '.github/workflows/**'
++              - '!.github/workflows/friday-universe-ci.yml'
+               - '!deploy/friday-inference-tunnel.service'
+               - '!deploy/configure_server2_inference_tunnel.sh'
+               - '!.github/workflows/deploy-monorepo.yml'
+@@ -77,6 +80,7 @@
+               - 'scripts/**'
+               - 'tests/**'
+               - '.github/workflows/**'
++              - '!.github/workflows/friday-universe-ci.yml'
+               - '!scripts/deploy_aws_specialists.py'
+               - '!tests/test_fleet_cd_aws_specialists.py'
+               - '!deploy/friday-inference-tunnel.service'
