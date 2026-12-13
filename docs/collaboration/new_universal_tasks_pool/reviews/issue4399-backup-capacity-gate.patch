@@ -1,0 +1,56 @@
+diff --git a/.github/workflows/fleet-backup.yml b/.github/workflows/fleet-backup.yml
+index 806e23e..da3b224 100644
+--- a/.github/workflows/fleet-backup.yml
++++ b/.github/workflows/fleet-backup.yml
+@@ -275,11 +275,21 @@ jobs:
+             # by a complete, checksum-verified unified backup on this host.
+             sudo /var/tmp/rel096-tooling/bin/python /tmp/rel096-backup-script.py \
+               --discard-finalized-bundles --out /var/backups/friday-universe
+-            REQUIRED_KB=$(sudo /var/tmp/rel096-tooling/bin/python /tmp/rel096-backup-script.py --estimate-fleet-state-bytes --out /var/backups/friday-universe)
+-            REQUIRED_KB=$(( (REQUIRED_KB + 1023) / 1024 ))
+-            FREE_KB=$(df --output=avail -k /var | tail -1 | tr -d ' ')
++            ROOT=/var/backups/friday-universe
++            REQUIRED_BYTES=$(sudo /var/tmp/rel096-tooling/bin/python /tmp/rel096-backup-script.py --estimate-fleet-state-bytes --out "$ROOT")
++            if ! printf '%s\n' "$REQUIRED_BYTES" | grep -Eq '^[1-9][0-9]{0,14}$'; then
++              echo "::error::Fleet-state size estimate missing or invalid; collection skipped."
++              exit 1
++            fi
++            REQUIRED_KB=$(( (REQUIRED_BYTES + 1023) / 1024 ))
++            SPACE=$(sudo df --output=avail -k -- "$ROOT")
++            FREE_KB=$(printf '%s\n' "$SPACE" | awk 'NR == 2 {print $1}')
++            if ! printf '%s\n' "$FREE_KB" | grep -Eq '^(0|[1-9][0-9]{0,14})$'; then
++              echo "::error::Could not establish free space on the backup destination ($ROOT)."
++              exit 1
++            fi
+             if [ "$FREE_KB" -lt $((REQUIRED_KB + 2097152)) ]; then
+-              echo "::error::Fleet-state collection needs about $REQUIRED_KB KB plus 2 GB reserve; only $FREE_KB KB are free on /var. Aborting before collection."
++              echo "::error::Fleet-state collection needs about $REQUIRED_KB KB plus 2 GB reserve; only $FREE_KB KB are free on the backup destination ($ROOT). Aborting before collection."
+               exit 1
+             fi
+             sudo curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/${{ github.sha }}/scripts/oracle_db.py" -o /tmp/oracle_db.py || sudo curl -fsSL "https://raw.githubusercontent.com/surendra2304/FRIDAY-Universe/main/scripts/oracle_db.py" -o /tmp/oracle_db.py
+@@ -379,11 +389,21 @@ jobs:
+               --proof-file /tmp/rel096-bundle-proof.json --out "$ROOT"
+             # Size-aware pre-flight gate after safely releasing the staged
+             # copy: do not mirror unless the full incoming set plus 2 GB fits.
+-            SET_KB=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key ubuntu@${{ secrets.SERVER1_HOST }} "sudo du -sb $ROOT/$SET_NAME | cut -f1")
+-            SET_KB=$((SET_KB / 1024))
+-            FREE_KB=$(df --output=avail -k /var | tail -1 | tr -d ' ')
++            SOURCE_SIZE=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -i /home/ubuntu/.ssh/Oracle-Cloud-x-AWS-Key ubuntu@${{ secrets.SERVER1_HOST }} "sudo du -sb -- $ROOT/$SET_NAME")
++            SET_BYTES=$(printf '%s\n' "$SOURCE_SIZE" | awk 'NR == 1 {print $1}')
++            if ! printf '%s\n' "$SET_BYTES" | grep -Eq '^[1-9][0-9]{0,14}$'; then
++              echo "::error::Unified backup size missing or invalid; mirror skipped."
++              exit 1
++            fi
++            SET_KB=$(( (SET_BYTES + 1023) / 1024 ))
++            SPACE=$(sudo df --output=avail -k -- "$ROOT")
++            FREE_KB=$(printf '%s\n' "$SPACE" | awk 'NR == 2 {print $1}')
++            if ! printf '%s\n' "$FREE_KB" | grep -Eq '^(0|[1-9][0-9]{0,14})$'; then
++              echo "::error::Could not establish free space on the backup destination ($ROOT)."
++              exit 1
++            fi
+             if [ "$FREE_KB" -lt $((SET_KB + 2097152)) ]; then
+-              echo "::error::Less than incoming set ($SET_KB KB) + 2 GB free on /var ($FREE_KB KB) — aborting mirror to protect Server 2."
++              echo "::error::Less than incoming set ($SET_KB KB) + 2 GB free on the backup destination ($ROOT; $FREE_KB KB) — aborting mirror to protect Server 2."
+               exit 1
+             fi
+             sudo rsync -az --rsync-path="sudo rsync" -e "$SSHOPT" "ubuntu@${{ secrets.SERVER1_HOST }}:$ROOT/$SET_NAME/" "$ROOT/$SET_NAME/"
