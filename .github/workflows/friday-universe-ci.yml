@@ -911,10 +911,16 @@ jobs:
             tests/test_real_engines_demo_only.py \
             tests/test_sleeve_v43.py \
             tests/test_sleeve_v43_wiring.py \
+            tests/test_sleeve_v45.py \
+            tests/test_sleeve_v45_wiring.py \
+            tests/test_sleeve_v45_daemon.py \
             --deselect tests/test_tier1_resilience_and_contracts.py::TestStandardizedContracts::test_health_includes_service_metadata
           # PR #4398 ships Stratex/tests/test_sleeve_v43.py and
           # Stratex/tests/test_sleeve_v43_wiring.py; this tier-1 list
           # collects them so the REL-068 collection guard passes.
+          # This PR ships Stratex/tests/test_sleeve_v45.py,
+          # Stratex/tests/test_sleeve_v45_wiring.py and
+          # Stratex/tests/test_sleeve_v45_daemon.py; same treatment.
 
       # TASK-REL-088: Forge tier-1 tests. Own venv from
       # Forge/requirements.txt + pytest + pytest-asyncio + respx (one test

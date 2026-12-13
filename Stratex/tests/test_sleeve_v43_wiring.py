@@ -28,12 +28,20 @@ import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+# Stratex/ on sys.path FIRST: the package import must win over a bare
+# top-level copy. strategies/strategy_registry.py discovers strategy
+# modules by bare name (importlib.import_module('sleeve_v43') with
+# the strategies dir on sys.path), which creates a SECOND module
+# object for the same file; the wiring module uses the package copy,
+# so this test must bind the package copy too, or ENABLED flips and
+# exception classes split across the two copies (combined pytest
+# runs failed 5/6 here exactly this way when the daemon test ran
+# first and the registry had already created the top-level copy).
 
-try:
-    import sleeve_v43 as A
-except ImportError:  # shipped layout: Stratex/tests/test_...py
-    sys.path.insert(0, os.path.dirname(HERE))
+try:  # repo layout: Stratex/ on sys.path, strategies is a package
     from strategies import sleeve_v43 as A
+except ImportError:  # port/test layout: sleeve_v43.py on sys.path
+    import sleeve_v43 as A
 
 try:
     import sleeve_v43_wiring as W

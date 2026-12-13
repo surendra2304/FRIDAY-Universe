@@ -914,6 +914,16 @@ class BinanceFuturesAdapter(BaseExchange):
                 "low": float(k[3]),
                 "close": float(k[4]),
                 "volume": float(k[5]),
+                # Gate 1 (sleeve v4.3/v4.5, 2026-12-13): the sleeve's
+                # tqem leg needs Binance kline fields 7 (quote asset
+                # volume) and 10 (taker-buy quote asset volume).
+                # Patched on the server 2026-12-13 and live-verified
+                # against demo-fapi klines; this lands the same patch
+                # in the repo so the daemon call-site can feed
+                # normalize_frames(require_flow=True). Field indices
+                # are the Binance kline array layout.
+                "quote_volume": float(k[7]),
+                "taker_buy_quote_volume": float(k[10]),
             })
         return candles[-limit:]
 
