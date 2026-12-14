@@ -400,7 +400,7 @@ jobs:
           printf '%s' "${{ secrets.ORACLE_SSH_KEY }}" > ~/.ssh/unify_key
           chmod 600 ~/.ssh/unify_key
           ROOT=/var/backups/friday-universe
-          SET_NAME=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo ls -1d $ROOT/[0-9]*/ | sort | tail -1 | xargs -n1 basename")
+          SET_NAME=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo bash -c 'ls -1d $ROOT/[0-9]*/ | sort | tail -1 | xargs -n1 basename'")
           echo "Comparing unified set $SET_NAME on both Oracle servers"
           H1=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER1_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
           H2=$(ssh -i ~/.ssh/unify_key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ubuntu@${{ secrets.SERVER2_HOST }} "sudo bash -c 'cd $ROOT/$SET_NAME && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d\" \" -f1'")
