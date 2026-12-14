@@ -46,9 +46,9 @@ name: Fleet Backup
 # client) now bounds every hang; job timeouts sit above the step sums so
 # a step timeout fires first and the failure() alert steps still run.
 # Sizes: step = command_timeout + 15m slack, except media (10m/15m from
-# the <=5m success record) and encrypt (45m/60m; successes reached 27m
-# against the old 30m command cap). Fleet-state keeps its deliberate
-# 180m command cap (run 47605124316 note below).
+# the <=5m success record) and encrypt (120m cap; run 49281098004 timed out
+# at 60m on a 6.8 GB set with single-threaded gzip - pigz + 120m now).
+# Fleet-state keeps its deliberate 180m command cap (run 47605124316 note below).
 
 on:
   workflow_dispatch:
@@ -443,7 +443,7 @@ jobs:
 
       - name: Encrypt newest unified backup for the offsite copy (G3)
         if: success()
-        timeout-minutes: 60
+        timeout-minutes: 120
         env:
           BACKUP_ARTIFACT_PASSPHRASE: ${{ secrets.BACKUP_ARTIFACT_PASSPHRASE }}
           SERVER1_HOST: ${{ secrets.SERVER1_HOST }}
@@ -464,7 +464,13 @@ jobs:
               cd /var/backups/friday-universe
               LATEST=$(sudo ls -1d [0-9]*/ | sort | tail -1)
               echo "Encrypting newest unified backup: $LATEST"
-              sudo tar czf - "$LATEST" | openssl enc -aes-256-cbc -salt -pbkdf2 \
+              # pigz is parallel gzip (verified present on Server 1); the set
+              # is 6.8 GB of mostly already-compressed data, so single-threaded
+              # gzip -6 crawls at ~4 MB/s and blew the 60m cap (run 49281098004).
+              # pigz output is plain gzip, so the documented restore
+              # (`openssl enc -d ... | tar xzf -`) is unchanged.
+              if command -v pigz >/dev/null 2>&1; then TAR_COMPRESS=pigz; else TAR_COMPRESS=gzip; fi
+              sudo tar -I "$TAR_COMPRESS" -cf - "$LATEST" | openssl enc -aes-256-cbc -salt -pbkdf2 \
                 -pass env:BACKUP_ARTIFACT_PASSPHRASE \
                 -out "$HOME/friday-backup-offsite.tar.gz.enc"
               sha256sum "$HOME/friday-backup-offsite.tar.gz.enc"' \
