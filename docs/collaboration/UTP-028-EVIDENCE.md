@@ -57,3 +57,19 @@ Static-review gaps addressed:
 - Demo-only scope and live-mode rejection test retained.
 - Implemented/tested: YES (6/6 local, pytest-stub runner as above).
   Merged: NO. Deployed/production-verified: NO.
+
+## Review-fix round 2 (PR #4410 comment 7730229264, 2026-12-15)
+
+Re-review gap addressed:
+- Wrong-window quarantine: a same-symbol fill whose window label differs
+  from the expectation's window returns `window_mismatch` at delivery
+  (expectation first) and is likewise quarantined at `reconcile()` when
+  booked before the expectation existed (fill first). It never clears
+  the expected window's UNRESOLVED, its fees/P&L count in neither the
+  expected nor the labeled window, and it is listed in
+  `report.window_mismatches` in both windows' reports
+  (`test_window_mismatch_quarantined_expectation_first`,
+  `test_window_mismatch_booked_before_expectation_caught_at_reconcile`).
+- Demo-only scope and live-mode rejection test retained.
+- Implemented/tested: YES (8/8 local, pytest-stub runner as above).
+  Merged: NO. Deployed/production-verified: NO.
