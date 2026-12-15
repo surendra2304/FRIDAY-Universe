@@ -264,6 +264,7 @@ def _gate_daemon(engine):
     d.min_stop_pct = 0.005
     d.max_stop_pct = 0.030
     d.risk_per_trade = 0.005
+    d.max_heat_pct = 0.02  # FWD-006 package (the heat cap reads this)
     d.max_position_pct = 0.10
     d.adx_threshold = 0.0
     d.fee_rate_roundtrip = 0.0008
