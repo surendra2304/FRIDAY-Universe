@@ -19,6 +19,11 @@ Semantics (per docs/collaboration/new_universal_tasks_pool/tasks.json):
 - A fill whose symbol does not match the expectation for its order ID
   is quarantined as a symbol mismatch; it never clears UNRESOLVED and
   its fees/P&L are excluded until a matching fill arrives.
+- Likewise, a same-symbol fill whose window label does not match the
+  expectation's window is quarantined as a window mismatch in both
+  arrival orders (expectation first or fill first): it never clears
+  the expected window's UNRESOLVED and its fees/P&L count in neither
+  the expected window nor the labeled window.
 """
 from __future__ import annotations
 
@@ -66,6 +71,7 @@ class ReconciliationReport:
     total_pnl: Decimal = Decimal(0)
     conflicts: list[str] = field(default_factory=list)  # venue fixture IDs
     symbol_mismatches: list[str] = field(default_factory=list)  # venue fixture IDs
+    window_mismatches: list[str] = field(default_factory=list)  # venue fixture IDs
 
 
 class DemoFillLedger:
@@ -78,6 +84,7 @@ class DemoFillLedger:
         self._booked: dict[str, DemoFill] = {}  # venue_fixture_id -> fill
         self._conflicts: dict[str, DemoFill] = {}  # venue_fixture_id -> conflicting fill
         self._symbol_mismatches: dict[str, DemoFill] = {}  # venue_fixture_id -> fill
+        self._window_mismatches: dict[str, DemoFill] = {}  # venue_fixture_id -> fill
 
     def expect_fill(self, order_id: str, symbol: str, window: str) -> None:
         existing = self._expected.get(order_id)
@@ -93,13 +100,18 @@ class DemoFillLedger:
 
         Returns "booked", "duplicate" (same ID, same economics: no-op),
         "conflict" (same ID, different economics: queued for reconciliation,
-        earlier fill retained), or "symbol_mismatch" (symbol does not match
-        the expectation for the order ID: quarantined, never booked).
+        earlier fill retained), "symbol_mismatch" (symbol does not match
+        the expectation for the order ID: quarantined, never booked), or
+        "window_mismatch" (window label does not match the expectation's
+        window: quarantined, never booked).
         """
         expected = self._expected.get(fill.order_id)
         if expected is not None and expected[0] != fill.symbol:
             self._symbol_mismatches[fill.venue_fixture_id] = fill
             return "symbol_mismatch"
+        if expected is not None and expected[1] != fill.window:
+            self._window_mismatches[fill.venue_fixture_id] = fill
+            return "window_mismatch"
         existing = self._booked.get(fill.venue_fixture_id)
         if existing is None:
             self._booked[fill.venue_fixture_id] = fill
@@ -112,19 +124,32 @@ class DemoFillLedger:
     def reconcile(self, window: str) -> ReconciliationReport:
         report = ReconciliationReport(window=window)
         # Only this window's fills; a fill booked before its expectation
-        # was registered is still symbol-checked here and quarantined
-        # (excluded, UNRESOLVED kept) if the symbol does not match.
+        # was registered is still symbol- and window-checked here and
+        # quarantined (excluded from both windows, UNRESOLVED kept in
+        # the expected window) if either does not match. A quarantined
+        # window mismatch is listed in both the expected window's and
+        # the labeled window's reports, so neither side looks clean.
         mismatched = {
             vid for vid, f in self._symbol_mismatches.items() if f.window == window
         }
+        window_mismatched = set()
+        for vid, f in self._window_mismatches.items():
+            expected = self._expected.get(f.order_id)
+            if window == f.window or (expected is not None and window == expected[1]):
+                window_mismatched.add(vid)
         fills = []
         for vid in sorted(self._booked):
             fill = self._booked[vid]
-            if fill.window != window:
-                continue
             expected = self._expected.get(fill.order_id)
             if expected is not None and expected[0] != fill.symbol:
-                mismatched.add(vid)
+                if window in (fill.window, expected[1]):
+                    mismatched.add(vid)
+                continue
+            if expected is not None and expected[1] != fill.window:
+                if window in (fill.window, expected[1]):
+                    window_mismatched.add(vid)
+                continue
+            if fill.window != window:
                 continue
             fills.append(fill)
         filled_orders = {f.order_id for f in fills}
@@ -140,4 +165,5 @@ class DemoFillLedger:
             vid for vid, f in self._conflicts.items() if f.window == window
         )
         report.symbol_mismatches = sorted(mismatched)
+        report.window_mismatches = sorted(window_mismatched)
         return report
