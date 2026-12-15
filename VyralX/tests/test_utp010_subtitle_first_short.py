@@ -61,3 +61,37 @@ def test_caption_timing_review_catches_overlap_and_overflow():
     with pytest.raises(ValueError):
         render_subtitle_first_short(
             CLIP, 5.0, [Caption(0.0, 3.0, "a"), Caption(2.0, 9.0, "b")], RIGHTS)
+
+
+def test_playable_mp4_captions_and_audio_stream_preserved(tmp_path):
+    """Review finding 7733331566: real playable MP4, not just the fixture."""
+    import shutil
+
+    if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+        pytest.skip("ffmpeg/ffprobe unavailable")
+    from VyralX.subtitle_first_short import render_playable_short
+
+    out = str(tmp_path / "utp010_short.mp4")
+    ev = render_playable_short(out, CAPTIONS, RIGHTS,
+                               duration_s=5.0)
+    assert ev["playable_mp4"] is True and ev["render_bytes"] > 0
+    assert ev["narration_added"] is False
+    assert ev["audio_comparison"]["identical"] is True
+    assert ev["audio_comparison"]["audio_replaced_or_mixed"] is False
+    v = ev["verification"]
+    assert v["playable_decode_ok"] is True
+    assert v["stream_types"] == ["video", "audio", "subtitle"]
+    assert v["embedded_captions_readable"] is True
+    assert 4.0 < v["duration_s"] < 6.5
+    # Mock publisher still accepts only the exact reviewed playable file.
+    data = open(out, "rb").read()
+    pub = MockPublisher(reviewed_sha256=ev["render_sha256"])
+    assert pub.publish(data)["accepted"] is True
+    assert pub.publish(data + b"substitute")["accepted"] is False
+
+
+def test_playable_render_missing_rights_blocks(tmp_path):
+    from VyralX.subtitle_first_short import render_playable_short
+
+    with pytest.raises(RightsMissingError):
+        render_playable_short(str(tmp_path / "x.mp4"), CAPTIONS, None)
