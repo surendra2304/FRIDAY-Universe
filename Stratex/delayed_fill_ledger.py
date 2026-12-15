@@ -12,6 +12,13 @@ Semantics (per docs/collaboration/new_universal_tasks_pool/tasks.json):
 - A conflicting duplicate (same venue fixture ID, different economics)
   goes to the reconciliation queue; the earlier fill is never replaced
   silently.
+- Expectations and fills are bound to their original reconciliation
+  window: re-running a window selects only that window's expectations
+  and fills, so a later window's fees/P&L never leak into an earlier
+  window's report (a delayed fill is attributed to its original window).
+- A fill whose symbol does not match the expectation for its order ID
+  is quarantined as a symbol mismatch; it never clears UNRESOLVED and
+  its fees/P&L are excluded until a matching fill arrives.
 """
 from __future__ import annotations
 
@@ -32,6 +39,7 @@ class DemoFill:
     qty: Decimal
     price: Decimal
     fee: Decimal
+    window: str  # original reconciliation window this fill belongs to
     entry_price: Decimal | None = None  # for realized P&L on closing fills
     mode: str = "demo"
 
@@ -57,6 +65,7 @@ class ReconciliationReport:
     total_fees: Decimal = Decimal(0)
     total_pnl: Decimal = Decimal(0)
     conflicts: list[str] = field(default_factory=list)  # venue fixture IDs
+    symbol_mismatches: list[str] = field(default_factory=list)  # venue fixture IDs
 
 
 class DemoFillLedger:
@@ -65,20 +74,32 @@ class DemoFillLedger:
     def __init__(self, mode: str = "demo") -> None:
         if mode != "demo":
             raise LiveModeRejected(f"live-mode ledger rejected: mode={mode!r}")
-        self._expected: dict[str, str] = {}  # order_id -> symbol
+        self._expected: dict[str, tuple[str, str]] = {}  # order_id -> (symbol, window)
         self._booked: dict[str, DemoFill] = {}  # venue_fixture_id -> fill
         self._conflicts: dict[str, DemoFill] = {}  # venue_fixture_id -> conflicting fill
+        self._symbol_mismatches: dict[str, DemoFill] = {}  # venue_fixture_id -> fill
 
-    def expect_fill(self, order_id: str, symbol: str) -> None:
-        self._expected[order_id] = symbol
+    def expect_fill(self, order_id: str, symbol: str, window: str) -> None:
+        existing = self._expected.get(order_id)
+        if existing is not None and existing != (symbol, window):
+            raise ValueError(
+                f"order {order_id!r} already expected as {existing!r}; "
+                f"refusing silent rebind to {(symbol, window)!r}"
+            )
+        self._expected[order_id] = (symbol, window)
 
     def deliver_fill(self, fill: DemoFill) -> str:
         """Book a fill idempotently.
 
-        Returns "booked", "duplicate" (same ID, same economics: no-op), or
+        Returns "booked", "duplicate" (same ID, same economics: no-op),
         "conflict" (same ID, different economics: queued for reconciliation,
-        earlier fill retained).
+        earlier fill retained), or "symbol_mismatch" (symbol does not match
+        the expectation for the order ID: quarantined, never booked).
         """
+        expected = self._expected.get(fill.order_id)
+        if expected is not None and expected[0] != fill.symbol:
+            self._symbol_mismatches[fill.venue_fixture_id] = fill
+            return "symbol_mismatch"
         existing = self._booked.get(fill.venue_fixture_id)
         if existing is None:
             self._booked[fill.venue_fixture_id] = fill
@@ -89,13 +110,34 @@ class DemoFillLedger:
         return "conflict"
 
     def reconcile(self, window: str) -> ReconciliationReport:
-        filled_orders = {f.order_id for f in self._booked.values()}
         report = ReconciliationReport(window=window)
+        # Only this window's fills; a fill booked before its expectation
+        # was registered is still symbol-checked here and quarantined
+        # (excluded, UNRESOLVED kept) if the symbol does not match.
+        mismatched = {
+            vid for vid, f in self._symbol_mismatches.items() if f.window == window
+        }
+        fills = []
+        for vid in sorted(self._booked):
+            fill = self._booked[vid]
+            if fill.window != window:
+                continue
+            expected = self._expected.get(fill.order_id)
+            if expected is not None and expected[0] != fill.symbol:
+                mismatched.add(vid)
+                continue
+            fills.append(fill)
+        filled_orders = {f.order_id for f in fills}
         report.unresolved = sorted(
-            oid for oid in self._expected if oid not in filled_orders
+            oid
+            for oid, (_symbol, exp_window) in self._expected.items()
+            if exp_window == window and oid not in filled_orders
         )
-        report.fills = [self._booked[k] for k in sorted(self._booked)]
+        report.fills = fills
         report.total_fees = sum((f.fee for f in report.fills), Decimal(0))
         report.total_pnl = sum((f.realized_pnl for f in report.fills), Decimal(0))
-        report.conflicts = sorted(self._conflicts)
+        report.conflicts = sorted(
+            vid for vid, f in self._conflicts.items() if f.window == window
+        )
+        report.symbol_mismatches = sorted(mismatched)
         return report

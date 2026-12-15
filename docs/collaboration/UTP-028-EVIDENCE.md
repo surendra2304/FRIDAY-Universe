@@ -37,3 +37,23 @@ Fail criteria:
   verdict to confirm under real pytest).
 - Merged: NO (awaiting paired verdict). Deployed/production-verified: NO —
   offline fixture, nothing to deploy; Stratex remains demo-only.
+
+## Review-fix round (PR #4410 comment 7728768768, 2026-12-15)
+
+Static-review gaps addressed:
+- Window binding: expectations (`expect_fill(order_id, symbol, window)`)
+  and fills (`DemoFill.window`) are bound to their original window;
+  `reconcile(window)` selects only that window's expectations, fills,
+  conflicts and mismatches. Two-window test proves a delayed fill is
+  attributed to window-1 while a window-2 fill's fees/P&L are excluded
+  (`test_two_windows_delayed_fill_attributed_to_original_window_only`).
+- Symbol validation: a fill whose symbol differs from the expectation
+  for its order ID returns `symbol_mismatch`, is quarantined in
+  `report.symbol_mismatches`, never clears UNRESOLVED and contributes
+  no fees/P&L — checked at delivery and again at reconcile for fills
+  booked before the expectation was registered
+  (`test_symbol_mismatch_quarantined_and_does_not_clear_unresolved`,
+  `test_symbol_mismatch_booked_before_expectation_caught_at_reconcile`).
+- Demo-only scope and live-mode rejection test retained.
+- Implemented/tested: YES (6/6 local, pytest-stub runner as above).
+  Merged: NO. Deployed/production-verified: NO.
