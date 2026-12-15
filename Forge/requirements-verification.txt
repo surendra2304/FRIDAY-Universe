@@ -5,4 +5,4 @@
 # Hosting-interpreter tools invoked by the production verification engine.
 # Install explicitly during deployment; generated code remains sandboxed.
 pytest>=9.0.3,<10
-ruff>=0.11,<0.15
+ruff>=0.17.6,<0.18
