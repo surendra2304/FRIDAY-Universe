@@ -616,6 +616,15 @@ def scan_env(monkeypatch):
     monkeypatch.setattr("trading_pause.is_trading_paused", lambda: False)
     monkeypatch.setattr("panic_state.is_panic_active", lambda: False)
     monkeypatch.setattr("panic_state.is_kill_switch_locked", lambda: False)
+    # TASK-STR-USDT-001: these tests isolate the forward-test lane
+    # (FWD-003); the sleeve reservation (which blocks non-sleeve
+    # entries in the 5 sleeve symbols) is pinned in
+    # test_str_usdt_sizing_and_sleeve_reservation.py, so it is
+    # disabled here.
+    monkeypatch.setattr(
+        run_daemon.StratexTradingEngine, "_sleeve_reserved_symbols",
+        lambda self: frozenset(),
+    )
     return run_daemon, monkeypatch
 
 

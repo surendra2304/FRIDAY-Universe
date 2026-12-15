@@ -910,6 +910,15 @@ def test_scan_gate_exempts_only_declared_trailing(monkeypatch, tmp_path):
         "STRATEX_TRAILING_STATE_FILE", str(tmp_path / "trailing_positions.json")
     )
     monkeypatch.setattr(run_daemon, "strategy_registry", _GateFakeRegistry())
+    # TASK-STR-USDT-001: this test isolates the scan gate for declared
+    # trailing exits (FWD-023); the sleeve reservation (which blocks
+    # non-sleeve entries in the 5 sleeve symbols) is pinned in
+    # test_str_usdt_sizing_and_sleeve_reservation.py, so it is
+    # disabled here.
+    monkeypatch.setattr(
+        StratexTradingEngine, "_sleeve_reserved_symbols",
+        lambda self: frozenset(),
+    )
 
     engine = _ScanEngine(_scan_candles())
     d = StratexTradingEngine.__new__(StratexTradingEngine)
