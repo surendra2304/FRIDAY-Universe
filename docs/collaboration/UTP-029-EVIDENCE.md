@@ -22,16 +22,21 @@ No live service was touched; all fixtures are synthetic and disposable.
   material) and references both revisions (r2 → r1) plus the failing and
   passing receipt IDs. An unrelated test-only identity cannot read the
   private lesson (`ScopeDenied`); the owner identity can.
+- Fail: a stale/mismatched failing receipt (wrong tool, non-current
+  revision, different consumer input, passing receipt, or inconsistent
+  receipt ID) is rejected before any change — active revision and lesson
+  store unchanged (static review on PR #4411, comment 7733332752).
 - Fail: with no prior revision, rollback raises `RollbackBlocked`
   ("blocked, service not restored"), the active revision is unchanged,
   and no lesson is recorded — restored service is never claimed.
 
 ## Verification
 
-- Local direct runner: 3/3 passed
+- Local direct runner: 4/4 passed
   (`test_rollback_restores_prior_revision_and_consumer_passes`,
   `test_private_lesson_unreadable_by_unrelated_identity`,
-  `test_missing_prior_revision_blocks_without_restored_claim`).
+  `test_missing_prior_revision_blocks_without_restored_claim`,
+  `test_mismatched_receipt_leaves_active_and_store_unchanged`).
 - pytest is not installed in the worker VM; CI / paired verdict to confirm
   under pytest.
 
