@@ -138,7 +138,26 @@ def restore_and_learn(
     store: LessonStore,
     owner_identity: str,
 ) -> tuple[Receipt, Lesson]:
-    """Roll back, re-run the original consumer input, retain the lesson."""
+    """Roll back, re-run the original consumer input, retain the lesson.
+
+    The supplied receipt must record a failed run of this tool, on its
+    current active revision, with this consumer input; a stale or
+    mismatched receipt is rejected before the active revision or the
+    lesson store changes.
+    """
+    expected_id = _receipt_id(tool.name, str(tool.active), consumer_input, False)
+    if (
+        failing.tool != tool.name
+        or failing.revision != tool.active
+        or failing.consumer_input != consumer_input
+        or failing.ok
+        or failing.receipt_id != expected_id
+    ):
+        raise RollbackBlocked(
+            f"{tool.name}: failing receipt does not match this tool, its "
+            "current revision, and this consumer input; blocked, "
+            "service not restored"
+        )
     regressed = tool.active
     restored = tool.rollback()  # raises RollbackBlocked if prior missing
     passing = tool.run_consumer(consumer_input)
