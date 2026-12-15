@@ -169,3 +169,67 @@ def test_symbol_mismatch_booked_before_expectation_caught_at_reconcile():
     assert report.unresolved == ["demo-order-1"]
     assert report.fills == [] and report.total_fees == 0
     assert report.symbol_mismatches == ["venue-fixture-utp028-wrong"]
+
+
+def _wrong_window_fill():
+    # Same symbol/order as FILL, but labeled window-2 while the
+    # expectation binds the order to window-1.
+    return DemoFill(
+        venue_fixture_id="venue-fixture-utp028-wrong-window",
+        order_id="demo-order-1",
+        symbol="BTCUSDT",
+        side="sell",
+        qty=Decimal("0.5"),
+        price=Decimal("110"),
+        fee=Decimal("0.055"),
+        window="window-2",
+        entry_price=Decimal("100"),
+    )
+
+
+def test_window_mismatch_quarantined_expectation_first():
+    ledger = DemoFillLedger()
+    ledger.expect_fill("demo-order-1", "BTCUSDT", "window-1")
+    assert ledger.deliver_fill(_wrong_window_fill()) == "window_mismatch"
+
+    expected_window = ledger.reconcile("window-1")
+    assert expected_window.unresolved == ["demo-order-1"]  # not cleared
+    assert expected_window.fills == []
+    assert expected_window.total_fees == 0 and expected_window.total_pnl == 0
+    assert expected_window.window_mismatches == [
+        "venue-fixture-utp028-wrong-window"
+    ]
+
+    labeled_window = ledger.reconcile("window-2")
+    assert labeled_window.fills == []  # fee/P&L do not count there either
+    assert labeled_window.total_fees == 0 and labeled_window.total_pnl == 0
+    assert labeled_window.window_mismatches == [
+        "venue-fixture-utp028-wrong-window"
+    ]
+
+    # The correctly labeled fill still books and clears the expectation.
+    assert ledger.deliver_fill(FILL) == "booked"
+    report = ledger.reconcile("window-1")
+    assert report.unresolved == []
+    assert report.total_fees == Decimal("0.055")
+    assert report.window_mismatches == ["venue-fixture-utp028-wrong-window"]
+
+
+def test_window_mismatch_booked_before_expectation_caught_at_reconcile():
+    ledger = DemoFillLedger()
+    assert ledger.deliver_fill(_wrong_window_fill()) == "booked"  # no expectation yet
+    ledger.expect_fill("demo-order-1", "BTCUSDT", "window-1")
+
+    expected_window = ledger.reconcile("window-1")
+    assert expected_window.unresolved == ["demo-order-1"]
+    assert expected_window.fills == [] and expected_window.total_fees == 0
+    assert expected_window.window_mismatches == [
+        "venue-fixture-utp028-wrong-window"
+    ]
+
+    labeled_window = ledger.reconcile("window-2")
+    assert labeled_window.fills == []
+    assert labeled_window.total_fees == 0 and labeled_window.total_pnl == 0
+    assert labeled_window.window_mismatches == [
+        "venue-fixture-utp028-wrong-window"
+    ]
