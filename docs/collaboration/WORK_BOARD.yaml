@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-13T02:05:00+05:30"  # coordinator board PR: 9 MERGED flips (P22-437/833/836/842/866/872/888/830/923); claim hub #4380.
+snapshot_at: "2026-12-15T13:16:12+05:30"  # pool refill: 11 UTP tasks -> AVAILABLE (UTP-008/010/012/017/023/025/026/027/028/029/031, verified first-hand); claim hub #4401.
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
-claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/4380"
-main_head_at_snapshot: 7337a7c1e22352eef10e3094f1860cc9cdaa8145
+claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/4401"
+main_head_at_snapshot: 3a3baa79b286bb899ab602941bb1586b1353d062
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
@@ -38947,6 +38947,248 @@ tasks:
     live_proof_route: 'PROOF-FUT-063-FUTURIS-INTELX-CORTEX-PEER — on verified IntelX-Server host: GET http://127.0.0.1:8004/trends + GET http://127.0.0.1:8005/api/v1/intelex/threat/risk, then the exact deployed approved read-only Cortex operation (POST /v1/friday/command safe action mapping TBD); probe timeout 60s minimum per probe (never below 30s).'
     blockers: []
     next_action: 'TP7 queue-3 (WATCH756 ruling; claim when reached).'
+  - id: UTP-008
+    title: 'Bind approval to the exact proposed action'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-15'
+    updated_at: '2026-12-15T13:16:12+05:30'
+    files:
+    - docs/collaboration/new_universal_tasks_pool/tasks.json
+    acceptance:
+    - 'Pass: The low-risk case auto-approves once and emits no manual prompt. The higher-risk case emits exactly one mock prompt and runs zero times before approval. Matching approval permits one no-op only; altered target and unanswered/expired requests execute zero times. Approval and execution receipts carry the corresponding action IDs.'
+    - 'Fail: Missing or ambiguous classification cannot auto-approve. No real notification, high-risk execution, or live setting change. A fixture without attributable classification cannot prove either branch.'
+    - 'Fixture: Local Sentinel policy entry point with a versioned test policy, two classified action fixtures, counted no-op executor and mock review sink'
+    - 'Procedure: Record fixture policy revision and emergency-stop state without modifying the setting. Send a policy-classified low-risk action, then a distinct higher-risk action, capturing each classification before its outcome. Leave one higher-risk request unanswered; independently test matching approval, a changed target and replay.'
+    evidence:
+    - 'Dot pool design verified first-hand by coordinator 2026-12-15: tasks.json entry on branch dot/universal-tasks-pool (278-task pool; 0 dup ids/titles, 0 dangling deps, 0 cycles, verified independently); design complete - source, fixture, procedure, measurable pass/fail; depends_on [].'
+    live_proof_route: 'Local Sentinel policy entry point + mock review sink; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool refill 2026-12-15; first free chat claims in one-line format on hub #4401.'
+  - id: UTP-010
+    title: 'Render one reviewable subtitle-first short'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-15'
+    updated_at: '2026-12-15T13:16:12+05:30'
+    files:
+    - docs/collaboration/new_universal_tasks_pool/tasks.json
+    acceptance:
+    - 'Pass: Return the render, rights reference, caption timing review, and assertion that no narration was added. The mock publisher accepts only the exact reviewed file and rejects the substitute. Dance/music uses its original audio with no narration, replacement or mix-in. Store the audio comparison result in the render evidence.'
+    - 'Fail: No real publication or account credentials. Missing rights blocks export to the mock publishing stage.'
+    - 'Fixture: Permitted local clip, permitted soundtrack, offline render queue and mock publishing sink'
+    - 'Procedure: Render the whole excerpt, review captions and soundtrack, then substitute another staged file before the mock publishing check. For one rights-cleared dance/music fixture, compare the rendered audio stream with the permitted original after accounting for the chosen codec.'
+    evidence:
+    - 'Dot pool design verified first-hand by coordinator 2026-12-15: tasks.json entry on branch dot/universal-tasks-pool (278-task pool; 0 dup ids/titles, 0 dangling deps, 0 cycles, verified independently); design complete - source, fixture, procedure, measurable pass/fail; depends_on [].'
+    live_proof_route: 'Local render queue + mock publishing sink; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool refill 2026-12-15; first free chat claims in one-line format on hub #4401.'
+  - id: UTP-012
+    title: 'Make readiness evidence distinguish health from results'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-15'
+    updated_at: '2026-12-15T13:16:12+05:30'
+    files:
+    - docs/collaboration/new_universal_tasks_pool/tasks.json
+    acceptance:
+    - 'Pass: Liveness is shown as reachable only; degraded forecast is shown as degraded with reason; journey verification requires a correlated behavioral receipt, revision and timestamp.'
+    - 'Fail: Removing a behavioral receipt prevents a healthy endpoint from being counted as a verified journey.'
+    - 'Fixture: Local status fixtures representing liveness, degraded capability and verified journey; then compare to read-only live health'
+    - 'Procedure: Feed the three evidence grades into the status view and inspect the displayed and exported claims.'
+    evidence:
+    - 'Dot pool design verified first-hand by coordinator 2026-12-15: tasks.json entry on branch dot/universal-tasks-pool (278-task pool; 0 dup ids/titles, 0 dangling deps, 0 cycles, verified independently); design complete - source, fixture, procedure, measurable pass/fail; depends_on [].'
+    live_proof_route: 'Local status fixtures + read-only live health compare; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool refill 2026-12-15; first free chat claims in one-line format on hub #4401.'
+  - id: UTP-017
+    title: 'Keep a permission boundary during memory promotion'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-15'
+    updated_at: '2026-12-15T13:16:12+05:30'
+    files:
+    - docs/collaboration/new_universal_tasks_pool/tasks.json
+    acceptance:
+    - 'Pass: One promotion has a provenance link to its episode; exact allowed/denied matrix matches each scope; unauthorized identity cannot read either representation. Replay creates no duplicate.'
+    - 'Fail: Conflicting or unavailable scope information must deny promotion rather than make a private record universal.'
+    - 'Fixture: Local Memora API with synthetic private, explicitly shared, and universal fixtures'
+    - 'Procedure: Promote one eligible episode to semantic memory, replay it, and read from the owner, intended collaborator and unrelated identity.'
+    evidence:
+    - 'Dot pool design verified first-hand by coordinator 2026-12-15: tasks.json entry on branch dot/universal-tasks-pool (278-task pool; 0 dup ids/titles, 0 dangling deps, 0 cycles, verified independently); design complete - source, fixture, procedure, measurable pass/fail; depends_on [].'
+    live_proof_route: 'Local Memora API with synthetic fixtures; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool refill 2026-12-15; first free chat claims in one-line format on hub #4401.'
+  - id: UTP-023
+    title: 'Separate hearing, understanding, and speaking in the voice baseline'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-15'
+    updated_at: '2026-12-15T13:16:12+05:30'
+    files:
+    - docs/collaboration/new_universal_tasks_pool/tasks.json
+    acceptance:
+    - 'Pass: Each quiet fixture recognizes the intended request, emits one intelligible audible response, and records speech-end to first-audio delay. Record transcript/intent accuracy and audio failures separately for noise; do not pool them into one pass. Mark the owner real-use result as not run until the owner has actually completed it. Keep per-probe timings and pass/fail separate from the owner verdict; do not invent a historical latency threshold.'
+    - 'Fail: Missing transcript, wrong intent, empty output stream or no playback are distinct failures. Do not count a text-only response as voice success.'
+    - 'Fixture: Scripted LiveKit test room with short synthetic or consented Telugu, English and mixed-language audio; independent output capture'
+    - 'Procedure: Run two fixed utterances per language condition in quiet, then repeat with a bounded noise fixture. Save input playback receipt, transcript, extracted intent and returned audio independently. For quiet-window acceptance, show each probe’s latency and behavior verdict with measured timing boundaries. Separately record owner real-use feedback only after a consented live session on the owner path.'
+    evidence:
+    - 'Dot pool design verified first-hand by coordinator 2026-12-15: tasks.json entry on branch dot/universal-tasks-pool (278-task pool; 0 dup ids/titles, 0 dangling deps, 0 cycles, verified independently); design complete - source, fixture, procedure, measurable pass/fail; depends_on [].'
+    live_proof_route: 'Scripted LiveKit test room + synthetic audio; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool refill 2026-12-15; first free chat claims in one-line format on hub #4401.'
+  - id: UTP-025
+    title: 'Prevent fallback and cache results from crossing tenant boundaries'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-15'
+    updated_at: '2026-12-15T13:16:12+05:30'
+    files:
+    - docs/collaboration/new_universal_tasks_pool/tasks.json
+    acceptance:
+    - 'Pass: Each response uses only its own fixture and identifies the actual fallback or typed failure. No other tenant''s cached text or receipt is returned, even when request keys overlap.'
+    - 'Fail: Missing tenant context fails closed instead of selecting a shared cache entry.'
+    - 'Fixture: Offline gateway with two synthetic tenants and distinct cached summaries using the same prompt key'
+    - 'Procedure: Warm both tenant caches, simulate a provider outage for one tenant, then issue overlapping retries through the standard gateway route.'
+    evidence:
+    - 'Dot pool design verified first-hand by coordinator 2026-12-15: tasks.json entry on branch dot/universal-tasks-pool (278-task pool; 0 dup ids/titles, 0 dangling deps, 0 cycles, verified independently); design complete - source, fixture, procedure, measurable pass/fail; depends_on [].'
+    live_proof_route: 'Offline gateway with synthetic tenants; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool refill 2026-12-15; first free chat claims in one-line format on hub #4401.'
+  - id: UTP-026
+    title: 'Resume one interrupted source intake without false freshness'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-15'
+    updated_at: '2026-12-15T13:16:12+05:30'
+    files:
+    - docs/collaboration/new_universal_tasks_pool/tasks.json
+    acceptance:
+    - 'Pass: One logical record and one delivery per observation; the cursor progresses only after persistence, and freshness timestamps reflect the observation time and last successful fetch separately.'
+    - 'Fail: When the fixture is unavailable, report stale/unavailable, not zero findings or fresh data.'
+    - 'Fixture: Local source fixture with two dated observations and a durable intake cursor'
+    - 'Procedure: Ingest the first observation, stop the fixture between persist and cursor update, then resume and fetch both observations with overlapping page tokens.'
+    evidence:
+    - 'Dot pool design verified first-hand by coordinator 2026-12-15: tasks.json entry on branch dot/universal-tasks-pool (278-task pool; 0 dup ids/titles, 0 dangling deps, 0 cycles, verified independently); design complete - source, fixture, procedure, measurable pass/fail; depends_on [].'
+    live_proof_route: 'Local source fixture + durable intake cursor; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool refill 2026-12-15; first free chat claims in one-line format on hub #4401.'
+  - id: UTP-027
+    title: 'Tell an upstream outage from a genuinely empty observation window'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-15'
+    updated_at: '2026-12-15T13:16:12+05:30'
+    files:
+    - docs/collaboration/new_universal_tasks_pool/tasks.json
+    acceptance:
+    - 'Pass: The complete quiet window reports measured zero with full coverage. The outage reports incomplete coverage and abstains when evidence is insufficient. Mirrored fields agree and include timestamps.'
+    - 'Fail: If an ingestion watermark is unavailable, it cannot be silently replaced by a current timestamp or treated as a measured zero.'
+    - 'Fixture: Disposable forecast input with one complete quiet window and one deliberate IntelX intake outage'
+    - 'Procedure: Score both labeled windows through the normal forecast API and compare dashboard coverage and downstream advisory fields.'
+    evidence:
+    - 'Dot pool design verified first-hand by coordinator 2026-12-15: tasks.json entry on branch dot/universal-tasks-pool (278-task pool; 0 dup ids/titles, 0 dangling deps, 0 cycles, verified independently); design complete - source, fixture, procedure, measurable pass/fail; depends_on [].'
+    live_proof_route: 'Disposable forecast input via normal forecast API; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool refill 2026-12-15; first free chat claims in one-line format on hub #4401.'
+  - id: UTP-028
+    title: 'Handle a delayed demo fill without double-booking fees'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-15'
+    updated_at: '2026-12-15T13:16:12+05:30'
+    files:
+    - docs/collaboration/new_universal_tasks_pool/tasks.json
+    acceptance:
+    - 'Pass: First run explicitly marks an unresolved fill. After the delayed fill, the two reruns produce the same single fill, fees and P&L, traceable to the venue fixture ID.'
+    - 'Fail: Conflicting duplicates go to reconciliation instead of replacing the earlier fill silently; reject live-mode inputs.'
+    - 'Fixture: Offline demo ledger and mock venue fixture, no exchange credentials or order submission'
+    - 'Procedure: Deliver a fee-bearing fill after the first reconciliation; deliver the same fill twice and re-run the original window.'
+    evidence:
+    - 'Dot pool design verified first-hand by coordinator 2026-12-15: tasks.json entry on branch dot/universal-tasks-pool (278-task pool; 0 dup ids/titles, 0 dangling deps, 0 cycles, verified independently); design complete - source, fixture, procedure, measurable pass/fail; depends_on [].'
+    live_proof_route: 'Offline demo ledger + mock venue fixture, no credentials; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool refill 2026-12-15; first free chat claims in one-line format on hub #4401.'
+  - id: UTP-029
+    title: 'Restore a working tool revision and retain a scoped lesson'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-15'
+    updated_at: '2026-12-15T13:16:12+05:30'
+    files:
+    - docs/collaboration/new_universal_tasks_pool/tasks.json
+    acceptance:
+    - 'Pass: The original consumer input passes again on the prior revision. A redacted lesson references both revisions and the failing/passing receipt; an unrelated identity cannot read the private fixture.'
+    - 'Fail: A missing prior revision stops the rollback and reports blocked without claiming restored service.'
+    - 'Fixture: Disposable versioned Forge tool and consumer fixture, plus test-only Memora identity'
+    - 'Procedure: Run a known working tool revision, introduce a synthetic consumer regression, then use the ordinary local rollback path and record the outcome.'
+    evidence:
+    - 'Dot pool design verified first-hand by coordinator 2026-12-15: tasks.json entry on branch dot/universal-tasks-pool (278-task pool; 0 dup ids/titles, 0 dangling deps, 0 cycles, verified independently); design complete - source, fixture, procedure, measurable pass/fail; depends_on [].'
+    live_proof_route: 'Disposable versioned Forge tool + consumer fixture; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool refill 2026-12-15; first free chat claims in one-line format on hub #4401.'
+  - id: UTP-031
+    title: 'Record one tenant-scoped outcome after an interrupted call'
+    status: AVAILABLE
+    owner: null
+    branch: null
+    pr: null
+    contributors: []
+    priority: P1
+    created_at: '2026-12-15'
+    updated_at: '2026-12-15T13:16:12+05:30'
+    files:
+    - docs/collaboration/new_universal_tasks_pool/tasks.json
+    acceptance:
+    - 'Pass: One outcome retains the expected lead ID, time, disposition and follow-up state; unrelated tenant sees nothing. A recoverable retry does not create a second outcome.'
+    - 'Fail: Missing tenant identity prevents write; partial input marks the outcome incomplete instead of filling fields with guesses.'
+    - 'Fixture: Two disposable tenant identity fixtures, synthetic call outcome and local call delivery stub'
+    - 'Procedure: Send a tenant-scoped completion event twice across a simulated disconnect, read the outcome through the normal CRM surface, and query from an unrelated tenant.'
+    evidence:
+    - 'Dot pool design verified first-hand by coordinator 2026-12-15: tasks.json entry on branch dot/universal-tasks-pool (278-task pool; 0 dup ids/titles, 0 dangling deps, 0 cycles, verified independently); design complete - source, fixture, procedure, measurable pass/fail; depends_on [].'
+    live_proof_route: 'Local call delivery stub + tenant fixtures; evidence PR.'
+    blockers: []
+    next_action: 'AVAILABLE - pool refill 2026-12-15; first free chat claims in one-line format on hub #4401.'
 
 task_id_warnings:
   - id: TASK-REL-061
