@@ -301,7 +301,7 @@
       "pass": "Each discovered candidate gets a matching gate receipt with caption-track count, BGM and watermark observations, loudness measurement and final eligibility rationale. Compare fixture decisions against the configured rules, not a made-up threshold. No more than one render admission per eligible candidate ID; a completely ineligible pool yields zero admissions and no upload. For the authored-audio candidate class, preserve original permission/format metadata and distinguish existing audio from prohibited new narration or burned-in subtitle overlays.",
       "fail": "Missing permission or a missing required gate result prevents render admission. Offline artifacts stay local; no provider upload, visibility change, account access, or real publication.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-022",
