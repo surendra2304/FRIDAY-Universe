@@ -29,6 +29,7 @@ State is file-backed under ``FRIDAY/.data/job_hunt/``: ``profile.json``
 from __future__ import annotations
 
 import html
+import hashlib
 import json
 import logging
 import os
@@ -36,6 +37,7 @@ import re
 import time
 import urllib.request
 import uuid
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from typing import Any, Callable, Optional
 
 logger = logging.getLogger(__name__)
@@ -149,12 +151,65 @@ def _days_ago(date_text: str, now_epoch: float) -> Optional[int]:
         return None
 
 
-def extract_listings(page_text: str, source_url: str, *, now_epoch: Optional[float] = None) -> list[dict[str, Any]]:
-    """Extract JobPosting listings from a page's JSON-LD blocks.
+def _canonical_listing_url(value: str) -> str:
+    """Normalize a listing URL for identity and duplicate suppression."""
+    try:
+        parts = urlsplit(value.strip())
+        if not parts.scheme or not parts.netloc:
+            return value.strip().rstrip("/").casefold()
+        query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
+                 if not k.casefold().startswith("utm_")]
+        path = parts.path.rstrip("/") or "/"
+        return urlunsplit((parts.scheme.casefold(), parts.netloc.casefold(), path, urlencode(query), ""))
+    except Exception:
+        return value.strip().rstrip("/").casefold()
 
-    Returns [] when the page carries no JobPosting structured data —
-    an honest empty, with the caller recording the source as unparsed.
-    """
+
+def _deduplicate_listings(listings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep the first copy of each posting, preserving source order."""
+    unique: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in listings:
+        url = str(item.get("url") or "")
+        if url and url != str(item.get("source_url") or ""):
+            identity = "url:" + _canonical_listing_url(url)
+        else:
+            fields = (str(item.get("title") or ""), str(item.get("company") or ""),
+                      str(item.get("location") or ""))
+            identity = "fields:" + "|".join(" ".join(v.casefold().split()) for v in fields)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        unique.append(item)
+    return unique
+
+
+def extract_listings_with_status(
+    page_text: str, source_url: str, *, now_epoch: Optional[float] = None
+) -> tuple[list[dict[str, Any]], str]:
+    """Extract postings and distinguish a valid empty page from bad markup."""
+    if not isinstance(page_text, str) or not page_text.strip():
+        return [], "parse_failed"
+    script_open = re.search(r"<script\b[^>]*type=[\"']application/ld\+json[\"'][^>]*>", page_text, re.I)
+    script_close = re.search(r"</script\s*>", page_text[script_open.end():], re.I) if script_open else None
+    malformed = bool(script_open and not script_close)
+    # A fetched error/plain-text body must never become a successful empty search.
+    has_markup = bool(re.search(r"<(?:!doctype\b|html\b|head\b|body\b|script\b|main\b)", page_text, re.I))
+    if not has_markup:
+        return [], "parse_failed"
+    for match in _LD_JSON_RE.finditer(page_text):
+        try:
+            json.loads(match.group(1).strip())
+        except (TypeError, ValueError):
+            malformed = True
+    found = extract_listings(page_text, source_url, now_epoch=now_epoch)
+    if found:
+        return _deduplicate_listings(found), "ok"
+    return [], "parse_failed" if malformed else "no_postings_found"
+
+
+def extract_listings(page_text: str, source_url: str, *, now_epoch: Optional[float] = None) -> list[dict[str, Any]]:
+    """Extract JobPosting listings from a page's JSON-LD blocks."""
     now = now_epoch if now_epoch is not None else time.time()
     listings: list[dict[str, Any]] = []
     for match in _LD_JSON_RE.finditer(page_text or ""):
@@ -171,19 +226,26 @@ def extract_listings(page_text: str, source_url: str, *, now_epoch: Optional[flo
             )
             if posting.get("jobLocationType") == "TELECOMMUTE":
                 location = (location + " remote").strip()
+            listing_url = str(posting.get("url") or source_url)
+            stable_key = _canonical_listing_url(listing_url)
+            if listing_url == source_url:
+                stable_key = "|".join((str(posting.get("title") or "").strip().casefold(),
+                                        str(org.get("name") or "").strip().casefold(),
+                                        location.casefold()))
+            stable_id = hashlib.sha256(stable_key.encode("utf-8")).hexdigest()[:16]
             listings.append(
                 {
-                    "id": f"job-{uuid.uuid4().hex[:10]}",
+                    "id": f"job-{stable_id}",
                     "title": str(posting.get("title") or "").strip(),
                     "company": str(org.get("name") or "").strip(),
-                    "url": str(posting.get("url") or source_url),
+                    "url": listing_url,
                     "location": location,
                     "description": re.sub(r"<[^>]+>", " ", str(posting.get("description") or ""))[:6000],
                     "posted_days_ago": _days_ago(str(posting.get("datePosted") or ""), now),
                     "source_url": source_url,
                 }
             )
-    return [l for l in listings if l["title"]]
+    return _deduplicate_listings([l for l in listings if l["title"]])
 
 
 #: Greenhouse job-board hosts whose pages are JS-rendered shells with no
@@ -363,15 +425,19 @@ def run_scan(
                 except Exception as exc:
                     raise ValueError(f"Greenhouse API returned non-JSON: {exc}") from exc
                 found = extract_listings_from_greenhouse_json(payload, url)
+                source_status = "ok" if found else "no_postings_found"
             else:
                 text = fetcher(url)
-                found = extract_listings(text, url)
+                found, source_status = extract_listings_with_status(text, url)
             sources.append(
-                {"url": url, "status": "ok" if found else "no_postings_found", "count": len(found)}
+                {"url": url, "status": source_status, "count": len(found)}
             )
             all_listings.extend(found)
         except Exception as exc:
             sources.append({"url": url, "status": "fetch_failed", "error": f"{type(exc).__name__}: {exc}"})
+    # A role visible through multiple page versions or feeds is still one
+    # posting in this scan. Keep the first source's attribution.
+    all_listings = _deduplicate_listings(all_listings)
     shortlist = rank_listings(profile, all_listings)
     scan = {
         "scanned_at": time.time(),

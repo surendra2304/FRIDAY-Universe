@@ -160,9 +160,23 @@ class CalendarContextPayload(BaseModel):
     refresh_attempted: bool = False
 
 
+class MarketObservationProvenancePayload(BaseModel):
+    status: str
+    source: str | None = None
+    provider: str | None = None
+    observed_at: str | None = None
+    sample_size: int = 0
+    interval: str | None = None
+    unit: str = "USD"
+
+
 class MarketForecastResponse(BaseModel):
     status: str = "OK"
     symbol: str
+    target: str
+    horizon_hours: int
+    unit: str
+    observation_provenance: MarketObservationProvenancePayload
     volatility_forecast: VolatilityForecastPayload
     drawdown_risk: DrawdownRiskPayload
     regime_outlook: RegimeOutlookPayload
@@ -420,8 +434,8 @@ async def _generate_market_prediction(
         refresh_attempted=calendar_context_model.refresh_attempted,
     )
 
-    # 2. Ingest real market OHLCV. MarketDataBackbone records the provider
-    # and has no synthetic fallback; an unavailable or stale feed fails closed.
+    # 2. Ingest measured market OHLCV. Synthetic-labelled inputs are
+    # retained only as unavailable provenance; they never become a forecast.
     market_data = None
     try:
         market_data = await MarketDataBackbone.from_settings().get_ohlcv(
@@ -432,8 +446,16 @@ async def _generate_market_prediction(
         )
     except Exception as exc:
         logger.warning("market_data_unavailable", error=type(exc).__name__)
+    source_label = (
+        f"{getattr(market_data, 'source', '')} "
+        f"{getattr(market_data, 'provider', '')}"
+    ).lower()
+    synthetic_input = "synthetic" in source_label or "simulation" in source_label
+    raw_bars = list(getattr(market_data, "bars", []) or [])
     bars = sorted(
-        market_data.bars if market_data and market_data.status == "ok" else [],
+        raw_bars
+        if market_data and market_data.status == "ok" and not synthetic_input
+        else [],
         key=lambda bar: bar.timestamp,
     )
     # Need 24 hourly returns for a daily realized-vol estimate and a week of
@@ -441,9 +463,36 @@ async def _generate_market_prediction(
     closes = [float(bar.close) for bar in bars if float(bar.close) > 0]
     fresh = bool(bars and (now - bars[-1].timestamp).total_seconds() <= 3 * 3600)
     if len(closes) < 169 or not fresh:
+        last_observed = (
+            max(raw_bars, key=lambda bar: bar.timestamp).timestamp.isoformat()
+            if raw_bars
+            else None
+        )
+        reason = (
+            "synthetic_input_not_eligible"
+            if synthetic_input
+            else "measured_market_data_unavailable"
+        )
         raise HTTPException(
             status_code=503,
-            detail="Fresh market OHLCV history is required; no placeholder forecast was generated.",
+            detail={
+                "status": "abstained",
+                "reason": reason,
+                "target": f"market:crypto:{clean_sym}:volatility_{horizon_hours}h",
+                "horizon_hours": horizon_hours,
+                "unit": "annualized_volatility_fraction",
+                "prediction": None,
+                "probability": None,
+                "observation_provenance": {
+                    "status": "synthetic_rejected" if synthetic_input else "unavailable",
+                    "source": getattr(market_data, "source", None),
+                    "provider": getattr(market_data, "provider", None),
+                    "observed_at": last_observed,
+                    "sample_size": len(raw_bars),
+                    "interval": getattr(market_data, "interval", None),
+                    "unit": "USD",
+                },
+            },
         )
     import math
 
@@ -548,7 +597,6 @@ async def _generate_market_prediction(
             f" Event context [{headline.category}]: {headline.title} "
             f"(IntelX, {headline.published_at.date().isoformat()})."
         )
-
     # TASK-FUT-030: when a high-impact calendar release sits inside the
     # outlook window, the rationale names it -- the feed's own record,
     # its kind/impact, and its date, so a CPI/FOMC-driven move reads as one.
@@ -706,6 +754,18 @@ async def _generate_market_prediction(
     return MarketForecastResponse(
         status="OK",
         symbol=clean_sym,
+        target=f"market:crypto:{clean_sym}:volatility_{horizon_hours}h",
+        horizon_hours=horizon_hours,
+        unit="annualized_volatility_fraction",
+        observation_provenance=MarketObservationProvenancePayload(
+            status="measured",
+            source=market_data.source,
+            provider=market_data.provider,
+            observed_at=bars[-1].timestamp.isoformat(),
+            sample_size=len(bars),
+            interval=market_data.interval,
+            unit="USD",
+        ),
         volatility_forecast=VolatilityForecastPayload(
             probability=vol_prob,
             confidence=confidence_score,

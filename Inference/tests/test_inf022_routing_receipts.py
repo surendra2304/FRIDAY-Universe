@@ -326,3 +326,92 @@ def test_receipts_newest_first():
     recent = routing_receipts(limit=2)
     assert [r["n"] for r in recent] == [2, 1]
     assert routing_receipts(limit=0) == []
+
+
+class _DelayedPrimaryProvider(_OpenRouterFake):
+    async def generate(self, request):
+        if self._name == "gemini":
+            await asyncio.sleep(1.5)
+        return await super().generate(request)
+
+
+def test_delayed_primary_returns_actual_fallback_within_total_deadline(monkeypatch):
+    calls = []
+
+    def get_provider(name, **kwargs):
+        cls = _OpenRouterFake if name == "openrouter" else _DelayedPrimaryProvider
+        return cls(name, calls)
+
+    monkeypatch.setattr(app.providers, "get_provider", get_provider)
+    monkeypatch.setattr("app.providers.gateway.provider_has_credentials", lambda provider: True)
+    gateway = _gateway({"gemini": KeyPool("gemini", ["k1"]), "openrouter": KeyPool("openrouter", ["k2"])})
+    request = _request(timeout=2.0)
+    started = time.monotonic()
+
+    response = asyncio.run(gateway.execute("gemini", request, capability="general"))
+    elapsed = time.monotonic() - started
+
+    assert response.provider == "openrouter"
+    assert response.model == "test/free-model"
+    assert elapsed < 2.0
+    receipt = routing_receipts()[0]
+    assert receipt["provider_requested"] == "gemini"
+    assert receipt["provider_served"] == "openrouter"
+    assert receipt["model_served"] == "test/free-model"
+    assert receipt["fallback_used"] is True
+
+
+def test_exhausted_fallback_returns_stable_error_without_provider_marker(monkeypatch):
+    marker = "SYNTHETIC_PRIVATE_PROVIDER_MARKER_74A9"
+    calls = []
+
+    class SensitiveFailureProvider(_OpenRouterFake):
+        async def generate(self, request):
+            calls.append(self._name)
+            raise RuntimeError(marker)
+
+        async def get_best_free_model(self, _capability):
+            raise RuntimeError(marker)
+
+    def get_provider(name, **kwargs):
+        return SensitiveFailureProvider(name, calls)
+
+    monkeypatch.setattr(app.providers, "get_provider", get_provider)
+    monkeypatch.setattr("app.providers.gateway.provider_has_credentials", lambda provider: True)
+    gateway = _gateway({"gemini": KeyPool("gemini", ["k1"]), "openrouter": KeyPool("openrouter", ["k2"])})
+
+    with pytest.raises(GatewayError) as caught:
+        asyncio.run(gateway.execute("gemini", _request(timeout=3.0), capability="general"))
+
+    assert "PROVIDER_ROUTE_FAILED" in str(caught.value)
+    assert marker not in str(caught.value)
+    assert caught.value.__cause__ is None
+    receipt = routing_receipts()[0]
+    assert receipt["outcome"] == "error"
+    assert receipt["error"].startswith("GatewayError: PROVIDER_ROUTE_FAILED")
+    assert marker not in receipt["error"]
+
+
+def test_short_and_structured_baselines_record_actual_provider_and_model(monkeypatch):
+    calls = []
+    _wire_providers(monkeypatch, calls)
+    gateway = _gateway({"gemini": KeyPool("gemini", ["k1"])})
+    requests = [
+        ("What is 2 + 2?", "general", None),
+        ("Summarize the fixture findings as structured research.", "research", {
+            "type": "object", "properties": {"findings": {"type": "array"}},
+        }),
+    ]
+
+    for prompt, capability, schema in requests:
+        request = _request(content=prompt, timeout=3.0)
+        request.response_schema = schema
+        response = asyncio.run(gateway.execute("gemini", request, capability=capability))
+        assert response.content == "answer from gemini"
+        assert response.provider == "gemini"
+        assert response.model == "gemini-flash-latest"
+        receipt = routing_receipts()[0]
+        assert receipt["outcome"] == "success"
+        assert receipt["provider_requested"] == receipt["provider_served"] == "gemini"
+        assert receipt["model_requested"] == receipt["model_served"] == "gemini-flash-latest"
+        assert receipt["fallback_used"] is False

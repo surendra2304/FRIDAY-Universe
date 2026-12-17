@@ -17,6 +17,7 @@ Stdlib only (math.erf), Python 3.10-compatible.
 """
 
 import math
+import numbers
 
 _SQRT2 = math.sqrt(2.0)
 
@@ -29,7 +30,26 @@ def _norm_pdf(x):
     return math.exp(-0.5 * x * x) / math.sqrt(2.0 * math.pi)
 
 
-def _validate(S, K, T, sigma):
+def _finite_number(name, value):
+    """Require a finite real scalar so NaN/inf cannot masquerade as output."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        raise ValueError("%s must be a finite real number" % name)
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError("%s must be a finite real number" % name)
+    return value
+
+
+def _validate(S, K, T, sigma, r=0.0, q=0.0):
+    # Rates and volatility are annual decimal fractions (0.05 means 5%),
+    # and T is measured in years. Keep the units explicit at the boundary.
+    S = _finite_number("spot S", S)
+    K = _finite_number("strike K", K)
+    T = _finite_number("time to expiry T (years)", T)
+    _finite_number("risk-free rate r (annual decimal)", r)
+    _finite_number("dividend yield q (annual decimal)", q)
+    if sigma is not None:
+        sigma = _finite_number("volatility sigma (annual decimal)", sigma)
     if S <= 0:
         raise ValueError("spot S must be > 0")
     if K <= 0:
@@ -42,28 +62,44 @@ def _validate(S, K, T, sigma):
 
 def _d1_d2(S, K, T, r, sigma, q):
     vol_sqrt_t = sigma * math.sqrt(T)
-    d1 = (math.log(S / K) + (r - q + 0.5 * sigma * sigma) * T) / vol_sqrt_t
-    return d1, d1 - vol_sqrt_t
+    if not math.isfinite(vol_sqrt_t) or vol_sqrt_t <= 0:
+        raise ValueError("inputs produce invalid volatility-time scale")
+    try:
+        d1 = (math.log(S / K) + (r - q + 0.5 * sigma * sigma) * T) / vol_sqrt_t
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise ValueError("inputs exceed the finite Black-Scholes calculation range") from exc
+    d2 = d1 - vol_sqrt_t
+    if not math.isfinite(d1) or not math.isfinite(d2):
+        raise ValueError("inputs exceed the finite Black-Scholes calculation range")
+    return d1, d2
 
 
 def bs_price(S, K, T, r, sigma, option_type="call", q=0.0):
     """Black-Scholes price of a European option.
 
-    S spot, K strike, T years to expiry, r risk-free rate (annual,
-    continuous), sigma annualised volatility, q continuous dividend
-    yield. At T == 0 returns intrinsic value.
+    S spot and K strike use the same price units. T is years to expiry;
+    r, sigma and q are annual decimal fractions (0.05 means 5%). r is
+    the continuous risk-free rate, sigma annualised volatility and q the
+    continuous dividend yield. At T == 0 returns intrinsic value.
     """
     if option_type not in ("call", "put"):
         raise ValueError("option_type must be 'call' or 'put'")
-    _validate(S, K, T, sigma)
+    _validate(S, K, T, sigma, r, q)
     if T == 0:
         return max(S - K, 0.0) if option_type == "call" else max(K - S, 0.0)
     d1, d2 = _d1_d2(S, K, T, r, sigma, q)
-    disc_r = math.exp(-r * T)
-    disc_q = math.exp(-q * T)
-    if option_type == "call":
-        return S * disc_q * _norm_cdf(d1) - K * disc_r * _norm_cdf(d2)
-    return K * disc_r * _norm_cdf(-d2) - S * disc_q * _norm_cdf(-d1)
+    try:
+        disc_r = math.exp(-r * T)
+        disc_q = math.exp(-q * T)
+        if option_type == "call":
+            result = S * disc_q * _norm_cdf(d1) - K * disc_r * _norm_cdf(d2)
+        else:
+            result = K * disc_r * _norm_cdf(-d2) - S * disc_q * _norm_cdf(-d1)
+    except OverflowError as exc:
+        raise ValueError("inputs exceed the finite Black-Scholes calculation range") from exc
+    if not math.isfinite(result):
+        raise ValueError("inputs exceed the finite Black-Scholes calculation range")
+    return result
 
 
 def greeks(S, K, T, r, sigma, option_type="call", q=0.0):
@@ -75,12 +111,15 @@ def greeks(S, K, T, r, sigma, option_type="call", q=0.0):
     """
     if option_type not in ("call", "put"):
         raise ValueError("option_type must be 'call' or 'put'")
-    _validate(S, K, T, sigma)
+    _validate(S, K, T, sigma, r, q)
     if T == 0:
         raise ValueError("greeks are undefined at expiry (T == 0)")
     d1, d2 = _d1_d2(S, K, T, r, sigma, q)
-    disc_r = math.exp(-r * T)
-    disc_q = math.exp(-q * T)
+    try:
+        disc_r = math.exp(-r * T)
+        disc_q = math.exp(-q * T)
+    except OverflowError as exc:
+        raise ValueError("inputs exceed the finite Black-Scholes calculation range") from exc
     pdf = _norm_pdf(d1)
     sqrt_t = math.sqrt(T)
     gamma = disc_q * pdf / (S * sigma * sqrt_t)
@@ -97,8 +136,11 @@ def greeks(S, K, T, r, sigma, option_type="call", q=0.0):
                  - q * S * disc_q * _norm_cdf(-d1)
                  + r * K * disc_r * _norm_cdf(-d2))
         rho = -K * T * disc_r * _norm_cdf(-d2)
-    return {"delta": delta, "gamma": gamma, "vega": vega,
-            "theta": theta, "rho": rho}
+    result = {"delta": delta, "gamma": gamma, "vega": vega,
+              "theta": theta, "rho": rho}
+    if not all(math.isfinite(value) for value in result.values()):
+        raise ValueError("inputs exceed the finite Black-Scholes calculation range")
+    return result
 
 
 def put_call_parity_residual(S, K, T, r, sigma, q=0.0):
@@ -119,11 +161,22 @@ def implied_vol(price, S, K, T, r, option_type="call", q=0.0,
     """
     if option_type not in ("call", "put"):
         raise ValueError("option_type must be 'call' or 'put'")
-    _validate(S, K, T, None)
+    _validate(S, K, T, None, r, q)
+    price = _finite_number("option price", price)
+    tol = _finite_number("solver tolerance", tol)
+    if isinstance(max_iter, bool) or not isinstance(max_iter, int) or not 1 <= max_iter <= 1000:
+        raise ValueError("max_iter must be an integer from 1 to 1000")
+    if tol <= 0:
+        raise ValueError("solver tolerance must be > 0")
     if T == 0:
         raise ValueError("implied vol is undefined at expiry (T == 0)")
-    disc_r = math.exp(-r * T)
-    disc_q = math.exp(-q * T)
+    try:
+        disc_r = math.exp(-r * T)
+        disc_q = math.exp(-q * T)
+    except OverflowError as exc:
+        raise ValueError("inputs exceed the finite Black-Scholes calculation range") from exc
+    if not math.isfinite(disc_r) or not math.isfinite(disc_q):
+        raise ValueError("inputs exceed the finite Black-Scholes calculation range")
     if option_type == "call":
         lo_bound = max(S * disc_q - K * disc_r, 0.0)
         hi_bound = S * disc_q

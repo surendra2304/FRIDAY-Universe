@@ -198,6 +198,7 @@ def _error_text(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {text}" if text else type(exc).__name__
 
 
+
 # WEB FLEET-PANEL FIX: connect-level failures are the only probe failures
 # that prove a peer UNREACHABLE. httpx raises ConnectError when nothing
 # accepts the connection (refused / DNS) and ConnectTimeout when the
@@ -398,6 +399,7 @@ class FleetClient:
         # TASK-REL-011: an httpx.AsyncClient binds its connection pool to the
         # event loop that first uses it. This singleton is used from the
         # server's main loop (endpoint probes) AND from per-call asyncio.run()
+
         # loops (sync tool wrappers), so one cached client guarantees
         # "bound to a different event loop" failures in whichever family runs
         # second. Cache one client per running loop instead; the key None is
@@ -598,6 +600,7 @@ class FleetClient:
         except Exception as e:
             lat = int((time.time() - t0) * 1000)
             fail_status, reason = _probe_failure(e)
+
             return AgentStatus(
                 id="intelx", name="IntelX", role="Macro Research", icon="🔍",
                 status=fail_status, latency_ms=lat, endpoint=self.intelx_url,
@@ -798,6 +801,7 @@ class FleetClient:
                 last_checked=datetime.now(timezone.utc).isoformat(),
             )
         except Exception as exc:
+
             latency = int((time.time() - t0) * 1000)
             fail_status, reason = _probe_failure(exc)
             return AgentStatus(
@@ -998,6 +1002,7 @@ class FleetClient:
                 },
             }
         except Exception as e:
+
             await breaker.record_failure(e)
             return {
                 "reply": f"🧠 [MEMORA PERSISTENT MEMORY] Error connecting to Turso Cloud: {_error_text(e)}",
@@ -1198,6 +1203,7 @@ class FleetClient:
                 + "\nThis was a status query; no lead, outreach, or SaaS task was performed."
             )
             return {
+
                 "reply": formatted_reply,
                 "metadata": {
                     "agent_id": "cortex", "agent_name": "Cortex",
@@ -1398,6 +1404,7 @@ class FleetClient:
                 "reply": reply,
                 "metadata": {
                     "agent_id": "sentinel",
+
                     "agent_name": "Sentinel",
                     "finding_count": len(findings),
                     "assessment_completed": False,
@@ -1598,6 +1605,7 @@ class FleetClient:
             )
             if response.status_code != 200:
                 await breaker.record_failure()
+
                 return {"success": False, "metadata": {"error": f"http_{response.status_code}"}}
             await breaker.record_success()
             data = response.json()
@@ -1798,6 +1806,7 @@ class FleetClient:
             return await self.ask_sentinel(directive)
         elif any(k in d for k in ["code", "forge", "software", "swe", "engineering", "tasks", "synthesize", "compile"]):
             return await self.ask_forge(directive)
+
         elif any(k in d for k in ["web", "cortex", "traffic", "leads", "crawler", "scraper", "growth"]):
             return await self.ask_cortex(directive)
         elif any(k in d for k in ["forecast", "predict", "futuris", "calibration", "brier", "probabilities"]):
@@ -1998,6 +2007,7 @@ class FleetClient:
                                 task_id=envelope.task_id,
                                 target_agent=envelope.target_agent,
                                 status=TaskStatus.BLOCKED,
+
                                 error="VyralX input must be a JSON object; no task was submitted.",
                                 execution_time_ms=int((time.time() - t0) * 1000),
                             )
@@ -2198,6 +2208,7 @@ class FleetClient:
                 "reply": "🎬 [VYRALX // CIRCUIT OPEN] Requests blocked to protect fleet stability.",
                 "metadata": {"agent_id": "vyralx", "error": "circuit_open", "status": "degraded"},
                 "success": False,
+
             }
         if not self.vyralx_url:
             return {
@@ -2272,6 +2283,122 @@ class FleetClient:
                 "success": False,
             }
 
+    async def request_cortex_lead_follow_up(
+        self, lead_name: str, note: str, request_id: str
+    ) -> dict[str, Any]:
+        """Record and read back one tenant-scoped Cortex CRM follow-up.
+
+        This stores a CRM note only. Cortex marks it not_sent and this path
+        has no email, SMS, phone, or other delivery transport.
+        """
+        breaker = self.get_circuit_breaker("cortex")
+        if not await breaker.can_execute():
+            return {
+                "reply": "Cortex is unavailable; no follow-up was recorded.",
+                "metadata": {"status": "degraded", "error": "circuit_open"},
+                "success": False,
+            }
+        headers = {"X-Friday-Api-Key": self.cortex_key}
+        try:
+            client = self.get_shared_client()
+            response = await client.post(
+                f"{self.cortex_url}/v1/leads/follow-ups",
+                json={
+                    "lead_name": lead_name,
+                    "note": note,
+                    "request_id": request_id,
+                },
+                headers=headers,
+                timeout=30.0,
+            )
+            if response.status_code == 409:
+                detail = response.json().get("detail", {})
+                return {
+                    "reply": (
+                        f"More than one lead matches {lead_name!r}. "
+                        "Please clarify which lead you mean; nothing was changed."
+                    ),
+                    "metadata": {
+                        "status": "clarification_required",
+                        "match_count": detail.get("match_count"),
+                        "created": False,
+                    },
+                    "success": False,
+                }
+            if response.status_code not in (200, 201):
+                if response.status_code >= 500:
+                    await breaker.record_failure()
+                return {
+                    "reply": (
+                        f"Cortex answered HTTP {response.status_code}; "
+                        "the follow-up was not confirmed."
+                    ),
+                    "metadata": {
+                        "status": "failed",
+                        "error": f"http_{response.status_code}",
+                        "created": False,
+                    },
+                    "success": False,
+                }
+            created = response.json()
+            lead_id = str(created.get("lead_id") or "")
+            follow_up = created.get("follow_up") or {}
+            readback = await client.get(
+                f"{self.cortex_url}/v1/leads/{lead_id}/follow-ups",
+                headers=headers,
+                timeout=30.0,
+            )
+            if readback.status_code != 200:
+                return {
+                    "reply": "Cortex recorded a result but read-back failed; outcome is unverified.",
+                    "metadata": {
+                        "status": "readback_failed",
+                        "lead_id": lead_id,
+                        "created": created.get("created"),
+                    },
+                    "success": False,
+                }
+            follow_ups = readback.json().get("follow_ups") or []
+            matched = [
+                item
+                for item in follow_ups
+                if isinstance(item, dict) and item.get("id") == follow_up.get("id")
+            ]
+            if len(matched) != 1:
+                return {
+                    "reply": "Cortex read-back did not contain exactly one matching follow-up.",
+                    "metadata": {
+                        "status": "readback_mismatch",
+                        "lead_id": lead_id,
+                        "created": created.get("created"),
+                    },
+                    "success": False,
+                }
+            await breaker.record_success()
+            item = matched[0]
+            return {
+                "reply": (
+                    f"Recorded one CRM follow-up for {lead_name} and read it back "
+                    f"from Cortex (status: {item.get('delivery_status', 'unknown')})."
+                ),
+                "metadata": {
+                    "status": "recorded",
+                    "lead_id": lead_id,
+                    "created": bool(created.get("created")),
+                    "follow_up": item,
+                    "readback_count": 1,
+                },
+                "success": True,
+            }
+        except Exception as exc:
+            await breaker.record_failure(exc)
+            return {
+                "reply": f"Cortex follow-up failed ({_error_text(exc)}); no outcome is claimed.",
+                "metadata": {"status": "failed", "error": str(exc), "created": False},
+                "success": False,
+            }
+
+
     async def request_cortex_web_ops(self) -> dict[str, Any]:
         """C9: real web-operations monitor via Cortex (read-only).
 
@@ -2282,6 +2409,7 @@ class FleetClient:
         performed — this is monitoring only.
         """
         breaker = self.get_circuit_breaker("cortex")
+
         if not await breaker.can_execute():
             return {
                 "reply": "🌐 [CORTEX // CIRCUIT OPEN] Requests blocked to protect mesh stability.",

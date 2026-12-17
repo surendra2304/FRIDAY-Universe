@@ -42,6 +42,9 @@ class IntelFeedEntry:
     confidence: float = WATCH_ALERT_FEED_CONFIDENCE
     topics: list[str] = field(default_factory=list)
     sources: list[dict[str, Any]] = field(default_factory=list)
+    observed_at: str | None = None
+    correlation_id: str | None = None
+    verification_status: str = "verified"
 
     def finding_text(self) -> str:
         """The single text the mesh publisher carries (headline+summary)."""

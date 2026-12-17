@@ -323,6 +323,22 @@ class OrchestratorCore:
                 },
             )
 
+    async def _reject_invalid_task_graph(self, task_id: str, reason: str) -> None:
+        """Fail closed with an audit receipt when an in-progress graph is unusable."""
+        current = await self.store.get_task(task_id)
+        if current and current.state not in (TaskState.FAILED, TaskState.COMPLETED):
+            await self.lifecycle.transition(
+                task_id,
+                TaskState.FAILED,
+                reason=f"Task graph could not be safely resumed: {reason}",
+                progress_percentage=100,
+            )
+        await self.store.record_event(
+            task_id=task_id,
+            event_type="task.graph_invalid",
+            payload={"reason": reason, "executed_nodes": []},
+        )
+
     async def step_task(self, task_id: str) -> tuple[TaskEntity, list[str]]:
         """
         Execute the next available batch of ready nodes in the DAG.
@@ -340,18 +356,26 @@ class OrchestratorCore:
                 task_id, TaskState.RUNNING, reason="Executing ready DAG wave"
             )
 
-        graph = await self.store.get_latest_task_graph_for_project(task_id)
+        try:
+            graph = await self.store.get_latest_task_graph_for_project(task_id)
+        except ValueError as exc:
+            await self._reject_invalid_task_graph(task_id, str(exc))
+            raise
         if not graph:
-            raise ValueError(f"Task graph for task '{task_id}' not found")
+            reason = f"Task graph for task '{task_id}' not found"
+            await self._reject_invalid_task_graph(task_id, reason)
+            raise ValueError(reason)
         if not graph.nodes:
             # TASK-FRG-012: an existing graph row with zero nodes is store
             # corruption, never a finished build — ExecutableTaskDAG
             # treats an empty node set as completed, which is how the
             # CLOB-corruption drain fake-completed production builds.
-            raise ValueError(
+            reason = (
                 f"Task graph '{graph.id}' for task '{task_id}' contains no "
                 "nodes; refusing to treat an empty graph as a completed build."
             )
+            await self._reject_invalid_task_graph(task_id, reason)
+            raise ValueError(reason)
 
         dag = ExecutableTaskDAG(graph)
         ready_nodes = dag.get_ready_nodes()

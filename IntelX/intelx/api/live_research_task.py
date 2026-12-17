@@ -101,9 +101,33 @@ async def run_live_research(task_id: str, query: str, run: Callable[[], Awaitabl
     payload["durable_run"] = False  # the current synchronous pipeline is ephemeral
     if not evidence_ok:
         if cited_raw_findings:
+            reason = "synthesis_failed_cited_findings"
+            receipt = {
+                "requested_action": "research_live",
+                "target": "intelx",
+                "authorization_decision": "AUTHORIZED",
+                "failure_reason": reason,
+                "execution_timestamp": datetime.now(timezone.utc).isoformat(),
+                "result": {
+                    "fresh_research": True,
+                    "question_answered": False,
+                    "answer_kind": "unsynthesised_raw_findings",
+                    "synthesis_status": "failed",
+                    "newly_verified_claims": 0,
+                },
+                "verification_evidence": {
+                    "pipeline": "friday.research",
+                    "source_count": len(sources),
+                    "findings_count": len(findings),
+                    "answer_kind": "unsynthesised_raw_findings",
+                    "synthesis_status": "failed",
+                    "newly_verified_claims": 0,
+                    "durable_run": False,
+                },
+            }
             return {"task_id": task_id, "target_agent": "intelx", "status": "DEGRADED", "result": payload,
-                    "error": "synthesis_failed_cited_findings",
-                    "summary": "Fresh research retrieved fully cited findings but synthesis failed; returning labelled unsynthesised raw findings. No synthesised brief or receipt is being claimed."}
+                    "error": "synthesis_failed_cited_findings", "receipt": receipt,
+                    "summary": "Fresh research retrieved fully cited findings but synthesis failed; returning labelled unsynthesised raw findings. No synthesised brief or verified claim is being asserted."}
         return {"task_id": task_id, "target_agent": "intelx", "status": "DEGRADED", "result": payload,
                 "error": "sourced_findings_unverified",
                 "summary": "Fresh research ran but did not return verifiable sourced findings. No completed sourced brief is being claimed."}
@@ -467,6 +491,10 @@ async def collect_live_brief(query: str, search, fetch, max_sources: int = 5, sy
                 findings = draft["findings"]
                 answer_kind = draft["answer_kind"]
                 synthesis_metadata = {k: draft[k] for k in ["quotes_verified", "semantic_entailment_verified", "synthesis_provider"]}
+                excluded = draft.get("excluded_findings")
+                if isinstance(excluded, list) and excluded:
+                    failures.append({"reason": "unsupported_draft_findings_excluded",
+                                     "excluded_findings": excluded})
                 kept, downgraded = await _reverify_against_live(findings)
                 if downgraded:
                     downgraded_findings = downgraded

@@ -22,6 +22,7 @@ from app.config import get_settings
 from app.database import SessionLocal
 from app.models import Asset, PublishJob, RenderJob, Source, VideoProject, utcnow
 from app.services.discovery import discover_youtube_videos
+from app.services.candidate_admission import evaluate_candidate
 from app.services.youtube import upload_video
 from app.services.ytdlp_support import apply_defaults
 
@@ -166,6 +167,12 @@ def remix_viral_short(
 def process_and_repurpose_video(candidate: dict[str, Any], db: SessionLocal, *, publish: bool = True) -> dict[str, Any]:
     """End-to-end repurposing pipeline: download top video -> edit & remix -> thumbnail -> DB -> YouTube upload."""
     settings = get_settings()
+    admission = evaluate_candidate(candidate, settings=settings)
+    if admission["eligible"] is not True:
+        raise ValueError(
+            "Candidate blocked before download/render: "
+            + admission["rationale"]
+        )
     video_id = candidate["video_id"]
     original_title = candidate.get("title", "")
     views = candidate.get("view_count", 0)
@@ -227,8 +234,12 @@ def process_and_repurpose_video(candidate: dict[str, Any], db: SessionLocal, *, 
                 source_url=f"https://youtube.com/watch?v={video_id}",
                 platform="youtube_curated",
                 creator=candidate.get("channel_title", "YouTube Creator")[:280],
-                license_name="fair_use_repurpose",
-                repeat_use_allowed=True,
+                license_name=str(
+                    admission["permission"].get("license_name") or "verified_source"
+                )[:120],
+                repeat_use_allowed=(
+                    admission["permission"].get("repeat_use_allowed") is True
+                ),
                 rights_verified=True,
                 status="approved",
             )
@@ -271,7 +282,11 @@ def process_and_repurpose_video(candidate: dict[str, Any], db: SessionLocal, *, 
         output_path=str(rendered),
         attempts=1,
         project_id=project.id,
-        options_json=json.dumps({"repurposed_video_id": video_id, "views": views}),
+        options_json=json.dumps({
+            "repurposed_video_id": video_id,
+            "views": views,
+            "candidate_admission": admission,
+        }),
     )
     db.add(render_job)
     db.flush()
