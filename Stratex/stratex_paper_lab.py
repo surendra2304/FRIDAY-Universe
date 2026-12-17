@@ -291,6 +291,14 @@ def _validate_output_dir(output_dir: Path) -> Path:
     return output_dir
 
 
+def paper_cost_report(costs: CostEngine) -> dict:
+    """The paper simulator charges spread on each leg at its own notional."""
+    report = costs.get_report_dict()
+    report["spread_per_leg_bps"] = report["spread_bps"]
+    report["total_friction_bps"] += report["spread_bps"]
+    return report
+
+
 def run_lab(csv_path: Path, manifest_path: Path, output_dir: Path, strategies: list[str]) -> Path:
     unknown = set(strategies).difference(STRATEGIES)
     if unknown:
@@ -306,7 +314,7 @@ def run_lab(csv_path: Path, manifest_path: Path, output_dir: Path, strategies: l
             "position_limit": 1,
             "risk_fraction": DEFAULT_RISK_FRACTION,
             "leverage_limit": 1.0,
-            "costs": CostEngine.get_binance_taker_config().get_report_dict(),
+            "costs": paper_cost_report(CostEngine.get_binance_taker_config()),
             "funding": "not modeled; futures results may be overstated for holding periods charged funding",
             "claim_limit": "historical paper research only; not forward evidence or profitability claim",
         },
