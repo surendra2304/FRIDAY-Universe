@@ -179,7 +179,8 @@ def test_new_voice_turn_resets_agent_duplicate_tool_guard():
 
 
 @pytest.mark.anyio
-async def test_audio_sender_and_receiver_loop(mock_agent):
+@pytest.mark.parametrize("fresh_input", [None, "Hi Friday"])
+async def test_audio_sender_and_receiver_loop(mock_agent, fresh_input):
     """Test full-duplex send and receive loops with audio streaming, transcriptions, and barge-in."""
     sample_pcm_24k = b"\x01\x02\x03\x04" * 100
     msg1 = MockGenAIServerMessage(
@@ -198,7 +199,7 @@ async def test_audio_sender_and_receiver_loop(mock_agent):
         server_content=MockGenAIServerContent(
             parts=[MockGenAIPart(text=" world!")],
             turn_complete=True,
-            input_tx="Hi Friday",
+            input_tx=fresh_input,
             output_tx="Hello world!",
         )
     )
@@ -228,8 +229,12 @@ async def test_audio_sender_and_receiver_loop(mock_agent):
     spk.play_chunk.assert_called_with(sample_pcm_24k)
     spk.stop.assert_called()
     assert len(on_turn_called) == 1
-    assert on_turn_called[0] == ("", "")
-    mock_agent.memory.add_message.assert_not_called()
+    if fresh_input:
+        assert on_turn_called[0] == ("Hi Friday", "Hello world! [interrupted]")
+        assert mock_agent.memory.add_message.call_count == 2
+    else:
+        assert on_turn_called[0] == ("", "")
+        mock_agent.memory.add_message.assert_not_called()
 
 
 @pytest.mark.anyio

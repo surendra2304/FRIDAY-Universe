@@ -821,7 +821,9 @@ class GeminiLiveVoiceSession:
                         finally:
                             self._session = None
                             self._connected_event.clear()
-                            for task in tasks:
+                            # Cancellation-safe cleanup also covers cancellation during wait.
+                            stop_task.cancel()
+                            for task in (sender_task, receiver_task):
                                 task.cancel()
                             await asyncio.gather(*tasks, return_exceptions=True)
                             spk.stop()
@@ -1177,14 +1179,16 @@ class GeminiLiveVoiceSession:
                     model_turn = getattr(server_content, "model_turn", None)
                     incoming_tx = getattr(server_content, "input_transcription", None)
                     incoming_text = getattr(incoming_tx, "text", "") if incoming_tx else ""
-                    if turn_interrupted:
+                    # Interruption invalidates earlier fragments, not speech arriving
+                    # after the cut. Ignore output-only tails until fresh input.
+                    if turn_interrupted and not (incoming_text or user_transcript_accum):
                         if getattr(server_content, "turn_complete", False):
                             if on_turn_complete:
                                 on_turn_complete("", "")
                             turn_interrupted = False
                         continue
                     partial = not getattr(server_content, "turn_complete", False)
-                    if incoming_text and self.agent is not None and type(self.agent).__name__ == "FridayAgent":
+                    if not turn_interrupted and incoming_text and self.agent is not None and type(self.agent).__name__ == "FridayAgent":
                         try:
                             if not user_transcript_accum:
                                 # A fresh transcription starts a new user turn;
@@ -1198,7 +1202,7 @@ class GeminiLiveVoiceSession:
                                 local_instant_action_pending = True
                         except Exception:
                             pass
-                    if model_turn and getattr(model_turn, "parts", None):
+                    if not turn_interrupted and model_turn and getattr(model_turn, "parts", None):
                         if suppress_model_until_result:
                             # Don't play or display a speculative model response for a command;
                             # the local controller will provide the verified result to speak.
@@ -1217,7 +1221,7 @@ class GeminiLiveVoiceSession:
                     # delay playback (transcript extraction, diagnostics, etc.)
                     if on_server_content is not None:
                         try:
-                            if suppress_model_until_result:
+                            if suppress_model_until_result or turn_interrupted:
                                 on_server_content(SimpleNamespace(
                                     input_transcription=getattr(server_content, "input_transcription", None),
                                     output_transcription=None,
@@ -1245,6 +1249,8 @@ class GeminiLiveVoiceSession:
                         self._set_state(LiveSessionState.CONNECTED)
                         user_text = "".join(user_transcript_accum).strip()
                         agent_text = ("".join(agent_output_tx).strip() or "".join(agent_text_parts).strip())
+                        if turn_interrupted and agent_text:
+                            agent_text += " [interrupted]"
                         local_agent_handled = False
                         defer_turn_callback = False
 
@@ -1252,6 +1258,7 @@ class GeminiLiveVoiceSession:
                         instant_key = None
                         if (
                             user_text
+                            and not turn_interrupted
                             and self.agent is not None
                             and type(self.agent).__name__ == "FridayAgent"
                         ):
@@ -1291,7 +1298,7 @@ class GeminiLiveVoiceSession:
                         # loud. Runs after the instant-command block; before
                         # the plain persistence path so the fact is stored
                         # exactly once with its receipt spoken.
-                        if not local_agent_handled and user_text:
+                        if not local_agent_handled and user_text and not turn_interrupted:
                             _voice_mem_reply = None
                             try:
                                 from friday.memory.voice_memory import handle_voice_memory
@@ -1365,7 +1372,9 @@ class GeminiLiveVoiceSession:
                         user_transcript_accum.clear()
                         agent_text_parts.clear()
                         agent_output_tx.clear()
-                        turn_interrupted = False
+                        if turn_interrupted:
+                            turn_interrupted = False
+                            continue
 
                 # 4. Server tool execution requests through the canonical agent
                 # path, which enforces authorization and records a single receipt.

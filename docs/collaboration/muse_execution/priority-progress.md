@@ -43,3 +43,9 @@ env PYTHONPATH=FRIDAY/src python -m pytest -q FRIDAY/tests/test_{livekit_token,v
 env PYTHONPATH=Stratex python -m pytest -q Stratex/tests/test_fwd003_forward_test_lane.py
 env PYTHONPATH=VyralX python -m pytest -q VyralX/tests/test_{rel020_analytics_honesty,ig_b107_thumbnail_templates,analytics_predictor_honesty,viral_trending,analytics_and_audio_intelligence}.py
 ```
+
+## Review follow-up
+
+On VyralX-Server the deployed uploader checked the upload switch but lacked the owner signature. Uploads were enabled. Turned the switch off, restarted VyralX.service and read back the disabled flag from the new process. Local /health returned HTTP 200 with service vyralx. This hold must stay in place until the approval path is deployed and verified. No real upload was attempted.
+
+GitHub contracts caught an obsolete Sentinel fixture. Reproduced the approved worker state with a signed fixture and retained the denial assertion. All 11 deep coverage tests passed locally. Voice regressions caught dropped speech after interruptions and a cleanup contract. The local personality, live features, instant routing and Gemini group passed 91 tests after repair. This group overlaps the initial count. The dedicated LiveKit worker still requires separate end-to-end proof.
