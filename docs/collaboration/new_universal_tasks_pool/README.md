@@ -145,3 +145,5 @@ From this directory run `python3 validate_pool.py` and `python3 -m unittest -v t
 [UTP-009 tenant-scoped lead follow-up](utp-009-execution-20261212.md) records and reads back exactly one local CRM follow-up through FRIDAY, preserves tenant isolation and idempotency, and requires clarification for ambiguous names; five focused offline checks passed. No real CRM account or message transport was used, and owner-path and production acceptance remain unverified.
 
 [UTP-010 subtitle review](utp-010-execution-20261217.md) passed three offline tests covering caption timing, original audio, rights and substitution. Owner and production acceptance remain open.
+
+[UTP-020 durable demo loss breaker](utp-020-execution-20261217.md) keeps a threshold latch active after worker restart, blocks repeated fixture signals without an adapter or ledger event, fails closed when risk state is missing, and rejects live execution mode before adapter initialization; three task-specific and 35 focused offline checks passed. No venue, account, credential, order or production path was used.
