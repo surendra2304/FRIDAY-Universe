@@ -142,7 +142,7 @@
       "pass": "Return the render, rights reference, caption timing review, and assertion that no narration was added. The mock publisher accepts only the exact reviewed file and rejects the substitute. Dance/music uses its original audio with no narration, replacement or mix-in. Store the audio comparison result in the render evidence.",
       "fail": "No real publication or account credentials. Missing rights blocks export to the mock publishing stage.",
       "depends_on": [],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-011",

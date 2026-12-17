@@ -8,7 +8,7 @@ UTP-006,Stratex,redesign,implemented,"Reconcile one demo window against venue fi
 UTP-007,Forge,redesign,implemented,"Ship a small tool through an actual consumer path"
 UTP-008,Sentinel,redesign,implemented,"Bind approval to the exact proposed action"
 UTP-009,Cortex,new,implemented,"Complete a tenant-scoped lead follow-up through FRIDAY"
-UTP-010,VyralX,redesign,proposed,"Render one reviewable subtitle-first short"
+UTP-010,VyralX,redesign,implemented,"Render one reviewable subtitle-first short"
 UTP-011,Integration,new,proposed,"Resume a specialist task without running it twice"
 UTP-012,Integration,new,implemented,"Make readiness evidence distinguish health from results"
 UTP-013,Integration,new,implemented,"Reconcile task source, definition and routing before dispatch"

@@ -143,3 +143,5 @@ From this directory run `python3 validate_pool.py` and `python3 -m unittest -v t
 [UTP-007 Forge-to-FRIDAY source tool](utp-007-execution-20261212.md) packages a content-addressed artifact from a disposable worktree and validates it through the real FRIDAY consumer, preserving test evidence, source URL/timestamp, artifact revision and consumer receipt while rejecting missing, malformed or tampered evidence; 17 focused offline checks passed. No deployment or production path was exercised.
 
 [UTP-009 tenant-scoped lead follow-up](utp-009-execution-20261212.md) records and reads back exactly one local CRM follow-up through FRIDAY, preserves tenant isolation and idempotency, and requires clarification for ambiguous names; five focused offline checks passed. No real CRM account or message transport was used, and owner-path and production acceptance remain unverified.
+
+[UTP-010 subtitle review](utp-010-execution-20261217.md) passed three offline tests covering caption timing, original audio, rights and substitution. Owner and production acceptance remain open.
