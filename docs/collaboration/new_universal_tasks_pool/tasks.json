@@ -288,7 +288,7 @@
       "depends_on": [
         "UTP-006"
       ],
-      "status": "proposed"
+      "status": "implemented"
     },
     {
       "id": "UTP-021",
