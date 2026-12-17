@@ -410,16 +410,75 @@ class MultiVenueEngine:
         return summary, equity, healthy
 
     def get_total_equity(self) -> float:
-        """Total equity across HEALTHY venues (balance + unrealized PnL), USD."""
+        """Total TRADING equity across HEALTHY venues (USD).
+
+        Sums each venue's trading equity (see get_venue_trading_equity):
+        for Binance demo/testnet that is the USDT futures margin balance
+        only, never the venue-reported total — the reported total values
+        the faucet-granted BTC/USDC too and would silently inflate every
+        risk limit denominated on this figure (daily-loss breaker
+        baseline, forward-guard DD kill). TASK-STR-USDT-001.
+        """
         total = 0.0
-        for venue_name, venue in self.venues.items():
-            _summary, equity, healthy = self._venue_account(venue_name, venue)
-            if healthy:
-                total += equity
+        for venue_name in self.venues:
+            total += self.get_venue_trading_equity(venue_name)
         return total
+
+    @staticmethod
+    def _usdt_only_equity(venue, summary: Dict[str, Any]) -> Optional[float]:
+        """USDT-only equity for a Binance futures venue, or None.
+
+        USDT wallet total + unrealized PnL — the exact computation the
+        measurement snapshot already applies (FAUCET_EXCLUSION_RULE).
+        Returns None when the USDT balance cannot be read, so callers
+        can decide their own fallback instead of silently inheriting
+        the reported total. Never raises.
+        """
+        try:
+            balances = venue.get_balance() or {}
+            usdt = balances.get("USDT")
+            if usdt is None:
+                return None
+            return float(usdt.total or 0.0) + float(
+                summary.get("unrealized_pnl", 0) or 0
+            )
+        except Exception:
+            return None
+
+    def get_venue_trading_equity(self, venue_name: str) -> float:
+        """Equity (USD) of ONE venue account available for sizing/risk.
+
+        TASK-STR-USDT-001 (live 2026-12-15: reported $10,344.16 vs
+        USDT-only $4,982.64 — a 2.08x inflation, so the intended 0.1%
+        per-trade risk was really ~0.21%). For binance_futures this is
+        the USDT futures margin balance only (USDT wallet + unrealized
+        PnL); the venue-reported totalMarginBalance also values the
+        demo faucet grants (test BTC/USDC) and must never size a trade.
+        Other venues have no faucet assets and return their venue
+        equity unchanged. Returns 0.0 when the venue is unhealthy or
+        the USDT figure cannot be measured — sizing fails closed
+        instead of falling back to the inflated reported total.
+        """
+        venue = self.venues.get(venue_name)
+        if venue is None:
+            return 0.0
+        _summary, equity, healthy = self._venue_account(venue_name, venue)
+        if not healthy:
+            return 0.0
+        if venue_name == "binance_futures":
+            usdt_only = self._usdt_only_equity(venue, _summary)
+            if usdt_only is None:
+                return 0.0
+            return float(usdt_only)
+        return float(equity)
 
     def get_venue_equity(self, venue_name: str) -> float:
         """Equity (USD) of ONE venue account, 0.0 when unhealthy.
+
+        NOTE: this is the VENUE-REPORTED total (for Binance demo that
+        includes faucet-granted BTC/USDC at mark value). It is a
+        reporting/diagnostics figure only — sizing and risk limits must
+        use get_venue_trading_equity instead (TASK-STR-USDT-001).
 
         TASK-STR-FWD-006: position sizing and the phase-3 drawdown
         limits are denominated on the equity of the venue account a
@@ -461,16 +520,11 @@ class MultiVenueEngine:
                 continue
             reported[venue_name] = round(equity, 2)
             if venue_name == "binance_futures":
-                # USDT-only trading equity: USDT wallet + unrealized PnL.
-                try:
-                    balances = venue.get_balance() or {}
-                    usdt = balances.get("USDT")
-                    if usdt is not None:
-                        equity = float(usdt.total or 0.0) + float(
-                            summary.get("unrealized_pnl", 0) or 0
-                        )
-                except Exception:
-                    pass
+                # USDT-only trading equity (shared helper with
+                # get_venue_trading_equity — the two must never drift).
+                usdt_only = self._usdt_only_equity(venue, summary)
+                if usdt_only is not None:
+                    equity = usdt_only
             venues[venue_name] = round(equity, 2)
             total += equity
         return {
@@ -1108,9 +1162,21 @@ class MultiVenueEngine:
             )
 
     def get_risk_summary(self) -> Dict[str, Any]:
-        """Get comprehensive risk summary."""
+        """Get comprehensive risk summary.
+
+        total_equity here is TRADING equity (USDT-only for Binance
+        demo/testnet — TASK-STR-USDT-001), so the daily-loss breaker,
+        the forward guard and every other limit reading this figure
+        are denominated on money that can actually be lost. When the
+        USDT read fails for a healthy Binance venue this keeps the
+        venue-reported figure for this summary only (the measurement
+        snapshot's established fallback — a transient read failure
+        must not false-trip the daily breaker); sizing itself never
+        takes that fallback (get_venue_trading_equity fails closed
+        to 0.0 instead).
+        """
         self._check_daily_reset()
-        
+
         total_equity = 0.0
         total_balance = 0.0
         unrealized = 0.0
@@ -1127,6 +1193,10 @@ class MultiVenueEngine:
                 if balance <= 0:
                     balance = equity
 
+                if venue_name == "binance_futures":
+                    usdt_only = self._usdt_only_equity(venue, summary)
+                    if usdt_only is not None:
+                        equity = usdt_only
                 total_equity += equity
                 total_balance += balance if balance > 0 else equity
                 if "unrealized_pnl" in summary:

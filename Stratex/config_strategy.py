@@ -2268,7 +2268,10 @@ PRODUCTION_STRATEGY_REGISTRY: dict[str, dict[str, Any]] = {
     # the gate-6 sign-off hold). ENABLED in strategies/sleeve_v45.py
     # with the daemon call-site in autonomy/run_daemon.py
     # (_manage_sleeve_v45_positions, via autonomy/sleeve_v45_wiring.py).
-    # decl_0044 keeps running untouched alongside it.
+    # Since TASK-STR-USDT-001 (2026-12-15) decl_0044 keeps its EXISTING
+    # positions in the sleeve's 5 symbols but opens nothing new in
+    # them — the symbols are reserved for the sleeve book (reservation
+    # gates in run_daemon.py; the registry itself is unchanged).
     # ------------------------------------------------------------------
     "sleeve_v45": {'status': 'FORWARD_TEST',
      'version': 'v1.0.0 (SPEC_V45, lane GJ)',
