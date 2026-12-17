@@ -147,3 +147,5 @@ From this directory run `python3 validate_pool.py` and `python3 -m unittest -v t
 [UTP-010 subtitle review](utp-010-execution-20261217.md) passed three offline tests covering caption timing, original audio, rights and substitution. Owner and production acceptance remain open.
 
 [UTP-020 durable demo loss breaker](utp-020-execution-20261217.md) keeps a threshold latch active after worker restart, blocks repeated fixture signals without an adapter or ledger event, fails closed when risk state is missing, and rejects live execution mode before adapter initialization; three task-specific and 35 focused offline checks passed. No venue, account, credential, order or production path was used.
+
+[UTP-021 supervised candidate admission](utp-021-execution-20261217.md) records versioned pre-render gate receipts, admits each eligible candidate ID once, blocks missing rights or measurements before download/render, and preserves authored-audio permission and format metadata without new narration or subtitle overlays; four task-specific and 29 focused offline checks passed. No provider, account, download, render or upload path was used.
