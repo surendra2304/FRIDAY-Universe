@@ -1678,6 +1678,7 @@ jobs:
             --job "test-vyralx" \
             -- .venv-vyralx-ci/bin/python -m pytest -q $TESTMON \
             tests/test_recovery_and_readiness.py tests/test_obs003_health_labelling.py \
+            tests/test_fux37.py \
             tests/test_vyr075_claude_ads_e2e.py tests/test_vyr075_format_clone_e2e.py \
             tests/test_vyr075_hyperframes_render.py tests/test_vyr075_ltx2_reject.py \
             tests/test_vyr075_operator_cycle.py tests/test_vyr075_studio_reference.py \
