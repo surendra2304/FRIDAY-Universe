@@ -33,3 +33,13 @@ env PYTHONPATH=VyralX python -m pytest -q VyralX/tests/test_{youtube_owner_appro
 ```
 
 FU-X36 through FU-X39 in [the expansion list](redesign/expansion.md#FU-X36) cover forward reconciliation, original drafts, analytics and bilingual follow-through. These are proposed follow-ups.
+
+## Extended regression evidence
+
+[Registry claim FU-X40](https://github.com/surendra2304/FRIDAY-Universe/issues/4415#issuecomment-7801780185) follows two failures caused by omitted sleeve registrations. The exact sets now include both existing records and check v4.3 remains disabled without allocation. No trading settings changed. All 30 forward lane tests passed locally. The additional FRIDAY group passed 53 tests and the VyralX group passed 50. These disjoint groups bring the local count to 475.
+
+```sh
+env PYTHONPATH=FRIDAY/src python -m pytest -q FRIDAY/tests/test_{livekit_token,voice_livekit_health_route,voice_recovery_ladder,voice_session_pinning}.py
+env PYTHONPATH=Stratex python -m pytest -q Stratex/tests/test_fwd003_forward_test_lane.py
+env PYTHONPATH=VyralX python -m pytest -q VyralX/tests/test_{rel020_analytics_honesty,ig_b107_thumbnail_templates,analytics_predictor_honesty,viral_trending,analytics_and_audio_intelligence}.py
+```

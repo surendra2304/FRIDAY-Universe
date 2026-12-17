@@ -21,3 +21,4 @@
 - **[FU-X37](redesign/expansion.md#FU-X37)** · Build an original channel draft from a trend. Trace one trend to dated sources, create an original storyboard with owned visuals, edit a subtitle-only short with licensed matched music, and generate thumbnail and SEO metadata.
 - **[FU-X38](redesign/expansion.md#FU-X38)** · Evaluate thumbnail decisions against actual analytics. Join two approved historical posts by video ID to age-matched impressions, clicks and watch duration.
 - **[FU-X39](redesign/expansion.md#FU-X39)** · Resume a bilingual delegated reminder. In a consented session ask in mixed Telugu and English for a reminder based on a sourced IntelX item.
+- **FU-X40** · Two forward registry assertions missed registered sleeves. Check activation and risk independently of membership.
