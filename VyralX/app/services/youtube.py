@@ -13,6 +13,7 @@ import logging
 import os
 import re
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -553,6 +554,23 @@ def _active_approval(job_id, attempt, signature):
         )
 
 
+@contextmanager
+def _approved_snapshot(path: Path, digest: str, size: int):
+    """Keep every retry on the same verified bytes even if a render is replaced."""
+    with tempfile.TemporaryFile(mode="w+b") as snapshot:
+        check = hashlib.sha256()
+        with path.open("rb") as source:
+            while chunk := source.read(1024 * 1024):
+                if snapshot.tell() + len(chunk) > size:
+                    raise PermissionError("Render grew after approval")
+                check.update(chunk)
+                snapshot.write(chunk)
+        if snapshot.tell() != size or not hmac.compare_digest(check.hexdigest(), digest):
+            raise PermissionError("Render changed after approval")
+        snapshot.seek(0)
+        yield snapshot
+
+
 def upload_video(
     file_path: str,
     *,
@@ -700,7 +718,7 @@ def upload_video(
 
         stalls = 0
         session_renewals = 0
-        with path.open("rb") as media_file:
+        with _approved_snapshot(path, file_sha256, file_size) as media_file:
             while offset < file_size:
                 media_file.seek(offset)
                 chunk = media_file.read(min(UPLOAD_CHUNK_BYTES, file_size - offset))

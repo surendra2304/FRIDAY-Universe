@@ -49,3 +49,15 @@ env PYTHONPATH=VyralX python -m pytest -q VyralX/tests/test_{rel020_analytics_ho
 On VyralX-Server the deployed uploader checked the upload switch but lacked the owner signature. Uploads were enabled. Turned the switch off, restarted VyralX.service and read back the disabled flag from the new process. Local /health returned HTTP 200 with service vyralx. This hold must stay in place until the approval path is deployed and verified. No real upload was attempted.
 
 GitHub contracts caught an obsolete Sentinel fixture. Reproduced the approved worker state with a signed fixture and retained the denial assertion. All 11 deep coverage tests passed locally. Voice regressions caught dropped speech after interruptions and a cleanup contract. The local personality, live features, instant routing and Gemini group passed 91 tests after repair. This group overlaps the initial count. The dedicated LiveKit worker still requires separate end-to-end proof.
+
+## Final local rerun
+
+After the review, transfers use a private temporary copy verified against the approved digest and size. The replacement and retry test covers mutation across a 1 MiB boundary. Allow free temporary storage for one full render per simultaneous upload. Legacy direct upload scripts stop or leave a local draft for review.
+
+The combined local groups passed 550 tests across the three agents. Run each group separately from the repository root.
+
+```sh
+env PYTHONPATH=Stratex python -m pytest -q Stratex/tests/test_{demo_validation,stratex_paper_lab}.py Stratex/tests/test_fwd003_forward_test_lane.py --disable-warnings --tb=short
+env PYTHONPATH=FRIDAY/src python -m pytest -q FRIDAY/tests/test_{batch5_autonomy,gemini_live_voice,voice_language_profiles,voice_greeting_recall}.py FRIDAY/tests/test_{livekit_token,voice_livekit_health_route,voice_recovery_ladder,voice_session_pinning}.py FRIDAY/tests/test_{voice_personality,voice_live_features,voice_instant_routing}.py --disable-warnings --tb=short
+env PYTHONPATH=VyralX python -m pytest -q VyralX/tests/test_{youtube_owner_approval,monetization_and_growth,resumable_youtube_upload,viral_framing,app,agent_services,autonomous_orchestrator,public_framed_qa_gate}.py --disable-warnings --tb=short -o addopts="" VyralX/tests/test_{rel020_analytics_honesty,ig_b107_thumbnail_templates,analytics_predictor_honesty,viral_trending,analytics_and_audio_intelligence}.py VyralX/tests/test_deep_coverage_expansion.py --disable-warnings --tb=short
+```

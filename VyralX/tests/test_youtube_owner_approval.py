@@ -76,3 +76,19 @@ def test_replay_after_completion(review, monkeypatch):
     with pytest.raises(PermissionError, match="no longer active"):
         yt.upload_video(**args)
     credentials.assert_not_called()
+
+
+def test_render_changes_during_transfer_cannot_change_approved_bytes(tmp_path):
+    video = tmp_path / "reviewed.mp4"
+    original = b"a" * (1024 * 1024 + 1)
+    video.write_bytes(original)
+    digest = yt._file_sha256(video)
+    with yt._approved_snapshot(video, digest, len(original)) as transfer:
+        video.write_bytes(b"b" * len(original))
+        assert transfer.read() == original
+        transfer.seek(100)
+        assert transfer.read() == original[100:]
+    assert transfer.closed
+    with pytest.raises(PermissionError):
+        with yt._approved_snapshot(video, digest, len(original)):
+            pytest.fail("Unapproved replacement reached transport")
