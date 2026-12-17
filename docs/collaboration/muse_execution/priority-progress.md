@@ -1,0 +1,35 @@
+# Three-agent verification record
+
+[Initial claims](https://github.com/surendra2304/FRIDAY-Universe/issues/4415#issuecomment-7801588269) and [queue and scheduling claims](https://github.com/surendra2304/FRIDAY-Universe/issues/4415#issuecomment-7801608435) start from 8ba695b2d. All five tasks remain open for independent review and live evidence.
+
+| Tasks | Local evidence | Remaining check |
+|---|---|---|
+| FU-X31 · 02934a901 | 15 tests passed. Both historical samples failed selection across the full run. | Evaluate longer unseen data including funding and impact before considering a frozen demo candidate. |
+| FU-X32 and FU-X35 · 3e576e354 and c1b50e025 | 218 tests passed with simulated uploads. A separate owner credential is required. One thousand scheduled slots crossed a year boundary. | Verify the migration and an isolated worker with uploads disabled. Review requires a separate random YOUTUBE_OWNER_KEY with at least 32 characters. Never include the key in evidence. No channel publication is authorized. |
+| FU-X33 and FU-X34 · 0eabafd2f and 6334723a6 | 109 tests passed including simulated reconnects, language and greeting recall. Twelve overlapping runners dispatched 100 distinct tasks once on a shared queue object. | Exercise real LiveKit and Gemini audio in a consented Telugu and English session. Check cross-process queue ownership separately. |
+
+## Paper research
+
+Use the two 1,100-row four-hour fixtures under Stratex/tests/fixtures/fwd002. Select on 450 initial candles, expand after each of three 150-bar evaluations, and reserve 200 bars. Round-trip assumptions are 32 and 56 basis points including fees, slippage and spread. The research drawdown cutoff is 5%. Five trades is a minimum sample filter only. No forward results are claimed.
+
+| Pair | Final selection | Trades | Net, base | Net, stress |
+|---|---|---:|---:|---:|
+| BTCUSDT | ADX EMA, 1% risk | 0 | 0 | 0 |
+| SOLUSDT | Donchian 20, 0.5% risk | 6 | -50.11 | -63.80 |
+
+Run from the repository root in the agent environments.
+
+```sh
+env PYTHONPATH=Stratex python - <<'PY'
+import pandas as pd
+from demo_validation import validate
+for pair in ['BTCUSDT', 'SOLUSDT']:
+    frame = pd.read_csv(f'Stratex/tests/fixtures/fwd002/{pair}_4h.csv', parse_dates=['ts']).rename(columns={'ts':'timestamp'})
+    print(pair, validate(frame, test_bars=150, holdout_bars=200))
+PY
+env PYTHONPATH=Stratex python -m pytest -q Stratex/tests/test_{demo_validation,stratex_paper_lab}.py
+env PYTHONPATH=FRIDAY/src python -m pytest -q FRIDAY/tests/test_{batch5_autonomy,gemini_live_voice,voice_language_profiles,voice_greeting_recall}.py
+env PYTHONPATH=VyralX python -m pytest -q VyralX/tests/test_{youtube_owner_approval,monetization_and_growth,resumable_youtube_upload,viral_framing,app,agent_services,autonomous_orchestrator,public_framed_qa_gate}.py --disable-warnings --tb=short -o addopts=""
+```
+
+FU-X36 through FU-X39 in [the expansion list](redesign/expansion.md#FU-X36) cover forward reconciliation, original drafts, analytics and bilingual follow-through. These are proposed follow-ups.
