@@ -1,9 +1,9 @@
 schema_version: 1
-snapshot_at: "2026-12-15T13:16:12+05:30"  # pool refill: 11 UTP tasks -> AVAILABLE (UTP-008/010/012/017/023/025/026/027/028/029/031, verified first-hand); claim hub #4401.
+snapshot_at: "2026-12-17T21:19:16+05:30"  # claim hub moved to #4415 (hub #4401 hit comment cap 17 Dec; pointer posted); task states unchanged from 2026-12-15 snapshot.
 repository: "surendra2304/FRIDAY-Universe"
 master_plan: "docs/MASTER_PLAN.md"
-claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/4401"
-main_head_at_snapshot: 3a3baa79b286bb899ab602941bb1586b1353d062
+claim_hub: "https://github.com/surendra2304/FRIDAY-Universe/issues/4415"
+main_head_at_snapshot: 387a0c64043e7f00fbde6633d5c9a6b7d6c0c9df
 warning: "Snapshot only - refresh GitHub state before acting; history rewritten 2026-11-10."
 
 status_definitions:
