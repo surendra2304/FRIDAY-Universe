@@ -1491,7 +1491,7 @@ def produce_framed_short(
     db: Session,
     *,
     publish: bool = True,
-    hold_for_review: bool = False,
+    hold_for_review: bool = True,
 ) -> dict[str, Any]:
     """Audition -> excerpt -> subtitle-only render -> register one voiced
     candidate. Source audio is preserved with subtitles and category BGM;
@@ -1836,7 +1836,7 @@ def produce_framed_short(
             "hook_repaired": hook_repaired,
             "grounding_fallback": grounding_fallback_used,
             "tail_trim": tail_trim_reason,
-            "hold_for_review": hold_for_review,
+            "hold_for_review": True,
             "bgm_source": bgm_source,
             "bgm_category": category,
             # TASK-VYR-038: the per-job gate field — True only when the bed
@@ -1863,8 +1863,8 @@ def produce_framed_short(
             description=meta["description"],
             tags_json=json.dumps(meta["tags"]),
             privacy_status=str(getattr(settings, "autonomous_publish_privacy", "unlisted")),
-            status="pending_approval" if hold_for_review else "queued",
-            approved_at=None if hold_for_review else utcnow(),
+            status="pending_approval",
+            approved_at=None,
             thumbnail_path=str(thumbnail_path) if thumbnail_path else "",
             category_id=str(meta.get("category_id") or ""),
         )
@@ -1890,7 +1890,7 @@ def produce_framed_short(
         "hook_repaired": hook_repaired,
         "grounding_fallback": grounding_fallback_used,
         "tail_trim": tail_trim_reason,
-        "hold_for_review": hold_for_review,
+        "hold_for_review": True,
         "bgm_source": bgm_source,
         "bgm_category": category,
         "bgm_real_track": is_real_track_label(bgm_source),

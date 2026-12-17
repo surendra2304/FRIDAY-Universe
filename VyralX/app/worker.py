@@ -636,7 +636,14 @@ def process_publish_job(job_id: int) -> None:
     """Process an approved publish job with quality verification and Sentinel policy audit."""
     with SessionLocal() as db:
         job = db.get(PublishJob, job_id)
-        if job is None:
+        if job is None or job.status != "uploading":
+            return
+        if not job.approved_at or not job.owner_signature:
+            job.status = "uncertain" if upload_session_checkpoint_exists(job.id) else "pending_approval"
+            job.error = "Explicit YouTube owner approval required"
+            job.approved_at = None
+            job.updated_at = utcnow()
+            db.commit()
             return
         asset = db.get(Asset, job.asset_id)
         render = db.get(RenderJob, job.render_job_id)
@@ -813,6 +820,7 @@ def process_publish_job(job_id: int) -> None:
                 scheduled_at=job.scheduled_at,
                 publish_job_id=job.id,
                 upload_attempt=job.attempts,
+                approval=job.owner_signature,
             )
             job.youtube_video_id = video_id
             job.status = "uploaded"
@@ -874,6 +882,9 @@ def process_publish_job(job_id: int) -> None:
                     "YouTube upload outcome uncertain job_id=%s; manual reconciliation required",
                     job.id,
                 )
+        except PermissionError as exc:
+            job.status = "uncertain" if upload_session_checkpoint_exists(job.id) else "failed"
+            job.error = str(exc)[:3000]
         except Exception as exc:
             job.status = "failed"
             job.error = f"{type(exc).__name__}: {exc}"[:3000]

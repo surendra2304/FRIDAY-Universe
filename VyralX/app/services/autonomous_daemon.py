@@ -38,7 +38,6 @@ from app.models import Asset, ContentPack, PublishJob, RenderJob, VideoProject, 
 from app.services.captions import segment_script, write_ass, write_srt
 from app.services.montage import render_montage
 from app.services.thumbnail import create_viral_thumbnail
-from app.services.youtube import upload_video
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] [VyralX-Daemon] %(message)s")
 log = logging.getLogger("vyralx.daemon")
@@ -294,39 +293,6 @@ def render_sound_design_master(
     return output_path
 
 
-def retry_pending_publishes(db: SessionLocal):
-    """Auto-retry publish jobs that were paused or failed due to missing YouTube signup."""
-    failed_jobs = (
-        db.query(PublishJob)
-        .filter(PublishJob.status == "failed")
-        .all()
-    )
-    for job in failed_jobs:
-        if job.error and ("youtubeSignupRequired" in job.error or "Unauthorized" in job.error):
-            render_job = db.query(RenderJob).filter(RenderJob.id == job.render_job_id).first()
-            if render_job and Path(render_job.output_path).is_file():
-                log.info("Checking if YouTube channel is created for PublishJob %d...", job.id)
-                try:
-                    video_id = upload_video(
-                        render_job.output_path,
-                        title=job.title,
-                        description=job.description,
-                        tags=json.loads(job.tags_json or "[]"),
-                        privacy_status=job.privacy_status or "private",
-                        category_id="28",
-                        publish_job_id=job.id,
-                        upload_attempt=1,
-                    )
-                    job.status = "uploaded"
-                    job.youtube_video_id = video_id
-                    job.completed_at = utcnow()
-                    job.error = None
-                    db.commit()
-                    log.info("RETRY SUCCESS! Published video %d to YouTube: https://youtu.be/%s", job.id, video_id)
-                except Exception as e:
-                    log.info("Channel still pending for PublishJob %d (%s)", job.id, e)
-
-
 def execute_production_cycle(cfg: dict, db: SessionLocal, *, publish: bool = True) -> dict:
     """Reject the obsolete voiceover-first publisher; use the subtitle-only lane."""
     raise RuntimeError(
@@ -347,9 +313,6 @@ def execute_production_cycle(cfg: dict, db: SessionLocal, *, publish: bool = Tru
     project_key = f"{cfg['key']}-{uuid.uuid4().hex[:6]}"
 
     log.info("Starting autonomous production cycle: '%s' (%s)", topic, project_key)
-
-    # Pre-flight: Check and retry any previously queued uploads
-    retry_pending_publishes(db)
 
     # 1. Voiceover synthesis & broadcast mastering
     voice_file = settings.media_dir / "voiceovers" / f"voice_{project_key}.mp3"
@@ -485,33 +448,7 @@ def execute_production_cycle(cfg: dict, db: SessionLocal, *, publish: bool = Tru
         db.commit()
         db.refresh(publish_job)
 
-        try:
-            log.info("Attempting automated YouTube upload for PublishJob %d...", publish_job.id)
-            yt_video_id = upload_video(
-                str(rendered),
-                title=f"{topic} #Shorts",
-                description=f"{script}\n\n#Shorts #History #Documentary #Viral",
-                tags=keywords[:10],
-                privacy_status="private",
-                category_id="28",
-                publish_job_id=publish_job.id,
-                upload_attempt=1,
-            )
-            publish_job.status = "uploaded"
-            publish_job.youtube_video_id = yt_video_id
-            publish_job.completed_at = utcnow()
-            db.commit()
-            publish_result = {"status": "uploaded", "video_id": yt_video_id, "error": None}
-            log.info("SUCCESS! Published to YouTube: https://youtu.be/%s", yt_video_id)
-        except Exception as yt_err:
-            publish_job.status = "failed"
-            publish_job.error = str(yt_err)
-            db.commit()
-            publish_result = {"status": "failed", "video_id": None, "error": str(yt_err)}
-            if "youtubeSignupRequired" in str(yt_err):
-                log.warning("YouTube publishing paused: Google account does not yet have a YouTube channel. Please visit youtube.com and click 'Create a channel'.")
-            else:
-                log.warning("YouTube publishing paused: %s", yt_err)
+        publish_result.update(status="pending_approval", job_id=publish_job.id)
 
     return {
         "project_key": project_key,

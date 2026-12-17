@@ -2480,7 +2480,7 @@ def produce_viral_short(
     db: Session,
     *,
     publish: bool = True,
-    hold_for_review: bool = False,
+    hold_for_review: bool = True,
     meaning_assessment: dict[str, Any] | None = None,
     watch_attestation: dict[str, Any] | None = None,
     subtitle_style: dict[str, Any] | None = None,
@@ -2490,8 +2490,7 @@ def produce_viral_short(
     ``hold_for_review`` (TASK-VYR-019, used by the autonomous loop):
     the publish job is created in ``pending_approval`` with no
     approval timestamp, so no worker can upload it until the owner
-    reviews it. The default keeps the legacy autopilot behaviour
-    (``queued`` + pre-approved) byte-identical.
+    reviews it. Review is mandatory even when legacy callers pass False.
 
     ``meaning_assessment`` / ``watch_attestation`` (TASK-VYR-115): the
     publish gates. A meaning REJECT skips the candidate before anything
@@ -2995,7 +2994,7 @@ def produce_viral_short(
             "quality_gate_attempts": gate_attempts,
             "description_repaired": description_repaired,
             "hook_repaired": hook_repaired,
-            "hold_for_review": hold_for_review,
+            "hold_for_review": True,
             "bgm_source": bgm_source,
             # TASK-VYR-038: the per-job gate field — True only when the bed
             # is a real library track, so a supervised cycle can gate on
@@ -3023,11 +3022,7 @@ def produce_viral_short(
         # never queued — it waits in pending_approval for the owner,
         # exactly like hold_for_review. The publish worker only uploads
         # queued/resumable jobs, so pending_approval is a hard block.
-        publish_job_status = (
-            "pending_approval"
-            if hold_for_review or publish_blocked_reason is not None
-            else "queued"
-        )
+        publish_job_status = "pending_approval"
         publish_job = PublishJob(
             asset_id=asset.id,
             render_job_id=render_job.id,
@@ -3036,7 +3031,7 @@ def produce_viral_short(
             tags_json=json.dumps(meta["tags"]),
             privacy_status=str(getattr(settings, "autonomous_publish_privacy", "unlisted")),
             status=publish_job_status,
-            approved_at=None if publish_job_status != "queued" else utcnow(),
+            approved_at=None,
             thumbnail_path=str(thumbnail_path) if thumbnail_path else "",
             category_id=str(meta.get("category_id") or ""),
         )
@@ -3061,7 +3056,7 @@ def produce_viral_short(
         "quality_gate_attempts": gate_attempts,
         "description_repaired": description_repaired,
         "hook_repaired": hook_repaired,
-        "hold_for_review": hold_for_review,
+        "hold_for_review": True,
         "bgm_source": bgm_source,
         "bgm_real_track": is_real_track_label(bgm_source),
         # TASK-VYR-115: the publish-gate outcomes. "QUEUED_FOR_PUBLISH"

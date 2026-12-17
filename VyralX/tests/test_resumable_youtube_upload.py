@@ -10,10 +10,49 @@ from unittest.mock import MagicMock
 import pytest
 from requests.exceptions import RequestException
 
-from app.database import SessionLocal
+from sqlalchemy.orm import sessionmaker
+
+from app.database import Base, make_engine
 from app.models import Asset, PublishJob, RenderJob, Source
 from app.services import youtube as yt
 from app.worker import process_publish_job
+
+
+@pytest.fixture
+def approval_db(monkeypatch):
+    engine = make_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    sessions = sessionmaker(bind=engine)
+    monkeypatch.setattr("app.database.SessionLocal", sessions)
+    monkeypatch.setattr("app.worker.SessionLocal", sessions)
+    yield sessions
+    engine.dispose()
+
+
+def _sign_and_claim(db, job, render):
+    db.add(job)
+    db.flush()
+    job.owner_signature = yt.sign_review(yt.get_settings(), job, render)
+    job.approved_at = datetime.now(timezone.utc)
+    job.status = "uploading"
+    job.attempts += 1
+    db.commit()
+    return job.owner_signature
+
+
+def _approved_upload(approval_db, path, *, publish_job_id, upload_attempt, **metadata):
+    job = PublishJob(
+        id=publish_job_id, asset_id=1, render_job_id=1, attempts=upload_attempt - 1,
+        title=metadata["title"], description=metadata["description"],
+        tags_json=json.dumps(metadata["tags"]), privacy_status=metadata["privacy_status"],
+        category_id=metadata["category_id"], scheduled_at=metadata.get("scheduled_at", ""),
+    )
+    with approval_db() as db:
+        signature = _sign_and_claim(db, job, SimpleNamespace(output_path=path))
+    return yt.upload_video(
+        path, publish_job_id=publish_job_id, upload_attempt=upload_attempt,
+        approval=signature, **metadata,
+    )
 
 
 def _make_dummy_video(tmp_path: Path, filename: str = "video.mp4", size: int = 2048) -> Path:
@@ -138,11 +177,13 @@ def test_scheduled_publishing_validation(tmp_path: Path, monkeypatch: pytest.Mon
         )
 
 
-def test_scheduled_publishing_payload_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_scheduled_publishing_payload_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, approval_db):
     token_file = tmp_path / "secrets" / "token.json"
     monkeypatch.setattr(yt, "get_settings", lambda: SimpleNamespace(
         youtube_token_file=token_file,
         youtube_upload_enabled=True,
+        api_key="mock-service",
+        youtube_owner_key="mock-only-owner-key-for-resumable-tests",
     ))
     video = _make_dummy_video(tmp_path, size=100)
 
@@ -184,8 +225,8 @@ def test_scheduled_publishing_payload_success(tmp_path: Path, monkeypatch: pytes
     future_time = datetime.now(timezone.utc) + timedelta(days=5)
     future_iso = future_time.isoformat()
 
-    video_id = yt.upload_video(
-        str(video),
+    video_id = _approved_upload(
+        approval_db, str(video),
         title="Scheduled Video",
         description="Description",
         tags=["short", "scheduled"],
@@ -206,11 +247,13 @@ def test_scheduled_publishing_payload_success(tmp_path: Path, monkeypatch: pytes
     yt.clear_upload_session_checkpoint(99)
 
 
-def test_unlisted_publication_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_unlisted_publication_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, approval_db):
     token_file = tmp_path / "secrets" / "token.json"
     monkeypatch.setattr(yt, "get_settings", lambda: SimpleNamespace(
         youtube_token_file=token_file,
         youtube_upload_enabled=True,
+        api_key="mock-service",
+        youtube_owner_key="mock-only-owner-key-for-resumable-tests",
     ))
     video = _make_dummy_video(tmp_path, size=100)
 
@@ -248,13 +291,15 @@ def test_unlisted_publication_success(tmp_path: Path, monkeypatch: pytest.Monkey
 
     monkeypatch.setattr(yt, "AuthorizedSession", lambda creds: MockSession())
 
-    video_id = yt.upload_video(
-        str(video),
+    video_id = _approved_upload(
+        approval_db, str(video),
         title="Unlisted Preview",
         description="Private unlisted link for review",
         tags=["unlisted"],
         privacy_status="unlisted",
         category_id="22",
+        publish_job_id=98,
+        upload_attempt=1,
     )
 
     assert video_id == "v_unlisted_456"
@@ -378,7 +423,7 @@ def test_probe_upload_session_responses():
 
 
 def test_safety_invariant_1_never_blindly_retry_and_uncertain_on_mismatch(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, approval_db
 ):
     """Verify Safety Invariant 1:
     Interrupted uploads enter 'resumable' only if session checkpoint exactly matches file size/hash.
@@ -388,6 +433,8 @@ def test_safety_invariant_1_never_blindly_retry_and_uncertain_on_mismatch(
     settings_obj = SimpleNamespace(
         youtube_token_file=token_file,
         youtube_upload_enabled=True,
+        api_key="mock-service",
+        youtube_owner_key="mock-only-owner-key-for-resumable-tests",
         sentinel_required_for_publish=False,
         sentinel_policy_path="/v1/security/audit",
         ffmpeg_bin="ffmpeg",
@@ -396,9 +443,11 @@ def test_safety_invariant_1_never_blindly_retry_and_uncertain_on_mismatch(
     monkeypatch.setattr(yt, "get_settings", lambda: settings_obj)
     monkeypatch.setattr("app.worker.get_settings", lambda: settings_obj)
 
+    monkeypatch.setattr("app.worker._heartbeat", MagicMock())
+    monkeypatch.setattr("app.worker.probe_media", lambda _: {})
     video = _make_dummy_video(tmp_path, "invariant_test.mp4", size=4096)
 
-    with SessionLocal() as db:
+    with approval_db() as db:
         source = Source(
             title="Inv1 Test Source",
             platform="manual",
@@ -433,14 +482,11 @@ def test_safety_invariant_1_never_blindly_retry_and_uncertain_on_mismatch(
             render_job_id=render.id,
             title="Invariant 1 Test Video",
             description="Pre-approved clean description",
-            status="uploading",
-            attempts=1,
+            attempts=0,
             privacy_status="private",
             tags_json="[]",
-            approved_at=datetime.now(timezone.utc),
         )
-        db.add(publish)
-        db.commit()
+        signature = _sign_and_claim(db, publish, render)
 
         job_id = publish.id
 
@@ -451,6 +497,7 @@ def test_safety_invariant_1_never_blindly_retry_and_uncertain_on_mismatch(
 
         # Fail upload with UploadOutcomeUnknown after recording a valid attempt checkpoint
         def mock_failing_upload(*args, **kwargs):
+            assert kwargs["approval"] == signature
             attempt = kwargs.get("upload_attempt") or 1
             yt.write_upload_session_checkpoint(
                 job_id,
@@ -468,19 +515,23 @@ def test_safety_invariant_1_never_blindly_retry_and_uncertain_on_mismatch(
 
         process_publish_job(job_id)
 
-        with SessionLocal() as db:
+        with approval_db() as db:
             refreshed = db.get(PublishJob, job_id)
             assert refreshed is not None
             # Matching checkpoint -> status set to 'resumable'
             assert refreshed.status == "resumable"
             assert "paused with a saved YouTube session" in refreshed.error
 
+            # Simulate the worker reclaiming the same resumable attempt.
+            refreshed.status = "uploading"
+            db.commit()
+
         # Case B: The render file changed -> enters 'uncertain' state
         video.write_bytes(b"B" * 5000)
 
         process_publish_job(job_id)
 
-        with SessionLocal() as db:
+        with approval_db() as db:
             refreshed = db.get(PublishJob, job_id)
             assert refreshed is not None
             # Mismatched render -> status enters 'uncertain'
@@ -490,7 +541,7 @@ def test_safety_invariant_1_never_blindly_retry_and_uncertain_on_mismatch(
     finally:
         yt.clear_upload_success_checkpoint(job_id)
         yt.clear_upload_session_checkpoint(job_id)
-        with SessionLocal() as db:
+        with approval_db() as db:
             p = db.get(PublishJob, job_id)
             if p:
                 r = db.get(RenderJob, p.render_job_id)
@@ -507,12 +558,14 @@ def test_safety_invariant_1_never_blindly_retry_and_uncertain_on_mismatch(
 
 
 def test_resumable_upload_network_drop_then_probe_confirms_completion(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, approval_db
 ):
     token_file = tmp_path / "secrets" / "token.json"
     monkeypatch.setattr(yt, "get_settings", lambda: SimpleNamespace(
         youtube_token_file=token_file,
         youtube_upload_enabled=True,
+        api_key="mock-service",
+        youtube_owner_key="mock-only-owner-key-for-resumable-tests",
     ))
     video = _make_dummy_video(tmp_path, "probe_drop.mp4", size=100)
 
@@ -553,8 +606,8 @@ def test_resumable_upload_network_drop_then_probe_confirms_completion(
     mock_session = MockSession()
     monkeypatch.setattr(yt, "AuthorizedSession", lambda creds: mock_session)
 
-    vid = yt.upload_video(
-        str(video),
+    vid = _approved_upload(
+        approval_db, str(video),
         title="Probe Drop Test",
         description="Testing recovery after drop",
         tags=["probe"],
@@ -571,12 +624,14 @@ def test_resumable_upload_network_drop_then_probe_confirms_completion(
 
 
 def test_resumable_upload_session_expired_and_renewed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, approval_db
 ):
     token_file = tmp_path / "secrets" / "token.json"
     monkeypatch.setattr(yt, "get_settings", lambda: SimpleNamespace(
         youtube_token_file=token_file,
         youtube_upload_enabled=True,
+        api_key="mock-service",
+        youtube_owner_key="mock-only-owner-key-for-resumable-tests",
     ))
     video = _make_dummy_video(tmp_path, "renewed.mp4", size=100)
 
@@ -622,8 +677,8 @@ def test_resumable_upload_session_expired_and_renewed(
     mock_session = MockSession()
     monkeypatch.setattr(yt, "AuthorizedSession", lambda creds: mock_session)
 
-    vid = yt.upload_video(
-        str(video),
+    vid = _approved_upload(
+        approval_db, str(video),
         title="Renew Test",
         description="Testing session renewal",
         tags=["renew"],
@@ -640,12 +695,14 @@ def test_resumable_upload_session_expired_and_renewed(
 
 
 def test_resumable_upload_stall_limit_exceeded(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, approval_db
 ):
     token_file = tmp_path / "secrets" / "token.json"
     monkeypatch.setattr(yt, "get_settings", lambda: SimpleNamespace(
         youtube_token_file=token_file,
         youtube_upload_enabled=True,
+        api_key="mock-service",
+        youtube_owner_key="mock-only-owner-key-for-resumable-tests",
     ))
     video = _make_dummy_video(tmp_path, "stall.mp4", size=100)
 
@@ -686,8 +743,8 @@ def test_resumable_upload_stall_limit_exceeded(
     monkeypatch.setattr(yt, "_resume_offset_from_response", lambda res, size: 0)
 
     with pytest.raises(yt.UploadOutcomeUnknown, match="did not advance the resumable upload"):
-        yt.upload_video(
-            str(video),
+        _approved_upload(
+            approval_db, str(video),
             title="Stall Test",
             description="Testing stall limit",
             tags=["stall"],
