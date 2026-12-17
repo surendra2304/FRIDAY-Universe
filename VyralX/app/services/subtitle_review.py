@@ -21,6 +21,10 @@ def render_review(source: Path, output: Path, cues: list, rights: str):
     source = source.resolve(strict=True)
     if not rights or not rights.strip() or not cues or source == output.resolve():
         raise ValueError("Require rights, captions and a separate destination")
+    receipt_target = output.with_suffix(".review.json")
+    for destination in (output, receipt_target):
+        if destination.exists() or destination.is_symlink():
+            raise FileExistsError(f"Review destination already exists: {destination.name}")
     duration = float(_run("ffprobe", "-v", "error", "-select_streams", "v:0",
                           "-show_entries", "stream=duration", "-of", "csv=p=0", str(source)))
     if not 0 < duration <= 180 or float(cues[-1]["end_seconds"]) > duration:
@@ -41,8 +45,14 @@ def render_review(source: Path, output: Path, cues: list, rights: str):
                         original_pcm=original.decode().strip(), rendered_pcm=decoded.decode().strip())
         receipt = Path(tmp) / "review.json"
         receipt.write_text(json.dumps(evidence, indent=2))
-        clip.replace(output)
-        receipt.replace(output.with_suffix(".review.json"))
+        # The temp directory shares the destination filesystem. Exclusive links
+        # prevent overwriting a previous render or receipt even after preflight.
+        output.hardlink_to(clip)
+        try:
+            receipt_target.hardlink_to(receipt)
+        except OSError:
+            output.unlink()
+            raise
         return evidence
 
 
