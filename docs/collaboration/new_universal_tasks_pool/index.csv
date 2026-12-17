@@ -18,7 +18,7 @@ UTP-016,FRIDAY,redesign,proposed,"Reject background noise without losing a genui
 UTP-017,Memora,redesign,proposed,"Keep a permission boundary during memory promotion"
 UTP-018,Inference,redesign,proposed,"Route a long request above the configured small-context limit"
 UTP-019,Futuris,redesign,proposed,"Measure forecasting accuracy separately from successful scoring jobs"
-UTP-020,Stratex,redesign,proposed,"Keep the demo loss breaker active after restart"
+UTP-020,Stratex,redesign,implemented,"Keep the demo loss breaker active after restart"
 UTP-021,VyralX,redesign,proposed,"Filter candidate clips before spending a render slot"
 UTP-022,Cortex,redesign,proposed,"Reconcile escalation decisions with delivery receipts"
 UTP-023,FRIDAY,new,proposed,"Separate hearing, understanding, and speaking in the voice baseline"
