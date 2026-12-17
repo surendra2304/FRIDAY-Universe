@@ -12,3 +12,12 @@
 - **FU-X28** · Checks all ten agent clients for bounded, truthful behavior during a controlled inference delay.
 - **FU-X29** · Verifies tenant-scoped delivery and replay deduplication for CRM intelligence.
 - **FU-X30** · Connects Forge rollback behavior to Memora learning while protecting private test data.
+- **[FU-X31](redesign/expansion.md#FU-X31)** · Validate strategy selection after costs. Fit strategies and risk only on earlier candles.
+- **[FU-X32](redesign/expansion.md#FU-X32)** · Require owner approval at upload. Using a fake YouTube service, prove an owner-approved render and metadata can pass.
+- **[FU-X33](redesign/expansion.md#FU-X33)** · Discard stale speech after reconnect. Interrupt a synthetic voice turn, reconnect and inject delayed audio from the previous turn.
+- **[FU-X34](redesign/expansion.md#FU-X34)** · Claim overnight work once. Run twelve overlapping dispatchers on one queue with 100 pending missions.
+- **[FU-X35](redesign/expansion.md#FU-X35)** · Plan a full publication backlog. Request 1000 slots across the calendar year boundary from a non-UTC clock.
+- **[FU-X36](redesign/expansion.md#FU-X36)** · Reconcile demo research with forward observations. Freeze a qualifying strategy and configuration hash.
+- **[FU-X37](redesign/expansion.md#FU-X37)** · Build an original channel draft from a trend. Trace one trend to dated sources, create an original storyboard with owned visuals, edit a subtitle-only short with licensed matched music, and generate thumbnail and SEO metadata.
+- **[FU-X38](redesign/expansion.md#FU-X38)** · Evaluate thumbnail decisions against actual analytics. Join two approved historical posts by video ID to age-matched impressions, clicks and watch duration.
+- **[FU-X39](redesign/expansion.md#FU-X39)** · Resume a bilingual delegated reminder. In a consented session ask in mixed Telugu and English for a reminder based on a sourced IntelX item.
