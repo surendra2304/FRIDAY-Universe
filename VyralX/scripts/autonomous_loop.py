@@ -98,6 +98,7 @@ def run_autonomous_cycle(batch_size: int = 1, deadline: float | None = None) -> 
     # 2. Refresh channel reach metrics and update topic reinforcement weights
     log.info("Refreshing channel reach and learning from existing audience telemetry...")
     learning_summary = learner.refresh_and_learn(existing_manifest)
+    log.info("YouTube metric coverage: %s", learning_summary.get("coverage", {}))
     log.info(
         "Audience Learning State: Completed %d cycles, %d drafts created. Active topic weights: %s",
         learning_summary.get("total_cycles", 1),

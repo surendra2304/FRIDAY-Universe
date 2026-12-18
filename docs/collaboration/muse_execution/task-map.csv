@@ -3069,3 +3069,4 @@ expansion,redesign/expansion.md#FU-X51,FU-X51,Produce a licensed seasonal review
 expansion,redesign/expansion.md#FU-X52,FU-X52,Protect numbers in bilingual memory writes,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X53,FU-X53,Size paper entries for total stop costs,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X54,FU-X54,Replay quiet-day breakout after futures costs,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X55,FU-X55,Count public audience observations once per upload,new scoped integration task,claimed,,,verify independently
