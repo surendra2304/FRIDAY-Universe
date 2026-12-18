@@ -28,6 +28,7 @@ STRATEGIES: dict[str, tuple[str, str]] = {
     "adx_ema": ("strategy_adx_ema", "get_signal"),
     "efficiency_trend": ("paper_signals", "efficiency_trend"),
     "trend_reclaim": ("paper_signals", "trend_reclaim"),
+    "compression_break": ("paper_signals", "compression_break"),
     "volume_rejection": ("paper_signals", "volume_rejection"),
     # TASK-STR-CLEANUP-001 (2026-11-15): swing, bb_reversion, rsi_burst,
     # vwap_trend and supertrend were deleted (verified OOS PF < 1.2).
@@ -157,7 +158,7 @@ def evaluate_candidate(
         elif strategy_name == "swing":
             from features import add_features
             frame = add_features(frame)
-        elif strategy_name in {"adx_ema", "efficiency_trend", "volume_rejection", "trend_reclaim"}:
+        elif strategy_name in {"adx_ema", "efficiency_trend", "volume_rejection", "trend_reclaim", "compression_break"}:
             frame = strategy_module.add_features(frame)
         elif strategy_name in {"bb_reversion", "rsi_burst", "vwap_trend"}:
             frame = strategy_module.add_features(frame)

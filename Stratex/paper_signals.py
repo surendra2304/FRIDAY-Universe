@@ -22,6 +22,9 @@ def add_features(frame):
         efficiency=efficiency,
         prior_efficiency=efficiency.shift(),
         typical_range=span.rolling(14).mean().shift(),
+        short_range=span.rolling(6).mean().shift(),
+        prior_high=frame.high.rolling(20).max().shift(),
+        prior_low=frame.low.rolling(20).min().shift(),
         typical_volume=frame.volume.rolling(20).median().shift(),
     )
 
@@ -63,4 +66,16 @@ def trend_reclaim(history):
     if row.close > row.fast > row.slow > row.slow_lag and row.prior_gap <= 0:
         return _bracket(row, 1)
     if row.close < row.fast < row.slow < row.slow_lag and row.prior_gap >= 0:
+        return _bracket(row, -1)
+
+
+def compression_break(history):
+    """Require a high-volume close beyond 20 prior bars after six quiet bars."""
+    row = history.iloc[-1]
+    if not (row.short_range < .75 * row.typical_range
+            and row.typical_volume > 0 and row.volume >= 1.5 * row.typical_volume):
+        return None
+    if row.close > row.prior_high:
+        return _bracket(row, 1)
+    if row.close < row.prior_low:
         return _bracket(row, -1)
