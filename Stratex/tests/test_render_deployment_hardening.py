@@ -65,9 +65,14 @@ class TestRenderDeploymentHardening:
             "get_status",
             lambda: {"paper_runner_status": "STOPPED", "alive": False},
         )
+        import datetime
+        hb_file = tmp_path / "testnet_heartbeat.json"
+        monkeypatch.setenv("STRATEX_HEARTBEAT_FILE", str(hb_file))
+        monkeypatch.setattr("dashboard._probe_stratex_database", lambda: ("unconfigured", "unavailable"))
         liveness = client.get("/health")
-        assert liveness.status_code == 200
-        assert liveness.get_json()["evidence_class"] == "process_liveness"
+        assert liveness.status_code == 503
+        assert liveness.get_json()["status"] == "degraded"
+        assert liveness.get_json()["evidence_class"] == "capability_report"
         assert liveness.get_json()["observed_at"].endswith("Z")
 
         readiness = client.get("/ready")
@@ -75,27 +80,23 @@ class TestRenderDeploymentHardening:
         assert readiness.get_json()["status"] == "not_ready"
         assert readiness.get_json()["evidence_class"] == "engine_readiness"
 
-        hb_file = tmp_path / "testnet_heartbeat.json"
-        
         # 1. Stale heartbeat (> 90s) -> OFFLINE
         stale_hb = {
             "status": "RUNNING",
             "worker_alive": True,
             "binance_connected": True,
             "websocket_connected": True,
-            "timestamp": "2026-08-18T00:00:00Z", # Stale
+            "timestamp": (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=10)).isoformat(),
             "pid": os.getpid()
         }
         with open(hb_file, "w") as f:
             json.dump(stale_hb, f)
             
-        monkeypatch.setenv("TESTNET_HEARTBEAT_FILE", str(hb_file))
         data = get_engine_health_data()
         assert data["healthy"] is False
         assert data["engine_status"] == "OFFLINE"
 
         # 2. Fresh heartbeat -> ONLINE
-        import datetime
         fresh_hb = {
             "status": "RUNNING",
             "worker_alive": True,

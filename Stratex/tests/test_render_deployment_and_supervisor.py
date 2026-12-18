@@ -35,6 +35,8 @@ class TestHealthAndHeartbeatArchitecture:
             "binance_connected": True,
             "websocket_connected": True,
             "strategy": "adx_ema",
+            "strategies": ["adx_ema"],
+            "last_strategy_evaluation": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "timeframe": "4h",
             "symbols": ["BTCUSDT", "ETHUSDT"],
             "symbol_count": 2
@@ -42,6 +44,7 @@ class TestHealthAndHeartbeatArchitecture:
         with open(hb_file, "w") as f:
             json.dump(hb_data, f)
             
+        monkeypatch.setattr("dashboard._probe_stratex_database", lambda: ("oracle", "connected"))
         res = client.get('/health')
         assert res.status_code == 200
         data = res.get_json()
@@ -69,8 +72,10 @@ class TestHealthAndHeartbeatArchitecture:
         with open(hb_file, "w") as f:
             json.dump(hb_data, f)
             
+        monkeypatch.setattr("dashboard._probe_stratex_database", lambda: ("oracle", "connected"))
         res = client.get('/health')
-        assert res.status_code == 200
+        assert res.status_code == 503
+        assert res.get_json()["status"] == "degraded"
         data = res.get_json()
         assert data["dashboard"] == "online"
         assert data["engine"] == "offline"
@@ -125,34 +130,30 @@ class TestHealthAndHeartbeatArchitecture:
 class TestExecutionPolicyAndModeInvariants:
     def test_testnet_mode_allowed_only_with_testnet_enabled(self, monkeypatch):
         """ExecutionPolicy allows orders on TESTNET only when TESTNET_ENABLED=True and LIVE=False."""
-        import execution
         import config
+        import execution
+        monkeypatch.delenv("RESEARCH_MODE", raising=False)
         monkeypatch.setattr(execution, "TRADING_MODE", "TESTNET")
-        monkeypatch.setattr(execution, "PAPER_SAFE_MODE", False)
-        monkeypatch.setattr(execution, "TESTNET_ENABLED", True)
-        monkeypatch.setattr(execution, "LIVE_TRADING_ENABLED", False)
         monkeypatch.setattr(config, "TRADING_MODE", "TESTNET")
         monkeypatch.setattr(config, "PAPER_SAFE_MODE", False)
         monkeypatch.setattr(config, "TESTNET_ENABLED", True)
         monkeypatch.setattr(config, "LIVE_TRADING_ENABLED", False)
-        
-        allowed, reason = ExecutionPolicy.can_place_order()
-        assert allowed is True
-        assert reason == "ALLOWED_TESTNET"
-        
-        # If TESTNET_ENABLED is False, order is blocked
-        monkeypatch.setattr(execution, "TESTNET_ENABLED", False)
+        assert ExecutionPolicy.can_place_order() == (True, "ALLOWED_TESTNET")
         monkeypatch.setattr(config, "TESTNET_ENABLED", False)
-        allowed, reason = ExecutionPolicy.can_place_order()
-        assert allowed is False
-        assert reason == "TESTNET_DISABLED"
+        assert ExecutionPolicy.can_place_order() == (False, "TESTNET_DISABLED")
 
-    def test_live_trading_is_strictly_blocked_in_testnet_mode(self, monkeypatch):
-        """LIVE_TRADING_ENABLED must not be true during Testnet operations."""
+    @pytest.mark.parametrize("mode", ["TESTNET", "FUTURES"])
+    def test_live_trading_is_strictly_blocked_in_testnet_mode(self, monkeypatch, mode):
+        import config
         import execution
-        monkeypatch.setattr(execution, "TRADING_MODE", "TESTNET")
-        monkeypatch.setattr(execution, "LIVE_TRADING_ENABLED", False)
-        assert execution.LIVE_TRADING_ENABLED is False
+        monkeypatch.delenv("RESEARCH_MODE", raising=False)
+        monkeypatch.setattr(execution, "TRADING_MODE", mode)
+        monkeypatch.setattr(config, "TRADING_MODE", mode)
+        monkeypatch.setattr(config, "PAPER_SAFE_MODE", False)
+        monkeypatch.setattr(config, "TESTNET_ENABLED", True)
+        monkeypatch.setattr(config, "LIVE_TRADING_ENABLED", True)
+        assert ExecutionPolicy.can_place_order() == (False, "LIVE_FORBIDDEN_BY_DESIGN")
+
 
 class TestSupervisorArchitecture:
     def test_supervisor_initialization(self):
