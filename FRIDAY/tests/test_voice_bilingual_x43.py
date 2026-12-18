@@ -76,3 +76,54 @@ def test_never_sent_is_still_a_negative_action():
     from friday.voice.livekit_worker import _result_verbalized as heard
 
     assert not heard("I sent reminder 1234", ["I never sent reminder 1234"])
+
+
+def test_numbers_must_match_even_when_the_rest_of_the_phrase_matches():
+    grounded = brain_bridge._payload_grounded
+    assert not grounded("5", "25")
+    assert not grounded("my meeting time is 5:30 PM", "my meeting time is 5:30 AM")
+    assert not grounded("my room number is 17", "my room number is 71")
+    assert not grounded("my rent is 5200", "my rent is 52.00")
+    assert not grounded("budget 50 and limit 20", "budget 20 and limit 50")
+    assert grounded("my birthday is March 3", "my bday is March 3rd")
+    assert grounded("నా గది ౧౭", "నా గది 17")
+
+
+def test_wrong_telugu_room_number_never_reaches_memory(monkeypatch):
+    monkeypatch.setattr(brain_bridge, "FRAGMENT_SETTLE_S", 0)
+    sent = []
+
+    def brain(req):
+        sent.append(req)
+        return httpx.Response(200, json={"reply": "Saved"})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(brain)) as client:
+            bridge = brain_bridge.VoiceBrainBridge(
+                client=client, turn_transcript_provider=lambda: ("Remember that నా గది ౧౭", 1),
+            )
+            wrong = await bridge.execute("Remember that నా గది 71")
+            assert wrong["state"] == "refused"
+            assert not sent
+            correct = await bridge.execute("Remember that నా గది 17")
+            assert correct["state"] == "answered"
+            assert len(sent) == 1
+
+    asyncio.run(run())
+
+
+def test_disappearing_transcript_does_not_approve_known_mismatch(monkeypatch):
+    monkeypatch.setattr(brain_bridge, "FRAGMENT_SETTLE_S", .5)
+    snapshots = iter([("Remember that నా గది 17", 1), None])
+    sent = []
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(sent.append)) as client:
+            bridge = brain_bridge.VoiceBrainBridge(
+                client=client, turn_transcript_provider=lambda: next(snapshots),
+            )
+            result = await bridge.execute("Remember that నా గది 71")
+            assert result["state"] == "refused"
+            assert not sent
+
+    asyncio.run(run())
