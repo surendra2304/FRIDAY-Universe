@@ -127,3 +127,33 @@ def test_disappearing_transcript_does_not_approve_known_mismatch(monkeypatch):
             assert not sent
 
     asyncio.run(run())
+
+
+def test_memory_checks_spoken_numbers_and_separated_signs():
+    grounded = brain_bridge._payload_grounded
+    assert brain_bridge._remember_fact_payload("Remember this for me: -5 degrees") == "-5 degrees"
+    assert grounded("meeting time twenty-five", "meeting time twenty five")
+    assert not grounded("meeting time five", "meeting time six")
+    assert not grounded("meeting time twenty five", "meeting time twenty six")
+    assert not grounded("temperature 5", "temperature - 5")
+    assert not grounded("temperature +5", "temperature −5")
+    assert not grounded("temperature five", "temperature minus five")
+    assert grounded("temperature -5", "temperature − ౫")
+    assert grounded("temperature 5", "temperature five")
+
+
+def test_contradictions_require_correction_and_fail_verification():
+    for settled, spoken in (
+        ("Sent reminder 1234", "Never sent reminder 1234"),
+        ("I did not send reminder 1234", "I sent reminder 1234"),
+        ("Balance -500", "Balance +500"),
+        ("Balance -500", "Balance 500"),
+        ("Meeting time five", "Meeting time six"),
+        ("Reminder 1234 at 5 PM", "Reminder 1234 at 5 AM"),
+    ):
+        record = dict(ts=1, state="answered", spoken_reply=settled)
+        now = 2 + worker._DELIVERY_GRACE_S
+        assert worker._delivery_action(record, [spoken], now) == "fire"
+        record["fired_ts"] = now
+        assert worker._delivery_action(record, [spoken], now) == "mismatch"
+        assert worker._delivery_action(record, [settled], now) == "verified"
