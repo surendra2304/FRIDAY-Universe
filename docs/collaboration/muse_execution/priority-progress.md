@@ -61,3 +61,15 @@ env PYTHONPATH=Stratex python -m pytest -q Stratex/tests/test_{demo_validation,s
 env PYTHONPATH=FRIDAY/src python -m pytest -q FRIDAY/tests/test_{batch5_autonomy,gemini_live_voice,voice_language_profiles,voice_greeting_recall}.py FRIDAY/tests/test_{livekit_token,voice_livekit_health_route,voice_recovery_ladder,voice_session_pinning}.py FRIDAY/tests/test_{voice_personality,voice_live_features,voice_instant_routing}.py --disable-warnings --tb=short
 env PYTHONPATH=VyralX python -m pytest -q VyralX/tests/test_{youtube_owner_approval,monetization_and_growth,resumable_youtube_upload,viral_framing,app,agent_services,autonomous_orchestrator,public_framed_qa_gate}.py --disable-warnings --tb=short -o addopts="" VyralX/tests/test_{rel020_analytics_honesty,ig_b107_thumbnail_templates,analytics_predictor_honesty,viral_trending,analytics_and_audio_intelligence}.py VyralX/tests/test_deep_coverage_expansion.py --disable-warnings --tb=short
 ```
+
+### FU-X42 — historical rejection, no promotion
+
+Binance public spot monthly klines, Jan–Dec 2025, 4h, 2,190 continuous bars per USDT pair. Run demo_validation.validate with test_bars=365, holdout_bars=365. First 730 train, then three rolling selections and final holdout. Net paper P&L pairs below use 32 / 56 bps round-trip friction. These spot simulations do not model futures funding or establish forward profit.
+
+|Pair|Fold 1|Fold 2|Fold 3|Holdout|
+|---|---|---|---|---|
+|BTC|Efficiency 224.44 / 34.55|Efficiency -405.94 / -678.32|Efficiency 674.40 / 522.17|Efficiency -289.17 / -380.82|
+|ETH|Rejection -13.43 / -58.69|Rejection -270.63 / -322.77|Donchian 66.76 / 45.08|Donchian -90.32 / -106.42|
+|SOL|Efficiency -449.44 / -553.83|ADX 47.31 / 45.28|ADX 47.21 / 45.12|ADX -9.52 / -15.91|
+
+Neither new signal approved. Freeze this result and require fresh independent data for future selections. 16 local paper-lab and validation tests passed.
