@@ -20,6 +20,8 @@ on:
       - 'Memora/core/memory/search_service.py'
       - 'Memora/tests/test_direct_evidence_ranking.py'
       - 'IntelX/intelx/api/**'
+      - 'IntelX/intelx/connectors/**'
+      - 'IntelX/intelx/core/settings.py'
       - 'IntelX/tests/**'
       - 'VyralX/app/**'
       - 'VyralX/tests/**'
@@ -51,6 +53,8 @@ on:
       - 'Memora/core/memory/search_service.py'
       - 'Memora/tests/test_direct_evidence_ranking.py'
       - 'IntelX/intelx/api/**'
+      - 'IntelX/intelx/connectors/**'
+      - 'IntelX/intelx/core/settings.py'
       - 'IntelX/tests/**'
       - 'VyralX/app/**'
       - 'VyralX/tests/**'
@@ -425,7 +429,8 @@ jobs:
           python -m pytest -q \
             IntelX/tests/test_int005_verification_pass.py \
             IntelX/tests/test_ig2_int05_ai_radar.py \
-            IntelX/tests/test_ig_intelx_wiring_feeds.py
+            IntelX/tests/test_ig_intelx_wiring_feeds.py \
+            IntelX/tests/test_exa_apify_search.py
       - name: Stratex forward-test and self-experiment contracts
         if: needs.detect-changes.outputs.shared == 'true' || needs.detect-changes.outputs.stratex == 'true'
         run: |
