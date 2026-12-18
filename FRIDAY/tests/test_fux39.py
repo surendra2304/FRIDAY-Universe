@@ -195,6 +195,7 @@ def test_cancel_during_poll_retries_after_reconnect(session, tmp_path):
 
 def test_process_exit_before_socket_send(session, tmp_path):
     import subprocess
+    from pathlib import Path
     import sys
 
     _, clock, _ = session
@@ -203,6 +204,7 @@ def test_process_exit_before_socket_send(session, tmp_path):
     clock[0] += timedelta(days=1, hours=3)
     code = """
 import os, sys, json
+sys.path.insert(0, sys.argv[3])
 from pathlib import Path
 from datetime import datetime
 from friday.voice import intelx_reminder as voice
@@ -211,7 +213,7 @@ event = voice.OwnerReminder(Path(sys.argv[1])).poll(owner=True, consent=True)
 print(json.dumps(event["metadata"]), flush=True)
 os._exit(0)
 """
-    stale = json.loads(subprocess.check_output([sys.executable, "-c", code, str(db), clock[0].isoformat()]))
+    stale = json.loads(subprocess.check_output([sys.executable, "-c", code, str(db), clock[0].isoformat(), str(Path(voice.__file__).resolve().parents[2])]))
     worker = voice.OwnerReminder(db)
     assert worker.poll(owner=True, consent=True) is None
     clock[0] += timedelta(seconds=61)
