@@ -50,3 +50,18 @@ def test_active_word_follows_speech(tmp_path):
     assert doc.count("Dialogue:") == 2
     assert doc.count("0:00:01.25") == 2
     assert "52F1BD&}this" in doc
+
+
+def test_excerpt_retains_measured_word_offsets(tmp_path):
+    from app.services import viral_framing as framing, viral_remix as remix
+
+    source = remix._cues_from_words([
+        dict(text="Watch", start=12.1, end=12.5),
+        dict(text="this", start=12.7, end=13.0),
+    ])
+    cues = framing.framed_cues(source, excerpt_start=12, excerpt_seconds=3,
+                               hook="", hook_seconds=0, payoff="", payoff_seconds=0)
+    doc = remix._write_ass(cues, tmp_path / "cut.ass").read_text()
+    assert doc.count("Dialogue:") == 1
+    assert r"\t(600,630," in doc
+    assert source[0]["words"][1]["start"] == 12.7

@@ -618,6 +618,7 @@ def _phrase_chunks(
 
 def _row_cue(row: list[dict[str, Any]]) -> dict[str, Any]:
     return {
+        "words": [dict(word) for word in row],
         "start": round(row[0]["start"], 2),
         "end": round(row[-1]["end"] + 0.06, 2),
         "text": " ".join(str(word["text"]) for word in row),
@@ -648,6 +649,7 @@ def _cues_from_words(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if cues and len(row) == 1:
             previous = cues[-1]
             previous["text"] = f"{previous['text']} {row[0]['text']}"
+            previous["words"].append(dict(row[0]))
             previous["end"] = round(row[0]["end"] + 0.06, 2)
         else:
             cues.append(_row_cue(row))
@@ -1400,6 +1402,33 @@ _ASS_FRAMING_STYLE = (
 _ASS_SAME_BAND_OVERLAP_TOLERANCE_S = 0.1
 
 
+def _active_line(cue, text, start, end):
+    """Apply timed ASS colour changes without adding overlapping dialogue."""
+    words = cue.get("words")
+    if not words or cue.get("framing"):
+        return None
+    tokens = text.split()
+    if len(tokens) != len(words):
+        return None
+    line = []
+    previous = 0
+    for token, word in zip(tokens, words):
+        if str(word.get("text", word.get("word", ""))).strip().upper() != token:
+            return None
+        try:
+            a = round((float(word["start"]) - start) * 1000)
+            b = round((float(word["end"]) - start) * 1000)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return None
+        if a < previous or b > round((end - start) * 1000) or b - a < 60:
+            return None
+        previous = b
+        line.append(
+            rf"{{\1c&HFFFFFF&\t({a},{a+30},\1c&H52F1BD&)\t({b-30},{b},\1c&HFFFFFF&)}}{token}"
+        )
+    return " ".join(line)
+
+
 def _write_ass(cues: list[dict[str, Any]], ass_path: Path) -> Path:
     """Anton 120pt uppercase captions, one solid accent colour per row.
 
@@ -1474,7 +1503,7 @@ def _write_ass(cues: list[dict[str, Any]], ass_path: Path) -> Path:
                 styled.append(word)
         events.append(
             f"Dialogue: 0,{_ass_time(start)},{_ass_time(end)},{style},,0,0,0,,"
-            + " ".join(styled)
+            + (_active_line(cue, text, start, end) or " ".join(styled))
         )
     header = _ASS_HEADER
     if any(cue.get("framing") for cue in cues):

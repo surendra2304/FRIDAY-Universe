@@ -1078,7 +1078,22 @@ def framed_cues(
             seg_end = round(seg_end, 2)
             if seg_end <= seg_start:
                 continue
+            timing = {}
+            if cue.get("words"):
+                shifted = []
+                for word in cue["words"]:
+                    try:
+                        a = round(float(word["start"]) - excerpt_start, 3)
+                        b = round(float(word["end"]) - excerpt_start, 3)
+                    except (KeyError, TypeError, ValueError):
+                        break
+                    if a < seg_start or b > seg_end:
+                        break
+                    shifted.append({**word, "start": a, "end": b})
+                else:
+                    timing["words"] = shifted
             cues.append({
+                **timing,
                 "start": seg_start,
                 "end": seg_end,
                 "text": text,
