@@ -13,6 +13,7 @@ Features:
 from __future__ import annotations
 
 import os
+import math
 import time
 import hmac
 import hashlib
@@ -941,7 +942,8 @@ class BinanceFuturesAdapter(BaseExchange):
 
         try:
             wallet = float(acc_data.get("totalWalletBalance", 0) or 0)
-            unrealized = float(acc_data.get("totalUnrealizedProfit", 0) or 0)
+            raw_pnl = acc_data.get("totalUnrealizedProfit")
+            unrealized = float(raw_pnl or 0)
             margin_balance = float(acc_data.get("totalMarginBalance", 0) or 0)
             available = float(acc_data.get("availableBalance", 0) or 0)
 
@@ -959,6 +961,9 @@ class BinanceFuturesAdapter(BaseExchange):
                 "equity": margin_balance if margin_balance > 0 else wallet,
                 "available": available,
                 "unrealized_pnl": unrealized,
+                # Preserve the legacy numeric field but identify its fallback for measurement.
+                "unrealized_observed": (type(raw_pnl) in (str, int, float)
+                                        and raw_pnl != "" and math.isfinite(unrealized)),
                 "can_trade": bool(acc_data.get("canTrade", False)),
             }
         except Exception as e:

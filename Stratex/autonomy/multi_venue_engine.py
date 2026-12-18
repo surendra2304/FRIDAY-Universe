@@ -465,12 +465,14 @@ class MultiVenueEngine:
                 # USDT-only trading equity: USDT wallet + unrealized PnL.
                 try:
                     wallet = float(venue.get_balance()["USDT"].total)
-                    pnl = float(summary.get("unrealized_pnl") or 0.0)
+                    raw_pnl = summary.get("unrealized_pnl")
+                    if summary.get("unrealized_observed", True) is not True or isinstance(raw_pnl, bool):
+                        raise ValueError("unobserved unrealized PnL")
+                    pnl = float(raw_pnl)
                     equity = wallet + pnl
                     if not math.isfinite(equity):
                         raise ValueError("invalid USDT equity")
-                    if summary.get("unrealized_pnl") not in (None, ""):
-                        unrealized[venue_name] = pnl
+                    unrealized[venue_name] = pnl
                 except Exception:
                     # The aggregate account figure can include faucet assets.
                     venues[venue_name] = None
