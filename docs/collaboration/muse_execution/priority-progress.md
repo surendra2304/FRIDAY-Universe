@@ -163,3 +163,64 @@ Only SOL in 2025 retained positive net at both costs. All 2024 and 2026 cases we
 
 ### FU-X55 — topic totals
 Read-only public YouTube lookup returned five of twelve distinct manifest IDs. Missing IDs have unknown visibility. Local regression reproduced a private test row inflating 1000 views to 99999. The revised learner aggregates latest per-video counters and reports coverage separately. Cached public observations may be stale. No historical retention or monetization inference. 23 local tests passed, no publishing or deployment.
+
+### FU-X56 — Bind review to downloaded video and preserve unknown audience counters
+PR #4437. 89 checks passed. No channel writes. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X57 — Correct contradictory voice confirmations
+PR #4435. 100 checks passed. Live speech and compound quantities need further verification. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X58 — Recover claimed reminders on disconnect
+PR #4434. Seven checks passed. Browser consent flow remains unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X59 — Reject stale baselines and ambiguous demo reset events
+PR #4436. 87 offline checks passed. Production engine differs from main. No orders placed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X60 — Verify approval provenance for thumbnail comparisons
+PR #4438. Five negative cases failed before repair. Combined VyralX suite passed 110 tests including prior checks. Depends on #4419 and #4437. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X61 — Reject over-budget strategies and replay compression breakouts
+PR #4440. 118 tests passed. Offline evidence below. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+For FU-X61, use January through November 2026 Binance USD-M 4h candles with matched mark opens and 8h funding. Evaluate only the final 540 bars via demo_validation._score with compression_break, risk fraction 0.005 and both _scenarios. Starting equity is 10,000 USDT per pair. Settlement uses mark opens as an approximation. These data were previously used for research and do not constitute an untouched forward sample.
+
+| Pair | Trades | Taker net USDT | Stress net USDT |
+| --- | ---: | ---: | ---: |
+| BTCUSDT | 3 | -149.36 | -149.34 |
+| ETHUSDT | 2 | -99.75 | -99.75 |
+| SOLUSDT | 1 | -50.48 | -50.44 |
+
+All six evaluations failed the sample, net result and risk budget checks. Stress changes position sizing. No promotion or demo orders.
+
+### FU-X62 — Recover abandoned reminder reservations after a worker crash
+PR #4441. 20 checks passed, including a subprocess crash. A crash after sending but before confirmation can duplicate delivery. Clients must deduplicate by ID. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X63 — Treat missing safety state as unavailable
+PR #4442. Four negative tests failed before repair. 31 targeted tests passed. Four live health probes before deployment took 3.84 to 4.69 seconds and readiness took 4.72 seconds. Latency remains unresolved. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X64 — Restore health contracts and veto conflicting execution flags
+PR #4443. Reproduced six legacy failures on base. Restored metadata CI coverage and added two deployment suites. All 65 local tests passed with no exchange calls. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X65 — Preserve Telugu signs and number components
+PR #4444. 44 local tests passed. Compound quantities are compared as ordered components. Live audio remains unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X66 — Preserve the last complete learning state on write failure
+PR #4445. 111 local checks passed. Simultaneous writers are outside this test. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X67 — Distinguish unknown unrealized PnL from zero
+PR #4446. 120 local checks passed. Seven live engine methods unmatched in sampled Git history. No server edits. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X68 — Reconcile USDT sizing and snapshot inputs across the pending branches
+PR #4447. 302 local checks passed. Integration base 2dacd0a82 includes the #4408 strategy branch and #4446 stack. No peer branch writes. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X69 — Attribute opening and closing fees once in demo close accounting
+PR #4448. 93 offline checks passed. The 1000-fill page and 120-second tag matching window can miss evidence. Broker attribution is unverified on the fleet. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X70 — Rank returning YouTube sources by measured growth
+PR #4449. 51 local checks passed. The baseline cache is limited to 512 videos. No publishing or claims of audience growth. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X71 — Support English and mixed Telugu IntelX reminders
+PR #4450. 30 local checks passed. No live speaker or microphone verification. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X72 — Bound entry margin by usable USDT
+PR #4451. 15 failures reproduced before changes. 391 local checks passed. No orders or deployment. Implemented and locally tested. Independent review, merge, deployment and production verification pending.

@@ -3070,3 +3070,20 @@ expansion,redesign/expansion.md#FU-X52,FU-X52,Protect numbers in bilingual memor
 expansion,redesign/expansion.md#FU-X53,FU-X53,Size paper entries for total stop costs,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X54,FU-X54,Replay quiet-day breakout after futures costs,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X55,FU-X55,Count public audience observations once per upload,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X56,FU-X56,Bind review to downloaded video and preserve unknown audience counters,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X57,FU-X57,Correct contradictory voice confirmations,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X58,FU-X58,Recover claimed reminders on disconnect,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X59,FU-X59,Reject stale baselines and ambiguous demo reset events,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X60,FU-X60,Verify approval provenance for thumbnail comparisons,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X61,FU-X61,Reject over-budget strategies and replay compression breakouts,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X62,FU-X62,Recover abandoned reminder reservations after a worker crash,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X63,FU-X63,Treat missing safety state as unavailable,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X64,FU-X64,Restore health contracts and veto conflicting execution flags,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X65,FU-X65,Preserve Telugu signs and number components,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X66,FU-X66,Preserve the last complete learning state on write failure,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X67,FU-X67,Distinguish unknown unrealized PnL from zero,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X68,FU-X68,Reconcile USDT sizing and snapshot inputs across the pending branches,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X69,FU-X69,Attribute opening and closing fees once in demo close accounting,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X70,FU-X70,Rank returning YouTube sources by measured growth,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X71,FU-X71,Support English and mixed Telugu IntelX reminders,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X72,FU-X72,Bound entry margin by usable USDT,new scoped integration task,claimed,,,verify independently

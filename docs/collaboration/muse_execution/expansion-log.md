@@ -37,3 +37,20 @@
 - **[FU-X53](redesign/expansion.md#FU-X53)** · Cost-aware stop sizing addresses a simulated $64.28 loss on a $50 budget.
 - **[FU-X54](redesign/expansion.md#FU-X54)** · Check whether the economics of a volatility breakout are stable across years and markets.
 - **[FU-X55](redesign/expansion.md#FU-X55)** · Eliminate polling frequency and private drafts as sources of bias in topic selection.
+- **[FU-X56](redesign/expansion.md#FU-X56)** · Bind review to downloaded video and preserve unknown audience counters.
+- **[FU-X57](redesign/expansion.md#FU-X57)** · Correct contradictory voice confirmations.
+- **[FU-X58](redesign/expansion.md#FU-X58)** · Recover claimed reminders on disconnect.
+- **[FU-X59](redesign/expansion.md#FU-X59)** · Reject stale baselines and ambiguous demo reset events.
+- **[FU-X60](redesign/expansion.md#FU-X60)** · Verify approval provenance for thumbnail comparisons.
+- **[FU-X61](redesign/expansion.md#FU-X61)** · Reject over-budget strategies and replay compression breakouts.
+- **[FU-X62](redesign/expansion.md#FU-X62)** · Recover abandoned reminder reservations after a worker crash.
+- **[FU-X63](redesign/expansion.md#FU-X63)** · Treat missing safety state as unavailable.
+- **[FU-X64](redesign/expansion.md#FU-X64)** · Restore health contracts and veto conflicting execution flags.
+- **[FU-X65](redesign/expansion.md#FU-X65)** · Preserve Telugu signs and number components.
+- **[FU-X66](redesign/expansion.md#FU-X66)** · Preserve the last complete learning state on write failure.
+- **[FU-X67](redesign/expansion.md#FU-X67)** · Distinguish unknown unrealized PnL from zero.
+- **[FU-X68](redesign/expansion.md#FU-X68)** · Reconcile USDT sizing and snapshot inputs across the pending branches.
+- **[FU-X69](redesign/expansion.md#FU-X69)** · Attribute opening and closing fees once in demo close accounting.
+- **[FU-X70](redesign/expansion.md#FU-X70)** · Rank returning YouTube sources by measured growth.
+- **[FU-X71](redesign/expansion.md#FU-X71)** · Support English and mixed Telugu IntelX reminders.
+- **[FU-X72](redesign/expansion.md#FU-X72)** · Bound entry margin by usable USDT.
