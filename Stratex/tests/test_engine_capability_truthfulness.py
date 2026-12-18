@@ -218,3 +218,20 @@ class TestStatusEndpointDoesNotClaimStrategyIsOK:
         # is still computed from what the engine actually loaded.
         assert body["engine_trading_capable"] is False
         assert body["components"]["strategy"] == "IDLE"
+
+@pytest.mark.parametrize("probe", ["is_panic_active", "is_kill_switch_locked"])
+@pytest.mark.parametrize("mode", ["exception", "unknown"])
+def test_readiness_requires_known_safety_state(tmp_path, monkeypatch, client, probe, mode):
+    _hb(tmp_path, monkeypatch)
+
+    def unavailable():
+        if mode == "exception":
+            raise OSError("private filesystem details")
+        return None
+
+    monkeypatch.setattr("panic_state." + probe, unavailable)
+    for route in ("/ready", "/api/ready", "/health", "/api/health"):
+        response = client.get(route)
+        assert response.status_code == 503
+        assert response.get_json()["status"] in ("not_ready", "degraded", "unavailable")
+        assert "private filesystem details" not in response.get_data(as_text=True)

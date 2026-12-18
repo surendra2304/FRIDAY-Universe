@@ -3077,3 +3077,5 @@ expansion,redesign/expansion.md#FU-X59,FU-X59,Reject stale baselines and ambiguo
 expansion,redesign/expansion.md#FU-X60,FU-X60,Verify approval provenance for thumbnail comparisons,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X61,FU-X61,Reject over-budget strategies and replay compression breakouts,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X62,FU-X62,Recover abandoned reminder reservations after a worker crash,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X63,FU-X63,Treat missing safety state as unavailable,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X64,FU-X64,Restore health contracts and veto conflicting execution flags,new scoped integration task,claimed,,,verify independently
