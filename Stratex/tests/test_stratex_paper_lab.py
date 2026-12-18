@@ -122,3 +122,43 @@ def test_trend_reclaim_waits_for_recross(direction):
     trade = trend_reclaim(history)
     assert trade.side == ("BUY" if direction == 1 else "SELL")
     assert (trade.tp - close.iloc[-1]) * direction == 6
+
+
+def test_funding_excludes_entry_and_charges_carried_position():
+    frame = candles()
+    bare = evaluate_candidate(frame, "test", signal_fn=signal_on_first_bar)
+    frame["funding_per_unit"] = [0., 2., .25, -.10]
+    paid = evaluate_candidate(frame, "test", signal_fn=signal_on_first_bar)
+    quantity = paid["trades"][0]["quantity"]
+    assert paid["funding_cost"] == pytest.approx(.15 * quantity)
+    assert bare["net_pnl"] - paid["net_pnl"] == pytest.approx(paid["funding_cost"])
+    frame.loc[1, "funding_per_unit"] = float("nan")
+    with pytest.raises(ValueError):
+        evaluate_candidate(frame, "test", signal_fn=signal_on_first_bar)
+
+
+def test_settlement_alignment_rejects_gaps_and_bad_rates():
+    from funding_replay import attach_funding
+
+    marks = pd.DataFrame({"open_time": [0, 14400000, 28800000], "open": [100., 99., 110.]})
+    rates = pd.DataFrame({"calc_time": [8, 28800026], "funding_interval_hours": [8, 8],
+                          "last_funding_rate": [.001, -.002]})
+    out = attach_funding(marks, marks, rates)
+    assert out.funding_per_unit.tolist() == pytest.approx([.1, 0, -.22])
+    with pytest.raises(ValueError):
+        attach_funding(marks, marks.iloc[:-1], rates)
+    for invalid in [rates.iloc[:1], rates.assign(calc_time=[0, 0]),
+                    rates.assign(last_funding_rate=float("nan"))]:
+        with pytest.raises(ValueError):
+            attach_funding(marks, marks, invalid)
+
+
+def test_short_receives_positive_funding_before_end_of_data():
+    def sell(history):
+        assert "funding_per_unit" not in history
+        if len(history) == 1:
+            return type("Signal", (), {"side": "SELL", "sl": 109., "tp": 80.})()
+
+    frame = candles().assign(funding_per_unit=[0., 1., .05, 0.])
+    out = evaluate_candidate(frame, "test", signal_fn=sell)
+    assert out["funding_cost"] == pytest.approx(-.05 * out["trades"][0]["quantity"])

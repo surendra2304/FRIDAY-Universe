@@ -98,7 +98,7 @@ def validate(frame, *, test_bars, holdout_bars, folds=3):
         "evidence_status": "HISTORICAL_PAPER_RESEARCH_ONLY",
         "costs": {name: paper_cost_report(model) for name, model in costs.items()},
         "limits": {"max_drawdown_pct": MAX_DRAWDOWN_PCT, "min_trades": MIN_TRADES,
-                   "max_leverage": 1, "funding_modeled": False},
+                   "max_leverage": 1, "funding_modeled": "funding_per_unit" in frame},
         "folds": windows, "holdout": holdout,
         "passed": all(w["passed"] for w in windows) and holdout["passed"],
     }

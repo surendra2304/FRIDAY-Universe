@@ -106,3 +106,17 @@ FU-X44 ranking follow-up. Preserve publication timestamps through chart and API 
 
 ### FU-X48 — latest demo reset
 Read-only function check on Stratex-Server against Binance demo income and local fills. Of 3,278 returned records, filter USDT from the December 11 reset and compare 53 closes. Wallet residual zero, gross residual below one cent, net cost difference nonzero. This does not reconstruct earlier reset periods. 40 local tests passed. Daily report integration awaits deployment and independent verification.
+
+### FU-X49 — independent replay instructions
+
+Use public data.binance.vision/data/futures/um archives. Save each ZIP under ROOT/KIND/NAME as listed in Stratex/funding_replay.json. Monthly source paths are monthly/KIND/SYMBOL/4h/NAME for klines and markPriceKlines and monthly/fundingRate/SYMBOL/NAME for rates. The three June 29 mark supplements use daily/markPriceKlines/SYMBOL/4h/NAME. All 102 hashes matched the exchange CHECKSUM files. Run `python Stratex/funding_replay.py ROOT`. The opening mark approximates the settlement price. Settle before new orders at the same boundary. Only fixed eight-hour funding is supported.
+
+Frozen FU-X47 rule, January–November 2026, 150 initial 4h candles for warmup, 0.5% risk, independent 10,000 USDT paper accounts. Same dates as prior spot research, so this is a cost sensitivity test. Negative funding cost denotes a credit.
+
+|Symbol|Trades|Funding cost at 32 bps|Net 32 bps|Net 56 bps|Stressed drawdown|
+|---|---:|---:|---:|---:|---:|
+|BTCUSDT|51|-13.37|-689.01|-1021.73|11.96%|
+|ETHUSDT|50|1.28|-111.87|-393.20|8.30%|
+|SOLUSDT|56|5.78|-764.71|-1033.31|14.08%|
+
+All rejected. No orders. Independent review pending.

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import math
 import importlib
 import json
 from datetime import datetime, timezone
@@ -138,6 +139,13 @@ def evaluate_candidate(
         raise ValueError("candles must contain at least one market candle")
     if not isinstance(evaluation_start, int) or not 0 <= evaluation_start < len(frame):
         raise ValueError("evaluation_start must identify a candle index in the frame")
+    # Settlement occurs before new orders at the boundary. Pop the
+    # series before feature computation so signals cannot inspect it.
+    funding = None
+    if "funding_per_unit" in frame:
+        funding = frame.pop("funding_per_unit").astype(float).tolist()
+        if not all(math.isfinite(f) for f in funding):
+            raise ValueError("invalid funding series")
     if signal_fn is None:
         module_name, fn_name = STRATEGIES[strategy_name]
         strategy_module = importlib.import_module(module_name)
@@ -165,6 +173,9 @@ def evaluate_candidate(
     for i in range(len(frame)):
         bar = frame.iloc[i]
         if position is not None:
+            if funding is not None and i > position["entry_index"]:
+                sign = 1 if position["side"] == "LONG" else -1
+                position["funding"] += sign * funding[i] * position["quantity"]
             raw_exit, reason = _exit_fill(position, bar)
             if raw_exit is None and strategy_name == "donchian20":
                 from strategy_donchian_observe_only import get_channel_exit
@@ -182,7 +193,7 @@ def evaluate_candidate(
                     + abs(exit_price - raw_exit)
                 )
                 spread_cost = costs.spread * (position["entry_notional"] + exit_notional)
-                net = gross - fee - slip_cost - spread_cost
+                net = gross - fee - slip_cost - spread_cost - position["funding"]
                 equity += net
                 trades.append({
                     "entry_timestamp": position["entry_timestamp"],
@@ -192,7 +203,7 @@ def evaluate_candidate(
                     "exit_price": raw_exit,
                     "quantity": position["quantity"],
                     "exit_reason": reason,
-                    "gross_pnl": gross,
+                    "gross_pnl": gross, "funding_cost": position["funding"],
                     "fees": fee,
                     "slippage": slip_cost,
                     "spread": spread_cost,
@@ -225,6 +236,7 @@ def evaluate_candidate(
                         "entry_fill": entry_fill,
                         "entry_notional": quantity * entry,
                         "quantity": quantity,
+                        "funding": 0.0,
                         "entry_index": i + 1,
                         "entry_timestamp": next_bar.timestamp.isoformat() if "timestamp" in frame else i + 1,
                     }
@@ -240,7 +252,7 @@ def evaluate_candidate(
                 abs(position["entry_fill"] - position["entry_raw"]) + mark * costs.exit_slip
             )
             marked_spread = costs.spread * (position["entry_notional"] + marked_exit_notional)
-            marked_equity = equity + marked_gross - marked_fees - marked_slippage - marked_spread
+            marked_equity = equity + marked_gross - marked_fees - marked_slippage - marked_spread - position["funding"]
             peak = max(peak, marked_equity)
             max_drawdown = max(max_drawdown, (peak - marked_equity) / peak)
 
@@ -254,7 +266,7 @@ def evaluate_candidate(
         fee = costs.entry_fee * position["entry_notional"] + costs.exit_fee * exit_notional
         slip_cost = position["quantity"] * (abs(position["entry_fill"] - position["entry_raw"]) + abs(exit_price - raw_exit))
         spread_cost = costs.spread * (position["entry_notional"] + exit_notional)
-        net = gross - fee - slip_cost - spread_cost
+        net = gross - fee - slip_cost - spread_cost - position["funding"]
         equity += net
         peak = max(peak, equity)
         max_drawdown = max(max_drawdown, (peak - equity) / peak)
@@ -263,7 +275,7 @@ def evaluate_candidate(
             "exit_timestamp": bar.timestamp.isoformat() if "timestamp" in frame else len(frame) - 1,
             "side": position["side"], "entry_price": position["entry_raw"],
             "exit_price": raw_exit, "quantity": position["quantity"],
-            "exit_reason": "END_OF_DATA", "gross_pnl": gross, "fees": fee,
+            "exit_reason": "END_OF_DATA", "gross_pnl": gross, "funding_cost": position["funding"], "fees": fee,
             "slippage": slip_cost, "spread": spread_cost, "net_pnl": net,
         })
     wins = [t["net_pnl"] for t in trades if t["net_pnl"] > 0]
@@ -272,6 +284,7 @@ def evaluate_candidate(
     return {
         "strategy": strategy_name,
         "evidence_status": "HISTORICAL_PAPER_RESEARCH_ONLY",
+        "funding_cost": sum(t["funding_cost"] for t in trades),
         "starting_capital": starting_capital,
         "final_equity": equity,
         "net_pnl": equity - starting_capital,

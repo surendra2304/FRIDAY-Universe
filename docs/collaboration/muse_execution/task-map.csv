@@ -3063,3 +3063,4 @@ expansion,redesign/expansion.md#FU-X45,FU-X45,Align demo ledger with equity obse
 expansion,redesign/expansion.md#FU-X46,FU-X46,Preserve negation during voice verification,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X47,FU-X47,Screen EMA reclaim at stressed costs,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X48,FU-X48,Reconcile the latest demo wallet reset,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X49,FU-X49,Replay fixed demo rules with historical funding,new scoped integration task,claimed,,,verify independently
