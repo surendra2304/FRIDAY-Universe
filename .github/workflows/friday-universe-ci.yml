@@ -898,6 +898,7 @@ jobs:
             tests/test_str065_safety_nets.py \
             tests/test_ig2_str09_tax_export.py \
             tests/test_ig2_str11_economic_calendar.py \
+            tests/test_engine_capability_truthfulness.py \
             tests/test_p10_01_health_503_wiring.py \
             tests/test_rebind_decl0044_union.py \
             tests/test_exp001_slice2_decl0044_book.py \
