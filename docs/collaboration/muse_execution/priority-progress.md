@@ -191,3 +191,6 @@ For FU-X61, use January through November 2026 Binance USD-M 4h candles with matc
 | SOLUSDT | 1 | -50.48 | -50.44 |
 
 All six evaluations failed the sample, net result and risk budget checks. Stress changes position sizing. No promotion or demo orders.
+
+### FU-X62 — Recover abandoned reminder reservations after a worker crash
+PR #4441. 20 checks passed, including a subprocess crash. A crash after sending but before confirmation can duplicate delivery. Clients must deduplicate by ID. Implemented and locally tested. Independent review, merge, deployment and production verification pending.

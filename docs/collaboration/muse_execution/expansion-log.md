@@ -43,3 +43,4 @@
 - **[FU-X59](redesign/expansion.md#FU-X59)** · Reject stale baselines and ambiguous demo reset events.
 - **[FU-X60](redesign/expansion.md#FU-X60)** · Verify approval provenance for thumbnail comparisons.
 - **[FU-X61](redesign/expansion.md#FU-X61)** · Reject over-budget strategies and replay compression breakouts.
+- **[FU-X62](redesign/expansion.md#FU-X62)** · Recover abandoned reminder reservations after a worker crash.
