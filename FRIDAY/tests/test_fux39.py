@@ -190,3 +190,51 @@ def test_cancel_during_poll_retries_after_reconnect(session, tmp_path):
     (delivery,) = [e for e in connect(voice.OwnerReminder(db), READ) if e["type"] == "voice_reminder"]
     assert delivery["metadata"]["id"] == created["id"]
     assert len(connect(voice.OwnerReminder(db), READ)) == 1
+
+
+def test_second_cancellation_does_not_discard_queued_release(session, tmp_path, monkeypatch):
+    _, clock, _ = session
+    db = tmp_path / "owner.db"
+    created = connect(voice.OwnerReminder(db), CREATE)[0]["metadata"]
+    clock[0] += timedelta(days=1, hours=3)
+    sent = []
+
+    class Socket:
+        async def receive_json(self):
+            return dict(type="command", command=READ, reminder_consent=True)
+
+        async def send_json(self, event):
+            sent.append(event["type"])
+
+    async def run():
+        loop = asyncio.get_running_loop()
+        release_queued, allow_release = asyncio.Event(), asyncio.Event()
+        to_thread = asyncio.to_thread
+
+        async def delayed_thread(func, *args, **kwargs):
+            if func.__name__ == "release_failed_send":
+                release_queued.set()
+                await allow_release.wait()
+            return await to_thread(func, *args, **kwargs)
+
+        class CancellingReminder(voice.OwnerReminder):
+            def poll(self, **kwargs):
+                event = super().poll(**kwargs)
+                loop.call_soon_threadsafe(reader.cancel)
+                return event
+
+        with monkeypatch.context() as patch:
+            patch.setattr(voice.asyncio, "to_thread", delayed_thread)
+            events = voice.voice_events(Socket(), lambda: True, CancellingReminder(db))
+            reader = asyncio.create_task(anext(events))
+            await asyncio.wait_for(release_queued.wait(), 2)
+            reader.cancel()
+            allow_release.set()
+            with pytest.raises(asyncio.CancelledError):
+                await asyncio.wait_for(reader, 2)
+
+    asyncio.run(run())
+    assert sent == ["voice_reply"]
+    (delivery,) = [e for e in connect(voice.OwnerReminder(db), READ) if e["type"] == "voice_reminder"]
+    assert delivery["metadata"]["id"] == created["id"]
+    assert len(connect(voice.OwnerReminder(db), READ)) == 1

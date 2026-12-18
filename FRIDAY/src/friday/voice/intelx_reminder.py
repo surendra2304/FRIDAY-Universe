@@ -164,6 +164,20 @@ owner_reminder = OwnerReminder(Path(os.getenv(
 )))
 
 
+async def release_unsent_reminder(reminders, event):
+    # Another disconnect/shutdown cancellation must not cancel a queued release.
+    release = asyncio.create_task(asyncio.to_thread(reminders.release_failed_send, event["metadata"]))
+    cancelled = False
+    while not release.done():
+        try:
+            await asyncio.shield(release)
+        except asyncio.CancelledError:
+            cancelled = True
+    release.result()
+    if cancelled:
+        raise asyncio.CancelledError
+
+
 async def voice_events(socket, verified, reminders=owner_reminder):
     """Consume private commands here. Yield unrelated events to the normal router."""
     consent = False
@@ -181,13 +195,13 @@ async def voice_events(socket, verified, reminders=owner_reminder):
                         continue
                 event = poll.result()
                 if event:
-                    await asyncio.to_thread(reminders.release_failed_send, event["metadata"])
+                    await release_unsent_reminder(reminders, event)
                 raise
             if event:
                 try:
                     await socket.send_json(event)
                 except (Exception, asyncio.CancelledError):
-                    await asyncio.to_thread(reminders.release_failed_send, event["metadata"])
+                    await release_unsent_reminder(reminders, event)
                     raise
         try:
             data = await asyncio.wait_for(socket.receive_json(), timeout=1 if consent else None)
