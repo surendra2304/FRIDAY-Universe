@@ -31,3 +31,4 @@
 - **[FU-X47](redesign/expansion.md#FU-X47)** · Measure whether trend pullbacks survive realistic execution and disqualify stress failures before strategy selection.
 - **[FU-X48](redesign/expansion.md#FU-X48)** · Separate exchange cash flows after the latest demo reset from cumulative strategy results. A gross match alone can conceal unbooked costs.
 - **[FU-X49](redesign/expansion.md#FU-X49)** · Include funding on held futures positions and isolate its effect from gross trading and transaction costs.
+- **[FU-X50](redesign/expansion.md#FU-X50)** · Scheduling a suggested release time must not imply publication approval.

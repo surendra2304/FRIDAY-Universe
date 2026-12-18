@@ -1505,7 +1505,7 @@ def retry_publish_job(job_id: int, db: Session = Depends(get_db)):
     db.execute(
         update(PublishJob).where(PublishJob.id == job.id, PublishJob.status == "failed")
         .values(status="pending_approval", error="", updated_at=utcnow(),
-                completed_at=None, approved_at=None)
+                completed_at=None, approved_at=None, owner_signature=None)
     )
     db.commit()
     return {"job_id": job.id, "status": "pending_approval",
@@ -1836,6 +1836,7 @@ def resolve_uncertain_publish(
     job.error = ""
     job.youtube_video_id = ""
     job.approved_at = None
+    job.owner_signature = None
     job.completed_at = None
     job.updated_at = utcnow()
     db.commit()

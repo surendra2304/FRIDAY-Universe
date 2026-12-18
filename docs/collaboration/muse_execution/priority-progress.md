@@ -120,3 +120,6 @@ Frozen FU-X47 rule, January–November 2026, 150 initial 4h candles for warmup, 
 |SOLUSDT|56|5.78|-764.71|-1033.31|14.08%|
 
 All rejected. No orders. Independent review pending.
+
+### FU-X50 — scheduled reviews
+Reproduced stale signatures after failed retries and proposed times shown as scheduled releases. The fix removes stale signatures on return to review and distinguishes requested, approved and suggested slots. An in-memory database and mock OAuth checks verified scheduled private uploads, modified times, stale attempts, invalid times and re-review. 61 local tests passed. No account upload. Independent verification and deployment pending.

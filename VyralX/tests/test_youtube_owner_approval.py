@@ -92,3 +92,73 @@ def test_render_changes_during_transfer_cannot_change_approved_bytes(tmp_path):
     with pytest.raises(PermissionError):
         with yt._approved_snapshot(video, digest, len(original)):
             pytest.fail("Unapproved replacement reached transport")
+
+
+def test_schedule_and_attempt_are_bound_before_oauth(review):
+    settings, credentials, args = review
+    schedule = "2099-01-01T08:00:00Z"
+    signature = yt.owner_signature(
+        settings, 7, 1, yt._file_sha256(Path(__file__)), args["title"], args["description"],
+        [], "private", "28", schedule,
+    )
+    signed = dict(args, scheduled_at=schedule, approval=signature)
+    for changes in (dict(scheduled_at="2099-01-01T08:01:00Z"),
+                    dict(scheduled_at=""), dict(upload_attempt=2)):
+        with pytest.raises(PermissionError):
+            yt.upload_video(**{**signed, **changes})
+    for changes in (dict(scheduled_at="2001-01-01T08:00:00Z"),
+                    dict(scheduled_at="2099-01-01T08:00:00"), dict(privacy_status="public")):
+        with pytest.raises(ValueError):
+            yt.upload_video(**{**signed, **changes})
+    credentials.assert_not_called()
+    with pytest.raises(AssertionError, match="mock OAuth boundary"):
+        yt.upload_video(**signed)
+    credentials.assert_called_once()
+
+
+def test_failed_retry_drops_signature_and_requires_review():
+    from datetime import datetime, timezone
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    from app.main import retry_publish_job
+    from app.models import PublishJob
+
+    engine = create_engine("sqlite://")
+    PublishJob.__table__.create(engine)
+    with Session(engine) as db:
+        job = PublishJob(asset_id=1, render_job_id=2, title="Scheduled", status="failed",
+                         owner_signature="x"*64, approved_at=datetime.now(timezone.utc),
+                         scheduled_at="2099-01-01T08:00:00Z")
+        db.add(job)
+        db.commit()
+        retry_publish_job(job.id, db)
+        db.refresh(job)
+        assert job.status == "pending_approval"
+        assert job.approved_at is None
+        assert job.owner_signature is None
+        assert job.scheduled_at == "2099-01-01T08:00:00Z"
+
+
+def test_queue_preview_keeps_review_time_separate_from_suggestions(monkeypatch):
+    from app.services import drip_scheduler as drip
+
+    rows = [SimpleNamespace(id=i, status=status, scheduled_at=when, render_job_id=5, title="Preview")
+            for i, (status, when) in enumerate([
+                ("pending_approval", "2099-01-01T14:30:00+05:30"),
+                ("failed", ""), ("queued", "2099-01-03T08:00:00Z"),
+                ("pending_approval", "bad date")])]
+    rows[2].approved_at = True
+    rows[2].owner_signature = "test"
+    db = Mock()
+    db.query.return_value.filter.return_value.order_by.return_value.all.return_value = rows
+    from contextlib import nullcontext
+    monkeypatch.setattr(drip, "SessionLocal", lambda: nullcontext(db))
+    slots = drip.get_queued_publication_schedule()
+    assert slots[0]["scheduled_slot_utc"] is None
+    assert slots[0]["requested_slot_utc"] == "2099-01-01T09:00:00+00:00"
+    assert slots[1]["scheduled_slot_utc"] is None
+    assert slots[1]["suggested_slot_utc"]
+    assert slots[2]["scheduled_slot_utc"] == "2099-01-03T08:00:00+00:00"
+    assert slots[3]["invalid_schedule"]
+    assert slots[3]["suggested_slot_utc"] is None
+    db.commit.assert_not_called()
