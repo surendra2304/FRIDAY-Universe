@@ -32,3 +32,4 @@
 - **[FU-X48](redesign/expansion.md#FU-X48)** · Separate exchange cash flows after the latest demo reset from cumulative strategy results. A gross match alone can conceal unbooked costs.
 - **[FU-X49](redesign/expansion.md#FU-X49)** · Include funding on held futures positions and isolate its effect from gross trading and transaction costs.
 - **[FU-X50](redesign/expansion.md#FU-X50)** · Scheduling a suggested release time must not imply publication approval.
+- **[FU-X51](redesign/expansion.md#FU-X51)** · Test a current seasonal theme with licensed footage and a rights record for the edited result.

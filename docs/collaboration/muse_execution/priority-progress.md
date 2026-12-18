@@ -123,3 +123,7 @@ All rejected. No orders. Independent review pending.
 
 ### FU-X50 — scheduled reviews
 Reproduced stale signatures after failed retries and proposed times shown as scheduled releases. The fix removes stale signatures on return to review and distinguishes requested, approved and suggested slots. An in-memory database and mock OAuth checks verified scheduled private uploads, modified times, stale attempts, invalid times and re-review. 61 local tests passed. No account upload. Independent verification and deployment pending.
+
+### FU-X51 — private review cut
+
+VyralX/tools/krampus_review.md records the CC BY-SA source, changes, attribution and reproduction instructions. Decoded 360 frames at 720×1280, 25 fps, both tracks 14.40 seconds. Integrated -15.7 LUFS and true peak -1.9 dBTP. Sampled framing visually. Review SHA256 9622704d27e93cec9d523bcddfb3dccafc8800c6e7dd270e8a4d64bff0c06eb9. This is a hand-selected edit. Independent playback and owner approval pending. No upload.

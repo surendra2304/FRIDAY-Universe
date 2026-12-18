@@ -3065,3 +3065,4 @@ expansion,redesign/expansion.md#FU-X47,FU-X47,Screen EMA reclaim at stressed cos
 expansion,redesign/expansion.md#FU-X48,FU-X48,Reconcile the latest demo wallet reset,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X49,FU-X49,Replay fixed demo rules with historical funding,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X50,FU-X50,Separate proposed times from approved uploads,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X51,FU-X51,Produce a licensed seasonal review cut,new scoped integration task,claimed,,,verify independently
