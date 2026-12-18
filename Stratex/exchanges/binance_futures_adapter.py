@@ -406,13 +406,16 @@ class BinanceFuturesAdapter(BaseExchange):
         for b in data:
             try:
                 asset = b.get("asset")
-                total = float(b.get("balance", 0) or 0)
-                free = float(
-                    b.get("availableBalance")
-                    or b.get("withdrawAvailable")
-                    or 0
-                )
-                if total > 0:
+                raw_total = b.get("balance")
+                if isinstance(raw_total, bool):
+                    continue
+                total = float(raw_total or 0)
+                # Withdrawal limits do not demonstrate available trading margin.
+                raw_free = b.get("availableBalance")
+                free = 0.0 if isinstance(raw_free, bool) else float(raw_free or 0)
+                if not math.isfinite(free) or free < 0:
+                    free = 0.0
+                if math.isfinite(total) and total > 0:
                     res[asset] = UnifiedBalance(asset, free=free, used=max(total - free, 0.0), total=total)
             except Exception:
                 continue
