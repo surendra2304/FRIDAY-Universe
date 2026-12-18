@@ -316,11 +316,9 @@ def _remember_fact_payload(request: str) -> "str | None":
             cut, cut_len = idx, len(pfx)
     if cut >= 0:
         payload = payload[cut + cut_len:]
-    payload = payload.strip().lstrip(":, -–").strip()
-    residue = _re.match(r"^(?:boss|for me)(?:[\s,:\-]+|\.\s*)",
-                        payload, flags=_re.IGNORECASE)
-    if residue:
-        payload = payload[residue.end():]
+    from friday.voice.transcript_tokens import strip_fact_prefix
+
+    payload = strip_fact_prefix(payload)
     sentences = _re.split(r"(?<=[.!?])\s+", payload)
     if len(sentences) > 1 and _re.match(
         r"^(?:please\s+)?(?:confirm|acknowledge|let me know|tell me when|verify)\b",

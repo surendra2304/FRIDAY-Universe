@@ -1905,6 +1905,24 @@ _DELIVERY_GRACE_S = 12.0
 _DELIVERY_EXPIRE_S = 150.0
 
 
+# "Never fades" describes persistence, not failure of the save.
+_NEGATIVE_OUTCOME = re.compile(
+    r"\b(?:no|not|never(?!\s+fades?\b)|failed|unable|cannot|[a-z]+n['’]t)\b", re.I
+)
+
+
+def _delivery_conflict(settled: str, spoken: str) -> bool:
+    """Contradictions require correction even when the topic or receipt matches."""
+    from friday.voice.transcript_tokens import numeric_values
+
+    if bool(_NEGATIVE_OUTCOME.search(settled)) != bool(_NEGATIVE_OUTCOME.search(spoken)):
+        return True
+    # A paraphrase may omit trailing figures. Compare the figures it retained.
+    expected = numeric_values(settled)
+    actual = numeric_values(spoken)
+    return any(_figure_key(a) != _figure_key(b) for a, b in zip(expected, actual))
+
+
 def _result_verbalized_loose(spoken_reply: str, assistant_texts) -> bool:
     """The original FRD-012 substance check, unchanged: a later
     assistant item carries the result's substance when it shares any
@@ -1951,13 +1969,8 @@ def _result_verbalized(spoken_reply: str, assistant_texts) -> bool:
     no longer passes; the proven healthy paraphrase of a Stratex
     snapshot still passes, because it carries the balance — the
     payload's head figure — even when it drops a tail figure."""
-    # A shared identifier cannot prove that a failed action succeeded.
     assistant_texts = list(assistant_texts or [])
-    # "Never fades" describes persistence, not failure of the save.
-    negative = re.compile(
-        r"\b(?:no|not|never(?!\s+fades?\b)|failed|unable|cannot|[a-z]+n['’]t)\b", re.I
-    )
-    if bool(negative.search(spoken_reply or "")) != bool(negative.search(" ".join(assistant_texts))):
+    if _delivery_conflict(spoken_reply, " ".join(assistant_texts)):
         return False
     want_numbers, _want_words = _distinctive_tokens(spoken_reply)
     distinctive = _distinctive_figures(want_numbers)
@@ -2253,17 +2266,15 @@ def _spoken_matches_settled(settled: str, assistant_texts) -> bool:
     _result_verbalized's substance overlap — a paraphrase that
     carries the figures is the model's own verbalization, but it is
     NOT a verbatim delivery, and an improvised substitute (re-run
-    #6's memory dump) must never pass as one. Accepts the settled
-    token sequence appearing contiguously in the spoken items, or as
-    a subsequence with at most a couple of inserted tokens (a
-    transcription filler), never a reordering or a rewrite."""
+    #6's memory dump) must never pass as one. Only known fillers may be inserted."""
+    from friday.voice.transcript_tokens import numeric_values
+
+    spoken = " ".join(assistant_texts or [])
     want = _normalize_verbatim(settled)
-    if not want:
+    got = _normalize_verbatim(spoken)
+    if not want or not got or numeric_values(settled) != numeric_values(spoken):
         return False
-    got = _normalize_verbatim(" ".join(assistant_texts or []))
-    if not got:
-        return False
-    if f" {want} " in f" {got} ":
+    if want == got:
         return True
     want_tokens = want.split()
     got_tokens = got.split()
@@ -2339,6 +2350,7 @@ def _delivery_action(record, later_texts, now: float) -> str:
     if (
         age >= _DELIVERY_GRACE_S
         and later_texts
+        and not _delivery_conflict(settled, " ".join(later_texts))
         and _result_verbalized_loose(settled, later_texts)
     ):
         # TASK-FRD-018 (silent-path follow-up): the session spoke
