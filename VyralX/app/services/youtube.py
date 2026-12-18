@@ -533,9 +533,12 @@ def owner_signature(settings, job_id, attempt, digest, title, description, tags,
     return hmac.new(owner_key(settings), payload.encode(), "sha256").hexdigest()
 
 
-def sign_review(settings, job, render):
+def sign_review(settings, job, render, *, review_sha256=None):
+    digest = _file_sha256(Path(render.output_path))
+    if review_sha256 is not None and not hmac.compare_digest(digest, review_sha256):
+        raise ValueError("The downloaded render no longer matches")
     return owner_signature(
-        settings, job.id, job.attempts + 1, _file_sha256(Path(render.output_path)), job.title,
+        settings, job.id, job.attempts + 1, digest, job.title,
         job.description, json.loads(job.tags_json or "[]"), job.privacy_status,
         job.category_id or settings.youtube_category_id, job.scheduled_at,
     )

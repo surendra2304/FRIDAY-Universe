@@ -141,6 +141,8 @@ class PublishRequest(BaseModel):
 class PublishApprovalRequest(BaseModel):
     """Explicit operator acknowledgement required by the publish approval endpoint."""
 
+    review_sha256: str = Field(default="", pattern=r"^[0-9a-f]{64}$")
+    review_revision: str = Field(default="", pattern=r"^[0-9a-f]{64}$")
     confirm_review: bool = Field(strict=True)
 
 

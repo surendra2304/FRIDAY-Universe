@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import shutil
@@ -258,6 +259,7 @@ async function downloadAuthenticated(path,filename){
  const blob=await response.blob();const url=URL.createObjectURL(blob);
  const link=document.createElement('a');link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),30000);
+ return blob;
 }
 async function loadProjects(button){
  return run(button,async()=>{
@@ -412,7 +414,19 @@ async function refreshJobs(button){
     }
     if(job.error){const warning=document.createElement('p');warning.className='notice';warning.textContent='Review required: '+job.error;card.appendChild(warning)}
     const renderDownload=document.createElement('button');renderDownload.className='secondary';renderDownload.textContent='Download MP4 for review';
-    renderDownload.onclick=async()=>{renderDownload.disabled=true;try{await downloadAuthenticated('/api/render/'+job.render_job_id+'/download','vyralx-publish-review-'+job.id+'.mp4')}catch(e){show({error:String(e)})}finally{renderDownload.disabled=false}};
+    const metadata=document.createElement('p');
+    metadata.textContent='Category '+job.category_id+' · '+job.language+' · Tags: '+job.tags.join(', ');
+    card.appendChild(metadata);
+    let reviewHash='';
+    renderDownload.onclick=async()=>{
+      renderDownload.disabled=true;reviewHash='';updateReviewAvailability();
+      try{
+        const blob=await downloadAuthenticated('/api/render/'+job.render_job_id+'/download','vyralx-publish-review-'+job.id+'.mp4');
+        const digest=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+        reviewHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+        updateReviewAvailability();
+      }catch(e){show({error:String(e)})}finally{renderDownload.disabled=false}
+    };
     card.appendChild(renderDownload);
     const acknowledgement=document.createElement('label');
     const check=document.createElement('input');check.type='checkbox';check.disabled=true;
@@ -421,14 +435,14 @@ async function refreshJobs(button){
     const btn=document.createElement('button');btn.className='warn';btn.textContent='Approve upload job '+job.id;btn.disabled=true;
     let descriptionOpened=false;
     const updateReviewAvailability=()=>{
-      const detailsReviewed=descriptionOpened&&qaOpened;
+      const detailsReviewed=!!reviewHash&&descriptionOpened&&qaOpened;
       check.disabled=!detailsReviewed;
       if(!detailsReviewed)check.checked=false;
       btn.disabled=!detailsReviewed||!check.checked;
     };
     descriptionDetails.addEventListener('toggle',()=>{if(descriptionDetails.open){descriptionOpened=true;updateReviewAvailability()}});
-    check.addEventListener('change',()=>{btn.disabled=!(check.checked&&descriptionOpened&&qaOpened)});
-    btn.onclick=async()=>{if(!check.checked||!descriptionOpened||!qaOpened)return;if(!confirm('Approve publish job '+job.id+' for render '+job.render_job_id+'? Upload only proceeds if YouTube is enabled.'))return;const ownerKey=prompt('YouTube owner key for this approval');if(!ownerKey)return;btn.disabled=true;try{show(await api('/api/publish/'+job.id+'/execute',{method:'POST',headers:{'X-YouTube-Owner-Key':ownerKey},body:{confirm_review:true}}));await refreshJobs()}catch(e){show({error:String(e)});await refreshJobs()}finally{btn.disabled=!(check.checked&&descriptionOpened&&qaOpened)}};
+    check.addEventListener('change',()=>{btn.disabled=!(reviewHash&&check.checked&&descriptionOpened&&qaOpened)});
+    btn.onclick=async()=>{if(!reviewHash||!check.checked||!descriptionOpened||!qaOpened)return;if(!confirm('Approve publish job '+job.id+' for render '+job.render_job_id+'? Upload only proceeds if YouTube is enabled.'))return;const ownerKey=prompt('YouTube owner key for this approval');if(!ownerKey)return;btn.disabled=true;try{show(await api('/api/publish/'+job.id+'/execute',{method:'POST',headers:{'X-YouTube-Owner-Key':ownerKey},body:{confirm_review:true,review_sha256:reviewHash,review_revision:job.review_revision}}));await refreshJobs()}catch(e){show({error:String(e)});await refreshJobs()}finally{btn.disabled=!(reviewHash&&check.checked&&descriptionOpened&&qaOpened)}};
     card.appendChild(btn);root.appendChild(card);
   }
   return {render_count:result.renders.length,publish_count:result.publishes.length,pending_approval:pending.length};
@@ -1290,10 +1304,16 @@ def execute_publish(
             409,
             "Stock attribution changed since request creation. Review the refreshed description and approve again.",
         )
+    if payload.review_revision != _publish_job_summary(job, db)["review_revision"]:
+        raise HTTPException(409, "Upload details changed. Refresh and review again.")
+    try:
+        signature = sign_review(settings, job, render, review_sha256=payload.review_sha256)
+    except (ValueError, OSError):
+        raise HTTPException(409, "Download the current render and review again.") from None
     result = db.execute(
         update(PublishJob)
         .where(PublishJob.id == job.id, PublishJob.status == "pending_approval")
-        .values(status="queued", owner_signature=sign_review(settings, job, render),
+        .values(status="queued", owner_signature=signature,
                 approved_at=utcnow(), updated_at=utcnow(),
                 error="", completed_at=None, started_at=None)
     )
@@ -1326,7 +1346,16 @@ def _publish_job_summary(job: PublishJob, db: Session):
                 pack = {}
             if isinstance(pack, dict) and isinstance(pack.get("production_qa"), dict):
                 production_qa = pack["production_qa"]
+    category = job.category_id or settings.youtube_category_id
+    language = settings.youtube_default_language
+    revision = json.dumps([
+        job.id, job.attempts, job.asset_id, job.render_job_id, job.title, job.description,
+        tags, job.privacy_status, job.scheduled_at, category, language, production_qa,
+    ], sort_keys=True, default=str)
     return {
+        "review_revision": hashlib.sha256(revision.encode()).hexdigest(),
+        "category_id": category,
+        "language": language,
         "id": job.id,
         "asset_id": job.asset_id,
         "render_job_id": job.render_job_id,

@@ -17,7 +17,20 @@ log = logging.getLogger("vyralx.youtube_analytics")
 VIDEOS_URL = "https://www.googleapis.com/youtube/v3/videos"
 
 
-def fetch_video_metrics(video_ids: list[str]) -> list[dict]:
+def youtube_counts(stats):
+    """Missing or hidden counters are unknown. Only explicit zeroes count as zero."""
+    if not isinstance(stats, dict):
+        return None
+    values = []
+    for key in ("viewCount", "likeCount", "commentCount"):
+        raw = str(stats.get(key))
+        if not (raw.isascii() and raw.isdecimal() and len(raw) <= 20):
+            return None
+        values.append(int(raw))
+    return tuple(values)
+
+
+def fetch_video_metrics(video_ids: list[str], *, include_visibility=False) -> list[dict]:
     """Fetch public statistics from YouTube Data API v3."""
     settings = get_settings()
     if not settings.youtube_data_api_key:
@@ -41,9 +54,13 @@ def fetch_video_metrics(video_ids: list[str]) -> list[dict]:
                 items = response.json().get("items", [])
                 for item in items:
                     stats = item.get("statistics", {})
-                    views = int(stats.get("viewCount", 0))
-                    likes = int(stats.get("likeCount", 0))
-                    comments = int(stats.get("commentCount", 0))
+                    counts = youtube_counts(stats)
+                    if counts is None:
+                        privacy = (item.get("status") or {}).get("privacyStatus")
+                        if include_visibility and privacy in ("private", "unlisted"):
+                            results.append({"youtube_video_id": item.get("id"), "privacy": privacy})
+                        continue
+                    views, likes, comments = counts
                     results.append({
                         "youtube_video_id": item.get("id", ""),
                         "privacy": (item.get("status") or {}).get("privacyStatus", "unknown"),
