@@ -29,3 +29,4 @@
 - **[FU-X45](redesign/expansion.md#FU-X45)** · Align demo ledger with equity observation. Include a close at the observation and exclude a later close. Require ledger agreement within configured tolerance and separate verified exits before attributing returns.
 - **[FU-X46](redesign/expansion.md#FU-X46)** · Preserve negation during voice verification. Reject an inserted negation and a changed Telugu number while accepting a hesitation. Repeat on consented live audio and verify delivery state.
 - **[FU-X47](redesign/expansion.md#FU-X47)** · Measure whether trend pullbacks survive realistic execution and disqualify stress failures before strategy selection.
+- **[FU-X48](redesign/expansion.md#FU-X48)** · Separate exchange cash flows after the latest demo reset from cumulative strategy results. A gross match alone can conceal unbooked costs.

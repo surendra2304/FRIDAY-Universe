@@ -1000,6 +1000,57 @@ def income_sums(
     return {key: round(total, 4) for key, total in totals.items()}
 
 
+def demo_wallet_window(account, income_rows, fills):
+    """Diagnostic for the latest flat USDT demo re-grant, excluding open P&L.
+
+    Keep this separate from the all-history scorecard. A wallet identity
+    does not establish strategy attribution or verify individual closes.
+    """
+    from decimal import Decimal, InvalidOperation
+
+    def amount(value):
+        number = Decimal(str(value))
+        if not number.is_finite():
+            raise ValueError("invalid amount")
+        return number
+
+    try:
+        wallet = next(amount(a["walletBalance"]) for a in account["assets"]
+                      if a.get("asset") == "USDT")
+        rows = [r for r in income_rows if r["asset"] == "USDT"]
+        reset = max(int(r["time"]) for r in rows if r["incomeType"] == "TRANSFER"
+                    and str(r.get("tranId")) == "0" and amount(r["income"]) == 5000)
+        totals = dict.fromkeys(("REALIZED_PNL", "COMMISSION", "FUNDING_FEE"), Decimal(0))
+        for row in rows:
+            ts = int(row["time"])
+            if ts < reset:
+                continue
+            if ts == reset and row["incomeType"] == "TRANSFER":
+                continue
+            if ts == reset or row["incomeType"] not in totals:
+                return {"status": "UNAVAILABLE", "reason": "ambiguous reset or additional cash flow"}
+            totals[row["incomeType"]] += amount(row["income"])
+        closes = [f for f in fills if f.get("venue") == "binance_futures"
+                  and f.get("record_type", "FILL") == "FILL"
+                  and amount(f["exit_time"]) * 1000 > reset]
+        gross = sum(amount(f["gross_pnl"]) for f in closes)
+        ledger = sum(amount(f["net_pnl"]) for f in closes)
+    except (InvalidOperation, ValueError, KeyError, TypeError, StopIteration, OverflowError):
+        return {"status": "UNAVAILABLE", "reason": "missing or invalid wallet, reset or fill data"}
+    net = sum(totals.values())
+    residual = wallet - 5000 - net
+    gross_gap = totals["REALIZED_PNL"] - gross
+    matched = max(abs(residual), abs(gross_gap)) < Decimal("0.01")
+    return {
+        "status": "MATCHED" if matched else "DISCREPANCY",
+        "reset_ms": reset, "ledger_closes": len(closes),
+        "wallet_balance": float(wallet), "wallet_residual": float(residual),
+        "income_usdt": {k: float(v) for k, v in totals.items()},
+        "gross_residual": float(gross_gap), "net_after_costs": float(net),
+        "ledger_net": float(ledger), "net_minus_ledger": float(net - ledger),
+    }
+
+
 def reconcile_window(
     ledger_window_net: float,
     ledger_window_fees: float,
@@ -1533,6 +1584,7 @@ def run(
         aged_out_carry=aged_out_carry,
         aged_out_unconfirmed=aged_out_unconfirmed,
     )
+    report["demo_wallet_window"] = demo_wallet_window(account, income_rows, ledger_rows)
     _atomic_write_json(out_dir / f"daily_{date_str}.json", report)
     print(
         f"[STR-044] {date_str}: ledger {ledger_summary['rows']} rows "
