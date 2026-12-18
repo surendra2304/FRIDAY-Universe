@@ -239,6 +239,8 @@ def test_chat_roundtrip_mid_sentence_remember_then_natural_recall(tmp_path, stub
 
 @pytest.mark.parametrize("message,expected_fact", [
     ("remember my favourite chai is masala chai", "my favourite chai is masala chai"),
+    ("remember this: -5 degrees", "-5 degrees"),
+    ("remember this for me: - 5 degrees", "- 5 degrees"),
     ("remember this: the gate code is 4419", "the gate code is 4419"),
     ("please remember that the gate code is 4419", "the gate code is 4419"),
     ("don't forget my anniversary is on May 3", "my anniversary is on May 3"),

@@ -4612,16 +4612,9 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
                 _cut, _cut_len = _idx, len(_pfx)
         if _cut >= 0:
             _payload = _payload[_cut + _cut_len:]
-        _payload = _payload.strip().lstrip(":, -–").strip()
-        # Command residue that is not part of the fact: "remember this boss:
-        # X" / "remember this for me: X".
-        # TASK-FRD-014: a sentence-final period is residue too — "remember
-        # this for me. My favorite color is teal." used to store the whole
-        # string verbatim ("for me. My favorite color is teal.") because
-        # '.' was not in the follower class (production store, 2026-11-16).
-        _residue = re.match(r"^(?:boss|for me)(?:[\s,:\-]+|\.\s*)", _payload, flags=re.IGNORECASE)
-        if _residue:
-            _payload = _payload[_residue.end():]
+        from friday.voice.transcript_tokens import strip_fact_prefix
+
+        _payload = strip_fact_prefix(_payload)
         # A trailing meta-instruction ("Confirm what you stored.") is part of
         # the command TO FRIDAY, not part of the fact — drop that sentence.
         _sentences = re.split(r"(?<=[.!?])\s+", _payload)
