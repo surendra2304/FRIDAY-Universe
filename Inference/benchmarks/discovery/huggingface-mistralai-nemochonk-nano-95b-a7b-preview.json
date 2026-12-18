@@ -1,0 +1,22 @@
+{
+  "claim": "New model mistralai/NemoChonk-Nano-95B-A7B-Preview published on Hugging Face by mistralai, 6081 downloads",
+  "date": "2026-12-16",
+  "discovered_at": "2026-12-18",
+  "evaluation": "pending \u2014 IG-INF-03 gate (benchmarks/evaluate_candidate.py); not admitted, not routed",
+  "filed_by": "discovery-feed",
+  "id": "huggingface-mistralai-nemochonk-nano-95b-a7b-preview",
+  "kind": "model",
+  "name": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+  "provenance": "Filed automatically by the Inference discovery feed (TASK-INF-041) from huggingface on 2026-12-18. Source listing only \u2014 no serve-check, no bench, no free-tier verification has been run on this record.",
+  "route": {
+    "api_key_env": "",
+    "base_url": "",
+    "model_id": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "provider": "huggingface"
+  },
+  "schema": "inference.discovery-record/v1",
+  "source": "huggingface",
+  "source_url": "https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview",
+  "status": "filed",
+  "verification": "pending \u2014 source listing only; not evaluated"
+}
