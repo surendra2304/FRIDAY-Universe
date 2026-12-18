@@ -37,3 +37,8 @@
 - **[FU-X53](redesign/expansion.md#FU-X53)** · Cost-aware stop sizing addresses a simulated $64.28 loss on a $50 budget.
 - **[FU-X54](redesign/expansion.md#FU-X54)** · Check whether the economics of a volatility breakout are stable across years and markets.
 - **[FU-X55](redesign/expansion.md#FU-X55)** · Eliminate polling frequency and private drafts as sources of bias in topic selection.
+- **[FU-X56](redesign/expansion.md#FU-X56)** · Bind review to downloaded video and preserve unknown audience counters.
+- **[FU-X57](redesign/expansion.md#FU-X57)** · Correct contradictory voice confirmations.
+- **[FU-X58](redesign/expansion.md#FU-X58)** · Recover claimed reminders on disconnect.
+- **[FU-X59](redesign/expansion.md#FU-X59)** · Reject stale baselines and ambiguous demo reset events.
+- **[FU-X60](redesign/expansion.md#FU-X60)** · Verify approval provenance for thumbnail comparisons.

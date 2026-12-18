@@ -163,3 +163,18 @@ Only SOL in 2025 retained positive net at both costs. All 2024 and 2026 cases we
 
 ### FU-X55 — topic totals
 Read-only public YouTube lookup returned five of twelve distinct manifest IDs. Missing IDs have unknown visibility. Local regression reproduced a private test row inflating 1000 views to 99999. The revised learner aggregates latest per-video counters and reports coverage separately. Cached public observations may be stale. No historical retention or monetization inference. 23 local tests passed, no publishing or deployment.
+
+### FU-X56 — Bind review to downloaded video and preserve unknown audience counters
+PR #4437. 89 checks passed. No channel writes. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X57 — Correct contradictory voice confirmations
+PR #4435. 100 checks passed. Live speech and compound quantities need further verification. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X58 — Recover claimed reminders on disconnect
+PR #4434. Seven checks passed. Browser consent flow remains unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X59 — Reject stale baselines and ambiguous demo reset events
+PR #4436. 87 offline checks passed. Production engine differs from main. No orders placed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X60 — Verify approval provenance for thumbnail comparisons
+PR #4438. Five negative cases failed before repair. Combined VyralX suite passed 110 tests including prior checks. Depends on #4419 and #4437. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
