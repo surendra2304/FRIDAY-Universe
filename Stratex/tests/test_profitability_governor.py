@@ -157,3 +157,34 @@ class TestBarLatch:
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))
+
+
+@pytest.mark.parametrize("available,total,expected", [
+    ("0", "500", 0), (0, "500", 0), (None, "500", 0),
+    ("NaN", "500", 0), ("Infinity", "500", 0), (True, "500", 0),
+    ("9000", "500", 500), ("12", "500", 12), ("12", "NaN", 0),
+    ("12", "Infinity", 0), ("-10", "500", 0),
+])
+def test_binance_entry_margin_requires_available_usdt(available, total, expected):
+    from exchanges.binance_futures_adapter import BinanceFuturesAdapter
+
+    adapter = object.__new__(BinanceFuturesAdapter)
+    adapter._has_credentials = lambda: True
+    adapter._get = lambda *a, **kw: [
+        {"asset": "USDT", "balance": total, "availableBalance": available, "withdrawAvailable": "800"},
+        {"asset": "USDC", "balance": "5000", "availableBalance": "5000"},
+    ]
+    engine = _bare_engine()
+    engine.venues = {"binance_futures": adapter}
+    engine.get_position_count = lambda venue: 0
+    assert engine.get_free_margin("binance_futures") == expected
+    assert engine.can_open_position("binance_futures")[0] is (expected > 0)
+
+
+@pytest.mark.parametrize("margin", [float("inf"), float("nan"), False, True, None])
+def test_invalid_margin_never_permits_entry(margin):
+    engine = _bare_engine()
+    engine.venues = {"binance_futures": object()}
+    engine.get_position_count = lambda venue: 0
+    engine.get_free_margin = lambda venue: margin
+    assert not engine.can_open_position("binance_futures")[0]

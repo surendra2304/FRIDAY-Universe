@@ -735,6 +735,16 @@ class MultiVenueEngine:
         try:
             free = 0.0
             balances = v.get_balance() or {}
+            if venue == "binance_futures":
+                # Multi-asset collateral can inflate even the reported available
+                # USDT balance. Only risk the smaller of free and wallet USDT.
+                wallet = balances["USDT"]
+                if isinstance(wallet.free, bool) or isinstance(wallet.total, bool):
+                    return 0.0
+                available, total = float(wallet.free), float(wallet.total)
+                if not math.isfinite(available) or not math.isfinite(total):
+                    return 0.0
+                return max(0.0, min(available, total))
             for asset, bal in balances.items():
                 free += self._to_usd(v, asset, bal.free)
             return free
@@ -766,7 +776,7 @@ class MultiVenueEngine:
         # is left. Each rejected order costs an API call and log spam; worse,
         # a later success would put the account in liquidation range.
         free = self.get_free_margin(venue)
-        if free <= 0:
+        if type(free) not in (int, float) or not math.isfinite(free) or free <= 0:
             return False, "no free margin on venue"
 
         return True, "OK"
