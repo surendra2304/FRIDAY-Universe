@@ -10,11 +10,11 @@ Example commands with times in IST
 {"type":"voice_command","reminder_consent":true,"command":"What is my IntelX reminder?"}
 ```
 
-The first command uses the first recent sourced IntelX signal. Reconnect with consent to move the same reminder to 10:30 and recall its source. Opt out by sending reminder_consent false. Delivery requires an opted-in connected socket. A failed socket send restores eligibility. The event ID can be used for consumer deduplication. A process crash after reserving delivery but before sending can still lose a notification.
+The first command uses the first recent sourced IntelX signal. Reconnect with consent to move the same reminder to 10:30 and recall its source. Opt out by sending reminder_consent false. Delivery requires an opted-in connected socket. A failed socket send restores eligibility. The event ID can be used for consumer deduplication. A reservation expires after 60 seconds. Socket sends time out after 30 seconds. A verified, consenting session can reclaim an abandoned reservation on its next poll. A crash after sending but before recording confirmation can duplicate a notification. Deduplicate on metadata.id across retries. Successful socket send does not prove that anyone heard the reminder.
 
 The service stores the current reminder and transcript turns locally in ~/.friday/private/reminders.sqlite3. FRIDAY_REMINDER_DB can select another private path shared by workers on one host. The data persists until replaced. The implementation uses ProactiveMemory locally. Remote Memora sync, LiveKit audio and live speaker identification are unverified.
 
-17 local tests passed including 64 concurrent reconnects, 32 independent SQLite clients, disconnected delivery, guest rejection and source removal after scheduling.
+20 local tests passed including 64 concurrent reconnects, 32 independent SQLite clients, disconnected delivery, guest rejection and source removal after scheduling.
 
 ```sh
 PYTHONPATH=src FRIDAY_ENV=test python -m pytest tests/test_fux39.py tests/test_ig_frd_060_signal_brief.py
