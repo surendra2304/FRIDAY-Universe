@@ -464,15 +464,18 @@ class MultiVenueEngine:
             if venue_name == "binance_futures":
                 # USDT-only trading equity: USDT wallet + unrealized PnL.
                 try:
-                    balances = venue.get_balance() or {}
-                    usdt = balances.get("USDT")
-                    if usdt is not None:
-                        pnl = float(summary.get("unrealized_pnl") or 0.0)
-                        equity = float(usdt.total or 0.0) + pnl
-                        if summary.get("unrealized_pnl") not in (None, "") and math.isfinite(pnl):
-                            unrealized[venue_name] = pnl
+                    wallet = float(venue.get_balance()["USDT"].total)
+                    pnl = float(summary.get("unrealized_pnl") or 0.0)
+                    equity = wallet + pnl
+                    if not math.isfinite(equity):
+                        raise ValueError("invalid USDT equity")
+                    if summary.get("unrealized_pnl") not in (None, ""):
+                        unrealized[venue_name] = pnl
                 except Exception:
-                    pass
+                    # The aggregate account figure can include faucet assets.
+                    venues[venue_name] = None
+                    excluded.append(venue_name)
+                    continue
             venues[venue_name] = round(equity, 2)
             total += equity
         return {

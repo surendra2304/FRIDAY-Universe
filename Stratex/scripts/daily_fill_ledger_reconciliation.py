@@ -1018,14 +1018,16 @@ def demo_wallet_window(account, income_rows, fills):
         wallet = next(amount(a["walletBalance"]) for a in account["assets"]
                       if a.get("asset") == "USDT")
         rows = [r for r in income_rows if r["asset"] == "USDT"]
-        reset = max(int(r["time"]) for r in rows if r["incomeType"] == "TRANSFER"
-                    and str(r.get("tranId")) == "0" and amount(r["income"]) == 5000)
+        grants = (r for r in rows if r["incomeType"] == "TRANSFER"
+                  and str(r.get("tranId")) == "0" and amount(r["income"]) == 5000)
+        grant = max(grants, key=lambda r: int(r["time"]))
+        reset = int(grant["time"])
         totals = dict.fromkeys(("REALIZED_PNL", "COMMISSION", "FUNDING_FEE"), Decimal(0))
         for row in rows:
             ts = int(row["time"])
             if ts < reset:
                 continue
-            if ts == reset and row["incomeType"] == "TRANSFER":
+            if row == grant:  # Allow exact pagination duplicates only.
                 continue
             if ts == reset or row["incomeType"] not in totals:
                 return {"status": "UNAVAILABLE", "reason": "ambiguous reset or additional cash flow"}

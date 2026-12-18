@@ -906,3 +906,5 @@ def test_wallet_window_excludes_previous_epoch_and_non_usdt():
     assert job.demo_wallet_window(account, rows[:1], fills)["status"] == "UNAVAILABLE"
     assert job.demo_wallet_window(account, rows, [])["status"] == "DISCREPANCY"
     assert job.demo_wallet_window(account, rows + [event(2500, "TRANSFER", 10)], fills)["status"] == "UNAVAILABLE"
+    for extra in [event(2000, "TRANSFER", 300), dict(event(2000, "TRANSFER", 5000), tranId=1)]:
+        assert job.demo_wallet_window(account, rows + [extra], fills)["status"] == "UNAVAILABLE"
