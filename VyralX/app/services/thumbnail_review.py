@@ -1,6 +1,7 @@
 """Compare two approved uploads using attributed Studio data, never public views."""
 from datetime import datetime, timezone
 import hashlib
+import hmac
 import json
 import math
 from pathlib import Path
@@ -8,7 +9,29 @@ from tempfile import NamedTemporaryFile
 
 from sqlalchemy import select
 
-from app.models import PublishJob
+from app.config import get_settings
+from app.models import PublishJob, RenderJob
+from app.services.youtube import _file_sha256, owner_signature
+
+
+def _verified_upload(db, job):
+    settings = get_settings()
+    render = db.get(RenderJob, job.render_job_id)
+    if (not job.owner_signature or job.attempts < 1 or not render
+            or render.asset_id != job.asset_id or render.status != "completed"):
+        return False
+    try:
+        path = Path(render.output_path).resolve()
+        if settings.render_dir.resolve() not in path.parents or not path.is_file():
+            return False
+        expected = owner_signature(
+            settings, job.id, job.attempts, _file_sha256(path), job.title,
+            job.description, json.loads(job.tags_json or "[]"), job.privacy_status,
+            job.category_id or settings.youtube_category_id, job.scheduled_at,
+        )
+        return hmac.compare_digest(job.owner_signature, expected)
+    except (OSError, ValueError, TypeError, RuntimeError):
+        return False
 
 
 def _utc(value):
@@ -64,14 +87,16 @@ def compare_uploads(db, rows):
     left, right = observations[a], observations[b]
     if left["age_seconds"] != right["age_seconds"]:
         raise ValueError("Compare videos at the same age")
-    jobs = db.execute(select(PublishJob.youtube_video_id, PublishJob.id).where(
+    jobs = db.scalars(select(PublishJob).where(
         PublishJob.status == "uploaded", PublishJob.approved_at.is_not(None),
         PublishJob.youtube_video_id.in_([a, b]),
     )).all()
-    if len(jobs) != 2 or {video for video, _ in jobs} != {a, b}:
+    if len(jobs) != 2 or {job.youtube_video_id for job in jobs} != {a, b}:
         raise ValueError("Require one approved upload per video")
-    for video, job in jobs:
-        observations[video]["publish_job_id"] = job
+    for job in jobs:
+        if not _verified_upload(db, job):
+            raise ValueError("Owner signature cannot be verified against the retained upload")
+        observations[job.youtube_video_id]["publish_job_id"] = job.id
     report = {"observations": observations, "proposal": None, "status": "insufficient_data"}
     if any(r["ctr"] is None or r["average_watch_seconds"] is None for r in (left, right)):
         return report

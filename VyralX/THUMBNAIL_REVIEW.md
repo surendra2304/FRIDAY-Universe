@@ -20,3 +20,5 @@ This mode bypasses channel discovery and API sync. It replaces the specified loc
 ## Evidence for review
 
 23 local tests passed in test_thumbnail_review.py and test_sync_youtube_metrics.py including replay of 10,000 rows, timezone alignment, conflicting rows, unapproved uploads and missing denominators. The server data directory check found no matching analytics export filenames. Actual historical comparison remains open. No channel change or publication occurred.
+
+FU-X60 requires the retained render in the configured render directory and the original signing configuration. Missing files, legacy timestamps without owner signatures, changed upload metadata and rotated keys prevent verification. Exclude those pairs. Never restore an old key for analysis.

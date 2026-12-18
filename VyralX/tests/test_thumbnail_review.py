@@ -5,19 +5,33 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app.models import PublishJob
+from app.models import PublishJob, RenderJob
+from app.config import get_settings
+from app.services.youtube import sign_review
 from app.services.thumbnail_review import compare_uploads, save_review
 
 
 @pytest.fixture
-def db():
+def db(tmp_path, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "youtube_owner_key", "synthetic-test-key-" * 3)
+    monkeypatch.setattr(settings, "render_dir", tmp_path)
     engine = create_engine("sqlite://")
+    RenderJob.__table__.create(engine)
     PublishJob.__table__.create(engine)
     with Session(engine) as session:
         for i, name in enumerate(["a", "b", "unapproved"]):
-            session.add(PublishJob(id=i+1, asset_id=i, render_job_id=i, title=name,
+            path = tmp_path / (name + ".mp4")
+            path.write_bytes(name.encode())
+            render = RenderJob(id=i+1, asset_id=i, preset="shorts", status="completed", output_path=str(path))
+            session.add(render)
+            session.add(PublishJob(id=i+1, asset_id=i, render_job_id=i+1, title=name,
                                    youtube_video_id=name, status="uploaded",
                                    approved_at=datetime(2024, 1, 1, tzinfo=timezone.utc) if i < 2 else None))
+            session.flush()
+            job = session.get(PublishJob, i+1)
+            job.owner_signature = sign_review(settings, job, render)
+            job.attempts = 1
         session.commit()
         yield session
 
@@ -71,3 +85,18 @@ def test_bad_input_preserves_prior_report(db, tmp_path, rows):
     with pytest.raises(ValueError, match="Conflicting"):
         save_review(db, source, target)
     assert target.read_bytes() == prior
+
+@pytest.mark.parametrize("change", ["unsigned", "forged", "file", "attempt", "title"])
+def test_reject_unverifiable_approval(db, rows, change):
+    job = db.get(PublishJob, 1)
+    if change == "file":
+        (get_settings().render_dir / "a.mp4").write_bytes(b"replacement")
+    elif change == "attempt":
+        job.attempts += 1
+    elif change == "title":
+        job.title = "replacement"
+    else:
+        job.owner_signature = None if change == "unsigned" else "0"*64
+    db.commit()
+    with pytest.raises(ValueError, match="signature"):
+        compare_uploads(db, rows)
