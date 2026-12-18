@@ -3075,3 +3075,4 @@ expansion,redesign/expansion.md#FU-X57,FU-X57,Correct contradictory voice confir
 expansion,redesign/expansion.md#FU-X58,FU-X58,Recover claimed reminders on disconnect,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X59,FU-X59,Reject stale baselines and ambiguous demo reset events,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X60,FU-X60,Verify approval provenance for thumbnail comparisons,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X61,FU-X61,Reject over-budget strategies and replay compression breakouts,new scoped integration task,claimed,,,verify independently
