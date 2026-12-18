@@ -54,3 +54,11 @@ def test_same_english_label_and_id_do_not_verify_opposite_outcome():
     record["fired_ts"] = now
     assert worker._delivery_action(record, wrong, now) == "mismatch"
     assert worker._delivery_action(record, ["render 4382 పూర్తి కాలేదు"], now) == "verified"
+
+
+def test_delivery_does_not_skip_negation_or_changed_numbers():
+    from friday.voice.livekit_worker import _spoken_matches_settled as matches
+
+    assert matches("I did send it", ["I did um send it"])
+    assert not matches("I did send it", ["I did not send it"])
+    assert not matches("రేపు 5 గంటలకు", ["రేపు 6 కాదు 5 గంటలకు"])

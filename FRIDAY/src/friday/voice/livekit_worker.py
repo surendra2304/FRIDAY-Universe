@@ -2261,8 +2261,9 @@ def _spoken_matches_settled(settled: str, assistant_texts) -> bool:
     got_tokens = got.split()
     if len(got_tokens) > len(want_tokens) + max(2, len(want_tokens) // 10):
         return False
-    it = iter(got_tokens)
-    return all(any(tok == w for tok in it) for w in want_tokens)
+    # Never skip arbitrary words: "did not send" reverses "did send".
+    fillers = {"uh", "um", "erm", "అం", "ఊ"}
+    return [t for t in got_tokens if t not in fillers] == want_tokens
 
 
 def _delivery_action(record, later_texts, now: float) -> str:
