@@ -200,3 +200,12 @@ PR #4442. Four negative tests failed before repair. 31 targeted tests passed. Fo
 
 ### FU-X64 — Restore health contracts and veto conflicting execution flags
 PR #4443. Reproduced six legacy failures on base. Restored metadata CI coverage and added two deployment suites. All 65 local tests passed with no exchange calls. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X65 — Preserve Telugu signs and number components
+PR #4444. 44 local tests passed. Compound quantities are compared as ordered components. Live audio remains unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X66 — Preserve the last complete learning state on write failure
+PR #4445. 111 local checks passed. Simultaneous writers are outside this test. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X67 — Distinguish unknown unrealized PnL from zero
+PR #4446. 120 local checks passed. Seven live engine methods unmatched in sampled Git history. No server edits. Implemented and locally tested. Independent review, merge, deployment and production verification pending.

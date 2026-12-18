@@ -46,3 +46,6 @@
 - **[FU-X62](redesign/expansion.md#FU-X62)** · Recover abandoned reminder reservations after a worker crash.
 - **[FU-X63](redesign/expansion.md#FU-X63)** · Treat missing safety state as unavailable.
 - **[FU-X64](redesign/expansion.md#FU-X64)** · Restore health contracts and veto conflicting execution flags.
+- **[FU-X65](redesign/expansion.md#FU-X65)** · Preserve Telugu signs and number components.
+- **[FU-X66](redesign/expansion.md#FU-X66)** · Preserve the last complete learning state on write failure.
+- **[FU-X67](redesign/expansion.md#FU-X67)** · Distinguish unknown unrealized PnL from zero.
