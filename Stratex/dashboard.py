@@ -1475,7 +1475,18 @@ def _probe_stratex_database():
     return db_backend, db_status
 
 
-def _stratex_capability_report(engine_data, now_iso):
+def _safety_flags():
+    """Unknown safety state cannot establish trading readiness."""
+    try:
+        from panic_state import is_kill_switch_locked, is_panic_active
+        panic, locked = is_panic_active(), is_kill_switch_locked()
+    except Exception:
+        return None, None
+    return (panic if type(panic) is bool else None,
+            locked if type(locked) is bool else None)
+
+
+def _stratex_capability_report(engine_data, now_iso, flags=None):
     """Derive the REL-004 §2.2 capability report for Stratex (TASK-REL-067).
 
     Every capability is a fresh observed fact, never configuration alone:
@@ -1532,13 +1543,7 @@ def _stratex_capability_report(engine_data, now_iso):
             engine_detail,
         )
 
-    try:
-        from panic_state import is_kill_switch_locked, is_panic_active
-        panic = is_panic_active()
-        locked = is_kill_switch_locked()
-    except Exception:
-        panic = False
-        locked = False
+    panic, locked = flags if flags is not None else _safety_flags()
     reasons = list(engine_data.get("capability_reasons") or [])
     trading_capable = bool(engine_data.get("trading_capable", False))
     if panic:
@@ -1547,6 +1552,9 @@ def _stratex_capability_report(engine_data, now_iso):
     elif locked:
         trading_capable = False
         reasons.append("KILL_SWITCH_LOCKED: kill switch is locked")
+    if panic is None or locked is None:
+        trading_capable = False
+        reasons.append("SAFETY_STATE_UNKNOWN: safety checks unavailable")
     if trading_capable:
         capable_entry = _entry(
             "ok",
@@ -1629,11 +1637,14 @@ def _health_payload(evidence_class):
     now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
     # TASK-REL-067: status is derived from the capability report, never
     # constant. All pre-existing fields are kept byte-for-byte in meaning.
+    flags = _safety_flags()
     capabilities, dependencies, derived_status, db_backend, db_status = (
-        _stratex_capability_report(engine_data, now_iso)
+        _stratex_capability_report(engine_data, now_iso, flags)
     )
     return {
         "status": derived_status,
+        "panic_active": flags[0],
+        "kill_switch_locked": flags[1],
         "service": "stratex",
         "version": getattr(config, "VERSION", "2.2.0"),
         "dashboard": "online",
@@ -1702,16 +1713,6 @@ def health_readiness():
     """
     try:
         payload = _health_payload("engine_readiness")
-        try:
-            from panic_state import is_kill_switch_locked, is_panic_active
-            panic = is_panic_active()
-            locked = is_kill_switch_locked()
-        except Exception:
-            panic = False
-            locked = False
-
-        payload["panic_active"] = panic
-        payload["kill_switch_locked"] = locked
         # Database backend and connectivity come from the same live probe
         # _health_payload already ran (REL-004 §2.5: /ready consumes the
         # capability checks instead of re-probing). The values are identical
@@ -1724,8 +1725,8 @@ def health_readiness():
         ready = (
             payload["engine_healthy"]
             and payload.get("engine_trading_capable", False)
-            and not panic
-            and not locked
+            and payload["panic_active"] is False
+            and payload["kill_switch_locked"] is False
         )
         # Production readiness: non-Oracle backend must return 503
         is_prod = False
