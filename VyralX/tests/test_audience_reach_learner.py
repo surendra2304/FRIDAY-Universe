@@ -147,3 +147,29 @@ def test_interrupted_save_preserves_last_complete_learning_state(tmp_path, monke
     assert resumed.state["total_drafts_created"] == 1
     resumed.record_draft_created("second", "science", {})
     assert AudienceReachLearner(path).state["total_drafts_created"] == 2
+
+
+def test_legacy_nonfinite_schedule_does_not_block_next_draft(tmp_path):
+    import json
+    import math
+
+    path = tmp_path / "learning_state.json"
+    # The previous writer used Python's default JSON encoder, which writes NaN.
+    legacy = {
+        "total_drafts_created": 1,
+        "history": [
+            {
+                "video_id": "previous",
+                "topic": "science",
+                "target_schedule": {"optional_score": float("nan")},
+            }
+        ],
+    }
+    path.write_text(json.dumps(legacy, indent=2), encoding="utf-8")
+
+    learner = AudienceReachLearner(path)
+    learner.record_draft_created("next", "science", {})
+    resumed = AudienceReachLearner(path)
+    assert resumed.state["total_drafts_created"] == 2
+    assert [item["video_id"] for item in resumed.state["history"]] == ["previous", "next"]
+    assert math.isnan(resumed.state["history"][0]["target_schedule"]["optional_score"])

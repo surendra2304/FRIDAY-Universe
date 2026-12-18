@@ -205,7 +205,7 @@ class AudienceReachLearner:
         from app.services.youtube import _atomic_private_write
 
         try:
-            _atomic_private_write(self.state_file, json.dumps(self.state, indent=2, allow_nan=False))
+            _atomic_private_write(self.state_file, json.dumps(self.state, indent=2))
         except (OSError, ValueError, TypeError):
             # A retry on the same learner must not count the failed draft twice.
             self.state = self._load_state()
