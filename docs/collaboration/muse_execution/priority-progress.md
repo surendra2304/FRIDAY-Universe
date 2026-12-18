@@ -84,3 +84,17 @@ Neither new signal approved. Freeze this result and require fresh independent da
 - Queried IN and US mostPopular charts. The API discovery path prioritizes average views/hour on eligible uploads in the last 72h. Regional chart helper is separate and does not license sources. Shorts project ASS captions support three-word groups and active-word emphasis. 146 discovery and caption tests passed. A new approved end-to-end video is outstanding.
 - Demo snapshot 2026-12-18T02:53:47Z had a $95.0616 residual. Zero later fills at check. The cutoff fix prevents future timing errors but does not explain this residual. Unrealized unavailable at matching timestamp. Avoid promotion until explained.
 - Voice verbatim checks restrict skipped fillers. Combined voice and scorecard tests passed 46. Live speech test outstanding.
+
+### FU-X47 — rejected in historical simulation
+
+Frozen rule 702911a41. Binance spot 4h USDT monthly klines from January through November 2026. Per symbol prepend 150 December 2025 warmup bars and score 2,004 continuous bars using demo_validation._score(frame, 150, "trend_reclaim", 0.005, costs) for each _scenarios() cost engine. Initial paper capital $10,000. No funding modeled.
+
+|Pair|Trades|Net 32/56 bps USD|Profit factor 32/56|Max drawdown % 32/56|
+|---|---:|---:|---:|---:|
+|BTC|56|-864.28 / -1240.32|0.618 / 0.503|9.77 / 13.46|
+|ETH|54|-204.87 / -516.08|0.897 / 0.761|7.39 / 8.36|
+|SOL|59|-782.70 / -1066.92|0.652 / 0.561|12.07 / 14.13|
+
+No promotion. Do not reuse these dates as an untouched test for a revised rule. The new selection regression reproduced a training stress loser being selected before the fix. After filtering and ranking by stressed training scores, 80 local Stratex tests passed. Snapshot 2026-12-18T06:54:46Z still has a $98.3978 reconciliation gap with no matching unrealized value.
+
+FU-X44 source to ASS timing regression included in 210 passing local VyralX tests. FU-X46 failed-action paraphrase regression included in 52 passing FRIDAY tests. Independent live verification outstanding for both.
