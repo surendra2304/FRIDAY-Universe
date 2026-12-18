@@ -157,3 +157,15 @@ def test_contradictions_require_correction_and_fail_verification():
         record["fired_ts"] = now
         assert worker._delivery_action(record, [spoken], now) == "mismatch"
         assert worker._delivery_action(record, [settled], now) == "verified"
+
+
+def test_telugu_signs_and_teens_must_survive_memory_dispatch():
+    from friday.voice.transcript_tokens import numeric_values
+    grounded = brain_bridge._payload_grounded
+    assert not grounded("temperature 5", "temperature మైనస్ ౫")
+    assert not grounded("temperature 5", "temperature ప్లస్ ఐదు")
+    assert grounded("temperature -5", "temperature మైనస్ ఐదు")
+    assert not grounded("room number", "room number పదిహేను")
+    assert numeric_values("మైనస్ పదకొండు ప్లస్ పన్నెండు") == ["-11", "+12"]
+    assert numeric_values("మైనస్ ఐదు వందలు") != numeric_values("-5")
+    assert numeric_values("పదిహేను నిమిషాలు") == ["15"]

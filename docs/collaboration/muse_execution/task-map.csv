@@ -3079,3 +3079,6 @@ expansion,redesign/expansion.md#FU-X61,FU-X61,Reject over-budget strategies and 
 expansion,redesign/expansion.md#FU-X62,FU-X62,Recover abandoned reminder reservations after a worker crash,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X63,FU-X63,Treat missing safety state as unavailable,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X64,FU-X64,Restore health contracts and veto conflicting execution flags,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X65,FU-X65,Preserve Telugu signs and number components,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X66,FU-X66,Preserve the last complete learning state on write failure,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X67,FU-X67,Distinguish unknown unrealized PnL from zero,new scoped integration task,claimed,,,verify independently

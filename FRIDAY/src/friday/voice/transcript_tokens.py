@@ -10,14 +10,25 @@ _NUMBER_WORDS = {
     for words in (
         "zero one two three four five six seven eight nine ten eleven twelve thirteen "
         "fourteen fifteen sixteen seventeen eighteen nineteen",
-        "సున్నా ఒకటి రెండు మూడు నాలుగు ఐదు ఆరు ఏడు ఎనిమిది తొమ్మిది పది",
+        "సున్నా ఒకటి రెండు మూడు నాలుగు ఐదు ఆరు ఏడు ఎనిమిది తొమ్మిది పది "
+        "పదకొండు పన్నెండు పదమూడు పద్నాలుగు పదిహేను పదహారు పదిహేడు పద్దెనిమిది పంతొమ్మిది",
     )
     for value, word in enumerate(words.split())
 }
 _NUMBER_WORDS.update(zip("twenty thirty forty fifty sixty seventy eighty ninety".split(),
                          map(str, range(20, 100, 10))))
+_NUMBER_WORDS.update(zip(
+    "ఇరవై ముప్పై నలభై యాభై అరవై డెబ్బై ఎనభై తొంభై".split(),
+    map(str, range(20, 100, 10)),
+))
+# Preserve scale markers separately. Never mistake five hundred for five.
+_NUMBER_WORDS.update({
+    "వంద": "hundred", "వందలు": "hundred", "వెయ్యి": "thousand", "వేలు": "thousand",
+    "లక్ష": "lakh", "లక్షలు": "lakh", "కోటి": "crore", "కోట్లు": "crore",
+    "పాయింట్": "point",
+})
 _NUMBER = re.compile(
-    r"(?:(?P<sign>[+-]|\bminus\b|\bnegative\b|\bplus\b)\s*)?"
+    r"(?:(?P<sign>[+-]|\bminus\b|\bnegative\b|\bplus\b|(?<![a-z\u0c00-\u0c7f])(?:మైనస్|ప్లస్)(?=\s|[0-9]))\s*)?"
     r"(?P<value>[0-9]+(?:[,.:/][0-9]+)*|(?<![a-z\u0c00-\u0c7f])(?:"
     + "|".join(_NUMBER_WORDS)
     + r"|hundred|thousand|million|billion|lakh|crore|point)(?![a-z\u0c00-\u0c7f]))"
@@ -43,9 +54,9 @@ def numeric_values(text: str) -> list[str]:
     values = []
     for match in _NUMBER.finditer(normalized):
         sign, value, clock = match.groups()
-        if sign in ("negative", "minus"):
+        if sign in ("negative", "minus", "మైనస్"):
             sign = "-"
-        elif sign == "plus":
+        elif sign in ("plus", "ప్లస్"):
             sign = "+"
         values.append((sign or "") + _NUMBER_WORDS.get(value, value) + (clock or "").replace(".", ""))
     return values
