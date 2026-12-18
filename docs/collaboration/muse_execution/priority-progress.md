@@ -130,3 +130,15 @@ VyralX/tools/krampus_review.md records the CC BY-SA source, changes, attribution
 
 ### FU-X52 — numeric memory guard
 The original mock bridge accepted 71 instead of Telugu 17. After the repair, the mismatched request results in zero dispatches and the correct request in one. Verified all 10,000 numeric comparison pairs for 0 through 99 using Telugu versus ASCII digits. The local voice workflow tests passed 835 with one skip. The check is conservative for multi-fact turns and uses digit strings, not a spoken-number parser. It requires an initial transcript. Consent-based voice verification remains open.
+
+### FU-X53 — execution costs in the stop budget
+
+Use the FU-X49 archive instructions. For the original sizing use commit 18e64f2b5. In this revision, divide the stop budget by price distance plus fee, spread and slippage on both legs, retaining the one-times notional cap. No advance knowledge of funding or gaps. All four ordinary and stressed long and short control cases now book a 50 USDT loss against the 50 USDT budget. The separate gap case exceeds the budget and records the excess. Local regression suite passed 101 tests.
+
+|Pair|Net ordinary / stress USDT|Drawdown ordinary / stress|Over-budget trades ordinary / stress|Largest overrun ordinary / stress USDT|
+|---|---:|---:|---:|---:|
+|BTC|−577.67 / −768.96|7.56% / 9.17%|8 / 8|2.54 / 2.31|
+|ETH|−86.26 / −293.40|6.36% / 6.44%|16 / 16|3.07 / 2.79|
+|SOL|−661.51 / −816.42|10.62% / 11.38%|18 / 18|3.80 / 3.69|
+
+All three historical replays still fail. Lower losses reflect changed sizing. No evidence of positive expectancy. No deployment or demo promotion.

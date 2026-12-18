@@ -162,3 +162,36 @@ def test_short_receives_positive_funding_before_end_of_data():
     frame = candles().assign(funding_per_unit=[0., 1., .05, 0.])
     out = evaluate_candidate(frame, "test", signal_fn=sell)
     assert out["funding_cost"] == pytest.approx(-.05 * out["trades"][0]["quantity"])
+
+
+@pytest.mark.parametrize("side", ["BUY", "SELL"])
+@pytest.mark.parametrize("scenario", ["taker", "stress"])
+def test_stop_budget_includes_round_trip_friction(side, scenario):
+    from demo_validation import _scenarios
+    from types import SimpleNamespace
+
+    frame = candles()
+    stop = 99. if side == "BUY" else 103.
+    frame.loc[1, ["high", "low"]] = [104., 98.]
+
+    def once(history):
+        if len(history) == 1:
+            return SimpleNamespace(side=side, sl=stop, tp=110. if side == "BUY" else 90.)
+
+    result = evaluate_candidate(frame, "test", signal_fn=once, starting_capital=10000,
+                                risk_fraction=.005, cost_engine=_scenarios()[scenario])
+    trade = result["trades"][0]
+    assert trade["exit_reason"] == "STOP"
+    assert trade["net_pnl"] == pytest.approx(-50)
+    assert trade["budget_overrun"] == pytest.approx(0, abs=1e-8)
+
+
+def test_stop_gap_records_real_loss_beyond_budget():
+    frame = candles()
+    frame.loc[2, ["open", "low"]] = [93., 92.]
+    result = evaluate_candidate(frame, "test", signal_fn=signal_on_first_bar,
+                                starting_capital=10000, risk_fraction=.005)
+    trade = result["trades"][0]
+    assert trade["exit_price"] == 93
+    assert trade["net_pnl"] < -50
+    assert trade["budget_overrun"] == pytest.approx(-trade["net_pnl"] - 50)
