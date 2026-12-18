@@ -169,7 +169,20 @@ async def voice_events(socket, verified, reminders=owner_reminder):
     consent = False
     while True:
         if consent:
-            event = await asyncio.to_thread(reminders.poll, owner=verified(), consent=consent)
+            # Cancelling the reader cannot stop a worker that is claiming a reminder.
+            poll = asyncio.create_task(asyncio.to_thread(reminders.poll, owner=verified(), consent=consent))
+            try:
+                event = await asyncio.shield(poll)
+            except asyncio.CancelledError:
+                while not poll.done():
+                    try:
+                        await asyncio.shield(poll)
+                    except asyncio.CancelledError:
+                        continue
+                event = poll.result()
+                if event:
+                    await asyncio.to_thread(reminders.release_failed_send, event["metadata"])
+                raise
             if event:
                 try:
                     await socket.send_json(event)
