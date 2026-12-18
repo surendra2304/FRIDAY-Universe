@@ -40,7 +40,7 @@ def fetch_video_metrics(video_ids: list[str]) -> list[dict]:
                 response.raise_for_status()
                 items = response.json().get("items", [])
                 for item in items:
-                    stats = item.get("statistics", {})
+                    stats = item.get("statistics") or {}
                     views = int(stats.get("viewCount", 0))
                     likes = int(stats.get("likeCount", 0))
                     comments = int(stats.get("commentCount", 0))
@@ -49,6 +49,7 @@ def fetch_video_metrics(video_ids: list[str]) -> list[dict]:
                         "privacy": (item.get("status") or {}).get("privacyStatus", "unknown"),
                         "title": item.get("snippet", {}).get("title", ""),
                         "view_count": views,
+                        "view_count_reported": "viewCount" in stats,
                         "like_count": likes,
                         "comment_count": comments,
                         "engagement_rate": calculate_engagement_rate(views, likes, comments),

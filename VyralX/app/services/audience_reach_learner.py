@@ -131,14 +131,14 @@ def fetch_live_youtube_telemetry(video_ids: list[str]) -> list[dict[str, Any]]:
             req = yt.videos().list(part="snippet,statistics,status", id=",".join(batch))
             resp = req.execute()
             for item in resp.get("items", []):
-                stats = item.get("statistics", {})
+                stats = item.get("statistics") or {}
                 status = item.get("status", {})
                 snippet = item.get("snippet", {})
-                views = int(stats.get("viewCount", 0))
+                views = int(stats["viewCount"]) if "viewCount" in stats else None
                 likes = int(stats.get("likeCount", 0))
                 comments = int(stats.get("commentCount", 0))
                 privacy = status.get("privacyStatus", "unknown")
-                rate = ((likes + comments) / max(1, views)) * 100.0 if views > 0 else 0.0
+                rate = ((likes + comments) / max(1, views)) * 100.0 if views and views > 0 else 0.0
 
                 telemetry.append({
                     "yt_id": item.get("id"),
@@ -163,7 +163,7 @@ def fetch_live_youtube_telemetry(video_ids: list[str]) -> list[dict[str, Any]]:
             telemetry.append({
                 "yt_id": r.get("youtube_video_id"),
                 "title": r.get("title", ""),
-                "views": r.get("view_count", 0),
+                "views": r.get("view_count") if r.get("view_count_reported", True) else None,
                 "likes": r.get("like_count", 0),
                 "comments": r.get("comment_count", 0),
                 "privacy": r.get("privacy", "unknown"),

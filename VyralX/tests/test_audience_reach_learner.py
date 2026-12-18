@@ -94,3 +94,56 @@ def test_public_totals_are_stable_across_polls_and_partial_reads(tmp_path, monke
     summary = learner.refresh_and_learn(manifest)
     assert summary["coverage"]["fresh_public_views"] == 900
     assert summary["coverage"]["cached_public"] == 0
+
+
+def test_partial_oauth_statistics_does_not_replace_cached_count(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    statistics = {"viewCount": "125", "likeCount": "3", "commentCount": "1"}
+    status = {"privacyStatus": "public"}
+    item = {"id": "fixture01", "status": status, "statistics": statistics}
+    response = SimpleNamespace(execute=lambda: {"items": [item]})
+    client = SimpleNamespace(videos=lambda: SimpleNamespace(list=lambda **_: response))
+    monkeypatch.setitem(sys.modules, "app.services.youtube", SimpleNamespace(youtube_service=lambda: client))
+
+    learner = AudienceReachLearner(tmp_path / "cached.json")
+    manifest = [{"yt_id": "fixture01", "topic": "music"}]
+    learner.refresh_and_learn(manifest)
+    statistics.clear()
+    summary = learner.refresh_and_learn(manifest)
+    assert summary["coverage"]["cached_public"] == 1
+    assert learner.state["topic_performance"]["music"]["impressions_views"] == 125
+
+    statistics["viewCount"] = "0"
+    summary = learner.refresh_and_learn(manifest)
+    assert summary["coverage"]["fresh_public"] == 1
+    assert learner.state["topic_performance"]["music"]["impressions_views"] == 0
+
+    statistics.clear()
+    status["privacyStatus"] = "private"
+    summary = learner.refresh_and_learn(manifest)
+    assert summary["coverage"]["unavailable_or_nonpublic"] == 1
+    assert "music" not in learner.state["topic_performance"]
+
+
+def test_partial_api_key_statistics_does_not_replace_cached_count(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    def unavailable():
+        raise RuntimeError("fixture OAuth unavailable")
+
+    record = {"youtube_video_id": "fixture01", "privacy": "public",
+              "view_count": 125, "view_count_reported": True, "like_count": 3, "comment_count": 1}
+    monkeypatch.setitem(sys.modules, "app.services.youtube", SimpleNamespace(youtube_service=unavailable))
+    monkeypatch.setitem(sys.modules, "app.services.youtube_analytics",
+                        SimpleNamespace(fetch_video_metrics=lambda _: [record]))
+
+    learner = AudienceReachLearner(tmp_path / "cached.json")
+    manifest = [{"yt_id": "fixture01", "topic": "music"}]
+    learner.refresh_and_learn(manifest)
+    record.update(view_count=0, view_count_reported=False)
+    summary = learner.refresh_and_learn(manifest)
+    assert summary["coverage"]["cached_public"] == 1
+    assert learner.state["topic_performance"]["music"]["impressions_views"] == 125
