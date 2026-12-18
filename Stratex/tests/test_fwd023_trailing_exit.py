@@ -369,6 +369,12 @@ class _ExecEngine:
     def get_venue_equity(self, venue):
         return 10_000.0
 
+    def get_venue_trading_equity(self, venue):
+        # TASK-STR-USDT-001: the daemon sizes on TRADING
+        # equity; this fake has no faucet assets, so trading
+        # equity == venue equity.
+        return 10_000.0
+
     def get_free_margin(self, venue):
         return 1_000_000.0
 
@@ -410,6 +416,17 @@ def _no_pause(monkeypatch):
     monkeypatch.setattr("trading_pause.is_trading_paused", lambda: False)
     monkeypatch.setattr("panic_state.is_panic_active", lambda: False)
     monkeypatch.setattr("panic_state.is_kill_switch_locked", lambda: False)
+    # TASK-STR-USDT-001: these tests isolate the trailing-exit
+    # contract (FWD-023); the sleeve reservation (which blocks
+    # non-sleeve entries in the 5 sleeve symbols) is pinned in
+    # test_str_usdt_sizing_and_sleeve_reservation.py, so it is
+    # disabled here.
+    from autonomy.run_daemon import StratexTradingEngine
+
+    monkeypatch.setattr(
+        StratexTradingEngine, "_sleeve_reserved_symbols",
+        lambda self: frozenset(),
+    )
 
 
 @pytest.fixture
@@ -790,6 +807,12 @@ class _ScanEngine:
     def get_venue_equity(self, venue):
         return 100_000.0
 
+    def get_venue_trading_equity(self, venue):
+        # TASK-STR-USDT-001: the daemon sizes on TRADING
+        # equity; this fake has no faucet assets, so trading
+        # equity == venue equity.
+        return 100_000.0
+
     def get_candles(self, venue, symbol, tf, limit):
         return self._candles
 
@@ -887,6 +910,15 @@ def test_scan_gate_exempts_only_declared_trailing(monkeypatch, tmp_path):
         "STRATEX_TRAILING_STATE_FILE", str(tmp_path / "trailing_positions.json")
     )
     monkeypatch.setattr(run_daemon, "strategy_registry", _GateFakeRegistry())
+    # TASK-STR-USDT-001: this test isolates the scan gate for declared
+    # trailing exits (FWD-023); the sleeve reservation (which blocks
+    # non-sleeve entries in the 5 sleeve symbols) is pinned in
+    # test_str_usdt_sizing_and_sleeve_reservation.py, so it is
+    # disabled here.
+    monkeypatch.setattr(
+        StratexTradingEngine, "_sleeve_reserved_symbols",
+        lambda self: frozenset(),
+    )
 
     engine = _ScanEngine(_scan_candles())
     d = StratexTradingEngine.__new__(StratexTradingEngine)
