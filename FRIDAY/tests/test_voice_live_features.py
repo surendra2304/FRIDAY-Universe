@@ -516,6 +516,9 @@ def test_cli_voice_override_message_is_omitted_from_startup(monkeypatch, capsys)
     monkeypatch.setenv("FRIDAY_VOICE_ENABLED", "false")
 
     voice_session_inst = _mock.MagicMock()
+    # The startup stub exits before connecting. Both background listeners await this.
+    import asyncio
+    voice_session_inst._connected_event = asyncio.Event()
     voice_session_inst.run_live_loop = _mock.AsyncMock(return_value=None)
     mock_cls = _mock.MagicMock(return_value=voice_session_inst)
 
