@@ -142,3 +142,21 @@ Use the FU-X49 archive instructions. For the original sizing use commit 18e64f2b
 |SOL|−661.51 / −816.42|10.62% / 11.38%|18 / 18|3.80 / 3.69|
 
 All three historical replays still fail. Lower losses reflect changed sizing. No evidence of positive expectancy. No deployment or demo promotion.
+
+### FU-X54 — reject the quiet-day breakout
+
+Frozen at bdbe4855e. No parameter search. Use FU-X49 archive paths plus the 216 checksum-verified monthly ZIPs in compression_2024.json and compression_2025.json. Run `python Stratex/compression_paper.py ROOT YEAR` separately for each year. Use 150 warmup bars and 10,000 USDT per market per run. The previously used 2026 dates end in November. This is a historical sensitivity test only. Both costs include signed historical funding with opening marks as proxies.
+
+|Year|Pair|Trades|Net 32 bps|Net 56 bps|Drawdown 56 bps (%)|
+|---|---|---:|---:|---:|---:|
+|2024|BTCUSDT|24|-136.28|-171.05|3.09|
+|2024|ETHUSDT|20|-300.45|-313.57|3.29|
+|2024|SOLUSDT|16|-208.63|-215.77|3.04|
+|2025|BTCUSDT|24|-300.12|-324.39|3.56|
+|2025|ETHUSDT|21|26.34|-2.61|1.62|
+|2025|SOLUSDT|15|285.01|256.76|1.35|
+|2026|BTCUSDT|18|-21.73|-63.13|1.69|
+|2026|ETHUSDT|25|-3.99|-50.36|2.20|
+|2026|SOLUSDT|15|-190.41|-200.61|2.55|
+
+Only SOL in 2025 retained positive net at both costs. All 2024 and 2026 cases were negative. Excluded from automatic selection and no orders. 29 local tests passed.
