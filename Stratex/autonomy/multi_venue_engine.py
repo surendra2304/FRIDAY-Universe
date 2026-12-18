@@ -1022,7 +1022,27 @@ class MultiVenueEngine:
                         net = gross
                         pnl_info = None
                         adapter = self.venues[venue]
-                        if hasattr(adapter, "get_realized_pnl"):
+                        from measurement import fill_ledger as _fl
+                        entry_order_id = ""
+                        if venue == "binance_futures" and hasattr(adapter, "get_order_pair_pnl"):
+                            try:
+                                tag = _fl.attributed_position_tag(
+                                    venue, symbol, side=pos.side, qty=qty,
+                                    entry_price=pos.entry_price, engine="daemon",
+                                )
+                                # The same strategy may reopen at the same price and size.
+                                # A previous position's tag must not identify this entry.
+                                if (tag and tag.get("strategy") == strat and opened_at
+                                        and abs(float(tag["ts"]) * 1000 - opened_at) <= 120_000):
+                                    entry_order_id = str(tag.get("order_id") or "")
+                                pnl_info = adapter.get_order_pair_pnl(
+                                    symbol, entry_order_id, str(getattr(result, "order_id", "") or ""),
+                                    qty, close_side,
+                                )
+                            except Exception:
+                                # Missing or inconsistent evidence uses the labeled estimate below.
+                                pnl_info = None
+                        elif hasattr(adapter, "get_realized_pnl"):
                             try:
                                 pnl_info = adapter.get_realized_pnl(
                                     symbol, since_ms=opened_at or None
@@ -1050,7 +1070,6 @@ class MultiVenueEngine:
                             ) * qty * rate
                             net = gross - fees
                         self.book_reconciled_pnl(venue, symbol, net)
-                        from measurement import fill_ledger as _fl
 
                         _fl.append_fill({
                             "strategy": strat,
@@ -1068,6 +1087,7 @@ class MultiVenueEngine:
                             "fees_source": fees_source,
                             "net_pnl": net,
                             "exit_reason": "ENGINE_CLOSE",
+                            "entry_order_id": entry_order_id,
                             "order_id": str(getattr(result, "order_id", "") or ""),
                         })
                     except Exception as e:

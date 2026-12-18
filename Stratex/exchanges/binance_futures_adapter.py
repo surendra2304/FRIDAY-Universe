@@ -495,6 +495,55 @@ class BinanceFuturesAdapter(BaseExchange):
             return []
         return data
 
+    def get_order_pair_pnl(self, symbol, entry_id, exit_id, quantity, close_side):
+        """Require complete USD-M entry and exit fills from one recent trade page.
+
+        A position timestamp can follow its first fill. Match exact order IDs
+        instead of adding opening fees to a time window that may include them.
+        """
+        from decimal import Decimal, InvalidOperation
+
+        if not entry_id or not exit_id or entry_id == exit_id or close_side not in ("BUY", "SELL"):
+            return None
+        sides = {entry_id: "BUY" if close_side == "SELL" else "SELL", exit_id: close_side}
+        sizes = dict.fromkeys(sides, Decimal(0))
+        gross = fees = proceeds = Decimal(0)
+        seen = {}
+        try:
+            for row in self.get_user_trades(symbol, limit=1000):
+                order = str(row["orderId"])
+                if order not in sides:
+                    continue
+                if (row["symbol"] != symbol or row["side"] != sides[order]
+                        or row["commissionAsset"] != "USDT" or row["id"] in (None, "")):
+                    return None
+                trade_id = str(row["id"])
+                if trade_id in seen:
+                    if seen[trade_id] != row:
+                        return None
+                    continue
+                seen[trade_id] = row
+                size, price, fee, pnl = (
+                    Decimal(str(row[key])) for key in ("qty", "price", "commission", "realizedPnl")
+                )
+                if not all(v.is_finite() for v in (size, price, fee, pnl)):
+                    return None
+                if size <= 0 or price <= 0 or fee < 0 or (order == entry_id and pnl != 0):
+                    return None
+                sizes[order] += size
+                fees += fee
+                if order == exit_id:
+                    gross += pnl
+                    proceeds += size * price
+            target = Decimal(str(quantity))
+            if target <= 0 or any(size != target for size in sizes.values()):
+                return None
+            values = dict(gross=float(gross), fees=float(fees), net=float(gross - fees),
+                          last_price=float(proceeds / target), trades=len(seen))
+            return values if all(math.isfinite(v) for v in values.values()) else None
+        except (KeyError, TypeError, ValueError, InvalidOperation, OverflowError):
+            return None
+
     def get_realized_pnl(self, symbol: str, since_ms: Optional[int] = None) -> Dict[str, Any]:
         """Sum realised PnL and commission from the account's own trade history.
 

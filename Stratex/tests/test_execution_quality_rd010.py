@@ -323,3 +323,47 @@ def test_import_stamps_unknown_without_fill_list(state_dir):
     assert counts["imported"] == 1
     row = fill_ledger.read_fills()[0]
     assert row["fees_scope"] == "unknown"
+
+
+@pytest.mark.parametrize("issue", ["none", "partial", "conflict", "foreign_fee", "missing_exit", "wrong_side", "stale_tag"])
+def test_tagged_demo_close_matches_both_orders_once(state_dir, issue):
+    from exchanges.binance_futures_adapter import BinanceFuturesAdapter
+    venue = _CloseVenueWithPnl(None, pnl_info={"gross": 888, "trades": 1})
+    engine = _engine_with_position(venue)
+    fill_ledger.append_position_tag({
+        "engine": "daemon", "venue": "binance_futures", "symbol": "BTCUSDT",
+        "strategy": "strategy_test", "side": "LONG", "qty": .5,
+        "entry_price": 100, "order_id": "OPEN-1",
+        "ts": 1_700_000_000 - (121 if issue == "stale_tag" else 0),
+    })
+    def trade(i, order, side, qty, fee, gross, price):
+        return dict(id=i, symbol="BTCUSDT", orderId=order, side=side, qty=qty,
+                    commission=fee, commissionAsset="USDT", realizedPnl=gross,
+                    price=price, time=1_700_000_000_000 + i - 2)
+
+    first = trade(1, "OPEN-1", "BUY", ".2", ".01", "0", "100")
+    second = trade(2, "OPEN-1", "BUY", ".3", ".02", "0", "100")
+    close = trade(3, "CLOSE-1", "SELL", ".5", ".03", "-5", "90")
+    rows = [close, first, second, dict(first), dict(close, id=4, orderId="unrelated")]
+    if issue == "partial":
+        rows.remove(second)
+    elif issue == "conflict":
+        rows.append(dict(first, commission=".99"))
+    elif issue == "foreign_fee":
+        close["commissionAsset"] = "BNB"
+    elif issue == "missing_exit":
+        rows.remove(close)
+    elif issue == "wrong_side":
+        close["side"] = "BUY"
+    calls = []
+    venue.get_user_trades = lambda symbol, **kw: calls.append(kw) or rows
+    venue.get_order_pair_pnl = BinanceFuturesAdapter.get_order_pair_pnl.__get__(venue)
+    assert engine.close_position("binance_futures", "BTCUSDT")
+    (row,) = fill_ledger.read_fills()
+    assert calls == ([] if issue == "stale_tag" else [{"limit": 1000}])
+    assert row["entry_order_id"] == ("" if issue == "stale_tag" else "OPEN-1")
+    assert row["fees_source"] == ("broker" if issue == "none" else "estimate")
+    assert row["gross_pnl"] == -5
+    if issue == "none":
+        assert row["fees"] == pytest.approx(.06)
+        assert row["net_pnl"] == pytest.approx(-5.06)
