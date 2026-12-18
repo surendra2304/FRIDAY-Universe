@@ -642,6 +642,7 @@ def process_publish_job(job_id: int) -> None:
             job.status = "uncertain" if upload_session_checkpoint_exists(job.id) else "pending_approval"
             job.error = "Explicit YouTube owner approval required"
             job.approved_at = None
+            job.owner_signature = None
             job.updated_at = utcnow()
             db.commit()
             return
@@ -691,6 +692,7 @@ def process_publish_job(job_id: int) -> None:
             job.description = refreshed_description
             job.status = "pending_approval"
             job.approved_at = None
+            job.owner_signature = None
             job.started_at = None
             job.completed_at = None
             job.attempts = max(0, job.attempts - 1)

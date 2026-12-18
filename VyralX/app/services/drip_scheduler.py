@@ -37,25 +37,48 @@ def compute_next_drip_slots(count: int = 5, start_time: datetime | None = None) 
 
 
 def get_queued_publication_schedule() -> list[dict[str, Any]]:
-    """Fetch unreleased rendered jobs and map them to their scheduled drip slots."""
+    """Show stored requests separately from unapproved slot suggestions."""
     with SessionLocal() as db:
         pending_jobs = (
             db.query(PublishJob)
-            .filter(PublishJob.status.in_(["pending", "failed"]))
+            .filter(PublishJob.status.in_(["pending", "failed", "pending_approval", "queued", "uploading"]))
             .order_by(PublishJob.id.asc())
             .all()
         )
 
-        slots = compute_next_drip_slots(count=len(pending_jobs))
+        now = datetime.now(timezone.utc)
+        ist = timezone(timedelta(hours=5, minutes=30))
+        requested = {}
+        invalid = set()
+        for job in pending_jobs:
+            if not job.scheduled_at:
+                continue
+            try:
+                parsed = datetime.fromisoformat(job.scheduled_at.replace("Z", "+00:00"))
+                if parsed.utcoffset() is None or parsed <= now:
+                    raise ValueError("missing timezone or stale schedule")
+                requested[job.id] = parsed.astimezone(timezone.utc)
+            except ValueError:
+                invalid.add(job.id)
+        reserved = set(requested.values())
+        free = (slot for slot in compute_next_drip_slots(len(pending_jobs), now)
+                if slot not in reserved)
         schedule = []
-        for job, slot in zip(pending_jobs, slots):
+        for job in pending_jobs:
+            when = requested.get(job.id)
+            active = job.status in {"queued", "uploading"} and job.approved_at and job.owner_signature
+            slot = when if active else None
+            suggest = not job.scheduled_at and job.status in {"pending", "failed", "pending_approval"}
             render = db.query(RenderJob).filter(RenderJob.id == job.render_job_id).first()
             schedule.append({
                 "publish_job_id": job.id,
                 "title": job.title,
                 "render_file": render.output_path if render else "unknown",
-                "scheduled_slot_utc": slot.isoformat(),
-                "scheduled_slot_ist": (slot + timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d %I:%M %p IST"),
+                "requested_slot_utc": when.isoformat() if when else None,
+                "invalid_schedule": job.id in invalid,
+                "suggested_slot_utc": next(free).isoformat() if suggest else None,
+                "scheduled_slot_utc": slot.isoformat() if slot else None,
+                "scheduled_slot_ist": slot.astimezone(ist).strftime("%Y-%m-%d %I:%M %p IST") if slot else None,
                 "status": job.status,
             })
 
