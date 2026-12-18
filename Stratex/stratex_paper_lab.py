@@ -125,7 +125,8 @@ def evaluate_candidate(
 
     A single position is allowed. Stop/target touches use conservative stop
     priority. An open position is marked out at the final close. Sizing risks
-    the configured fraction of current equity to the initial stop before costs.
+    the configured fraction of equity at the initial stop including modeled
+    round-trip execution friction. Gaps and later funding can exceed it.
     """
     if strategy_name not in STRATEGIES and signal_fn is None:
         raise ValueError(f"unknown strategy {strategy_name!r}")
@@ -196,7 +197,7 @@ def evaluate_candidate(
                 net = gross - fee - slip_cost - spread_cost - position["funding"]
                 equity += net
                 trades.append({
-                    "entry_timestamp": position["entry_timestamp"],
+                    "entry_timestamp": position["entry_timestamp"], "risk_budget": position["risk_budget"],
                     "exit_timestamp": bar.timestamp.isoformat() if "timestamp" in frame else i,
                     "side": position["side"],
                     "entry_price": position["entry_raw"],
@@ -223,8 +224,13 @@ def evaluate_candidate(
                 entry = float(next_bar.open)
                 long_side = side == "BUY"
                 if stop is not None and ((long_side and stop < entry) or (not long_side and stop > entry)):
-                    risk_per_unit = abs(entry - stop)
-                    quantity = min(equity * risk_fraction / risk_per_unit, equity / entry)
+                    risk_budget = equity * risk_fraction
+                    risk_per_unit = (
+                        abs(entry - stop)
+                        + entry * (costs.entry_fee + costs.entry_slip + costs.spread)
+                        + stop * (costs.exit_fee + costs.exit_slip + costs.spread)
+                    )
+                    quantity = min(risk_budget / risk_per_unit, equity / entry)
                     direction = 1.0 if long_side else -1.0
                     entry_fill = entry * (1 + direction * costs.entry_slip)
                     position = {
@@ -237,6 +243,7 @@ def evaluate_candidate(
                         "entry_notional": quantity * entry,
                         "quantity": quantity,
                         "funding": 0.0,
+                        "risk_budget": risk_budget,
                         "entry_index": i + 1,
                         "entry_timestamp": next_bar.timestamp.isoformat() if "timestamp" in frame else i + 1,
                     }
@@ -271,19 +278,23 @@ def evaluate_candidate(
         peak = max(peak, equity)
         max_drawdown = max(max_drawdown, (peak - equity) / peak)
         trades.append({
-            "entry_timestamp": position["entry_timestamp"],
+            "entry_timestamp": position["entry_timestamp"], "risk_budget": position["risk_budget"],
             "exit_timestamp": bar.timestamp.isoformat() if "timestamp" in frame else len(frame) - 1,
             "side": position["side"], "entry_price": position["entry_raw"],
             "exit_price": raw_exit, "quantity": position["quantity"],
             "exit_reason": "END_OF_DATA", "gross_pnl": gross, "funding_cost": position["funding"], "fees": fee,
             "slippage": slip_cost, "spread": spread_cost, "net_pnl": net,
         })
+    for trade in trades:
+        trade["budget_overrun"] = max(0.0, round(-trade["net_pnl"] - trade["risk_budget"], 10))
     wins = [t["net_pnl"] for t in trades if t["net_pnl"] > 0]
     losses = [t["net_pnl"] for t in trades if t["net_pnl"] < 0]
     gross_profit, gross_loss = sum(wins), abs(sum(losses))
     return {
         "strategy": strategy_name,
         "evidence_status": "HISTORICAL_PAPER_RESEARCH_ONLY",
+        "over_budget_trades": sum(t["budget_overrun"] > 0 for t in trades),
+        "largest_overrun": max((t["budget_overrun"] for t in trades), default=0.0),
         "funding_cost": sum(t["funding_cost"] for t in trades),
         "starting_capital": starting_capital,
         "final_equity": equity,

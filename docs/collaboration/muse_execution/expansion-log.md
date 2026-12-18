@@ -34,3 +34,4 @@
 - **[FU-X50](redesign/expansion.md#FU-X50)** · Scheduling a suggested release time must not imply publication approval.
 - **[FU-X51](redesign/expansion.md#FU-X51)** · Test a current seasonal theme with licensed footage and a rights record for the edited result.
 - **[FU-X52](redesign/expansion.md#FU-X52)** · Shared labels previously allowed 71 to be saved when the turn said 17. Compare numeric values separately from keyword overlap.
+- **[FU-X53](redesign/expansion.md#FU-X53)** · Cost-aware stop sizing addresses a simulated $64.28 loss on a $50 budget.
