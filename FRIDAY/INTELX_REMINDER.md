@@ -14,8 +14,12 @@ The first command uses the first recent sourced IntelX signal. Reconnect with co
 
 The service stores the current reminder and transcript turns locally in ~/.friday/private/reminders.sqlite3. FRIDAY_REMINDER_DB can select another private path shared by workers on one host. The data persists until replaced. The implementation uses ProactiveMemory locally. Remote Memora sync, LiveKit audio and live speaker identification are unverified.
 
-20 local tests passed including 64 concurrent reconnects, 32 independent SQLite clients, disconnected delivery, guest rejection and source removal after scheduling.
+30 local tests passed including 64 concurrent reconnects, 32 independent SQLite clients, disconnected delivery, guest rejection and source removal after scheduling.
 
 ```sh
 PYTHONPATH=src FRIDAY_ENV=test python -m pytest tests/test_fux39.py tests/test_ig_frd_060_signal_brief.py
 ```
+
+## English and mixed-language commands
+
+With the same session verification and consent, try “Remind me about IntelX 1 రేపు at 7:30 PM”, “Move my IntelX reminder to 8:05 PM”, then “నా IntelX రిమైండర్ ఎప్పుడు?”. The date stays the same when moving a reminder. Use a 24-hour time with minutes or include AM or PM. Times use IST. Bare hours and unsupported time zones do not schedule a reminder. These are text commands on the voice socket. Live microphone transcription still needs separate verification.

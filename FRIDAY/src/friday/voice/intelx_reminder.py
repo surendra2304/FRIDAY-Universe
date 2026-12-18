@@ -18,9 +18,22 @@ from friday.memory.proactive import ProactiveMemory, UserCommitment
 from friday.workflows.signal_brief import read_recent_signals
 
 _CLOCK = r"([01]?\d|2[0-3]):([0-5]\d)"
-_CREATE = re.compile(r"intelx (\d{1,2}) (?:గురించి )?(రేపు|ఈరోజు) " + _CLOCK + r"కి గుర్తు చేయి")
+_CREATE = re.compile(r"intelx (\d{1,2}) (?:గురించి )?(రేపు|ఈరోజు|today|tomorrow) " + _CLOCK + r"కి గుర్తు చేయి")
 _MOVE = re.compile(r"(?:దాన్ని |రిమైండర్ )?" + _CLOCK + r"కి మార్చు")
-_RECALL = {"what is my intelx reminder", "when is my intelx reminder", "recall my intelx reminder"}
+_RECALL = {
+    "what is my intelx reminder", "when is my intelx reminder", "recall my intelx reminder",
+    "నా intelx రిమైండర్ ఎప్పుడు", "నా intelx reminder ఎప్పుడు",
+}
+_EN_CREATE = re.compile(
+    r"remind me about intelx ([0-9]{1,2}) (today|tomorrow|ఈరోజు|రేపు) (?:at )?" + _CLOCK
+)
+_EN_MOVE = re.compile(r"(?:move|change) (?:my |the )?intelx reminder to " + _CLOCK)
+_MERIDIEM = re.compile(r"(?<![\w:])(0?[1-9]|1[0-2])(?::([0-5][0-9]))?\s*([ap])\.?m$")
+
+
+def _normalize_clock(match):
+    hour = int(match[1]) % 12 + (12 if match[3] == "p" else 0)
+    return f"{hour:02d}:{match[2] or '00'}"
 
 
 def utc(moment):
@@ -87,14 +100,15 @@ class OwnerReminder:
         if not isinstance(transcript, str):
             return {"reply": "Expected a spoken command."}
         text = transcript.translate(str.maketrans("౦౧౨౩౪౫౬౭౮౯", "0123456789")).strip().lower().rstrip("?.!")
-        move = _MOVE.fullmatch(text)
+        text = _MERIDIEM.sub(_normalize_clock, " ".join(text.split()))
+        move = _MOVE.fullmatch(text) or _EN_MOVE.fullmatch(text)
         if not (move or "intelx" in text and any(word in text for word in ("remind", "గుర్తు", "రిమైండర్"))):
             return None
         if owner is not True or consent is not True:
             return {"reply": "Owner authorization and consent required."}
         with self.transaction():
             now = now_owner_tz()
-            create = _CREATE.fullmatch(text)
+            create = _CREATE.fullmatch(text) or _EN_CREATE.fullmatch(text)
             item = self.item
             if item and self.claim:
                 return {"reply": "Delivery pending.", "metadata": self.receipt()}
@@ -114,7 +128,7 @@ class OwnerReminder:
                     and urlsplit(url).hostname
                 ):
                     return {"reply": "No sourced IntelX signal."}
-                day_date = now + timedelta(days=int(day == "రేపు"))
+                day_date = now + timedelta(days=int(day in ("రేపు", "tomorrow")))
             elif move and pending:
                 hour, minute = move.groups()
                 day_date = item.target_date
