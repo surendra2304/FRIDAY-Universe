@@ -271,12 +271,12 @@ _FRAGMENT_STOPWORDS = _FACT_STOPWORDS | {
 def _content_tokens(text: str) -> set[str]:
     """Content tokens of a text: punctuation-stripped (the FRD-014
     lesson), spelling-canonicalized, length >= 3, stopwords removed."""
-    import re as _re
+    from friday.voice.transcript_tokens import transcript_tokens
 
     tokens = set()
-    for raw in _re.findall(r"[a-z0-9]+", (text or "").lower()):
+    for raw in transcript_tokens(text):
         tok = _FRAGMENT_SPELLING.get(raw, raw)
-        if len(tok) >= 3 and tok not in _FRAGMENT_STOPWORDS:
+        if (len(tok) >= 3 or not tok.isascii()) and tok not in _FRAGMENT_STOPWORDS:
             tokens.add(tok)
     return tokens
 
@@ -342,6 +342,10 @@ def _payload_grounded(payload: str, turn_text: str) -> bool:
         hay = " ".join((turn_text or "").lower().split())
         return bool(needle) and needle in hay
     heard = _content_tokens(turn_text)
+    # Shared English labels ("project name") cannot establish a
+    # Telugu value that never appeared in the current turn.
+    if any(not token.isascii() for token in tokens - heard):
+        return False
     present = tokens & heard
     return bool(present) and len(present) / len(tokens) >= 0.5
 

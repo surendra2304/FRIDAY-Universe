@@ -1912,6 +1912,10 @@ def _result_verbalized_loose(spoken_reply: str, assistant_texts) -> bool:
     with fewer than two distinctive tokens in total is judged on the
     single token it has). Kept as the LOOSE leg of the tightened
     check below and as the substitute detector's topic test."""
+    # English labels and figures alone cannot establish the Telugu
+    # outcome. Keep the existing Latin heuristic for English replies.
+    if re.search(r"[\u0c00-\u0c7f]", spoken_reply or ""):
+        return _spoken_matches_settled(spoken_reply, assistant_texts)
     want_numbers, want_words = _distinctive_tokens(spoken_reply)
     if not want_numbers and not want_words:
         return True  # nothing distinctive to check — nothing to strand
@@ -2229,7 +2233,9 @@ def _normalize_verbatim(text: str) -> str:
     """Case/punctuation-insensitive form for the strict match: what
     was said may differ from the settled text in transcription
     casing and punctuation, never in wording."""
-    return " ".join(re.findall(r"[a-z0-9]+", (text or "").lower()))
+    from friday.voice.transcript_tokens import transcript_tokens
+
+    return " ".join(transcript_tokens(text))
 
 
 def _spoken_matches_settled(settled: str, assistant_texts) -> bool:
@@ -2249,7 +2255,7 @@ def _spoken_matches_settled(settled: str, assistant_texts) -> bool:
     got = _normalize_verbatim(" ".join(assistant_texts or []))
     if not got:
         return False
-    if want in got:
+    if f" {want} " in f" {got} ":
         return True
     want_tokens = want.split()
     got_tokens = got.split()

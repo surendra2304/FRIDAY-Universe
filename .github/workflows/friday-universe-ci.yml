@@ -1917,6 +1917,7 @@ jobs:
             src/friday/voice/brain_bridge.py \
             src/friday/voice/language_profiles.py \
             tests/test_voice_gemini_only.py \
+            tests/test_voice_bilingual_x43.py \
             tests/test_voice_live_features.py \
             tests/test_voice_confirmation_policy.py \
             tests/test_voice_language_profiles.py \
@@ -1946,6 +1947,7 @@ jobs:
             tests/test_voice_agent_integration.py \
             tests/test_voice_tool_security.py \
             tests/test_voice_personality.py \
+            tests/test_voice_bilingual_x43.py \
             tests/test_voice_live_features.py \
             tests/test_livekit_token.py \
             tests/test_voice_vision.py \
