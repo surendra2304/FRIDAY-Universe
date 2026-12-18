@@ -556,3 +556,31 @@ if __name__ == "__main__":
                 f"{row['duration']:>8.1f}s  "
                 f"{str(row['title'])[:70]}"
             )
+
+
+def popular_archive_candidates(service, channel_id: str, archive_by_id: dict[str, str],
+                               used: set[str], limit: int = 5):
+    """Rank channel hits with curator-matched archive IDs for offline review.
+
+    The caller supplies the used-ID snapshot and source matches. A match
+    identifies footage only. It grants no publishing or monetization rights.
+    """
+    if not channel_id.strip() or not archive_by_id or limit <= 0:
+        return []
+    result = service.search().list(
+        part="id", channelId=channel_id, type="video", order="viewCount", maxResults=50,
+    ).execute()
+    ids = {(row.get("id") or {}).get("videoId") for row in result.get("items", [])}
+    matched = sorted((ids & archive_by_id.keys()) - used)
+    if not matched:
+        return []
+    details = video_details(service, matched)
+    ranked = []
+    for key in matched:
+        item = details.get(key)
+        archive = archive_by_id[key].strip()
+        if (item and archive and item["channel_id"] == channel_id
+                and item["duration_seconds"] >= 20 and item["view_count"] > 0):
+            ranked.append(dict(item, video_id=key, archive_id=archive))
+    ranked.sort(key=lambda item: (-item["view_count"], item["video_id"]))
+    return ranked[:limit]

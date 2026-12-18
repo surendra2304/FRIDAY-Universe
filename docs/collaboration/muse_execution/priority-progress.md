@@ -73,3 +73,8 @@ Binance public spot monthly klines, Jan–Dec 2025, 4h, 2,190 continuous bars pe
 |SOL|Efficiency -449.44 / -553.83|ADX 47.31 / 45.28|ADX 47.21 / 45.12|ADX -9.52 / -15.91|
 
 Neither new signal approved. Freeze this result and require fresh independent data for future selections. 16 local paper-lab and validation tests passed.
+
+### FU-X41 and FU-X43 — awaiting independent verification
+
+- FU-X41: YouTube 4czjS9h4Fpg (18,003,373 views at lookup) matched to NASA/JPL-Caltech JPL-20210222-M2020f-0001. The archive was selected manually. The new API helper ranks matched sources in a channel by views and excludes supplied used IDs. It needs a curated catalog and scheduler integration. The separate offline review tool requires NumPy, SciPy, FFmpeg with libass and DejaVu Sans. Use the archive large MP4, not a YouTube download. Render SHA256 7a9f86573ab0fa8b0d2bf2b6093f90b70c0eaf1faa82fcbd2e86b5154bd7d291, 20 s, 720x1280, -16.2 LUFS, -2.3 dBTP. Sampled frames checked. 16 local ranking and approval tests passed. Full playback, speech clarity, rights review and owner approval outstanding. No upload.
+- FU-X43: 153 local tests across bilingual, integration, confirmation, language and recovery suites passed. Separate live-features run with bilingual tests passed 38 but two background tasks tried to await a MagicMock. Require a live mixed-language session; no production verdict.
