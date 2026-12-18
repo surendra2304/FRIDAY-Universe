@@ -73,6 +73,7 @@ from app.services.reddit_discovery import discover_reddit_candidates
 from app.services.viral_longform import append_manifest, produce_compilation
 from app.services.viral_series import SERIES_BY_LABEL, normalise_label
 from app.services.viral_trending import trending_candidates
+from app.services.youtube import _atomic_private_write
 
 log = logging.getLogger("vyralx.viral_loop")
 
@@ -369,12 +370,13 @@ def run_viral_loop_cycle(
             pool.setdefault(candidate.video_id, candidate)
     except Exception as exc:
         log.info("Reddit discovery unavailable this cycle (%s)", type(exc).__name__)
-    ranked = rank_for_audition(pool.values())
+    ranked = rank_for_audition(pool.values(), state=state)
 
     summary: dict[str, Any] = {
         "status": "COMPLETED",
         "cycle": cycle_no,
         "pool": len(ranked),
+        "measured_youtube_candidates": len(state["observed_views_per_hour"]),
         "attempts": 0,
         "produced": 0,
         "held_publish_jobs": [],
@@ -389,8 +391,7 @@ def run_viral_loop_cycle(
         summary["skips"][reason] = summary["skips"].get(reason, 0) + 1
 
     def _persist_vision_budget() -> None:
-        state_file.parent.mkdir(parents=True, exist_ok=True)
-        state_file.write_text(json.dumps(state, indent=2), encoding="utf-8")
+        _atomic_private_write(state_file, json.dumps(state, indent=2))
 
     def _account_vision(seq_before: int) -> bool:
         """Fold one attempt's vision outcome into budget + streak.
@@ -611,7 +612,6 @@ def run_viral_loop_cycle(
         "last_cycle_at": datetime.now(timezone.utc).isoformat(),
         "last_summary": summary,
     })
-    state_file.parent.mkdir(parents=True, exist_ok=True)
-    state_file.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    _atomic_private_write(state_file, json.dumps(state, indent=2))
     log.info("Viral loop cycle %d complete: %s", cycle_no, summary)
     return summary
