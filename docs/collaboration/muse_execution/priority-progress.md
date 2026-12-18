@@ -127,3 +127,6 @@ Reproduced stale signatures after failed retries and proposed times shown as sch
 ### FU-X51 — private review cut
 
 VyralX/tools/krampus_review.md records the CC BY-SA source, changes, attribution and reproduction instructions. Decoded 360 frames at 720×1280, 25 fps, both tracks 14.40 seconds. Integrated -15.7 LUFS and true peak -1.9 dBTP. Sampled framing visually. Review SHA256 9622704d27e93cec9d523bcddfb3dccafc8800c6e7dd270e8a4d64bff0c06eb9. This is a hand-selected edit. Independent playback and owner approval pending. No upload.
+
+### FU-X52 — numeric memory guard
+The original mock bridge accepted 71 instead of Telugu 17. After the repair, the mismatched request results in zero dispatches and the correct request in one. Verified all 10,000 numeric comparison pairs for 0 through 99 using Telugu versus ASCII digits. The local voice workflow tests passed 835 with one skip. The check is conservative for multi-fact turns and uses digit strings, not a spoken-number parser. It requires an initial transcript. Consent-based voice verification remains open.

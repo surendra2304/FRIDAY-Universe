@@ -334,13 +334,20 @@ def _payload_grounded(payload: str, turn_text: str) -> bool:
     """True when the fact payload is grounded in the current turn's
     user transcript: at least one of its content tokens was actually
     said this turn AND at least half of them were."""
+    from friday.voice.transcript_tokens import numeric_values, transcript_tokens
+
+    # A shared label cannot establish a number. Keep the check separate
+    # from the fuzzy word threshold, which drops short numeric tokens.
+    values = numeric_values(payload)
+    if values != numeric_values(turn_text):
+        return False
     tokens = _content_tokens(payload)
     if not tokens:
         # No checkable content (a bare short value): require the
         # payload itself, normalized, inside the turn text.
-        needle = " ".join((payload or "").lower().split()).strip(" .")
-        hay = " ".join((turn_text or "").lower().split())
-        return bool(needle) and needle in hay
+        needle = " ".join(transcript_tokens(payload))
+        hay = " ".join(transcript_tokens(turn_text))
+        return bool(needle) and f" {needle} " in f" {hay} "
     heard = _content_tokens(turn_text)
     # Shared English labels ("project name") cannot establish a
     # Telugu value that never appeared in the current turn.
@@ -490,7 +497,7 @@ class VoiceBrainBridge:
     def _turn_snapshot(self) -> "tuple[str, Any] | None":
         """(current-turn user text, version) from the worker's
         provider, or None when there is no provider or it fails —
-        the guard degrades open, never breaks a call."""
+        an existing mismatch remains unapproved."""
         if self._turn_provider is None:
             return None
         try:
@@ -498,7 +505,7 @@ class VoiceBrainBridge:
             return str(text or ""), version
         except Exception:
             logger.warning("VOICE brain bridge fragment guard: turn "
-                           "transcript provider failed; guard inert "
+                           "transcript provider unavailable "
                            "for this call", exc_info=True)
             return None
 
@@ -522,16 +529,17 @@ class VoiceBrainBridge:
             return None
         logger.info(
             "VOICE brain bridge fragment guard turn=%s: remember "
-            "payload %r is NOT grounded in the current turn %r — "
+            "payload is NOT grounded in the current turn — "
             "holding for end-of-turn consolidation (settle %.1fs)",
-            turn_id, payload[:120], turn_text[:120], FRAGMENT_SETTLE_S,
+            turn_id, FRAGMENT_SETTLE_S,
         )
         deadline = time.monotonic() + FRAGMENT_SETTLE_S
         while time.monotonic() < deadline:
             await asyncio.sleep(_FRAGMENT_POLL_S)
             current = self._turn_snapshot()
             if current is None:
-                return None
+                # Losing the transcript cannot turn a known mismatch into consent.
+                break
             new_text, new_version = current
             if new_version == version:
                 continue
@@ -548,9 +556,8 @@ class VoiceBrainBridge:
                 return None
             logger.info(
                 "VOICE brain bridge fragment guard turn=%s: turn "
-                "continued (now %r) without grounding the payload — "
+                "continued without grounding the payload — "
                 "superseded, nothing submitted", turn_id,
-                new_text[:120],
             )
             return {
                 "state": "superseded",
