@@ -70,3 +70,9 @@ def test_shared_receipt_cannot_override_failed_action():
     assert not heard("I sent reminder 1234", ["I couldn't send reminder 1234"])
     assert not heard("I did not send reminder 1234", ["I sent reminder 1234"])
     assert heard("I sent reminder 1234", ["Reminder 1234 was sent"])
+
+
+def test_never_sent_is_still_a_negative_action():
+    from friday.voice.livekit_worker import _result_verbalized as heard
+
+    assert not heard("I sent reminder 1234", ["I never sent reminder 1234"])

@@ -1953,7 +1953,10 @@ def _result_verbalized(spoken_reply: str, assistant_texts) -> bool:
     payload's head figure — even when it drops a tail figure."""
     # A shared identifier cannot prove that a failed action succeeded.
     assistant_texts = list(assistant_texts or [])
-    negative = re.compile(r"\b(?:no|not|never|failed|unable|cannot|[a-z]+n['’]t)\b", re.I)
+    # "Never fades" describes persistence, not failure of the save.
+    negative = re.compile(
+        r"\b(?:no|not|never(?!\s+fades?\b)|failed|unable|cannot|[a-z]+n['’]t)\b", re.I
+    )
     if bool(negative.search(spoken_reply or "")) != bool(negative.search(" ".join(assistant_texts))):
         return False
     want_numbers, _want_words = _distinctive_tokens(spoken_reply)
