@@ -1951,6 +1951,11 @@ def _result_verbalized(spoken_reply: str, assistant_texts) -> bool:
     no longer passes; the proven healthy paraphrase of a Stratex
     snapshot still passes, because it carries the balance — the
     payload's head figure — even when it drops a tail figure."""
+    # A shared identifier cannot prove that a failed action succeeded.
+    assistant_texts = list(assistant_texts or [])
+    negative = re.compile(r"\b(?:no|not|never|failed|unable|cannot|[a-z]+n['’]t)\b", re.I)
+    if bool(negative.search(spoken_reply or "")) != bool(negative.search(" ".join(assistant_texts))):
+        return False
     want_numbers, _want_words = _distinctive_tokens(spoken_reply)
     distinctive = _distinctive_figures(want_numbers)
     if distinctive:

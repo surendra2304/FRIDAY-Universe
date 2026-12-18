@@ -62,3 +62,11 @@ def test_delivery_does_not_skip_negation_or_changed_numbers():
     assert matches("I did send it", ["I did um send it"])
     assert not matches("I did send it", ["I did not send it"])
     assert not matches("రేపు 5 గంటలకు", ["రేపు 6 కాదు 5 గంటలకు"])
+
+
+def test_shared_receipt_cannot_override_failed_action():
+    from friday.voice.livekit_worker import _result_verbalized as heard
+
+    assert not heard("I sent reminder 1234", ["I couldn't send reminder 1234"])
+    assert not heard("I did not send reminder 1234", ["I sent reminder 1234"])
+    assert heard("I sent reminder 1234", ["Reminder 1234 was sent"])
