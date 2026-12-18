@@ -65,3 +65,22 @@ def test_excerpt_retains_measured_word_offsets(tmp_path):
     assert doc.count("Dialogue:") == 1
     assert r"\t(600,630," in doc
     assert source[0]["words"][1]["start"] == 12.7
+
+
+def test_source_word_times_survive_to_final_ass(tmp_path):
+    from types import SimpleNamespace as Obj
+    from app.services import source_analysis, viral_framing, viral_remix
+
+    segment = Obj(text="Wait for it now", start=8, end=11, words=[
+        Obj(word=" " + word, start=a, end=b)
+        for word, a, b in [("Wait", 8, 8.4), ("for", 9, 9.2),
+                           ("it", 9.2, 9.5), ("now", 10, 11)]
+    ])
+    source = source_analysis.cues_from_segments([segment])
+    cues = viral_framing.framed_cues(source, excerpt_start=7, excerpt_seconds=5,
+                                     hook="", hook_seconds=0, payoff="", payoff_seconds=0)
+    doc = viral_remix._write_ass(cues, tmp_path / "final.ass").read_text()
+    assert r"\t(1000,1030," in doc
+    assert doc.count("Dialogue:") == 2
+    segment.words[1].start = 8.1
+    assert "words" not in source_analysis.cues_from_segments([segment])[0]
