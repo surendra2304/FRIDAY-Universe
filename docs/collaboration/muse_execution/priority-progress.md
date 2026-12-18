@@ -221,3 +221,6 @@ PR #4449. 51 local checks passed. The baseline cache is limited to 512 videos. N
 
 ### FU-X71 — Support English and mixed Telugu IntelX reminders
 PR #4450. 30 local checks passed. No live speaker or microphone verification. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X72 — Bound entry margin by usable USDT
+PR #4451. 15 failures reproduced before changes. 391 local checks passed. No orders or deployment. Implemented and locally tested. Independent review, merge, deployment and production verification pending.

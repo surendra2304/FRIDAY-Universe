@@ -3086,3 +3086,4 @@ expansion,redesign/expansion.md#FU-X68,FU-X68,Reconcile USDT sizing and snapshot
 expansion,redesign/expansion.md#FU-X69,FU-X69,Attribute opening and closing fees once in demo close accounting,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X70,FU-X70,Rank returning YouTube sources by measured growth,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X71,FU-X71,Support English and mixed Telugu IntelX reminders,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X72,FU-X72,Bound entry margin by usable USDT,new scoped integration task,claimed,,,verify independently

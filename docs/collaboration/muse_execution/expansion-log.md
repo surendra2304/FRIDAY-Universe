@@ -53,3 +53,4 @@
 - **[FU-X69](redesign/expansion.md#FU-X69)** · Attribute opening and closing fees once in demo close accounting.
 - **[FU-X70](redesign/expansion.md#FU-X70)** · Rank returning YouTube sources by measured growth.
 - **[FU-X71](redesign/expansion.md#FU-X71)** · Support English and mixed Telugu IntelX reminders.
+- **[FU-X72](redesign/expansion.md#FU-X72)** · Bound entry margin by usable USDT.
