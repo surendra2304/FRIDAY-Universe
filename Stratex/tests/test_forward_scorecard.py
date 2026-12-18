@@ -561,3 +561,50 @@ def test_reopen_after_close_shows_open():
     assert dow["open_positions_count"] == 1
     assert dow["open_positions"][0]["entry_price"] == 64812.8
     assert dow["verdict"] == "IN_WINDOW"
+
+
+def test_reconciliation_excludes_closes_after_equity_observation():
+    snaps = [_boundary(START - DAY, {"binance_futures_usdt_only": 5000.0})]
+    probe = {"binance_futures": {"equity": 5010, "ts": START + 10}}
+    fills = [{"venue": "binance_futures", "exit_time": START + t, "net_pnl": pnl}
+             for t, pnl in [(10, 10), (11, -80)]]
+    out = fsc.reconcile_venue("binance_futures", fills, snaps, snaps, probe, START, START + DAY)
+    assert out["ledger_window_net"] == 10
+    assert out["unexplained"] == 0
+
+
+@pytest.mark.parametrize("pnl", [98.40, -43.12])
+def test_unrealized_roundtrip_only_for_matching_snapshot(tmp_path, monkeypatch, pnl):
+    from types import SimpleNamespace
+    from autonomy.multi_venue_engine import MultiVenueEngine
+    from measurement import fill_ledger
+
+    venue = "binance_futures"
+    wallet = SimpleNamespace(get_balance=lambda: {"USDT": SimpleNamespace(total=5000)})
+    engine = SimpleNamespace(venues={venue: wallet}, realized_pnl=0, daily_realized_pnl=0,
+                             _venue_account=lambda *_: ({"unrealized_pnl": pnl}, 9999, True))
+    snap = MultiVenueEngine.equity_snapshot(engine)
+    snap["ts"] = START + DAY
+    monkeypatch.setattr(fill_ledger, "equity_snapshot_path", lambda: tmp_path / "snap.jsonl")
+    fill_ledger.append_equity_snapshot(snap)
+    saved = json.loads((tmp_path / "snap.jsonl").read_text())
+    boundary = _boundary(START-10, {"binance_futures_usdt_only": 5000})
+    result = fsc.reconcile_venue(venue, [], [saved], [boundary], {}, START, START+DAY)
+    assert result["unrealized_now"] == pnl
+    assert result["unexplained_ex_unrealized"] == 0
+    probe = {venue: {"equity": 5100, "ts": START + DAY + 1}}
+    result = fsc.reconcile_venue(venue, [], [saved], [boundary], probe, START, START+DAY+1)
+    assert result["unrealized_now"] is None
+    assert result["status"] == "DISCREPANCY"
+
+
+def test_snapshot_reconciliation_uses_change_in_open_pnl():
+    venue = "binance_futures"
+    snapshots = []
+    for ts, pnl in [(START, 40), (START + DAY, -10)]:
+        snap = _snapshot(ts, 5000 + pnl, {venue: 5000 + pnl})
+        snap["venues_unrealized"] = {venue: pnl}
+        snapshots.append(snap)
+    result = fsc.reconcile_venue(venue, [], snapshots, [], {}, START, START+DAY)
+    assert result["unexplained"] == -50
+    assert result["unexplained_ex_unrealized"] == 0

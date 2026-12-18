@@ -2,8 +2,7 @@
 import json
 from app.config import get_settings
 from app.database import SessionLocal
-from app.models import PublishJob, RenderJob, VideoProject, utcnow
-from app.worker import process_publish_job
+from app.models import PublishJob, RenderJob, VideoProject
 
 settings = get_settings()
 with SessionLocal() as db:
@@ -18,19 +17,10 @@ with SessionLocal() as db:
         description="Verification run.\n\nSubscribe to VyralX for daily deep tech breakdowns.",
         tags_json=json.dumps(["AI", "technology", "VyralX"]),
         privacy_status=settings.autonomous_publish_privacy,
-        status="queued",
-        approved_at=utcnow(),
+        status="pending_approval",
     )
     db.add(job)
     db.commit()
     db.refresh(job)
     job_id = job.id
     print("created publish job", job_id, "privacy", job.privacy_status)
-
-process_publish_job(job_id)
-
-with SessionLocal() as db:
-    job = db.get(PublishJob, job_id)
-    print("FINAL status:", job.status)
-    print("FINAL video:", job.youtube_video_id)
-    print("FINAL error:", (job.error or "")[:400])

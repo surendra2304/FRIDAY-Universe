@@ -35,6 +35,7 @@ ADDITIVE_COLUMNS: dict[str, dict[str, str]] = {
         "project_id": "INTEGER",
     },
     "publish_jobs": {
+        "owner_signature": "VARCHAR(64)",
         "attempts": "INTEGER NOT NULL DEFAULT 0",
         "started_at": "TIMESTAMP",
         "completed_at": "TIMESTAMP",

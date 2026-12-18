@@ -78,6 +78,13 @@ class LiveTranscriptPrinter:
 
     def on_server_content(self, server_content: Any) -> None:
         """Live-stream both sides of the conversation from serverContent."""
+        if getattr(server_content, "interrupted", False) is True:
+            self._close_user_line()
+            self._close_friday_line()
+            self._turn_started_at = None
+            for key in self._state:
+                self._state[key] = "" if key.endswith("_text") else False
+            return
         # 1. User speech (input transcription) — streams while the user talks
         in_tx = getattr(server_content, "input_transcription", None)
         if in_tx and getattr(in_tx, "text", None):

@@ -179,7 +179,8 @@ def test_new_voice_turn_resets_agent_duplicate_tool_guard():
 
 
 @pytest.mark.anyio
-async def test_audio_sender_and_receiver_loop(mock_agent):
+@pytest.mark.parametrize("fresh_input", [None, "Hi Friday"])
+async def test_audio_sender_and_receiver_loop(mock_agent, fresh_input):
     """Test full-duplex send and receive loops with audio streaming, transcriptions, and barge-in."""
     sample_pcm_24k = b"\x01\x02\x03\x04" * 100
     msg1 = MockGenAIServerMessage(
@@ -198,7 +199,7 @@ async def test_audio_sender_and_receiver_loop(mock_agent):
         server_content=MockGenAIServerContent(
             parts=[MockGenAIPart(text=" world!")],
             turn_complete=True,
-            input_tx="Hi Friday",
+            input_tx=fresh_input,
             output_tx="Hello world!",
         )
     )
@@ -228,8 +229,12 @@ async def test_audio_sender_and_receiver_loop(mock_agent):
     spk.play_chunk.assert_called_with(sample_pcm_24k)
     spk.stop.assert_called()
     assert len(on_turn_called) == 1
-    assert on_turn_called[0] == ("Hi Friday", "Hello world! [interrupted]")
-    assert mock_agent.memory.add_message.call_count == 2
+    if fresh_input:
+        assert on_turn_called[0] == ("Hi Friday", "Hello world! [interrupted]")
+        assert mock_agent.memory.add_message.call_count == 2
+    else:
+        assert on_turn_called[0] == ("", "")
+        mock_agent.memory.add_message.assert_not_called()
 
 
 @pytest.mark.anyio
@@ -756,3 +761,107 @@ async def test_send_text_realtime_and_fallback():
     kwargs = mock_ws2.send_client_content.await_args.kwargs
     assert kwargs["turn_complete"] is True
     assert "greet me again" in str(kwargs["turns"])
+
+
+@pytest.mark.anyio
+async def test_live_reconnect_stress():
+    from contextlib import asynccontextmanager
+    from friday.voice.audio_io import MockMicrophoneStream, MockSpeakerStream
+
+    live = GeminiLiveVoiceSession(api_key="fake", reconnect_delay=0, max_retries=100)
+    mic, speaker = MockMicrophoneStream(), MockSpeakerStream()
+    stop = asyncio.Event()
+    configs, turns = [], []
+
+    @asynccontextmanager
+    async def connect(model, config):
+        configs.append(config)
+        assert not speaker.played_chunks
+        ws = MockAsyncSession()
+
+        async def receive():
+            if len(configs) <= 100:
+                yield MockGenAIServerMessage(
+                    session_resumption_update=SimpleNamespace(new_handle="resume"),
+                    server_content=MockGenAIServerContent(
+                        parts=[MockGenAIPart(data=b"old")], input_tx="old",
+                    ),
+                )
+                if len(configs) % 2:
+                    raise ConnectionError("dropped")
+                yield MockGenAIServerMessage(go_away=True)
+            else:
+                yield MockGenAIServerMessage(server_content=MockGenAIServerContent(
+                    input_tx="fresh", output_tx="answer", turn_complete=True,
+                ))
+
+        ws.receive = receive
+        yield ws
+        assert not live.is_connected
+
+    def completed(user, answer):
+        turns.append((user, answer))
+        if len(turns) == 10:
+            stop.set()
+
+    with mock.patch("friday.voice.gemini_live_session.genai.Client") as client:
+        client.return_value.aio.live.connect = connect
+        await asyncio.wait_for(live.run_live_loop(mic, speaker, completed, stop), 5)
+    assert len(configs) == 101
+    assert configs[1].session_resumption.handle == "resume"
+    assert turns == [("fresh", "answer")] * 10
+    assert not any(t.get_name().startswith("gemini_live_") for t in asyncio.all_tasks())
+
+
+@pytest.mark.anyio
+async def test_live_immediate_eof_exhausts_retries():
+    from friday.core.exceptions import LLMProviderError
+    from friday.voice.audio_io import MockMicrophoneStream, MockSpeakerStream
+
+    live = GeminiLiveVoiceSession(api_key="fake", reconnect_delay=0, max_retries=3)
+    with mock.patch("friday.voice.gemini_live_session.genai.Client") as client:
+        connect = client.return_value.aio.live.connect
+        connect.return_value.__aenter__.return_value = MockAsyncSession()
+        with pytest.raises(LLMProviderError):
+            await asyncio.wait_for(live.run_live_loop(MockMicrophoneStream(), MockSpeakerStream()), 2)
+        assert connect.call_count == 4
+
+
+@pytest.mark.anyio
+async def test_send_fallback_never_replays_on_replacement():
+    live = GeminiLiveVoiceSession(api_key="fake")
+    old, new = mock.AsyncMock(), mock.AsyncMock()
+    live._session = old
+
+    async def disconnected(**kwargs):
+        live._session = new
+        raise TypeError("old SDK")
+
+    old.send_realtime_input.side_effect = disconnected
+    await live.send_text("obsolete")
+    new.send_client_content.assert_not_awaited()
+    old.send_client_content.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_partial_disconnect_resets_transcript(capsys):
+    from friday.voice.transcripts import LiveTranscriptPrinter
+
+    printer = LiveTranscriptPrinter()
+    live = GeminiLiveVoiceSession(api_key="fake")
+    live._active = True
+    live._session = MockAsyncSession([
+        MockGenAIServerMessage(server_content=MockGenAIServerContent(
+            input_tx="abandoned", output_tx="old",
+        )),
+    ])
+    await live._audio_receiver_loop(
+        live._session, mock.Mock(), printer.on_turn_complete, asyncio.Event(),
+        printer.on_server_content, continuous=True,
+    )
+    capsys.readouterr()
+    printer.on_server_content(MockGenAIServerContent(
+        parts=[MockGenAIPart(text="fresh")], turn_complete=True,
+    ))
+    assert "FRIDAY: fresh" in capsys.readouterr().out
+    assert printer.turn_log == []

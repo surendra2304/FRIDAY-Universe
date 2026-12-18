@@ -131,6 +131,28 @@ def cues_from_segments(segments: list[Any], max_words: int = 5) -> list[dict[str
         start = float(getattr(segment, "start", 0.0) or 0.0)
         end = float(getattr(segment, "end", start + 1.0) or (start + 1.0))
         words = text.split()
+        measured = []
+        cursor = start
+        for item in getattr(segment, "words", None) or ():
+            token = str(getattr(item, "word", "")).strip()
+            try:
+                a, b = float(item.start), float(item.end)
+            except (AttributeError, TypeError, ValueError):
+                measured = []
+                break
+            if not cursor <= a < b <= end or round(a, 2) >= round(b, 2):
+                measured = []
+                break
+            measured.append({"text": token, "start": round(a, 2), "end": round(b, 2)})
+            cursor = b
+        if measured and [w["text"] for w in measured] == words:
+            width = min(max_words, 3)
+            for index in range(0, len(measured), width):
+                group = measured[index:index + width]
+                cues.append({"start": group[0]["start"], "end": group[-1]["end"],
+                             "text": " ".join(w["text"] for w in group),
+                             "speech": True, "words": group})
+            continue
         span = max(0.4, end - start)
         if len(words) <= max_words:
             cues.append({"start": round(start, 2), "end": round(end, 2), "text": text, "speech": True})
@@ -185,6 +207,7 @@ def detect_speech(
         segments, _info = model.transcribe(
             str(path),
             beam_size=beam_size,
+            word_timestamps=True,
             vad_filter=True,
             vad_parameters={"threshold": vad_threshold, "min_speech_duration_ms": 200},
             condition_on_previous_text=False,
