@@ -561,3 +561,13 @@ def test_reopen_after_close_shows_open():
     assert dow["open_positions_count"] == 1
     assert dow["open_positions"][0]["entry_price"] == 64812.8
     assert dow["verdict"] == "IN_WINDOW"
+
+
+def test_reconciliation_excludes_closes_after_equity_observation():
+    snaps = [_boundary(START - DAY, {"binance_futures_usdt_only": 5000.0})]
+    probe = {"binance_futures": {"equity": 5010, "ts": START + 10}}
+    fills = [{"venue": "binance_futures", "exit_time": START + t, "net_pnl": pnl}
+             for t, pnl in [(10, 10), (11, -80)]]
+    out = fsc.reconcile_venue("binance_futures", fills, snaps, snaps, probe, START, START + DAY)
+    assert out["ledger_window_net"] == 10
+    assert out["unexplained"] == 0

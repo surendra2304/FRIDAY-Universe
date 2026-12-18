@@ -949,17 +949,28 @@ def reconcile_venue(
             current = _finite(venue_snaps[-1]["venues"].get(venue))
             current_method = f"latest_snapshot @{venue_snaps[-1].get('timestamp')}"
             current_ts = venue_snaps[-1].get("timestamp")
+    # Never charge a close to an equity snapshot taken before that close.
+    cutoff = now
+    try:
+        observed = float(current_ts)
+    except (TypeError, ValueError):
+        try:
+            observed = datetime.datetime.fromisoformat(str(current_ts)).timestamp()
+        except (ValueError, OverflowError, OSError):
+            observed = now
+    if observed > 0:
+        cutoff = min(now, observed)
     # --- ledger net inside the window, this venue, ALL strategies ---
     window_fills = [
         r
         for r in fills
         if str(r.get("venue") or "") == venue
-        and _finite(r.get("exit_time"), 0.0) >= window_start
+        and window_start <= _finite(r.get("exit_time"), 0.0) <= cutoff
         and r.get("net_pnl") is not None
     ]
     ledger_net = sum(_finite(r.get("net_pnl")) for r in window_fills)
     unrealized_now = None
-    if isinstance(p, dict) and p.get("unrealized") is not None:
+    if isinstance(p, dict) and p.get("equity") is not None and p.get("unrealized") is not None:
         unrealized_now = _finite(p.get("unrealized"))
     # 4dp in the reconciliation block: the audit identity must close
     # visibly (the OANDA reset anchor is NAV 10000.0033, not 10000.00).
