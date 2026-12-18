@@ -884,3 +884,25 @@ def test_run_offline_order_id_gap_listed(tmp_path):
         date_str="2026-11-23", venue_offline=True,
     )
     assert any("G-trace" in gap for gap in report["gaps"])
+
+
+def test_wallet_window_excludes_previous_epoch_and_non_usdt():
+    def event(ts, kind, amount):
+        return dict(time=ts, incomeType=kind, asset="USDT", income=str(amount), tranId=0)
+
+    account = {"assets": [{"asset": "USDT", "walletBalance": "4975.5"}]}
+    rows = [event(1, "REALIZED_PNL", 300), event(2000, "TRANSFER", 5000),
+            event(2000, "TRANSFER", 5000), event(2100, "REALIZED_PNL", -20),
+            event(2200, "COMMISSION", -3), event(2300, "FUNDING_FEE", -1.5),
+            dict(event(2400, "COMMISSION", -100), asset="BTC")]
+    fills = [dict(venue="binance_futures", exit_time=t, net_pnl=-22, gross_pnl=-20)
+             for t in (1, 2.1)]
+    result = job.demo_wallet_window(account, rows, fills)
+    assert result["status"] == "MATCHED"
+    assert result["ledger_closes"] == 1
+    assert result["ledger_net"] == -22
+    assert result["net_after_costs"] == -24.5
+    assert result["net_minus_ledger"] == -2.5
+    assert job.demo_wallet_window(account, rows[:1], fills)["status"] == "UNAVAILABLE"
+    assert job.demo_wallet_window(account, rows, [])["status"] == "DISCREPANCY"
+    assert job.demo_wallet_window(account, rows + [event(2500, "TRANSFER", 10)], fills)["status"] == "UNAVAILABLE"
