@@ -49,3 +49,7 @@
 - **[FU-X65](redesign/expansion.md#FU-X65)** · Preserve Telugu signs and number components.
 - **[FU-X66](redesign/expansion.md#FU-X66)** · Preserve the last complete learning state on write failure.
 - **[FU-X67](redesign/expansion.md#FU-X67)** · Distinguish unknown unrealized PnL from zero.
+- **[FU-X68](redesign/expansion.md#FU-X68)** · Reconcile USDT sizing and snapshot inputs across the pending branches.
+- **[FU-X69](redesign/expansion.md#FU-X69)** · Attribute opening and closing fees once in demo close accounting.
+- **[FU-X70](redesign/expansion.md#FU-X70)** · Rank returning YouTube sources by measured growth.
+- **[FU-X71](redesign/expansion.md#FU-X71)** · Support English and mixed Telugu IntelX reminders.

@@ -255,3 +255,31 @@ def test_owner_revocation_during_reservation(session):
 
     asyncio.run(anext(voice.voice_events(Socket(), lambda: authorized[0], memory)))
     assert original(owner=True, consent=True)
+
+
+@pytest.mark.parametrize("phrase,hour,minute", [
+    ("Remind me about IntelX 1 tomorrow at 12 AM", 0, 0),
+    ("Remind me about IntelX 1 tomorrow at 12:15 p.m.", 12, 15),
+    ("Remind me about IntelX ౧ రేపు at ౭:౩౦ PM", 19, 30),
+    ("IntelX 1 గురించి tomorrow 19:45కి గుర్తు చేయి", 19, 45),
+])
+def test_mixed_language_reminder_roundtrip(session, phrase, hour, minute):
+    memory, _, _ = session
+    assert "metadata" not in connect(memory, phrase, owner=False)[0]
+    assert "metadata" not in connect(memory, phrase, consent=False)[0]
+    assert memory.item is None
+    record = connect(memory, phrase)[0]["metadata"]
+    assert memory.item.target_date == START.replace(day=2, hour=hour, minute=minute)
+    moved = connect(memory, "Move my IntelX reminder to 8:05 PM")[0]["metadata"]
+    assert memory.item.target_date == START.replace(day=2, hour=20, minute=5)
+    recall = connect(memory, "నా IntelX రిమైండర్ ఎప్పుడు?")[0]["metadata"]
+    assert record["id"] == moved["id"] == recall["id"]
+    assert recall["turns"][0]["transcript"] == phrase
+
+
+@pytest.mark.parametrize("clock", ["7", "13 PM", "00 AM", "24:01", "11:75 AM", "8 AM PST"])
+def test_invalid_time_never_schedules(session, clock):
+    memory, _, _ = session
+    response = connect(memory, f"Remind me about IntelX 1 tomorrow at {clock}")[0]
+    assert "metadata" not in response
+    assert memory.item is None

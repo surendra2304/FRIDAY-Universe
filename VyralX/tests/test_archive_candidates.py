@@ -107,3 +107,47 @@ def test_recent_chart_hit_beats_old_hit_at_audition_without_displacing_reddit():
     assert [v.video_id for v in rank_for_audition(pool, now=now)] == [
         "fast", "reddit", "chart", "old",
     ]
+
+
+def test_discovery_compares_observed_growth_after_restart():
+    import json
+    from datetime import datetime, timedelta, timezone
+    from dataclasses import replace
+    from app.services.viral_discovery import candidates_from_api, rank_for_audition
+
+    now = datetime(2026, 12, 18, tzinfo=timezone.utc)
+    stalled, growing = candidates_from_api([
+        dict(video_id="stalled", score=100, view_count=900000, published_at="2026-12-17T23:00:00Z"),
+        dict(video_id="growing", score=1, view_count=100000, published_at="2026-12-17T23:00:00Z"),
+    ])
+    other = replace(stalled, video_id="other", source_platform="reddit", score=50)
+    state = {}
+    pool = [stalled, other, growing]
+    assert rank_for_audition(pool, now=now, state=state) == pool
+    state = json.loads(json.dumps(state))
+    rank_for_audition(pool, now=now+timedelta(minutes=10), state=state)
+    rising = replace(growing, view_count=120000)
+    later = now + timedelta(minutes=20)
+    assert rank_for_audition([stalled, other, rising], now=later, state=state) == [rising, other, stalled]
+    assert state["observed_views_per_hour"] == {"stalled": 0, "growing": 60000}
+    assert "other" not in state["youtube_observations"]
+    rank_for_audition(pool, now=later+timedelta(hours=1), state=state)
+    assert "growing" not in state["observed_views_per_hour"]
+    rank_for_audition(pool, now=later+timedelta(days=2), state=state)
+    assert not state["observed_views_per_hour"]
+
+
+def test_growth_samples_bounded_and_tolerate_malformed_history():
+    from datetime import datetime, timedelta, timezone
+    from app.services.viral_discovery import candidates_from_api, rank_for_audition
+
+    now = datetime(2026, 12, 18, tzinfo=timezone.utc)
+    state = {"youtube_observations": {"bad": None, "future": {"at": now.timestamp()+1, "views": 42}}}
+    pool = candidates_from_api([
+        dict(video_id=str(i), score=100, view_count=70000, published_at="2026-12-17T23:00:00Z")
+        for i in range(1000)
+    ])
+    rank_for_audition(pool, now=now, state=state)
+    assert len(state["youtube_observations"]) == 512
+    rank_for_audition([], now=now+timedelta(days=2), state=state)
+    assert state["youtube_observations"] == {}
