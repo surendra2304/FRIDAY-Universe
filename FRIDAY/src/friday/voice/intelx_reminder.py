@@ -35,6 +35,7 @@ class OwnerReminder:
         self.item = None
         self.turns = []
         self.delivered = None
+        self.claim = None
 
     @contextmanager
     def transaction(self):
@@ -54,6 +55,7 @@ class OwnerReminder:
                 if row:
                     saved = json.loads(row[0])
                     self.title, self.source = saved["title"], saved["source"]
+                    self.claim = saved.get("claim")
                     self.turns, self.delivered = saved["turns"], saved["delivered_at"]
                     due = datetime.fromisoformat(saved["due_at"]).astimezone(OWNER_TZ)
                     self.item = UserCommitment(
@@ -61,7 +63,7 @@ class OwnerReminder:
                         self.turns[0]["transcript"], created_at=self.turns[0]["at"]
                     )
                     self.memory.commitments.append(self.item)
-                    if self.delivered:
+                    if self.delivered or self.claim:
                         self.item.status = "PROMPTED"
                 yield
                 if self.item:
@@ -78,6 +80,7 @@ class OwnerReminder:
             "due_at": utc(item.target_date),
             "turns": list(self.turns),
             "delivered_at": self.delivered,
+            "claim": self.claim,
         }
 
     def command(self, transcript, *, owner, consent):
@@ -93,6 +96,8 @@ class OwnerReminder:
             now = now_owner_tz()
             create = _CREATE.fullmatch(text)
             item = self.item
+            if item and self.claim:
+                return {"reply": "Delivery pending.", "metadata": self.receipt()}
             pending = item and item.status == "PENDING"
             if create and not pending:
                 index, day, hour, minute = create.groups()
@@ -141,10 +146,21 @@ class OwnerReminder:
             self.turns.append({"transcript": transcript, "at": utc(now), "due_at": utc(due)})
             return {"reply": f"Review {self.title} on {due:%Y-%m-%d at %H:%M} IST.", "metadata": self.receipt()}
 
+    def _matches_claim(self, receipt):
+        return self.item and self.claim and self.claim == receipt.get("claim") and (
+            self.item.commitment_id == receipt.get("id")
+        )
+
+    def confirm_send(self, receipt):
+        with self.transaction():
+            if self._matches_claim(receipt):
+                self.delivered = self.claim["at"]
+                self.claim = None
+
     def release_failed_send(self, receipt):
         with self.transaction():
-            if self.item and self.receipt() == receipt:
-                self.delivered = None
+            if self._matches_claim(receipt):
+                self.claim = None
                 self.item.status = "PENDING"
 
     def poll(self, *, owner, consent):
@@ -152,10 +168,16 @@ class OwnerReminder:
             return None
         with self.transaction():
             now = now_owner_tz()
+            if self.item and self.claim:
+                if now - datetime.fromisoformat(self.claim["at"]) < timedelta(seconds=60):
+                    return None
+                self.claim = None
+                self.item.status = "PENDING"
             prompts = self.memory.check_pending_commitments(now)
             if prompts:
-                self.delivered = utc(now)
-                return {"type": "voice_reminder", "reply": prompts[0], "metadata": self.receipt()}
+                self.claim = {"at": utc(now), "token": uuid4().hex}
+                metadata = dict(self.receipt(), delivered_at=self.claim["at"])
+                return {"type": "voice_reminder", "reply": prompts[0], "metadata": metadata}
         return None
 
 
@@ -183,12 +205,17 @@ async def voice_events(socket, verified, reminders=owner_reminder):
                 if event:
                     await asyncio.to_thread(reminders.release_failed_send, event["metadata"])
                 raise
+            if event and not verified():
+                consent = False
+                await asyncio.to_thread(reminders.release_failed_send, event["metadata"])
+                event = None
             if event:
                 try:
-                    await socket.send_json(event)
+                    await asyncio.wait_for(socket.send_json(event), timeout=30)
                 except (Exception, asyncio.CancelledError):
                     await asyncio.to_thread(reminders.release_failed_send, event["metadata"])
                     raise
+                await asyncio.to_thread(reminders.confirm_send, event["metadata"])
         try:
             data = await asyncio.wait_for(socket.receive_json(), timeout=1 if consent else None)
         except asyncio.TimeoutError:

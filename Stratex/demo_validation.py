@@ -13,6 +13,8 @@ from stratex_paper_lab import (
 RISK_GRID = (0.005, 0.01)
 MAX_DRAWDOWN_PCT = 5
 MIN_TRADES = 5
+# Failed the FU-X61 historical replay. Retain only for explicit research.
+REPLAY_ONLY = frozenset({"compression_break"})
 
 
 def _scenarios():
@@ -33,6 +35,8 @@ def _score(frame, start, strategy, risk, costs):
     failures = []
     if not all(math.isfinite(v) for v in result.values() if isinstance(v, (float, int))):
         failures.append("nonfinite")
+    if result["over_budget_trades"]:
+        failures.append("budget_overrun")
     if result["trade_count"] < MIN_TRADES:
         failures.append("insufficient_trades")
     if result["max_drawdown_pct"] > MAX_DRAWDOWN_PCT:
@@ -65,7 +69,7 @@ def validate(frame, *, test_bars, holdout_bars, folds=3):
     def run_window(start, end):
         train = frame.iloc[:start]
         candidates = []
-        for strategy in sorted(STRATEGIES):
+        for strategy in sorted(STRATEGIES.keys() - REPLAY_ONLY):
             for risk in RISK_GRID:
                 score = _score(train, 0, strategy, risk, costs["taker"])
                 # Stress only surviving training candidates. Never consult
@@ -98,7 +102,7 @@ def validate(frame, *, test_bars, holdout_bars, folds=3):
         "evidence_status": "HISTORICAL_PAPER_RESEARCH_ONLY",
         "costs": {name: paper_cost_report(model) for name, model in costs.items()},
         "limits": {"max_drawdown_pct": MAX_DRAWDOWN_PCT, "min_trades": MIN_TRADES,
-                   "max_leverage": 1, "funding_modeled": "funding_per_unit" in frame},
+                   "max_over_budget_trades": 0, "max_leverage": 1, "funding_modeled": "funding_per_unit" in frame},
         "folds": windows, "holdout": holdout,
         "passed": all(w["passed"] for w in windows) and holdout["passed"],
     }

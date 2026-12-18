@@ -132,8 +132,9 @@ def test_persistent_workers(session, tmp_path):
     (delivery,) = [e for e in events if e["type"] == "voice_reminder"]
     assert delivery["metadata"]["turns"] == moved["turns"]
     assert len(connect(voice.OwnerReminder(db), READ)) == 1
+    # A late failure cannot re-open a confirmed delivery.
     voice.OwnerReminder(db).release_failed_send(delivery["metadata"])
-    assert len(connect(voice.OwnerReminder(db), READ)) == 2
+    assert len(connect(voice.OwnerReminder(db), READ)) == 1
 
 
 def test_failed_send_retries_after_reconnect(session, tmp_path):
@@ -190,3 +191,67 @@ def test_cancel_during_poll_retries_after_reconnect(session, tmp_path):
     (delivery,) = [e for e in connect(voice.OwnerReminder(db), READ) if e["type"] == "voice_reminder"]
     assert delivery["metadata"]["id"] == created["id"]
     assert len(connect(voice.OwnerReminder(db), READ)) == 1
+
+
+def test_process_exit_before_socket_send(session, tmp_path):
+    import subprocess
+    from pathlib import Path
+    import sys
+
+    _, clock, _ = session
+    db = tmp_path / "crash.db"
+    created = connect(voice.OwnerReminder(db), CREATE)[0]["metadata"]
+    clock[0] += timedelta(days=1, hours=3)
+    code = """
+import os, sys, json
+sys.path.insert(0, sys.argv[3])
+from pathlib import Path
+from datetime import datetime
+from friday.voice import intelx_reminder as voice
+voice.now_owner_tz = lambda: datetime.fromisoformat(sys.argv[2])
+event = voice.OwnerReminder(Path(sys.argv[1])).poll(owner=True, consent=True)
+print(json.dumps(event["metadata"]), flush=True)
+os._exit(0)
+"""
+    stale = json.loads(subprocess.check_output([sys.executable, "-c", code, str(db), clock[0].isoformat(), str(Path(voice.__file__).resolve().parents[2])]))
+    worker = voice.OwnerReminder(db)
+    assert worker.poll(owner=True, consent=True) is None
+    clock[0] += timedelta(seconds=61)
+    assert worker.poll(owner=False, consent=True) is None
+    retry = worker.poll(owner=True, consent=True)
+    assert retry and retry["metadata"]["id"] == created["id"]
+    worker.release_failed_send(stale)
+    assert worker.poll(owner=True, consent=True) is None
+    worker.confirm_send(stale)
+    clock[0] += timedelta(seconds=61)
+    latest = worker.poll(owner=True, consent=True)
+    assert latest
+    worker.confirm_send(latest["metadata"])
+    clock[0] += timedelta(seconds=61)
+    assert voice.OwnerReminder(db).poll(owner=True, consent=True) is None
+
+
+def test_owner_revocation_during_reservation(session):
+    memory, clock, _ = session
+    connect(memory, CREATE)
+    clock[0] += timedelta(days=1, hours=3)
+    authorized = [True]
+    original = memory.poll
+
+    def revoke(**kwargs):
+        result = original(**kwargs)
+        authorized[0] = False
+        return result
+
+    memory.poll = revoke
+    frames = iter([dict(type="command", command=READ, reminder_consent=True), dict(type="stop")])
+
+    class Socket:
+        async def receive_json(self):
+            return next(frames)
+
+        async def send_json(self, event):
+            assert event["type"] != "voice_reminder"
+
+    asyncio.run(anext(voice.voice_events(Socket(), lambda: authorized[0], memory)))
+    assert original(owner=True, consent=True)

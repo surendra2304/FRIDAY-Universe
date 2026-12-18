@@ -87,7 +87,7 @@ def test_lab_output_path_is_isolated_and_forward_paths_are_rejected(tmp_path):
 
 
 def test_all_research_candidates_dispatch_without_promising_trades():
-    expected = {"donchian20", "adx_ema", "efficiency_trend", "volume_rejection", "trend_reclaim"}
+    expected = {"donchian20", "adx_ema", "efficiency_trend", "volume_rejection", "trend_reclaim", "compression_break"}
     assert set(STRATEGIES) == expected
     for strategy in sorted(expected):
         result = evaluate_candidate(candles(), strategy)
@@ -209,3 +209,18 @@ def test_compression_breakout_excludes_signal_bar(move, expected):
     assert breakout(before).side == expected
     bars.loc[60, "volume"] = 120
     assert breakout(features(bars.iloc[:61])) is None
+
+
+@pytest.mark.parametrize("side,price", [("BUY", 103), ("SELL", 97)])
+def test_compression_break_requires_range_and_volume(side, price):
+    from paper_signals import add_features, compression_break
+
+    bars = pd.DataFrame(dict(high=[102]*20+[100.5]*6+[104],
+                             low=[98]*20+[99.5]*6+[96], close=[100]*26+[price],
+                             volume=[100]*26+[151]))
+    assert compression_break(add_features(bars)).side == side
+    bars.loc[26, "volume"] = 100
+    assert compression_break(add_features(bars)) is None
+    bars.loc[26, "volume"] = 151
+    bars.loc[20:25, ["high", "low"]] = [102, 98]
+    assert compression_break(add_features(bars)) is None

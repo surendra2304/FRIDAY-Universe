@@ -3070,3 +3070,10 @@ expansion,redesign/expansion.md#FU-X52,FU-X52,Protect numbers in bilingual memor
 expansion,redesign/expansion.md#FU-X53,FU-X53,Size paper entries for total stop costs,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X54,FU-X54,Replay quiet-day breakout after futures costs,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X55,FU-X55,Count public audience observations once per upload,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X56,FU-X56,Bind review to downloaded video and preserve unknown audience counters,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X57,FU-X57,Correct contradictory voice confirmations,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X58,FU-X58,Recover claimed reminders on disconnect,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X59,FU-X59,Reject stale baselines and ambiguous demo reset events,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X60,FU-X60,Verify approval provenance for thumbnail comparisons,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X61,FU-X61,Reject over-budget strategies and replay compression breakouts,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X62,FU-X62,Recover abandoned reminder reservations after a worker crash,new scoped integration task,claimed,,,verify independently
