@@ -449,6 +449,7 @@ class MultiVenueEngine:
         contribute a cached figure.
         """
         venues: Dict[str, Optional[float]] = {}
+        unrealized: Dict[str, float] = {}
         reported: Dict[str, Optional[float]] = {}
         excluded: List[str] = []
         total = 0.0
@@ -466,9 +467,10 @@ class MultiVenueEngine:
                     balances = venue.get_balance() or {}
                     usdt = balances.get("USDT")
                     if usdt is not None:
-                        equity = float(usdt.total or 0.0) + float(
-                            summary.get("unrealized_pnl", 0) or 0
-                        )
+                        pnl = float(summary.get("unrealized_pnl") or 0.0)
+                        equity = float(usdt.total or 0.0) + pnl
+                        if summary.get("unrealized_pnl") not in (None, "") and math.isfinite(pnl):
+                            unrealized[venue_name] = pnl
                 except Exception:
                     pass
             venues[venue_name] = round(equity, 2)
@@ -479,6 +481,7 @@ class MultiVenueEngine:
             "total_equity": round(total, 2),
             "venues": venues,
             "venues_reported": reported,
+            "venues_unrealized": unrealized,
             "excluded_venues": excluded,
             "faucet_exclusion": (
                 "binance demo/testnet equity = USDT futures margin balance only; "

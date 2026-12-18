@@ -98,3 +98,6 @@ Frozen rule 702911a41. Binance spot 4h USDT monthly klines from January through 
 No promotion. Do not reuse these dates as an untouched test for a revised rule. The new selection regression reproduced a training stress loser being selected before the fix. After filtering and ranking by stressed training scores, 80 local Stratex tests passed. Snapshot 2026-12-18T06:54:46Z still has a $98.3978 reconciliation gap with no matching unrealized value.
 
 FU-X44 source to ASS timing regression included in 210 passing local VyralX tests. FU-X46 failed-action paraphrase regression included in 52 passing FRIDAY tests. Independent live verification outstanding for both.
+
+### FU-X45 and FU-X46 — CI follow-up
+The voice job rejected two valid paraphrases of a persistent memory. The fix accepts “never fades” and still rejects “never sent.” Local CI voice list passed 832 with one skip and a pending Gemini session at shutdown. Stratex now carries the Binance USDT open P&L used in the equity calculation through the ledger into reconciliation. Tests cover positive and negative marks, changing open P&L and avoiding stale marks when a newer live probe has no P&L. Local scorecard and forward suites passed 115 tests. Existing snapshots cannot retrospectively explain the $98.40 residual. Await a new paired demo observation after reviewed deployment.
