@@ -178,3 +178,13 @@ PR #4436. 87 offline checks passed. Production engine differs from main. No orde
 
 ### FU-X60 — Verify approval provenance for thumbnail comparisons
 PR #4438. Five negative cases failed before repair. Combined VyralX suite passed 110 tests including prior checks. Depends on #4419 and #4437. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+For FU-X61, use January through November 2026 Binance USD-M 4h candles with matched mark opens and 8h funding. Evaluate only the final 540 bars via demo_validation._score with compression_break, risk fraction 0.005 and both _scenarios. Starting equity is 10,000 USDT per pair. Settlement uses mark opens as an approximation. These data were previously used for research and do not constitute an untouched forward sample.
+
+| Pair | Trades | Taker net USDT | Stress net USDT |
+| --- | ---: | ---: | ---: |
+| BTCUSDT | 3 | -149.36 | -149.34 |
+| ETHUSDT | 2 | -99.75 | -99.75 |
+| SOLUSDT | 1 | -50.48 | -50.44 |
+
+All six evaluations failed the sample, net result and risk budget checks. Stress changes position sizing. No promotion or demo orders.
