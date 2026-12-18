@@ -902,6 +902,8 @@ jobs:
             tests/test_rebind_decl0044_union.py \
             tests/test_exp001_slice2_decl0044_book.py \
             tests/test_daily_fill_ledger_reconciliation.py \
+            tests/test_daemon_governance.py \
+            tests/test_str_usdt_sizing_and_sleeve_reservation.py \
             tests/test_forward_scorecard.py tests/test_demo_validation.py tests/test_stratex_paper_lab.py tests/test_fwd003_forward_test_lane.py \
             tests/test_snapshot_fill_ledger.py \
             tests/test_binance_futures_realized_pnl.py \

@@ -435,13 +435,13 @@ class MultiVenueEngine:
         the reported total. Never raises.
         """
         try:
-            balances = venue.get_balance() or {}
-            usdt = balances.get("USDT")
-            if usdt is None:
+            wallet = venue.get_balance()["USDT"].total
+            pnl = summary.get("unrealized_pnl")
+            if (summary.get("unrealized_observed", True) is not True
+                    or isinstance(wallet, bool) or isinstance(pnl, bool)):
                 return None
-            return float(usdt.total or 0.0) + float(
-                summary.get("unrealized_pnl", 0) or 0
-            )
+            equity = float(wallet) + float(pnl)
+            return equity if math.isfinite(equity) else None
         except Exception:
             return None
 
@@ -521,22 +521,12 @@ class MultiVenueEngine:
                 continue
             reported[venue_name] = round(equity, 2)
             if venue_name == "binance_futures":
-                # USDT-only trading equity: USDT wallet + unrealized PnL.
-                try:
-                    wallet = float(venue.get_balance()["USDT"].total)
-                    raw_pnl = summary.get("unrealized_pnl")
-                    if summary.get("unrealized_observed", True) is not True or isinstance(raw_pnl, bool):
-                        raise ValueError("unobserved unrealized PnL")
-                    pnl = float(raw_pnl)
-                    equity = wallet + pnl
-                    if not math.isfinite(equity):
-                        raise ValueError("invalid USDT equity")
-                    unrealized[venue_name] = pnl
-                except Exception:
-                    # The aggregate account figure can include faucet assets.
+                equity = MultiVenueEngine._usdt_only_equity(venue, summary)
+                if equity is None:
                     venues[venue_name] = None
                     excluded.append(venue_name)
                     continue
+                unrealized[venue_name] = float(summary["unrealized_pnl"])
             venues[venue_name] = round(equity, 2)
             total += equity
         return {
@@ -1180,13 +1170,9 @@ class MultiVenueEngine:
         total_equity here is TRADING equity (USDT-only for Binance
         demo/testnet — TASK-STR-USDT-001), so the daily-loss breaker,
         the forward guard and every other limit reading this figure
-        are denominated on money that can actually be lost. When the
-        USDT read fails for a healthy Binance venue this keeps the
-        venue-reported figure for this summary only (the measurement
-        snapshot's established fallback — a transient read failure
-        must not false-trip the daily breaker); sizing itself never
-        takes that fallback (get_venue_trading_equity fails closed
-        to 0.0 instead).
+        are denominated on money that can actually be lost. Missing USDT
+        evidence excludes the venue and makes daily loss unknown.
+        A partial valuation cannot establish a loss or a recovery.
         """
         self._check_daily_reset()
 
@@ -1208,8 +1194,11 @@ class MultiVenueEngine:
 
                 if venue_name == "binance_futures":
                     usdt_only = self._usdt_only_equity(venue, summary)
-                    if usdt_only is not None:
-                        equity = usdt_only
+                    if usdt_only is None:
+                        venue_alerts.append(venue_name)
+                        continue
+                    equity = usdt_only
+                    balance = equity - float(summary["unrealized_pnl"])
                 total_equity += equity
                 total_balance += balance if balance > 0 else equity
                 if "unrealized_pnl" in summary:
@@ -1217,6 +1206,7 @@ class MultiVenueEngine:
                 else:
                     unrealized += equity - balance
             except Exception as e:
+                venue_alerts.append(venue_name)
                 logger.debug(f"Risk valuation failed for {venue_name}: {e}")
 
         return {
@@ -1226,7 +1216,10 @@ class MultiVenueEngine:
             "realized_pnl": self.realized_pnl,
             "daily_realized_pnl": self.daily_realized_pnl,
             "daily_start_equity": self.daily_start_equity,
-            "daily_loss_pct": (self.daily_start_equity - total_equity) / self.daily_start_equity if self.daily_start_equity > 0 else 0,
+            "daily_loss_pct": (
+                (self.daily_start_equity - total_equity) / self.daily_start_equity
+                if self.daily_start_equity > 0 and not venue_alerts else None
+            ),
             "positions": self.get_position_count(),
             "max_positions": self.max_total_positions,
             "daily_loss_limit_hit": self.daily_loss_limit_hit,

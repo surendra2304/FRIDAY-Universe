@@ -614,3 +614,27 @@ def test_r6_sleeve_opens_when_symbols_free(monkeypatch):
     for o in engine.orders:
         assert o["quantity"] == pytest.approx(2.5)
         assert o["stop_loss"] is None
+
+
+@pytest.mark.parametrize("field,value", [
+    ("wallet", False), ("wallet", None), ("wallet", float("inf")),
+    ("pnl", None), ("pnl", False), ("pnl", float("nan")), ("observed", False),
+])
+def test_invalid_usdt_inputs_exclude_venue_from_sizing_and_measurement(field, value):
+    venue = _FakeBinanceVenue(usdt_total=value if field == "wallet" else USDT_WALLET)
+    if field == "pnl":
+        venue._summary["unrealized_pnl"] = value
+    if field == "observed":
+        venue._summary["unrealized_observed"] = value
+    engine = _engine({VENUE: venue})
+    assert engine.get_venue_trading_equity(VENUE) == 0
+    snapshot = engine.equity_snapshot()
+    assert snapshot["venues"][VENUE] is None
+    assert snapshot["excluded_venues"] == [VENUE]
+    assert snapshot["venues_reported"][VENUE] == REPORTED
+    assert VENUE not in snapshot["venues_unrealized"]
+    risk = engine.get_risk_summary()
+    assert risk["total_equity"] == 0
+    assert VENUE in risk["venue_alerts"]
+    assert risk["daily_loss_pct"] is None
+    assert not risk["daily_loss_limit_hit"]
