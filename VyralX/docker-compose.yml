@@ -4,7 +4,7 @@ x-vyralx-common: &vyralx-common
     dockerfile: Dockerfile
   restart: unless-stopped
   init: true
-  environment:
+  environment: &vyralx-env
     APP_ENV: production
     PORT: "8000"
     API_KEY: ${API_KEY:?Set API_KEY in Dokploy environment}
@@ -81,6 +81,9 @@ services:
 
   vyralx:
     <<: *vyralx-common
+    environment:
+      <<: *vyralx-env
+      YOUTUBE_OWNER_KEY: ${YOUTUBE_OWNER_KEY:-}
     mem_limit: 192m
     cpus: 0.25
     depends_on:
@@ -91,6 +94,9 @@ services:
 
   vyralx-worker:
     <<: *vyralx-common
+    environment:
+      <<: *vyralx-env
+      YOUTUBE_OWNER_KEY: ${YOUTUBE_OWNER_KEY:-}
     command: ["python", "-m", "app.worker"]
     depends_on:
       vyralx-init:

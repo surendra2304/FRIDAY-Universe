@@ -94,3 +94,31 @@ def test_public_totals_are_stable_across_polls_and_partial_reads(tmp_path, monke
     summary = learner.refresh_and_learn(manifest)
     assert summary["coverage"]["fresh_public_views"] == 900
     assert summary["coverage"]["cached_public"] == 0
+
+
+def test_partial_statistics_do_not_become_zero_views(monkeypatch):
+    from unittest.mock import MagicMock
+    from app.services import youtube, youtube_analytics as analytics
+    from app.services.audience_reach_learner import fetch_live_youtube_telemetry
+
+    items = [
+        {"id": "partial", "status": {"privacyStatus": "public"}, "statistics": {"likeCount": "2"}},
+        {"id": "hidden", "status": {"privacyStatus": "private"}},
+        {"id": "actual", "status": {"privacyStatus": "public"},
+         "statistics": {"viewCount": "0", "likeCount": "0", "commentCount": "0"}},
+    ]
+    ids = [i["id"] for i in items]
+    oauth = MagicMock()
+    oauth.videos.return_value.list.return_value.execute.return_value = {"items": items}
+    monkeypatch.setattr(youtube, "youtube_service", lambda: oauth)
+    http = MagicMock()
+    http.return_value.__enter__.return_value.get.return_value.json.return_value = {"items": items}
+    monkeypatch.setattr(analytics.httpx, "Client", http)
+    monkeypatch.setattr(analytics, "get_settings", lambda: MagicMock(youtube_data_api_key="test"))
+    for available in (True, False):
+        if not available:
+            monkeypatch.setattr(youtube, "youtube_service", MagicMock(side_effect=RuntimeError))
+        rows = fetch_live_youtube_telemetry(ids)
+        assert [(r["yt_id"], r["privacy"], r.get("views")) for r in rows] == [
+            ("hidden", "private", None), ("actual", "public", 0)]
+    assert [m["youtube_video_id"] for m in analytics.fetch_video_metrics(ids)] == ["actual"]

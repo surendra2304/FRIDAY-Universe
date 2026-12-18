@@ -121,6 +121,7 @@ def fetch_live_youtube_telemetry(video_ids: list[str]) -> list[dict[str, Any]]:
     if not clean_ids:
         return []
 
+    from app.services.youtube_analytics import youtube_counts
     telemetry = []
     # 1. Try authenticated OAuth service first (has access to private/draft and public videos)
     try:
@@ -134,10 +135,13 @@ def fetch_live_youtube_telemetry(video_ids: list[str]) -> list[dict[str, Any]]:
                 stats = item.get("statistics", {})
                 status = item.get("status", {})
                 snippet = item.get("snippet", {})
-                views = int(stats.get("viewCount", 0))
-                likes = int(stats.get("likeCount", 0))
-                comments = int(stats.get("commentCount", 0))
-                privacy = status.get("privacyStatus", "unknown")
+                privacy = (status or {}).get("privacyStatus", "unknown")
+                counts = youtube_counts(stats)
+                if counts is None:
+                    if privacy in ("private", "unlisted"):
+                        telemetry.append({"yt_id": item.get("id"), "privacy": privacy})
+                    continue
+                views, likes, comments = counts
                 rate = ((likes + comments) / max(1, views)) * 100.0 if views > 0 else 0.0
 
                 telemetry.append({
@@ -158,14 +162,14 @@ def fetch_live_youtube_telemetry(video_ids: list[str]) -> list[dict[str, Any]]:
     # 2. Fallback to public Data API
     try:
         from app.services.youtube_analytics import fetch_video_metrics
-        records = fetch_video_metrics(clean_ids)
+        records = fetch_video_metrics(clean_ids, include_visibility=True)
         for r in records:
             telemetry.append({
                 "yt_id": r.get("youtube_video_id"),
                 "title": r.get("title", ""),
-                "views": r.get("view_count", 0),
-                "likes": r.get("like_count", 0),
-                "comments": r.get("comment_count", 0),
+                "views": r.get("view_count"),
+                "likes": r.get("like_count"),
+                "comments": r.get("comment_count"),
                 "privacy": r.get("privacy", "unknown"),
                 "engagement_rate": r.get("engagement_rate", 0.0),
                 "published_at": ""
@@ -224,6 +228,8 @@ class AudienceReachLearner:
         for item in telemetry:
             yid = item.get("yt_id")
             if yid not in video_to_manifest:
+                continue
+            if item.get("privacy") not in ("public", "private", "unlisted"):
                 continue
             if item.get("privacy") != "public":
                 refreshed.discard(yid)

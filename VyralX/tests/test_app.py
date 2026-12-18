@@ -719,6 +719,7 @@ def test_revoking_repeat_use_after_publish_approval_blocks_worker_upload(owner_h
     monkeypatch.setattr(main_module.settings, "youtube_upload_enabled", True)
     suffix = uuid4().hex[:10]
     source_url = f"https://licensed.example/revoked-repeat-use/{suffix}"
+    monkeypatch.setattr(main_module.settings, "render_dir", tmp_path)
     render_path = tmp_path / "revoked-repeat-use-render.mp4"
     render_path.write_bytes(b"test render placeholder")
     with SessionLocal() as db:
@@ -791,10 +792,20 @@ def test_revoking_repeat_use_after_publish_approval_blocks_worker_upload(owner_h
         assert queued.json()["status"] == "pending_approval"
         job_id = queued.json()["job_id"]
 
-        approved = client.post(
-            f"/api/publish/{job_id}/execute",
-            headers=owner_headers, json={"confirm_review": True},
-        )
+        import hashlib
+        url = f"/api/publish/{job_id}/execute"
+        review = next(j for j in client.get("/api/publish").json() if j["id"] == job_id)
+        download = client.get(f"/api/render/{render_id}/download")
+        assert download.status_code == 200
+        payload = {
+            "confirm_review": True,
+            "review_sha256": hashlib.sha256(download.content).hexdigest(),
+            "review_revision": review["review_revision"],
+        }
+        for stale in ({"confirm_review": True}, dict(payload, review_sha256="0"*64),
+                      dict(payload, review_revision="0"*64)):
+            assert client.post(url, headers=owner_headers, json=stale).status_code == 409
+        approved = client.post(url, headers=owner_headers, json=payload)
         assert approved.status_code == 202
         assert approved.json()["status"] == "queued"
 
