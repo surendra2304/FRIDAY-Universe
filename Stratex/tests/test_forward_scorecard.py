@@ -227,7 +227,7 @@ def test_reconciliation_reconciled_via_boundary_and_probe():
                                      "binance_futures_reported": 10583.43})]
     fills = [_fill(net=50.0, exit_time=START + 3600.0)]
     probe = {"binance_futures": {"equity": 5050.0, "unrealized": 0.0,
-                                 "source": "test", "ts": "now"}}
+                                 "source": "test", "ts": START + DAY}}
     out = fsc.reconcile_venue("binance_futures", fills, snaps, snaps,
                               probe, START, now=START + DAY)
     assert out["baseline_equity"] == 5000.0  # USDT-only, NOT the reported 10583.43
@@ -239,7 +239,7 @@ def test_reconciliation_discrepancy_is_flagged_not_absorbed():
     snaps = [_boundary(START - DAY, {"binance_futures_usdt_only": 5000.0})]
     fills = [_fill(net=50.0, exit_time=START + 3600.0)]
     probe = {"binance_futures": {"equity": 5200.0, "unrealized": 0.0,
-                                 "source": "test", "ts": "now"}}
+                                 "source": "test", "ts": START + DAY}}
     out = fsc.reconcile_venue("binance_futures", fills, snaps, snaps,
                               probe, START, now=START + DAY)
     assert out["status"] == "DISCREPANCY"
@@ -260,7 +260,7 @@ def test_reconciliation_snapshot_fallback_is_labelled():
 def test_reconciliation_unrealized_explains_gap():
     snaps = [_boundary(START - DAY, {"binance_futures_usdt_only": 5000.0})]
     probe = {"binance_futures": {"equity": 5120.0, "unrealized": 120.0,
-                                 "source": "test", "ts": "now"}}
+                                 "source": "test", "ts": START + DAY}}
     out = fsc.reconcile_venue("binance_futures", [], snaps, snaps,
                               probe, START, now=START + DAY)
     assert out["unexplained"] == 120.0
@@ -608,3 +608,47 @@ def test_snapshot_reconciliation_uses_change_in_open_pnl():
     result = fsc.reconcile_venue(venue, [], snapshots, [], {}, START, START+DAY)
     assert result["unexplained"] == -50
     assert result["unexplained_ex_unrealized"] == 0
+
+
+@pytest.mark.parametrize("source", ["snapshot", "probe"])
+@pytest.mark.parametrize("ts", [START - 1, "invalid", float("nan")])
+def test_uncovered_equity_cannot_reconcile(source, ts):
+    venue = "binance_futures"
+    snapshots = [_snapshot(ts, 5000, {venue: 5000})] if source == "snapshot" else []
+    probe = {venue: {"ts": ts, "equity": 5000}} if source == "probe" else {}
+    fills = [_fill(net=-500, exit_time=START + 5)]
+    result = fsc.reconcile_venue(venue, fills, snapshots, [_boundary(START - DAY, {venue: 5000})],
+                                 probe, START, START + DAY)
+    assert result["status"] == "UNRECONCILABLE"
+    assert result["current_equity"] is None
+    assert result["ledger_window_net"] == -500
+
+
+@pytest.mark.parametrize("value", [None, "missing", "error", float("nan"), float("inf")])
+def test_unavailable_usdt_excludes_aggregate_balance(value):
+    from types import SimpleNamespace
+    from autonomy.multi_venue_engine import MultiVenueEngine
+
+    def get_balance():
+        if value == "error":
+            raise RuntimeError("unavailable")
+        return {} if value == "missing" else {"USDT": SimpleNamespace(total=value)}
+
+    venue = "binance_futures"
+    engine = SimpleNamespace(venues={venue: SimpleNamespace(get_balance=get_balance)},
+                             realized_pnl=0, daily_realized_pnl=0,
+                             _venue_account=lambda *_: ({"unrealized_pnl": 5}, 9999, True))
+    snap = MultiVenueEngine.equity_snapshot(engine)
+    assert snap["venues"][venue] is None
+    assert snap["total_equity"] == 0
+    assert snap["excluded_venues"] == [venue]
+    assert venue not in snap["venues_unrealized"]
+    assert snap["venues_reported"][venue] == 9999
+
+
+def test_excluded_snapshot_is_not_a_zero_baseline():
+    venue = "binance_futures"
+    snapshots = [_snapshot(START, 0, {venue: None}), _snapshot(START + 10, 5000, {venue: 5000})]
+    result = fsc.reconcile_venue(venue, [], snapshots, [], {}, START, START + DAY)
+    assert result["baseline_equity"] is None
+    assert result["status"] == "UNRECONCILABLE"
