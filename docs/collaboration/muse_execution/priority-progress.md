@@ -209,3 +209,9 @@ PR #4445. 111 local checks passed. Simultaneous writers are outside this test. I
 
 ### FU-X67 — Distinguish unknown unrealized PnL from zero
 PR #4446. 120 local checks passed. Seven live engine methods unmatched in sampled Git history. No server edits. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X68 — Reconcile USDT sizing and snapshot inputs across the pending branches
+PR #4447. 302 local checks passed. Integration base 2dacd0a82 includes the #4408 strategy branch and #4446 stack. No peer branch writes. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X69 — Attribute opening and closing fees once in demo close accounting
+PR #4448. 93 offline checks passed. The 1000-fill page and 120-second tag matching window can miss evidence. Broker attribution is unverified on the fleet. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
