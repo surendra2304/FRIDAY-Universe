@@ -76,3 +76,20 @@ def test_invalid_windows(bars):
         run(bars.iloc[:310])
     with pytest.raises(ValueError):
         run(bars.iloc[::-1])
+
+
+def test_stress_losses_disqualify_before_selection(bars, monkeypatch):
+    original = demo._score
+    calls = []
+
+    def score(frame, start, strategy, risk, costs):
+        calls.append(start)
+        result = original(frame, start, strategy, risk, costs)
+        if costs.entry_slip > demo._scenarios()["taker"].entry_slip:
+            result.update(failures=["nonpositive_net"], net_pnl=-1)
+        return result
+
+    monkeypatch.setattr(demo, "_score", score)
+    result = run(bars)
+    assert result["holdout"]["selected"] is None
+    assert set(calls) == {0}

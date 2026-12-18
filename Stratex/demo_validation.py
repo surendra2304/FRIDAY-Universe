@@ -68,14 +68,19 @@ def validate(frame, *, test_bars, holdout_bars, folds=3):
         for strategy in sorted(STRATEGIES):
             for risk in RISK_GRID:
                 score = _score(train, 0, strategy, risk, costs["taker"])
-                candidates.append(dict(score, risk_fraction=risk))
-        eligible = [c for c in candidates if not c["failures"]]
+                # Stress only surviving training candidates. Never consult
+                # the upcoming fold to decide which strategy to evaluate.
+                stress = None
+                if not score["failures"]:
+                    stress = _score(train, 0, strategy, risk, costs["stress"])
+                candidates.append(dict(score, risk_fraction=risk, stress=stress))
+        eligible = [c for c in candidates if not c["failures"] and not c["stress"]["failures"]]
         window = {"train": [0, start], "test": [start, end], "candidates": candidates,
                   "selected": None, "passed": False}
         if not eligible:
             window["reason"] = "no_eligible_training_candidate"
             return window
-        best = max(eligible, key=lambda c: (c["return_pct"] - c["max_drawdown_pct"],
+        best = max(eligible, key=lambda c: (c["stress"]["return_pct"] - c["stress"]["max_drawdown_pct"],
                                             -c["risk_fraction"]))
         selected = {k: best[k] for k in ("strategy", "risk_fraction")}
         window["selected"] = selected
