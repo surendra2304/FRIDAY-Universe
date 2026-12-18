@@ -195,3 +195,17 @@ def test_stop_gap_records_real_loss_beyond_budget():
     assert trade["exit_price"] == 93
     assert trade["net_pnl"] < -50
     assert trade["budget_overrun"] == pytest.approx(-trade["net_pnl"] - 50)
+
+
+@pytest.mark.parametrize("move,expected", [(4, "BUY"), (-4, "SELL")])
+def test_compression_breakout_excludes_signal_bar(move, expected):
+    from compression_paper import breakout, features
+
+    width = pd.Series([2.] * 54 + [.4] * 6 + [6., 500.])
+    bars = pd.DataFrame(dict(high=100+width, low=100-width, close=100., volume=100.))
+    bars.loc[60, ["close", "volume"]] = [100+move, 160.]
+    before = features(bars.iloc[:61])
+    pd.testing.assert_frame_equal(before, features(bars).iloc[:61])
+    assert breakout(before).side == expected
+    bars.loc[60, "volume"] = 120
+    assert breakout(features(bars.iloc[:61])) is None

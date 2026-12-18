@@ -28,14 +28,13 @@ def attach_funding(bars, marks, rates):
     )
 
 
-def replay(directory, symbol):
+def load_archive(directory, symbol, manifest_path=None):
     """Reproduce FU-X49 from the pinned public archives without network access."""
     import hashlib
     import json
     from pathlib import Path
-    from demo_validation import _score, _scenarios
 
-    manifest = json.loads(Path(__file__).with_suffix(".json").read_text())[symbol]
+    manifest = json.loads((manifest_path or Path(__file__).with_suffix(".json")).read_text())[symbol]
     frames = {}
     for kind, entries in manifest.items():
         chunks = []
@@ -48,7 +47,13 @@ def replay(directory, symbol):
     # The monthly 4h mark file lacks June 29. The pinned daily
     # supplement must not overlap or leave a gap.
     marks = frames["markPriceKlines"].sort_values("open_time")
-    data = attach_funding(frames["klines"], marks, frames["fundingRate"])
+    return attach_funding(frames["klines"], marks, frames["fundingRate"])
+
+
+def replay(directory, symbol):
+    from demo_validation import _score, _scenarios
+
+    data = load_archive(directory, symbol)
     return {name: _score(data, 150, "trend_reclaim", .005, costs)
             for name, costs in _scenarios().items()}
 
