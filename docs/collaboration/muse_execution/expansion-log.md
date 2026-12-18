@@ -36,3 +36,4 @@
 - **[FU-X52](redesign/expansion.md#FU-X52)** · Shared labels previously allowed 71 to be saved when the turn said 17. Compare numeric values separately from keyword overlap.
 - **[FU-X53](redesign/expansion.md#FU-X53)** · Cost-aware stop sizing addresses a simulated $64.28 loss on a $50 budget.
 - **[FU-X54](redesign/expansion.md#FU-X54)** · Check whether the economics of a volatility breakout are stable across years and markets.
+- **[FU-X55](redesign/expansion.md#FU-X55)** · Eliminate polling frequency and private drafts as sources of bias in topic selection.

@@ -56,3 +56,41 @@ def test_audience_reach_learner_weights(tmp_path: Path):
     # Reload from disk
     reloaded = AudienceReachLearner(state_file=state_file)
     assert reloaded.state["total_drafts_created"] == 1
+
+
+def test_public_totals_are_stable_across_polls_and_partial_reads(tmp_path, monkeypatch):
+    from app.services import audience_reach_learner as module
+
+    learner = module.AudienceReachLearner(tmp_path / "state.json")
+    manifest = [{"yt_id": key, "topic": "music"} for key in ("first01", "second2", "draft03")]
+    def row(key, views, likes, privacy="public"):
+        return dict(yt_id=key, views=views, likes=likes, comments=0, privacy=privacy,
+                    engagement_rate=100 * likes / views)
+
+    rows = [row("first01", 100, 10), row("second2", 900, 10),
+            row("draft03", 99999, 99, "private"), row("unknown", 5000, 50)]
+    monkeypatch.setattr(module, "fetch_live_youtube_telemetry", lambda ids: rows)
+    learner.refresh_and_learn(manifest)
+    expected = learner.state["topic_performance"]["music"].copy()
+    assert expected["impressions_views"] == 1000
+    assert expected["avg_engagement_rate"] == 2
+    assert expected["drafts_count"] == 2
+    assert list(learner.state["topic_performance"]) == ["music"]
+    rows[:] = [rows[1], rows[0], rows[0]]
+    learner.refresh_and_learn(manifest)
+    assert learner.state["topic_performance"]["music"] == expected
+    learner = module.AudienceReachLearner(tmp_path / "state.json")
+    rows[:] = [row("second2", 800, 8)]
+    learner.refresh_and_learn(manifest)
+    assert learner.state["topic_performance"]["music"]["impressions_views"] == 900
+    rows[:] = [row("first01", 100, 10, "unlisted")]
+    learner.refresh_and_learn(manifest)
+    assert learner.state["topic_performance"]["music"]["impressions_views"] == 800
+    assert learner.get_summary()["coverage"] == {
+        "requested": 3, "fresh_public": 0, "cached_public": 1,
+        "unavailable_or_nonpublic": 2, "fresh_public_views": 0,
+    }
+    rows[:] = [row("second2", 900, 4)]
+    summary = learner.refresh_and_learn(manifest)
+    assert summary["coverage"]["fresh_public_views"] == 900
+    assert summary["coverage"]["cached_public"] == 0

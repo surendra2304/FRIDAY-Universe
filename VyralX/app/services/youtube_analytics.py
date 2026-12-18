@@ -33,7 +33,7 @@ def fetch_video_metrics(video_ids: list[str]) -> list[dict]:
                     VIDEOS_URL,
                     params={
                         "key": settings.youtube_data_api_key,
-                        "part": "statistics,snippet",
+                        "part": "statistics,snippet,status",
                         "id": ",".join(ids[offset:offset + 50]),
                     },
                 )
@@ -46,6 +46,7 @@ def fetch_video_metrics(video_ids: list[str]) -> list[dict]:
                     comments = int(stats.get("commentCount", 0))
                     results.append({
                         "youtube_video_id": item.get("id", ""),
+                        "privacy": (item.get("status") or {}).get("privacyStatus", "unknown"),
                         "title": item.get("snippet", {}).get("title", ""),
                         "view_count": views,
                         "like_count": likes,

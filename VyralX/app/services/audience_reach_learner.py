@@ -166,7 +166,7 @@ def fetch_live_youtube_telemetry(video_ids: list[str]) -> list[dict[str, Any]]:
                 "views": r.get("view_count", 0),
                 "likes": r.get("like_count", 0),
                 "comments": r.get("comment_count", 0),
-                "privacy": "public",
+                "privacy": r.get("privacy", "unknown"),
                 "engagement_rate": r.get("engagement_rate", 0.0),
                 "published_at": ""
             })
@@ -210,17 +210,41 @@ class AudienceReachLearner:
         for item in manifest_items:
             yid = item.get("yt_id") or item.get("youtube_id")
             if yid:
+                yid = yid.strip()
                 yt_ids.append(yid)
                 video_to_manifest[yid] = item
 
         telemetry = fetch_live_youtube_telemetry(yt_ids)
         log.info("Audience telemetry refreshed: %d videos evaluated from YouTube.", len(telemetry))
 
-        topic_stats: dict[str, dict[str, Any]] = self.state.setdefault("topic_performance", {})
+        # YouTube counters are cumulative snapshots, never increments.
+        # Preserve previously observed public videos across partial API reads.
+        snapshots = self.state.setdefault("public_video_counts", {})
+        refreshed = set()
+        for item in telemetry:
+            yid = item.get("yt_id")
+            if yid not in video_to_manifest:
+                continue
+            if item.get("privacy") != "public":
+                refreshed.discard(yid)
+                snapshots.pop(yid, None)
+                continue
+            counts = {key: item.get(key) for key in ("views", "likes", "comments")}
+            if all(type(v) is int and v >= 0 for v in counts.values()):
+                snapshots[yid] = counts
+                refreshed.add(yid)
 
-        for t in telemetry:
-            yid = t["yt_id"]
-            man_item = video_to_manifest.get(yid, {})
+        tracked = snapshots.keys() & video_to_manifest.keys()
+        self.state["coverage"] = {
+            "requested": len(video_to_manifest),
+            "fresh_public": len(refreshed),
+            "cached_public": len(tracked - refreshed),
+            "unavailable_or_nonpublic": len(video_to_manifest) - len(tracked),
+            "fresh_public_views": sum(snapshots[k]["views"] for k in refreshed),
+        }
+        topic_stats = {}
+        for yid in sorted(tracked):
+            man_item = video_to_manifest[yid]
             # Infer topic from manifest or title
             topic = man_item.get("topic")
             if not topic:
@@ -244,17 +268,18 @@ class AudienceReachLearner:
                 "last_seen_yt_id": yid
             })
 
-            views = t.get("views", 0)
-            likes = t.get("likes", 0)
-            comments = t.get("comments", 0)
-            eng_rate = t.get("engagement_rate", 0.0)
+            counts = snapshots[yid]
+            stats["impressions_views"] += counts["views"]
+            stats["likes"] += counts["likes"]
+            stats["comments"] += counts["comments"]
+            stats["drafts_count"] += 1
 
-            stats["impressions_views"] = max(stats["impressions_views"], views)
-            stats["likes"] = max(stats["likes"], likes)
-            stats["comments"] = max(stats["comments"], comments)
-            stats["drafts_count"] = max(stats["drafts_count"], 1)
-            stats["avg_engagement_rate"] = round((stats["avg_engagement_rate"] + eng_rate) / 2.0, 2)
-
+        for stats in topic_stats.values():
+            views = stats["impressions_views"]
+            if views:
+                stats["avg_engagement_rate"] = round(
+                    100 * (stats["likes"] + stats["comments"]) / views, 2
+                )
             # Reinforcement formula:
             # Base weight 1.0, increased if engagement > 3.0% or views > 1000
             # weight clamped between 0.5 (low performing) and 3.5 (viral breakout)
@@ -263,6 +288,7 @@ class AudienceReachLearner:
                 weight += math.log10(stats["impressions_views"]) * 0.25
             stats["learned_weight"] = round(max(0.5, min(3.5, weight)), 3)
 
+        self.state["topic_performance"] = topic_stats
         self._save_state()
         return self.get_summary()
 
@@ -320,6 +346,7 @@ class AudienceReachLearner:
         return {
             "total_cycles": self.state.get("total_cycles", 0),
             "total_drafts_created": self.state.get("total_drafts_created", 0),
+            "coverage": self.state.get("coverage", {}),
             "active_topic_weights": {
                 k: v.get("learned_weight", 1.0) for k, v in self.state.get("topic_performance", {}).items()
             }

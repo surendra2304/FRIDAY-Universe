@@ -160,3 +160,6 @@ Frozen at bdbe4855e. No parameter search. Use FU-X49 archive paths plus the 216 
 |2026|SOLUSDT|15|-190.41|-200.61|2.55|
 
 Only SOL in 2025 retained positive net at both costs. All 2024 and 2026 cases were negative. Excluded from automatic selection and no orders. 29 local tests passed.
+
+### FU-X55 — topic totals
+Read-only public YouTube lookup returned five of twelve distinct manifest IDs. Missing IDs have unknown visibility. Local regression reproduced a private test row inflating 1000 views to 99999. The revised learner aggregates latest per-video counters and reports coverage separately. Cached public observations may be stale. No historical retention or monetization inference. 23 local tests passed, no publishing or deployment.
