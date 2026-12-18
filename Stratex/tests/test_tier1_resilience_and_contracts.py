@@ -202,11 +202,13 @@ class TestStandardizedContracts:
         with dashboard.app.test_client() as c:
             yield c
 
-    def test_health_includes_service_metadata(self, client):
+    def test_health_includes_service_metadata(self, client, monkeypatch):
+        monkeypatch.setattr("dashboard._probe_stratex_database", lambda: ("unconfigured", "unavailable"))
         resp = client.get("/health")
-        assert resp.status_code == 200
+        assert resp.status_code == 503
         data = resp.get_json()
-        assert data["status"] == "ok"
+        assert data["status"] == "degraded"
+        assert data["database"] == "unavailable"
         assert data["service"] == "stratex"
         assert "version" in data
         assert "observed_at" in data

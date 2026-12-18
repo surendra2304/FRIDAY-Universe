@@ -112,13 +112,13 @@ class ExecutionPolicy:
         if os.environ.get("RESEARCH_MODE") == "1":
             return False, "RESEARCH_BLOCKED"
 
+        if mode == "LIVE" or live_enabled:
+            return False, "LIVE_FORBIDDEN_BY_DESIGN"
+
         if mode in ["TESTNET", "FUTURES"]:
             if not testnet_enabled:
                 return False, "TESTNET_DISABLED"
             return True, f"ALLOWED_{mode}"
-
-        if mode == "LIVE" or live_enabled:
-            return False, "LIVE_FORBIDDEN_BY_DESIGN"
 
         return False, "UNKNOWN_MODE"
 
