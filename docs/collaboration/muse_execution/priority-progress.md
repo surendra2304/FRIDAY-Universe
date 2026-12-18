@@ -101,3 +101,5 @@ FU-X44 source to ASS timing regression included in 210 passing local VyralX test
 
 ### FU-X45 and FU-X46 — CI follow-up
 The voice job rejected two valid paraphrases of a persistent memory. The fix accepts “never fades” and still rejects “never sent.” Local CI voice list passed 832 with one skip and a pending Gemini session at shutdown. Stratex now carries the Binance USDT open P&L used in the equity calculation through the ledger into reconciliation. Tests cover positive and negative marks, changing open P&L and avoiding stale marks when a newer live probe has no P&L. Local scorecard and forward suites passed 115 tests. Existing snapshots cannot retrospectively explain the $98.40 residual. Await a new paired demo observation after reviewed deployment.
+
+FU-X44 ranking follow-up. Preserve publication timestamps through chart and API conversion and rank YouTube clips by recent average views/hour at final audition. Retain non-YouTube slots. 108 discovery, ranking and loop tests passed locally. This does not establish real audience retention or reuse rights.

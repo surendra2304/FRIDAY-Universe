@@ -84,3 +84,26 @@ def test_source_word_times_survive_to_final_ass(tmp_path):
     assert doc.count("Dialogue:") == 2
     segment.words[1].start = 8.1
     assert "words" not in source_analysis.cues_from_segments([segment])[0]
+
+
+def test_recent_chart_hit_beats_old_hit_at_audition_without_displacing_reddit():
+    from datetime import datetime, timezone
+    from dataclasses import replace
+    from app.services.viral_discovery import candidates_from_api, rank_for_audition
+    from app.services.viral_trending import _candidate_from_chart_item
+
+    now = datetime(2026, 12, 18, tzinfo=timezone.utc)
+    old, fast = candidates_from_api([
+        dict(video_id="old", score=100, view_count=90000000, published_at="2022-01-01T00:00:00Z"),
+        dict(video_id="fast", score=1, view_count=900000, published_at="2026-12-17T23:00:00Z"),
+    ])
+    chart = _candidate_from_chart_item({
+        "id": "chart", "statistics": {"viewCount": 2000000},
+        "snippet": {"publishedAt": "2026-12-17T00:00:00Z"},
+        "contentDetails": {"duration": "PT22S"},
+    }, "VIRAL")
+    reddit = replace(old, video_id="reddit", source_platform="reddit", score=50)
+    pool = [old, fast, replace(chart, score=2), reddit]
+    assert [v.video_id for v in rank_for_audition(pool, now=now)] == [
+        "fast", "reddit", "chart", "old",
+    ]
