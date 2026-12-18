@@ -25,6 +25,7 @@ def run(frame):
 
 def test_holdout_cannot_change_selection_or_folds(bars):
     good = run(bars)
+    assert all(c["strategy"] != "compression_break" for c in good["holdout"]["candidates"])
     assert good["passed"]
     assert [w["test"] for w in good["folds"]] == [[260, 280], [280, 300]]
     assert good["holdout"]["selected"]["risk_fraction"] == .01
@@ -93,3 +94,17 @@ def test_stress_losses_disqualify_before_selection(bars, monkeypatch):
     result = run(bars)
     assert result["holdout"]["selected"] is None
     assert set(calls) == {0}
+
+
+def test_profitable_candidate_with_overrun_is_ineligible(bars, monkeypatch):
+    original = demo.evaluate_candidate
+
+    def breach(*args, **kwargs):
+        report = original(*args, **kwargs)
+        report.update(over_budget_trades=1, largest_overrun=.01)
+        return report
+
+    monkeypatch.setattr(demo, "evaluate_candidate", breach)
+    result = run(bars)
+    assert result["holdout"]["selected"] is None
+    assert all("budget_overrun" in c["failures"] for c in result["holdout"]["candidates"])
