@@ -24,3 +24,29 @@ def test_only_unused_matched_footage_from_source_channel():
     assert [h["archive_id"] for h in hits] == ["asset-d", "asset-b", "asset-a"]
     assert service.search.return_value.list.call_args.kwargs["order"] == "viewCount"
     assert popular_archive_candidates(service, "source", {}, set()) == []
+
+
+def test_chart_rejects_old_hits_and_prioritizes_velocity():
+    from datetime import datetime, timezone
+    from app.services.youtube_api_discovery import chart_opportunities
+
+    service = Mock()
+    service.videos.return_value.list.return_value.execute.return_value = {"items": [
+        {"id": k, "snippet": {"publishedAt": f"2026-12-{day}T00:00:00Z"},
+         "statistics": {"viewCount": views}}
+        for k, day, views in [("old", 10, 900000), ("fast", 17, 800), ("slow", 16, 900)]
+    ]}
+    hits = chart_opportunities(service, "IN", set(), now=datetime(2026, 12, 18, tzinfo=timezone.utc))
+    assert [h["video_id"] for h in hits] == ["fast", "slow"]
+    assert all(h["rights_review_required"] for h in hits)
+
+
+def test_active_word_follows_speech(tmp_path):
+    from app.services.captions import write_ass
+
+    doc = write_ass([dict(start_seconds=0, end_seconds=2, text="Watch this",
+                          words=[dict(word="Watch", start=0), dict(word="this", start=1.25)])],
+                    tmp_path / "test.ass", style="CapCutViral").read_text()
+    assert doc.count("Dialogue:") == 2
+    assert doc.count("0:00:01.25") == 2
+    assert "52F1BD&}this" in doc
