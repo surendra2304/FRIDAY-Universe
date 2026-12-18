@@ -652,3 +652,27 @@ def test_excluded_snapshot_is_not_a_zero_baseline():
     result = fsc.reconcile_venue(venue, [], snapshots, [], {}, START, START + DAY)
     assert result["baseline_equity"] is None
     assert result["status"] == "UNRECONCILABLE"
+
+
+@pytest.mark.parametrize("raw,expected", [
+    (None, None), ("", None), (False, None), ("NaN", None), ("Infinity", None),
+    ("0.00", 5000), (0, 5000), ("-23.50", 4976.50),
+])
+def test_binance_snapshot_needs_observed_unrealized(raw, expected):
+    from types import SimpleNamespace
+    from exchanges.binance_futures_adapter import BinanceFuturesAdapter
+    from autonomy.multi_venue_engine import MultiVenueEngine
+
+    account = {"totalWalletBalance": "9999", "totalMarginBalance": "9999"}
+    if raw is not None:
+        account["totalUnrealizedProfit"] = raw
+    client = SimpleNamespace(_has_credentials=lambda: True, _get=lambda *a, **kw: account)
+    summary = BinanceFuturesAdapter.get_account_summary(client)
+    venue = "binance_futures"
+    wallet = SimpleNamespace(get_balance=lambda: {"USDT": SimpleNamespace(total=5000)})
+    engine = SimpleNamespace(venues={venue: wallet}, realized_pnl=0, daily_realized_pnl=0,
+                             _venue_account=lambda *_: (summary, 9999, True))
+    snapshot = MultiVenueEngine.equity_snapshot(engine)
+    assert snapshot["venues"][venue] == expected
+    assert (venue in snapshot["excluded_venues"]) == (expected is None)
+    assert (venue in snapshot["venues_unrealized"]) == (expected is not None)
