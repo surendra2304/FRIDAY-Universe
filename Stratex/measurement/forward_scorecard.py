@@ -912,6 +912,11 @@ def reconcile_venue(
         (s for s in snapshots if s.get("record_type") == "EQUITY_SNAPSHOT"),
         key=lambda s: _finite(s.get("ts"), 0.0),
     )
+
+    def snapshot_equity(snapshot):
+        value = _finite(snapshot["venues"].get(venue), math.nan)
+        return value if math.isfinite(value) else None
+
     # --- baseline equity at window start ---
     baseline = None
     baseline_method = None
@@ -929,13 +934,13 @@ def reconcile_venue(
         ]
         if at_or_before:
             baseline_snapshot = at_or_before[-1]
-            baseline = _finite(at_or_before[-1]["venues"].get(venue))
+            baseline = snapshot_equity(baseline_snapshot)
             baseline_method = f"snapshot_at_or_before_start @{at_or_before[-1].get('timestamp')}"
     if baseline is None:
         after = [s for s in snaps if venue in (s.get("venues") or {})]
         if after:
             baseline_snapshot = after[0]
-            baseline = _finite(after[0]["venues"].get(venue))
+            baseline = snapshot_equity(baseline_snapshot)
             baseline_method = f"first_snapshot_after_start @{after[0].get('timestamp')} (baseline uncertain)"
     # --- current equity: live probe first, snapshot stream second ---
     current = None
@@ -946,29 +951,29 @@ def reconcile_venue(
         current = _finite(p.get("equity"))
         current_method = f"live_probe[{p.get('source') or 'runner'}]"
         current_ts = p.get("ts")
+    observation_time = current_ts
     snapshot_mark = None
     if current is None:
         venue_snaps = [s for s in snaps if venue in (s.get("venues") or {})]
         if venue_snaps:
             snap = venue_snaps[-1]
-            raw_equity = _finite(snap["venues"].get(venue), math.nan)
-            current = raw_equity if math.isfinite(raw_equity) else None
+            current = snapshot_equity(snap)
             marks = snap.get("venues_unrealized")
             if current is not None and isinstance(marks, dict):
                 snapshot_mark = marks.get(venue)
             current_method = f"latest_snapshot @{venue_snaps[-1].get('timestamp')}"
             current_ts = venue_snaps[-1].get("timestamp")
+            observation_time = snap.get("ts", current_ts)
     # Never charge a close to an equity snapshot taken before that close.
-    cutoff = now
     try:
-        observed = float(current_ts)
+        observed = float(observation_time)
     except (TypeError, ValueError):
         try:
-            observed = datetime.datetime.fromisoformat(str(current_ts)).timestamp()
+            observed = datetime.datetime.fromisoformat(str(observation_time)).timestamp()
         except (ValueError, OverflowError, OSError):
-            observed = now
-    if observed > 0:
-        cutoff = min(now, observed)
+            observed = math.nan
+    covered = math.isfinite(observed) and observed >= window_start
+    cutoff = min(now, observed) if covered else now
     # --- ledger net inside the window, this venue, ALL strategies ---
     window_fills = [
         r
@@ -998,6 +1003,10 @@ def reconcile_venue(
         "ledger_window_fills": len(window_fills),
         "unrealized_now": round(unrealized_now, 4) if unrealized_now is not None else None,
     }
+    if current is not None and not covered:
+        out.update(status="UNRECONCILABLE", unexplained=None, current_equity=None,
+                   note="equity observation predates the window or lacks a valid timestamp")
+        return out
     if baseline is None or current is None:
         out["status"] = "UNRECONCILABLE"
         out["unexplained"] = None
