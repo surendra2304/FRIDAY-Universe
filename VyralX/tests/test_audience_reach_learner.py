@@ -122,3 +122,28 @@ def test_partial_statistics_do_not_become_zero_views(monkeypatch):
         assert [(r["yt_id"], r["privacy"], r.get("views")) for r in rows] == [
             ("hidden", "private", None), ("actual", "public", 0)]
     assert [m["youtube_video_id"] for m in analytics.fetch_video_metrics(ids)] == ["actual"]
+
+
+def test_interrupted_save_preserves_last_complete_learning_state(tmp_path, monkeypatch):
+    import os
+    import pytest
+
+    path = tmp_path / "metrics.json"
+    learner = AudienceReachLearner(path)
+    learner.record_draft_created("first", "space", {})
+    before = path.read_bytes()
+
+    def disk_full(fd):
+        raise OSError("simulated full disk")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fsync", disk_full)
+        with pytest.raises(OSError, match="full disk"):
+            learner.record_draft_created("second", "science", {})
+    assert learner.state["total_drafts_created"] == 1
+    assert path.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [path]
+    resumed = AudienceReachLearner(path)
+    assert resumed.state["total_drafts_created"] == 1
+    resumed.record_draft_created("second", "science", {})
+    assert AudienceReachLearner(path).state["total_drafts_created"] == 2

@@ -202,8 +202,14 @@ class AudienceReachLearner:
         }
 
     def _save_state(self) -> None:
-        self.state_file.parent.mkdir(parents=True, exist_ok=True)
-        self.state_file.write_text(json.dumps(self.state, indent=2), encoding="utf-8")
+        from app.services.youtube import _atomic_private_write
+
+        try:
+            _atomic_private_write(self.state_file, json.dumps(self.state, indent=2, allow_nan=False))
+        except (OSError, ValueError, TypeError):
+            # A retry on the same learner must not count the failed draft twice.
+            self.state = self._load_state()
+            raise
 
     def refresh_and_learn(self, manifest_items: list[dict[str, Any]]) -> dict[str, Any]:
         """Refreshes YouTube metrics and updates topic sampling weights based on audience reach."""
