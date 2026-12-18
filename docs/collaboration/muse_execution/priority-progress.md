@@ -215,3 +215,9 @@ PR #4447. 302 local checks passed. Integration base 2dacd0a82 includes the #4408
 
 ### FU-X69 — Attribute opening and closing fees once in demo close accounting
 PR #4448. 93 offline checks passed. The 1000-fill page and 120-second tag matching window can miss evidence. Broker attribution is unverified on the fleet. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X70 — Rank returning YouTube sources by measured growth
+PR #4449. 51 local checks passed. The baseline cache is limited to 512 videos. No publishing or claims of audience growth. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X71 — Support English and mixed Telugu IntelX reminders
+PR #4450. 30 local checks passed. No live speaker or microphone verification. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
