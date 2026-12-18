@@ -194,3 +194,9 @@ All six evaluations failed the sample, net result and risk budget checks. Stress
 
 ### FU-X62 — Recover abandoned reminder reservations after a worker crash
 PR #4441. 20 checks passed, including a subprocess crash. A crash after sending but before confirmation can duplicate delivery. Clients must deduplicate by ID. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X63 — Treat missing safety state as unavailable
+PR #4442. Four negative tests failed before repair. 31 targeted tests passed. Four live health probes before deployment took 3.84 to 4.69 seconds and readiness took 4.72 seconds. Latency remains unresolved. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X64 — Restore health contracts and veto conflicting execution flags
+PR #4443. Reproduced six legacy failures on base. Restored metadata CI coverage and added two deployment suites. All 65 local tests passed with no exchange calls. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
