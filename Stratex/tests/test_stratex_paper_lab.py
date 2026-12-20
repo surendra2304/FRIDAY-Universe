@@ -224,3 +224,19 @@ def test_compression_break_requires_range_and_volume(side, price):
     bars.loc[26, "volume"] = 151
     bars.loc[20:25, ["high", "low"]] = [102, 98]
     assert compression_break(add_features(bars)) is None
+
+
+@pytest.mark.parametrize("low,high,close,expected", [
+    (97, 101, 100, "BUY"), (99, 103, 100, "SELL"),
+    (97, 103, 100, None), (97, 101, 97, None), (98, 102, 100, None),
+])
+def test_failed_range_requires_single_sweep_and_reentry(low, high, close, expected):
+    from reversal_replay import reversal
+    prior = dict(low=98, high=102, close=100)
+    frame = pd.DataFrame([prior] * 24 + [dict(low=low, high=high, close=close)])
+    assert reversal(frame.iloc[1:]) is None
+    signal = reversal(frame)
+    assert (signal.side if signal else None) == expected
+    if signal:
+        assert signal.stop == (97 if expected == "BUY" else 103)
+        assert signal.tp == (106 if expected == "BUY" else 94)
