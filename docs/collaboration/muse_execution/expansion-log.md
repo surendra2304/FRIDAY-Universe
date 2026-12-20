@@ -60,3 +60,4 @@
 - **[FU-X76](redesign/expansion.md#FU-X76)** · Distinguish missing exit references from booking-time fallback.
 - **[FU-X77](redesign/expansion.md#FU-X77)** · Expire idle reminder consent after owner verification loss.
 - **[FU-X78](redesign/expansion.md#FU-X78)** · Attribute demo wallet net differences.
+- **[FU-X79](redesign/expansion.md#FU-X79)** · Verify aged entry orders without expanding recent close coverage.

@@ -242,3 +242,6 @@ PR #4462. Regression failed before fix. 81 local tests passed. Live voice sessio
 
 ### FU-X78 — Attribute demo wallet net differences
 PR #4463. Regression failed before fix. 142 local tests passed. Read-only probe confirmed the split. Gross mismatch remains under investigation. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X79 — Verify aged entry orders without expanding recent close coverage
+PR #4464. Regression failed before fix. 143 tests passed. Read-only demo probe confirmed three selected entries. No exit mutation or automatic reconciliation. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
