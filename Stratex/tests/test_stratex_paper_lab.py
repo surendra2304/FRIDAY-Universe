@@ -240,3 +240,29 @@ def test_failed_range_requires_single_sweep_and_reentry(low, high, close, expect
     if signal:
         assert signal.stop == (97 if expected == "BUY" else 103)
         assert signal.tp == (106 if expected == "BUY" else 94)
+
+
+@pytest.mark.parametrize("price,side,stop,target", [
+    (103, "BUY", 87, 151), (97, "SELL", 113, 49),
+])
+def test_monthly_break_only_after_utc_close(price, side, stop, target):
+    from monthly_replay import monthly_break
+    bars = pd.DataFrame({
+        "timestamp": pd.date_range(end="2026-02-01 20:00", periods=181, freq="4h", tz="UTC"),
+        "high": 102., "low": 98., "close": 100.,
+    })
+    assert monthly_break(bars) is None
+    bars.loc[180, ["close", "high", "low"]] = [price, max(price, 102), min(price, 98)]
+    assert monthly_break(bars.iloc[1:]) is None
+    signal = monthly_break(bars)
+    assert (signal.side, signal.stop, signal.tp) == (side, stop, target)
+    bars["timestamp"] -= pd.Timedelta(hours=4)
+    assert monthly_break(bars) is None
+
+
+def test_monthly_continuous_rejects_repeated_period(monkeypatch):
+    import monthly_replay
+    chunk = pd.DataFrame({"timestamp": pd.date_range("2024-01-01", periods=3, freq="4h", tz="UTC")})
+    monkeypatch.setattr(monthly_replay, "load_archive", lambda *args: chunk)
+    with pytest.raises(ValueError, match="Non-contiguous"):
+        next(monthly_replay.continuous("unused"))

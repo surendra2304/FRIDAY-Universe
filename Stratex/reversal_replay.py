@@ -27,15 +27,15 @@ def reversal(history):
         return Signal("BUY" if below else "SELL", float(stop), float(target))
 
 
-def replay(root):
+def replay(root, *, name="failed_range", signal=reversal, risk=.005):
     for year in (2024, 2025, 2026):
         manifest = Path(__file__).with_name(f"compression_{year}.json") if year < 2026 else None
         for symbol in ("BTCUSDT", "ETHUSDT", "SOLUSDT"):
             data = load_archive(root, symbol, manifest)
             for scenario, costs in _scenarios().items():
                 stats = evaluate_candidate(
-                    data, "failed_range", signal_fn=reversal, evaluation_start=150,
-                    risk_fraction=.005, cost_engine=costs,
+                    data, name, signal_fn=signal, evaluation_start=150,
+                    risk_fraction=risk, cost_engine=costs,
                 )
                 trades = stats.pop("trades")
                 for field in ("gross_pnl", "fees", "slippage", "spread"):
