@@ -793,6 +793,15 @@ def test_revoking_repeat_use_after_publish_approval_blocks_worker_upload(owner_h
         job_id = queued.json()["job_id"]
 
         import hashlib
+        from PIL import Image
+        cover = tmp_path / "cover.png"
+        Image.new("RGB", (80, 45), "blue").save(cover)
+        with SessionLocal() as db:
+            db.get(PublishJob, job_id).thumbnail_path = str(cover)
+            db.commit()
+        preview = client.get(f"/api/publish/{job_id}/cover")
+        assert preview.status_code == 200
+        assert preview.content == cover.read_bytes()
         url = f"/api/publish/{job_id}/execute"
         review = next(j for j in client.get("/api/publish").json() if j["id"] == job_id)
         download = client.get(f"/api/render/{render_id}/download")
@@ -802,6 +811,12 @@ def test_revoking_repeat_use_after_publish_approval_blocks_worker_upload(owner_h
             "review_sha256": hashlib.sha256(download.content).hexdigest(),
             "review_revision": review["review_revision"],
         }
+        assert review["has_cover"]
+        assert client.post(url, headers=owner_headers, json=payload).status_code == 409
+        payload["cover_sha256"] = hashlib.sha256(preview.content).hexdigest()
+        Image.new("RGB", (80, 45), "red").save(cover)
+        assert client.post(url, headers=owner_headers, json=payload).status_code == 409
+        cover.write_bytes(preview.content)
         for stale in ({"confirm_review": True}, dict(payload, review_sha256="0"*64),
                       dict(payload, review_revision="0"*64)):
             assert client.post(url, headers=owner_headers, json=stale).status_code == 409

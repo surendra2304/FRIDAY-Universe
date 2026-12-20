@@ -78,22 +78,22 @@ def test_set_thumbnail_rejects_bad_inputs(tmp_path: Path):
 
 def test_apply_job_thumbnail_success_and_skip(monkeypatch: pytest.MonkeyPatch):
     calls = []
-    monkeypatch.setattr(worker, "set_thumbnail", lambda vid, path: calls.append((vid, path)) or True)
+    monkeypatch.setattr(worker, "set_thumbnail", lambda vid, path, expected_sha256: calls.append((vid, path)) or True)
     job = SimpleNamespace(id=7, thumbnail_path="/renders/x-thumb.jpg")
-    assert _apply_job_thumbnail(job, "dQw4w9WgXcQ") is True
+    assert _apply_job_thumbnail(job, "dQw4w9WgXcQ", "abc") is True
     assert calls == [("dQw4w9WgXcQ", "/renders/x-thumb.jpg")]
     # No thumbnail on the job -> no API call, no error.
-    assert _apply_job_thumbnail(SimpleNamespace(id=8, thumbnail_path=""), "dQw4w9WgXcQ") is False
+    assert _apply_job_thumbnail(SimpleNamespace(id=8, thumbnail_path=""), "dQw4w9WgXcQ", "abc") is False
     assert len(calls) == 1
 
 
 def test_apply_job_thumbnail_failure_is_non_fatal(monkeypatch: pytest.MonkeyPatch):
-    def boom(vid, path):
+    def boom(vid, path, expected_sha256):
         raise RuntimeError("quota exceeded")
 
     monkeypatch.setattr(worker, "set_thumbnail", boom)
     job = SimpleNamespace(id=9, thumbnail_path="/renders/x-thumb.jpg")
-    assert _apply_job_thumbnail(job, "dQw4w9WgXcQ") is False
+    assert _apply_job_thumbnail(job, "dQw4w9WgXcQ", "abc") is False
 
 
 def test_analytics_summary_surfaces_top_and_bottom():
