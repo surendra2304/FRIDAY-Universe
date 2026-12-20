@@ -233,3 +233,6 @@ PR #4455. Local YAML, Bash and ssh -G checks passed. Incident #4454 remains open
 
 ### FU-X75 — Support explicit voice reminder consent after reconnect
 PR #4457. Six regression cases failed before implementation. 80 local tests passed. Live audio unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X76 — Distinguish missing exit references from booking-time fallback
+PR #4458. Regression failed before repair. 392 tests passed. Read-only replay showed the additional reason alongside the timestamp warning. No exchange reconciliation claimed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
