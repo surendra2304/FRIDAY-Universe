@@ -16,7 +16,10 @@ SecretLeakageError = SecretDetectedSecurityViolation
 class SecretScanner:
     SECRET_PATTERNS: List[Tuple[str, re.Pattern]] = [
         ("Google API Key", re.compile(r"AIza[0-9A-Za-z-_]{30,40}")),
-        ("OpenAI API Key", re.compile(r"sk-[a-zA-Z0-9_-]{20,}")),
+        # The key prefix must start a token. Without the lookbehind, ordinary
+        # words joined by hyphens (for example a URL containing "risk-from-...")
+        # matched as an API key and the write was rejected with 422.
+        ("OpenAI API Key", re.compile(r"(?<![A-Za-z0-9_-])sk-[a-zA-Z0-9_-]{20,}")),
         ("GitHub Personal Access Token", re.compile(r"gh[pousr]_[A-Za-z0-9_]{30,}")),
         ("GitHub Fine-Grained Token", re.compile(r"github_pat_[A-Za-z0-9_]{60,}")),
         ("Private Key Block", re.compile(r"-----BEGIN (RSA|EC|DSA|OPENSSH|PGP)? ?PRIVATE KEY-----")),
