@@ -283,3 +283,53 @@ def test_invalid_time_never_schedules(session, clock):
     response = connect(memory, f"Remind me about IntelX 1 tomorrow at {clock}")[0]
     assert "metadata" not in response
     assert memory.item is None
+
+
+@pytest.mark.parametrize("owner,flag,enabled", [
+    (True, True, True), (False, True, False), (True, "true", False),
+    (True, 1, False), (True, False, False),
+])
+def test_consent_frame_without_command(session, owner, flag, enabled):
+    memory, clock, _ = session
+    connect(memory, CREATE)
+    clock[0] += timedelta(days=2)
+    frames = iter([{"type": "reminder_consent", "enabled": flag}, {"type": "stop"}])
+    sent = []
+
+    class Socket:
+        async def receive_json(self):
+            return next(frames)
+
+        async def send_json(self, event):
+            sent.append(event)
+
+    assert asyncio.run(anext(voice.voice_events(Socket(), lambda: owner, memory))) == {"type": "stop"}
+    assert sent[0] == {"type": "reminder_consent", "enabled": enabled}
+    assert [e["type"] for e in sent[1:]] == (["voice_reminder"] if enabled else [])
+    assert len(memory.turns) == 1
+
+
+def test_revocation_on_noncommand_frame_prevents_due_delivery(session):
+    memory, clock, _ = session
+    connect(memory, CREATE)
+    sent = []
+    frames = iter([{"type": "reminder_consent", "enabled": True},
+                   {"type": "telemetry", "reminder_consent": False}, {"type": "stop"}])
+
+    class Socket:
+        async def receive_json(self):
+            return next(frames)
+
+        async def send_json(self, event):
+            sent.append(event)
+
+    async def run():
+        events = voice.voice_events(Socket(), lambda: True, memory)
+        assert (await anext(events))["type"] == "telemetry"
+        clock[0] += timedelta(days=2)
+        assert (await anext(events))["type"] == "stop"
+        await events.aclose()
+
+    asyncio.run(run())
+    assert sent == [{"type": "reminder_consent", "enabled": True}]
+    assert memory.poll(owner=True, consent=True)
