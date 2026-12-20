@@ -147,6 +147,8 @@ def health():
 
 @app.get("/ready")
 def ready():
+    from app.services.viral_loop import discovery_status
+
     database_ok = False
     try:
         with engine.connect() as connection:
@@ -182,6 +184,7 @@ def ready():
         "media_database": media_receipt,
         "ffmpeg": ffmpeg_ok,
         "worker": worker_status,
+        "discovery": discovery_status(settings),
     }
     return JSONResponse(content=response, status_code=200 if ready_state else 503)
 

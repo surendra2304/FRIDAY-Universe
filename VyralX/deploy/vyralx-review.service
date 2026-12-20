@@ -1,0 +1,18 @@
+[Unit]
+Description=VyralX discovery and private draft review
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/opt/friday_universe/VyralX
+Environment=YOUTUBE_UPLOAD_ENABLED=false
+Environment=AUTONOMOUS_PUBLISH_PRIVACY=unlisted
+Environment=VIRAL_LOOP_LONGFORM_ENABLED=false
+Environment=YOUTUBE_OWNER_KEY=
+ExecStart=/opt/friday_universe/venv/bin/python -m scripts.run_viral_loop --scheduled-review
+TimeoutStartSec=2h
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true

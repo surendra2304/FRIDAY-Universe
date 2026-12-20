@@ -255,6 +255,26 @@ def _guard(settings: Any, force: bool) -> str | None:
     return None
 
 
+def discovery_status(settings, *, now=None):
+    """Report cycle evidence independently of API liveness and queue processing."""
+    guard = _guard(settings, False)
+    if guard:
+        return {"status": "guarded", "guard": guard}
+    state = _load_state(state_path(settings))
+    stamp = state.get("last_cycle_at")
+    if stamp is None:
+        return {"status": "unobserved"}
+    try:
+        completed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        age = ((now or datetime.now(timezone.utc)) - completed).total_seconds()
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return {"status": "invalid"}
+    if age < 0:
+        return {"status": "invalid"}
+    # Six-hour timer plus a two-hour run allowance and one hour of slack.
+    return {"status": "recent" if age <= 9 * 3600 else "stale", "age_seconds": int(age)}
+
+
 def run_viral_loop_cycle(
     db: Session,
     *,

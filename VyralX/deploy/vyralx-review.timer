@@ -1,0 +1,10 @@
+[Unit]
+Description=Check VyralX discovery every six hours
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=6h
+Unit=vyralx-review.service
+
+[Install]
+WantedBy=timers.target

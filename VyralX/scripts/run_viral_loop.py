@@ -29,7 +29,7 @@ import time
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
 from app.migrations import run_additive_migrations
-from app.services.viral_loop import run_viral_loop_cycle
+from app.services.viral_loop import _guard, run_viral_loop_cycle
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("vyralx.viral_loop_driver")
@@ -57,22 +57,37 @@ def main() -> None:
         "--interval", type=int, default=3600,
         help="seconds between cycles in --loop mode (default 3600)",
     )
+    parser.add_argument("--scheduled-review", action="store_true",
+                        help="one guarded review cycle with uploading disabled")
     args = parser.parse_args()
+    settings = get_settings()
+    if args.scheduled_review:
+        if args.force or args.loop:
+            parser.error("scheduled review runs one cycle without overrides")
+        guard = "UPLOAD_ENABLED" if settings.youtube_upload_enabled else _guard(settings, False)
+        if guard:
+            log.warning("Scheduled discovery refused: %s", guard)
+            raise SystemExit(1)
 
     lock = _acquire_single_instance_lock()
     if lock is None:
         log.warning("Another viral loop instance holds the lock; exiting")
+        if args.scheduled_review:
+            raise SystemExit(1)
         return
     log.info("Viral loop lock acquired (127.0.0.1:8766)")
 
     Base.metadata.create_all(bind=engine)
     run_additive_migrations(engine)
-    settings = get_settings()
     settings.prepare_directories()
 
     while True:
         with SessionLocal() as db:
             summary = run_viral_loop_cycle(db, force=args.force)
+        if args.scheduled_review:
+            if summary.get("status") != "COMPLETED":
+                raise SystemExit(1)
+            return
         print(json.dumps(summary, indent=2, default=str))
         if not args.loop:
             return

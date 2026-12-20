@@ -598,3 +598,61 @@ def test_cycle_vision_budget_state_migrates_legacy_total(tmp_path, db, monkeypat
     assert summary["vision"]["estimated_tokens_groq_today"] == 180000
     assert summary["vision"]["estimated_tokens_gemini_today"] == 0
     assert summary["vision"]["estimated_tokens_today"] == 180000
+
+
+def test_discovery_status_does_not_confuse_api_or_budget_writes_with_cycles(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    settings = _settings(tmp_path)
+    path = viral_loop.state_path(settings)
+    path.parent.mkdir(parents=True)
+    now = datetime.now(timezone.utc)
+    for hours, expected in [(0, "recent"), (12, "stale"), (-1, "invalid")]:
+        path.write_text(json.dumps({"last_cycle_at": (now - timedelta(hours=hours)).isoformat(),
+                                    "last_summary": {"produced": 0, "secret": "private"}}))
+        result = viral_loop.discovery_status(settings, now=now)
+        assert result["status"] == expected
+        assert "private" not in json.dumps(result)
+    path.write_text('{"vision_budget": {}}')
+    assert viral_loop.discovery_status(settings, now=now)["status"] == "unobserved"
+    settings.viral_loop_enabled = False
+    assert viral_loop.discovery_status(settings, now=now)["guard"] == "LOOP_DISABLED"
+
+
+@pytest.mark.parametrize("case", ["disabled", "upload", "locked"])
+def test_scheduled_driver_refuses_before_database(tmp_path, monkeypatch, case):
+    import sys
+    from scripts import run_viral_loop as driver
+    settings = _settings(tmp_path, viral_loop_enabled=case != "disabled",
+                         youtube_upload_enabled=case == "upload")
+    monkeypatch.setattr(driver, "get_settings", lambda: settings)
+    monkeypatch.setattr(sys, "argv", ["driver", "--scheduled-review"])
+    monkeypatch.setattr(driver, "_acquire_single_instance_lock",
+                        lambda: None if case == "locked" else pytest.fail("guard ran too late"))
+    monkeypatch.setattr(driver.Base.metadata, "create_all", lambda **kw: pytest.fail("DB touched"))
+    with pytest.raises(SystemExit) as exc:
+        driver.main()
+    assert exc.value.code == 1
+
+
+def test_scheduled_review_runs_exactly_one_guarded_cycle(tmp_path, monkeypatch, capsys):
+    import sys
+    from contextlib import nullcontext
+    from scripts import run_viral_loop as driver
+
+    settings = _settings(tmp_path, youtube_upload_enabled=False)
+    monkeypatch.setattr(sys, "argv", ["driver", "--scheduled-review"])
+    monkeypatch.setattr(driver, "get_settings", lambda: settings)
+    monkeypatch.setattr(driver, "_acquire_single_instance_lock", lambda: object())
+    monkeypatch.setattr(driver.Base.metadata, "create_all", lambda **kw: None)
+    monkeypatch.setattr(driver, "run_additive_migrations", lambda engine: None)
+    monkeypatch.setattr(driver, "SessionLocal", lambda: nullcontext("offline"))
+    calls = []
+
+    def cycle(db, *, force):
+        calls.append((db, force))
+        return {"status": "COMPLETED", "private": "hidden"}
+
+    monkeypatch.setattr(driver, "run_viral_loop_cycle", cycle)
+    driver.main()
+    assert calls == [("offline", False)]
+    assert "hidden" not in capsys.readouterr().out
