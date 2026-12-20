@@ -240,3 +240,60 @@ def test_failed_range_requires_single_sweep_and_reentry(low, high, close, expect
     if signal:
         assert signal.stop == (97 if expected == "BUY" else 103)
         assert signal.tp == (106 if expected == "BUY" else 94)
+
+
+@pytest.mark.parametrize("price,side,stop,target", [
+    (103, "BUY", 87, 151), (97, "SELL", 113, 49),
+])
+def test_monthly_break_only_after_utc_close(price, side, stop, target):
+    from monthly_replay import monthly_break
+    bars = pd.DataFrame({
+        "timestamp": pd.date_range(end="2026-02-01 20:00", periods=181, freq="4h", tz="UTC"),
+        "high": 102., "low": 98., "close": 100.,
+    })
+    assert monthly_break(bars) is None
+    bars.loc[180, ["close", "high", "low"]] = [price, max(price, 102), min(price, 98)]
+    assert monthly_break(bars.iloc[1:]) is None
+    signal = monthly_break(bars)
+    assert (signal.side, signal.stop, signal.tp) == (side, stop, target)
+    bars["timestamp"] -= pd.Timedelta(hours=4)
+    assert monthly_break(bars) is None
+
+
+def test_monthly_continuous_rejects_repeated_period(monkeypatch):
+    import monthly_replay
+    chunk = pd.DataFrame({"timestamp": pd.date_range("2024-01-01", periods=3, freq="4h", tz="UTC")})
+    monkeypatch.setattr(monthly_replay, "load_archive", lambda *args: chunk)
+    with pytest.raises(ValueError, match="Non-contiguous"):
+        next(monthly_replay.continuous("unused"))
+
+
+def test_reserve_sizes_before_funding_and_never_caps_gap_loss():
+    data = candles()
+    data.loc[2, "low"] = 98.
+    data["funding_per_unit"] = 0.
+
+    def run(reserve=0., stress=1.):
+        return evaluate_candidate(data, "test", signal_fn=signal_on_first_bar,
+                                  funding_reserve_bps=reserve,
+                                  funding_debit_multiplier=stress)["trades"][0]
+
+    normal = run()
+    reserved = run(21)
+    assert reserved["quantity"] < normal["quantity"]
+    data.loc[2, "funding_per_unit"] = .15
+    assert run()["budget_overrun"] > 0
+    assert run(21)["budget_overrun"] == 0
+    assert run(21, 2)["budget_overrun"] > 0
+    assert run(21, 2)["quantity"] == reserved["quantity"]
+    data.loc[2, "funding_per_unit"] = -.15
+    assert run(21, 2)["funding_cost"] == run(21)["funding_cost"] < 0
+    data.loc[2, ["open", "low"]] = [93., 92.]
+    assert run(21)["budget_overrun"] > 0
+
+
+@pytest.mark.parametrize("reserve,stress", [(-1, 1), (float("nan"), 1), (0, .9), (0, float("inf"))])
+def test_reject_invalid_funding_stress(reserve, stress):
+    with pytest.raises(ValueError):
+        evaluate_candidate(candles(), "test", signal_fn=signal_on_first_bar,
+                           funding_reserve_bps=reserve, funding_debit_multiplier=stress)

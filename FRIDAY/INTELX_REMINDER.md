@@ -31,3 +31,7 @@ On an authenticated private voice socket, send `{"type":"reminder_consent","enab
 ### Telugu clock examples
 
 With owner verification and reminder consent, “IntelX ౧ గురించి రేపు ఉదయం ౭ కి గుర్తు చేయి” selects tomorrow at 07:00 IST. “దాన్ని సాయంత్రం ౭ కి మార్చు” moves the same pending reminder to 19:00 IST. Mixed clocks such as “7:15 PM కి” are accepted. Use explicit AM/PM or 24-hour time for noon and midnight. Conflicting periods leave the pending time unchanged.
+
+### Socket confirmation
+
+On a reminder event, use metadata.id to deduplicate and metadata.due_at for the scheduled instant. The outgoing event carries the reservation time in metadata.claim.at and a null metadata.delivered_at. After the socket write returns, FRIDAY waits for the local confirmation even if the reader is cancelled. Recall then exposes the confirmation timestamp. This cannot prove playback or prevent a duplicate after a hard process failure before the database commit.
