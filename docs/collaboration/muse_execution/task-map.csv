@@ -3103,3 +3103,4 @@ expansion,redesign/expansion.md#FU-X85,FU-X85,Bind custom cover bytes to owner r
 expansion,redesign/expansion.md#FU-X86,FU-X86,Verify the review dashboard in isolated Chromium,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X87,FU-X87,Evaluate UTC daily breakouts against a 30-day channel,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X88,FU-X88,Estimate the effect of a fixed funding reserve,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X89,FU-X89,Preserve reminder confirmation across reader cancellation,new scoped integration task,claimed,,,verify independently

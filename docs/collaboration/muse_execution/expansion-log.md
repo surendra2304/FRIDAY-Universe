@@ -70,3 +70,4 @@
 - **[FU-X86](redesign/expansion.md#FU-X86)** · Verify the review dashboard in isolated Chromium.
 - **[FU-X87](redesign/expansion.md#FU-X87)** · Evaluate UTC daily breakouts against a 30-day channel.
 - **[FU-X88](redesign/expansion.md#FU-X88)** · Estimate the effect of a fixed funding reserve.
+- **[FU-X89](redesign/expansion.md#FU-X89)** · Preserve reminder confirmation across reader cancellation.

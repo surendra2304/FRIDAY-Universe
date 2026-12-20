@@ -272,3 +272,6 @@ PR #4472. Two initial regressions failed. 183 tests passed after implementation.
 
 ### FU-X88 — Estimate the effect of a fixed funding reserve
 PR #4473. Five initial failures followed by 188 passing tests. ETH breaches fell from 11 to four with reserve, five on doubled adverse payments. No promotion. Implemented and locally tested. Independent reproduction and review pending.
+
+### FU-X89 — Preserve reminder confirmation across reader cancellation
+PR #4474. Reproduced duplicate before fix. 92 tests passed after. A hard process crash still needs client deduplication. Live audio unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
