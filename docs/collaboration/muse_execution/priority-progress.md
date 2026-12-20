@@ -251,3 +251,6 @@ PR #4465. Regression failed before fix. 85 tests passed. Replay of 98 chart entr
 
 ### FU-X81 — Preserve Telugu and mixed reminder times across reconnects
 PR #4466. Four reconnect tests failed before implementation. Conflict test caught a second issue. 91 tests and a separate 2760-case clock sweep passed after repair. No live audio proof. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X82 — Reject or retain a failed range reversal in historical research
+PR #4467. Five failing regression cases preceded 180 passing tests. All 18 runs lost money and breached 5% drawdown. Rejected offline. No trading or forward deployment requested. Implemented and locally tested. Independent reproduction and review pending.
