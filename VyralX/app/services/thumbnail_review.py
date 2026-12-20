@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from app.config import get_settings
 from app.models import PublishJob, RenderJob
-from app.services.youtube import _file_sha256, owner_signature
+from app.services.youtube import _file_sha256, cover_digest, owner_signature
 
 
 def _verified_upload(db, job):
@@ -27,7 +27,7 @@ def _verified_upload(db, job):
         expected = owner_signature(
             settings, job.id, job.attempts, _file_sha256(path), job.title,
             job.description, json.loads(job.tags_json or "[]"), job.privacy_status,
-            job.category_id or settings.youtube_category_id, job.scheduled_at,
+            job.category_id or settings.youtube_category_id, job.scheduled_at, cover_digest(settings, job),
         )
         return hmac.compare_digest(job.owner_signature, expected)
     except (OSError, ValueError, TypeError, RuntimeError):
