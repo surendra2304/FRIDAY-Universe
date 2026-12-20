@@ -156,12 +156,24 @@ def consume_and_decide(
     receipt was durably accepted by Memora (or the event was irrelevant).
     """
     cursor = feed_client.read_event_cursor("stratex", consumer_id)
-    if not isinstance(cursor, dict) or cursor.get("status") != "ok":
+    cursor_ok = (
+        isinstance(cursor, dict)
+        and cursor.get("status") != "error"
+        and "error" not in cursor
+        and isinstance(cursor.get("after_id"), int)
+    )
+    if not cursor_ok:
         error = cursor.get("error", "invalid cursor response") if isinstance(cursor, dict) else "invalid cursor response"
         return {"status": "error", "stage": "cursor", "error": error}
 
     page = feed_client.poll_events("stratex", cursor["after_id"], limit)
-    if not isinstance(page, dict) or page.get("status") != "ok" or not isinstance(page.get("events"), list):
+    page_ok = (
+        isinstance(page, dict)
+        and page.get("status") != "error"
+        and "error" not in page
+        and isinstance(page.get("events"), list)
+    )
+    if not page_ok:
         error = page.get("error", "invalid event page") if isinstance(page, dict) else "invalid event page"
         return {"status": "error", "stage": "poll", "error": error}
 
