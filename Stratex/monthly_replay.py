@@ -40,7 +40,7 @@ def monthly_break(history):
         return Signal("BUY" if direction == 1 else "SELL", stop, target)
 
 
-def continuous(root):
+def continuous(root, *, reserve_bps=0., debit_multiplier=1., audit=False):
     """One warmup, no forced year-end liquidation or equity reset."""
     for symbol in ("BTCUSDT", "ETHUSDT", "SOLUSDT"):
         chunks = [load_archive(root, symbol, Path(__file__).with_name(f"compression_{y}.json"))
@@ -51,10 +51,19 @@ def continuous(root):
             raise ValueError("Non-contiguous archive")
         for name, costs in _scenarios().items():
             result = evaluate_candidate(data, "monthly_break", signal_fn=monthly_break,
-                                        evaluation_start=150, risk_fraction=.0025, cost_engine=costs)
+                                        evaluation_start=150, risk_fraction=.0025, cost_engine=costs,
+                                        funding_reserve_bps=reserve_bps,
+                                        funding_debit_multiplier=debit_multiplier)
             trades = result.pop("trades")
             for key in ("gross_pnl", "fees", "slippage", "spread"):
                 result[key] = sum(t[key] for t in trades)
+            if audit:
+                result["overruns_without_funding"] = sum(
+                    -t["net_pnl"] - t["funding_cost"] > t["risk_budget"] + 1e-8
+                    for t in trades
+                )
+                result["funding_reserve_bps"] = reserve_bps
+                result["funding_debit_multiplier"] = debit_multiplier
             yield dict(symbol=symbol, scenario=name, bars=len(data), **result)
 
 
