@@ -67,3 +67,4 @@
 - **[FU-X83](redesign/expansion.md#FU-X83)** · Cut a silent motorcycle stunt for private review.
 - **[FU-X84](redesign/expansion.md#FU-X84)** · Preserve validated thumbnail bytes and image format.
 - **[FU-X85](redesign/expansion.md#FU-X85)** · Bind custom cover bytes to owner review.
+- **[FU-X86](redesign/expansion.md#FU-X86)** · Verify the review dashboard in isolated Chromium.

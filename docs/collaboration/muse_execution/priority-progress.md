@@ -263,3 +263,6 @@ PR #4469. Four regressions failed before repair. 93 tests passed. Mocked transpo
 
 ### FU-X85 — Bind custom cover bytes to owner review
 PR #4470. Initial regression failed before fix. 115 tests passed and Node parsed dashboard JS. Browser interaction and live installation unverified. Existing queued custom covers need renewed review. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X86 — Verify the review dashboard in isolated Chromium
+PR #4471. Eight cases passed on Chromium 156 with synthetic media, no external requests. This supplies the browser check pending in FU-X85. No live release. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
