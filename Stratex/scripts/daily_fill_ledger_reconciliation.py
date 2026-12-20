@@ -1049,6 +1049,16 @@ def demo_wallet_window(account, income_rows, fills):
         "wallet_balance": float(wallet), "wallet_residual": float(residual),
         "income_usdt": {k: float(v) for k, v in totals.items()},
         "gross_residual": float(gross_gap), "net_after_costs": float(net),
+        # Signed components sum to income net minus ledger net. Wallet drift
+        # stays separate. Commission can include entries still open, whereas
+        # ledger costs are inferred only from booked closes.
+        "net_gap_components": {
+            "gross": float(gross_gap),
+            "funding": float(totals["FUNDING_FEE"]),
+            "commission_minus_ledger_cost_effect": float(
+                totals["COMMISSION"] - (ledger - gross)
+            ),
+        },
         "ledger_net": float(ledger), "net_minus_ledger": float(net - ledger),
     }
 
