@@ -31,6 +31,27 @@ def test_production_synthetic_telemetry_downgrades_forecasting(monkeypatch):
     assert "targets without a dedicated verified source are unavailable" in cap["evidence"]
 
 
+def test_production_synthetic_with_verified_real_source_is_ok(monkeypatch):
+    from futuris.api.app import _apply_production_input_status
+    from futuris.infra.config import settings
+
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    monkeypatch.setattr(settings, "FUTURIS_TELEMETRY_SOURCE", "synthetic")
+    cap = _apply_production_input_status(
+        {"state": "ok", "evidence": "local model fit passed"},
+        "2026-12-08T00:00:00+00:00",
+        real_source_probe={
+            "ok": True,
+            "evidence": "live market-data probe returned 6 real daily bars for SPY via yahoo_chart",
+        },
+    )
+    assert cap["state"] == "ok"
+    assert cap["detail"] == "REAL_SOURCE_VERIFIED"
+    assert "6 real daily bars" in cap["evidence"]
+    assert "synthetic general telemetry stays disabled" in cap["evidence"]
+    assert "remain unavailable" in cap["evidence"]
+
+
 def test_production_remote_telemetry_source_stays_unknown_without_live_probe(monkeypatch):
     from futuris.api.app import _apply_production_input_status
     from futuris.infra.config import settings
@@ -95,6 +116,17 @@ async def test_health_reports_capability_contract_when_storage_ready(health_stor
     assert data["storage"]["ready"] is True
 
 
+async def _real_source_probe_failed(_checked_at):
+    return {"ok": False, "evidence": "live market-data probe returned no real bars"}
+
+
+async def _real_source_probe_ok(_checked_at):
+    return {
+        "ok": True,
+        "evidence": "live market-data probe returned 6 real daily bars for SPY via yahoo_chart",
+    }
+
+
 @pytest.mark.asyncio
 async def test_production_synthetic_input_makes_health_degraded(
     health_storage, monkeypatch
@@ -103,6 +135,7 @@ async def test_production_synthetic_input_makes_health_degraded(
 
     monkeypatch.setattr(settings, "APP_ENV", "production")
     monkeypatch.setattr(settings, "FUTURIS_TELEMETRY_SOURCE", "synthetic")
+    monkeypatch.setattr("futuris.api.app._probe_production_real_source", _real_source_probe_failed)
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:
         response = await client.get("/health")
@@ -114,6 +147,26 @@ async def test_production_synthetic_input_makes_health_degraded(
         data["capabilities"]["forecasting"]["detail"]
         == "SYNTHETIC_SOURCE_DISABLED"
     )
+
+
+@pytest.mark.asyncio
+async def test_production_synthetic_input_is_healthy_with_verified_real_source(
+    health_storage, monkeypatch
+):
+    from futuris.infra.config import settings
+
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    monkeypatch.setattr(settings, "FUTURIS_TELEMETRY_SOURCE", "synthetic")
+    monkeypatch.setattr("futuris.api.app._probe_production_real_source", _real_source_probe_ok)
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        response = await client.get("/health")
+    data = response.json()
+    assert response.status_code == 200
+    assert data["status"] == "ok"
+    assert data["capabilities"]["forecasting"]["state"] == "ok"
+    assert data["capabilities"]["forecasting"]["detail"] == "REAL_SOURCE_VERIFIED"
+    assert "6 real daily bars" in data["capabilities"]["forecasting"]["evidence"]
 
 
 @pytest.mark.asyncio
