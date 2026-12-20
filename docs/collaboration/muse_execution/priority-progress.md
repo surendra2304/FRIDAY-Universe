@@ -266,3 +266,6 @@ PR #4470. Initial regression failed before fix. 115 tests passed and Node parsed
 
 ### FU-X86 — Verify the review dashboard in isolated Chromium
 PR #4471. Eight cases passed on Chromium 156 with synthetic media, no external requests. This supplies the browser check pending in FU-X85. No live release. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X87 — Evaluate UTC daily breakouts against a 30-day channel
+PR #4472. Two initial regressions failed. 183 tests passed after implementation. Continuous ETH positive under stress with only 26 trades and 11 risk overruns. BTC and SOL negative under stress. FU-X82 unchanged on replay. No deployment. Implemented and locally tested. Independent reproduction and review pending.
