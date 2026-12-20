@@ -234,6 +234,17 @@ async def voice_events(socket, verified, reminders=owner_reminder):
             data = await asyncio.wait_for(socket.receive_json(), timeout=1 if consent else None)
         except asyncio.TimeoutError:
             continue
+        if not isinstance(data, dict):
+            consent = False
+            continue
+        if data.get("type") == "reminder_consent":
+            consent = data.get("enabled") is True and verified() is True
+            await socket.send_json({"type": "reminder_consent", "enabled": consent})
+            continue
+        # Any explicit revocation takes effect before yielding to the router.
+        # Telemetry can revoke, but never grant, reminder permission.
+        if "reminder_consent" in data and data["reminder_consent"] is not True:
+            consent = False
         if data.get("type") not in ("voice_command", "command"):
             yield data
             continue

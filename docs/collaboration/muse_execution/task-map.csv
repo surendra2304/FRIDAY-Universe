@@ -3086,3 +3086,7 @@ expansion,redesign/expansion.md#FU-X68,FU-X68,Reconcile USDT sizing and snapshot
 expansion,redesign/expansion.md#FU-X69,FU-X69,Attribute opening and closing fees once in demo close accounting,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X70,FU-X70,Rank returning YouTube sources by measured growth,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X71,FU-X71,Support English and mixed Telugu IntelX reminders,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X72,FU-X72,Bound entry margin by usable USDT,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X73,FU-X73,Schedule review-only discovery and expose stalled cycles,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X74,FU-X74,Keep backup transport active during long encryption,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X75,FU-X75,Support explicit voice reminder consent after reconnect,new scoped integration task,claimed,,,verify independently
