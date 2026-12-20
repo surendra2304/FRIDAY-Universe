@@ -171,6 +171,38 @@ def test_consume_and_decide_does_not_ack_when_publish_fails(advisory_payload, mo
     assert feed.acked == []  # cursor must not advance past unhandled advisory
 
 
+def test_consume_and_decide_accepts_real_memora_response_shape(advisory_payload, monkeypatch):
+    monkeypatch.setenv("STRATEX_API_KEY", "stratex-test-key")
+
+    class _MemoraShapeFeed(_StubFeed):
+        def read_event_cursor(self, agent, consumer_id):
+            return {"agent": agent, "consumer_id": consumer_id, "after_id": 0}
+
+        def poll_events(self, agent, after_id, limit):
+            return {
+                "agent": agent,
+                "events": self.events,
+                "next_after_id": self.events[-1]["id"] if self.events else after_id,
+                "has_more": False,
+            }
+
+    events = [
+        {"id": 2, "event_id": "futuris-fc-2", "event_type": "futuris.forecast", "payload": advisory_payload},
+    ]
+    feed = _MemoraShapeFeed(events)
+    result = consume_and_decide(
+        feed,
+        post=lambda base, envelope, key: {
+            "status": "accepted",
+            "event_id": envelope["message_id"],
+            "cursor": 42,
+        },
+    )
+    assert result["status"] == "ok"
+    assert feed.acked == [2]
+    assert len(result["decisions"]) == 1
+
+
 def test_consume_and_decide_deduplicates_by_event_identity(advisory_payload, monkeypatch):
     monkeypatch.setenv("STRATEX_API_KEY", "stratex-test-key")
     events = [
