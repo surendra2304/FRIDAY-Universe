@@ -260,3 +260,6 @@ PR #4468. 432 frames decoded at 720x1280. No black or freeze events detected. Sa
 
 ### FU-X84 — Preserve validated thumbnail bytes and image format
 PR #4469. Four regressions failed before repair. 93 tests passed. Mocked transport preserved the complete PNG and refused three unsigned video requests. No upload. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X85 — Bind custom cover bytes to owner review
+PR #4470. Initial regression failed before fix. 115 tests passed and Node parsed dashboard JS. Browser interaction and live installation unverified. Existing queued custom covers need renewed review. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
