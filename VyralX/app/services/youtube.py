@@ -354,15 +354,33 @@ def set_thumbnail(video_id: str, thumbnail_path: str) -> bool:
     """
     if not _valid_video_id(video_id):
         raise ValueError("Invalid video id for thumbnail upload")
-    path = Path(thumbnail_path).resolve()
-    if not path.is_file() or path.stat().st_size <= 0:
-        raise FileNotFoundError("Thumbnail file does not exist or is empty")
-    from googleapiclient.http import MediaFileUpload
+    from io import BytesIO
+    from PIL import Image
+    from googleapiclient.http import MediaInMemoryUpload
 
+    path = Path(thumbnail_path).resolve()
+    if not path.is_file():
+        raise FileNotFoundError("Thumbnail file does not exist")
+    # Read once so service setup cannot switch which bytes are sent.
+    limit = 2 * 1024 * 1024
+    with path.open("rb") as source:
+        payload = source.read(limit + 1)
+    if not payload:
+        raise FileNotFoundError("Thumbnail file is empty")
+    if len(payload) > limit:
+        raise ValueError("Thumbnail exceeds the 2 MiB review limit")
+    try:
+        with Image.open(BytesIO(payload), formats=["JPEG", "PNG"]) as image:
+            if image.width * image.height > 16_000_000 or getattr(image, "is_animated", False):
+                raise ValueError("Expected a static thumbnail up to 16 megapixels")
+            mime = Image.MIME[image.format]
+            image.load()
+    except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise ValueError("Invalid JPEG or PNG thumbnail") from exc
     service = youtube_service()
     service.thumbnails().set(
         videoId=video_id,
-        media_body=MediaFileUpload(str(path), mimetype="image/jpeg"),
+        media_body=MediaInMemoryUpload(payload, mimetype=mime),
     ).execute()
     log.info("YouTube thumbnail set video_id=%s thumbnail=%s", video_id, path.name)
     return True
