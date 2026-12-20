@@ -27,3 +27,7 @@ With the same session verification and consent, try “Remind me about IntelX 1 
 ## Reconnect and opt out
 
 On an authenticated private voice socket, send `{"type":"reminder_consent","enabled":true}` to resume reminders without issuing a spoken command. The acknowledgment contains the effective boolean only. Send the same frame with `false` to stop delivery on that connection. An explicit `reminder_consent:false` on a telemetry frame also revokes consent. Every new socket starts with delivery disabled. Revocation preserves the scheduled reminder.
+
+### Telugu clock examples
+
+With owner verification and reminder consent, “IntelX ౧ గురించి రేపు ఉదయం ౭ కి గుర్తు చేయి” selects tomorrow at 07:00 IST. “దాన్ని సాయంత్రం ౭ కి మార్చు” moves the same pending reminder to 19:00 IST. Mixed clocks such as “7:15 PM కి” are accepted. Use explicit AM/PM or 24-hour time for noon and midnight. Conflicting periods leave the pending time unchanged.

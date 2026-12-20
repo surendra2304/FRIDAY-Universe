@@ -362,3 +362,32 @@ def test_idle_owner_loss_requires_fresh_consent(session):
     asyncio.run(run())
     assert not any(e["type"] == "voice_reminder" for e in sent)
     assert memory.poll(owner=True, consent=True)
+
+
+@pytest.mark.parametrize("phrase,hour,minute", [
+    ("ఉదయం ౭ కి", 7, 0),
+    ("సాయంత్రం 6:35కి", 18, 35),
+    ("7:15 PM కి", 19, 15),
+    ("౧౨ a.m.కి", 0, 0),
+])
+def test_period_survives_reconnect(session, tmp_path, phrase, hour, minute):
+    db = tmp_path / "period.sqlite3"
+    memory = voice.OwnerReminder(db)
+    command = f"IntelX ౧ గురించి రేపు {phrase} గుర్తు చేయి"
+    assert "metadata" not in connect(memory, command, owner=False)[0]
+    assert "metadata" not in connect(memory, command, consent=False)[0]
+    created = connect(memory, command)[0]["metadata"]
+    resumed = voice.OwnerReminder(db)
+    assert connect(resumed, READ)[0]["metadata"]["id"] == created["id"]
+    assert resumed.item.target_date == START.replace(day=2, hour=hour, minute=minute)
+    moved = connect(resumed, "దాన్ని సాయంత్రం ౭ కి మార్చు")[0]["metadata"]
+    assert moved["id"] == created["id"]
+    assert resumed.item.target_date == START.replace(day=2, hour=19, minute=0)
+
+
+@pytest.mark.parametrize("phrase", ["ఉదయం 12", "సాయంత్రం 13", "ఉదయం 7 PM", "సాయంత్రం 7 AM", "7:60 AM", "7"])
+def test_ambiguous_telugu_clock_keeps_pending_time(session, phrase):
+    memory, _, _ = session
+    created = connect(memory, CREATE)[0]["metadata"]
+    memory.command(f"దాన్ని {phrase}కి మార్చు", owner=True, consent=True)
+    assert memory.receipt() == created
