@@ -28,7 +28,15 @@ _EN_CREATE = re.compile(
     r"remind me about intelx ([0-9]{1,2}) (today|tomorrow|ఈరోజు|రేపు) (?:at )?" + _CLOCK
 )
 _EN_MOVE = re.compile(r"(?:move|change) (?:my |the )?intelx reminder to " + _CLOCK)
-_MERIDIEM = re.compile(r"(?<![\w:])(0?[1-9]|1[0-2])(?::([0-5][0-9]))?\s*([ap])\.?m$")
+_MERIDIEM = re.compile(r"(?<![\w:])(0?[1-9]|1[0-2])(?::([0-5][0-9]))?\s*([ap])\.?m\.?(?=$|\s*కి )")
+_TELUGU_PERIOD = re.compile(
+    r"(?<!\S)(ఉదయం|సాయంత్రం) (0?[1-9]|1[01])(?::([0-5][0-9]))?(?=\s*కి )"
+)
+
+
+def _period_clock(match):
+    hour = int(match[2]) + (12 if match[1] == "సాయంత్రం" else 0)
+    return f"{hour:02d}:{match[3] or '00'}"
 
 
 def _normalize_clock(match):
@@ -100,7 +108,10 @@ class OwnerReminder:
         if not isinstance(transcript, str):
             return {"reply": "Expected a spoken command."}
         text = transcript.translate(str.maketrans("౦౧౨౩౪౫౬౭౮౯", "0123456789")).strip().lower().rstrip("?.!")
-        text = _MERIDIEM.sub(_normalize_clock, " ".join(text.split()))
+        text, has_meridiem = _MERIDIEM.subn(_normalize_clock, " ".join(text.split()))
+        if not has_meridiem:  # Never reinterpret a conflicting AM/PM as a Telugu period.
+            text = _TELUGU_PERIOD.sub(_period_clock, text)
+        text = re.sub(r"(?<=\d) కి ", "కి ", text)
         move = _MOVE.fullmatch(text) or _EN_MOVE.fullmatch(text)
         if not (move or "intelx" in text and any(word in text for word in ("remind", "గుర్తు", "రిమైండర్"))):
             return None
