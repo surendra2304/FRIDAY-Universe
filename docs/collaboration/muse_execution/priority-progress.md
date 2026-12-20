@@ -239,3 +239,6 @@ PR #4458. Regression failed before repair. 392 tests passed. Read-only replay sh
 
 ### FU-X77 — Expire idle reminder consent after owner verification loss
 PR #4462. Regression failed before fix. 81 local tests passed. Live voice session pending. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X78 — Attribute demo wallet net differences
+PR #4463. Regression failed before fix. 142 local tests passed. Read-only probe confirmed the split. Gross mismatch remains under investigation. Implemented and locally tested. Independent review, merge, deployment and production verification pending.

@@ -3092,3 +3092,4 @@ expansion,redesign/expansion.md#FU-X74,FU-X74,Keep backup transport active durin
 expansion,redesign/expansion.md#FU-X75,FU-X75,Support explicit voice reminder consent after reconnect,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X76,FU-X76,Distinguish missing exit references from booking-time fallback,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X77,FU-X77,Expire idle reminder consent after owner verification loss,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X78,FU-X78,Attribute demo wallet net differences,new scoped integration task,claimed,,,verify independently
