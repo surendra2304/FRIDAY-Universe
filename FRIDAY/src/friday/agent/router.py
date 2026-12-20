@@ -109,7 +109,7 @@ SPECIALIST_CONFIGS: dict[str, dict[str, Any]] = {
     },
     "vyralx": {
         "default_url": "http://vyralx:8000",
-        "canonical_mesh_url": "http://16.176.9.247:8010",
+        "canonical_mesh_url": "http://13.211.162.71:8010",
         "env_var": "VYRALX_URL",
         "role": "Autonomous Video Production & Governed Distribution",
         "keywords": [
