@@ -524,9 +524,11 @@ def _bar_block(n: int, days_in_window: float, now: float, start_epoch: float) ->
 # ---------------------------------------------------------------------------
 # Close verification + open positions (TASK-STR-FWD-013)
 #
-# The fill ledger records what the engines BOOKED. Two independent
+# The fill ledger records what the engines BOOKED. Three independent
 # record-level signals separate a booked close from a venue-true one:
 #
+#   * missing_broker_exit_order_id — Binance futures broker-triggered
+#     exits need an exit reference even if booking was delayed.
 #   * fallback_exit_time — the row's exit_time is within
 #     FALLBACK_EXIT_TIME_EPSILON_S of its recorded_at. Broker close
 #     times cannot sit microseconds before the booking append (trade
@@ -542,10 +544,10 @@ def _bar_block(n: int, days_in_window: float, now: float, start_epoch: float) ->
 #     15:31/16:29/19:33Z against a 13:08:45Z booked close, and the
 #     venue in fact still held the position a day later.
 #
-# A fill carrying either signal is "unverified": it stays in the
+# A fill carrying any signal is "unverified": it stays in the
 # booked statistics (forward_guard counts the same rows — parity),
 # but it is listed with its reasons and never counted in the verified
-# totals. A fill with neither signal is "ledger_booked": the ledger
+# totals. A fill with no signals is "ledger_booked": the ledger
 # is the only witness, and the card says exactly that.
 # ---------------------------------------------------------------------------
 def _recorded_epoch(row: Dict[str, Any]) -> Optional[float]:
@@ -577,6 +579,14 @@ def _close_verification(
 ) -> Dict[str, Any]:
     """Classify one booked close: ledger_booked vs unverified + reasons."""
     reasons: List[str] = []
+    # A broker-triggered exit can be booked long after the position
+    # disappears. Entry fees and a plausible timestamp do not prove a fill.
+    if (
+        fill.get("venue") == "binance_futures"
+        and fill.get("exit_reason") == "SL_TP_BROKER"
+        and str(fill.get("order_id") or "").strip() in {"", "0"}
+    ):
+        reasons.append("missing_broker_exit_order_id")
     exit_time = _finite(fill.get("exit_time"), 0.0)
     recorded = _recorded_epoch(fill)
     if recorded is not None and exit_time > 0:

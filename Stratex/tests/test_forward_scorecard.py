@@ -676,3 +676,19 @@ def test_binance_snapshot_needs_observed_unrealized(raw, expected):
     assert snapshot["venues"][venue] == expected
     assert (venue in snapshot["excluded_venues"]) == (expected is None)
     assert (venue in snapshot["venues_unrealized"]) == (expected is not None)
+
+
+def test_broker_exit_needs_its_own_order_reference_even_after_delayed_booking():
+    rows = [
+        _fill(net=-0.5, exit_reason="SL_TP_BROKER", entry_order_id="entry",
+              order_id=ref, recorded_at=None)
+        for ref in (None, "", "  ", 0)
+    ]
+    rows.append(_fill(net=7, exit_reason="SL_TP_BROKER", order_id=123, recorded_at=None))
+    card = fsc.score_entrant(_entrant(["strategy_alpha"]), rows,
+                             equity_usd=10000, now=START + DAY)
+    assert card["closed_trades_booked"] == 5
+    assert card["closed_trades_unverified"] == 4
+    assert card["verified_net_pnl"] == 7
+    for close in card["unverified_closes"]:
+        assert "missing_broker_exit_order_id" in close["reasons"]
