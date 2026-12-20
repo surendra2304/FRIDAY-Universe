@@ -62,3 +62,4 @@
 - **[FU-X78](redesign/expansion.md#FU-X78)** · Attribute demo wallet net differences.
 - **[FU-X79](redesign/expansion.md#FU-X79)** · Verify aged entry orders without expanding recent close coverage.
 - **[FU-X80](redesign/expansion.md#FU-X80)** · Rank regional topics without double-counting global views.
+- **[FU-X81](redesign/expansion.md#FU-X81)** · Preserve Telugu and mixed reminder times across reconnects.

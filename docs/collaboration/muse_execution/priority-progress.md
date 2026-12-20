@@ -248,3 +248,6 @@ PR #4464. Regression failed before fix. 143 tests passed. Read-only demo probe c
 
 ### FU-X80 — Rank regional topics without double-counting global views
 PR #4465. Regression failed before fix. 85 tests passed. Replay of 98 chart entries produced 81 recent unique topics. Read-only in-memory probe of the CLI and chart functions on VyralX-Server returned 81 unique topics with all rights flags set. Installed module invocation remains unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X81 — Preserve Telugu and mixed reminder times across reconnects
+PR #4466. Four reconnect tests failed before implementation. Conflict test caught a second issue. 91 tests and a separate 2760-case clock sweep passed after repair. No live audio proof. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
