@@ -3094,3 +3094,7 @@ expansion,redesign/expansion.md#FU-X76,FU-X76,Distinguish missing exit reference
 expansion,redesign/expansion.md#FU-X77,FU-X77,Expire idle reminder consent after owner verification loss,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X78,FU-X78,Attribute demo wallet net differences,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X79,FU-X79,Verify aged entry orders without expanding recent close coverage,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X80,FU-X80,Rank regional topics without double-counting global views,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X81,FU-X81,Preserve Telugu and mixed reminder times across reconnects,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X82,FU-X82,Reject or retain a failed range reversal in historical research,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X83,FU-X83,Cut a silent motorcycle stunt for private review,new scoped integration task,claimed,,,verify independently
