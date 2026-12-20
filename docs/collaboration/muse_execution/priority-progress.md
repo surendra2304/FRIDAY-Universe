@@ -254,3 +254,6 @@ PR #4466. Four reconnect tests failed before implementation. Conflict test caugh
 
 ### FU-X82 — Reject or retain a failed range reversal in historical research
 PR #4467. Five failing regression cases preceded 180 passing tests. All 18 runs lost money and breached 5% drawdown. Rejected offline. No trading or forward deployment requested. Implemented and locally tested. Independent reproduction and review pending.
+
+### FU-X83 — Cut a silent motorcycle stunt for private review
+PR #4468. 432 frames decoded at 720x1280. No black or freeze events detected. Sampled at 2 Hz. Integrated loudness -16.2 LUFS and true peak -1.4 dBTP. SHA256 a3101678bce72cad0c491e7ead15b0065252babb04ba7fd2bbeb7fc416e7f5f4. Full human review and owner approval pending. Implemented and locally tested. Independent review, merge, deployment and production verification pending.

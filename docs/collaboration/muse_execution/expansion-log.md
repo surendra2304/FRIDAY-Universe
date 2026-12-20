@@ -64,3 +64,4 @@
 - **[FU-X80](redesign/expansion.md#FU-X80)** · Rank regional topics without double-counting global views.
 - **[FU-X81](redesign/expansion.md#FU-X81)** · Preserve Telugu and mixed reminder times across reconnects.
 - **[FU-X82](redesign/expansion.md#FU-X82)** · Reject or retain a failed range reversal in historical research.
+- **[FU-X83](redesign/expansion.md#FU-X83)** · Cut a silent motorcycle stunt for private review.
