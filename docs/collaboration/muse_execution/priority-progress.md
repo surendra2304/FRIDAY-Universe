@@ -269,3 +269,6 @@ PR #4471. Eight cases passed on Chromium 156 with synthetic media, no external r
 
 ### FU-X87 — Evaluate UTC daily breakouts against a 30-day channel
 PR #4472. Two initial regressions failed. 183 tests passed after implementation. Continuous ETH positive under stress with only 26 trades and 11 risk overruns. BTC and SOL negative under stress. FU-X82 unchanged on replay. No deployment. Implemented and locally tested. Independent reproduction and review pending.
+
+### FU-X88 — Estimate the effect of a fixed funding reserve
+PR #4473. Five initial failures followed by 188 passing tests. ETH breaches fell from 11 to four with reserve, five on doubled adverse payments. No promotion. Implemented and locally tested. Independent reproduction and review pending.
