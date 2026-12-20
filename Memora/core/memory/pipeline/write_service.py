@@ -65,6 +65,8 @@ class MemoryWriteResult:
 
     def to_dict(self) -> Dict[str, Any]:
         storage = storage_receipt()
+        scope = getattr(self.record, "scope", None)
+        scope_value = scope.value if hasattr(scope, "value") else scope
         return {
             "id": self.record.id,
             "tenant_id": getattr(self.record, "tenant_id", "default"),
@@ -76,6 +78,8 @@ class MemoryWriteResult:
             "idempotency_key": getattr(self.record, "idempotency_key", None),
             "namespace_id": self.record.namespace_id,
             "owner_id": self.record.owner_id,
+            "owner_agent": getattr(self.record, "owner_agent", None),
+            "scope": scope_value,
             "memory_type": self.record.memory_type.value,
             "content_text": self.record.content_text,
             "source": self.record.source,

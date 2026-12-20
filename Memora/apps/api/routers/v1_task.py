@@ -129,6 +129,8 @@ def _receipt_for(
     if "memory_id" in payload:
         evidence["memory_id"] = payload["memory_id"]
         evidence["namespace_path"] = payload.get("namespace_path")
+        evidence["owner_agent"] = payload.get("owner_agent")
+        evidence["scope"] = payload.get("scope")
         evidence["durable_write"] = receipt["durable"]
     if "count" in payload:
         evidence["recalled_count"] = payload["count"]
@@ -304,6 +306,8 @@ def _execute_store(
             "memory_id": write_res.record.id,
             "namespace_path": ns_path,
             "memory_type": mtype.value,
+            "owner_agent": getattr(write_res.record, "owner_agent", None),
+            "scope": write_res.record.scope.value if hasattr(write_res.record.scope, "value") else write_res.record.scope,
             "duplicate": write_res.is_duplicate,
         },
         summary=f"Stored memory into {ns_path} ({lat}ms)",

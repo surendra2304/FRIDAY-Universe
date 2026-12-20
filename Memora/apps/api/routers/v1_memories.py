@@ -23,6 +23,7 @@ from storage.relational.access_scope import (
     may_mutate_record,
     record_is_visible,
     share_record_with,
+    shared_membership,
 )
 from core.memory.schemas import MemoryRecordRead, MemoryQuery, MemoryPromoteRequest
 from core.memory.pipeline.write_service import MemoryWriteService, MemoryPipelineError
@@ -194,6 +195,9 @@ class MemoryWriteResponse(BaseModel):
     idempotency_key: Optional[str] = None
     namespace_id: str
     owner_id: str
+    owner_agent: Optional[str] = None
+    scope: Optional[MemoryScopeType] = None
+    shared_with: List[str] = Field(default_factory=list)
     memory_type: MemoryType
     content_text: str
     source: str
@@ -328,6 +332,8 @@ def write_memory_event(
             result = _run_write(retry_db)
 
         storage = result.to_dict()
+        record_scope = getattr(result.record, "scope", None)
+        scope_value = record_scope.value if hasattr(record_scope, "value") else record_scope
         return MemoryWriteResponse(
             id=result.record.id,
             tenant_id=getattr(result.record, "tenant_id", "default"),
@@ -339,6 +345,9 @@ def write_memory_event(
             idempotency_key=getattr(result.record, "idempotency_key", None),
             namespace_id=result.record.namespace_id,
             owner_id=result.record.owner_id,
+            owner_agent=getattr(result.record, "owner_agent", None),
+            scope=scope_value,
+            shared_with=shared_membership(audit_db, result.record.id),
             memory_type=result.record.memory_type,
             content_text=result.record.content_text,
             source=result.record.source,
@@ -404,16 +413,22 @@ def learn_experience_endpoint(
             namespace_path=req.namespace_path,
             tenant_id="default",
         )
+        storage = storage_receipt()
         return {
             "id": record.id,
             "namespace_id": record.namespace_id,
             "owner_id": record.owner_id,
+            "owner_agent": getattr(record, "owner_agent", None),
+            "scope": record.scope.value if hasattr(record.scope, "value") else record.scope,
             "memory_type": record.memory_type.value,
             "content_text": record.content_text,
             "confidence": record.confidence,
             "importance": record.importance,
             "lifecycle_state": record.lifecycle_state.value,
-            "provenance": record.provenance or {}
+            "provenance": record.provenance or {},
+            "storage_backend": storage["backend"],
+            "storage_durable": storage["durable"],
+            "storage_durability": storage["durability"],
         }
     except Exception as e:
         raise _unexpected_write_error(e, "this request")
@@ -953,6 +968,7 @@ def record_interaction_endpoint(
 ):
     calling_agent = resolve_agent_selector(db, actor_name, req.agent_name)
     created_records: List[str] = []
+    created_receipts: List[Dict[str, Any]] = []
     extracted_facts: List[Dict[str, Any]] = []
     #: Per-item outcomes. This endpoint previously wrapped every write in a bare
     #: `except Exception: pass` and then reported `"status": "success"` with
@@ -1007,6 +1023,11 @@ def record_interaction_endpoint(
                 allow_duplicates=False
             )
             created_records.append(write_res.record.id)
+            created_receipts.append({
+                "id": write_res.record.id,
+                "owner_agent": getattr(write_res.record, "owner_agent", None),
+                "scope": write_res.record.scope.value if hasattr(write_res.record.scope, "value") else write_res.record.scope,
+            })
             extracted_facts.append(fact.to_dict())
         except Exception as e:
             _classify_outcome("fact_extraction", fact.normalized_fact[:80], e)
@@ -1035,15 +1056,27 @@ def record_interaction_endpoint(
             allow_duplicates=False
         )
         created_records.append(write_res.record.id)
+        created_receipts.append({
+            "id": write_res.record.id,
+            "owner_agent": getattr(write_res.record, "owner_agent", None),
+            "scope": write_res.record.scope.value if hasattr(write_res.record.scope, "value") else write_res.record.scope,
+        })
         episodic_recorded = True
     except Exception as e:
         _classify_outcome("episodic_turn", "episodic_turn", e)
 
     storage = storage_receipt()
+    for receipt in created_receipts:
+        receipt["storage_backend"] = storage["backend"]
+    scopes = {r["scope"] for r in created_receipts}
+    owners = {r["owner_agent"] for r in created_receipts}
     body: Dict[str, Any] = {
         "agent": calling_agent,
         "recorded_count": len(created_records),
         "memory_ids": created_records,
+        "owner_agent": next(iter(owners)) if len(owners) == 1 else None,
+        "scope": next(iter(scopes)) if len(scopes) == 1 else None,
+        "receipts": created_receipts,
         "extracted_facts": extracted_facts,
         "episodic_recorded": episodic_recorded,
         "skipped": skipped,
@@ -1110,6 +1143,8 @@ def learn_outcome_endpoint(
             "status": "learned",
             "id": record.id,
             "agent": calling_agent,
+            "owner_agent": getattr(record, "owner_agent", None),
+            "scope": record.scope.value if hasattr(record.scope, "value") else record.scope,
             "memory_type": "experience",
             "synthesized_rule": record.content_text,
             "importance": record.importance,
