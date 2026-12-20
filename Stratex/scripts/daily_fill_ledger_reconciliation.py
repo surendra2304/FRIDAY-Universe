@@ -1000,6 +1000,55 @@ def income_sums(
     return {key: round(total, 4) for key, total in totals.items()}
 
 
+def aged_entry_evidence(reader, rows, recent, now):
+    """Check old entry orders separately, never expanding recent close coverage."""
+    from decimal import Decimal
+
+    cutoff = now - 7 * 86400
+    candidates = {}
+    for row in rows:
+        symbol = row.get("symbol")
+        ref = str(row.get("entry_order_id") or "")
+        if (row.get("venue") != "binance_futures" or not isinstance(symbol, str)
+                or row.get("record_type", "FILL") != "FILL" or not recent.get(symbol)
+                or not ref.isdecimal() or not ref.strip("0")
+                or not 0 < _finite(row.get("entry_time")) < cutoff
+                or not cutoff <= _finite(row.get("exit_time")) <= now):
+            continue
+        if not any(str(t.get("orderId")) == ref for t in recent[symbol]):
+            candidates[symbol, ref] = row
+
+    confirmed = 0
+    batch = sorted(candidates.items(), key=lambda item: -_finite(item[1]["exit_time"]))[:8]
+    for (symbol, ref), row in batch:
+        center = int(_finite(row["entry_time"]) * 1000)
+        try:
+            page = reader.signed_get("/fapi/v1/userTrades", {
+                "symbol": symbol, "startTime": center - 3600000,
+                "endTime": center + 3600000, "limit": 1000,
+            })
+            if not isinstance(page, list) or len(page) >= 1000:
+                continue
+            parts = [t for t in page if str(t["orderId"]) == ref]
+            side = {"LONG": "BUY", "SHORT": "SELL", "BUY": "BUY", "SELL": "SELL"}.get(
+                str(row.get("side")).upper()
+            )
+            if not side or not parts or len({str(t["id"]) for t in parts}) != len(parts):
+                continue
+            if not all(t["symbol"] == symbol and t["side"] == side
+                       and str(t["id"]).isdecimal() and abs(int(t["time"]) - center) <= 3600000
+                       and 0 < _finite(t["qty"]) for t in parts):
+                continue
+            if sum(Decimal(str(t["qty"])) for t in parts) == Decimal(str(row["qty"])):
+                confirmed += 1
+        except Exception:
+            # Optional read failures leave this entry unresolved. Never expose
+            # a signed request URL or discard the primary reconciliation.
+            continue
+    return {"confirmed_entries": confirmed, "unresolved": len(batch) - confirmed,
+            "deferred": len(candidates) - len(batch)}
+
+
 def demo_wallet_window(account, income_rows, fills):
     """Diagnostic for the latest flat USDT demo re-grant, excluding open P&L.
 
@@ -1480,6 +1529,7 @@ def run(
     trades_by_symbol: Dict[str, List[Dict[str, Any]]] = {}
     orders_by_symbol: Dict[str, List[Dict[str, Any]]] = {}
     income_rows: List[Dict[str, Any]] = []
+    entry_evidence = None
     if venue_offline:
         errors.append("venue read skipped (--venue-offline)")
     else:
@@ -1511,6 +1561,7 @@ def run(
                     orders_by_symbol[symbol] = []
                 time.sleep(0.2)
             income_rows = reader.income(RESET_MS)
+            entry_evidence = aged_entry_evidence(reader, ledger_rows, trades_by_symbol, time.time())
         except PermissionError as exc:
             errors.append(f"venue refused: {exc}")
         except Exception as exc:
@@ -1596,6 +1647,7 @@ def run(
         aged_out_carry=aged_out_carry,
         aged_out_unconfirmed=aged_out_unconfirmed,
     )
+    report["aged_entry_evidence"] = entry_evidence
     report["demo_wallet_window"] = demo_wallet_window(account, income_rows, ledger_rows)
     _atomic_write_json(out_dir / f"daily_{date_str}.json", report)
     print(
