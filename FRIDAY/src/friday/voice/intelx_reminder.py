@@ -179,7 +179,7 @@ class OwnerReminder:
     def confirm_send(self, receipt):
         with self.transaction():
             if self._matches_claim(receipt):
-                self.delivered = self.claim["at"]
+                self.delivered = utc(now_owner_tz())
                 self.claim = None
 
     def release_failed_send(self, receipt):
@@ -201,7 +201,7 @@ class OwnerReminder:
             prompts = self.memory.check_pending_commitments(now)
             if prompts:
                 self.claim = {"at": utc(now), "token": uuid4().hex}
-                metadata = dict(self.receipt(), delivered_at=self.claim["at"])
+                metadata = self.receipt()
                 return {"type": "voice_reminder", "reply": prompts[0], "metadata": metadata}
         return None
 
@@ -243,7 +243,21 @@ async def voice_events(socket, verified, reminders=owner_reminder):
                 except (Exception, asyncio.CancelledError):
                     await asyncio.to_thread(reminders.release_failed_send, event["metadata"])
                     raise
-                await asyncio.to_thread(reminders.confirm_send, event["metadata"])
+                # The socket write succeeded. Cancelling a queued executor job
+                # here would permit another delivery when the claim expires.
+                confirmation = asyncio.create_task(
+                    asyncio.to_thread(reminders.confirm_send, event["metadata"])
+                )
+                try:
+                    await asyncio.shield(confirmation)
+                except asyncio.CancelledError:
+                    while not confirmation.done():
+                        try:
+                            await asyncio.shield(confirmation)
+                        except asyncio.CancelledError:
+                            continue
+                    confirmation.result()
+                    raise
         try:
             data = await asyncio.wait_for(socket.receive_json(), timeout=1 if consent else None)
         except asyncio.TimeoutError:
