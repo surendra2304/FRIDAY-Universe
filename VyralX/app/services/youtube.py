@@ -345,7 +345,7 @@ def youtube_service():
     return build("youtube", "v3", credentials=youtube_credentials(), cache_discovery=False)
 
 
-def set_thumbnail(video_id: str, thumbnail_path: str) -> bool:
+def set_thumbnail(video_id: str, thumbnail_path: str, *, expected_sha256=None) -> bool:
     """Attach a custom thumbnail image to an already-uploaded video.
 
     Raises ValueError/FileNotFoundError for invalid inputs; API errors
@@ -354,18 +354,59 @@ def set_thumbnail(video_id: str, thumbnail_path: str) -> bool:
     """
     if not _valid_video_id(video_id):
         raise ValueError("Invalid video id for thumbnail upload")
-    path = Path(thumbnail_path).resolve()
-    if not path.is_file() or path.stat().st_size <= 0:
-        raise FileNotFoundError("Thumbnail file does not exist or is empty")
-    from googleapiclient.http import MediaFileUpload
+    from googleapiclient.http import MediaInMemoryUpload
 
+    payload, mime = _cover_bytes(thumbnail_path)
+    if expected_sha256 is not None and not hmac.compare_digest(
+        expected_sha256, hashlib.sha256(payload).hexdigest()
+    ):
+        raise PermissionError("Thumbnail no longer matches the reviewed cover")
     service = youtube_service()
     service.thumbnails().set(
-        videoId=video_id,
-        media_body=MediaFileUpload(str(path), mimetype="image/jpeg"),
+        videoId=video_id, media_body=MediaInMemoryUpload(payload, mimetype=mime)
     ).execute()
-    log.info("YouTube thumbnail set video_id=%s thumbnail=%s", video_id, path.name)
     return True
+
+
+def _cover_bytes(thumbnail_path):
+    from io import BytesIO
+    from PIL import Image
+
+    path = Path(thumbnail_path).resolve()
+    if not path.is_file():
+        raise FileNotFoundError("Thumbnail file does not exist")
+    # Read once so service setup cannot switch which bytes are sent.
+    limit = 2 * 1024 * 1024
+    with path.open("rb") as source:
+        payload = source.read(limit + 1)
+    if not payload:
+        raise FileNotFoundError("Thumbnail file is empty")
+    if len(payload) > limit:
+        raise ValueError("Thumbnail exceeds the 2 MiB review limit")
+    try:
+        with Image.open(BytesIO(payload), formats=["JPEG", "PNG"]) as image:
+            if image.width * image.height > 16_000_000 or getattr(image, "is_animated", False):
+                raise ValueError("Expected a static thumbnail up to 16 megapixels")
+            mime = Image.MIME[image.format]
+            image.load()
+    except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise ValueError("Invalid JPEG or PNG thumbnail") from exc
+    return payload, mime
+
+
+def review_cover(settings, job):
+    raw = getattr(job, "thumbnail_path", "")
+    if not raw:
+        return b"", ""
+    path = Path(raw).resolve()
+    if settings.render_dir.resolve() not in path.parents:
+        raise ValueError("Cover outside render directory")
+    return _cover_bytes(path)
+
+
+def cover_digest(settings, job):
+    data, _ = review_cover(settings, job)
+    return hashlib.sha256(data).hexdigest() if data else ""
 
 
 def _video_id_from_response(response) -> str | None:
@@ -525,22 +566,24 @@ def owner_key(settings) -> bytes:
     return key.encode()
 
 
-def owner_signature(settings, job_id, attempt, digest, title, description, tags, privacy, category, schedule):
+def owner_signature(settings, job_id, attempt, digest, title, description, tags, privacy, category, schedule, cover_sha256=""):
     payload = json.dumps([
         "youtube.publish", job_id, attempt, digest, title, description, tags, privacy,
         category, schedule, getattr(settings, "youtube_default_language", ""),
-    ], separators=(",", ":"))
+    ] + ([cover_sha256] if cover_sha256 else []), separators=(",", ":"))
     return hmac.new(owner_key(settings), payload.encode(), "sha256").hexdigest()
 
 
-def sign_review(settings, job, render, *, review_sha256=None):
+def sign_review(settings, job, render, *, review_sha256=None, cover_sha256=""):
+    if cover_digest(settings, job) != cover_sha256:
+        raise ValueError("Review the current thumbnail")
     digest = _file_sha256(Path(render.output_path))
     if review_sha256 is not None and not hmac.compare_digest(digest, review_sha256):
         raise ValueError("The downloaded render no longer matches")
     return owner_signature(
         settings, job.id, job.attempts + 1, digest, job.title,
         job.description, json.loads(job.tags_json or "[]"), job.privacy_status,
-        job.category_id or settings.youtube_category_id, job.scheduled_at,
+        job.category_id or settings.youtube_category_id, job.scheduled_at, cover_sha256,
     )
 
 
@@ -586,6 +629,7 @@ def upload_video(
     publish_job_id: int | None = None,
     upload_attempt: int | None = None,
     approval: str | None = None,
+    cover_sha256: str = "",
 ) -> str:
     """Upload through the YouTube resumable protocol with crash-safe session receipts."""
     settings = get_settings()
@@ -641,7 +685,7 @@ def upload_video(
     if not approval or not publish_job_id or not upload_attempt or not hmac.compare_digest(
         approval, owner_signature(
             settings, publish_job_id, upload_attempt, file_sha256, title, description, tags,
-            privacy_status, category_id, scheduled_at,
+            privacy_status, category_id, scheduled_at, cover_sha256,
         )
     ):
         raise PermissionError("Explicit owner approval required for this YouTube upload")

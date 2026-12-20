@@ -59,13 +59,14 @@ def test_build_metadata_category_mapping():
 
 def test_set_thumbnail_calls_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     thumb = tmp_path / "thumb.jpg"
-    thumb.write_bytes(b"\xff\xd8\xff" + b"x" * 100)
+    from PIL import Image
+    Image.new("RGB", (64, 36)).save(thumb)
     service = MagicMock()
     monkeypatch.setattr(yt, "youtube_service", lambda: service)
     assert yt.set_thumbnail("dQw4w9WgXcQ", str(thumb)) is True
     kwargs = service.thumbnails().set.call_args.kwargs
     assert kwargs["videoId"] == "dQw4w9WgXcQ"
-    assert kwargs["media_body"] is not None
+    assert kwargs["media_body"].mimetype() == "image/jpeg"
 
 
 def test_set_thumbnail_rejects_bad_inputs(tmp_path: Path):
@@ -77,22 +78,22 @@ def test_set_thumbnail_rejects_bad_inputs(tmp_path: Path):
 
 def test_apply_job_thumbnail_success_and_skip(monkeypatch: pytest.MonkeyPatch):
     calls = []
-    monkeypatch.setattr(worker, "set_thumbnail", lambda vid, path: calls.append((vid, path)) or True)
+    monkeypatch.setattr(worker, "set_thumbnail", lambda vid, path, expected_sha256: calls.append((vid, path)) or True)
     job = SimpleNamespace(id=7, thumbnail_path="/renders/x-thumb.jpg")
-    assert _apply_job_thumbnail(job, "dQw4w9WgXcQ") is True
+    assert _apply_job_thumbnail(job, "dQw4w9WgXcQ", "abc") is True
     assert calls == [("dQw4w9WgXcQ", "/renders/x-thumb.jpg")]
     # No thumbnail on the job -> no API call, no error.
-    assert _apply_job_thumbnail(SimpleNamespace(id=8, thumbnail_path=""), "dQw4w9WgXcQ") is False
+    assert _apply_job_thumbnail(SimpleNamespace(id=8, thumbnail_path=""), "dQw4w9WgXcQ", "abc") is False
     assert len(calls) == 1
 
 
 def test_apply_job_thumbnail_failure_is_non_fatal(monkeypatch: pytest.MonkeyPatch):
-    def boom(vid, path):
+    def boom(vid, path, expected_sha256):
         raise RuntimeError("quota exceeded")
 
     monkeypatch.setattr(worker, "set_thumbnail", boom)
     job = SimpleNamespace(id=9, thumbnail_path="/renders/x-thumb.jpg")
-    assert _apply_job_thumbnail(job, "dQw4w9WgXcQ") is False
+    assert _apply_job_thumbnail(job, "dQw4w9WgXcQ", "abc") is False
 
 
 def test_analytics_summary_surfaces_top_and_bottom():
@@ -122,3 +123,34 @@ def test_analytics_summary_surfaces_top_and_bottom():
     assert data["top_performers"][0]["performance_tier"] == "breakout"
     if data["bottom_performers"]:
         assert data["bottom_performers"][-1]["view_count"] <= data["top_performers"][0]["view_count"]
+
+
+def test_thumbnail_snapshots_png_before_service_setup(tmp_path, monkeypatch):
+    from PIL import Image
+
+    thumb = tmp_path / "cover.jpg"
+    Image.new("RGB", (64, 36), "red").save(thumb, format="PNG")
+    expected = thumb.read_bytes()
+    service = MagicMock()
+
+    def replace_on_connect():
+        thumb.write_bytes(b"replacement")
+        return service
+
+    monkeypatch.setattr(yt, "youtube_service", replace_on_connect)
+    yt.set_thumbnail("dQw4w9WgXcQ", str(thumb))
+    media = service.thumbnails().set.call_args.kwargs["media_body"]
+    assert media.mimetype() == "image/png"
+    assert media.getbytes(0, media.size()) == expected
+
+
+@pytest.mark.parametrize("data", [b"not an image", b"\xff\xd8\xffbad", b"x" * 2097153],
+                         ids=["unknown", "corrupt", "oversize"])
+def test_invalid_thumbnail_never_connects(tmp_path, monkeypatch, data):
+    path = tmp_path / "cover.png"
+    path.write_bytes(data)
+    service = MagicMock()
+    monkeypatch.setattr(yt, "youtube_service", service)
+    with pytest.raises(ValueError):
+        yt.set_thumbnail("dQw4w9WgXcQ", str(path))
+    service.assert_not_called()

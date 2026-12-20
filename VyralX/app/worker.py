@@ -47,6 +47,7 @@ from app.services.youtube import (
     load_upload_session_checkpoint,
     load_upload_success_checkpoint,
     set_thumbnail,
+    cover_digest,
     upload_session_checkpoint_exists,
     upload_video,
 )
@@ -610,7 +611,7 @@ def process_render_job(job_id: int) -> None:
             _heartbeat("idle")
 
 
-def _apply_job_thumbnail(job: PublishJob, video_id: str) -> bool:
+def _apply_job_thumbnail(job: PublishJob, video_id: str, expected_sha256: str) -> bool:
     """Attach the job's stored thumbnail after a successful upload.
 
     Non-fatal by design: the video is already on YouTube, so a missing or
@@ -621,7 +622,7 @@ def _apply_job_thumbnail(job: PublishJob, video_id: str) -> bool:
     if not thumbnail_path:
         return False
     try:
-        set_thumbnail(video_id, thumbnail_path)
+        set_thumbnail(video_id, thumbnail_path, expected_sha256=expected_sha256)
     except Exception as exc:
         log.warning(
             "Thumbnail attach failed job_id=%s video_id=%s: %s",
@@ -812,6 +813,7 @@ def process_publish_job(job_id: int) -> None:
                     raise RuntimeError(f"Sentinel policy audit denied publishing: {reason}")
 
             # Resumable YouTube Upload Flow (Objective 3 & Safety Invariant 1)
+            reviewed_cover = cover_digest(settings, job)
             video_id = upload_video(
                 render.output_path,
                 title=job.title,
@@ -823,10 +825,11 @@ def process_publish_job(job_id: int) -> None:
                 publish_job_id=job.id,
                 upload_attempt=job.attempts,
                 approval=job.owner_signature,
+                cover_sha256=reviewed_cover,
             )
             job.youtube_video_id = video_id
             job.status = "uploaded"
-            _apply_job_thumbnail(job, video_id)
+            _apply_job_thumbnail(job, video_id, reviewed_cover)
             job.error = ""
             log.info("YouTube upload completed job_id=%s video_id=%s", job.id, video_id)
             record_media_file(

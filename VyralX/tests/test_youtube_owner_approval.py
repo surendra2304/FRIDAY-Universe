@@ -162,3 +162,30 @@ def test_queue_preview_keeps_review_time_separate_from_suggestions(monkeypatch):
     assert slots[3]["invalid_schedule"]
     assert slots[3]["suggested_slot_utc"] is None
     db.commit.assert_not_called()
+
+
+def test_review_binds_cover_bytes_before_oauth(review, tmp_path, monkeypatch):
+    from PIL import Image
+    settings, credentials, args = review
+    settings.render_dir = tmp_path
+    path = tmp_path / "review.png"
+    Image.new("RGB", (24, 24), "blue").save(path)
+    job = SimpleNamespace(id=7, attempts=0, title="reviewed", description="text",
+                          tags_json="[]", privacy_status="private", category_id="",
+                          scheduled_at="", thumbnail_path=str(path))
+    render = SimpleNamespace(output_path=__file__)
+    digest = yt._file_sha256(path)
+    signed = yt.sign_review(settings, job, render, cover_sha256=digest)
+    assert signed != args["approval"]
+    Image.new("RGB", (24, 24), "red").save(path)
+    with pytest.raises(ValueError):
+        yt.sign_review(settings, job, render, cover_sha256=digest)
+    for other in ("", yt._file_sha256(path)):
+        with pytest.raises(PermissionError):
+            yt.upload_video(**(args | dict(approval=signed, cover_sha256=other)))
+    service = Mock()
+    monkeypatch.setattr(yt, "youtube_service", service)
+    with pytest.raises(PermissionError):
+        yt.set_thumbnail("abcdefghijk", str(path), expected_sha256=digest)
+    service.assert_not_called()
+    credentials.assert_not_called()

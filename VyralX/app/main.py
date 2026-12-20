@@ -53,7 +53,7 @@ from app.services.thumbnail import extract_thumbnail
 from app.services.youtube_analytics import fetch_video_metrics
 from app.services.peers import configured_peers, peer_health
 from app.services.project_pipeline import sync_project_memory
-from app.services.youtube import owner_key, sign_review
+from app.services.youtube import owner_key, review_cover, sign_review
 from app.services.youtube import clear_upload_session_checkpoint, clear_upload_success_checkpoint
 from app.services.pexels import import_video_file, search_videos
 from app.services.rights import append_stock_attribution, find_repeat_use_blockers, is_project_scene_publishable, source_is_publishable, verified_render_sources
@@ -420,12 +420,27 @@ async function refreshJobs(button){
     const metadata=document.createElement('p');
     metadata.textContent='Category '+job.category_id+' · '+job.language+' · Tags: '+job.tags.join(', ');
     card.appendChild(metadata);
-    let reviewHash='';
+    let reviewHash='',coverHash='';
+    const coverImage=document.createElement('img');
+    coverImage.alt='Thumbnail for this upload';coverImage.hidden=true;
+    coverImage.style.maxWidth='100%';coverImage.style.maxHeight='320px';
+    if(job.has_cover)card.appendChild(coverImage);
     renderDownload.onclick=async()=>{
-      renderDownload.disabled=true;reviewHash='';updateReviewAvailability();
+      renderDownload.disabled=true;reviewHash='';coverHash='';updateReviewAvailability();
       try{
         const blob=await downloadAuthenticated('/api/render/'+job.render_job_id+'/download','vyralx-publish-review-'+job.id+'.mp4');
         const digest=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+        if(job.has_cover){
+          coverImage.hidden=true;
+          const headers=new Headers();if(key())headers.set('X-API-Key',key());
+          const response=await fetch('/api/publish/'+job.id+'/cover',{headers});
+          if(!response.ok)throw new Error('Thumbnail unavailable. Refresh before approving.');
+          const cover=await response.blob(),url=URL.createObjectURL(cover);
+          try{coverImage.src=url;await coverImage.decode();coverImage.hidden=false}
+          finally{URL.revokeObjectURL(url)}
+          const bytes=await crypto.subtle.digest('SHA-256',await cover.arrayBuffer());
+          coverHash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+        }
         reviewHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
         updateReviewAvailability();
       }catch(e){show({error:String(e)})}finally{renderDownload.disabled=false}
@@ -433,7 +448,7 @@ async function refreshJobs(button){
     card.appendChild(renderDownload);
     const acknowledgement=document.createElement('label');
     const check=document.createElement('input');check.type='checkbox';check.disabled=true;
-    acknowledgement.appendChild(check);acknowledgement.appendChild(document.createTextNode(' I reviewed the final render, title, description and creator credits, privacy, tags, rights, and production QA (if available).'));
+    acknowledgement.appendChild(check);acknowledgement.appendChild(document.createTextNode(' I reviewed the final render, title, description and creator credits, thumbnail (if present), privacy, tags, rights, and production QA (if available).'));
     card.appendChild(acknowledgement);
     const btn=document.createElement('button');btn.className='warn';btn.textContent='Approve upload job '+job.id;btn.disabled=true;
     let descriptionOpened=false;
@@ -445,7 +460,7 @@ async function refreshJobs(button){
     };
     descriptionDetails.addEventListener('toggle',()=>{if(descriptionDetails.open){descriptionOpened=true;updateReviewAvailability()}});
     check.addEventListener('change',()=>{btn.disabled=!(reviewHash&&check.checked&&descriptionOpened&&qaOpened)});
-    btn.onclick=async()=>{if(!reviewHash||!check.checked||!descriptionOpened||!qaOpened)return;if(!confirm('Approve publish job '+job.id+' for render '+job.render_job_id+'? Upload only proceeds if YouTube is enabled.'))return;const ownerKey=prompt('YouTube owner key for this approval');if(!ownerKey)return;btn.disabled=true;try{show(await api('/api/publish/'+job.id+'/execute',{method:'POST',headers:{'X-YouTube-Owner-Key':ownerKey},body:{confirm_review:true,review_sha256:reviewHash,review_revision:job.review_revision}}));await refreshJobs()}catch(e){show({error:String(e)});await refreshJobs()}finally{btn.disabled=!(reviewHash&&check.checked&&descriptionOpened&&qaOpened)}};
+    btn.onclick=async()=>{if(!reviewHash||!check.checked||!descriptionOpened||!qaOpened)return;if(!confirm('Approve publish job '+job.id+' for render '+job.render_job_id+'? Upload only proceeds if YouTube is enabled.'))return;const ownerKey=prompt('YouTube owner key for this approval');if(!ownerKey)return;btn.disabled=true;try{show(await api('/api/publish/'+job.id+'/execute',{method:'POST',headers:{'X-YouTube-Owner-Key':ownerKey},body:{confirm_review:true,review_sha256:reviewHash,cover_sha256:coverHash,review_revision:job.review_revision}}));await refreshJobs()}catch(e){show({error:String(e)});await refreshJobs()}finally{btn.disabled=!(reviewHash&&check.checked&&descriptionOpened&&qaOpened)}};
     card.appendChild(btn);root.appendChild(card);
   }
   return {render_count:result.renders.length,publish_count:result.publishes.length,pending_approval:pending.length};
@@ -1256,6 +1271,20 @@ def queue_publish(payload: PublishRequest, db: Session = Depends(get_db)):
             "note": "Pending operator approval; call the execute endpoint only after reviewing the render and metadata"}
 
 
+@app.get("/api/publish/{job_id}/cover", dependencies=[Depends(require_api_key)])
+def download_publish_cover(job_id: int, db: Session = Depends(get_db)):
+    from fastapi import Response
+
+    job = db.get(PublishJob, job_id)
+    if not job or not job.thumbnail_path:
+        raise HTTPException(404, "No cover")
+    try:
+        data, mime = review_cover(settings, job)
+    except (OSError, ValueError, RuntimeError):
+        raise HTTPException(409, "Cover unavailable") from None
+    return Response(data, media_type=mime, headers={"Cache-Control": "no-store"})
+
+
 @app.post("/api/publish/{job_id}/execute", status_code=202, dependencies=[Depends(require_api_key)])
 def execute_publish(
     job_id: int,
@@ -1310,9 +1339,10 @@ def execute_publish(
     if payload.review_revision != _publish_job_summary(job, db)["review_revision"]:
         raise HTTPException(409, "Upload details changed. Refresh and review again.")
     try:
-        signature = sign_review(settings, job, render, review_sha256=payload.review_sha256)
-    except (ValueError, OSError):
-        raise HTTPException(409, "Download the current render and review again.") from None
+        signature = sign_review(settings, job, render, review_sha256=payload.review_sha256,
+                                cover_sha256=payload.cover_sha256)
+    except (ValueError, OSError, RuntimeError):
+        raise HTTPException(409, "Review the current render and thumbnail again.") from None
     result = db.execute(
         update(PublishJob)
         .where(PublishJob.id == job.id, PublishJob.status == "pending_approval")
@@ -1356,6 +1386,7 @@ def _publish_job_summary(job: PublishJob, db: Session):
         tags, job.privacy_status, job.scheduled_at, category, language, production_qa,
     ], sort_keys=True, default=str)
     return {
+        "has_cover": bool(job.thumbnail_path),
         "review_revision": hashlib.sha256(revision.encode()).hexdigest(),
         "category_id": category,
         "language": language,
