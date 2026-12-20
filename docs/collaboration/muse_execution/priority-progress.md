@@ -247,4 +247,4 @@ PR #4463. Regression failed before fix. 142 local tests passed. Read-only probe 
 PR #4464. Regression failed before fix. 143 tests passed. Read-only demo probe confirmed three selected entries. No exit mutation or automatic reconciliation. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
 
 ### FU-X80 — Rank regional topics without double-counting global views
-PR #4465. Regression failed before fix. 85 tests passed. Replay of 98 chart entries produced 81 recent unique topics. CLI help checked. CLI transport unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+PR #4465. Regression failed before fix. 85 tests passed. Replay of 98 chart entries produced 81 recent unique topics. Read-only in-memory probe of the CLI and chart functions on VyralX-Server returned 81 unique topics with all rights flags set. Installed module invocation remains unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
