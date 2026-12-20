@@ -3090,3 +3090,7 @@ expansion,redesign/expansion.md#FU-X72,FU-X72,Bound entry margin by usable USDT,
 expansion,redesign/expansion.md#FU-X73,FU-X73,Schedule review-only discovery and expose stalled cycles,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X74,FU-X74,Keep backup transport active during long encryption,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X75,FU-X75,Support explicit voice reminder consent after reconnect,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X76,FU-X76,Distinguish missing exit references from booking-time fallback,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X77,FU-X77,Expire idle reminder consent after owner verification loss,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X78,FU-X78,Attribute demo wallet net differences,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X79,FU-X79,Verify aged entry orders without expanding recent close coverage,new scoped integration task,claimed,,,verify independently

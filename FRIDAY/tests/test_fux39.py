@@ -333,3 +333,32 @@ def test_revocation_on_noncommand_frame_prevents_due_delivery(session):
     asyncio.run(run())
     assert sent == [{"type": "reminder_consent", "enabled": True}]
     assert memory.poll(owner=True, consent=True)
+
+
+def test_idle_owner_loss_requires_fresh_consent(session):
+    memory, clock, _ = session
+    connect(memory, CREATE)
+    owner = True
+    sent = []
+
+    class Socket:
+        async def receive_json(self):
+            return {"type": "reminder_consent", "enabled": True} if not sent else {"type": "ping"}
+
+        async def send_json(self, event):
+            sent.append(event)
+
+    async def run():
+        nonlocal owner
+        stream = voice.voice_events(Socket(), lambda: owner, memory)
+        await anext(stream)
+        owner = False
+        await anext(stream)
+        clock[0] += timedelta(days=2)
+        owner = True
+        await anext(stream)
+        await stream.aclose()
+
+    asyncio.run(run())
+    assert not any(e["type"] == "voice_reminder" for e in sent)
+    assert memory.poll(owner=True, consent=True)

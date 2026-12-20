@@ -233,3 +233,15 @@ PR #4455. Local YAML, Bash and ssh -G checks passed. Incident #4454 remains open
 
 ### FU-X75 — Support explicit voice reminder consent after reconnect
 PR #4457. Six regression cases failed before implementation. 80 local tests passed. Live audio unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X76 — Distinguish missing exit references from booking-time fallback
+PR #4458. Regression failed before repair. 392 tests passed. Read-only replay showed the additional reason alongside the timestamp warning. No exchange reconciliation claimed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X77 — Expire idle reminder consent after owner verification loss
+PR #4462. Regression failed before fix. 81 local tests passed. Live voice session pending. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X78 — Attribute demo wallet net differences
+PR #4463. Regression failed before fix. 142 local tests passed. Read-only probe confirmed the split. Gross mismatch remains under investigation. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X79 — Verify aged entry orders without expanding recent close coverage
+PR #4464. Regression failed before fix. 143 tests passed. Read-only demo probe confirmed three selected entries. No exit mutation or automatic reconciliation. Implemented and locally tested. Independent review, merge, deployment and production verification pending.

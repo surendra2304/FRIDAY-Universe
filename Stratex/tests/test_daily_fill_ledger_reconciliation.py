@@ -908,3 +908,54 @@ def test_wallet_window_excludes_previous_epoch_and_non_usdt():
     assert job.demo_wallet_window(account, rows + [event(2500, "TRANSFER", 10)], fills)["status"] == "UNAVAILABLE"
     for extra in [event(2000, "TRANSFER", 300), dict(event(2000, "TRANSFER", 5000), tranId=1)]:
         assert job.demo_wallet_window(account, rows + [extra], fills)["status"] == "UNAVAILABLE"
+
+
+def test_wallet_gap_components_do_not_cancel_or_absorb_wallet_drift():
+    rows = [dict(time=i, incomeType=k, asset="USDT", income=str(v), tranId=0)
+            for i, (k, v) in enumerate([("TRANSFER", 5000), ("REALIZED_PNL", 10),
+                                         ("COMMISSION", -3), ("FUNDING_FEE", 1)], 1)]
+    account = {"assets": [{"asset": "USDT", "walletBalance": "5008.25"}]}
+    fills = [dict(venue="binance_futures", exit_time=1, gross_pnl=9, net_pnl=8)]
+    report = job.demo_wallet_window(account, rows, fills)
+    assert report["net_gap_components"] == {
+        "gross": 1, "funding": 1, "commission_minus_ledger_cost_effect": -2,
+    }
+    assert sum(report["net_gap_components"].values()) == report["net_minus_ledger"] == 0
+    assert report["wallet_residual"] == 0.25
+    assert report["status"] == "DISCREPANCY"
+
+
+def test_aged_demo_entries_are_independent_bounded_evidence():
+    now = 1700000000
+    opened = now - 8 * 86400
+    row = dict(venue="binance_futures", symbol="SOLUSDT", entry_order_id="17",
+               entry_time=opened, exit_time=now-20, qty=3, side="LONG")
+    recent = {"SOLUSDT": [dict(orderId=22, id=44)]}
+    part = dict(symbol="SOLUSDT", orderId=17, side="BUY", id=1,
+                qty="1", time=opened*1000)
+    page = [part, dict(part, id=2, qty="2"), dict(part, orderId=18, id=3)]
+
+    class Reader:
+        calls = 0
+
+        def signed_get(self, path, params):
+            assert path == "/fapi/v1/userTrades"
+            assert params["endTime"] - params["startTime"] == 7200000
+            self.calls += 1
+            if page is None:
+                raise TimeoutError()
+            return page
+
+    reader = Reader()
+    check = job.aged_entry_evidence
+    assert check(reader, [row, row], recent, now) == {"confirmed_entries": 1, "unresolved": 0, "deferred": 0}
+    assert reader.calls == 1
+    assert recent == {"SOLUSDT": [dict(orderId=22, id=44)]}
+    for page in ([part], [part, part, part], [dict(part, side="SELL", qty="3")],
+                 [part]*1000, None):
+        assert check(reader, [row], recent, now)["unresolved"] == 1
+    assert check(reader, [row], {"SOLUSDT": [part]}, now)["confirmed_entries"] == 0
+    assert reader.calls == 6
+    result = check(reader, [dict(row, entry_order_id=str(i+1)) for i in range(12)], recent, now)
+    assert result["deferred"] == 4
+    assert reader.calls == 14
