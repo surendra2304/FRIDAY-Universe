@@ -2,7 +2,7 @@
 # with the versions SEN-002 probed live in the production venv, so a
 # manifest-driven rebuild cannot regress below the running set.
 # See docs/DEPENDENCY_LOCKS.md.
-python-binance==1.0.37
+python-binance==1.0.38
 # NOTE: the suite is verified green on pandas 3.x (2026-10-07 hardening pass);
 # requirements.lock (added by TASK-SEN-012) pins the exact resolved set for
 # reproducible installs; see docs/DEPENDENCY_LOCKS.md.
