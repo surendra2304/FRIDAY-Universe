@@ -71,7 +71,9 @@ def test_resume(session):
     with ThreadPoolExecutor(8) as pool:
         events = sum(pool.map(lambda _: connect(memory, READ), range(64)), [])
     (delivery,) = [e for e in events if e["type"] == "voice_reminder"]
-    assert delivery["metadata"]["delivered_at"] == second["due_at"]
+    assert delivery["metadata"]["delivered_at"] is None
+    assert delivery["metadata"]["claim"]["at"] == second["due_at"]
+    assert memory.receipt()["delivered_at"] == second["due_at"]
     assert "moon report" in delivery["reply"]
     (recall,) = connect(memory, READ)
     assert recall["reply"] == "Already sent for 2030-01-02 10:30 IST to review Moon report (https://example.org/moon)."
@@ -391,3 +393,50 @@ def test_ambiguous_telugu_clock_keeps_pending_time(session, phrase):
     created = connect(memory, CREATE)[0]["metadata"]
     memory.command(f"దాన్ని {phrase}కి మార్చు", owner=True, consent=True)
     assert memory.receipt() == created
+
+
+def test_cancel_after_send_waits_for_confirmation(session, tmp_path, monkeypatch):
+    _, clock, _ = session
+    db = tmp_path / "confirmed.sqlite3"
+    memory = voice.OwnerReminder(db)
+    connect(memory, CREATE)
+    clock[0] += timedelta(days=2)
+    real_thread = asyncio.to_thread
+    sent = []
+
+    class Socket:
+        async def receive_json(self):
+            return {"type": "reminder_consent", "enabled": True}
+
+        async def send_json(self, event):
+            if event["type"] == "voice_reminder":
+                sent.append(event)
+                clock[0] += timedelta(seconds=2)
+
+    async def run():
+        queued, resume = asyncio.Event(), asyncio.Event()
+
+        async def delayed(fn, *args, **kwargs):
+            if fn == memory.confirm_send:
+                queued.set()
+                await resume.wait()
+            return await real_thread(fn, *args, **kwargs)
+
+        monkeypatch.setattr(asyncio, "to_thread", delayed)
+        stream = voice.voice_events(Socket(), lambda: True, memory)
+        reader = asyncio.create_task(anext(stream))
+        await asyncio.wait_for(queued.wait(), 3)
+        for _ in range(2):
+            reader.cancel()
+            await asyncio.sleep(0)
+        resume.set()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(reader, 3)
+
+    asyncio.run(run())
+    confirmed = voice.utc(clock[0])
+    clock[0] += timedelta(seconds=61)
+    assert voice.OwnerReminder(db).poll(owner=True, consent=True) is None
+    assert memory.receipt()["delivered_at"] == confirmed
+    assert len(sent) == 1
+    assert sent[0]["metadata"]["delivered_at"] is None
