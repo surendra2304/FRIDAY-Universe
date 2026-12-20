@@ -121,6 +121,8 @@ def evaluate_candidate(
     cost_engine: CostEngine | None = None,
     signal_fn: Callable | None = None,
     evaluation_start: int = 0,
+    funding_reserve_bps: float = 0.,
+    funding_debit_multiplier: float = 1.,
 ) -> dict:
     """Evaluate one strategy causally: close signal, next-open entry, OHLC exit.
 
@@ -129,6 +131,9 @@ def evaluate_candidate(
     the configured fraction of equity at the initial stop including modeled
     round-trip execution friction. Gaps and later funding can exceed it.
     """
+    if (not math.isfinite(funding_reserve_bps) or funding_reserve_bps < 0
+            or not math.isfinite(funding_debit_multiplier) or funding_debit_multiplier < 1):
+        raise ValueError("Invalid funding reserve or stress multiplier")
     if strategy_name not in STRATEGIES and signal_fn is None:
         raise ValueError(f"unknown strategy {strategy_name!r}")
     if starting_capital <= 0 or not 0 < risk_fraction <= 1:
@@ -177,7 +182,8 @@ def evaluate_candidate(
         if position is not None:
             if funding is not None and i > position["entry_index"]:
                 sign = 1 if position["side"] == "LONG" else -1
-                position["funding"] += sign * funding[i] * position["quantity"]
+                payment = sign * funding[i] * position["quantity"]
+                position["funding"] += payment * funding_debit_multiplier if payment > 0 else payment
             raw_exit, reason = _exit_fill(position, bar)
             if raw_exit is None and strategy_name == "donchian20":
                 from strategy_donchian_observe_only import get_channel_exit
@@ -228,6 +234,8 @@ def evaluate_candidate(
                     risk_budget = equity * risk_fraction
                     risk_per_unit = (
                         abs(entry - stop)
+                        # Sizing allowance only. Charge actual settlements once.
+                        + entry * funding_reserve_bps / 10_000
                         + entry * (costs.entry_fee + costs.entry_slip + costs.spread)
                         + stop * (costs.exit_fee + costs.exit_slip + costs.spread)
                     )

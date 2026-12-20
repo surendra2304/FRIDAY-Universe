@@ -266,3 +266,34 @@ def test_monthly_continuous_rejects_repeated_period(monkeypatch):
     monkeypatch.setattr(monthly_replay, "load_archive", lambda *args: chunk)
     with pytest.raises(ValueError, match="Non-contiguous"):
         next(monthly_replay.continuous("unused"))
+
+
+def test_reserve_sizes_before_funding_and_never_caps_gap_loss():
+    data = candles()
+    data.loc[2, "low"] = 98.
+    data["funding_per_unit"] = 0.
+
+    def run(reserve=0., stress=1.):
+        return evaluate_candidate(data, "test", signal_fn=signal_on_first_bar,
+                                  funding_reserve_bps=reserve,
+                                  funding_debit_multiplier=stress)["trades"][0]
+
+    normal = run()
+    reserved = run(21)
+    assert reserved["quantity"] < normal["quantity"]
+    data.loc[2, "funding_per_unit"] = .15
+    assert run()["budget_overrun"] > 0
+    assert run(21)["budget_overrun"] == 0
+    assert run(21, 2)["budget_overrun"] > 0
+    assert run(21, 2)["quantity"] == reserved["quantity"]
+    data.loc[2, "funding_per_unit"] = -.15
+    assert run(21, 2)["funding_cost"] == run(21)["funding_cost"] < 0
+    data.loc[2, ["open", "low"]] = [93., 92.]
+    assert run(21)["budget_overrun"] > 0
+
+
+@pytest.mark.parametrize("reserve,stress", [(-1, 1), (float("nan"), 1), (0, .9), (0, float("inf"))])
+def test_reject_invalid_funding_stress(reserve, stress):
+    with pytest.raises(ValueError):
+        evaluate_candidate(candles(), "test", signal_fn=signal_on_first_bar,
+                           funding_reserve_bps=reserve, funding_debit_multiplier=stress)
