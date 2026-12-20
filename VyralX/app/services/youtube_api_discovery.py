@@ -601,11 +601,19 @@ def chart_opportunities(service, region: str, used: set[str], *, now=None):
     ).execute()
     hits = {}
     for row in response.get("items", []):
-        key = row.get("id")
-        info = row.get("snippet") or {}
-        if not key or key in used or info.get("liveBroadcastContent", "none") != "none":
+        if not isinstance(row, dict):
             continue
-        views = _int_value((row.get("statistics") or {}).get("viewCount"))
+        key, info, stats = row.get("id"), row.get("snippet"), row.get("statistics")
+        if (not isinstance(key, str) or not key.strip() or key in used
+                or not isinstance(info, dict) or not isinstance(stats, dict)
+                or info.get("liveBroadcastContent", "none") != "none"):
+            continue
+        raw = stats.get("viewCount")
+        if type(raw) not in (int, str) or not str(raw).isdecimal():
+            continue
+        views = _int_value(raw)
+        if not 0 < views < 2**63:
+            continue
         speed = _recent_speed(info.get("publishedAt"), views, now)
         if speed is not None:
             hits[key] = dict(video_id=key, title=info.get("title"), region=region,
@@ -622,3 +630,23 @@ def _recent_speed(timestamp, views, now):
     if 0 <= hours <= 72 and views > 0:
         return views / max(hours, 1)
     return None
+
+
+def regional_chart_topics(service, regions, used, *, now=None):
+    """Return topic leads only. YouTube counters are global across regions."""
+    now = now or datetime.now(timezone.utc)
+    topics = {}
+    for region in sorted(set(regions)):
+        for hit in chart_opportunities(service, region, used, now=now):
+            key, title = hit["video_id"], hit["title"]
+            if not isinstance(title, str) or not title.strip():
+                continue
+            topic = topics.setdefault(key, dict(
+                video_id=key, title=title.strip(), regions=[],
+                average_views_per_hour=0, rights_review_required=True,
+            ))
+            topic["regions"].append(region)
+            topic["average_views_per_hour"] = max(
+                topic["average_views_per_hour"], hit["views_per_hour"]
+            )
+    return sorted(topics.values(), key=lambda t: (-t["average_views_per_hour"], t["video_id"]))

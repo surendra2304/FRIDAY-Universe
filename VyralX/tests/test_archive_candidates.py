@@ -151,3 +151,22 @@ def test_growth_samples_bounded_and_tolerate_malformed_history():
     assert len(state["youtube_observations"]) == 512
     rank_for_audition([], now=now+timedelta(days=2), state=state)
     assert state["youtube_observations"] == {}
+
+
+def test_regional_topics_never_sum_global_counts_or_grant_rights():
+    from datetime import datetime, timezone
+    from app.services.youtube_api_discovery import regional_chart_topics
+
+    service = Mock()
+    row = {"id": "one", "snippet": {"title": "Topic", "publishedAt": "2026-12-19T00:00:00Z"},
+           "status": {"license": "creativeCommon"}, "statistics": {"viewCount": "1200"}}
+    service.videos.return_value.list.return_value.execute.side_effect = [
+        {"items": [None, dict(row, id=[]), dict(row, statistics=True), row,
+                   dict(row, id="used"), dict(row, id="bad", statistics={"viewCount": True})]},
+        {"items": [dict(row, statistics={"viewCount": "1000"})]},
+    ]
+    hits = regional_chart_topics(service, ["US", "IN", "IN"], {"used"},
+                                 now=datetime(2026, 12, 19, 2, tzinfo=timezone.utc))
+    assert hits == [{"video_id": "one", "title": "Topic", "regions": ["IN", "US"],
+                     "average_views_per_hour": 600, "rights_review_required": True}]
+    assert service.videos.call_count == 2
