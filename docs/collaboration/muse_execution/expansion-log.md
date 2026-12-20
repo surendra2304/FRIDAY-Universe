@@ -58,3 +58,4 @@
 - **[FU-X74](redesign/expansion.md#FU-X74)** · Keep backup transport active during long encryption.
 - **[FU-X75](redesign/expansion.md#FU-X75)** · Support explicit voice reminder consent after reconnect.
 - **[FU-X76](redesign/expansion.md#FU-X76)** · Distinguish missing exit references from booking-time fallback.
+- **[FU-X77](redesign/expansion.md#FU-X77)** · Expire idle reminder consent after owner verification loss.

@@ -236,3 +236,6 @@ PR #4457. Six regression cases failed before implementation. 80 local tests pass
 
 ### FU-X76 — Distinguish missing exit references from booking-time fallback
 PR #4458. Regression failed before repair. 392 tests passed. Read-only replay showed the additional reason alongside the timestamp warning. No exchange reconciliation claimed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X77 — Expire idle reminder consent after owner verification loss
+PR #4462. Regression failed before fix. 81 local tests passed. Live voice session pending. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
