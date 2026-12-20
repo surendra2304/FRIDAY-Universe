@@ -204,9 +204,11 @@ async def voice_events(socket, verified, reminders=owner_reminder):
     """Consume private commands here. Yield unrelated events to the normal router."""
     consent = False
     while True:
+        if consent and verified() is not True:
+            consent = False
         if consent:
             # Cancelling the reader cannot stop a worker that is claiming a reminder.
-            poll = asyncio.create_task(asyncio.to_thread(reminders.poll, owner=verified(), consent=consent))
+            poll = asyncio.create_task(asyncio.to_thread(reminders.poll, owner=True, consent=consent))
             try:
                 event = await asyncio.shield(poll)
             except asyncio.CancelledError:
@@ -219,8 +221,9 @@ async def voice_events(socket, verified, reminders=owner_reminder):
                 if event:
                     await asyncio.to_thread(reminders.release_failed_send, event["metadata"])
                 raise
-            if event and not verified():
+            if verified() is not True:
                 consent = False
+            if event and not consent:
                 await asyncio.to_thread(reminders.release_failed_send, event["metadata"])
                 event = None
             if event:
