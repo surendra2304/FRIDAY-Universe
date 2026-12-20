@@ -54,3 +54,6 @@
 - **[FU-X70](redesign/expansion.md#FU-X70)** · Rank returning YouTube sources by measured growth.
 - **[FU-X71](redesign/expansion.md#FU-X71)** · Support English and mixed Telugu IntelX reminders.
 - **[FU-X72](redesign/expansion.md#FU-X72)** · Bound entry margin by usable USDT.
+- **[FU-X73](redesign/expansion.md#FU-X73)** · Schedule review-only discovery and expose stalled cycles.
+- **[FU-X74](redesign/expansion.md#FU-X74)** · Keep backup transport active during long encryption.
+- **[FU-X75](redesign/expansion.md#FU-X75)** · Support explicit voice reminder consent after reconnect.

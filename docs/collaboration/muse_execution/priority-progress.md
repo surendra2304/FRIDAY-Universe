@@ -224,3 +224,12 @@ PR #4450. 30 local checks passed. No live speaker or microphone verification. Im
 
 ### FU-X72 — Bound entry margin by usable USDT
 PR #4451. 15 failures reproduced before changes. 391 local checks passed. No orders or deployment. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X73 — Schedule review-only discovery and expose stalled cycles
+PR #4456. 81 local tests passed. Verified units in user mode with a substituted interpreter. Timer not installed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X74 — Keep backup transport active during long encryption
+PR #4455. Local YAML, Bash and ssh -G checks passed. Incident #4454 remains open for verification. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X75 — Support explicit voice reminder consent after reconnect
+PR #4457. Six regression cases failed before implementation. 80 local tests passed. Live audio unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
