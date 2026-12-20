@@ -908,3 +908,18 @@ def test_wallet_window_excludes_previous_epoch_and_non_usdt():
     assert job.demo_wallet_window(account, rows + [event(2500, "TRANSFER", 10)], fills)["status"] == "UNAVAILABLE"
     for extra in [event(2000, "TRANSFER", 300), dict(event(2000, "TRANSFER", 5000), tranId=1)]:
         assert job.demo_wallet_window(account, rows + [extra], fills)["status"] == "UNAVAILABLE"
+
+
+def test_wallet_gap_components_do_not_cancel_or_absorb_wallet_drift():
+    rows = [dict(time=i, incomeType=k, asset="USDT", income=str(v), tranId=0)
+            for i, (k, v) in enumerate([("TRANSFER", 5000), ("REALIZED_PNL", 10),
+                                         ("COMMISSION", -3), ("FUNDING_FEE", 1)], 1)]
+    account = {"assets": [{"asset": "USDT", "walletBalance": "5008.25"}]}
+    fills = [dict(venue="binance_futures", exit_time=1, gross_pnl=9, net_pnl=8)]
+    report = job.demo_wallet_window(account, rows, fills)
+    assert report["net_gap_components"] == {
+        "gross": 1, "funding": 1, "commission_minus_ledger_cost_effect": -2,
+    }
+    assert sum(report["net_gap_components"].values()) == report["net_minus_ledger"] == 0
+    assert report["wallet_residual"] == 0.25
+    assert report["status"] == "DISCREPANCY"
