@@ -261,6 +261,8 @@ class MultiVenueEngine:
                     )
                     return
                 self.position_strategy[key] = strat
+                if venue == "binance_futures":
+                    pos.entry_order_id = str(own.get("order_id") or "")
                 timeframe = str(own.get("timeframe") or "")
                 if timeframe:
                     self.position_timeframe[key] = timeframe
@@ -850,6 +852,7 @@ class MultiVenueEngine:
                         exchange=venue,
                         stop_loss=float(stop_loss or 0.0),
                         take_profit=float(take_profit or 0.0),
+                        entry_order_id=str(getattr(result, "order_id", "") or ""),
                     )
                     self.position_opened_at[key] = int(time.time() * 1000)
                     self.position_strategy[key] = strategy_name

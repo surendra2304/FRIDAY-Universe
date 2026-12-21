@@ -48,6 +48,7 @@ class UnifiedPosition:
     # Broker-side protective levels (cTrader reports AbsoluteSL/TP, tags 1002/1000).
     stop_loss: float = 0.0
     take_profit: float = 0.0
+    entry_order_id: str = ""
 
 
 @dataclass

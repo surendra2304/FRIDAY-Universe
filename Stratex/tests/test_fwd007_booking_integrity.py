@@ -225,3 +225,92 @@ def test_incomplete_sweep_does_not_clear_alert(tmp_path, monkeypatch):
 
     assert "untracked_position" in fill_ledger.active_alerts(), \
         "a sweep that could not read a venue must not clear the alert"
+
+
+def _demo_pair():
+    common = dict(symbol="XYZUSDT", positionSide="BOTH", commissionAsset="USDT")
+    return [
+        dict(common, time=1000, id=101, orderId=11, side="SELL", qty="3", price="100",
+             commission=".3", realizedPnl="0"),
+        dict(common, time=2100, id=102, orderId=12, side="BUY", qty="1", price="102",
+             commission=".1", realizedPnl="-2"),
+        dict(common, time=2200, id=103, orderId=12, side="BUY", qty="2", price="103",
+             commission=".2", realizedPnl="-6"),
+    ]
+
+
+def test_demo_entry_is_not_a_flat_close(tmp_path, monkeypatch):
+    adapter = _StubAdapter(live=[], pnl=dict(_PNL, gross=0., net=-.3))
+    trades = _demo_pair()
+    snapshot = trades[:1]
+    adapter.get_user_trades = lambda symbol, limit: snapshot
+    engine = _StubEngine(adapter)
+    key = "binance_futures:XYZUSDT"
+    engine.venues = {"binance_futures": adapter}
+    pos = _StubPos("XYZUSDT", "SHORT", 3., entry_price=100., position_id=None)
+    pos.entry_order_id = "11"
+    engine.positions[key] = pos
+    engine.position_opened_at[key] = 1001
+    engine.position_strategy[key] = "strategy_test_alpha"
+    engine.position_timeframe[key] = "4h"
+    daemon = _make_daemon(engine, tmp_path, monkeypatch)
+    for i in [1, 2]:
+        snapshot = trades[:i]
+        daemon._reconcile_positions()
+        assert key in engine.positions and not fill_ledger.read_fills()
+        assert engine.daily_realized_pnl == 10.
+    snapshot = [trades[2], trades[1], trades[0], trades[1]]
+    daemon._reconcile_positions()
+    daemon._reconcile_positions()
+    assert key not in engine.positions
+    assert engine.breaker_checks == 1
+    assert engine.daily_realized_pnl == pytest.approx(1.4)
+    row, = fill_ledger.read_fills()
+    assert row["gross_pnl"] == -8. and row["fees"] == pytest.approx(.6)
+    assert row["exit_price"] == pytest.approx(308 / 3)
+    assert row["exit_time"] == pytest.approx(2.2)
+    assert (row["entry_order_id"], row["order_id"]) == ("11", "12")
+
+
+@pytest.mark.parametrize("change", [
+    {"id": 102}, {"orderId": 13}, {"side": "SELL"}, {"positionSide": "LONG"},
+    {"commissionAsset": "BNB"}, {"qty": "NaN"}, {"price": "0"}, {"time": 999},
+    {"realizedPnl": "inf"}, {"commission": "-1"}, {"symbol": "OTHER"},
+])
+def test_unprovable_demo_exits_stay_pending(change):
+    from measurement.demo_exit import verified_close
+    rows = _demo_pair()
+    rows[-1].update(change)
+    assert verified_close(rows, "XYZUSDT", "11", "SHORT", 3.) is None
+
+
+def test_older_demo_entry_requires_exact_receipt_and_excludes_later_roundtrip():
+    from measurement.demo_exit import read_close
+    rows = _demo_pair()
+    calls = []
+
+    class Adapter:
+        def get_user_trades(self, symbol, limit):
+            return rows[1:] + [dict(rows[0], orderId=13, id=104, time=3100)]
+
+        def demo_entry_fills(self, symbol, order):
+            calls.append((symbol, order))
+            return rows[:1]
+
+    result = read_close(Adapter(), "XYZUSDT", "11", "SHORT", 3.)
+    assert calls == [("XYZUSDT", "11")]
+    assert result["gross"] == -8 and result["order_id"] == "12"
+
+
+def test_missing_demo_entry_never_uses_an_unrelated_order():
+    from measurement.demo_exit import read_close
+    rows = _demo_pair()
+
+    class Adapter:
+        def get_user_trades(self, symbol, limit):
+            return rows[1:]
+
+        def demo_entry_fills(self, symbol, order):
+            return [dict(rows[0], orderId=999)]
+
+    assert read_close(Adapter(), "XYZUSDT", "11", "SHORT", 3.) is None
