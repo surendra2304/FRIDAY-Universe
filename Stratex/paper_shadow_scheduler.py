@@ -270,6 +270,10 @@ class ShadowPaperScheduler:
             receipt = self.store.save(trial)
             _require_durable_receipt(receipt)
         except Exception as exc:
+            # The write may have committed before its response was lost.
+            # Restore the newest durable cursor/outbox before polling again,
+            # even if the market feed is down on the next cycle.
+            self.ready = False
             detail = _safe_persistence_detail(exc)
             self._set_status(
                 "DEGRADED",

@@ -460,3 +460,73 @@ def test_paper_evaluation_failure_retries_whole_batch_from_durable_cursor(monkey
     assert {row["fill_id"].rsplit(":", 1)[-1] for row in fills} == {"entry", "exit"}
     assert scheduler.process_once() is False
     assert read_paper_fills(ledger) == fills
+
+
+def test_reconcile_committed_checkpoint_after_lost_receipt_even_when_feed_is_down(monkeypatch, tmp_path):
+    import json
+    import paper_shadow_scheduler as scheduler_module
+    from paper_engine.paper_fill_reconciliation import read_paper_fills, record_paper_fill_once
+    from paper_shadow_memora import MemoraShadowStore, NAMESPACE
+
+    records = {}
+    query_count = 0
+    lost_response = False
+
+    def transport(method, url, headers, payload, timeout):
+        nonlocal query_count, lost_response
+        assert method == "POST"
+        assert url.startswith("https://checkpoint.fixture.invalid/")
+        if url.endswith("/query"):
+            assert payload["namespace_path"] == NAMESPACE
+            query_count += 1
+            return 200, list(reversed(list(records.values())))
+        assert payload["target_namespace_path"] == NAMESPACE
+        content = payload["content_text"]
+        record = records.setdefault(payload["idempotency_key"], {
+            "id": f"fixture-{len(records)}", "content_text": content, "storage_durable": True,
+        })
+        if json.loads(content)["paper_fill_outbox"] and not lost_response:
+            lost_response = True
+            raise TimeoutError("fixture committed but response was lost")
+        return 200, record
+
+    class FlakyMarket(ReadOnlyPublicClient):
+        offline = False
+
+        def get_public_futures_klines(self, **kwargs):
+            if self.offline:
+                raise TimeoutError("fixture market temporarily down")
+            return super().get_public_futures_klines(**kwargs)
+
+    rows, now_ms = make_klines(now_offset_ms=2)
+    stream = ("adx_ema", "BTCUSDT", "4h")
+    client = FlakyMarket(rows)
+    ledger = str(tmp_path / "lost-receipt.jsonl")
+    monkeypatch.setattr(scheduler_module, "record_paper_fill_once", lambda fill: record_paper_fill_once(fill, ledger))
+    monkeypatch.setattr(processor_module, "_add_strategy_features", lambda _name, frame: frame)
+    monkeypatch.setattr(processor_module, "_get_signal", lambda *_: type("NoSignal", (), {"side": None})())
+    scheduler = ShadowPaperScheduler(
+        store=MemoraShadowStore(base_url="https://checkpoint.fixture.invalid", api_key="fixture", transport=transport),
+        market_data_client=client, streams=(stream,), now_ms=lambda: now_ms, enabled=True,
+    )
+    scheduler.processor.pending_entries[stream] = {
+        "signal_id": "lost-receipt-fixture", "side": "BUY", "stop": 99.5, "target": None,
+    }
+    assert scheduler.process_once() is False
+    assert lost_response and query_count == 1
+    assert read_paper_fills(ledger) == []
+    assert not scheduler.processor.last_timestamps
+    assert "memora_checkpoint_failed" in scheduler.get_status()["shadow_paper_reason"]
+
+    client.offline = True
+    assert scheduler.process_once() is False
+    assert query_count == 2
+    assert scheduler.processor.last_timestamps[stream] == pd.Timestamp(rows[-1][0], unit="ms", tz="UTC")
+    fills = read_paper_fills(ledger)
+    assert len(fills) == 2
+    assert {row["fill_id"].rsplit(":", 1)[-1] for row in fills} == {"entry", "exit"}
+    assert scheduler.get_status()["shadow_paper_state_restored"] is True
+
+    client.offline = False
+    assert scheduler.process_once() is False
+    assert read_paper_fills(ledger) == fills
