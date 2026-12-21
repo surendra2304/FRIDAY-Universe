@@ -482,3 +482,41 @@ def test_api_reconcile_and_thumbnails_and_analytics(tmp_path: Path, monkeypatch:
             db.commit()
 
 
+def test_render_download_checks_remix_bytes(tmp_path, monkeypatch):
+    from fastapi import HTTPException
+    from hashlib import file_digest
+
+    from app.main import download_render
+
+    path = tmp_path / "review.mp4"
+    path.write_bytes(b"reviewed media fixture")
+    with path.open("rb") as stream:
+        digest = file_digest(stream, "sha256").hexdigest()
+    row = SimpleNamespace(
+        id=19, status="completed", output_path=str(path),
+        options_json='{"remix_source_video_id":"fixture","remix_render_sha256":"%s"}' % digest,
+    )
+    db = SimpleNamespace(get=lambda model, key: row)
+    monkeypatch.setattr("app.main.settings.render_dir", tmp_path)
+
+    valid = download_render(row.id, db)
+    assert Path(valid.path).read_bytes() == b"reviewed media fixture"
+    assert valid.media_type == "video/mp4"
+
+    path.write_bytes(b"replacement media fixture")
+    with pytest.raises(HTTPException) as changed:
+        download_render(row.id, db)
+    assert changed.value.status_code == 409
+
+    row.options_json = '{"remix_source_video_id":"fixture"}'
+    with pytest.raises(HTTPException) as missing:
+        download_render(row.id, db)
+    assert missing.value.status_code == 409
+
+    row.options_json = '[]'
+    with pytest.raises(HTTPException) as malformed:
+        download_render(row.id, db)
+    assert malformed.value.status_code == 409
+
+    row.options_json = '{}'
+    assert Path(download_render(row.id, db).path).read_bytes() == b"replacement media fixture"

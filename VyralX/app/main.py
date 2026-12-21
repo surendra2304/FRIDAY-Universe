@@ -1218,6 +1218,14 @@ def download_render(job_id: int, db: Session = Depends(get_db)):
     path = Path(job.output_path).resolve()
     if settings.render_dir.resolve() not in path.parents or not path.is_file():
         raise HTTPException(404, "Rendered video file is unavailable")
+    try:
+        options = json.loads(job.options_json or "{}")
+    except (TypeError, ValueError):
+        raise HTTPException(409, "Render verification record is unreadable; render it again") from None
+    if not isinstance(options, dict):
+        raise HTTPException(409, "Render verification record is unreadable; render it again")
+    if not remix_file_matches_review(path, options):
+        raise HTTPException(409, "Finished remix does not match the render record; render it again")
     return FileResponse(path, media_type="video/mp4", filename=f"vyralx-render-{job.id}.mp4")
 
 @app.get("/api/render", dependencies=[Depends(require_api_key)])
