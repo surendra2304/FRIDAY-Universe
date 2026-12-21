@@ -257,3 +257,28 @@ def test_conflict_exclusion_counts_are_independent_of_replay_order(monkeypatch):
         assert report["resolved_count"] == 1
         assert report["brier_score"] == 0.0625
         assert report["skill_claim_allowed"] is False
+
+
+def test_conflicting_outcomes_withhold_skill_in_an_otherwise_qualifying_window(monkeypatch):
+    at = STAGE5_SAMPLE_START_UTC + timedelta(days=1)
+    qualifying = [_pair(at, bool(i % 2)) for i in range(30)]
+    original = _pair(at)
+    conflict = (original[0], SimpleNamespace(**vars(original[1])))
+    conflict[1].event_occurred = False
+    scorer = forecasts.build_probability_score_report
+    monkeypatch.setattr(forecasts, "build_probability_score_report", lambda rows: scorer(
+        rows, now=STAGE5_SAMPLE_END_UTC,
+    ))
+    normal = asyncio.run(forecasts.get_forecast_score(None, _OutcomeStore([*qualifying, qualifying[0]])))
+    assert normal["skill_claim_allowed"] is True
+    assert normal["sample"]["excluded"]["duplicate_forecast_pair"] == 1
+
+    affected = asyncio.run(forecasts.get_forecast_score(None, _OutcomeStore([
+        *qualifying, original, conflict,
+    ])))
+    assert affected["resolved_count"] == normal["resolved_count"]
+    assert affected["brier_score"] == normal["brier_score"]
+    assert affected["sample"]["excluded"]["conflicting_forecast_pair"] == 2
+    assert affected["skill_claim_allowed"] is False
+    assert affected["skill_verdict"] == "withheld_conflicting_outcomes"
+    assert affected["decision_authority"] is False

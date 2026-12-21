@@ -511,6 +511,16 @@ def build_probability_score_report(
             f"Resolved count is {n}. Scores are preliminary until "
             f"{end.isoformat()}; no skill claim is made before the window closes."
         )
+    elif window_closed and not sample_too_small and not single_class and conflicts:
+        # Metrics describe the usable subset, not an intact closed sample.
+        # A subset selected after discarding contradictory outcomes cannot
+        # substantiate a skill claim about the full predeclared window.
+        verdict = "withheld_conflicting_outcomes"
+        note = (
+            f"Scores describe {n} usable forecasts only. "
+            f"{len(conflicts)} forecast(s) have conflicting records; "
+            "no skill claim is made until the evidence is reconciled."
+        )
 
     base.update(
         {
