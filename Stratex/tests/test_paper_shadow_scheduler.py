@@ -611,3 +611,41 @@ def test_bad_close_time_cannot_turn_forming_candle_into_a_fill(monkeypatch):
     assert scheduler.processor.last_timestamps[key] == pd.Timestamp(rows[-2][0], unit="ms", tz="UTC")
     assert scheduler.get_status()["shadow_paper_status"] == "RUNNING"
 
+
+
+def test_outbox_waits_for_corrupt_or_unterminated_ledger_to_be_repaired(monkeypatch, tmp_path):
+    import json
+    import paper_shadow_scheduler as scheduler_module
+    from paper_engine.paper_fill_reconciliation import read_paper_fills, record_paper_fill_once
+
+    rows, now_ms = make_klines(now_offset_ms=2)
+    client = ReadOnlyPublicClient(rows)
+    ledger = tmp_path / "fill-recovery.jsonl"
+    monkeypatch.setattr(scheduler_module, "record_paper_fill_once", lambda fill: record_paper_fill_once(fill, str(ledger)))
+    monkeypatch.setattr(processor_module, "_add_strategy_features", lambda _, frame: frame)
+    monkeypatch.setattr(processor_module, "_get_signal", lambda *_: type("NoSignal", (), {"side": None})())
+    scheduler = ShadowPaperScheduler(
+        store=FakeMemora(), market_data_client=client, streams=(("adx_ema", "BTCUSDT", "4h"),),
+        now_ms=lambda: now_ms, enabled=True,
+    )
+    pending = {
+        "decision": "PAPER_ENTRY", "signal_id": "fixture-signal", "symbol": "BTCUSDT",
+        "side": "BUY", "timestamp": "2026-01-01T00:00:00Z", "quantity": 1,
+        "entry_fill": 100, "entry": 100, "strategy": "adx_ema", "timeframe": "4h",
+    }
+    scheduler.processor.paper_fill_outbox = [pending]
+    prior = json.dumps({"fill_id": "existing", "symbol": "BTCUSDT"})
+    for damaged in (prior, "[]\n"):
+        ledger.write_text(damaged)
+        assert scheduler.process_once() is False
+        assert ledger.read_text() == damaged
+        assert scheduler.processor.paper_fill_outbox == [pending]
+        assert scheduler.get_status()["shadow_paper_reason"] == "paper_fill_ledger_pending"
+        assert client.calls == []
+
+    ledger.write_text(prior + "\n")
+    assert scheduler.process_once() is True
+    assert scheduler.processor.paper_fill_outbox == []
+    assert [row["fill_id"] for row in read_paper_fills(str(ledger))] == ["existing", "fixture-signal:entry"]
+    assert scheduler.process_once() is False
+    assert len(read_paper_fills(str(ledger))) == 2
