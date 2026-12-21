@@ -199,3 +199,133 @@ def test_record_read_back_matches(store):
     assert read_back["fault_evidence"] == original["fault_evidence"]
     assert read_back["unified_diff"] == original["unified_diff"]
     assert read_back["transitions"] == original["transitions"]
+
+
+class FakeNotifications:
+    def __init__(self):
+        self.calls = []
+
+    def post_notification(self, message, category, severity, metadata=None, notification_id=None):
+        self.calls.append(
+            {
+                "message": message,
+                "category": category,
+                "severity": severity,
+                "metadata": metadata or {},
+            }
+        )
+        return f"notif_{len(self.calls)}"
+
+
+def test_one_notification_per_proposal(store):
+    diff = "--- a/app.py\n+++ b/app.py\n@@ -1,2 +1,3 @@\n def value():\n+    # harmless\n     return 1\n"
+    record = store.create_proposal(
+        fault_evidence={"fault": "example", "summary": "test fault"},
+        target_file="app.py",
+        unified_diff=diff,
+        rationale="harmless",
+    )
+    fake = FakeNotifications()
+    decided = store.record_sentinel_decision(
+        record.proposal_id,
+        decider=lambda: {"result": "needs_review", "audit_id": "audit-1", "rule": "owner_review", "reason": "needs review"},
+        notifications=fake,
+        action_base_url="",
+    )
+    assert decided.status == "SENTINEL_NEEDS_REVIEW"
+    assert len(fake.calls) == 1
+    assert fake.calls[0]["metadata"]["proposal_id"] == record.proposal_id
+    assert "fault" in fake.calls[0]["message"].lower() or "test fault" in fake.calls[0]["message"]
+    # second call must not notify again
+    store.record_sentinel_decision(
+        record.proposal_id,
+        decider=lambda: {"result": "needs_review", "audit_id": "audit-2", "rule": "owner_review", "reason": "needs review"},
+        notifications=fake,
+        action_base_url="",
+    )
+    assert len(fake.calls) == 1
+
+
+def test_approve_from_notification(store):
+    diff = "--- a/app.py\n+++ b/app.py\n@@ -1,2 +1,3 @@\n def value():\n+    # harmless\n     return 1\n"
+    record = store.create_proposal(
+        fault_evidence={"fault": "example", "summary": "test fault"},
+        target_file="app.py",
+        unified_diff=diff,
+    )
+    fake = FakeNotifications()
+    decided = store.record_sentinel_decision(
+        record.proposal_id,
+        decider=lambda: {"result": "needs_review", "audit_id": "audit-1", "rule": "owner_review", "reason": "needs review"},
+        notifications=fake,
+        action_base_url="",
+    )
+    token = decided.approve_action_token
+    assert token is not None
+    approved = store.approve_from_notification(record.proposal_id, token)
+    assert approved.status == "APPROVED"
+    assert approved.approval is not None
+    assert approved.approval["deployment_triggered"] is False
+    assert approved.action_used is True
+
+
+def test_replay_refused(store):
+    diff = "--- a/app.py\n+++ b/app.py\n@@ -1,2 +1,3 @@\n def value():\n+    # harmless\n     return 1\n"
+    record = store.create_proposal(
+        fault_evidence={"fault": "example", "summary": "test fault"},
+        target_file="app.py",
+        unified_diff=diff,
+    )
+    fake = FakeNotifications()
+    decided = store.record_sentinel_decision(
+        record.proposal_id,
+        decider=lambda: {"result": "needs_review", "audit_id": "audit-1", "rule": "owner_review", "reason": "needs review"},
+        notifications=fake,
+        action_base_url="",
+    )
+    token = decided.approve_action_token
+    store.approve_from_notification(record.proposal_id, token)
+    with pytest.raises((PermissionError, ValueError)):
+        store.approve_from_notification(record.proposal_id, token)
+
+
+def test_reject_from_notification(store):
+    diff = "--- a/app.py\n+++ b/app.py\n@@ -1,2 +1,3 @@\n def value():\n+    # harmless\n     return 1\n"
+    record = store.create_proposal(
+        fault_evidence={"fault": "example", "summary": "test fault"},
+        target_file="app.py",
+        unified_diff=diff,
+    )
+    fake = FakeNotifications()
+    decided = store.record_sentinel_decision(
+        record.proposal_id,
+        decider=lambda: {"result": "needs_review", "audit_id": "audit-1", "rule": "owner_review", "reason": "needs review"},
+        notifications=fake,
+        action_base_url="",
+    )
+    token = decided.reject_action_token
+    assert token is not None
+    rejected = store.reject_from_notification(record.proposal_id, token, "not safe")
+    assert rejected.status == "REJECTED"
+    assert rejected.action_used is True
+    deploy_result = store.deploy(record.proposal_id)
+    assert deploy_result["allowed"] is False
+    assert deploy_result["deployed"] is False
+
+
+def test_wrong_token_refused(store):
+    diff = "--- a/app.py\n+++ b/app.py\n@@ -1,2 +1,3 @@\n def value():\n+    # harmless\n     return 1\n"
+    record = store.create_proposal(
+        fault_evidence={"fault": "example", "summary": "test fault"},
+        target_file="app.py",
+        unified_diff=diff,
+    )
+    fake = FakeNotifications()
+    store.record_sentinel_decision(
+        record.proposal_id,
+        decider=lambda: {"result": "needs_review", "audit_id": "audit-1", "rule": "owner_review", "reason": "needs review"},
+        notifications=fake,
+        action_base_url="",
+    )
+    with pytest.raises(PermissionError):
+        store.approve_from_notification(record.proposal_id, "wrong-token")
