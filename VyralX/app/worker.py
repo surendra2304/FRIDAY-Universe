@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import signal
 import time
@@ -432,6 +433,25 @@ def process_agent_task(task_id: int) -> None:
         _notify_friday_task_completion(**callback)
 
 
+def _verify_rendered_video(rendered_path: str, expected: Path, options: dict) -> dict:
+    if Path(rendered_path).resolve() != expected.resolve():
+        raise ValueError("Renderer did not return this attempt's output")
+    meta = probe_media(expected)
+    duration = float(meta.get("duration_seconds") or 0.0)
+    if not math.isfinite(duration) or duration <= 0 or min(meta["width"], meta["height"]) <= 0:
+        raise ValueError("Rendered output has no verifiable video stream and duration")
+    # A retry must not inherit an older attempt's measurements.
+    options.pop("signal_analysis", None)
+    try:
+        options["signal_analysis"] = analyze_media_signals(
+            str(expected), ffmpeg_bin=settings.ffmpeg_bin,
+            actual_duration=duration, audio_stream_count=int(meta.get("audio_stream_count") or 0),
+        )
+    except Exception as exc:
+        log.debug("Render signal scan unavailable: %s", exc)
+    return meta
+
+
 def process_render_job(job_id: int) -> None:
     """Process a render job with bounded CPU/RAM resources and quality signal measurement."""
     with SessionLocal() as db:
@@ -460,16 +480,16 @@ def process_render_job(job_id: int) -> None:
                     db.commit()
                     return
 
-            output = settings.render_dir / f"montage-job-{job.id}-{job.preset}.mp4"
+            output = settings.render_dir / f"montage-job-{job.id}-attempt-{job.attempts}-{job.preset}.mp4"
             _heartbeat("busy", f"render:{job.id}")
             caption_path: Path | None = None
             try:
                 _enforce_source_excerpt_audio_policy(options)
                 segments = options.get("subtitle_segments") or []
                 if segments:
-                    caption_path = write_srt(segments, settings.data_dir / f"captions-job-{job.id}.srt")
+                    caption_path = write_srt(segments, settings.data_dir / f"captions-job-{job.id}-attempt-{job.attempts}.srt")
                 target_sec = int(options.get("target_seconds", 30))
-                job.output_path = render_montage(
+                rendered_path = render_montage(
                     [a.file_path for a in assets],
                     output,
                     job.preset,
@@ -483,25 +503,12 @@ def process_render_job(job_id: int) -> None:
                     normalize_loudness=True,
                     loudness_target_lufs=settings.render_audio_loudness_target_lufs,
                 )
-                try:
-                    meta = probe_media(job.output_path)
-                    sig = analyze_media_signals(
-                        job.output_path,
-                        ffmpeg_bin=settings.ffmpeg_bin,
-                        actual_duration=float(meta.get("duration_seconds") or 0.0),
-                        audio_stream_count=int(meta.get("audio_stream_count") or 0),
-                    )
-                    options["signal_analysis"] = sig
-                    job.options_json = json.dumps(options, ensure_ascii=False)
-                except Exception as probe_exc:
-                    log.debug("Render signal scan skipped on montage: %s", probe_exc)
+                final_meta = _verify_rendered_video(rendered_path, output, options)
+                job.output_path = str(output)
+                job.options_json = json.dumps(options, ensure_ascii=False)
                 job.status = "completed"
                 job.error = ""
                 log.info("Montage render completed job_id=%s scenes=%s preset=%s", job.id, len(assets), job.preset)
-                try:
-                    final_meta = probe_media(job.output_path)
-                except Exception:
-                    final_meta = {}
                 record_media_file(
                     EDIT,
                     job.output_path,
@@ -515,6 +522,7 @@ def process_render_job(job_id: int) -> None:
                 )
             except Exception as exc:
                 job.status = "failed"
+                job.output_path = ""
                 job.error = f"{type(exc).__name__}: {exc}"[:3000]
                 log.exception("Montage render failed job_id=%s", job.id)
                 Path(output).unlink(missing_ok=True)
@@ -543,15 +551,15 @@ def process_render_job(job_id: int) -> None:
             db.commit()
             return
 
-        output = settings.render_dir / f"asset-{asset.id}-job-{job.id}-{job.preset}.mp4"
+        output = settings.render_dir / f"asset-{asset.id}-job-{job.id}-attempt-{job.attempts}-{job.preset}.mp4"
         _heartbeat("busy", f"render:{job.id}")
         caption_path = None
         try:
             _enforce_source_excerpt_audio_policy(options)
             segments = options.get("subtitle_segments") or []
             if segments:
-                caption_path = write_srt(segments, settings.data_dir / f"captions-job-{job.id}.srt")
-            job.output_path = render_video(
+                caption_path = write_srt(segments, settings.data_dir / f"captions-job-{job.id}-attempt-{job.attempts}.srt")
+            rendered_path = render_video(
                 asset.file_path,
                 output,
                 job.preset,
@@ -566,25 +574,12 @@ def process_render_job(job_id: int) -> None:
                 loudness_target_lufs=settings.render_audio_loudness_target_lufs,
             )
             # Probe result and scan signals before considering the job complete.
-            try:
-                meta = probe_media(job.output_path)
-                sig = analyze_media_signals(
-                    job.output_path,
-                    ffmpeg_bin=settings.ffmpeg_bin,
-                    actual_duration=float(meta.get("duration_seconds") or 0.0),
-                    audio_stream_count=int(meta.get("audio_stream_count") or 0),
-                )
-                options["signal_analysis"] = sig
-                job.options_json = json.dumps(options, ensure_ascii=False)
-            except Exception as probe_exc:
-                log.debug("Render signal scan skipped on asset render: %s", probe_exc)
+            final_meta = _verify_rendered_video(rendered_path, output, options)
+            job.output_path = str(output)
+            job.options_json = json.dumps(options, ensure_ascii=False)
             job.status = "completed"
             job.error = ""
             log.info("Render completed job_id=%s asset_id=%s preset=%s", job.id, asset.id, job.preset)
-            try:
-                final_meta = probe_media(job.output_path)
-            except Exception:
-                final_meta = {}
             record_media_file(
                 EDIT,
                 job.output_path,
@@ -598,6 +593,7 @@ def process_render_job(job_id: int) -> None:
             )
         except Exception as exc:
             job.status = "failed"
+            job.output_path = ""
             job.error = f"{type(exc).__name__}: {exc}"[:3000]
             log.exception("Render failed job_id=%s", job.id)
             Path(output).unlink(missing_ok=True)
