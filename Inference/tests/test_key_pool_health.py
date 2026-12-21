@@ -111,7 +111,6 @@ def test_cross_pool_duplicate_is_flagged_by_fingerprint():
         (403, "{}", kph.KeyStatus.DEAD),
         (400, '{"error":{"status":"INVALID_ARGUMENT","message":"API key not valid"}}', kph.KeyStatus.DEAD),
         (400, '{"error":{"code":400}}', kph.KeyStatus.UNKNOWN),
-        (400, '{"error":{"message":"Invalid API Key","code":"invalid_api_key"}}', kph.KeyStatus.DEAD),
         (429, '{"error":{"status":"RESOURCE_EXHAUSTED"}}', kph.KeyStatus.EXHAUSTED),
         (402, "{}", kph.KeyStatus.EXHAUSTED),
         (503, "{}", kph.KeyStatus.TRANSIENT),
@@ -148,6 +147,25 @@ class FakeTransport:
             raise TimeoutError("simulated timeout is exercised elsewhere")
         return self.RESPONSES[presented]
 
+
+
+
+def test_groq_400_invalid_api_key_is_dead():
+    """A Groq key answering HTTP 400 with invalid_api_key is dead, not unknown."""
+    got, detail = kph.classify_response(
+        "groq", 400,
+        '{"error":{"message":"Invalid API Key","type":"invalid_request_error","code":"invalid_api_key"}}',
+    )
+    assert got == kph.KeyStatus.DEAD
+
+
+def test_groq_400_organization_restricted_is_dead():
+    """A Groq key answering HTTP 400 with organization restricted is dead."""
+    got, detail = kph.classify_response(
+        "groq", 400,
+        '{"error":{"message":"Organization has been restricted. Please reach out to support if you believe this is an error."}}',
+    )
+    assert got == kph.KeyStatus.DEAD
 
 def test_probe_report_counts_statuses_and_never_leaks_keys():
     report = asyncio.run(kph.probe_entries(_entries(), FakeTransport()))
