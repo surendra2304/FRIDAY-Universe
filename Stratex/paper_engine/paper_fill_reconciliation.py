@@ -204,7 +204,7 @@ def reconcile_fill(
     elif not _finite(fill_time):
         reason = "missing_fill_time"
     elif not _finite(reference_price):
-        reason = "no_reference_candle"
+        reason = "no fresh reference price"
     else:
         fill_price_f = float(fill_price)
         reference_price_f = float(reference_price)
@@ -215,12 +215,12 @@ def reconcile_fill(
         else:
             price_difference_bps = abs(price_difference) / reference_price_f * 10000.0
             stale = (
-                _finite(reference_time)
-                and _finite(fill_time)
-                and abs(float(reference_time) - float(fill_time)) > stale_seconds
+                not _finite(reference_time)
+                or not _finite(fill_time)
+                or abs(float(reference_time) - float(fill_time)) > stale_seconds
             )
             if stale:
-                reason = "stale_reference_candle"
+                reason = "no fresh reference price"
             elif price_difference_bps <= tolerance_bps:
                 reconciled = True
                 reason = None
