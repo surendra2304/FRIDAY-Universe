@@ -354,3 +354,43 @@ def test_store_scope_receipt_matches_storage_result_even_on_replay(client, test_
     assert replay.json()["result"]["memory_id"] == "verified-fixture"
     assert replay.json()["result"]["duplicate"] is True
     assert replay.json()["receipt"]["verification_evidence"]["namespace_path"] == scope
+
+
+@pytest.mark.parametrize("receipt", [
+    None,
+    {"backend": "fixture", "durable": True},
+    {"backend": "fixture", "durable": "false", "durability": "fixture_durable"},
+    {"backend": "fixture", "durable": 1, "durability": "fixture_durable"},
+    {"backend": " ", "durable": True, "durability": "fixture_durable"},
+])
+def test_unusable_storage_metadata_preserves_store_result_without_durability_claim(
+    client, test_db, monkeypatch, receipt
+):
+    from types import SimpleNamespace
+    from apps.api.routers import v1_task
+    from core.memory.pipeline.write_service import MemoryWriteService
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    monkeypatch.setattr(v1_task, "storage_receipt", lambda: receipt)
+    scope = "memora://forge/fixture"
+    record = SimpleNamespace(
+        id="verified-fixture", owner_agent="forge", scope="private",
+        namespace=SimpleNamespace(path=scope),
+    )
+    monkeypatch.setattr(MemoryWriteService, "execute_pipeline", lambda **_: SimpleNamespace(
+        record=record, is_duplicate=False,
+    ))
+    response = client.post("/v1/task/execute", headers={
+        "X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key",
+    }, json={"action": "store", "payload": {
+        "content": "synthetic observation", "target_namespace_path": scope,
+    }})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["result"]["memory_id"] == "verified-fixture"
+    evidence = result["receipt"]["verification_evidence"]
+    assert evidence["backend"] == evidence["durability"] == "unknown"
+    assert evidence["durable"] is False
+    assert evidence["durable_write"] is False

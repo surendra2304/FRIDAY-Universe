@@ -115,14 +115,27 @@ def _receipt_for(
     # is (backend / durability), never a hard-coded Oracle/durable claim.
     # Fail-safe: if the receipt is unavailable for any reason, report the
     # unknown state explicitly rather than a durable Oracle write.
+    backend, durable, durability = "unknown", False, "unknown"
     try:
         receipt = storage_receipt()
+        if isinstance(receipt, dict):
+            reported_backend = receipt.get("backend")
+            reported_durable = receipt.get("durable")
+            reported_durability = receipt.get("durability")
+            if (
+                isinstance(reported_backend, str) and reported_backend.strip()
+                and type(reported_durable) is bool
+                and isinstance(reported_durability, str) and reported_durability.strip()
+            ):
+                backend, durable, durability = reported_backend, reported_durable, reported_durability
     except Exception:  # pragma: no cover - defensive
-        receipt = {"backend": "unknown", "durable": False, "durability": "unknown"}
+        # The operation itself already succeeded; preserve its result while
+        # refusing to certify storage durability.
+        pass
     evidence: dict[str, Any] = {
-        "backend": receipt["backend"],
-        "durable": receipt["durable"],
-        "durability": receipt["durability"],
+        "backend": backend,
+        "durable": durable,
+        "durability": durability,
         "action": envelope.action,
         "task_id": envelope.task_id,
         "evidence_source": "memora.v1.task.execute",
@@ -134,7 +147,7 @@ def _receipt_for(
         evidence["scope"] = payload.get("scope")
         created = payload.get("duplicate") is False
         evidence["memory_created"] = created
-        evidence["durable_write"] = bool(receipt["durable"] and created)
+        evidence["durable_write"] = durable and created
     if "count" in payload:
         evidence["recalled_count"] = payload["count"]
         evidence["query"] = payload.get("query")
