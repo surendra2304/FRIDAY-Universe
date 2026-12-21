@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 _RESEARCH_FRESHNESS = timedelta(hours=24)
 _RESEARCH_PROBE_TIMEOUT_SECONDS = 10.0
-_PROVIDER_PROBE_TIMEOUT_SECONDS = 3.0
+_PROVIDER_PROBE_TIMEOUT_SECONDS = 10.0
 
 
 async def _probe_database() -> bool:
@@ -169,6 +169,8 @@ async def _probe_model_provider(settings: Settings) -> dict[str, str]:
     base_url = settings.INFERENCE_URL.rstrip("/")
     if base_url.endswith("/v1"):
         base_url = base_url[:-3]
+    observed_at = datetime.now(UTC)
+    http_status: int | None = None
     try:
         async with httpx.AsyncClient(
             timeout=_PROVIDER_PROBE_TIMEOUT_SECONDS,
@@ -178,18 +180,31 @@ async def _probe_model_provider(settings: Settings) -> dict[str, str]:
                 f"{base_url}/health/provider-readiness",
                 headers={"X-API-Key": settings.INFERENCE_API_KEY or ""},
             )
+        http_status = response.status_code
         if response.status_code != 200:
-            raise ValueError("provider readiness endpoint did not return 200")
+            raise ValueError(
+                f"provider readiness endpoint returned HTTP {response.status_code}"
+            )
         payload = response.json()
         if not isinstance(payload, dict) or payload.get("evidence_class") != (
             "authenticated_provider_metadata_probes"
         ):
             raise ValueError("provider readiness response shape was not recognized")
-    except Exception:
+    except Exception as exc:
+        logger.warning(
+            "provider probe failed: provider=inference http_status=%s utc=%s error=%s",
+            http_status,
+            observed_at.isoformat(),
+            type(exc).__name__,
+        )
         return {
             "state": "unknown",
             "detail": "PROVIDER_PROBE_UNAVAILABLE",
-            "evidence": "bounded authenticated provider metadata probe did not complete",
+            "evidence": (
+                f"bounded authenticated provider metadata probe did not complete: "
+                f"provider=inference http_status={http_status} "
+                f"utc={observed_at.isoformat()}"
+            ),
         }
 
     state = payload.get("state")
@@ -211,10 +226,24 @@ async def _probe_model_provider(settings: Settings) -> dict[str, str]:
             "detail": "PROVIDER_KEYS_UNAVAILABLE",
             "evidence": "Inference metadata probes found no usable configured provider key",
         }
+    logger.warning(
+        "provider probe inconclusive: provider=inference live_keys=%s "
+        "unknown_keys=%s configured_keys=%s utc=%s",
+        live_keys,
+        payload.get("unknown_keys", 0),
+        payload.get("configured_keys", 0),
+        observed_at.isoformat(),
+    )
     return {
         "state": "unknown",
         "detail": "PROVIDER_PROBE_INCONCLUSIVE",
-        "evidence": "Inference metadata probes did not establish a currently usable provider key",
+        "evidence": (
+            "Inference metadata probes did not establish a currently usable provider key: "
+            f"provider=inference live_keys={live_keys} "
+            f"unknown_keys={payload.get('unknown_keys', 0)} "
+            f"configured_keys={payload.get('configured_keys', 0)} "
+            f"utc={observed_at.isoformat()}"
+        ),
     }
 
 
