@@ -50,7 +50,7 @@ from app.services.discovery import discover_youtube_videos
 from app.services.trends import rank_candidates
 from app.services.content import generate_content_pack
 from app.services.thumbnail import extract_thumbnail
-from app.services.youtube_analytics import fetch_video_metrics
+from app.services.youtube_analytics import current_public_metrics, sync_video_metrics_batch
 from app.services.peers import configured_peers, peer_health
 from app.services.project_pipeline import sync_project_memory
 from app.services.youtube import owner_key, review_cover, sign_review
@@ -806,22 +806,24 @@ def audit_project_route(project_id: int, db: Session = Depends(get_db)):
     }
 
 
+def _analytics_upload_ids(db: Session, limit: int, requested: list[str] | None = None) -> list[str]:
+    query = select(PublishJob.youtube_video_id).where(
+        PublishJob.status == "uploaded", PublishJob.youtube_video_id.is_not(None)
+    ).order_by(PublishJob.id.desc())
+    if requested:
+        # Caller-supplied public videos alone do not establish channel ownership.
+        query = query.where(PublishJob.youtube_video_id.in_(requested))
+    else:
+        query = query.limit(limit)
+    return list(dict.fromkeys(v.strip() for v in db.scalars(query) if v and v.strip()))
+
+
 @app.post("/api/analytics/sync", dependencies=[Depends(require_api_key)])
 def sync_analytics_route(payload: dict | None = None, db: Session = Depends(get_db)):
     """Sync performance metrics from YouTube Data API and dispatch feedback to Memora."""
-    from app.services.youtube_analytics import record_feedback_to_memora, sync_video_metrics_batch
+    from app.services.youtube_analytics import record_feedback_to_memora
 
-    vids = (payload or {}).get("video_ids")
-    if not vids:
-        # Default to all published jobs with youtube video id
-        published = db.scalars(
-            select(PublishJob.youtube_video_id)
-            .where(PublishJob.youtube_video_id != "")
-            .order_by(PublishJob.id.desc())
-            .limit(50)
-        ).all()
-        vids = list(dict.fromkeys(published))
-
+    vids = _analytics_upload_ids(db, 50, (payload or {}).get("video_ids"))
     if not vids:
         return {"status": "skipped", "reason": "no_published_videos"}
 
@@ -837,10 +839,8 @@ def sync_analytics_route(payload: dict | None = None, db: Session = Depends(get_
         feedback_results.append(res)
 
     return {
-        "status": "synced",
-        "synced_count": sync_result.get("synced_count", 0),
+        **sync_result,
         "feedback_dispatched": len(feedback_results),
-        "metrics": sync_result.get("metrics", []),
     }
 
 
@@ -849,7 +849,7 @@ def analytics_summary_route(db: Session = Depends(get_db)):
     """Aggregate channel performance, engagement cohorts, and top video metrics."""
     from app.services.youtube_analytics import calculate_engagement_rate, classify_performance_tier
 
-    metrics = db.scalars(select(VideoMetric).order_by(VideoMetric.view_count.desc()).limit(100)).all()
+    metrics, coverage = current_public_metrics(db)
     total_views = sum(m.view_count for m in metrics)
     total_likes = sum(m.like_count for m in metrics)
     total_comments = sum(m.comment_count for m in metrics)
@@ -859,7 +859,11 @@ def analytics_summary_route(db: Session = Depends(get_db)):
         tier = classify_performance_tier(m.view_count, m.like_count, m.comment_count)
         cohorts[tier] = cohorts.get(tier, 0) + 1
 
-    avg_engagement = calculate_engagement_rate(total_views, total_likes, total_comments)
+    data_status = "no_data"
+    avg_engagement = None
+    if metrics:
+        data_status = "partial" if coverage["unavailable_or_nonpublic"] else "measured"
+        avg_engagement = calculate_engagement_rate(total_views, total_likes, total_comments)
 
     titles = {
         job.youtube_video_id: job.title
@@ -884,10 +888,12 @@ def analytics_summary_route(db: Session = Depends(get_db)):
 
     # metrics is already ordered by views desc: head = top, tail = bottom.
     return {
+        "coverage": coverage,
+        "data_status": data_status,
         "total_videos_tracked": len(metrics),
-        "total_views": total_views,
-        "total_likes": total_likes,
-        "total_comments": total_comments,
+        "total_views": total_views if metrics else None,
+        "total_likes": total_likes if metrics else None,
+        "total_comments": total_comments if metrics else None,
         "aggregate_engagement_rate": avg_engagement,
         "cohorts": cohorts,
         "top_performers": [_performer(m) for m in metrics[:5]],
@@ -1811,46 +1817,32 @@ def refresh_analytics(db: Session = Depends(get_db)):
     """Pull view/like/comment snapshots for VyralX-published videos via YouTube Data API."""
     if not settings.youtube_analytics_enabled:
         raise HTTPException(503, "Analytics is disabled; set YOUTUBE_ANALYTICS_ENABLED=true after configuration")
-    jobs = db.scalars(
-        select(PublishJob).where(PublishJob.status == "uploaded", PublishJob.youtube_video_id != "")
-        .order_by(PublishJob.id.desc()).limit(200)
-    ).all()
-    by_video = {job.youtube_video_id: job for job in jobs}
+    video_ids = _analytics_upload_ids(db, 200)
     try:
-        metrics = fetch_video_metrics(list(by_video))
+        result = sync_video_metrics_batch(db, video_ids)
     except Exception as exc:
         log.error("YouTube analytics refresh failed (error_type=%s)", type(exc).__name__)
         raise HTTPException(502, "Analytics refresh failed; check YouTube Data API configuration and logs") from None
     snapshots = []
-    for metric in metrics:
-        job = by_video.get(metric["youtube_video_id"])
-        if job is None:
-            continue
-        record = VideoMetric(
-            publish_job_id=job.id,
-            youtube_video_id=metric["youtube_video_id"],
-            view_count=metric["view_count"],
-            like_count=metric["like_count"],
-            comment_count=metric["comment_count"],
-        )
-        db.add(record)
+    for metric in result["metrics"]:
         snapshots.append({
             **metric,
-            "publish_job_id": job.id,
             "engagements": metric["like_count"] + metric["comment_count"],
             "engagement_per_view": round(
                 (metric["like_count"] + metric["comment_count"]) / max(1, metric["view_count"]), 6
             ),
         })
-    db.commit()
-    return {"snapshots_saved": len(snapshots), "items": snapshots}
+    return {"snapshots_saved": len(snapshots), "items": snapshots, "coverage": result["coverage"]}
 
 
 @app.get("/api/analytics", dependencies=[Depends(require_api_key)])
 def list_analytics(db: Session = Depends(get_db)):
-    rows = db.scalars(select(VideoMetric).order_by(VideoMetric.id.desc()).limit(500)).all()
+    current, _ = current_public_metrics(db)
+    current_ids = {m.id for m in current}
+    rows = db.scalars(select(VideoMetric).order_by(VideoMetric.fetched_at.desc()).limit(500)).all()
     return [
         {
+            "current_public": row.id in current_ids,
             "publish_job_id": row.publish_job_id,
             "youtube_video_id": row.youtube_video_id,
             "view_count": row.view_count,

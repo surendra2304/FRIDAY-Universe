@@ -225,3 +225,42 @@ def test_sync_video_ids_degrades_when_channel_listing_fails(db_session, monkeypa
 
     assert sync_metrics._sync_video_ids(session, 200) == ["jobVideo001"]
     assert "channel upload listing failed" in capsys.readouterr().out
+
+
+def test_timer_reports_only_this_runs_public_observations(db_session, monkeypatch, capsys):
+    from app.models import VideoMetric, VideoMetricRefresh
+    from app.services import youtube_analytics as analytics
+
+    db, engine = db_session
+    VideoMetric.__table__.create(engine)
+    VideoMetricRefresh.__table__.create(engine)
+    db.add_all([_job("old"), _job("hidden"), _job("missing")])
+    db.commit()
+    monkeypatch.setattr(sync_metrics, "SessionLocal", sessionmaker(bind=engine))
+    monkeypatch.setattr(sync_metrics, "get_settings", lambda: SimpleNamespace(youtube_data_api_key="stub"))
+    monkeypatch.setattr(sync_metrics, "_channel_upload_ids", lambda limit: ["playlist-only"])
+    monkeypatch.setattr(sys, "argv", ["sync_youtube_metrics.py"])
+
+    def metric(vid, views, privacy="public"):
+        return dict(youtube_video_id=vid, privacy=privacy, view_count=views,
+                    like_count=0, comment_count=0)
+
+    responses = iter([
+        [metric("old", 9000)],
+        [metric("playlist-only", 50), metric("playlist-only", 0),
+         metric("hidden", 500, "private"), metric("old", 9000, "unlisted")],
+        [],
+    ])
+    monkeypatch.setattr(analytics, "fetch_video_metrics", lambda ids: next(responses))
+    assert sync_metrics.main() == 0
+    assert "views=9,000" in capsys.readouterr().out
+    assert sync_metrics.main() == 0
+    report = capsys.readouterr().out
+    assert "1/4 fresh public" in report
+    assert report.count("playlist-only") == 1
+    assert "views=0" in report and "9,000" not in report and "hidden" not in report
+    assert sync_metrics.main() == 0
+    report = capsys.readouterr().out
+    assert "0/4 fresh public" in report and "unknown" in report
+    assert "PERFORMERS" not in report and "views=" not in report
+    assert analytics.current_public_metrics(db)[0] == []

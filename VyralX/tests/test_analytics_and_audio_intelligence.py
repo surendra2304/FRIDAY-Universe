@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.config import get_settings
-from app.database import get_db
+from app.database import SessionLocal, get_db
 from app.main import app
 from app.models import PublishJob, VideoMetric
 from app.services.audio_mixer import select_bgm_track_for_tone, synthesize_ambient_pad_bgm
@@ -67,7 +67,7 @@ def test_sync_video_metrics_batch(tmp_path):
             render_job_id=1,
             title="Test Video Title",
             youtube_video_id="vid_sync_test_123",
-            status="published",
+            status="uploaded",
         )
         mock_db.add(pub)
         mock_db.commit()
@@ -76,6 +76,7 @@ def test_sync_video_metrics_batch(tmp_path):
             {
                 "youtube_video_id": "vid_sync_test_123",
                 "title": "Test Video Title",
+                "privacy": "public",
                 "view_count": 4500,
                 "like_count": 320,
                 "comment_count": 45,
@@ -181,10 +182,15 @@ def test_api_analytics_and_audio_routes(tmp_path):
     headers = {"Authorization": f"Bearer {settings.api_key}"}
 
     # 1. POST /api/analytics/sync
+    with SessionLocal() as db:
+        db.add(PublishJob(asset_id=1, render_job_id=1, title="API Test Video",
+                          youtube_video_id="vid_api_test_99", status="uploaded"))
+        db.commit()
     fake_metrics = [
         {
             "youtube_video_id": "vid_api_test_99",
             "title": "API Test Video",
+            "privacy": "public",
             "view_count": 12000,
             "like_count": 900,
             "comment_count": 120,

@@ -449,13 +449,14 @@ def test_api_reconcile_and_thumbnails_and_analytics(tmp_path: Path, monkeypatch:
         mock_metrics = [
             {
                 "youtube_video_id": "yt-metric-test-1",
+                "privacy": "public",
                 "title": "Uploaded Video",
                 "view_count": 500,
                 "like_count": 40,
                 "comment_count": 10,
             }
         ]
-        monkeypatch.setattr("app.main.fetch_video_metrics", lambda ids: mock_metrics)
+        monkeypatch.setattr("app.services.youtube_analytics.fetch_video_metrics", lambda ids: mock_metrics)
 
         res_refresh = client.post("/api/analytics/refresh")
         assert res_refresh.status_code == 200
