@@ -34,6 +34,7 @@ import hashlib
 import json
 import os
 import shutil
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List
@@ -266,6 +267,29 @@ def _directories_blocking_restore(project: Path, restore_paths: list[str], added
     return sorted(directories, key=lambda path: (-len(path.parts), path.as_posix()))
 
 
+def _restore_file(source: Path, target: Path, expected_digest: str) -> None:
+    """Publish a complete restored file or leave the prior file intact."""
+    pending: Path | None = None
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            dir=target.parent, prefix=".forge-restore-", delete=False
+        ) as stream:
+            pending = Path(stream.name)
+        shutil.copyfile(source, pending)
+        with pending.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if digest != expected_digest:
+            raise CheckpointError("restored file does not match the checkpoint")
+        shutil.copymode(target if target.exists() else source, pending)
+        pending.replace(target)
+    except OSError as exc:
+        raise CheckpointError(f"could not restore {target.name}; retry rollback") from exc
+    finally:
+        if pending is not None:
+            pending.unlink(missing_ok=True)
+
+
 def rollback(project: Path, store_root: Path, checkpoint_id: str) -> CheckpointDiff:
     """Restore the checkpoint exactly, then verify by re-snapshotting.
 
@@ -306,8 +330,7 @@ def rollback(project: Path, store_root: Path, checkpoint_id: str) -> CheckpointD
     for rel in restore_paths:
         source = files_dir / rel
         target = project / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
+        _restore_file(source, target, then[rel])
     # Prune directories left empty by removals (deepest first), never the root.
     for dirpath, _dirs, _files in os.walk(project, topdown=False):
         path = Path(dirpath)

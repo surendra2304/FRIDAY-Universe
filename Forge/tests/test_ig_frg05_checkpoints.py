@@ -259,3 +259,30 @@ def test_rollback_restores_checkpoint_after_all_tracked_files_are_deleted(projec
     assert diff_since_checkpoint(root, store, checkpoint.id).is_clean
     assert {relative: (root / relative).read_bytes() for relative in expected} == expected
     assert (root / "node_modules/cache.txt").read_text() == "not part of the checkpoint"
+
+
+@pytest.mark.parametrize("failure", ["raised", "short_write"])
+def test_interrupted_restore_copy_leaves_modified_file_intact_and_retries(project, monkeypatch, failure):
+    from app.execution import checkpoints
+
+    proj, store = project
+    cp = create_checkpoint(proj, store)
+    _write(proj, "main.py", "print('newer working copy')\n")
+    target = proj / "main.py"
+    target.chmod(0o751)
+
+    def interrupt(_source, destination):
+        Path(destination).write_bytes(b"partial")
+        if failure == "raised":
+            raise OSError("simulated write interruption")
+
+    with monkeypatch.context() as edit:
+        edit.setattr(checkpoints.shutil, "copyfile", interrupt)
+        with pytest.raises((CheckpointError, OSError)):
+            rollback(proj, store, cp.id)
+    assert target.read_text() == "print('newer working copy')\n"
+    assert not list(proj.glob(".forge-restore-*"))
+
+    assert rollback(proj, store, cp.id).modified == ["main.py"]
+    assert target.read_text() == "print('v1')\n"
+    assert target.stat().st_mode & 0o777 == 0o751
