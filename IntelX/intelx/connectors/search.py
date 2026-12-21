@@ -1,4 +1,4 @@
-"""INTELX Search Connectors (Tavily, DuckDuckGo HTML, Mock)."""
+"""INTELX Search Connectors (Tavily, Exa, DuckDuckGo HTML, Mock)."""
 
 import json
 import logging
@@ -92,6 +92,85 @@ class TavilySearchConnector(BaseConnector):
             raise ProviderError(
                 "Tavily search request failed",
                 details={"provider": "tavily", "error_class": type(e).__name__},
+            ) from e
+
+
+
+class ExaSearchConnector(BaseConnector):
+    """Exa search API integration (owner order 2026-12-18).
+
+    Mirrors TavilySearchConnector: no key -> empty list (graceful
+    degradation, router falls through to the next provider), HTTP and
+    transport failures raise ProviderError with provider/status details
+    only — the key is sent in the ``x-api-key`` header and never logged
+    or embedded in error details.
+    """
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(
+            name="exa_search",
+            capabilities=["web_search", "structured_snippets", "semantic_search"],
+            required_credentials=["EXA_API_KEY"],
+            classification="EXTERNAL_SEARCH",
+            **kwargs,
+        )
+        self.api_key = api_key
+        self._transport = transport
+
+    async def fetch(self, target: str, **kwargs: Any) -> list[SearchResult]:
+        """Execute search query against the Exa API."""
+        if not self.api_key:
+            return []
+
+        max_results = kwargs.get("max_results", 10)
+        payload: dict[str, Any] = {
+            "query": target,
+            "numResults": max_results,
+            "type": "auto",
+            "contents": {"text": {"maxCharacters": 500}},
+        }
+        # News-intent routing parity with Tavily's topic: Exa categories.
+        if kwargs.get("topic") == "news":
+            payload["category"] = "news"
+        try:
+            async with httpx.AsyncClient(transport=self._transport, timeout=10.0) as client:
+                resp = await client.post(
+                    "https://api.exa.ai/search",
+                    json=payload,
+                    headers={"x-api-key": self.api_key},
+                )
+                if resp.status_code != 200:
+                    raise ProviderError(
+                        "Exa search returned non-success status",
+                        details={"provider": "exa", "status_code": resp.status_code},
+                    )
+                data = resp.json()
+                results: list[SearchResult] = []
+                for item in data.get("results", []):
+                    snippet = item.get("text", "") or ""
+                    if not snippet:
+                        highlights = item.get("highlights") or []
+                        snippet = highlights[0] if highlights else ""
+                    results.append(
+                        SearchResult(
+                            url=item.get("url", ""),
+                            title=item.get("title", "") or "",
+                            snippet=snippet,
+                        )
+                    )
+                return results
+        except ProviderError:
+            raise
+        except Exception as e:
+            logger.warning("Exa search request failed (%s)", type(e).__name__)
+            raise ProviderError(
+                "Exa search request failed",
+                details={"provider": "exa", "error_class": type(e).__name__},
             ) from e
 
 
@@ -524,6 +603,7 @@ class WebSearchConnector(BaseConnector):
         self._tavily = TavilySearchConnector(
             api_key=self.settings.TAVILY_API_KEY, transport=transport
         )
+        self._exa = ExaSearchConnector(api_key=self.settings.EXA_API_KEY, transport=transport)
         self._searxng = SearXNGSearchConnector(
             base_url=self.settings.SEARXNG_URL, transport=transport
         )
@@ -730,6 +810,20 @@ class WebSearchConnector(BaseConnector):
             if news_intent and "topic" not in tavily_kwargs:
                 tavily_kwargs["topic"] = "news"
             primary_results = await fetch_provider("tavily", self._tavily, tavily_kwargs)
+
+        # 1b. Exa if key present and Tavily produced nothing (owner
+        # order 2026-12-18: Exa is a real IntelX provider, not only an
+        # assignment tool). Same news-intent topic pass-through.
+        if not primary_results and self.settings.EXA_API_KEY:
+            lowered = target.lower()
+            news_intent = any(
+                marker in lowered
+                for marker in ("news", "headline", "breaking", "latest headlines")
+            )
+            exa_kwargs = dict(kwargs)
+            if news_intent and "topic" not in exa_kwargs:
+                exa_kwargs["topic"] = "news"
+            primary_results = await fetch_provider("exa", self._exa, exa_kwargs)
 
         # 2. SearXNG if instance URL configured
         if not primary_results and self.settings.SEARXNG_URL:

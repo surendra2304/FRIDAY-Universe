@@ -26,8 +26,10 @@ from intelx.connectors.camofox_macros import (
 )
 from intelx.connectors.files import FileConnector, FileIngestResult
 from intelx.connectors.sanitize import IngestionSanitizer, ScanResult
+from intelx.connectors.apify import ApifyScrapeConnector
 from intelx.connectors.search import (
     DuckDuckGoSearchConnector,
+    ExaSearchConnector,
     SearchResult,
     SearXNGSearchConnector,
     TavilySearchConnector,
@@ -59,6 +61,8 @@ __all__ = [
     "FetchResult",
     "WebSearchConnector",
     "TavilySearchConnector",
+    "ExaSearchConnector",
+    "ApifyScrapeConnector",
     "SearXNGSearchConnector",
     "DuckDuckGoSearchConnector",
     "SearchResult",

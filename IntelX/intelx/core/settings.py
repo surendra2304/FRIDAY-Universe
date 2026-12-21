@@ -343,6 +343,21 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("INTELX_SEARXNG_URL", "SEARXNG_URL", "SEARXNG_BASE_URL"),
         description="SearXNG metasearch instance base URL (optional)",
     )
+    EXA_API_KEY: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("INTELX_EXA_API_KEY", "EXA_API_KEY"),
+        description="Exa Search API key (optional)",
+    )
+    APIFY_API_TOKEN: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("INTELX_APIFY_API_TOKEN", "APIFY_API_TOKEN"),
+        description="Apify API token for actor-based scraping (optional)",
+    )
+    APIFY_ACTOR_ID: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("INTELX_APIFY_ACTOR_ID", "APIFY_ACTOR_ID"),
+        description="Default Apify actor id for scraping (optional; connector default applies)",
+    )
 
     # Research Execution Budgets
     MAX_RUN_USD: float = Field(
