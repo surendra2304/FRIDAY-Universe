@@ -229,7 +229,7 @@ def _probe_failure(exc: BaseException) -> tuple[str, str]:
 # and Cortex (127.0.0.1:8009); server 6 = 32.236.185.237 (intelx :8005,
 # futuris :8004) — IntelX/Futuris moved off S2 (10.0.0.120, nothing listens
 # there); Stratex on AWS U1 via the S1 SSH tunnel on 127.0.0.1:18003 (its S1
-# unit is masked by design); VyralX on AWS 16.176.9.247:8010. The pre-VAL-006
+# unit is masked by design); VyralX on AWS 13.211.162.71:8010. The pre-VAL-006
 # map pointed Stratex at 10.0.0.121:8003 and VyralX at 10.0.0.120:8010 —
 # nothing listens there, so /api/agents/status reported both UNREACHABLE
 # while they were alive (VAL-005 finding F1).
@@ -245,7 +245,7 @@ CANONICAL_INTERNAL_MESH_URLS: dict[str, str] = {
     "forge": "http://10.0.0.121:8006",
     "sentinel": "http://127.0.0.1:8008",
     "cortex": "http://127.0.0.1:8009",
-    "vyralx": "http://16.176.9.247:8010",
+    "vyralx": "http://13.211.162.71:8010",
 }
 
 # TASK-REL-007D: overall deadline for one fleet probe sweep (seconds).
