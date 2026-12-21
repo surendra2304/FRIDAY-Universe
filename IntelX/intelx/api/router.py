@@ -123,6 +123,15 @@ async def watch_outbox(lane: str = "main", api_key: ApiKey = Depends(get_friday_
     return {"lane": "instant" if lane == "instant" else "main", **snapshot}
 
 
+def _lookup_claim_ids(value) -> list[str]:
+    """Stored citation references must be an explicit list of claim IDs."""
+    if not isinstance(value, list) or any(
+        not isinstance(item, str) or not item.strip() for item in value
+    ):
+        return []
+    return list(dict.fromkeys(value))
+
+
 def _lookup_findings_with_citations(findings, claims, sources):
     """Pair stored conclusions only with active claims and resolvable citations."""
     claims_by_id = {
@@ -158,7 +167,7 @@ def _lookup_findings_with_citations(findings, claims, sources):
 
     if findings:
         return [
-            make_item(f.conclusion, f.confidence, [str(key) for key in (f.claim_ids_json or [])], 0.70)
+            make_item(f.conclusion, f.confidence, _lookup_claim_ids(f.claim_ids_json), 0.70)
             for f in findings
         ]
     return [
@@ -373,7 +382,7 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
             )
             findings = list((await session.execute(findings_stmt)).scalars().all())
             needed_claim_ids = {
-                str(claim_id) for finding in findings for claim_id in (finding.claim_ids_json or [])
+                claim_id for finding in findings for claim_id in _lookup_claim_ids(finding.claim_ids_json)
             }
             known_claim_ids = {claim.id for claim in claims}
             missing_claim_ids = needed_claim_ids - known_claim_ids

@@ -112,3 +112,59 @@ def test_explicit_lookup_keeps_short_and_literal_terms_scoped(monkeypatch):
     response = query({})
     assert response.json()["result"]["lookup"]["query_mode"] == "recent_scoped_runs"
     assert "LIKE" not in str(executed[-1].compile())
+
+
+def test_malformed_citation_references_do_not_become_evidence(monkeypatch):
+    claim = Row(id="c", source_id="source", status="active", text="Synthetic claim",
+                quote="Synthetic quote", span_start=0, span_end=10, document_id="doc")
+    source = Row(id="source", location="https://example.test/source",
+                 title="Synthetic source", publisher="Fixture", trust_tier="fixture")
+
+    class FixtureResult:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def scalars(self):
+            return self
+
+        def all(self):
+            return self.rows
+
+    class FixtureSession:
+        def __init__(self, refs):
+            self.responses = iter([
+                ["run"], [claim], [Row(conclusion="Synthetic finding", confidence=0.95, claim_ids_json=refs)],
+                [source],
+            ])
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            pass
+
+        async def execute(self, statement):
+            return FixtureResult(next(self.responses))
+
+    app = FastAPI()
+
+    @app.post("/tasks")
+    async def task(body: dict, request: Request):
+        return await execute_task(body, request, api_key=Row(name="fixture", role="operator"))
+
+    client = TestClient(app, raise_server_exceptions=False)
+    payload = {"action": "lookup", "payload": {"query": "fixture"}}
+    for refs in ({"c": True}, "c", 17, ["c", None], ["c", " "]):
+        monkeypatch.setattr(db_session, "get_sessionmaker", lambda: lambda: FixtureSession(refs))
+        response = client.post("/tasks", json=payload)
+        assert response.status_code == 200, response.text
+        outcome = response.json()["result"]
+        assert outcome["citations_count"] == 0
+        assert outcome["sources"] == [] and outcome["provenance_chain"] == []
+
+    monkeypatch.setattr(db_session, "get_sessionmaker", lambda: lambda: FixtureSession(["c", "c"]))
+    response = client.post("/tasks", json=payload)
+    assert response.status_code == 200, response.text
+    outcome = response.json()["result"]
+    assert outcome["citations_count"] == 1
+    assert outcome["provenance_chain"][0]["claim_id"] == "c"
