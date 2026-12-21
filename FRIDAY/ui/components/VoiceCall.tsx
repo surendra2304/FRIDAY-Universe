@@ -596,6 +596,16 @@ export function VoiceCall({
           )}
         </button>
 
+        {status === "connecting" && (
+          <button
+            type="button"
+            className="voice-mute"
+            onClick={() => endCall()}
+          >
+            <PhoneOff size={16} aria-hidden="true" /> Cancel call
+          </button>
+        )}
+
         {status === "connected" && (
           <button
             type="button"

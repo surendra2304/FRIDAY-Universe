@@ -199,7 +199,7 @@ test("stale audio cannot attach or change the replacement room’s playback prom
 });
 
 
-function retryHarness({ outcomes, muted = false, replaceCall = false, ageMs = 0 }) {
+function retryHarness({ outcomes, muted = false, replaceCall = false, ageMs = 0, onBackoff }) {
   const state = { attempted: 0, disconnected: 0, publishedMic: 0, settled: 0, delays: [] };
   const roomRef = { current: {} };
   const connectingRoomRef = { current: null };
@@ -243,6 +243,7 @@ function retryHarness({ outcomes, muted = false, replaceCall = false, ageMs = 0 
     state.delays.push(delay);
     clock += delay;
     if (replaceCall) { owns = false; connectingRoomRef.current = anotherCall; }
+    onBackoff?.(() => { intentionalEndRef.current = true; });
     resolve();
   }};
   return { state, anotherCall, roomRef, connectingRoomRef, connectedAtRef, initialConnectionTime,
@@ -427,4 +428,39 @@ test("the enable-audio gesture retries browser sound in the existing room only",
   resolve();
   await Promise.resolve();
   assert.deepEqual(audioStates, [false]);
+});
+
+
+// Evaluate the condition and click expression from the actual JSX control,
+// then drive the same opening/closing callbacks used by that control.
+function cancelCallControl(status, endCall) {
+  const control = source.match(/\{(status === "connecting") && \(\s*<button\s+type="button"\s+className="voice-mute"\s+onClick=\{([^\n]+)\}\s*>\s*<PhoneOff[^>]+\/> Cancel call/);
+  assert.ok(control, "a cancellation control must be wired during connection");
+  return new Function("status", "endCall", `return ${control[1]} ? (${control[2]}) : null;`)(status, endCall);
+}
+
+test("Cancel call is actionable while opening and leaves no later mic publish", async () => {
+  const h = startupHarness();
+  const opening = h.start();
+  cancelCallControl(h.state.status, h.end)();
+  assert.equal(h.state.status, "idle");
+  assert.equal(h.rooms[0].disconnects, 1);
+  // A new call is still usable, even if the cancelled token arrives late.
+  const next = h.start();
+  h.resolve(0);
+  await opening;
+  assert.equal(h.state.connects, 0);
+  h.resolve(1);
+  await next;
+  assert.deepEqual(h.state, { status: "connected", connects: 1, mic: 1 });
+  assert.equal(cancelCallControl(h.state.status, h.end), null);
+});
+
+test("Cancel call during reconnect backoff prevents another room or mic publish", async () => {
+  const h = retryHarness({ outcomes: [true], onBackoff: end => cancelCallControl("connecting", end)() });
+  await h.run();
+  assert.deepEqual(h.state.delays, [1000]);
+  assert.equal(h.state.attempted, 0);
+  assert.equal(h.state.publishedMic, 0);
+  assert.equal(h.connectingRoomRef.current, null);
 });
