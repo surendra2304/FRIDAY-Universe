@@ -3,6 +3,10 @@ import math
 import pandas as pd
 
 
+class UnsupportedFundingInterval(ValueError):
+    """Settlements cannot be ordered reliably with four-hour exits."""
+
+
 def attach_funding(bars, marks, rates):
     """Approximate settlement mark with the 4h mark open. Reject incomplete grids."""
     opens = pd.Index(bars.open_time)
@@ -13,8 +17,9 @@ def attach_funding(bars, marks, rates):
     # Binance archive observations can trail the boundary by milliseconds.
     times = rates.calc_time
     expected = opens[opens % (2 * step) == 0]
-    if (not rates.funding_interval_hours.eq(8).all()
-            or not (times % (2 * step) < 1000).all()
+    if not rates.funding_interval_hours.eq(8).all():
+        raise UnsupportedFundingInterval("requires fixed 8h funding settlement")
+    if (not (times % (2 * step) < 1000).all()
             or not pd.Index(times // (2 * step) * (2 * step)).equals(expected)):
         raise ValueError("missing, duplicate or off-grid funding settlement")
     if not all(math.isfinite(v) and v > 0 for v in marks.open):
@@ -26,6 +31,17 @@ def attach_funding(bars, marks, rates):
         timestamp=pd.to_datetime(opens, unit="ms", utc=True),
         funding_per_unit=marks.open.to_numpy() * aligned.reindex(opens, fill_value=0).to_numpy(),
     )
+
+
+def _price_chunk(path):
+    """Some 2022 candle files have no header. Preserve their first bar."""
+    data = pd.read_csv(path)
+    if data.columns[0].isdigit():
+        return pd.read_csv(path, header=None, names=[
+            "open_time", "open", "high", "low", "close", "volume", "close_time",
+            "quote_volume", "count", "taker_buy_volume", "taker_buy_quote_volume", "ignore",
+        ])
+    return data
 
 
 def load_archive(directory, symbol, manifest_path=None):
@@ -42,12 +58,13 @@ def load_archive(directory, symbol, manifest_path=None):
             path = Path(directory) / kind / name
             if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
                 raise ValueError(f"archive checksum mismatch: {name}")
-            chunks.append(pd.read_csv(path))
+            chunks.append(pd.read_csv(path) if kind == "fundingRate" else _price_chunk(path))
         frames[kind] = pd.concat(chunks, ignore_index=True)
-    # The monthly 4h mark file lacks June 29. The pinned daily
-    # supplement must not overlap or leave a gap.
+    # Both price series can have pinned daily supplements. Reject
+    # duplicate or missing times after integrating them in time order.
+    bars = frames["klines"].sort_values("open_time")
     marks = frames["markPriceKlines"].sort_values("open_time")
-    return attach_funding(frames["klines"], marks, frames["fundingRate"])
+    return attach_funding(bars, marks, frames["fundingRate"])
 
 
 def replay(directory, symbol):

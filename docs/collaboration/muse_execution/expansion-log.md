@@ -76,3 +76,5 @@
 - **[FU-X92](redesign/expansion.md#FU-X92)** · Keep the daily briefing schedule discoverable.
 - **[FU-X93](redesign/expansion.md#FU-X93)** · Measure regional YouTube chart momentum across review runs.
 - **[FU-X94](redesign/expansion.md#FU-X94)** · Detect offsetting demo close differences.
+- **[FU-X95](redesign/expansion.md#FU-X95)** · Compare protective stops adjusted for settled funding.
+- **[FU-X96](redesign/expansion.md#FU-X96)** · Challenge the frozen rule against separate earlier history.
