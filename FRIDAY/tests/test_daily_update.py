@@ -329,3 +329,101 @@ def test_stratex_unhealthy_engine_and_health_degraded_are_evidence_labelled():
     degraded = [i for i in result["items"] if i["id"] == "health:vyralx:degraded"]
     assert degraded and "DEGRADED" in degraded[0]["rank_reason"]
     assert result["status"] == "ok"
+
+
+def test_slow_source_does_not_block_others(monkeypatch):
+    """One slow source becomes a gap with a reason; the others still return."""
+    import time
+    from datetime import timedelta
+
+    start = OUTSIDE_QUIET - timedelta(hours=24)
+    end = OUTSIDE_QUIET
+
+    def slow(start_arg, end_arg):
+        time.sleep(3)
+        return []
+
+    monkeypatch.setattr(du, "_fetch_intelx_envelopes", slow)
+    monkeypatch.setattr(
+        du,
+        "_fetch_memora_events",
+        lambda s, e, meta=None: [_memora("intelx.news", "2026-12-20T09:00:00Z")],
+    )
+    monkeypatch.setattr(du, "_fetch_futuris_forecasts", lambda s, e: [])
+    monkeypatch.setattr(du, "_fetch_stratex_health", lambda: {"engine_status": "ok"})
+
+    errors: dict[str, str] = {}
+    timings: dict[str, float] = {}
+    began = time.perf_counter()
+    data = du._collect_sync_sources(start, end, errors, timings, deadline_s=0.5)
+    elapsed = time.perf_counter() - began
+
+    assert elapsed < 2.0
+    assert data["memora"]
+    assert data["intelx"] is None
+    assert data["futuris"] == []
+    assert "timeout" in errors["intelx"]
+    assert "intelx" in timings
+
+
+def test_timeout_becomes_gap_with_reason():
+    """A timed-out source is a source gap with its reason, never a silent section."""
+    from datetime import timedelta
+
+    start = OUTSIDE_QUIET - timedelta(hours=24)
+    errors = {"intelx": "timeout after 12s"}
+    timings = {"intelx": 12000.0, "memora": 420.0}
+    result = du.build_daily_update(
+        OUTSIDE_QUIET,
+        memora_events=[],
+        intelx_envelopes=None,
+        futuris_forecasts=[],
+        stratex_health=None,
+        agent_statuses=None,
+        source_errors=errors,
+        source_timings=timings,
+    )
+    gaps = {gap["source"]: gap for gap in result["source_gaps"]}
+    assert "intelx" in gaps
+    assert gaps["intelx"]["reason"] == "timeout after 12s"
+    assert gaps["intelx"]["elapsed_ms"] == 12000.0
+    intelx_status = [s for s in result["sources"] if s["key"] == "intelx"][0]
+    assert intelx_status["status"] == "error"
+    assert intelx_status["reason"] == "timeout after 12s"
+    assert intelx_status["elapsed_ms"] == 12000.0
+    assert all("elapsed_ms" in source for source in result["sources"])
+    memora_status = [s for s in result["sources"] if s["key"] == "memora"][0]
+    assert memora_status["elapsed_ms"] == 420.0
+    assert result["status"] == "degraded"
+
+
+def test_cache_hit_path(monkeypatch):
+    """A repeated read inside the TTL is a cache hit and does not fetch again."""
+    import asyncio
+
+    calls = {"n": 0}
+
+    def fake_sync(start, end, errors, timings, **kwargs):
+        calls["n"] += 1
+        timings["memora"] = 10.0
+        return {"memora": [], "intelx": [], "futuris": [], "stratex": {"engine_status": "ok"}}
+
+    async def fake_health(errors, timings, deadline):
+        timings["health"] = 5.0
+        return []
+
+    monkeypatch.setattr(du, "_collect_sync_sources", fake_sync)
+    monkeypatch.setattr(du, "_collect_health", fake_health)
+    du.clear_daily_update_cache()
+    try:
+        first = asyncio.run(du.collect_daily_update())
+        second = asyncio.run(du.collect_daily_update())
+    finally:
+        du.clear_daily_update_cache()
+
+    assert calls["n"] == 1
+    assert first["cache_hit"] is False
+    assert second["cache_hit"] is True
+    assert first["total_ms"] >= 0
+    assert second["total_ms"] <= first["total_ms"] + 50
+    assert second["items"] == first["items"]
