@@ -682,3 +682,35 @@ def test_duplicate_ledger_ids_are_not_acknowledged_or_counted_as_reconciled(tmp_
     assert record_paper_fill_once(fill, str(ledger))["fill_id"] == "repeat"
     assert len(read_paper_fills(str(ledger))) == 2
     assert reconcile_paper_fills(path=str(ledger), tolerance_bps=20)["reconciled"] == 2
+
+
+def test_paper_reconciliation_rejects_nonphysical_prices_without_polluting_metrics(tmp_path):
+    import json
+    from paper_engine.paper_fill_reconciliation import reconcile_paper_fills
+
+    base = {
+        "fill_id": "good", "symbol": "BTCUSDT", "side": "BUY", "quantity": 1,
+        "fill_price": 100.1, "reference_price": 100.0, "fill_time": 25, "reference_time": 25,
+        "source": "stratex:paper_shadow",
+    }
+    bad = (
+        ("neg-ref", {"reference_price": -100.0}, "invalid_reference_price"),
+        ("zero-ref", {"reference_price": 0}, "invalid_reference_price"),
+        ("bool-ref", {"reference_price": True, "fill_price": 1.0}, "invalid_reference_price"),
+        ("neg-fill", {"fill_price": -100.0}, "invalid_fill_price"),
+        ("zero-fill", {"fill_price": 0}, "invalid_fill_price"),
+        ("bool-fill", {"fill_price": True, "reference_price": 1.0}, "invalid_fill_price"),
+        ("huge-delta", {"fill_price": 1e307, "reference_price": 1e-307}, "invalid_price_difference"),
+    )
+    ledger = tmp_path / "bad-price-ledger.jsonl"
+    rows = [base] + [{**base, **fields, "fill_id": key} for key, fields, _ in bad]
+    ledger.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    report = reconcile_paper_fills(path=str(ledger), tolerance_bps=20)
+    assert report["reconciled"] == 1
+    assert report["unreconciled"] == len(bad)
+    assert {item["fill_id"]: item["reconciliation_reason"] for item in report["unreconciled_fills"]} == {
+        key: reason for key, _, reason in bad
+    }
+    assert abs(report["average_price_difference_bps"] - 10) < 1e-8
+    assert abs(report["worst_price_difference_bps"] - 10) < 1e-8
+    json.dumps(report, allow_nan=False)

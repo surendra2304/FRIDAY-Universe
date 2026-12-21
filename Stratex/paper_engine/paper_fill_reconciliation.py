@@ -32,7 +32,7 @@ _STALE_ENV_NAMES = (
 def _finite(value: Any) -> bool:
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return False
     return math.isfinite(number)
 
@@ -221,29 +221,27 @@ def reconcile_fill(
 
     if not _finite(fill_price):
         reason = "missing_fill_price"
+    elif isinstance(fill_price, bool) or float(fill_price) <= 0:
+        reason = "invalid_fill_price"
     elif not _finite(fill_time):
         reason = "missing_fill_time"
     elif not _finite(reference_price):
         reason = "no fresh reference price"
+    elif isinstance(reference_price, bool) or float(reference_price) <= 0:
+        reason = "invalid_reference_price"
     else:
-        fill_price_f = float(fill_price)
         reference_price_f = float(reference_price)
-        price_difference = fill_price_f - reference_price_f
-        if reference_price_f == 0:
-            price_difference_bps = None
-            reason = "invalid_reference_price"
+        delta = float(fill_price) - reference_price_f
+        bps = abs(delta) / reference_price_f * 10000.0
+        if not math.isfinite(bps):
+            reason = "invalid_price_difference"
         else:
-            price_difference_bps = abs(price_difference) / reference_price_f * 10000.0
-            stale = (
-                not _finite(reference_time)
-                or not _finite(fill_time)
-                or abs(float(reference_time) - float(fill_time)) > stale_seconds
-            )
+            price_difference, price_difference_bps = delta, bps
+            stale = not _finite(reference_time) or abs(float(reference_time) - float(fill_time)) > stale_seconds
             if stale:
                 reason = "no fresh reference price"
-            elif price_difference_bps <= tolerance_bps:
+            elif bps <= tolerance_bps:
                 reconciled = True
-                reason = None
             else:
                 reason = "price_difference_exceeds_tolerance"
 
