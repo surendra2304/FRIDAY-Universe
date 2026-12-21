@@ -337,7 +337,8 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
         # Restrict summaries to completed runs owned by this integration key (or all runs for admins).
         key_role = getattr(api_key.role, "value", api_key.role)
         run_stmt = select(ResearchRun.id).where(ResearchRun.status == RunStatus.COMPLETED)
-        if str(key_role).lower() != "admin":
+        is_admin = str(key_role).lower() == "admin"
+        if not is_admin:
             run_stmt = run_stmt.where(ResearchRun.created_by == api_key.name)
 
         query_terms = [word.strip(".,:;!?()[]{}\"'").lower() for word in query.split()]
@@ -444,30 +445,38 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
         # contents so an empty (or thin) result can never again dress
         # itself as synthesis: TASK-INT-008 found all seven tables empty
         # in production while this action returned SUCCESS.
-        from sqlalchemy import func as _func
-
         store_census = {}
-        for _label, _model in (
-            ("research_runs", ResearchRun),
-            ("sources", Source),
-            ("documents", Document),
-            ("chunks", Chunk),
-            ("claims", Claim),
-            ("evidence", Evidence),
-            ("findings", Finding),
-        ):
-            store_census[_label] = int(
-                (await session.execute(select(_func.count()).select_from(_model))).scalar_one()
-            )
+        if is_admin:
+            from sqlalchemy import func as _func
+
+            for label, model in (
+                ("research_runs", ResearchRun),
+                ("sources", Source),
+                ("documents", Document),
+                ("chunks", Chunk),
+                ("claims", Claim),
+                ("evidence", Evidence),
+                ("findings", Finding),
+            ):
+                store_census[label] = int(
+                    (await session.execute(select(_func.count()).select_from(model))).scalar_one()
+                )
 
     lat = int((time.time() - t0) * 1000)
     summary = (
         f"IntelX canonical-store lookup for query '{query}': {len(findings_items)} stored "
         f"finding(s) from {len(run_ids)} completed run(s). This is a lookup of previously "
-        f"stored research, not fresh research; the canonical store currently holds "
-        f"{store_census['research_runs']} run(s), {store_census['claims']} claim(s) and "
-        f"{store_census['findings']} finding(s)."
+        "stored research, not fresh research."
     )
+    if is_admin:
+        summary += (
+            f" The canonical store currently holds {store_census['research_runs']} run(s), "
+            f"{store_census['claims']} claim(s) and {store_census['findings']} finding(s)."
+        )
+    census_fields = {
+        "store_census": store_census,
+        "store_census_scope": "global_admin" if is_admin else "not_exposed",
+    }
     completed_run_ids = [str(run_id) for run_id in run_ids]
 
     response = {
@@ -486,7 +495,7 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
                 "kind": "canonical_store_lookup",
                 "fresh_research": False,
                 "matched_run_ids": completed_run_ids,
-                "store_census": store_census,
+                **census_fields,
             },
         },
         "summary": summary,
@@ -506,7 +515,7 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
                 "provenance_chain_length": len(provenance_chain),
                 "findings_count": len(findings_items),
                 "lookup": True,
-                "store_census": store_census,
+                **census_fields,
                 "summary": summary,
             },
         ),
@@ -516,7 +525,7 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
             {
                 "kind": "lookup_returned_no_findings",
                 "detail": "canonical store lookup matched no stored findings",
-                "store_census": store_census,
+                **census_fields,
             }
         ]
     return response
