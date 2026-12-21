@@ -46,3 +46,52 @@ class TestDecisionReportOutcomes(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(denied["confidence"])
                 self.assertEqual(decided["status"], "outcome_recorded")
                 self.assertEqual(decided["best"], "alpha")
+
+
+    async def test_bad_criterion_and_alternative_settings_do_not_change_state(self):
+        state = decision.DecisionRecommendationSystem()
+        app = FastAPI()
+        app.include_router(decision.router)
+        path = "/api/v1/cortex/decision"
+        bad = [
+            ("/criteria", {"weight": "NaN"}),
+            ("/criteria", {"weight": True}),
+            ("/criteria", {"weight": 0}),
+            ("/criteria", {"direction": "unspecified"}),
+            ("/alternatives", {"risk_score": -0.1}),
+            ("/alternatives", {"risk_score": True}),
+            ("/alternatives", {"return_projection": "Infinity"}),
+        ]
+        with patch.object(decision, "decision_system", state):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://fixture.invalid",
+                                   trust_env=False) as client:
+                for route, invalid in bad:
+                    with self.subTest(route=route, invalid=invalid):
+                        response = await client.post(path + route, json={"name": "fixture", **invalid})
+                        self.assertEqual(response.status_code, 422)
+                report = (await client.get(path + "/report")).json()
+                self.assertEqual(report["total_criteria"], 0)
+                self.assertEqual(report["total_alternatives"], 0)
+
+                valid = await client.post(path + "/criteria", json={
+                    "name": "fixture", "weight": 2, "direction": "minimize",
+                })
+                self.assertEqual(valid.status_code, 200)
+                alt = await client.post(path + "/alternatives", json={
+                    "name": "fixture", "risk_score": 1, "return_projection": -0.1,
+                })
+                self.assertEqual(alt.status_code, 200)
+                scored = await client.post(
+                    path + "/alternatives/" + alt.json()["alternative_id"] + "/score",
+                    json={"criterion_id": valid.json()["criterion_id"], "score": 0.2},
+                )
+                self.assertEqual(scored.status_code, 200)
+                rec = await client.post(path + "/recommend", json={"problem_statement": "fixture"})
+                self.assertEqual(rec.status_code, 200)
+                self.assertEqual(rec.json()["expected_value"], -0.1)
+
+        from fastapi import HTTPException
+
+        with self.assertRaises(HTTPException):
+            state.add_alternative("fixture", risk_score=float("nan"))
+        self.assertEqual(state.get_report()["total_alternatives"], 1)

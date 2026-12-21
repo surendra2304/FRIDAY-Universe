@@ -7,6 +7,7 @@ risk-return optimization, stakeholder analysis, and recommendation explanations.
 from __future__ import annotations
 
 import hashlib
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -120,6 +121,19 @@ class DecisionHistory:
     trend: str = "stable"
 
 
+def _finite_decision_input(value: object, field_name: str) -> float:
+    """Reject unsupported numbers before storing decision inputs."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise HTTPException(422, f"{field_name} must be a finite number")
+    try:
+        numeric = float(value)
+    except OverflowError:
+        raise HTTPException(422, f"{field_name} must be a finite number") from None
+    if not math.isfinite(numeric):
+        raise HTTPException(422, f"{field_name} must be a finite number")
+    return numeric
+
+
 class DecisionRecommendationSystem:
     """Decision recommendation engine."""
 
@@ -133,6 +147,11 @@ class DecisionRecommendationSystem:
 
     def add_criterion(self, name: str, weight: float = 1.0, direction: str = "maximize") -> DecisionCriterion:
         """Add a decision criterion."""
+        weight = _finite_decision_input(weight, "weight")
+        if weight <= 0:
+            raise HTTPException(422, "weight must be greater than zero")
+        if direction not in ("minimize", "maximize"):
+            raise HTTPException(422, "direction must be minimize or maximize")
         criterion = DecisionCriterion(
             criterion_id=hashlib.md5(
                 f"criterion:{name}:{time.time()}".encode()
@@ -146,6 +165,10 @@ class DecisionRecommendationSystem:
 
     def add_alternative(self, name: str, description: str = "", risk_score: float = 0.5, return_projection: float = 0.5) -> Alternative:
         """Add a decision alternative."""
+        risk_score = _finite_decision_input(risk_score, "risk_score")
+        if not 0.0 <= risk_score <= 1.0:
+            raise HTTPException(422, "risk_score must be between 0 and 1")
+        return_projection = _finite_decision_input(return_projection, "return_projection")
         alt = Alternative(
             alternative_id=hashlib.md5(
                 f"alternative:{name}:{time.time()}".encode()
