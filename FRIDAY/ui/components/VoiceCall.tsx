@@ -324,8 +324,9 @@ export function VoiceCall({
           for (const segment of segments) {
             if (!segment.text) continue;
             onLiveTurn?.({
-              // SDK segment IDs and owner data-channel IDs are independent.
-              id: `${speaker.role}:${segment.id}`,
+              // SDK segment IDs are scoped to the participant, not the display role.
+              // Keep this key space separate from owner data-channel IDs.
+              id: JSON.stringify(["sdk", participant?.identity ?? null, segment.id]),
               role: speaker.role,
               speakerLabel: speaker.label,
               text: segment.text,

@@ -177,7 +177,8 @@ test("only the current voice room can add Telugu or English turns and speaking s
   replacement.emit("ActiveSpeakersChanged", [{ identity: "current-agent" }]);
   h.intentionalEndRef.current = true;
   replacement.emit("TranscriptionReceived", [{ id: "ended", text: "after hangup", final: true }]);
-  assert.deepEqual(h.turns.map(({id, text}) => [id, text]), [["friday:te", "నమస్కారం"], ["friday:en", "I’m back."]]);
+  assert.deepEqual(h.turns.map(({ text }) => text), ["నమస్కారం", "I’m back."]);
+  assert.notEqual(h.turns[0].id, h.turns[1].id);
   assert.deepEqual(h.speaking, [true]);
 });
 
@@ -586,4 +587,22 @@ test("owner and FRIDAY captions with the same source ID stay separate", () => {
   owner("నా ప్రశ్న ఏమిటి?", true);
   assert.equal(h.turns[0].id, h.turns[2].id);
   assert.notEqual(h.turns[0].id, h.turns[1].id);
+});
+
+test("two participants with the same role can reuse a segment ID without merging captions", () => {
+  const h = mediaHarness();
+  const room = h.makeRoom();
+  h.roomRef.current = room;
+  const firstSpeaker = { identity: "guest-1", name: "Guest" };
+  const secondSpeaker = { identity: "guest-2", name: "Guest" };
+  const caption = (participant, text, final) => room.emit(
+    "TranscriptionReceived", [{ id: "first", text, final }], participant,
+  );
+  caption(firstSpeaker, "నా", false);
+  caption(secondSpeaker, "Hello.", true);
+  caption(firstSpeaker, "నా ప్రశ్న.", true);
+  assert.equal(h.turns.length, 3);
+  assert.equal(h.turns[0].role, h.turns[1].role);
+  assert.notEqual(h.turns[0].id, h.turns[1].id);
+  assert.equal(h.turns[0].id, h.turns[2].id);
 });
