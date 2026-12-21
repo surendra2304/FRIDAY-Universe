@@ -43,6 +43,9 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
+import subprocess
+from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Any
 
@@ -142,6 +145,7 @@ def load_catalog(settings: Any = None) -> list[dict[str, Any]]:
             ],
             "styles": styles,
             "moods": [str(value).strip() for value in (entry.get("moods") or [])],
+            "remix_permission": entry.get("remix_permission"),
         })
     return tracks
 
@@ -266,3 +270,52 @@ def is_real_track_label(label: str) -> bool:
     so the produce paths never string-match the label themselves.
     """
     return str(label or "").split(":")[0] in ("growth", "monetisation")
+
+
+def select_cleared_remix_track(mood: str, settings: Any = None) -> dict[str, Any] | None:
+    """Use only an explicitly cleared, exact-mood track from the active library."""
+    settings = settings or get_settings()
+    folder = library_dir(settings).resolve()
+    for track in load_catalog(settings):
+        grant = track.get("remix_permission")
+        if not isinstance(grant, dict) or grant.get("edit_and_channel_upload") is not True:
+            continue
+        # Tracks requiring attribution stay out until the approval path can
+        # require their exact credit in the reviewed upload description.
+        if grant.get("credit_required") is not False or mood not in track["moods"]:
+            continue
+        digest = grant.get("sha256")
+        reference = grant.get("evidence_url")
+        if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
+            continue
+        if not isinstance(reference, str) or len(reference) > 1000:
+            continue
+        try:
+            url = urlsplit(reference)
+            resolved = track["path"].resolve(strict=True)
+            host = url.hostname
+        except (OSError, ValueError, RuntimeError):
+            continue
+        if url.scheme != "https" or not host or url.username or url.password:
+            continue
+        if resolved.parent != folder:
+            continue
+        return {
+            "path": resolved, "title": track["title"], "artist": track["artist"],
+            "sha256": digest, "evidence_url": reference,
+        }
+    return None
+
+
+def render_cleared_remix_bed(source: Path, destination: Path, seconds: float, settings: Any) -> None:
+    """Prepare a bed using the already verified snapshot, never the library path."""
+    total = max(1.0, float(seconds))
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    fade_out = max(0.0, total - 0.6)
+    subprocess.run(
+        [settings.ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+         "-stream_loop", "-1", "-i", str(source), "-vn", "-t", f"{total:.3f}",
+         "-af", f"afade=t=in:st=0:d=0.2,afade=t=out:st={fade_out:.3f}:d=0.6",
+         "-c:a", "aac", str(destination)],
+        capture_output=True, check=True, timeout=60,
+    )

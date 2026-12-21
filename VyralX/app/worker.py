@@ -35,6 +35,7 @@ from app.services.viral_repurposer import (
     is_public_destination, remix_file_matches_review, require_public_excerpt_music, youtube_video_id,
 )
 from app.services.remix_captions import transcribe_remix_trim
+from app.services.viral_bgm import render_cleared_remix_bed, select_cleared_remix_track
 from app.services.media_quality import analyze_media_signals
 from app.services.montage import render_montage
 from app.services.peers import post_friday_task_completion, post_peer_json
@@ -600,7 +601,25 @@ def process_render_job(job_id: int) -> None:
                 bgm_path.parent.mkdir(parents=True, exist_ok=True)
                 mood, mood_source = resolve_remix_music_mood(options.get("bgm_mood", "auto"), segments)
                 options.update(remix_bgm_mood=mood, remix_bgm_mood_source=mood_source)
-                synthesize_ambient_pad_bgm(bgm_path, duration + 1.0, mood=mood)
+                track = select_cleared_remix_track(mood, settings)
+                options.pop("remix_bgm_track", None)
+                options["remix_bgm_source"] = "synth_preview"
+                if track:
+                    staged_track = Path(stage.name) / f"music{track['path'].suffix}"
+                    try:
+                        _stage_remix_input(track["path"], staged_track, track["sha256"],
+                                           settings.max_upload_mb * 1024 * 1024)
+                        render_cleared_remix_bed(staged_track, bgm_path, duration + 1.0, settings)
+                        if not bgm_path.is_file() or not bgm_path.stat().st_size:
+                            raise RuntimeError("Prepared library bed is empty")
+                    except Exception as exc:
+                        log.warning("Cleared remix bed unavailable (%s); using preview music", type(exc).__name__)
+                        bgm_path.unlink(missing_ok=True)
+                    else:
+                        options["remix_bgm_source"] = "cleared_library"
+                        options["remix_bgm_track"] = {k: v for k, v in track.items() if k != "path"}
+                if options["remix_bgm_source"] == "synth_preview":
+                    synthesize_ambient_pad_bgm(bgm_path, duration + 1.0, mood=mood)
                 if not bgm_path.is_file() or not bgm_path.stat().st_size:
                     raise RuntimeError("The background music track is unavailable")
             elif segments:
@@ -772,6 +791,8 @@ def process_publish_job(job_id: int) -> None:
             render_options = json.loads(render.options_json or "{}")
             if not remix_file_matches_review(render.output_path, render_options):
                 raise ValueError("The approved remix file changed; render and review it again")
+            if render_options.get("remix_bgm_source") == "cleared_library":
+                raise ValueError("Review-only music render; approval-time clearance is not verified")
             _enforce_source_excerpt_audio_policy(render_options)
             if is_public_destination(job.privacy_status, job.scheduled_at):
                 qa_report = _public_framed_render_qa(

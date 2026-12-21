@@ -1246,16 +1246,36 @@ def download_render(job_id: int, db: Session = Depends(get_db)):
     _require_intact_review_render(job, path)
     return FileResponse(path, media_type="video/mp4", filename=f"vyralx-render-{job.id}.mp4")
 
+def _remix_music_review(options_json: str) -> dict | None:
+    try:
+        options = json.loads(options_json or "{}")
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(options, dict) or not options.get("remix_source_video_id"):
+        return None
+    source = options.get("remix_bgm_source")
+    track = options.get("remix_bgm_track")
+    return {
+        "source": source,
+        "mood": options.get("remix_bgm_mood"),
+        "track_title": track.get("title") if source == "cleared_library" and isinstance(track, dict) else None,
+        "review_only": source == "cleared_library",
+    }
+
+
 @app.get("/api/render", dependencies=[Depends(require_api_key)])
 def list_renders(db: Session = Depends(get_db)):
     rows = db.scalars(select(RenderJob).order_by(RenderJob.id.desc()).limit(100)).all()
     return [{"id": j.id, "asset_id": j.asset_id, "preset": j.preset, "status": j.status,
              "output_path": j.output_path, "attempts": j.attempts, "error": j.error,
              "created_at": j.created_at, "started_at": j.started_at,
-             "completed_at": j.completed_at} for j in rows]
+             "completed_at": j.completed_at,
+             "remix_music": _remix_music_review(j.options_json)} for j in rows]
 
 
 def _preflight_public_publish(options: dict, privacy_status: str, scheduled_at: object = None) -> None:
+    if options.get("remix_bgm_source") == "cleared_library":
+        raise HTTPException(409, "Review-only music render; upload requires approval-time music clearance verification")
     if is_public_destination(privacy_status, scheduled_at):
         try:
             require_public_excerpt_music(options)
