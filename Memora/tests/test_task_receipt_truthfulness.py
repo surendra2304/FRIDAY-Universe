@@ -248,3 +248,54 @@ def test_task_invalid_namespace_never_falls_back_to_default_scope(
     response = request(None)
     assert response.status_code == 200, response.text
     assert scopes[-1] == (None if action == "recall" else "memora://forge/general")
+
+
+def test_scoped_recall_withholds_inconsistent_backend_results_and_recovers(client, test_db, monkeypatch):
+    from types import SimpleNamespace
+    from core.memory.search_service import SearchService
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    scope = "memora://forge/fixture"
+
+    def match(path, text):
+        return SimpleNamespace(
+            record=SimpleNamespace(
+                id="fixture", content_text=text, memory_type=SimpleNamespace(value="episodic"),
+                namespace=SimpleNamespace(path=path) if path else None,
+            ),
+            final_score=0.75,
+        )
+
+    right = match(scope, "synthetic scoped result")
+    outcomes = iter([
+        [right, match("memora://forge/other-fixture", "wrong-scope fixture result")],
+        [match(None, "unscoped fixture result")],
+        [right],
+        [],
+    ])
+
+    def search(**kwargs):
+        assert kwargs["namespace_path"] == scope
+        return next(outcomes)
+
+    monkeypatch.setattr(SearchService, "hybrid_search", search)
+    headers = {"X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key"}
+    payload = {"action": "recall", "payload": {"query": "synthetic topic", "target_namespace_path": scope}}
+    for _ in range(2):
+        failed = client.post("/v1/task/execute", headers=headers, json=payload)
+        assert failed.status_code == 503, failed.text
+        assert failed.json()["result"] == {}
+        assert failed.json()["receipt"] is None
+        assert "fixture result" not in failed.text
+
+    recovered = client.post("/v1/task/execute", headers=headers, json=payload)
+    assert recovered.status_code == 200
+    assert recovered.json()["result"]["memories"][0]["content_text"] == "synthetic scoped result"
+    assert recovered.json()["receipt"]["verification_evidence"]["namespace_path"] == scope
+
+    empty = client.post("/v1/task/execute", headers=headers, json=payload)
+    assert empty.status_code == 200
+    assert empty.json()["receipt"]["verification_evidence"]["recalled_count"] == 0
+    assert empty.json()["receipt"]["verification_evidence"]["namespace_path"] == scope

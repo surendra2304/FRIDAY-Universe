@@ -138,6 +138,8 @@ def _receipt_for(
     if "count" in payload:
         evidence["recalled_count"] = payload["count"]
         evidence["query"] = payload.get("query")
+        if "namespace_path" in payload:
+            evidence["namespace_path"] = payload["namespace_path"]
 
     return ActionReceiptModel(
         requested_action=envelope.action,
@@ -365,6 +367,7 @@ def _execute_query(
     from every private namespace in the fabric.
     """
     payload = envelope.payload
+    namespace = payload.get("target_namespace_path")
     query = next(
         (
             value.strip()
@@ -402,7 +405,7 @@ def _execute_query(
             query_text=query,
             actor_name=actor,
             tenant_id="default",
-            namespace_path=payload.get("target_namespace_path"),
+            namespace_path=namespace,
             limit=limit,
         )
     except PermissionDeniedError as exc:
@@ -423,6 +426,20 @@ def _execute_query(
             execution_time_ms=_elapsed_ms(t0),
         )
 
+    # An explicit namespace is an exact boundary. Do not serialize any
+    # partial result if the search backend returns inconsistent scope.
+    if namespace is not None and any(
+        item.record.namespace is None or item.record.namespace.path != namespace
+        for item in results
+    ):
+        return TaskResultModel(
+            task_id=envelope.task_id,
+            target_agent=envelope.target_agent,
+            status="UNAVAILABLE",
+            error="Memory recall could not verify the requested scope.",
+            execution_time_ms=_elapsed_ms(t0),
+        )
+
     recalled = [
         {
             "id": item.record.id,
@@ -435,11 +452,14 @@ def _execute_query(
     ]
 
     lat = _elapsed_ms(t0)
+    result = {"count": len(recalled), "memories": recalled, "query": query}
+    if namespace is not None:
+        result["namespace_path"] = namespace
     return TaskResultModel(
         task_id=envelope.task_id,
         target_agent=envelope.target_agent,
         status="SUCCESS",
-        result={"count": len(recalled), "memories": recalled, "query": query},
+        result=result,
         summary=f"Retrieved {len(recalled)} memory item(s) in {lat}ms",
         execution_time_ms=lat,
     )
