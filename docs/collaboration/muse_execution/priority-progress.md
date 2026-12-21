@@ -275,3 +275,9 @@ PR #4473. Five initial failures followed by 188 passing tests. ETH breaches fell
 
 ### FU-X89 — Preserve reminder confirmation across reader cancellation
 PR #4474. Reproduced duplicate before fix. 92 tests passed after. A hard process crash still needs client deduplication. Live audio unverified. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X90 — Keep voice transcripts truthful through reconnection
+PR #4506. 8 JS checks, 72 Python tests, 12 isolated startup scenarios, TypeScript and targeted lint passed. Browser simulation preserved the mixed final. No voiceprint authentication or live speech evidence. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X91 — Prevent the microphone reactivating after a muted reconnect
+PR #4507. Reproduced unintended activation before repair. 5 Chromium cases, 13 startup scenarios, 24 Python tests, TypeScript and targeted lint passed against the main-based fix. No production microphone used. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
