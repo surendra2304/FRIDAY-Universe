@@ -120,6 +120,9 @@ function mediaHarness() {
   const roomRef = { current: null };
   const connectingRoomRef = { current: null };
   const intentionalEndRef = { current: false };
+  const lastActivityRef = { current: 0 };
+  const lastVoiceRef = { current: 0 };
+  const clock = { now: 0 };
   const production = body(
     "      const bindRoomMediaHandlers = (targetRoom: Room) => {",
     "\n      };\n\n      let reconnectAttempts",
@@ -131,7 +134,7 @@ function mediaHarness() {
     "targetRoom", "roomRef", "connectingRoomRef", "intentionalEndRef", "Track", "RoomEvent",
     "document", "setAudioBlocked", "onLiveTurn", "resolveTranscriptSpeaker",
     "lastActivityRef", "lastVoiceRef", "setPeerSpeaking", "setMicSpeaking", "setMessage",
-    "USER_TRANSCRIPT_TOPIC", production,
+    "USER_TRANSCRIPT_TOPIC", "Date", production,
   );
   const makeRoom = () => {
     const handlers = new Map();
@@ -145,7 +148,8 @@ function mediaHarness() {
     bind(room, roomRef, connectingRoomRef, intentionalEndRef, { Kind: { Audio: "audio" } },
       new Proxy({}, { get: (_, event) => event }), { body: { appendChild: (el) => { el.isConnected = true; children.push(el); } } },
       (v) => blocked.push(v), (turn) => turns.push(turn), () => ({ role: "agent", label: "FRIDAY" }),
-      { current: 0 }, { current: 0 }, (v) => speaking.push(v), () => {}, () => {}, "test-owner-transcript");
+      lastActivityRef, lastVoiceRef, (v) => speaking.push(v), () => {}, () => {}, "test-owner-transcript",
+      { now: () => clock.now });
     return room;
   };
   const fixtureTrack = () => {
@@ -154,7 +158,8 @@ function mediaHarness() {
     return { kind: "audio", attachedElements: [], attach: () => element, detach: () => [element],
       failPlay: () => reject(new Error("autoplay blocked")) };
   };
-  return { turns, speaking, blocked, children, roomRef, connectingRoomRef, intentionalEndRef, makeRoom, fixtureTrack };
+  return { turns, speaking, blocked, children, roomRef, connectingRoomRef, intentionalEndRef,
+    makeRoom, fixtureTrack, lastActivityRef, lastVoiceRef, clock };
 }
 
 test("only the current voice room can add Telugu or English turns and speaking state", () => {
@@ -521,4 +526,40 @@ test("an opening failure unlocks the call while its own transport is still clean
   }
   assert.equal(h.state.status, "connected");
   assert.equal(h.rooms[1].disconnects, 0);
+});
+
+
+test("a genuine speech-to-silence transition starts the quiet period only once", () => {
+  const h = mediaHarness();
+  const room = h.makeRoom();
+  h.roomRef.current = room;
+  h.clock.now = 100;
+  room.emit("ActiveSpeakersChanged", [{ identity: "owner-fixture" }]);
+  assert.equal(h.lastActivityRef.current, 100);
+  assert.equal(h.lastVoiceRef.current, 100);
+  h.clock.now = 4_100;
+  room.emit("ActiveSpeakersChanged", []);
+  assert.equal(h.lastActivityRef.current, 4_100);
+  assert.equal(h.lastVoiceRef.current, 100);
+  h.clock.now = 24_100;
+  room.emit("ActiveSpeakersChanged", []);
+  room.emit("ActiveSpeakersChanged", [{}]);
+  assert.equal(h.lastActivityRef.current, 4_100);
+});
+
+test("empty updates in a replacement room do not inherit the old room's speaking state", () => {
+  const h = mediaHarness();
+  const old = h.makeRoom(), fresh = h.makeRoom();
+  h.roomRef.current = old;
+  h.clock.now = 100;
+  old.emit("ActiveSpeakersChanged", [{ identity: "friday-agent" }]);
+  assert.equal(h.lastActivityRef.current, 100);
+  h.roomRef.current = fresh;
+  h.clock.now = 4_100;
+  old.emit("ActiveSpeakersChanged", []);
+  fresh.emit("ActiveSpeakersChanged", []);
+  assert.equal(h.lastActivityRef.current, 100);
+  h.clock.now = 8_100;
+  fresh.emit("ActiveSpeakersChanged", [{ identity: "friday-agent" }]);
+  assert.equal(h.lastActivityRef.current, 8_100);
 });

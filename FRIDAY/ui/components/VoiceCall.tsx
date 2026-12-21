@@ -295,6 +295,7 @@ export function VoiceCall({
       const bindRoomMediaHandlers = (targetRoom: Room) => {
         const ownsMedia = () => !intentionalEndRef.current
           && (roomRef.current ?? connectingRoomRef.current) === targetRoom;
+        let wasSpeaking = false;
         const attachAudio = (track: Track) => {
           if (!ownsMedia() || track.kind !== Track.Kind.Audio || track.attachedElements.length > 0) return;
           const element = track.attach() as HTMLAudioElement;
@@ -357,10 +358,17 @@ export function VoiceCall({
         });
         targetRoom.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
           if (!ownsMedia()) return;
-          lastActivityRef.current = Date.now();
           const peer = speakers.some((s) => s.identity && !s.identity.startsWith("owner-"));
           const self = speakers.some((s) => s.identity?.startsWith("owner-"));
-          if (peer || self) lastVoiceRef.current = Date.now();
+          const speakingNow = peer || self;
+          // Count speech and its transition back to silence, not repeated empty
+          // speaker updates (which can otherwise keep a quiet call open).
+          if (speakingNow || wasSpeaking) {
+            const now = Date.now();
+            lastActivityRef.current = now;
+            if (speakingNow) lastVoiceRef.current = now;
+          }
+          wasSpeaking = speakingNow;
           setPeerSpeaking(peer);
           setMicSpeaking(self);
           if (peer) {
