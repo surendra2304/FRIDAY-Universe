@@ -3119,3 +3119,4 @@ expansion,redesign/expansion.md#FU-X101,FU-X101,End microphone capture after can
 expansion,redesign/expansion.md#FU-X102,FU-X102,"Distinguish process, configuration and dependency evidence",new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X103,FU-X103,Stress both four-hour Heikin-Ashi signals and a frozen direction control,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X104,FU-X104,Enforce shared demo stop exposure across ordinary Binance entries,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X105,FU-X105,Require complete order-pair evidence for demo protective exits,new scoped integration task,claimed,,,verify independently

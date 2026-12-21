@@ -86,3 +86,4 @@
 - **[FU-X102](redesign/expansion.md#FU-X102)** · Distinguish process, configuration and dependency evidence.
 - **[FU-X103](redesign/expansion.md#FU-X103)** · Stress both four-hour Heikin-Ashi signals and a frozen direction control.
 - **[FU-X104](redesign/expansion.md#FU-X104)** · Enforce shared demo stop exposure across ordinary Binance entries.
+- **[FU-X105](redesign/expansion.md#FU-X105)** · Require complete order-pair evidence for demo protective exits.

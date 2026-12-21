@@ -331,3 +331,6 @@ PR #4530. All 48 scenarios reconciled to net. None of the four variants qualifie
 
 ### FU-X104 — Enforce shared demo stop exposure across ordinary Binance entries
 PR #4531. 19 failures reproduced. 162 focused tests passed on the branch and 169 on integration. A read-only exchange calculation returned a blocking verdict. This is a proposed control for regular entries in one daemon process. Existing pause remains separate. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X105 — Require complete order-pair evidence for demo protective exits
+PR #4532. 12 failed checks reproduced before repair. 125 targeted tests passed. Three previously missing demo order pairs were verified in read-only historical replay. No earlier ledger records changed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
