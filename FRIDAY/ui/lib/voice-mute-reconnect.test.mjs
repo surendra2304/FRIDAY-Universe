@@ -29,7 +29,7 @@ function setup() {
   const toggle = new Function("roomRef", "mutedRef", "muteChangeRef", "muted", "setMuted", "status",
     source.match(/const toggleMute = useCallback\(\(\) => \{([\s\S]*?)\n  \}, \[/)[1]);
   const reconnectFragment = source.includes("let attemptRoom")
-    ? body("              if (!ownsCall() || intentionalEndRef.current) return;\n", "\n              if (!ownsCall() || intentionalEndRef.current) return;\n              if (fresh.state")
+    ? "if (!mutedRef.current) {" + body("              if (!mutedRef.current) {", "\n              if (!ownsCall() || intentionalEndRef.current) return;")
     : body("                return;\n              }\n", "\n              if (intentionalEndRef.current) {\n                await fresh.disconnect();\n                if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;\n                return;\n              }\n              if (fresh.state");
   const reconnect = new Function("fresh", "mutedRef", "MIC_CAPTURE_OPTIONS", "return (async () => {" + reconnectFragment + "})();");
   return {
@@ -198,12 +198,15 @@ test("stale audio cannot attach or change the replacement room’s playback prom
 });
 
 
-function retryHarness({ outcomes, muted = false, replaceCall = false }) {
+function retryHarness({ outcomes, muted = false, replaceCall = false, ageMs = 0 }) {
   const state = { attempted: 0, disconnected: 0, publishedMic: 0, settled: 0, delays: [] };
   const roomRef = { current: {} };
   const connectingRoomRef = { current: null };
   const intentionalEndRef = { current: false };
   const anotherCall = {};
+  const initialConnectionTime = 1_000_000;
+  const connectedAtRef = {current: initialConnectionTime};
+  let clock = initialConnectionTime + ageMs;
   let owns = true;
   class Room {
     state = "disconnected";
@@ -220,14 +223,13 @@ function retryHarness({ outcomes, muted = false, replaceCall = false }) {
     /const bindDisconnectHandler = \(targetRoom: Room\) => targetRoom\.on\(RoomEvent\.Disconnected, async \(\) => \{([\s\S]*?)\n      \}\);/,
   )?.[1].replace("let attemptRoom: Room | null", "let attemptRoom");
   const run = new Function("targetRoom", "roomRef", "connectingRoomRef", "intentionalEndRef", "Room",
-    "window", "state", "ownsCall", "mutedRef", `return (async () => {
+    "window", "state", "ownsCall", "mutedRef", "Date", "connectedAtRef", `return (async () => {
       const sessionStartRef = {current: Date.now()};
       const lastActivityRef = {current: Date.now()};
-      const connectedAtRef = {current: 0};
       const ConnectionState = { Connected: "connected" };
       const body = { server_url: "synthetic", token: "synthetic" };
       const MIC_CAPTURE_OPTIONS = {};
-      const MAX_RECONNECT = 2, IDLE_TIMEOUT_MS = 120000;
+      const MAX_RECONNECT = 2, IDLE_TIMEOUT_MS = 120000, HARD_CAP_MS = 30 * 60_000;
       const noop = () => {};
       const settleClosed = async () => { state.settled++; };
       const clearAudioElements = noop, setPeerSpeaking = noop, setMicSpeaking = noop;
@@ -238,12 +240,13 @@ function retryHarness({ outcomes, muted = false, replaceCall = false }) {
     })();`);
   const window = { setTimeout(resolve, delay) {
     state.delays.push(delay);
+    clock += delay;
     if (replaceCall) { owns = false; connectingRoomRef.current = anotherCall; }
     resolve();
   }};
-  return { state, anotherCall, roomRef, connectingRoomRef,
+  return { state, anotherCall, roomRef, connectingRoomRef, connectedAtRef, initialConnectionTime,
     run: () => run(roomRef.current, roomRef, connectingRoomRef, intentionalEndRef, Room,
-      window, state, () => owns, { current: muted }) };
+      window, state, () => owns, { current: muted }, { now: () => clock }, connectedAtRef) };
 }
 
 test("a failed first reconnect retries once and recovers without publishing a muted mic", async () => {
@@ -357,4 +360,21 @@ test("unsubscribing pending audio does not show an autoplay warning in the same 
   assert.equal(h.children[0].isConnected, false);
   assert.deepEqual(h.blocked, []);
   assert.equal(room.attempts, 0);
+});
+
+
+test("a recovered call keeps the original clock rather than renewing its budget", async () => {
+  const h = retryHarness({ outcomes: [true], ageMs: 20 * 60_000 });
+  await h.run();
+  assert.equal(h.roomRef.current.state, "connected");
+  assert.equal(h.connectedAtRef.current, h.initialConnectionTime);
+});
+
+test("a retry does not reopen the mic once the 30-minute call budget expires in backoff", async () => {
+  const h = retryHarness({ outcomes: [true], ageMs: 30 * 60_000 - 999 });
+  await h.run();
+  assert.deepEqual(h.state.delays, [1000]);
+  assert.equal(h.state.attempted, 0);
+  assert.equal(h.state.publishedMic, 0);
+  assert.equal(h.state.settled, 1);
 });
