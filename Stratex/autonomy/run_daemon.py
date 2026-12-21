@@ -1554,7 +1554,20 @@ class StratexTradingEngine:
                         None, "", "unknown", "UNATTRIBUTED",
                     )
                     pnl_info: Optional[dict] = None
-                    if hasattr(adapter, "get_realized_pnl"):
+                    demo_close = venue == "binance_futures" and daemon_opened
+                    if demo_close:
+                        from measurement.demo_exit import verified_close
+
+                        pnl_info = verified_close(
+                            adapter.get_user_trades(symbol, limit=1000), symbol,
+                            getattr(pos, "entry_order_id", ""), pos.side, pos.quantity,
+                        )
+                        if pnl_info is None:
+                            # Keep ownership and the position for the next sweep.
+                            # The demo entry gate also detects the book mismatch.
+                            logger.warning(f"[STRATEX] Pending broker close evidence for {key}")
+                            continue
+                    elif hasattr(adapter, "get_realized_pnl"):
                         try:
                             pnl_info = adapter.get_realized_pnl(symbol, since_ms=opened_at)
                         except TypeError:
@@ -1688,13 +1701,15 @@ class StratexTradingEngine:
                                 "entry_price": entry_price,
                                 "exit_price": exit_price,
                                 "entry_time": (opened_at or 0) / 1000.0,
-                                "exit_time": time.time(),
+                                "exit_time": pnl_info["last_time"] / 1000 if demo_close else time.time(),
                                 "gross_pnl": gross,
                                 "fees": fees,
                                 "fees_source": "broker" if broker_figures else "estimate",
                                 "net_pnl": net,
                                 "exit_reason": "SL_TP_BROKER",
-                                "order_id": str(getattr(pos, "position_id", "") or ""),
+                                "order_id": (pnl_info["order_id"] if demo_close
+                                             else str(getattr(pos, "position_id", "") or "")),
+                                "entry_order_id": pnl_info["entry_order_id"] if demo_close else "",
                             }
                             if lane:
                                 fill_row["lane"] = lane
