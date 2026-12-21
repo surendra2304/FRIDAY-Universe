@@ -280,6 +280,8 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
                     ),
                 }
 
+        raise HTTPException(status_code=404, detail="Research task not found")
+
     # 2. Action = Research / Query
     query = (
         payload.get("query")
