@@ -520,3 +520,60 @@ def test_render_download_checks_remix_bytes(tmp_path, monkeypatch):
 
     row.options_json = '{}'
     assert Path(download_render(row.id, db).path).read_bytes() == b"replacement media fixture"
+
+
+def test_queue_publish_only_for_correct_remix_file(tmp_path, monkeypatch):
+    import hashlib
+    import json
+
+    from fastapi import HTTPException
+
+    from app.main import queue_publish
+    from app.models import Asset, RenderJob, Source
+
+    output = tmp_path / "finished.mp4"
+    exact = b"reviewable media fixture"
+    output.write_bytes(exact)
+    render = SimpleNamespace(
+        id=20, asset_id=10, status="completed", output_path=str(output),
+        options_json=json.dumps({
+            "remix_source_video_id": "fixture",
+            "remix_render_sha256": hashlib.sha256(exact).hexdigest(),
+        }),
+    )
+    records = {
+        Asset: SimpleNamespace(id=10, source_id=30, rights_verified=True),
+        RenderJob: render,
+        Source: SimpleNamespace(id=30),
+    }
+    added = []
+    db = SimpleNamespace(
+        get=lambda cls, ident: records.get(cls), add=added.append,
+        commit=lambda: None, refresh=lambda job: setattr(job, "id", 40),
+    )
+    args = SimpleNamespace(
+        asset_id=10, render_job_id=20, confirm_rights=True, privacy_status="private",
+        scheduled_at=None, title="Review this fixture", description="", tags=[],
+    )
+    monkeypatch.setattr("app.main.source_is_publishable", lambda source: source is not None)
+    monkeypatch.setattr("app.main.verified_render_sources", lambda *_: [])
+    monkeypatch.setattr("app.main.find_repeat_use_blockers", lambda *_: [])
+    monkeypatch.setattr("app.main.append_stock_attribution", lambda description, sources: description)
+
+    output.write_bytes(b"changed after render")
+    with pytest.raises(HTTPException) as changed:
+        queue_publish(args, db)
+    assert changed.value.status_code == 409
+    assert added == []
+
+    args.confirm_rights = False
+    with pytest.raises(HTTPException) as denied:
+        queue_publish(args, db)
+    assert denied.value.status_code == 403
+    assert added == []
+
+    args.confirm_rights = True
+    output.write_bytes(exact)
+    assert queue_publish(args, db)["status"] == "pending_approval"
+    assert len(added) == 1
+    assert added[0].privacy_status == "private"

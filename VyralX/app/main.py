@@ -1210,6 +1210,18 @@ def create_render(payload: RenderRequest, db: Session = Depends(get_db)):
     }
 
 
+def _require_intact_review_render(render: RenderJob, path: str | Path) -> None:
+    """Use the same verification for review downloads, queueing and approval."""
+    try:
+        options = json.loads(render.options_json or "{}")
+    except (TypeError, ValueError):
+        raise HTTPException(409, "Render verification record is unreadable; render it again") from None
+    if not isinstance(options, dict):
+        raise HTTPException(409, "Render verification record is unreadable; render it again")
+    if not remix_file_matches_review(path, options):
+        raise HTTPException(409, "Finished remix does not match the render record; render it again")
+
+
 @app.get("/api/render/{job_id}/download", dependencies=[Depends(require_api_key)])
 def download_render(job_id: int, db: Session = Depends(get_db)):
     job = db.get(RenderJob, job_id)
@@ -1218,14 +1230,7 @@ def download_render(job_id: int, db: Session = Depends(get_db)):
     path = Path(job.output_path).resolve()
     if settings.render_dir.resolve() not in path.parents or not path.is_file():
         raise HTTPException(404, "Rendered video file is unavailable")
-    try:
-        options = json.loads(job.options_json or "{}")
-    except (TypeError, ValueError):
-        raise HTTPException(409, "Render verification record is unreadable; render it again") from None
-    if not isinstance(options, dict):
-        raise HTTPException(409, "Render verification record is unreadable; render it again")
-    if not remix_file_matches_review(path, options):
-        raise HTTPException(409, "Finished remix does not match the render record; render it again")
+    _require_intact_review_render(job, path)
     return FileResponse(path, media_type="video/mp4", filename=f"vyralx-render-{job.id}.mp4")
 
 @app.get("/api/render", dependencies=[Depends(require_api_key)])
@@ -1259,6 +1264,7 @@ def queue_publish(payload: PublishRequest, db: Session = Depends(get_db)):
     source = db.get(Source, asset.source_id) if asset.source_id else None
     if not source_is_publishable(source):
         raise HTTPException(403, "Current source record does not contain verified rights evidence")
+    _require_intact_review_render(render, render.output_path)
     try:
         render_sources = verified_render_sources(render, db)
     except ValueError as exc:
@@ -1310,8 +1316,7 @@ def execute_publish(
         raise HTTPException(409, "The selected completed render is missing")
     if not asset.rights_verified or not source_is_publishable(source):
         raise HTTPException(403, "Current source record does not contain verified rights evidence")
-    if not remix_file_matches_review(render.output_path, json.loads(render.options_json or "{}")):
-        raise HTTPException(409, "The finished remix file changed; render and review it again")
+    _require_intact_review_render(render, render.output_path)
     try:
         current_sources = verified_render_sources(render, db)
         refreshed_description = append_stock_attribution(job.description, current_sources)
