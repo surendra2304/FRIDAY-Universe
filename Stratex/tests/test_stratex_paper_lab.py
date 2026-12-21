@@ -368,3 +368,25 @@ def test_earlier_breakout_history_is_complete_and_separate(monkeypatch):
         frame = pd.DataFrame({"timestamp": bad})
         with pytest.raises(ValueError, match="2022"):
             monthly_replay.earlier_history(None, "ETHUSDT")
+
+
+def test_headerless_candles_keep_first_price(tmp_path):
+    from funding_replay import _price_chunk
+    path = tmp_path / "prices.csv"
+    path.write_text("1640995200000,10,11,9,10,1,1,0,1,0,0,0\n1641009600000,11,12,10,11,1,1,0,1,0,0,0\n")
+    assert _price_chunk(path).open.tolist() == [10, 11]
+
+
+def test_unresolved_funding_never_produces_earlier_returns(monkeypatch):
+    import monthly_replay
+    from funding_replay import UnsupportedFundingInterval
+
+    def fail(*args):
+        raise UnsupportedFundingInterval("requires fixed interval")
+
+    monkeypatch.setattr(monthly_replay, "load_archive", fail)
+    rows = list(monthly_replay.continuous(None, history=monthly_replay.earlier_history))
+    assert len(rows) == 3
+    assert all(row["evidence_status"] == "UNSUPPORTED" and "net_pnl" not in row for row in rows)
+    with pytest.raises(UnsupportedFundingInterval):
+        next(monthly_replay.continuous(None))
