@@ -325,13 +325,20 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
                 }
 
     # 2. Action = Research / Query
-    query = (
-        payload.get("query")
-        or payload.get("question")
-        or payload.get("prompt")
-        or payload.get("topic")
-        or "Macro intelligence"
-    )
+    query_fields = ("query", "question", "prompt", "topic")
+    query_field = next((field for field in query_fields if field in payload), None)
+    if query_field is None:
+        # The legacy no-query request intentionally lists recent scoped runs.
+        query, query_terms = "Macro intelligence", []
+    else:
+        query = payload[query_field]
+        if not isinstance(query, str) or len(query) > 1_000:
+            raise HTTPException(422, "Research query must be text of at most 1000 characters")
+        query = query.strip()
+        words = (word.strip(".,:;!?()[]{}\\\"'") for word in query.split())
+        query_terms = [word for word in words if any(char.isalnum() for char in word)][:6]
+        if not query_terms:
+            raise HTTPException(422, "Research query must contain a letter or number")
 
     async with sessionmaker() as session:
         # Restrict summaries to completed runs owned by this integration key (or all runs for admins).
@@ -341,13 +348,11 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
         if not is_admin:
             run_stmt = run_stmt.where(ResearchRun.created_by == api_key.name)
 
-        query_terms = [word.strip(".,:;!?()[]{}\"'").lower() for word in query.split()]
-        query_terms = [word for word in query_terms if len(word) >= 3][:6]
-        if query_terms and query.lower() != "macro intelligence":
+        if query_terms:
             from sqlalchemy import or_
 
             run_stmt = run_stmt.where(
-                or_(*(ResearchRun.objective.ilike(f"%{word}%") for word in query_terms))
+                or_(*(ResearchRun.objective.icontains(word, autoescape=True) for word in query_terms))
             )
         run_stmt = run_stmt.order_by(ResearchRun.created_at.desc()).limit(20)
         run_ids = list((await session.execute(run_stmt)).scalars().all())
@@ -493,6 +498,7 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
             "findings_count": len(findings_items),
             "lookup": {
                 "kind": "canonical_store_lookup",
+                "query_mode": "keyword_match" if query_terms else "recent_scoped_runs",
                 "fresh_research": False,
                 "matched_run_ids": completed_run_ids,
                 **census_fields,
