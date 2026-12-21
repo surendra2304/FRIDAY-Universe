@@ -7,7 +7,8 @@ esbuild.build({
     contents: `
       import {createRoot} from "react-dom/client";
       import {VoiceCall} from "./components/VoiceCall";
-      createRoot(document.querySelector("main")).render(<VoiceCall />);
+      window.controls = {current:null};
+      createRoot(document.querySelector("main")).render(<VoiceCall linkRef={window.controls} />);
     `,
     resolveDir: ui, loader: "tsx",
   },
@@ -35,14 +36,14 @@ esbuild.build({
             async startAudio() {}
             async disconnect() {
               this.state = "disconnected";
-              await this.events.Disconnected();
+              await this.events.Disconnected?.();
             }
           }
           export const Track = {Kind:{Audio:"audio"}};
           export const RoomEvent = new Proxy({}, {get: (o,k) => k});
           export const ConnectionState = {Connected:"connected"};
         ` : `
-          export const requestJson = async () => ({});
+          export const requestJson = async () => window.tokenGate ? window.tokenGate() : ({});
           export const fetchWorker = async () => null, apiBase = () => "", durationClock = () => "";
         `,
       }));

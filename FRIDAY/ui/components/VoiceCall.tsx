@@ -85,6 +85,7 @@ export function VoiceCall({
   /* Intentional-end guard: a line the owner closed on purpose must
      never pull itself back through the drop-reconnect path. */
   const intentionalEndRef = useRef(false);
+  const callGenerationRef = useRef(0);
   const lastVoiceRef = useRef<number>(0);
 
   const phase: VoicePhase =
@@ -248,6 +249,10 @@ export function VoiceCall({
     setPeerSpeaking(false);
     setMicSpeaking(false);
     setAudioBlocked(false);
+    // A redial resets intentionalEndRef. Only this generation may publish
+    // audio, reconnect, or update the shared controls after an await.
+    const generation = ++callGenerationRef.current;
+    const superseded = () => generation !== callGenerationRef.current;
     intentionalEndRef.current = false;
     mutedIntentRef.current = false;
     setMicPending(false);
@@ -278,12 +283,15 @@ export function VoiceCall({
       const body = await requestJson<{ server_url: string; token: string }>(
         `/api/livekit/token?room=${encodeURIComponent(roomName)}&identity=${encodeURIComponent(identity)}`,
       );
-      if (intentionalEndRef.current) return;
+      if (intentionalEndRef.current || superseded()) return;
 
       let lastRtt: number | null = null;
       let lastLoss: number | null = null;
       const bindRoomMediaHandlers = (targetRoom: Room) => {
+        const ownsAudio = () => !superseded() && !intentionalEndRef.current &&
+          (roomRef.current === targetRoom || connectingRoomRef.current === targetRoom);
         const attachAudio = (track: Track) => {
+          if (!ownsAudio()) return;
           if (track.kind !== Track.Kind.Audio || track.attachedElements.length > 0) return;
           const element = track.attach() as HTMLAudioElement;
           element.setAttribute("data-livekit", "true");
@@ -292,6 +300,7 @@ export function VoiceCall({
           element.volume = 1.0;
           document.body.appendChild(element);
           element.play().catch(() => {
+            if (!ownsAudio()) return;
             setAudioBlocked(true);
             void targetRoom.startAudio().catch(() => {});
           });
@@ -377,7 +386,9 @@ export function VoiceCall({
       };
 
       const settleClosed = async (duration: number) => {
+        if (superseded()) return;
         await postDiagnostics(duration > 0 ? (lastRtt != null && lastRtt < 250 ? "good" : "degraded") : "no-session-yet", duration);
+        if (superseded()) return;
         roomRef.current = null;
         clearAudioElements();
         setPeerSpeaking(false);
@@ -390,7 +401,7 @@ export function VoiceCall({
       const bindDisconnectHandler = (targetRoom: Room) => targetRoom.on(RoomEvent.Disconnected, async () => {
         /* A failed opening owns its own cleanup and its error —
            it was never a live session, so no reconnect, no overwrite. */
-        if (startupFailed) return;
+        if (startupFailed || superseded()) return;
         if (!startupComplete) {
           startupDisconnected = true;
           return;
@@ -414,14 +425,14 @@ export function VoiceCall({
           setMessage(`The line stumbled — pulling it back (${reconnectAttempts}/${MAX_RECONNECT})…`);
           try {
             await new Promise((r) => window.setTimeout(r, 1000 * reconnectAttempts));
-            if (!intentionalEndRef.current && !roomRef.current) {
+            if (!superseded() && !intentionalEndRef.current && !roomRef.current) {
               const fresh = new Room({ adaptiveStream: true, dynacast: true });
               connectingRoomRef.current = fresh;
               void fresh.startAudio().catch(() => {});
               bindRoomMediaHandlers(fresh);
               bindDisconnectHandler(fresh);
               await fresh.connect(body.server_url, body.token);
-              if (intentionalEndRef.current) {
+              if (intentionalEndRef.current || superseded()) {
                 await fresh.disconnect();
                 if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;
                 return;
@@ -429,7 +440,7 @@ export function VoiceCall({
               if (!mutedIntentRef.current) {
                 await fresh.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
               }
-              if (intentionalEndRef.current) {
+              if (intentionalEndRef.current || superseded()) {
                 await fresh.disconnect();
                 if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;
                 return;
@@ -451,7 +462,7 @@ export function VoiceCall({
             /* fall through to the honest closed path */
           } finally {
             reconnecting = false;
-            if (connectingRoomRef.current && connectingRoomRef.current !== roomRef.current) {
+            if (!superseded() && connectingRoomRef.current && connectingRoomRef.current !== roomRef.current) {
               const pendingRoom = connectingRoomRef.current;
               connectingRoomRef.current = null;
               void pendingRoom.disconnect();
@@ -465,11 +476,11 @@ export function VoiceCall({
       bindDisconnectHandler(room);
       connectingRoomRef.current = room;
       await room.connect(body.server_url, body.token);
-      if (intentionalEndRef.current || startupDisconnected) {
+      if (intentionalEndRef.current || superseded() || startupDisconnected) {
         throw new Error("The line was closed while it was opening.");
       }
       await room.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
-      if (intentionalEndRef.current || startupDisconnected) {
+      if (intentionalEndRef.current || superseded() || startupDisconnected) {
         throw new Error("The line dropped while it was opening. Try again.");
       }
 
@@ -488,7 +499,7 @@ export function VoiceCall({
       const wasIntentionalEnd = intentionalEndRef.current;
       startupFailed = true;
       if (connectingRoomRef.current === room) connectingRoomRef.current = null;
-      intentionalEndRef.current = true;
+      if (!superseded()) intentionalEndRef.current = true;
       /* roomRef is only assigned once the mic publishes; the
          locally allocated room is cleaned up either way, and a
          cleanup failure never masks the original error. */
@@ -497,6 +508,7 @@ export function VoiceCall({
       } catch {
         /* keep the original error */
       }
+      if (superseded()) return;
       roomRef.current = null;
       clearAudioElements();
       if (wasIntentionalEnd) {
@@ -578,7 +590,7 @@ export function VoiceCall({
       {audioBlocked && (
         <p className="voice-note">Your browser is holding the sound back — tap once anywhere, then start again.</p>
       )}
-      <p className="voice-note">The mic stays open for the whole conversation. English and Telugu both work.</p>
+      <p className="voice-note">Speak in English, Telugu or both. Use the microphone button to mute or unmute.</p>
     </div>
   );
 }
