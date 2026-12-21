@@ -116,10 +116,6 @@ def _active_specialist_count() -> int:
 
 
 
-@health_router.get("/health", status_code=status.HTTP_200_OK)
-
-@health_router.head("/health", status_code=status.HTTP_200_OK)
-
 def _runtime_check() -> dict:
     """Report the interpreter/venv this process runs under and whether the
     paths exist. Also scan systemd drop-ins for ExecStart targets that do
@@ -179,6 +175,10 @@ def _runtime_check() -> dict:
         "cause": cause,
     }
 
+
+@health_router.get("/health", status_code=status.HTTP_200_OK)
+
+@health_router.head("/health", status_code=status.HTTP_200_OK)
 
 async def basic_health():
 
@@ -597,4 +597,3 @@ async def prometheus_metrics() -> Response:
         media_type="text/plain; version=0.0.4",
 
     )
-
