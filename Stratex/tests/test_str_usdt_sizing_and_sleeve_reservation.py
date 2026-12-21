@@ -200,6 +200,9 @@ class _GateTicker:
 
 
 class _GateAdapter:
+    def demo_stop_risk(self, expected, friction):
+        return 0.0
+
     def round_quantity(self, symbol, qty):
         return qty
 
