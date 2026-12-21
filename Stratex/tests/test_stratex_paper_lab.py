@@ -390,3 +390,39 @@ def test_unresolved_funding_never_produces_earlier_returns(monkeypatch):
     assert all(row["evidence_status"] == "UNSUPPORTED" and "net_pnl" not in row for row in rows)
     with pytest.raises(UnsupportedFundingInterval):
         next(monthly_replay.continuous(None))
+
+
+def test_ha_next_open_distances_and_costs():
+    from ha_validation import Bracket
+    candles = pd.DataFrame({"open": [90., 100., 100.], "high": [95., 104., 101.],
+                            "low": [87., 99., 97.], "close": [92., 102., 100.],
+                            "volume": [1., 1., 1.]})
+    result = evaluate_candidate(candles, "ha", signal_fn=lambda h: Bracket("BUY", 2., 4.)
+                                if len(h) == 1 else None)
+    trade, = result["trades"]
+    assert trade["entry_price"] == 100
+    assert trade["exit_price"] == 104
+    assert trade["net_pnl"] < trade["gross_pnl"]
+
+
+@pytest.mark.parametrize("variant", ["one", "two"])
+def test_ha_future_candles_do_not_change_prior_signals(variant):
+    from ha_validation import prepare
+    close = pd.Series(range(100, 450), dtype=float)
+    data = pd.DataFrame({"open": close - .5, "high": close + 1., "low": close - 1.,
+                         "close": close, "volume": 1.})
+    for filtered in (True, False):
+        before = prepare(data.iloc[:300], variant, filtered)
+        assert before and min(before) >= 260
+        data.loc[300:, "high"] *= 20
+        after = prepare(data, variant, filtered)
+        assert before == {i: signal for i, signal in after.items() if i < 300}
+
+
+def test_ha_filter_uses_only_trailing_direction():
+    from ha_validation import prepare
+    close = pd.Series([500. - i for i in range(270)] + list(range(231, 251)))
+    data = pd.DataFrame({"open": close - .5, "high": close + 1., "low": close - 1.,
+                         "close": close, "volume": 1.})
+    assert prepare(data, "one", False)[289].side == "BUY"
+    assert 289 not in prepare(data, "one", True)
