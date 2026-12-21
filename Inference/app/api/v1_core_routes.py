@@ -1752,6 +1752,9 @@ async def chat_completions(req: ChatCompletionRequest):
             )
         )
 
+    def _result_has_text(result) -> bool:
+        return isinstance(result.content, str) and bool(result.content.strip())
+
     def _attempt_failed(result) -> bool:
         # TASK-REL-043 containment: an attempt failed the owner's policy
         # when the provider stack reports it degraded — OR when it
@@ -1767,7 +1770,7 @@ async def chat_completions(req: ChatCompletionRequest):
         # once with the next-best suitable model, and otherwise gets the
         # honest 503 below — never passed through silently. The 'auto'
         # policy path is exempt: delegating the choice is its contract.
-        if result.degraded:
+        if result.degraded or not _result_has_text(result):
             return True
         if req.model == "auto":
             return False
@@ -1800,10 +1803,10 @@ async def chat_completions(req: ChatCompletionRequest):
                 return
             served_model = (result.model_used or "").lower()
             if attempted_model == "auto":
-                if not result.degraded and served_model in _CATALOG_PROVIDERS:
+                if not result.degraded and _result_has_text(result) and served_model in _CATALOG_PROVIDERS:
                     model_servability_tracker.record_serve(served_model)
                 return
-            if result.degraded:
+            if result.degraded or not _result_has_text(result):
                 model_servability_tracker.record_outcome(attempted_model, "failed")
             elif served_model == attempted_model.lower():
                 model_servability_tracker.record_outcome(attempted_model, "served")
@@ -1879,18 +1882,19 @@ async def chat_completions(req: ChatCompletionRequest):
         # completion, presenting an infrastructure failure as a successful
         # answer. Fail honestly instead, in the REL-026 shape: a retryable
         # error naming the requested route and the public failure reason.
+        empty = not res.degraded and not _result_has_text(res)
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={
                 "error": {
-                    "message": res.error
+                    "message": "The provider returned no text." if empty else res.error
                     or (
                         "No provider could answer this request."
                         if res.degraded
                         else "The request could only be served by a model outside the verified catalogue, which the model-selection policy does not allow."
                     ),
                     "type": "gateway_error",
-                    "code": "provider_degraded",
+                    "code": "empty_completion" if empty else "provider_degraded",
                 },
                 "requested_model": req.model,
                 "requested_provider": exec_provider,
