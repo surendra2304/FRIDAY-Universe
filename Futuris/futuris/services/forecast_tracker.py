@@ -48,6 +48,7 @@ Honesty rules (the FUT-002/003/004 standard):
 
 from __future__ import annotations
 
+import fnmatch
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -58,6 +59,7 @@ from uuid import UUID, uuid4
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from futuris.core.enums import EvidenceClass
 from futuris.core.schemas import Forecast, Outcome
 from futuris.evaluation.metrics import interval_coverage, interval_width, mae, rmse
 from futuris.storage.models import ForecastScoreModel
@@ -86,6 +88,14 @@ ROLLING_HIT_RATE_ROW_LIMIT = 1000
 CALIBRATION_TOLERANCE = 0.05
 
 TRACKER_VERSION = "fut006-forecast-tracker/1.0"
+
+#: Stage 5 predeclared probability-scoring sample. The window and inclusion
+#: rules are fixed here before the score is read, so a thin sample cannot be
+#: presented as a skill claim after the fact.
+STAGE5_SAMPLE_NAME = "stage5-predeclared-probability-score-v1"
+STAGE5_SAMPLE_START_UTC = datetime(2026, 11, 21, 0, 0, tzinfo=UTC)
+STAGE5_SAMPLE_END_UTC = datetime(2026, 12, 22, 0, 0, tzinfo=UTC)
+STAGE5_MIN_SAMPLES = MIN_REPORT_SAMPLES
 
 #: Percentile pairs in ``Forecast.predictive_distribution`` that pin the
 #: nominal level of the stored range, widest (most standard) first.
@@ -234,6 +244,236 @@ def score_forecast(
 def _ensure_utc(dt: datetime) -> datetime:
     """Normalise a stored timestamp to aware UTC (SQLite returns naive)."""
     return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+
+
+def _resolution_rule_matches_target(rule_version: str, target: str) -> bool:
+    """Reject outcomes resolved by a rule that does not apply to the target.
+
+    TASK-FUT-043 replaced the old fleet outcomes that the capacity rule had
+    written. Those legacy rows are still in the store; they are not valid
+    ground truth for the fleet target and must not enter a score sample.
+    """
+    version = (rule_version or "").strip()
+    if version.startswith("rule:capacity_exceedance:"):
+        return fnmatch.fnmatchcase(target, "service:*:capacity_exceedance_*")
+    if version.startswith("rule:fleet_forecast_demand:"):
+        return target == "friday:fleet:forecast_demand_24h"
+    if version.startswith("rule:intelx_topic_volume:"):
+        return target == "vyralx:trends:topic_volume_24h"
+    return True
+
+
+def build_probability_score_report(
+    pairs: list[tuple[Forecast, Outcome]],
+    *,
+    sample_start: datetime = STAGE5_SAMPLE_START_UTC,
+    sample_end: datetime = STAGE5_SAMPLE_END_UTC,
+    min_samples: int = STAGE5_MIN_SAMPLES,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Score binary probability forecasts with Brier, buckets and baseline.
+
+    Sample rules are declared in the response and applied before any metric
+    is computed: outcome resolved inside the fixed UTC window, forecast is
+    LIVE (synthetic/demo/backtest rows excluded), the forecast matured before
+    resolution (fresh, not backfilled), the recorded resolution rule applies
+    to the target, and both probability and a binary outcome are present.
+    Missing binary outcomes are counted and excluded, never filled in.
+    """
+    start = _ensure_utc(sample_start)
+    end = _ensure_utc(sample_end)
+    excluded = {
+        "outside_timeframe": 0,
+        "not_live_evidence": 0,
+        "not_fresh": 0,
+        "rule_target_mismatch": 0,
+        "missing_probability": 0,
+        "missing_binary_outcome": 0,
+    }
+    probs: list[float] = []
+    actuals: list[bool] = []
+
+    for forecast, outcome in pairs:
+        resolved_at = _ensure_utc(outcome.resolved_at)
+        if resolved_at < start or resolved_at >= end:
+            excluded["outside_timeframe"] += 1
+            continue
+        if forecast.evidence_class != EvidenceClass.LIVE:
+            excluded["not_live_evidence"] += 1
+            continue
+        as_of = _ensure_utc(forecast.as_of)
+        expires_at = _ensure_utc(forecast.expires_at)
+        if resolved_at < expires_at or as_of >= expires_at:
+            excluded["not_fresh"] += 1
+            continue
+        if not _resolution_rule_matches_target(
+            outcome.resolution_rule_version, forecast.target
+        ):
+            excluded["rule_target_mismatch"] += 1
+            continue
+        if forecast.probability is None:
+            excluded["missing_probability"] += 1
+            continue
+        if outcome.event_occurred is None:
+            excluded["missing_binary_outcome"] += 1
+            continue
+        probs.append(float(forecast.probability))
+        actuals.append(bool(outcome.event_occurred))
+
+    n = len(probs)
+    sample = {
+        "name": STAGE5_SAMPLE_NAME,
+        "predeclared": True,
+        "timeframe_start_utc": start.isoformat(),
+        "timeframe_end_utc": end.isoformat(),
+        "inclusion_rules": [
+            "outcome.resolved_at inside the predeclared UTC window",
+            "forecast.evidence_class == live (no synthetic/demo/backtest rows)",
+            "forecast matured: expires_at <= outcome.resolved_at",
+            "recorded resolution rule applies to the forecast target",
+            "forecast.probability is present and outcome.event_occurred is present",
+        ],
+        "minimum_samples": min_samples,
+        "total_resolved_pairs_considered": len(pairs),
+        "resolved_count": n,
+        "excluded": excluded,
+    }
+    base: dict[str, Any] = {
+        "sample": sample,
+        "resolved_count": n,
+        "brier_score": None,
+        "ece": None,
+        "brier_baseline": {
+            "base_rate": None,
+            "base_rate_brier_score": None,
+            "coin_flip_brier_score": None,
+            "brier_skill_vs_base_rate": None,
+            "brier_skill_vs_coin_flip": None,
+        },
+        "calibration_buckets": [],
+        "sample_too_small": True,
+        "single_class_outcomes": False,
+        "skill_claim_allowed": False,
+        "skill_verdict": "insufficient_data",
+        "decision_authority": False,
+        "prediction_is_not_authorization": True,
+        "evidence_class": "derived",
+        "generated_at_utc": _ensure_utc(now or datetime.now(UTC)).isoformat(),
+    }
+    if n == 0:
+        base["status"] = "insufficient_data"
+        base["sample_note"] = (
+            "Resolved count is 0 in the predeclared sample "
+            f"({start.isoformat()} to {end.isoformat()}); no valid live binary "
+            "probability outcomes exist yet, so the sample is too small to "
+            "claim skill and no score is claimed."
+        )
+        return base
+
+    brier = sum((p - (1.0 if y else 0.0)) ** 2 for p, y in zip(probs, actuals)) / n
+    base_rate = sum(1 for y in actuals if y) / n
+    base_rate_brier = base_rate * (1.0 - base_rate)
+    coin_flip_brier = sum((0.5 - (1.0 if y else 0.0)) ** 2 for y in actuals) / n
+    skill_base = 1.0 - (brier / base_rate_brier) if base_rate_brier > 0 else None
+    skill_coin = 1.0 - (brier / coin_flip_brier) if coin_flip_brier > 0 else None
+
+    buckets: list[dict[str, Any]] = []
+    ece_terms: list[float] = []
+    for index in range(10):
+        lower = index / 10.0
+        upper = (index + 1) / 10.0
+        in_bin = [
+            (p, y)
+            for p, y in zip(probs, actuals)
+            if (lower <= p < upper if index < 9 else lower <= p <= upper)
+        ]
+        count = len(in_bin)
+        if count:
+            mean_pred = sum(p for p, _ in in_bin) / count
+            observed_rate = sum(1 for _, y in in_bin if y) / count
+            gap = observed_rate - mean_pred
+            ece_terms.append((count / n) * abs(gap))
+            bucket = {
+                "bin_lower": round(lower, 2),
+                "bin_upper": round(upper, 2),
+                "n": count,
+                "mean_predicted": round(mean_pred, 4),
+                "observed_rate": round(observed_rate, 4),
+                "gap": round(gap, 4),
+            }
+        else:
+            bucket = {
+                "bin_lower": round(lower, 2),
+                "bin_upper": round(upper, 2),
+                "n": 0,
+                "mean_predicted": None,
+                "observed_rate": None,
+                "gap": None,
+            }
+        buckets.append(bucket)
+
+    ece = sum(ece_terms) if ece_terms else None
+    sample_too_small = n < min_samples
+    single_class = len(set(actuals)) < 2
+    if sample_too_small:
+        verdict = "insufficient_data"
+        status = "insufficient_data"
+        note = (
+            f"Resolved count is {n} in the predeclared sample "
+            f"({start.isoformat()} to {end.isoformat()}). This is below the "
+            f"minimum {min_samples}; the sample is too small to claim skill."
+        )
+        if single_class:
+            note += f" All {n} outcomes are {actuals[0]} (one class)."
+    elif single_class:
+        verdict = "withheld_single_class_outcomes"
+        status = "measured"
+        note = (
+            f"Resolved count is {n} in the predeclared sample "
+            f"({start.isoformat()} to {end.isoformat()}). All {n} outcomes are "
+            f"{actuals[0]} (one class); the base-rate baseline is degenerate, "
+            "so no skill claim is made."
+        )
+    else:
+        status = "measured"
+        if skill_base is not None and skill_base > 0:
+            verdict = "better_than_base_rate"
+        else:
+            verdict = "not_better_than_base_rate"
+        note = (
+            f"Resolved count is {n} in the predeclared sample "
+            f"({start.isoformat()} to {end.isoformat()}). Brier={brier:.4f} vs "
+            f"base-rate baseline={base_rate_brier:.4f}; lower is better. "
+            f"Verdict: {verdict}. Evaluation only; no decision authority."
+        )
+
+    base.update(
+        {
+            "status": status,
+            "brier_score": round(brier, 4),
+            "ece": round(ece, 4) if ece is not None else None,
+            "brier_baseline": {
+                "base_rate": round(base_rate, 4),
+                "base_rate_brier_score": round(base_rate_brier, 4),
+                "coin_flip_brier_score": round(coin_flip_brier, 4),
+                "brier_skill_vs_base_rate": round(skill_base, 4)
+                if skill_base is not None
+                else None,
+                "brier_skill_vs_coin_flip": round(skill_coin, 4)
+                if skill_coin is not None
+                else None,
+            },
+            "calibration_buckets": buckets,
+            "sample_too_small": sample_too_small,
+            "single_class_outcomes": single_class,
+            "skill_claim_allowed": (not sample_too_small)
+            and (not single_class)
+            and skill_base is not None,
+            "skill_verdict": verdict,
+            "sample_note": note,
+        }
+    )
+    return base
 
 
 def build_rolling_hit_rate(

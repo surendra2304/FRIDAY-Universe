@@ -29,6 +29,7 @@ from futuris.infra.auth import AllowAnonymousRead, RequireAdmin, RequireAnalyst
 from futuris.models.adapters import STATSFORECAST_AVAILABLE, StatsForecastUnavailableError
 from futuris.presentation.uncertainty import forecast_presentation
 from futuris.scenarios.spec import ScenarioSpec
+from futuris.services.forecast_tracker import build_probability_score_report
 from futuris.storage.repositories import (
     EventRepository,
     ForecastRepository,
@@ -443,6 +444,26 @@ async def list_forecasts(
         )
         for i in items
     ]
+
+
+@router.get(
+    "/score",
+    summary="Score forecasts against real resolved outcomes",
+)
+async def get_forecast_score(
+    user: AllowAnonymousRead,
+    outcome_repo: OutcomeRepository = Depends(get_outcome_repo),
+) -> dict[str, Any]:
+    """Stage 5 probability scoring over a predeclared sample and timeframe.
+
+    Returns Brier score, calibration buckets and a base-rate/coin-flip
+    baseline. The resolved count is always shown, and a thin or single-class
+    sample states plainly that it is too small to claim skill. This route is
+    evaluation-only and carries no decision authority.
+    """
+    _ = user
+    pairs = await outcome_repo.list_resolved_with_forecasts(limit=50_000)
+    return build_probability_score_report(pairs)
 
 
 @router.get("/{forecast_id}", response_model=ForecastResponse, summary="Get Full Forecast Details")

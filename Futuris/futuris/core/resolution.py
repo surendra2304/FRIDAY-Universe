@@ -151,9 +151,12 @@ class FleetForecastDemandResolutionRuleV1:
 
     meta = ResolutionRuleMeta(
         rule_id="rule:fleet_forecast_demand",
-        version="v1.0",
+        version="v1.1",
         target_pattern="friday:fleet:forecast_demand_24h",
-        description="Resolves the daily forecast-demand count: observed = forecasts produced on the UTC day of expires_at.",
+        description=(
+            "Resolves the daily forecast-demand count and the event "
+            "observed >= high_risk_threshold from the target spec."
+        ),
     )
 
     def resolve(
@@ -185,11 +188,19 @@ class FleetForecastDemandResolutionRuleV1:
             raise ResolutionNotReadyError(msg)
 
         observed = float(day_rows["value"].iloc[0])
+        # The forecast's probability is the empirical exceedance probability
+        # for this target's declared high-risk threshold. Store the binary
+        # event only when that threshold is declared; never invent one.
+        from futuris.core.universe_domains import UNIVERSE_TARGETS
+
+        spec = UNIVERSE_TARGETS.get(forecast.target)
+        threshold = getattr(spec, "high_risk_threshold", None) if spec is not None else None
+        event_occurred = bool(observed >= float(threshold)) if threshold is not None else None
         return Outcome(
             outcome_id=uuid4(),
             forecast_id=forecast.forecast_id,
             observed_value=round(observed, 2),
-            event_occurred=None,
+            event_occurred=event_occurred,
             resolved_at=datetime.now(UTC),
             resolution_method=ResolutionMethod.AUTOMATIC,
             ambiguity_note=None,
