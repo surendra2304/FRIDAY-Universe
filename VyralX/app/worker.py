@@ -29,7 +29,7 @@ from app.media_store import (
 from app.migrations import run_additive_migrations
 from app.models import AgentTask, Asset, PublishJob, RenderJob, Source, VideoProject, utcnow
 from app.services.captions import write_ass, write_srt
-from app.services.audio_mixer import synthesize_ambient_pad_bgm
+from app.services.audio_mixer import resolve_remix_music_mood, synthesize_ambient_pad_bgm
 from app.services.viral_repurposer import remix_file_matches_review, youtube_video_id
 from app.services.remix_captions import transcribe_remix_trim
 from app.services.media_quality import analyze_media_signals
@@ -580,7 +580,9 @@ def process_render_job(job_id: int) -> None:
                 write_ass(segments, caption_path, style="ViralWhite")
                 bgm_path = settings.media_dir / "music" / f"remix-bgm-{job.id}-attempt-{job.attempts}.m4a"
                 bgm_path.parent.mkdir(parents=True, exist_ok=True)
-                synthesize_ambient_pad_bgm(bgm_path, duration + 1.0, mood=options["bgm_mood"])
+                mood, mood_source = resolve_remix_music_mood(options.get("bgm_mood", "auto"), segments)
+                options.update(remix_bgm_mood=mood, remix_bgm_mood_source=mood_source)
+                synthesize_ambient_pad_bgm(bgm_path, duration + 1.0, mood=mood)
                 if not bgm_path.is_file() or not bgm_path.stat().st_size:
                     raise RuntimeError("The background music track is unavailable")
             elif segments:

@@ -4,7 +4,9 @@ from __future__ import annotations
 import logging
 import math
 import subprocess
+import unicodedata
 from pathlib import Path
+from typing import Literal
 
 from app.config import get_settings
 
@@ -118,6 +120,44 @@ def select_bgm_track_for_tone(
 
     # Priority 3: Fall back to first audio track
     return all_files[0]
+
+
+RemixMusicMood = Literal[
+    "auto", "high_energy", "suspense_mystery", "cyber_futuristic",
+    "uplifting_cinematic", "ambient_explainer",
+]
+
+_REMIX_MOOD_CUES = {
+    "high_energy": ("sprint", "race", "workout", "speedrun", "final lap", "పందెం"),
+    "suspense_mystery": ("mystery", "clue", "haunted", "missing person", "రహస్యం"),
+    "cyber_futuristic": ("robot", "robotics", "artificial intelligence", "machine learning", "రోబోట్"),
+    "uplifting_cinematic": ("dream come true", "never give up", "comeback", "against all odds", "విజయం"),
+}
+
+
+def resolve_remix_music_mood(requested: str, captions: list[dict]) -> tuple[str, str]:
+    """Choose conservatively from caption cues, never from an unverified lead."""
+    if requested != "auto":
+        if requested not in MOOD_SYNTH_CONFIGS:
+            raise ValueError("Unknown remix background music mood")
+        return requested, "editor"
+    caption_text = unicodedata.normalize(
+        "NFKC", " ".join(str(cue.get("text", "")) for cue in captions)
+    ).casefold()
+    # Keep combining marks (for example Telugu vowel signs) inside a word.
+    caption_text = " " + " ".join("".join(
+        char if unicodedata.category(char)[0] in "LMN" else " "
+        for char in caption_text
+    ).split()) + " "
+    scores = {
+        mood: sum(f" {cue} " in caption_text for cue in cues)
+        for mood, cues in _REMIX_MOOD_CUES.items()
+    }
+    best = max(scores.values())
+    winners = [mood for mood, score in scores.items() if score == best]
+    if best and len(winners) == 1:
+        return winners[0], "captions"
+    return "ambient_explainer", "neutral_fallback"
 
 
 def synthesize_ambient_pad_bgm(
