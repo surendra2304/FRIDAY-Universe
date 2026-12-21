@@ -31,6 +31,7 @@ from app.models import AgentTask, Asset, PublishJob, RenderJob, Source, VideoPro
 from app.services.captions import write_ass, write_srt
 from app.services.audio_mixer import synthesize_ambient_pad_bgm
 from app.services.viral_repurposer import remix_file_matches_review, youtube_video_id
+from app.services.remix_captions import transcribe_remix_trim
 from app.services.media_quality import analyze_media_signals
 from app.services.montage import render_montage
 from app.services.peers import post_friday_task_completion, post_peer_json
@@ -565,8 +566,16 @@ def process_render_job(job_id: int) -> None:
                 if youtube_video_id(source.source_url) != source_video_id:
                     raise ValueError("The verified source changed since the remix was queued")
                 duration = float(options["trim_end_seconds"]) - float(options.get("trim_start_seconds", 0))
-                if not 0 < duration < 60 or not segments:
-                    raise ValueError("A Shorts remix requires valid trim and styled captions")
+                if not 0 < duration < 60:
+                    raise ValueError("A Shorts remix requires a valid trim")
+                if not segments:
+                    segments = transcribe_remix_trim(
+                        asset.file_path, float(options.get("trim_start_seconds", 0)), duration,
+                    )
+                    options["subtitle_segments"] = segments
+                    options["caption_source"] = "source_speech"
+                else:
+                    options.setdefault("caption_source", "editor")
                 caption_path = settings.data_dir / f"captions-job-{job.id}-attempt-{job.attempts}.ass"
                 write_ass(segments, caption_path, style="ViralWhite")
                 bgm_path = settings.media_dir / "music" / f"remix-bgm-{job.id}-attempt-{job.attempts}.m4a"
