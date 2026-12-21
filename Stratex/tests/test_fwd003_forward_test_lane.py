@@ -428,6 +428,9 @@ def test_forward_guard_hook_pauses_lane_strategy(monkeypatch):
 # --- Scan-path behaviour with a fake registry -------------------------------
 
 class _FakeAdapter:
+    def demo_stop_risk(self, expected, friction):
+        return 0.0
+
     def round_quantity(self, symbol, qty):
         return qty
 

@@ -331,6 +331,9 @@ class _Ticker:
 
 
 class _ExecAdapter:
+    def demo_stop_risk(self, expected, friction):
+        return 0.0
+
     def round_quantity(self, symbol, qty):
         return qty
 
@@ -769,6 +772,9 @@ def test_manager_throttled(monkeypatch, tmp_path):
 
 
 class _ScanAdapter:
+    def demo_stop_risk(self, expected, friction):
+        return 0.0
+
     def round_quantity(self, symbol, qty):
         return qty
 

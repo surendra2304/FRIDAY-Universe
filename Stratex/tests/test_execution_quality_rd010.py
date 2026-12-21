@@ -164,6 +164,9 @@ class _GateTicker:
 
 
 class _GateAdapter:
+    def demo_stop_risk(self, expected, friction):
+        return 0.0
+
     def round_quantity(self, symbol, qty):
         return qty
 
@@ -370,3 +373,28 @@ def test_tagged_demo_close_matches_both_orders_once(state_dir, issue):
     if issue == "none":
         assert row["fees"] == pytest.approx(.06)
         assert row["net_pnl"] == pytest.approx(-5.06)
+
+
+@pytest.mark.parametrize("committed", [200., 201., float("inf"), float("nan"), -1.])
+def test_other_strategies_cannot_exhaust_demo_account(_no_pause, committed):
+    engine = _GateEngine()
+    engine.venues["binance_futures"].demo_stop_risk = lambda *_: committed
+    daemon = _gate_daemon(engine, friction=None)
+    assert not daemon._execute_signal("binance_futures", "ADAUSDT", dict(_SIGNAL), "4h")
+    assert not engine.orders
+
+
+def test_demo_remaining_room_includes_cost_and_rounding(_no_pause):
+    for round_up in (False, True):
+        engine = _GateEngine()
+        adapter = engine.venues["binance_futures"]
+        adapter.demo_stop_risk = lambda *_: 197.
+        if round_up:
+            adapter.round_quantity = lambda symbol, amount: 3.
+        daemon = _gate_daemon(engine, friction=None)
+        placed = daemon._execute_signal("binance_futures", "ADAUSDT", dict(_SIGNAL), "4h")
+        assert placed is not round_up
+        if round_up:
+            assert not engine.orders
+        else:
+            assert engine.orders[0]["quantity"] == pytest.approx(3 / 1.16)

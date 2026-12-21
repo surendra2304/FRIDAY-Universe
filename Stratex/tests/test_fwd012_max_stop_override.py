@@ -59,6 +59,9 @@ class _Ticker:
 
 
 class _Adapter:
+    def demo_stop_risk(self, expected, friction):
+        return 0.0
+
     def round_quantity(self, symbol, qty):
         return qty
 
@@ -231,9 +234,8 @@ def test_override_does_not_change_sizing_math(_no_pause):
     ) is True
     qty = engine.orders[0]["quantity"]
     # FWD-006: risk_amount = venue equity x risk_per_trade = 10,000 x
-    # 0.001 = $10; size = risk / stop distance = 10 / 22. The wider stop
-    # shrinks the position; dollar risk is unchanged by the override.
-    assert qty == pytest.approx(10.0 / 22.0)
+    # 0.001 = $10. Include round-trip friction at the higher short stop.
+    assert qty == pytest.approx(10.0 / (22.0 + 122 * .0016))
 
 
 def test_narrow_stop_sizes_by_same_formula(_no_pause):
@@ -245,7 +247,7 @@ def test_narrow_stop_sizes_by_same_formula(_no_pause):
     assert daemon._execute_signal(
         "binance_futures", "BTCUSDT", sig, "1w"
     ) is True
-    assert engine.orders[0]["quantity"] == pytest.approx(10.0 / 10.0)
+    assert engine.orders[0]["quantity"] == pytest.approx(10.0 / (10.0 + 110 * .0016))
 
 
 # ----------------------------------------------------------------------
