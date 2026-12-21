@@ -111,6 +111,7 @@ def test_cross_pool_duplicate_is_flagged_by_fingerprint():
         (403, "{}", kph.KeyStatus.DEAD),
         (400, '{"error":{"status":"INVALID_ARGUMENT","message":"API key not valid"}}', kph.KeyStatus.DEAD),
         (400, '{"error":{"code":400}}', kph.KeyStatus.UNKNOWN),
+        (400, '{"error":{"message":"Invalid API Key","code":"invalid_api_key"}}', kph.KeyStatus.DEAD),
         (429, '{"error":{"status":"RESOURCE_EXHAUSTED"}}', kph.KeyStatus.EXHAUSTED),
         (402, "{}", kph.KeyStatus.EXHAUSTED),
         (503, "{}", kph.KeyStatus.TRANSIENT),
