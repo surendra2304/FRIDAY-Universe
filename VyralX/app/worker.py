@@ -35,7 +35,9 @@ from app.services.viral_repurposer import (
     is_public_destination, remix_file_matches_review, require_public_excerpt_music, youtube_video_id,
 )
 from app.services.remix_captions import transcribe_remix_trim
-from app.services.viral_bgm import render_cleared_remix_bed, select_cleared_remix_track
+from app.services.viral_bgm import (
+    render_cleared_remix_bed, require_current_remix_music_clearance, select_cleared_remix_track,
+)
 from app.services.media_quality import analyze_media_signals
 from app.services.montage import render_montage
 from app.services.peers import post_friday_task_completion, post_peer_json
@@ -792,7 +794,8 @@ def process_publish_job(job_id: int) -> None:
             if not remix_file_matches_review(render.output_path, render_options):
                 raise ValueError("The approved remix file changed; render and review it again")
             if render_options.get("remix_bgm_source") == "cleared_library":
-                raise ValueError("Review-only music render; approval-time clearance is not verified")
+                require_current_remix_music_clearance(render_options, settings)
+                raise ValueError("Review-only music render; the upload QA gate is not enabled for this remix")
             _enforce_source_excerpt_audio_policy(render_options)
             if is_public_destination(job.privacy_status, job.scheduled_at):
                 qa_report = _public_framed_render_qa(

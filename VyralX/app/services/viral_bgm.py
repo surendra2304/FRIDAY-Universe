@@ -272,8 +272,8 @@ def is_real_track_label(label: str) -> bool:
     return str(label or "").split(":")[0] in ("growth", "monetisation")
 
 
-def select_cleared_remix_track(mood: str, settings: Any = None) -> dict[str, Any] | None:
-    """Use only an explicitly cleared, exact-mood track from the active library."""
+def _cleared_remix_tracks(mood: str, settings: Any = None):
+    """Yield explicitly cleared, exact-mood entries, not bare library files."""
     settings = settings or get_settings()
     folder = library_dir(settings).resolve()
     for track in load_catalog(settings):
@@ -300,11 +300,35 @@ def select_cleared_remix_track(mood: str, settings: Any = None) -> dict[str, Any
             continue
         if resolved.parent != folder:
             continue
-        return {
-            "path": resolved, "title": track["title"], "artist": track["artist"],
+        yield {
+            "path": resolved, "file": track["file"], "title": track["title"], "artist": track["artist"],
             "sha256": digest, "evidence_url": reference,
         }
-    return None
+
+
+def select_cleared_remix_track(mood: str, settings: Any = None) -> dict[str, Any] | None:
+    """Choose an explicitly cleared, exact-mood track for a fresh render."""
+    return next(_cleared_remix_tracks(mood, settings), None)
+
+
+def require_current_remix_music_clearance(options: dict, settings: Any = None) -> None:
+    """Require the exact rendered track, catalog grant, and current library bytes."""
+    if options.get("remix_bgm_source") != "cleared_library":
+        return
+    recorded = options.get("remix_bgm_track")
+    mood = options.get("remix_bgm_mood")
+    if isinstance(recorded, dict) and isinstance(mood, str) and mood:
+        try:
+            for candidate in _cleared_remix_tracks(mood, settings):
+                if any(recorded.get(k) != candidate[k]
+                       for k in ("file", "title", "artist", "sha256", "evidence_url")):
+                    continue
+                with candidate["path"].open("rb") as music:
+                    if hashlib.file_digest(music, "sha256").hexdigest() == candidate["sha256"]:
+                        return
+        except (OSError, TypeError, ValueError, RuntimeError):
+            pass  # An unreadable or malformed catalog is not proof of current clearance.
+    raise ValueError("The reviewed remix music clearance or file changed; choose a currently cleared track and render again")
 
 
 def render_cleared_remix_bed(source: Path, destination: Path, seconds: float, settings: Any) -> None:

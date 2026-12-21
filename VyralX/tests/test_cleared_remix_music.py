@@ -109,8 +109,13 @@ def test_cleared_library_music_is_mixed_from_staged_bytes_or_falls_back(tmp_path
         "source": "cleared_library", "mood": "ambient_explainer",
         "track_title": "Fixture music", "review_only": True,
     }
+    monkeypatch.setattr(main, "settings", settings)
+    with pytest.raises(HTTPException, match="clearance or file changed"):
+        main._preflight_public_publish(options, "private")
+    approved.write_bytes(original)
     with pytest.raises(HTTPException, match="Review-only"):
         main._preflight_public_publish(options, "private")
+    approved.write_bytes(b"changed after review")
 
     job.attempts += 1
     job.status = "queued"

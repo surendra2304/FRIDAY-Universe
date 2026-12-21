@@ -51,6 +51,7 @@ from app.security import require_api_key
 from app.services.probe import probe_media
 from app.services.discovery import discover_youtube_videos
 from app.services.audio_mixer import RemixMusicMood
+from app.services.viral_bgm import require_current_remix_music_clearance
 from app.services.viral_repurposer import (
     is_public_destination, remix_file_matches_review, require_public_excerpt_music,
     search_top_viral_shorts, youtube_video_id,
@@ -1275,7 +1276,11 @@ def list_renders(db: Session = Depends(get_db)):
 
 def _preflight_public_publish(options: dict, privacy_status: str, scheduled_at: object = None) -> None:
     if options.get("remix_bgm_source") == "cleared_library":
-        raise HTTPException(409, "Review-only music render; upload requires approval-time music clearance verification")
+        try:
+            require_current_remix_music_clearance(options, settings)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
+        raise HTTPException(409, "Review-only music render; the upload QA gate is not enabled for this remix")
     if is_public_destination(privacy_status, scheduled_at):
         try:
             require_public_excerpt_music(options)
