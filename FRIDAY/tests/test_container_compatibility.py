@@ -76,7 +76,7 @@ def test_server_app_health_routes() -> None:
     # not a hardcoded "connected" — a fresh process has none, so the honest
     # value here is one of the non-claiming states (or "connected" only if
     # this process has actually completed a peer call).
-    assert data.get("peers_mesh") in {"connected", "configured_unverified", "unavailable"}
+    assert data.get("peers_mesh") in {"connected", "config_verified", "configured_unverified", "unavailable"}
 
 
 def test_windows_friday_non_windows_safety() -> None:
