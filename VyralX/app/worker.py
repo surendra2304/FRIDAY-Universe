@@ -440,6 +440,12 @@ def _verify_rendered_video(rendered_path: str, expected: Path, options: dict) ->
     duration = float(meta.get("duration_seconds") or 0.0)
     if not math.isfinite(duration) or duration <= 0 or min(meta["width"], meta["height"]) <= 0:
         raise ValueError("Rendered output has no verifiable video stream and duration")
+    if options.get("remix_source_video_id"):
+        requested = float(options["trim_end_seconds"]) - float(options.get("trim_start_seconds", 0))
+        # Allow a little encoder/container rounding, but do not mark a
+        # truncated or overlong clip as the reviewable requested edit.
+        if not 0 < requested < 60 or duration >= 60 or abs(duration - requested) > 0.25:
+            raise ValueError("Rendered Shorts duration does not match the requested trim")
     # A retry must not inherit an older attempt's measurements.
     options.pop("signal_analysis", None)
     try:
