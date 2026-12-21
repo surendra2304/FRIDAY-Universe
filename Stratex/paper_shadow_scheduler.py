@@ -229,13 +229,26 @@ class ShadowPaperScheduler:
                         expected += step
 
                 for index in indices:
-                    decision = trial.process_closed_candle(
-                        strategy,
-                        stream_symbol,
-                        stream_timeframe,
-                        candles.iloc[: index + 1],
-                    )
-                    if decision["decision"] != "DUPLICATE_OR_OUT_OF_ORDER":
+                    try:
+                        decision = trial.process_closed_candle(
+                            strategy,
+                            stream_symbol,
+                            stream_timeframe,
+                            candles.iloc[: index + 1],
+                        )
+                        advanced = decision["decision"] != "DUPLICATE_OR_OUT_OF_ORDER"
+                    except Exception as exc:
+                        # The trial may already contain other fills and cursor
+                        # changes. Drop the whole uncommitted batch and retry
+                        # from the last durable state on the next poll.
+                        self._set_status(
+                            "DEGRADED",
+                            f"{strategy}/{symbol}/{timeframe}:paper_evaluation:{type(exc).__name__}",
+                            shadow_paper_last_cycle_at=dt.datetime.now(dt.timezone.utc).isoformat(),
+                            shadow_paper_uncommitted_transitions=transitions,
+                        )
+                        return False
+                    if advanced:
                         transitions += 1
                         cycle_decisions.append(decision)
 

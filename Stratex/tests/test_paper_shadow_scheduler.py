@@ -396,3 +396,67 @@ def test_conflicting_closed_candle_does_not_advance_and_clean_retry_recovers(mon
     assert seen == [pd.Timestamp(rows[-1][0], unit="ms", tz="UTC")]
     assert scheduler.process_once() is False
     assert store.save_calls == 2
+
+
+def test_paper_evaluation_failure_retries_whole_batch_from_durable_cursor(monkeypatch, tmp_path):
+    import paper_shadow_scheduler as scheduler_module
+    from paper_engine.paper_fill_reconciliation import read_paper_fills, record_paper_fill_once
+
+    ledger = str(tmp_path / "replayed-fills.jsonl")
+    monkeypatch.setattr(scheduler_module, "record_paper_fill_once", lambda fill: record_paper_fill_once(fill, ledger))
+    rows, now_ms = make_klines(count=4, now_offset_ms=2)
+    for row in rows:
+        row[2] = "110"
+    stream = ("adx_ema", "BTCUSDT", "4h")
+    timestamps = [pd.Timestamp(row[0], unit="ms", tz="UTC") for row in rows]
+    client = ReadOnlyPublicClient(rows[:2])
+    store = FakeMemora()
+    scheduler = ShadowPaperScheduler(
+        store=store, market_data_client=client, streams=(stream,),
+        now_ms=lambda: now_ms, enabled=True,
+    )
+    monkeypatch.setattr(processor_module, "_add_strategy_features", lambda _name, frame: frame)
+    monkeypatch.setattr(processor_module, "_get_signal", lambda *_: type("NoSignal", (), {"side": None})())
+    assert scheduler.process_once() is True
+    assert scheduler.processor.last_timestamps[stream] == timestamps[1]
+    scheduler.processor.pending_entries[stream] = {
+        "signal_id": "retry-fixture", "side": "BUY", "stop": 99.5, "target": None,
+    }
+    saved = store.save_calls
+    first_state = _snapshot_processor(scheduler.processor)
+    original = processor_module.ShadowPaperProcessor.process_closed_candle
+    processed = []
+    fail = True
+
+    def process(trial, *args):
+        timestamp = args[-1].iloc[-1]["timestamp"]
+        processed.append(timestamp)
+        decision = original(trial, *args)
+        if fail and timestamp == timestamps[3]:
+            raise RuntimeError("private fixture detail")
+        return decision
+
+    monkeypatch.setattr(processor_module.ShadowPaperProcessor, "process_closed_candle", process)
+    client.rows = rows
+    assert scheduler.process_once() is False
+    assert store.save_calls == saved
+    assert read_paper_fills(ledger) == []
+    assert _snapshot_processor(scheduler.processor) == first_state
+    status = scheduler.get_status()
+    assert status["shadow_paper_status"] == "DEGRADED"
+    assert status["shadow_paper_reason"].endswith(":paper_evaluation:RuntimeError")
+    assert "private fixture detail" not in status["shadow_paper_reason"]
+    assert status["shadow_paper_uncommitted_transitions"] == 1
+
+    fail = False
+    assert scheduler.process_once() is True
+    assert scheduler.processor.last_timestamps[stream] == timestamps[3]
+    assert scheduler.get_status()["shadow_paper_candles_processed"] == 3
+    assert scheduler.get_status()["shadow_paper_uncommitted_transitions"] == 0
+    assert store.save_calls == saved + 1
+    assert processed == timestamps[2:] + timestamps[2:]
+    fills = read_paper_fills(ledger)
+    assert len(fills) == 2
+    assert {row["fill_id"].rsplit(":", 1)[-1] for row in fills} == {"entry", "exit"}
+    assert scheduler.process_once() is False
+    assert read_paper_fills(ledger) == fills
