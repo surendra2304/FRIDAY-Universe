@@ -215,6 +215,7 @@ function retryHarness({ outcomes, muted = false, replaceCall = false, ageMs = 0,
   const initialConnectionTime = 1_000_000;
   const connectedAtRef = {current: initialConnectionTime};
   let clock = initialConnectionTime + ageMs;
+  const lastActivityRef = {current: clock - idleAgeMs};
   let owns = true;
   class Room {
     state = "disconnected";
@@ -232,9 +233,8 @@ function retryHarness({ outcomes, muted = false, replaceCall = false, ageMs = 0,
     /const bindDisconnectHandler = \(targetRoom: Room\) => targetRoom\.on\(RoomEvent\.Disconnected, async \(\) => \{([\s\S]*?)\n      \}\);/,
   )?.[1].replace("let attemptRoom: Room | null", "let attemptRoom");
   const run = new Function("targetRoom", "roomRef", "connectingRoomRef", "intentionalEndRef", "Room",
-    "window", "state", "ownsCall", "mutedRef", "Date", "connectedAtRef", "idleAgeMs", `return (async () => {
+    "window", "state", "ownsCall", "mutedRef", "Date", "connectedAtRef", "lastActivityRef", `return (async () => {
       const sessionStartRef = {current: Date.now()};
-      const lastActivityRef = {current: Date.now() - idleAgeMs};
       const ConnectionState = { Connected: "connected" };
       const body = { server_url: "synthetic", token: "synthetic" };
       const MIC_CAPTURE_OPTIONS = {};
@@ -254,9 +254,9 @@ function retryHarness({ outcomes, muted = false, replaceCall = false, ageMs = 0,
     onBackoff?.(() => { intentionalEndRef.current = true; });
     resolve();
   }};
-  return { state, anotherCall, roomRef, connectingRoomRef, connectedAtRef, initialConnectionTime,
+  return { state, anotherCall, roomRef, connectingRoomRef, connectedAtRef, initialConnectionTime, lastActivityRef,
     run: () => run(roomRef.current, roomRef, connectingRoomRef, intentionalEndRef, Room,
-      window, state, () => owns, { current: muted }, { now: () => clock }, connectedAtRef, idleAgeMs) };
+      window, state, () => owns, { current: muted }, { now: () => clock }, connectedAtRef, lastActivityRef) };
 }
 
 test("a failed first reconnect retries once and recovers without publishing a muted mic", async () => {
@@ -562,4 +562,14 @@ test("empty updates in a replacement room do not inherit the old room's speaking
   h.clock.now = 8_100;
   fresh.emit("ActiveSpeakersChanged", [{ identity: "friday-agent" }]);
   assert.equal(h.lastActivityRef.current, 8_100);
+});
+
+
+test("a quiet successful reconnect keeps the existing idle deadline", async () => {
+  const h = retryHarness({ outcomes: [true], ageMs: 121_000, idleAgeMs: 118_000 });
+  const lastSpeech = h.lastActivityRef.current;
+  await h.run();
+  assert.equal(h.roomRef.current.state, "connected");
+  assert.equal(h.state.publishedMic, 1);
+  assert.equal(h.lastActivityRef.current, lastSpeech);
 });

@@ -489,7 +489,8 @@ export function VoiceCall({
               }
               roomRef.current = fresh;
               connectingRoomRef.current = null;
-              lastActivityRef.current = Date.now();
+              // A transport reconnect is not conversation activity.
+              // Keep the original quiet deadline until someone speaks.
               setStatus("connected");
               setMessage("Back. Where were we?");
               return;
