@@ -196,3 +196,46 @@ def test_legacy_malformed_manifest_does_not_hide_valid_checkpoints(project):
     invalid_manifest.parent.mkdir()
     invalid_manifest.write_text("[]", encoding="utf-8")
     assert [cp.id for cp in list_checkpoints(store)] == [valid.id]
+
+
+def test_rollback_restores_a_file_replaced_by_a_directory(project):
+    proj, store = project
+    checkpoint = create_checkpoint(proj, store)
+    (proj / "main.py").unlink()
+    _write(proj, "main.py/nested/generated.txt", "generated")
+    assert (proj / "main.py").is_dir()
+
+    diff = rollback(proj, store, checkpoint.id)
+    assert diff.added == ["main.py/nested/generated.txt"]
+    assert diff.deleted == ["main.py"]
+    assert (proj / "main.py").read_text() == "print('v1')\n"
+    assert diff_since_checkpoint(proj, store, checkpoint.id).is_clean
+
+
+def test_blocking_directory_with_excluded_content_is_untouched(project):
+    proj, store = project
+    checkpoint = create_checkpoint(proj, store)
+    (proj / "main.py").unlink()
+    _write(proj, "main.py/nested/generated.txt", "generated")
+    _write(proj, "main.py/.cache/preserved.txt", "not tracked")
+    _write(proj, "unrelated.txt", "keep on failed preflight")
+    before = project_snapshot(proj)
+
+    with pytest.raises(CheckpointError, match="untracked directory"):
+        rollback(proj, store, checkpoint.id)
+    assert project_snapshot(proj) == before
+    assert (proj / "main.py/.cache/preserved.txt").read_text() == "not tracked"
+
+
+
+def test_rollback_restores_directory_replaced_by_flat_file(project):
+    proj, store = project
+    checkpoint = create_checkpoint(proj, store)
+    (proj / "lib/util.py").unlink()
+    (proj / "lib").rmdir()
+    _write(proj, "lib", "temporary flat file")
+
+    diff = rollback(proj, store, checkpoint.id)
+    assert diff.added == ["lib"]
+    assert diff.deleted == ["lib/util.py"]
+    assert (proj / "lib/util.py").read_text() == "X = 1\n"

@@ -38,7 +38,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List
 
-from app.verification.source_integrity import project_snapshot
+from app.verification.source_integrity import EXCLUDED, project_snapshot
 
 _ENTRY_POINT_NAMES = frozenset(
     {
@@ -239,6 +239,33 @@ def diff_since_checkpoint(
     return CheckpointDiff(added=added, modified=modified, deleted=deleted)
 
 
+def _directories_blocking_restore(project: Path, restore_paths: list[str], added: list[str]) -> list[Path]:
+    """Preflight a file replaced by a directory before removing any project files."""
+    added_paths = set(added)
+    directories: set[Path] = set()
+
+    def walk_error(exc: OSError) -> None:
+        raise CheckpointError("cannot inspect a directory blocking rollback") from exc
+
+    for rel in restore_paths:
+        target = project / rel
+        if not target.is_dir():
+            continue
+        for root, child_dirs, names in os.walk(target, onerror=walk_error, followlinks=False):
+            folder = Path(root)
+            directories.add(folder)
+            for name in child_dirs:
+                child = folder / name
+                if name in EXCLUDED or child.is_symlink():
+                    raise CheckpointError(f"untracked directory blocks restoring {rel}")
+            for name in names:
+                child = folder / name
+                relative = child.relative_to(project).as_posix()
+                if relative not in added_paths or child.is_symlink():
+                    raise CheckpointError(f"untracked file blocks restoring {rel}")
+    return sorted(directories, key=lambda path: (-len(path.parts), path.as_posix()))
+
+
 def rollback(project: Path, store_root: Path, checkpoint_id: str) -> CheckpointDiff:
     """Restore the checkpoint exactly, then verify by re-snapshotting.
 
@@ -267,11 +294,14 @@ def rollback(project: Path, store_root: Path, checkpoint_id: str) -> CheckpointD
             raise CheckpointError(
                 f"checkpoint {checkpoint_id} stored copy does not match its manifest: {rel}"
             )
+    blocking_dirs = _directories_blocking_restore(project, restore_paths, undone.added)
     # Remove files added since the checkpoint.
     for rel in undone.added:
         target = project / rel
         if target.is_file() and not target.is_symlink():
             target.unlink()
+    for directory in blocking_dirs:
+        directory.rmdir()
     # Restore modified and deleted files from the stored copies.
     for rel in restore_paths:
         source = files_dir / rel
