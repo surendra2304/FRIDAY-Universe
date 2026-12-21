@@ -57,3 +57,21 @@ def test_shorts_review_rejects_duration_drift_from_requested_trim(tmp_path, monk
     assert meta["duration_seconds"] > 1 and (meta["width"], meta["height"]) == (90, 160)
     with pytest.raises(ValueError, match="unable to decode"):
         worker._verify_rendered_video(str(damaged), damaged, dict(options))
+
+    # The soundtrack can make a truncated video look full-length at the
+    # container level. Its presence must not mask missing source footage.
+    for name, video_seconds in (("balanced-mux", 1), ("audio-tail", 0.4)):
+        muxed = tmp_path / f"{name}.mp4"
+        subprocess.run(
+            [ffmpeg, "-hide_banner", "-loglevel", "error",
+             "-f", "lavfi", "-i", f"color=c=black:s=90x160:r=25:d={video_seconds}",
+             "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+             "-c:v", "mpeg4", "-c:a", "aac", str(muxed)],
+            check=True,
+        )
+        assert 0.99 <= worker.probe_media(muxed)["duration_seconds"] <= 1.02
+        if name == "balanced-mux":
+            assert worker._verify_rendered_video(str(muxed), muxed, dict(options))["audio_stream_count"] == 1
+        else:
+            with pytest.raises(ValueError, match="video stream does not cover the requested trim"):
+                worker._verify_rendered_video(str(muxed), muxed, dict(options))

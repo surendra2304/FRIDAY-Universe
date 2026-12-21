@@ -449,6 +449,14 @@ def _verify_rendered_video(rendered_path: str, expected: Path, options: dict) ->
         # truncated or overlong clip as the reviewable requested edit.
         if not 0 < requested < 60 or duration >= 60 or abs(duration - requested) > 0.25:
             raise ValueError("Rendered Shorts duration does not match the requested trim")
+        # An audio bed can outlast truncated footage. Validate the
+        # primary video stream independently of the MP4 duration.
+        video_duration = meta.get("video_duration_seconds")
+        if (
+            video_duration is None or not math.isfinite(video_duration)
+            or not 0 < video_duration < 60 or abs(video_duration - requested) > 0.25
+        ):
+            raise ValueError("Rendered Shorts video stream does not cover the requested trim")
         # Container metadata can survive damaged frames. Decode the exact
         # review file, without producing a second file or contacting a service.
         try:
