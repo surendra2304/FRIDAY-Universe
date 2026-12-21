@@ -157,6 +157,7 @@ def test_order_path_rechecks_trading_mode(adapter_cls, monkeypatch):
 
 
 @pytest.mark.parametrize("mode", [
+    "rounded", "rounded_bad_quote", "rounded_bad_average", "rounded_missing",
     "recovered", "long", "existing", "timeout", "wrong_qty", "changed_entry",
     "later_position", "disappeared", "unknown_orders", "conflict", "retry_rejected",
     "readback_missing", "target_only", "crossed", "repeat_4509",
@@ -187,12 +188,21 @@ def test_demo_bracket_recovery_does_not_repeat_entry(adapter_cls, monkeypatch, m
         if path == "/fapi/v1/order":
             assert method == "POST"
             submits.append("ENTRY")
+            if mode.startswith("rounded"):
+                fill = dict(status="FILLED", orderId=1, symbol="XYZUSDT", side=side,
+                            avgPrice="100.1233" if mode == "rounded_bad_average" else "100.1234",
+                            executedQty="2", updateTime=10000)
+                if mode != "rounded_missing":
+                    fill["cumQuote"] = "200.24683" if mode == "rounded_bad_quote" else "200.24682"
+                return reply(fill)
             return reply(dict(status="FILLED", orderId=1, symbol="XYZUSDT", side=side,
                               avgPrice="100", executedQty="2", updateTime=10000))
         if path == "/fapi/v2/positionRisk":
             assert method == "GET"
             pos = dict(positionAmt="2" if side == "BUY" else "-2", symbol="XYZUSDT",
                        positionSide="BOTH", entryPrice="100", markPrice="100", updateTime=10000)
+            if mode.startswith("rounded"):
+                pos["entryPrice"] = "100.12341000000"
             if mode == "wrong_qty":
                 pos["positionAmt"] = "-3"
             if mode == "changed_entry":
@@ -235,8 +245,8 @@ def test_demo_bracket_recovery_does_not_repeat_entry(adapter_cls, monkeypatch, m
                                  stop_loss=stop, take_profit=target)
     assert result.status == "FILLED"
     assert submits.count("ENTRY") == 1
-    recovered = mode in ("recovered", "long", "existing", "target_only")
-    retry = mode in ("recovered", "long", "retry_rejected", "readback_missing", "target_only", "repeat_4509")
+    recovered = mode in ("rounded", "recovered", "long", "existing", "target_only")
+    retry = mode in ("rounded", "recovered", "long", "retry_rejected", "readback_missing", "target_only", "repeat_4509")
     assert submits.count("STOP_MARKET") == (2 if retry else 1)
     assert result.stop_confirmed is recovered
     assert result.target_confirmed is (recovered and mode != "target_only")
