@@ -123,6 +123,7 @@ def evaluate_candidate(
     evaluation_start: int = 0,
     funding_reserve_bps: float = 0.,
     funding_debit_multiplier: float = 1.,
+    funding_stop: bool = False,
 ) -> dict:
     """Evaluate one strategy causally: close signal, next-open entry, OHLC exit.
 
@@ -130,6 +131,7 @@ def evaluate_candidate(
     priority. An open position is marked out at the final close. Sizing risks
     the configured fraction of equity at the initial stop including modeled
     round-trip execution friction. Gaps and later funding can exceed it.
+    The optional funding stop only uses completed bars and never widens.
     """
     if (not math.isfinite(funding_reserve_bps) or funding_reserve_bps < 0
             or not math.isfinite(funding_debit_multiplier) or funding_debit_multiplier < 1):
@@ -153,6 +155,8 @@ def evaluate_candidate(
         funding = frame.pop("funding_per_unit").astype(float).tolist()
         if not all(math.isfinite(f) for f in funding):
             raise ValueError("invalid funding series")
+    if funding_stop and funding is None:
+        raise ValueError("funding stop requires settlement history")
     if signal_fn is None:
         module_name, fn_name = STRATEGIES[strategy_name]
         strategy_module = importlib.import_module(module_name)
@@ -184,7 +188,10 @@ def evaluate_candidate(
                 sign = 1 if position["side"] == "LONG" else -1
                 payment = sign * funding[i] * position["quantity"]
                 position["funding"] += payment * funding_debit_multiplier if payment > 0 else payment
-            raw_exit, reason = _exit_fill(position, bar)
+            if position.get("funding_exit"):
+                raw_exit, reason = float(bar.open), "FUNDING_EXIT"
+            else:
+                raw_exit, reason = _exit_fill(position, bar)
             if raw_exit is None and strategy_name == "donchian20":
                 from strategy_donchian_observe_only import get_channel_exit
                 history = frame.iloc[: i + 1]
@@ -245,7 +252,7 @@ def evaluate_candidate(
                     position = {
                         "side": "LONG" if long_side else "SHORT",
                         "signal_side": side,
-                        "stop": stop,
+                        "stop": stop, "initial_stop": stop,
                         "target": target,
                         "entry_raw": entry,
                         "entry_fill": entry_fill,
@@ -261,6 +268,18 @@ def evaluate_candidate(
         if position is not None and i >= position["entry_index"]:
             direction = 1.0 if position["side"] == "LONG" else -1.0
             mark = float(bar.close)
+            if funding_stop and position["funding"] > 0:
+                # Positive net debits move the stop towards the entry. An
+                # extra unit of exit price changes net P&L by direction
+                # minus the proportional cost of that unit on the exit.
+                exit_cost = costs.exit_fee + costs.exit_slip + costs.spread
+                debit = position["funding"] / position["quantity"]
+                proposed = position["initial_stop"] + debit / (direction - exit_cost)
+                if direction * (proposed - position["stop"]) > 0:
+                    position["stop"] = proposed
+                    # A newly calculated stop already through the market
+                    # cannot fill at a historical price. Exit next open.
+                    position["funding_exit"] = direction * (mark - proposed) <= 0
             marked_gross = position["quantity"] * direction * (mark - position["entry_raw"])
             marked_exit_notional = position["quantity"] * mark
             marked_fees = costs.entry_fee * position["entry_notional"] + costs.exit_fee * marked_exit_notional

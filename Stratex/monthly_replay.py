@@ -40,7 +40,7 @@ def monthly_break(history):
         return Signal("BUY" if direction == 1 else "SELL", stop, target)
 
 
-def continuous(root, *, reserve_bps=0., debit_multiplier=1., audit=False):
+def continuous(root, *, reserve_bps=0., debit_multiplier=1., audit=False, funding_stop=False):
     """One warmup, no forced year-end liquidation or equity reset."""
     for symbol in ("BTCUSDT", "ETHUSDT", "SOLUSDT"):
         chunks = [load_archive(root, symbol, Path(__file__).with_name(f"compression_{y}.json"))
@@ -53,7 +53,7 @@ def continuous(root, *, reserve_bps=0., debit_multiplier=1., audit=False):
             result = evaluate_candidate(data, "monthly_break", signal_fn=monthly_break,
                                         evaluation_start=150, risk_fraction=.0025, cost_engine=costs,
                                         funding_reserve_bps=reserve_bps,
-                                        funding_debit_multiplier=debit_multiplier)
+                                        funding_debit_multiplier=debit_multiplier, funding_stop=funding_stop)
             trades = result.pop("trades")
             for key in ("gross_pnl", "fees", "slippage", "spread"):
                 result[key] = sum(t[key] for t in trades)

@@ -338,3 +338,14 @@ def test_paid_funding_only_tightens_next_bar_protection(direction):
     bars.loc[3, "open"] = 100.
     assert replay(True)["exit_reason"] == "FUNDING_EXIT"
     assert replay(True)["exit_price"] == 100.
+
+
+def test_funding_stop_requires_history_and_cannot_rewrite_a_same_bar_stop():
+    with pytest.raises(ValueError, match="settlement history"):
+        evaluate_candidate(candles(), "test", signal_fn=signal_on_first_bar, funding_stop=True)
+    data = candles()
+    data["funding_per_unit"] = [0., 0., .25, 0.]
+    data.loc[2, "low"] = 98
+    trade = evaluate_candidate(data, "test", signal_fn=signal_on_first_bar, funding_stop=True)["trades"][0]
+    assert trade["exit_price"] == 99
+    assert trade["budget_overrun"] > 0

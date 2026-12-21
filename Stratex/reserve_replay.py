@@ -12,8 +12,19 @@ def study(root):
             yield from continuous(root, reserve_bps=reserve, debit_multiplier=multiplier, audit=True)
 
 
+def compare_stops(root):
+    """Keep the original reserve, signal, risk and cost scenarios fixed."""
+    for enabled in (False, True):
+        for multiplier in (1, 2):
+            for row in continuous(root, reserve_bps=21, debit_multiplier=multiplier,
+                                  audit=True, funding_stop=enabled):
+                yield dict(row, funding_stop=enabled)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive_root", type=Path)
-    results = list(study(parser.parse_args().archive_root))
+    parser.add_argument("--compare-stops", action="store_true")
+    args = parser.parse_args()
+    results = list((compare_stops if args.compare_stops else study)(args.archive_root))
     print(json.dumps(results, allow_nan=False, indent=2))
