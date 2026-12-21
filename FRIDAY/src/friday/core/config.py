@@ -710,6 +710,10 @@ class Settings(BaseSettings):
     task_retry_limit: int = Field(default=3, description="Maximum retry attempts for transient failures")
     task_daily_cap: int | None = Field(default=None, description="Optional cap on total daily task executions")
     task_circuit_breaker_threshold: int = Field(default=5, description="Consecutive failure count before disabling a task")
+    daily_update_time_ist: str = Field(
+        default="08:00",
+        description="Time of day (HH:MM IST) for the daily FRIDAY in-app update; default 08:00 IST",
+    )
 
     # FORGE (Autonomous Software Engineering Engine) Integration
     forge_api_url: str = Field(

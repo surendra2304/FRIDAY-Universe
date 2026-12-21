@@ -245,6 +245,29 @@ class NotificationManager:
             summary += f"\n(+ {len(newest_first) - len(shown)} older alerts cleared)"
         return summary
 
+    def delete_notification(self, notification_id: str) -> bool:
+        """Delete one notification by id without touching other rows."""
+        if not notification_id:
+            return False
+        with self._lock:
+            if self._storage == "oracle":
+                oracle.execute(
+                    "DELETE FROM notifications WHERE notification_id = :notification_id",
+                    {"notification_id": notification_id},
+                )
+                return True
+            if self._storage == "sqlite":
+                with self._connect() as connection:
+                    cursor = connection.execute(
+                        "DELETE FROM notifications WHERE notification_id = ?",
+                        (notification_id,),
+                    )
+                    connection.commit()
+                    return cursor.rowcount > 0
+            before = len(self._queue)
+            self._queue = [n for n in self._queue if n.notification_id != notification_id]
+            return len(self._queue) != before
+
     def clear(self) -> None:
         """Clear all stored notifications."""
         with self._lock:
