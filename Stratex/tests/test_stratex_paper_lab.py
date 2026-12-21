@@ -349,3 +349,22 @@ def test_funding_stop_requires_history_and_cannot_rewrite_a_same_bar_stop():
     trade = evaluate_candidate(data, "test", signal_fn=signal_on_first_bar, funding_stop=True)["trades"][0]
     assert trade["exit_price"] == 99
     assert trade["budget_overrun"] > 0
+
+
+def test_earlier_breakout_history_is_complete_and_separate(monkeypatch):
+    import monthly_replay
+    stamps = pd.date_range("2022-01-01", "2024-01-01", freq="4h", tz="UTC", inclusive="left")
+    frame = pd.DataFrame({"timestamp": stamps})
+    calls = []
+
+    def load(root, symbol, path):
+        calls.append((symbol, path.name))
+        return frame
+
+    monkeypatch.setattr(monthly_replay, "load_archive", load)
+    assert monthly_replay.earlier_history(None, "ETHUSDT") is frame
+    assert calls == [("ETHUSDT", "earlier.json")]
+    for bad in (stamps[1:], stamps[:-1], stamps + pd.Timedelta(days=1), stamps[::-1]):
+        frame = pd.DataFrame({"timestamp": bad})
+        with pytest.raises(ValueError, match="2022"):
+            monthly_replay.earlier_history(None, "ETHUSDT")
