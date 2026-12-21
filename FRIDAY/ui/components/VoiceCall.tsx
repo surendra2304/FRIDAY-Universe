@@ -396,6 +396,9 @@ export function VoiceCall({
           startupDisconnected = true;
           return;
         }
+        // An old room can report its drop after the replacement is active.
+        // It no longer owns the call or its connected state.
+        if (roomRef.current && roomRef.current !== targetRoom) return;
         if (roomRef.current === targetRoom) roomRef.current = null;
         if (reconnecting) return;
         const duration = (Date.now() - sessionStartRef.current) / 1000;

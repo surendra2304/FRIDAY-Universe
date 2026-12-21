@@ -55,3 +55,52 @@ test("an unmuted connection restores the mic with the original capture options",
   await h.reconnect();
   assert.deepEqual(h.actions, [["new", true, h.capture]]);
 });
+
+function disconnectedHarness(active) {
+  const activeRoom = {};
+  const abandonedRoom = {};
+  const state = { settled: 0, cleared: 0 };
+  const roomRef = { current: active ? activeRoom : null };
+  const handlerBody = source.match(
+    /const bindDisconnectHandler = \(targetRoom: Room\) => targetRoom\.on\(RoomEvent\.Disconnected, async \(\) => \{([\s\S]*?)\n      \}\);/,
+  )?.[1];
+  assert.ok(handlerBody, "disconnect handler must be exercised");
+  const run = new Function(
+    "targetRoom", "roomRef", "intentionalEndRef", "settleClosed", "clearAudioElements",
+    "setPeerSpeaking", "setMicSpeaking",
+    `return (async () => {
+      let startupFailed = false, startupComplete = true, startupDisconnected = false;
+      let reconnecting = false, reconnectAttempts = 0;
+      const sessionStartRef = { current: 1 };
+      const MAX_RECONNECT = 0;
+      ${handlerBody}
+    })();`,
+  );
+  return {
+    state, roomRef, activeRoom, abandonedRoom,
+    emit(target, intentional = false) {
+      return run(target, roomRef, { current: intentional },
+        async () => { state.settled++; }, () => { state.cleared++; }, () => {}, () => {});
+    },
+  };
+}
+
+test("a delayed disconnect from the old room cannot end its replacement", async () => {
+  const h = disconnectedHarness(true);
+  await h.emit(h.abandonedRoom);
+  assert.equal(h.roomRef.current, h.activeRoom);
+  assert.deepEqual(h.state, { settled: 0, cleared: 0 });
+});
+
+test("the active room may still close if reconnect is unavailable", async () => {
+  const h = disconnectedHarness(true);
+  await h.emit(h.activeRoom);
+  assert.equal(h.roomRef.current, null);
+  assert.deepEqual(h.state, { settled: 1, cleared: 1 });
+});
+
+test("an intentional hangup still settles the session after the reference is cleared", async () => {
+  const h = disconnectedHarness(false);
+  await h.emit(h.activeRoom, true);
+  assert.deepEqual(h.state, { settled: 1, cleared: 0 });
+});
