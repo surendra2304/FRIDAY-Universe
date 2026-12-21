@@ -586,3 +586,28 @@ def test_stale_closed_feed_does_not_seed_a_new_shadow_stream():
     assert scheduler.process_once() is False
     assert scheduler.get_status()["shadow_paper_reason"].endswith(":stale_closed_candles")
     assert not scheduler.processor.last_timestamps
+
+
+def test_bad_close_time_cannot_turn_forming_candle_into_a_fill(monkeypatch):
+    rows, now_ms = make_klines(now_offset_ms=-1)
+    bad_rows = [row.copy() for row in rows]
+    bad_rows[-1][6] = now_ms - 1
+    client = ReadOnlyPublicClient(bad_rows)
+    store = FakeMemora()
+    key = ("adx_ema", "BTCUSDT", "4h")
+    monkeypatch.setattr(processor_module, "_add_strategy_features", lambda _, frame: frame)
+    monkeypatch.setattr(processor_module, "_get_signal", lambda *_: type("NoSignal", (), {"side": None})())
+    scheduler = ShadowPaperScheduler(
+        store=store, market_data_client=client, streams=(key,),
+        now_ms=lambda: now_ms, enabled=True,
+    )
+    assert scheduler.process_once() is False
+    assert key not in scheduler.processor.last_timestamps
+    assert store.save_calls == 1  # Bootstrap only.
+    assert scheduler.get_status()["shadow_paper_status"] == "DEGRADED"
+
+    client.rows = rows
+    assert scheduler.process_once() is True
+    assert scheduler.processor.last_timestamps[key] == pd.Timestamp(rows[-2][0], unit="ms", tz="UTC")
+    assert scheduler.get_status()["shadow_paper_status"] == "RUNNING"
+

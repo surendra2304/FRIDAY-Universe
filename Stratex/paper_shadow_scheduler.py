@@ -489,8 +489,15 @@ def _fetch_closed_candles(
         "quote_volume", "n_trades", "taker_buy_base", "taker_buy_quote", "ignore",
     ]
     frame = pd.DataFrame(raw, columns=columns)
-    frame["close_time"] = pd.to_numeric(frame["close_time"], errors="coerce")
-    frame = frame.loc[frame["close_time"].notna() & (frame["close_time"] < float(now_ms))].copy()
+    opened = pd.to_numeric(frame["timestamp"], errors="raise")
+    closed = pd.to_numeric(frame["close_time"], errors="raise")
+    step_ms = TIMEFRAME_MS[timeframe]
+    # Binance timestamps are integer milliseconds on the interval grid.
+    # An incorrect early close time must not turn an open bar into a fill.
+    valid_clock = (opened >= 0) & (opened % step_ms == 0) & (closed == opened + step_ms - 1)
+    if not valid_clock.all():
+        raise ValueError("inconsistent public candle timestamps")
+    frame = frame.loc[closed < float(now_ms)].copy()
     if frame.empty:
         return pd.DataFrame(columns=["timestamp", "open", "high", "low", "close", "volume"])
     frame["timestamp"] = pd.to_datetime(pd.to_numeric(frame["timestamp"], errors="raise"), unit="ms", utc=True)
@@ -560,3 +567,4 @@ def get_shadow_scheduler_status() -> dict[str, Any]:
     if _singleton is not None:
         return _singleton.get_status()
     return dict(_global_status)
+
