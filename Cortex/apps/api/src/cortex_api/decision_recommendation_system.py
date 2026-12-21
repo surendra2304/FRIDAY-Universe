@@ -148,8 +148,19 @@ class DecisionRecommendationSystem:
         self._history: dict[str, DecisionHistory] = {}
         self._outcome_lock = Lock()
 
+    @staticmethod
+    def _report_label(value: object, existing: list[str], kind: str) -> str:
+        """Keep report keys and named choices unambiguous within their kind."""
+        if not isinstance(value, str) or not value.strip():
+            raise HTTPException(422, f"{kind} name must be nonempty text")
+        name = value.strip()
+        if any(label.casefold() == name.casefold() for label in existing):
+            raise HTTPException(422, f"{kind} name already exists")
+        return name
+
     def add_criterion(self, name: str, weight: float = 1.0, direction: str = "maximize") -> DecisionCriterion:
         """Add a decision criterion."""
+        name = self._report_label(name, [c.name for c in self._criteria.values()], "criterion")
         weight = _finite_decision_input(weight, "weight")
         if weight <= 0:
             raise HTTPException(422, "weight must be greater than zero")
@@ -168,6 +179,7 @@ class DecisionRecommendationSystem:
 
     def add_alternative(self, name: str, description: str = "", risk_score: float = 0.5, return_projection: float = 0.5) -> Alternative:
         """Add a decision alternative."""
+        name = self._report_label(name, [a.name for a in self._alternatives.values()], "alternative")
         risk_score = _finite_decision_input(risk_score, "risk_score")
         if not 0.0 <= risk_score <= 1.0:
             raise HTTPException(422, "risk_score must be between 0 and 1")

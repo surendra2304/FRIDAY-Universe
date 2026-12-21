@@ -208,3 +208,34 @@ class TestDecisionReportOutcomes(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(report["total_recommendations"], 1)
                 self.assertEqual(report["recent_recommendations"][0]["problem"], "fixture decision")
                 self.assertEqual(report["avg_recommendation_confidence"], response.json()["confidence"])
+
+    async def test_report_labels_are_nonblank_and_unique_within_each_kind(self):
+        state = decision.DecisionRecommendationSystem()
+        app = FastAPI()
+        app.include_router(decision.router)
+        path = "/api/v1/cortex/decision"
+        with patch.object(decision, "decision_system", state):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://fixture.invalid",
+                                   trust_env=False) as client:
+                for route in ("/criteria", "/alternatives"):
+                    for bad in (123, True, ["Quality"], "  "):
+                        result = await client.post(path + route, json={"name": bad})
+                        self.assertEqual(result.status_code, 422)
+                    first = await client.post(path + route, json={"name": " Quality "})
+                    self.assertEqual(first.status_code, 200)
+                    self.assertEqual(first.json()["name"], "Quality")
+                    duplicate = await client.post(path + route, json={"name": "quality"})
+                    self.assertEqual(duplicate.status_code, 422)
+
+                criterion_id = next(iter(state._criteria))
+                alternative_id = next(iter(state._alternatives))
+                score = await client.post(path + "/alternatives/" + alternative_id + "/score",
+                                          json={"criterion_id": criterion_id, "score": 0.8})
+                self.assertEqual(score.status_code, 200)
+                recommendation = await client.post(path + "/recommend", json={"problem_statement": "fixture"})
+                self.assertEqual(recommendation.status_code, 200)
+                self.assertEqual(recommendation.json()["best_alternative"], "Quality")
+                self.assertEqual(set(recommendation.json()["sensitivity_analysis"]), {"Quality"})
+                report = (await client.get(path + "/report")).json()
+                self.assertEqual(report["total_criteria"], 1)
+                self.assertEqual(report["total_alternatives"], 1)
