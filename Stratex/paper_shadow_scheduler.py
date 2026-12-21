@@ -263,80 +263,94 @@ class ShadowPaperScheduler:
         """Record durable paper fills without failing the paper flow."""
         for decision in decisions:
             decision_type = decision.get("decision")
-            if decision_type not in {"PAPER_ENTRY", "PAPER_ENTRY_AND_EXIT"}:
-                continue
-            try:
-                fill_time = pd.Timestamp(decision.get("timestamp")).timestamp()
-            except Exception:
-                fill_time = time.time()
-            quantity = decision.get("quantity")
-            if quantity is None and isinstance(decision.get("trade"), dict):
-                quantity = decision["trade"].get("quantity")
-            trade = decision.get("trade") if isinstance(decision.get("trade"), dict) else {}
-            entry_fill = decision.get("entry_fill")
-            if entry_fill is None:
-                entry_fill = trade.get("entry_fill")
-            reference_price = decision.get("entry")
-            if reference_price is None:
-                reference_price = trade.get("entry_price")
-            if quantity is None or entry_fill is None or reference_price is None:
-                print(
-                    "PAPER FILL LEDGER WRITE FAILED fill_id=%s reason=missing_fill_fields"
-                    % (decision.get("signal_id"),),
-                    flush=True,
-                )
-                continue
-            fill = {
-                "fill_id": f"{decision.get('signal_id')}:entry",
-                "symbol": decision.get("symbol"),
-                "side": decision.get("side"),
-                "quantity": quantity,
-                "fill_price": entry_fill,
-                "fill_time": fill_time,
-                "reference_price": reference_price,
-                "reference_time": fill_time,
-                "status": "FILLED",
-                "source": "stratex:paper_shadow",
-                "strategy": decision.get("strategy"),
-                "timeframe": decision.get("timeframe"),
-            }
-            recorded = record_paper_fill_once(fill)
-            if recorded is None:
-                print(
-                    "PAPER FILL LEDGER WRITE FAILED fill_id=%s"
-                    % fill["fill_id"],
-                    flush=True,
-                )
+            if decision_type in {"PAPER_ENTRY", "PAPER_ENTRY_AND_EXIT"}:
+                self._record_entry_fill(decision)
+            trade = decision.get("trade")
+            if decision_type in {"PAPER_EXIT", "PAPER_ENTRY_AND_EXIT"} and isinstance(trade, dict):
+                # Keep existing same-bar ledger IDs compatible with historical replays.
+                exit_id = decision.get("signal_id") if decision_type == "PAPER_ENTRY_AND_EXIT" else trade.get("signal_id")
+                self._record_exit_fill(trade, exit_id)
 
-            if decision_type == "PAPER_ENTRY_AND_EXIT" and isinstance(trade, dict):
-                try:
-                    exit_time = pd.Timestamp(trade.get("exit_timestamp")).timestamp()
-                except Exception:
-                    exit_time = fill_time
-                exit_fill_price = trade.get("exit_fill")
-                exit_reference_price = trade.get("exit_price")
-                if exit_fill_price is not None and exit_reference_price is not None and trade.get("quantity") is not None:
-                    exit_fill = {
-                        "fill_id": f"{decision.get('signal_id')}:exit",
-                        "symbol": trade.get("symbol"),
-                        "side": "SELL" if trade.get("side") == "LONG" else "BUY",
-                        "quantity": trade.get("quantity"),
-                        "fill_price": exit_fill_price,
-                        "fill_time": exit_time,
-                        "reference_price": exit_reference_price,
-                        "reference_time": exit_time,
-                        "status": "FILLED",
-                        "source": "stratex:paper_shadow",
-                        "strategy": trade.get("strategy"),
-                        "timeframe": trade.get("timeframe"),
-                    }
-                    recorded_exit = record_paper_fill_once(exit_fill)
-                    if recorded_exit is None:
-                        print(
-                            "PAPER FILL LEDGER WRITE FAILED fill_id=%s"
-                            % exit_fill["fill_id"],
-                            flush=True,
-                        )
+    def _record_entry_fill(self, decision: dict[str, Any]) -> None:
+        try:
+            fill_time = pd.Timestamp(decision.get("timestamp")).timestamp()
+        except Exception:
+            fill_time = time.time()
+        quantity = decision.get("quantity")
+        if quantity is None and isinstance(decision.get("trade"), dict):
+            quantity = decision["trade"].get("quantity")
+        trade = decision.get("trade") if isinstance(decision.get("trade"), dict) else {}
+        entry_fill = decision.get("entry_fill")
+        if entry_fill is None:
+            entry_fill = trade.get("entry_fill")
+        reference_price = decision.get("entry")
+        if reference_price is None:
+            reference_price = trade.get("entry_price")
+        if quantity is None or entry_fill is None or reference_price is None:
+            print(
+                "PAPER FILL LEDGER WRITE FAILED fill_id=%s reason=missing_fill_fields"
+                % (decision.get("signal_id"),),
+                flush=True,
+            )
+            return
+        fill = {
+            "fill_id": f"{decision.get('signal_id')}:entry",
+            "symbol": decision.get("symbol"),
+            "side": decision.get("side"),
+            "quantity": quantity,
+            "fill_price": entry_fill,
+            "fill_time": fill_time,
+            "reference_price": reference_price,
+            "reference_time": fill_time,
+            "status": "FILLED",
+            "source": "stratex:paper_shadow",
+            "strategy": decision.get("strategy"),
+            "timeframe": decision.get("timeframe"),
+        }
+        recorded = record_paper_fill_once(fill)
+        if recorded is None:
+            print(
+                "PAPER FILL LEDGER WRITE FAILED fill_id=%s"
+                % fill["fill_id"],
+                flush=True,
+            )
+
+
+    def _record_exit_fill(self, trade: dict[str, Any], signal_id: str | None) -> None:
+        side = trade.get("side")
+        exit_fill_price = trade.get("exit_fill")
+        exit_reference_price = trade.get("exit_price")
+        quantity = trade.get("quantity")
+        if not signal_id or side not in {"LONG", "SHORT"} or any(
+            value is None for value in (quantity, exit_fill_price, exit_reference_price)
+        ):
+            print("PAPER FILL LEDGER WRITE FAILED reason=missing_exit_fields", flush=True)
+            return
+        try:
+            timestamp = pd.Timestamp(trade["exit_timestamp"])
+            if pd.isna(timestamp):
+                raise ValueError("missing close time")
+            exit_time = timestamp.timestamp()
+        except (KeyError, TypeError, ValueError, OverflowError):
+            print("PAPER FILL LEDGER WRITE FAILED reason=invalid_exit_timestamp", flush=True)
+            return
+
+        exit_fill = {
+            "fill_id": f"{signal_id}:exit",
+            "symbol": trade.get("symbol"),
+            "side": "SELL" if side == "LONG" else "BUY",
+            "quantity": quantity,
+            "fill_price": exit_fill_price,
+            "fill_time": exit_time,
+            "reference_price": exit_reference_price,
+            "reference_time": exit_time,
+            "status": "FILLED",
+            "source": "stratex:paper_shadow",
+            "strategy": trade.get("strategy"),
+            "timeframe": trade.get("timeframe"),
+        }
+        if record_paper_fill_once(exit_fill) is None:
+            print("PAPER FILL LEDGER WRITE FAILED fill_id=%s" % exit_fill["fill_id"], flush=True)
 
     def run_forever(self) -> None:
         """Poll until disabled or explicitly stopped, retrying transient failures."""
