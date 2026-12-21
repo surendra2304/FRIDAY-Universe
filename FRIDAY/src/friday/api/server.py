@@ -7177,6 +7177,61 @@ class _APIAwareStaticFiles(StaticFiles):
             raise
 
 
+# Propose-only repair approval surface (Stage 8). FRIDAY never deploys here.
+@app.post("/api/repair-proposals/{proposal_id}/approve")
+@app.post("/v1/repair-proposals/{proposal_id}/approve")
+async def approve_repair_proposal(proposal_id: str, request: Request) -> dict[str, Any]:
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    from friday.autonomous.repair_proposals import RepairProposalStore
+
+    store = RepairProposalStore()
+    try:
+        record = store.approve(
+            proposal_id,
+            str(body.get("approver") or "owner"),
+            owner_key=request.headers.get("X-Owner-Key"),
+        )
+    except KeyError:
+        raise HTTPException(status_code=404, detail="proposal not found")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return record.to_dict()
+
+
+@app.post("/api/repair-proposals/{proposal_id}/reject")
+@app.post("/v1/repair-proposals/{proposal_id}/reject")
+async def reject_repair_proposal(proposal_id: str, request: Request) -> dict[str, Any]:
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    from friday.autonomous.repair_proposals import RepairProposalStore
+
+    store = RepairProposalStore()
+    try:
+        record = store.reject(
+            proposal_id,
+            str(body.get("reason") or ""),
+            owner_key=request.headers.get("X-Owner-Key"),
+        )
+    except KeyError:
+        raise HTTPException(status_code=404, detail="proposal not found")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return record.to_dict()
+
+
 if _UI_EXPORT_DIR.is_dir():
     # basePath parity (fix 2026-11-13): the export was built with
     # ``basePath: '/friday'``, so index.html and the Next client router ask
