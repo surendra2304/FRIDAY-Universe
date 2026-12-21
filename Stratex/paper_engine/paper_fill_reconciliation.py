@@ -12,6 +12,7 @@ import logging
 import math
 import os
 import time
+from collections import Counter
 from typing import Any, Iterable
 
 PAPER_ONLY = True
@@ -115,9 +116,12 @@ def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dic
             if any(item.get("reconciliation_reason") == "corrupt_fill_record" for item in records):
                 logger.error("PAPER FILL LEDGER READ FAILED reason=corrupt_fill_record fill_id=%s", fill_id)
                 return None
-            for existing in records:
-                if existing.get("fill_id") != fill_id:
-                    continue
+            matching = [item for item in records if item.get("fill_id") == fill_id]
+            if len(matching) > 1:
+                logger.error("PAPER FILL LEDGER CONFLICT reason=duplicate_fill_id fill_id=%s", fill_id)
+                return None
+            if matching:
+                existing = matching[0]
                 comparable = json.loads(json.dumps(record, default=str))
                 if any(existing.get(key) != comparable.get(key) for key in _PAPER_FILL_IDENTITY_FIELDS):
                     logger.error("PAPER FILL LEDGER CONFLICT fill_id=%s", fill_id)
@@ -295,6 +299,9 @@ def reconcile_paper_fills(
     reconciled_fills: list[dict[str, Any]] = []
     unreconciled_fills: list[dict[str, Any]] = []
     differences: list[float] = []
+    id_counts = Counter(
+        key for fill in fill_list if isinstance(key := fill.get("fill_id"), str) and key
+    )
 
     for fill in fill_list:
         reference_price = None
@@ -308,6 +315,11 @@ def reconcile_paper_fills(
             tolerance_bps=tolerance_bps,
             stale_seconds=stale_seconds,
         )
+        fill_id = fill.get("fill_id")
+        if isinstance(fill_id, str) and id_counts[fill_id] > 1:
+            # No row in an ambiguous identity group counts as a reconciled fill.
+            reconciled.update(reconciled=False, reconciliation_reason="duplicate_fill_id",
+                              price_difference=None, price_difference_bps=None)
         if reconciled["reconciled"]:
             reconciled_fills.append(reconciled)
         else:

@@ -649,3 +649,36 @@ def test_outbox_waits_for_corrupt_or_unterminated_ledger_to_be_repaired(monkeypa
     assert [row["fill_id"] for row in read_paper_fills(str(ledger))] == ["existing", "fixture-signal:entry"]
     assert scheduler.process_once() is False
     assert len(read_paper_fills(str(ledger))) == 2
+
+
+def test_duplicate_ledger_ids_are_not_acknowledged_or_counted_as_reconciled(tmp_path):
+    import json
+    from paper_engine.paper_fill_reconciliation import (
+        read_paper_fills, reconcile_paper_fills, record_paper_fill_once,
+    )
+
+    ledger = tmp_path / "duplicate-ledger.jsonl"
+    fill = {
+        "fill_id": "repeat", "symbol": "BTCUSDT", "side": "BUY", "quantity": 1,
+        "fill_price": 100.1, "reference_price": 100.0, "fill_time": 25, "reference_time": 25,
+        "source": "stratex:paper_shadow",
+    }
+    other = {**fill, "fill_id": "other", "fill_price": 100.0}
+    def rows(*records):
+        return "".join(json.dumps(item) + "\n" for item in records)
+
+    for duplicate in (fill, {**fill, "fill_price": 100.15}):
+        damaged = rows(fill, duplicate, other)
+        ledger.write_text(damaged)
+        assert record_paper_fill_once(fill, str(ledger)) is None
+        assert ledger.read_text() == damaged
+        report = reconcile_paper_fills(path=str(ledger), tolerance_bps=20)
+        assert report["reconciled"] == 1
+        assert report["unreconciled"] == 2
+        assert all(item["reconciliation_reason"] == "duplicate_fill_id" for item in report["unreconciled_fills"])
+        assert report["worst_price_difference_bps"] == 0
+
+    ledger.write_text(rows(fill, other))
+    assert record_paper_fill_once(fill, str(ledger))["fill_id"] == "repeat"
+    assert len(read_paper_fills(str(ledger))) == 2
+    assert reconcile_paper_fills(path=str(ledger), tolerance_bps=20)["reconciled"] == 2
