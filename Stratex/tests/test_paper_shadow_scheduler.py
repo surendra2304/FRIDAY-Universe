@@ -321,3 +321,44 @@ def test_legacy_checkpoint_does_not_invent_pending_fills():
     old_snapshot.pop("paper_fill_outbox")
     _restore_processor(worker, old_snapshot)
     assert worker.paper_fill_outbox == []
+
+
+def test_catchup_stops_at_internal_gap_and_recovers_in_order(monkeypatch):
+    rows, now_ms = make_klines(count=5, now_offset_ms=2)
+    for row in rows:
+        row[2] = "110"
+    key = ("adx_ema", "BTCUSDT", "4h")
+    seen = []
+
+    def no_signal(_strategy, frame):
+        seen.append(frame.iloc[-1]["timestamp"])
+        return type("NoSignal", (), {"side": None, "sl": None, "tp": None})()
+
+    monkeypatch.setattr(processor_module, "_add_strategy_features", lambda _name, frame: frame)
+    monkeypatch.setattr(processor_module, "_get_signal", no_signal)
+    client = ReadOnlyPublicClient(rows[:2])
+    store = FakeMemora()
+    scheduler = ShadowPaperScheduler(
+        store=store, market_data_client=client, streams=(key,),
+        now_ms=lambda: now_ms, enabled=True,
+    )
+    timestamps = [pd.Timestamp(row[0], unit="ms", tz="UTC") for row in rows]
+    assert scheduler.process_once() is True
+    assert scheduler.processor.last_timestamps[key] == timestamps[1]
+
+    client.rows = rows[:3] + rows[4:]
+    assert scheduler.process_once() is True
+    assert scheduler.processor.last_timestamps[key] == timestamps[2]
+    assert scheduler.get_status()["shadow_paper_status"] == "DEGRADED"
+    assert scheduler.get_status()["shadow_paper_reason"].endswith(":candle_gap")
+    assert seen == timestamps[1:3]
+    saves_after_prefix = store.save_calls
+    assert scheduler.process_once() is False
+    assert store.save_calls == saves_after_prefix
+
+    client.rows = rows
+    assert scheduler.process_once() is True
+    assert scheduler.processor.last_timestamps[key] == timestamps[4]
+    assert seen == timestamps[1:]
+    assert scheduler.get_status()["shadow_paper_status"] == "RUNNING"
+    assert scheduler.get_status()["shadow_paper_candles_processed"] == 4

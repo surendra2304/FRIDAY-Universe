@@ -209,12 +209,17 @@ class ShadowPaperScheduler:
                     newer = candles.index[candles["timestamp"] > cursor].tolist()
                     if not newer:
                         continue
-                    expected = cursor + pd.Timedelta(milliseconds=TIMEFRAME_MS[timeframe])
-                    first_new = candles.iloc[newer[0]]["timestamp"]
-                    if first_new != expected:
-                        errors.append(f"{strategy}/{symbol}/{timeframe}:candle_gap")
-                        continue
-                    indices = newer
+                    # Commit only the consecutive prefix. A missing bar inside
+                    # the batch must not advance the durable cursor past it.
+                    step = pd.Timedelta(milliseconds=TIMEFRAME_MS[timeframe])
+                    expected = cursor + step
+                    indices = []
+                    for index in newer:
+                        if candles.iloc[index]["timestamp"] != expected:
+                            errors.append(f"{strategy}/{symbol}/{timeframe}:candle_gap")
+                            break
+                        indices.append(index)
+                        expected += step
 
                 for index in indices:
                     decision = trial.process_closed_candle(
