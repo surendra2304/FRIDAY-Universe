@@ -36,7 +36,7 @@ from app.agents.registry import agent_registry
 from app.core.astra_profile import astra_profile
 from app.core.config import settings
 from app.core.dag import TaskComplexity
-from app.core.orchestrator import orchestrator
+from app.core.orchestrator import EmptyPanelSynthesis, orchestrator
 from app.memory.base import TaskRecord
 from app.providers.base import ProviderMessage, ProviderRequest
 from app.providers.custom_endpoints import custom_catalog_entries, custom_provider_for_model
@@ -335,6 +335,27 @@ async def ask_v1(
                     require_evidence=True,
                     context_data=clean_context,
                 )
+            )
+        except EmptyPanelSynthesis:
+            latency_ms = int((time.perf_counter() - start_time) * 1000)
+            await _record_task_outcome(
+                task_id, clean_prompt, "", mode=request.mode,
+                status_value="failed", confidence=DEGRADED_CONFIDENCE,
+                metadata={"trace_id": trace_id, "error": "empty_panel_synthesis"},
+            )
+            return InferenceTaskResponse(
+                task_id=task_id, trace_id=trace_id, answer="",
+                reasoning_summary="The specialist panel did not produce a usable answer.",
+                confidence=DEGRADED_CONFIDENCE, uncertainty=1.0,
+                evidence=[], agents_used=[], proposed_actions=[], authorization_required=False,
+                recommendations=["Retry, or choose fast mode for a single-model answer."],
+                provider_metadata=ProviderMetadata(
+                    provider="multi_provider_council", model="deliberation_engine",
+                    latency_ms=latency_ms,
+                ),
+                failure_state="empty_panel_synthesis", status="DEGRADED",
+                mode_requested=mode_requested, mode_used=multi_agent_mode,
+                mode_mapping_note=mode_mapping_note,
             )
         except AgentPanelUnavailable as exc:
             # Every specialist went dark. This endpoint's contract carries ``status`` /

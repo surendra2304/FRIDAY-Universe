@@ -24,6 +24,10 @@ from app.utils.ids import generate_task_id
 from app.utils.logger import logger
 
 
+class EmptyPanelSynthesis(RuntimeError):
+    """The specialist panel returned no usable answer."""
+
+
 class OrchestrationRequest(BaseModel):
     """Input payload for a high-level orchestration task."""
     question: str
@@ -333,6 +337,10 @@ class Orchestrator(BaseOrchestrator):
                 await self.memory.save_task(task_record)
                 self._active_cancellations.pop(task_id, None)
                 raise asyncio.CancelledError(f"Task {task_id} was cancelled during execution.")
+
+            if not isinstance(collab_result.final_answer, str) or not collab_result.final_answer.strip():
+                # Fail before writing a completed task or crediting its evidence.
+                raise EmptyPanelSynthesis("Specialist panel returned no usable synthesis")
 
             # ``mode_used`` reports the mode that ran; the collaboration's own label
             # ("consensus" when the panel agreed, "debate" when a rebuttal round was
