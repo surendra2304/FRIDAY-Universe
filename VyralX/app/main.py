@@ -1473,12 +1473,23 @@ def retry_render_job(job_id: int, db: Session = Depends(get_db)):
         raise HTTPException(409, "Only failed render jobs can be retried")
     if job.attempts >= settings.worker_max_attempts:
         raise HTTPException(409, "Retry limit reached; inspect the stored error before resetting attempts")
-    db.execute(
-        update(RenderJob).where(RenderJob.id == job.id, RenderJob.status == "failed")
-        .values(status="queued", error="", output_path="", updated_at=utcnow(), completed_at=None)
+    result = db.execute(
+        update(RenderJob)
+        .where(
+            RenderJob.id == job_id,
+            RenderJob.status == "failed",
+            RenderJob.attempts == job.attempts,
+        )
+        .values(
+            status="queued", error="", output_path="", updated_at=utcnow(),
+            started_at=None, completed_at=None,
+        )
     )
+    if result.rowcount != 1:
+        db.rollback()
+        raise HTTPException(409, "Render job changed; refresh before retrying")
     db.commit()
-    return {"job_id": job.id, "status": "queued"}
+    return {"job_id": job_id, "status": "queued"}
 
 
 @app.post("/api/jobs/publish/{job_id}/retry", status_code=202, dependencies=[Depends(require_api_key)])
