@@ -163,13 +163,17 @@ class ShadowPaperProcessor:
                     "stop": stop,
                     "target": target,
                 }
+                closed_trade = decision["decision"] in {"PAPER_EXIT", "PAPER_ENTRY_AND_EXIT"}
                 if stop is None:
-                    decision["decision"] = "SIGNAL_REJECTED"
-                    decision["rejection_reason"] = "MISSING_OR_INVALID_STOP"
+                    if closed_trade:
+                        decision["next_signal_rejection"] = "MISSING_OR_INVALID_STOP"
+                    else:
+                        decision["decision"] = "SIGNAL_REJECTED"
+                        decision["rejection_reason"] = "MISSING_OR_INVALID_STOP"
                 else:
                     self.pending_entries[key] = pending
-                    # Keep same-bar entry information when a prior trade closed.
-                    if decision["decision"] == "PAPER_EXIT":
+                    # A newly queued signal must not hide fills that already happened.
+                    if closed_trade:
                         decision["next_signal"] = pending
                     else:
                         decision["decision"] = "SIGNAL_QUEUED_NEXT_OPEN"
