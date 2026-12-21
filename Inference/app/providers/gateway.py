@@ -20,7 +20,6 @@ try:
     from datetime import UTC, datetime
 except ImportError:  # Python 3.10 has no datetime.UTC
     from datetime import datetime, timezone
-
     UTC = timezone.utc
 from typing import Any
 
