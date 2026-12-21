@@ -124,12 +124,16 @@ async def watch_outbox(lane: str = "main", api_key: ApiKey = Depends(get_friday_
 
 
 def _lookup_findings_with_citations(findings, claims, sources):
-    """Pair stored conclusions only with their undisputed, resolvable citations."""
-    claims_by_id = {str(c.id): c for c in claims if str(c.status).upper() != "DISPUTED"}
+    """Pair stored conclusions only with active claims and resolvable citations."""
+    claims_by_id = {
+        str(c.id): c for c in claims
+        if str(getattr(c.status, "value", c.status)).upper() == "ACTIVE"
+    }
     sources_by_id = {str(s.id): s for s in sources if s.location and str(s.location).strip()}
 
     def make_item(statement, confidence, claim_ids, threshold):
         citations = {}
+        cited_claim_ids = []
         fully_sourced = bool(claim_ids)
         for claim_id in claim_ids:
             claim = claims_by_id.get(str(claim_id))
@@ -137,6 +141,7 @@ def _lookup_findings_with_citations(findings, claims, sources):
             if source is None:
                 fully_sourced = False
                 continue
+            cited_claim_ids.append(str(claim_id))
             citations[str(source.id)] = {
                 "source_id": source.id,
                 "source_title": source.title or "Source Document",
@@ -147,7 +152,7 @@ def _lookup_findings_with_citations(findings, claims, sources):
             "confidence": confidence,
             "confidence_score": confidence,
             "status": "verified" if fully_sourced and confidence >= threshold else "inference",
-            "claim_ids": claim_ids,
+            "claim_ids": cited_claim_ids,
             "citations": list(citations.values()),
         }
 
@@ -170,7 +175,7 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
     from sqlalchemy import select
 
     from intelx.agents.citations import export_spoken_citations, export_text_citations
-    from intelx.core.enums import RunOutcome, RunStatus
+    from intelx.core.enums import ClaimStatus, RunOutcome, RunStatus
     from intelx.db.models import Chunk, Claim, Document, Evidence, Finding, ResearchRun, Source
     from intelx.db.session import get_sessionmaker
 
@@ -349,7 +354,7 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
         if run_ids:
             claims_stmt = (
                 select(Claim)
-                .where(Claim.run_id.in_(run_ids), Claim.status != "DISPUTED")
+                .where(Claim.run_id.in_(run_ids), Claim.status == ClaimStatus.ACTIVE)
                 .order_by(Claim.created_at.desc())
                 .limit(50)
             )
@@ -369,7 +374,7 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
             if missing_claim_ids:
                 extra_stmt = select(Claim).where(
                     Claim.id.in_(missing_claim_ids), Claim.run_id.in_(run_ids),
-                    Claim.status != "DISPUTED",
+                    Claim.status == ClaimStatus.ACTIVE,
                 )
                 claims.extend((await session.execute(extra_stmt)).scalars().all())
             source_ids = {claim.source_id for claim in claims}
@@ -398,8 +403,11 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
             str(citation["source_id"]) for finding in findings_items for citation in finding["citations"]
         }
 
+        cited_claim_ids = {
+            claim_id for item in findings_items for claim_id in item["claim_ids"]
+        }
         provenance_chain = []
-        for cl in claims[:10]:
+        for cl in [claim for claim in claims if str(claim.id) in cited_claim_ids][:10]:
             matching_s = next((s for s in sources if s.id == cl.source_id), None)
             provenance_chain.append(
                 {
@@ -427,8 +435,9 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
             for s in sources if str(s.id) in cited_source_ids
         ]
 
-        spoken_summary = export_spoken_citations(findings_items, sources)
-        text_response = export_text_citations(findings_items, sources)
+        cited_sources = [source for source in sources if str(source.id) in cited_source_ids]
+        spoken_summary = export_spoken_citations(findings_items, cited_sources)
+        text_response = export_text_citations(findings_items, cited_sources)
 
         # TASK-INT-011: this action is a read-only lookup over the
         # canonical store, not fresh research. Report the store's actual
