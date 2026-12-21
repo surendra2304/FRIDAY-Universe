@@ -528,6 +528,30 @@ async def ask_v1(
                 mode_used="fast",
             )
 
+        if not isinstance(resp.content, str) or not resp.content.strip():
+            return InferenceTaskResponse(
+                task_id=task_id,
+                trace_id=trace_id,
+                answer="",
+                reasoning_summary="The model provider returned no answer.",
+                confidence=DEGRADED_CONFIDENCE,
+                uncertainty=1.0,
+                evidence=[],
+                agents_used=["astra_council"],
+                recommendations=["Retry the request if an answer is still needed."],
+                proposed_actions=[],
+                authorization_required=False,
+                provider_metadata=ProviderMetadata(
+                    provider=resp.provider_used,
+                    model=resp.model_used,
+                    latency_ms=latency_ms,
+                ),
+                failure_state="empty_completion",
+                status="DEGRADED",
+                mode_requested=request.mode,
+                mode_used="fast",
+            )
+
         # Formulate advisory proposed actions
         advisory_actions: list[ProposedAction] = []
         if "action" in clean_prompt.lower() or "recommend" in clean_prompt.lower() or "fix" in clean_prompt.lower():
@@ -563,20 +587,18 @@ async def ask_v1(
             basis.append(f"served by a fallback provider ({resp.served_by_provider})")
         if served_from_self_hosted:
             basis.append("served by the self-hosted tier (LOCAL_PREFERRED)")
-        if not (resp.content or "").strip():
-            basis.append("empty completion")
 
         return InferenceTaskResponse(
             task_id=task_id,
             trace_id=trace_id,
             answer=resp.content,
             reasoning_summary=(
-                f"Synthesized across deliberative council via {resp.provider_used} "
+                f"Answered by one model via {resp.provider_used} "
                 f"({resp.model_used}). Confidence basis: {', '.join(basis)}."
             ),
             confidence=derived_confidence,
             uncertainty=round(1.0 - derived_confidence, 2),
-            evidence=[f"Empirical provider verification via {resp.provider_used}:{resp.model_used}"],
+            evidence=[],  # A provider identity is provenance, not factual evidence.
             agents_used=["astra_council", resp.agent_role or "system_architect"],
             recommendations=["Review deliberative findings before initiating state-changing actions."],
             proposed_actions=advisory_actions,
