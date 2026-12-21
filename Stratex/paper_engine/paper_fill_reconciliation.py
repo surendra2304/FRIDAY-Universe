@@ -8,14 +8,24 @@ places an exchange order and never reads trading credentials.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import time
 from typing import Any, Iterable
 
 PAPER_ONLY = True
-DEFAULT_TOLERANCE_BPS = 50.0
+DEFAULT_TOLERANCE_BPS = 20.0
 DEFAULT_STALE_SECONDS = 300.0
+
+_TOLERANCE_ENV_NAMES = (
+    "PAPER_FILL_TOLERANCE_BPS",
+    "PAPER_FILL_RECONCILIATION_TOLERANCE_BPS",
+)
+_STALE_ENV_NAMES = (
+    "PAPER_FILL_STALE_SECONDS",
+    "PAPER_FILL_RECONCILIATION_STALE_SECONDS",
+)
 
 
 def _finite(value: Any) -> bool:
@@ -28,6 +38,93 @@ def _finite(value: Any) -> bool:
 
 def paper_fill_ledger_path() -> str:
     return os.getenv("PAPER_FILL_LEDGER", "paper_fills.jsonl")
+
+
+logger = logging.getLogger("stratex.paper_fill_reconciliation")
+
+
+def _env_float(names: tuple[str, ...], default: float) -> float:
+    for name in names:
+        value = os.getenv(name)
+        if value is None or value.strip() == "":
+            continue
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(number) and number >= 0:
+            return number
+    return default
+
+
+def get_reconciliation_tolerance_bps() -> float:
+    """Return the configured paper fill tolerance in basis points."""
+    return _env_float(_TOLERANCE_ENV_NAMES, DEFAULT_TOLERANCE_BPS)
+
+
+def get_reconciliation_stale_seconds() -> float:
+    """Return the configured maximum reference candle age in seconds."""
+    return _env_float(_STALE_ENV_NAMES, DEFAULT_STALE_SECONDS)
+
+
+def _stable_fill_id(fill: dict[str, Any]) -> str:
+    fill_id = fill.get("fill_id")
+    if fill_id is not None and str(fill_id).strip() != "":
+        return str(fill_id)
+    symbol = str(fill.get("symbol") or "unknown")
+    side = str(fill.get("side") or "unknown")
+    fill_time = fill.get("fill_time")
+    time_part = str(int(float(fill_time) * 1000)) if _finite(fill_time) else str(int(time.time() * 1000))
+    return f"paper-fill-{symbol}-{side}-{time_part}"
+
+
+def _normalize_paper_fill(fill: dict[str, Any]) -> dict[str, Any]:
+    record = dict(fill)
+    record["fill_id"] = _stable_fill_id(record)
+    record["paper_only"] = PAPER_ONLY
+    record.setdefault("status", "FILLED")
+    return record
+
+
+def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dict[str, Any] | None:
+    """Record one paper fill once, using its stable fill id for idempotency.
+
+    A write failure is logged loudly and returns None. The paper flow must keep
+    working; a fill is never silently dropped and never marked reconciled here.
+    """
+    ledger_path = path or paper_fill_ledger_path()
+    record = _normalize_paper_fill(fill)
+    fill_id = record["fill_id"]
+
+    existing_records: list[dict[str, Any]] = []
+    try:
+        existing_records = read_paper_fills(ledger_path)
+    except Exception as exc:  # pragma: no cover - defensive read failure path
+        logger.error(
+            "PAPER FILL LEDGER READ FAILED fill_id=%s path=%s error=%s",
+            fill_id,
+            ledger_path,
+            type(exc).__name__,
+        )
+
+    for existing in existing_records:
+        if existing.get("fill_id") == fill_id:
+            return existing
+
+    try:
+        return append_paper_fill(record, path=ledger_path)
+    except Exception as exc:
+        logger.error(
+            "PAPER FILL LEDGER WRITE FAILED fill_id=%s path=%s error=%s",
+            fill_id,
+            ledger_path,
+            type(exc).__name__,
+        )
+        print(
+            f"PAPER FILL LEDGER WRITE FAILED fill_id={fill_id} path={ledger_path} error={type(exc).__name__}",
+            flush=True,
+        )
+        return None
 
 
 def read_paper_fills(path: str | None = None) -> list[dict[str, Any]]:
@@ -78,9 +175,13 @@ def reconcile_fill(
     fill: dict[str, Any],
     reference_price: float | None = None,
     reference_time: float | None = None,
-    tolerance_bps: float = DEFAULT_TOLERANCE_BPS,
-    stale_seconds: float = DEFAULT_STALE_SECONDS,
+    tolerance_bps: float | None = None,
+    stale_seconds: float | None = None,
 ) -> dict[str, Any]:
+    if tolerance_bps is None:
+        tolerance_bps = get_reconciliation_tolerance_bps()
+    if stale_seconds is None:
+        stale_seconds = get_reconciliation_stale_seconds()
     """Reconcile one paper fill against a reference market price."""
     result = dict(fill)
     result.setdefault("paper_only", PAPER_ONLY)
@@ -135,6 +236,7 @@ def reconcile_fill(
             "reconciled": reconciled,
             "reconciliation_reason": reason,
             "reconciliation_tolerance_bps": tolerance_bps,
+            "reconciliation_stale_seconds": stale_seconds,
         }
     )
     return result
@@ -144,9 +246,13 @@ def reconcile_paper_fills(
     fills: Iterable[dict[str, Any]] | None = None,
     path: str | None = None,
     reference_prices: dict[str, tuple[float, float]] | None = None,
-    tolerance_bps: float = DEFAULT_TOLERANCE_BPS,
-    stale_seconds: float = DEFAULT_STALE_SECONDS,
+    tolerance_bps: float | None = None,
+    stale_seconds: float | None = None,
 ) -> dict[str, Any]:
+    if tolerance_bps is None:
+        tolerance_bps = get_reconciliation_tolerance_bps()
+    if stale_seconds is None:
+        stale_seconds = get_reconciliation_stale_seconds()
     """Reconcile all paper fills and return counts, details and price differences."""
     if fills is None:
         fills = read_paper_fills(path)
@@ -164,6 +270,8 @@ def reconcile_paper_fills(
             "unreconciled_fills": [],
             "average_price_difference_bps": 0.0,
             "worst_price_difference_bps": 0.0,
+            "reconciliation_tolerance_bps": tolerance_bps,
+            "reconciliation_stale_seconds": stale_seconds,
             "paper_only": PAPER_ONLY,
             "fills": [],
         }
@@ -202,6 +310,8 @@ def reconcile_paper_fills(
         "unreconciled_fills": unreconciled_fills,
         "average_price_difference_bps": average_difference,
         "worst_price_difference_bps": worst_difference,
+        "reconciliation_tolerance_bps": tolerance_bps,
+        "reconciliation_stale_seconds": stale_seconds,
         "paper_only": PAPER_ONLY,
         "fills": reconciled_fills + unreconciled_fills,
     }
