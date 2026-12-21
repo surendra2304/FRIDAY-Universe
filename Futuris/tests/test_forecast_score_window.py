@@ -38,6 +38,10 @@ class _OutcomeStore:
 
 def test_repository_window_precedes_the_limit(monkeypatch):
     monkeypatch.setattr(forecasts, "_SCORE_PAIR_LIMIT", 2)
+    scorer = forecasts.build_probability_score_report
+    monkeypatch.setattr(forecasts, "build_probability_score_report", lambda pairs: scorer(
+        pairs, now=STAGE5_SAMPLE_END_UTC,
+    ))
     older = [_pair(STAGE5_SAMPLE_START_UTC - timedelta(days=1))] * 50_000
     store = _OutcomeStore(older + [
         _pair(STAGE5_SAMPLE_START_UTC),
@@ -136,3 +140,26 @@ def test_score_window_displays_preliminary_metrics_without_claiming_skill(monkey
     assert boundary["sample"]["window_closed"] is True
     assert boundary["skill_claim_allowed"] is True
     assert boundary["decision_authority"] is False
+
+
+def test_score_excludes_future_dated_outcomes_until_evaluation_reaches_them(monkeypatch):
+    at = STAGE5_SAMPLE_START_UTC + timedelta(days=2)
+    later = at + timedelta(microseconds=1)
+    first = _pair(at, True)
+    future = _pair(later, False)
+    future[0].probability = 0.85  # excluding it must change the metric, not just the count
+    scorer = forecasts.build_probability_score_report
+    now = at
+    monkeypatch.setattr(forecasts, "build_probability_score_report", lambda rows: scorer(rows, now=now))
+
+    as_of = asyncio.run(forecasts.get_forecast_score(None, _OutcomeStore([first, future])))
+    assert as_of["resolved_count"] == 1
+    assert as_of["sample"]["excluded"]["not_yet_resolved_as_of"] == 1
+    assert as_of["brier_score"] == 0.0625
+    assert as_of["skill_claim_allowed"] is False
+
+    now = later
+    after = asyncio.run(forecasts.get_forecast_score(None, _OutcomeStore([first, future])))
+    assert after["resolved_count"] == 2
+    assert after["sample"]["excluded"]["not_yet_resolved_as_of"] == 0
+    assert after["brier_score"] == 0.3925

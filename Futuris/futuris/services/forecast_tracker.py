@@ -287,6 +287,7 @@ def build_probability_score_report(
     window_closed = evaluated_at >= end
     excluded = {
         "outside_timeframe": 0,
+        "not_yet_resolved_as_of": 0,
         "not_live_evidence": 0,
         "not_fresh": 0,
         "rule_target_mismatch": 0,
@@ -302,6 +303,9 @@ def build_probability_score_report(
         resolved_at = _ensure_utc(outcome.resolved_at)
         if resolved_at < start or resolved_at >= end:
             excluded["outside_timeframe"] += 1
+            continue
+        if resolved_at > evaluated_at:
+            excluded["not_yet_resolved_as_of"] += 1
             continue
         if forecast.evidence_class != EvidenceClass.LIVE:
             excluded["not_live_evidence"] += 1
@@ -345,7 +349,7 @@ def build_probability_score_report(
         "timeframe_end_utc": end.isoformat(),
         "window_closed": window_closed,
         "inclusion_rules": [
-            "outcome.resolved_at inside the predeclared UTC window",
+            "outcome.resolved_at inside the predeclared UTC window and no later than evaluation time",
             "forecast.evidence_class == live (no synthetic/demo/backtest rows)",
             "forecast matured: expires_at <= outcome.resolved_at",
             "recorded resolution rule applies to the forecast target",
