@@ -70,6 +70,8 @@ export function VoiceCall({
   const [seconds, setSeconds] = useState(0);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(false);
+  const muteChangeRef = useRef(0);
   const [worker, setWorker] = useState<WorkerStatus | null>(null);
   const roomRef = useRef<Room | null>(null);
   const connectingRoomRef = useRef<Room | null>(null);
@@ -140,7 +142,6 @@ export function VoiceCall({
       setPeerSpeaking(false);
       setMicSpeaking(false);
       setAudioBlocked(false);
-      setMuted(false);
       setSeconds(0);
       setStatus("idle");
       setMessage(note);
@@ -151,12 +152,20 @@ export function VoiceCall({
   const toggleMute = useCallback(() => {
     const room = roomRef.current;
     if (!room || status !== "connected") return;
-    const next = !muted;
+    const next = !mutedRef.current;
+    const change = ++muteChangeRef.current;
+    mutedRef.current = next;
     setMuted(next);
-    void room.localParticipant.setMicrophoneEnabled(!next).catch(() => {
+    void room.localParticipant.setMicrophoneEnabled(!next, {
+      noiseSuppression: true,
+      echoCancellation: true,
+      autoGainControl: true,
+    }).catch(() => {
+      if (roomRef.current !== room || muteChangeRef.current !== change) return;
+      mutedRef.current = !next;
       setMuted(!next);
     });
-  }, [muted, status]);
+  }, [status]);
 
   /* Call clock and the two self-rest rules. */
   useEffect(() => {
@@ -193,10 +202,7 @@ export function VoiceCall({
   useEffect(() => {
     if (!linkRef) return;
     linkRef.current = {
-      start: () => {
-        setMuted(false);
-        void startCall();
-      },
+      start: () => { void startCall(); },
       end: () => endCall(),
       toggleMute,
     };
@@ -216,8 +222,8 @@ export function VoiceCall({
        stated here as a contract, not assumed. These are
        best-effort browser preferences, not guarantees: the
        worker-side sensitivity is the gate that decides, this only
-       attenuates what reaches it. The mute toggle needs no options
-       — it toggles the track these settings created. This const
+       attenuates what reaches it. The mute toggle also uses these preferences if it needs to
+       publish a new track after a muted reconnect. This const
        lives inside startCall on purpose: the startup-regression
        harness executes this function standalone from source, so
        anything it references must be defined in here. */
@@ -227,6 +233,8 @@ export function VoiceCall({
       autoGainControl: true,
     };
     if (status === "connecting" || status === "connected") return;
+    mutedRef.current = false;
+    setMuted(false);
     setStatus("connecting");
     setMessage("Reaching FRIDAY…");
     setPeerSpeaking(false);
@@ -419,7 +427,9 @@ export function VoiceCall({
                 if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;
                 return;
               }
-              await fresh.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
+              if (!mutedRef.current) {
+                await fresh.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
+              }
               if (intentionalEndRef.current) {
                 await fresh.disconnect();
                 if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;
@@ -528,7 +538,6 @@ export function VoiceCall({
             if (status === "connected") {
               endCall();
             } else {
-              setMuted(false);
               void startCall();
             }
           }}
