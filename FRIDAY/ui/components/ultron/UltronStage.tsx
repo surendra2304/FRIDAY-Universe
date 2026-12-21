@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { LiveTurn, VoiceLinkControls, VoicePhase } from "../VoiceCall";
+import { updateLiveTurns } from "@/lib/voice-transcript";
 import { Conversation } from "../stage/Conversation";
 import { UltronOrb } from "./UltronOrb";
 import {
@@ -83,11 +84,7 @@ export function UltronStage() {
      dimmed partial in place; the list keeps the newest 40 turns. */
   const [liveTurns, setLiveTurns] = useState<LiveTurn[]>([]);
   const upsertLiveTurn = useCallback((turn: LiveTurn) => {
-    setLiveTurns((current) => {
-      const at = current.findIndex((t) => t.id === turn.id);
-      const next = at >= 0 ? current.map((t, i) => (i === at ? turn : t)) : [...current, turn];
-      return next.slice(-40);
-    });
+    setLiveTurns((current) => updateLiveTurns(current, turn));
   }, []);
   const [fleet, setFleet] = useState<FleetSnapshot | null>(null);
   const [fleetOk, setFleetOk] = useState(false);
