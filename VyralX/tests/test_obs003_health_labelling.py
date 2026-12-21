@@ -1,21 +1,24 @@
-"""TASK-OBS-003 — VyralX /health must label its evidence class.
+"""Verify VyralX reports dependency evidence separately from process liveness."""
 
-Every other agent's /health carries ``evidence_class: process_liveness``
-(the fleet convention) so no consumer mistakes a liveness answer for a
-dependency verdict. VyralX returned a bare {"status": "ok"} with no label
-and no observation timestamp. Dependency truth stays in /ready.
-"""
-
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 
-client = TestClient(app)
 
-
-def test_health_labels_process_liveness():
-    data = client.get("/health").json()
-    assert data["status"] == "ok"
+@pytest.mark.parametrize("available", [True, False])
+def test_health_reports_missing_encoder(monkeypatch, available):
+    monkeypatch.setattr("app.main.shutil.which", lambda _: "/fixture/ffmpeg" if available else None)
+    monkeypatch.setattr("app.main.media_warehouse_status", lambda: {"configured": False})
+    response = TestClient(app).get("/health")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == ("ok" if available else "degraded")
     assert data["service"] == "vyralx"
-    assert data["evidence_class"] == "process_liveness"
-    assert "observed_at" in data
+    assert data["evidence_class"] == "capability_report"
+    assert data["observed_at"]
+    caps = data["capabilities"]
+    assert caps["database"]["state"] == "ok"
+    assert caps["media_warehouse"]["state"] == "ok"
+    assert caps["ffmpeg"]["state"] == ("ok" if available else "unavailable")
+    assert caps["ffmpeg"]["checked_at"]

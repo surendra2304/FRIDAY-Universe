@@ -62,9 +62,9 @@ def test_health_endpoint_contract(client: TestClient) -> None:
     assert data["dependencies"]["database"]["state"] == "ok"
     assert data["dependencies"]["disk"]["state"] == "ok"
     assert data["dependencies"]["environment"]["state"] == "ok"
-    # TASK-OBS-003: peers_mesh is derived from observed mesh outcomes, not
-    # hardcoded "connected"; a fresh test process has observed none.
-    assert data["peers_mesh"] in {"connected", "configured_unverified", "unavailable"}
+    # Reading a configured transport and peer list cannot prove connectivity.
+    assert data["peers_mesh"] == "config_verified"
+    assert data["capabilities"]["peer_mesh"]["state"] == "ok"
 
 
 def test_ready_endpoint_contract(client: TestClient, tmp_path: Path) -> None:

@@ -207,14 +207,18 @@ async def test_health_research_probe_failure_is_non_ok(
         return True
 
     monkeypatch.setattr(health_module, "check_database_health", database_is_healthy)
-    monkeypatch.setattr(health_module, "get_sessionmaker", lambda: (_ for _ in ()).throw(RuntimeError()))
+    monkeypatch.setattr(health_module, "get_sessionmaker", lambda: (_ for _ in ()).throw(RuntimeError("private-fixture")))
     response = await client.get("/health")
     assert response.status_code == 503
-    assert response.json()["capabilities"]["research"] == {
-        "state": "unavailable",
-        "detail": "RESEARCH_PROBE_UNAVAILABLE",
-        "evidence": "bounded read-only source-backed research probe failed",
-    }
+    from datetime import datetime
+    research = response.json()["capabilities"]["research"]
+    assert research["state"] == "unavailable"
+    assert research["detail"] == "RESEARCH_PROBE_UNAVAILABLE"
+    prefix = "bounded read-only source-backed research probe failed: RuntimeError (UTC "
+    evidence = research["evidence"]
+    assert evidence.startswith(prefix) and evidence.endswith(")")
+    assert datetime.fromisoformat(evidence[len(prefix):-1]).tzinfo
+    assert "private-fixture" not in response.text
 
 
 @pytest.mark.asyncio
