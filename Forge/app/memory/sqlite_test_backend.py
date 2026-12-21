@@ -108,6 +108,17 @@ CREATE TABLE IF NOT EXISTS memora_outbox (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS forge_verified_operations (
+    id TEXT PRIMARY KEY,
+    operation TEXT NOT NULL,
+    request_payload TEXT NOT NULL DEFAULT '{}',
+    ran_payload TEXT NOT NULL DEFAULT '{}',
+    result TEXT NOT NULL,
+    evidence TEXT NOT NULL DEFAULT '{}',
+    error_message TEXT,
+    created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_tasks_state ON tasks(state);
 CREATE INDEX IF NOT EXISTS idx_tasks_created_at ON tasks(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_tasks_updated_at ON tasks(updated_at DESC);
