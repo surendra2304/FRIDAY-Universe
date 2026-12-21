@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import * as nodeModule from "node:module";
 import { test } from "node:test";
 
 const source = readFileSync(process.argv[2] ?? new URL("../components/VoiceCall.tsx", import.meta.url), "utf8");
@@ -271,4 +272,75 @@ test("a retry whose owner has started a new call cannot connect or clear that ne
   assert.equal(h.state.attempted, 0);
   assert.equal(h.state.settled, 0);
   assert.equal(h.connectingRoomRef.current, h.anotherCall);
+});
+
+
+function startupHarness() {
+  const rooms = [];
+  const responses = [];
+  const state = { status: "idle", connects: 0, mic: 0 };
+  const refs = Object.fromEntries([
+    "connectingRoomRef", "roomRef", "intentionalEndRef", "mutedRef",
+    "callGenerationRef", "connectedAtRef", "lastActivityRef", "sessionIdRef",
+    "sessionStartRef",
+  ].map(name => [name, { current: null }]));
+  refs.callGenerationRef.current = 0;
+  class Room {
+    constructor() { rooms.push(this); }
+    disconnects = 0;
+    localParticipant = { setMicrophoneEnabled: async () => { state.mic++; } };
+    async startAudio() {}
+    on() {}
+    async connect() { state.connects++; }
+    async disconnect() { this.disconnects++; }
+  }
+  const noop = () => {};
+  const context = {
+    ...refs,
+    Room,
+    RoomEvent: {},
+    status: "idle", // the status captured by a render, before React commits another render
+    clearAudioElements: noop,
+    setStatus: v => { state.status = v; },
+    setMuted: noop, setMessage: noop, setPeerSpeaking: noop, setMicSpeaking: noop,
+    setAudioBlocked: noop, setSeconds: noop,
+    requestJson: () => new Promise(resolve => responses.push(resolve)),
+  };
+  const stripTypes = nodeModule.stripTypeScriptTypes ?? (text => {
+    const ts = nodeModule.createRequire(import.meta.url)("typescript");
+    return ts.transpileModule(text, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  });
+  const start = new Function(...Object.keys(context), "return " + stripTypes(
+    body("  async function startCall() {", "\n  }\n\n  return (")
+      .replace(/^/, "(async () => {") + "\n})();",
+  ));
+  const end = new Function(...Object.keys(context), body(
+    '(note: string = "Line closed. The room is yours again.") => {', "\n    },\n    [clearAudioElements]",
+  ).replace("setMessage(note);", 'setMessage("closed");'));
+  return { rooms, responses, state,
+    start: () => start(...Object.values(context)),
+    end: () => end(...Object.values(context)),
+    resolve: index => responses[index]({ server_url: "fixture", token: "fixture" }),
+  };
+}
+
+test("hang-up closes the pending room before the join request returns", async () => {
+  const h = startupHarness();
+  const opened = h.start();
+  h.end();
+  assert.equal(h.rooms[0].disconnects, 1);
+  h.resolve(0);
+  await opened;
+  assert.deepEqual(h.state, { status: "idle", connects: 0, mic: 0 });
+});
+
+test("two immediate starts open only one room and publish the mic once", async () => {
+  const h = startupHarness();
+  const opened = h.start();
+  const duplicate = h.start();
+  assert.equal(h.responses.length, 1);
+  h.resolve(0);
+  await Promise.all([opened, duplicate]);
+  assert.equal(h.rooms.length, 1);
+  assert.deepEqual(h.state, { status: "connected", connects: 1, mic: 1 });
 });

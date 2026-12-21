@@ -233,7 +233,7 @@ export function VoiceCall({
       echoCancellation: true,
       autoGainControl: true,
     };
-    if (status === "connecting" || status === "connected") return;
+    if (connectingRoomRef.current || roomRef.current || status === "connecting" || status === "connected") return;
     const generation = ++callGenerationRef.current;
     const ownsCall = () => callGenerationRef.current === generation;
     mutedRef.current = false;
@@ -256,6 +256,8 @@ export function VoiceCall({
     const roomName = `friday-${suffix}`;
 
     const room = new Room({ adaptiveStream: true, dynacast: true });
+    // Own the room before requesting a token so hang-up can close it immediately.
+    connectingRoomRef.current = room;
     let startupComplete = false;
     let startupFailed = false;
     let startupDisconnected = false;
@@ -470,7 +472,6 @@ export function VoiceCall({
 
       bindRoomMediaHandlers(room);
       bindDisconnectHandler(room);
-      connectingRoomRef.current = room;
       await room.connect(body.server_url, body.token);
       if (!ownsCall() || intentionalEndRef.current || startupDisconnected) {
         throw new Error("The line was closed while it was opening.");
