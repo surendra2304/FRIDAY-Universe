@@ -104,3 +104,91 @@ test("an intentional hangup still settles the session after the reference is cle
   await h.emit(h.activeRoom, true);
   assert.deepEqual(h.state, { settled: 1, cleared: 0 });
 });
+
+
+function mediaHarness() {
+  const turns = [];
+  const speaking = [];
+  const blocked = [];
+  const children = [];
+  const roomRef = { current: null };
+  const connectingRoomRef = { current: null };
+  const intentionalEndRef = { current: false };
+  const production = body(
+    "      const bindRoomMediaHandlers = (targetRoom: Room) => {",
+    "\n      };\n\n      let reconnectAttempts",
+  ).replace("(track: Track)", "(track)").replace(" as HTMLAudioElement", "")
+    .replace(/ as \{[\s\S]*?\n            \};/, ";")
+    .replace("(_quality: unknown, participant: unknown)", "(_quality, participant)")
+    .replace(/ as\n            \| \{ isLocal[\s\S]*?\| undefined;/, ";");
+  const bind = new Function(
+    "targetRoom", "roomRef", "connectingRoomRef", "intentionalEndRef", "Track", "RoomEvent",
+    "document", "setAudioBlocked", "onLiveTurn", "resolveTranscriptSpeaker",
+    "lastActivityRef", "lastVoiceRef", "setPeerSpeaking", "setMicSpeaking", "setMessage",
+    "USER_TRANSCRIPT_TOPIC", production,
+  );
+  const makeRoom = () => {
+    const handlers = new Map();
+    const room = {
+      on(event, fn) { handlers.set(event, fn); },
+      emit(event, ...args) { handlers.get(event)(...args); },
+      attempts: 0,
+      async startAudio() { this.attempts++; },
+    };
+    bind(room, roomRef, connectingRoomRef, intentionalEndRef, { Kind: { Audio: "audio" } },
+      new Proxy({}, { get: (_, event) => event }), { body: { appendChild: (el) => children.push(el) } },
+      (v) => blocked.push(v), (turn) => turns.push(turn), () => ({ role: "agent", label: "FRIDAY" }),
+      { current: 0 }, { current: 0 }, (v) => speaking.push(v), () => {}, () => {}, "test-owner-transcript");
+    return room;
+  };
+  const fixtureTrack = () => {
+    let reject;
+    const element = { setAttribute() {}, play: () => new Promise((_, fail) => { reject = fail; }) };
+    return { kind: "audio", attachedElements: [], attach: () => element,
+      failPlay: () => reject(new Error("autoplay blocked")) };
+  };
+  return { turns, speaking, blocked, children, roomRef, connectingRoomRef, intentionalEndRef, makeRoom, fixtureTrack };
+}
+
+test("only the current voice room can add Telugu or English turns and speaking state", () => {
+  const h = mediaHarness();
+  const original = h.makeRoom();
+  const replacement = h.makeRoom();
+  h.connectingRoomRef.current = original;
+  original.emit("TranscriptionReceived", [{ id: "te", text: "నమస్కారం", final: true }]);
+  h.roomRef.current = replacement;
+  h.connectingRoomRef.current = null;
+  original.emit("TranscriptionReceived", [{ id: "late", text: "old turn", final: true }]);
+  original.emit("DataReceived", new TextEncoder().encode('{"id":"late-data","text":"old"}'), null, null, "test-owner-transcript");
+  original.emit("ActiveSpeakersChanged", [{ identity: "old-agent" }]);
+  replacement.emit("TranscriptionReceived", [{ id: "en", text: "I’m back.", final: true }]);
+  replacement.emit("ActiveSpeakersChanged", [{ identity: "current-agent" }]);
+  h.intentionalEndRef.current = true;
+  replacement.emit("TranscriptionReceived", [{ id: "ended", text: "after hangup", final: true }]);
+  assert.deepEqual(h.turns.map(({id, text}) => [id, text]), [["te", "నమస్కారం"], ["en", "I’m back."]]);
+  assert.deepEqual(h.speaking, [true]);
+});
+
+test("stale audio cannot attach or change the replacement room’s playback prompt", async () => {
+  const h = mediaHarness();
+  const original = h.makeRoom();
+  const replacement = h.makeRoom();
+  const inFlight = h.fixtureTrack();
+  h.roomRef.current = original;
+  original.emit("TrackSubscribed", inFlight);
+  h.roomRef.current = replacement;
+  original.emit("TrackSubscribed", h.fixtureTrack());
+  inFlight.failPlay();
+  await Promise.resolve();
+  assert.equal(h.children.length, 1);
+  assert.deepEqual(h.blocked, []);
+  assert.equal(original.attempts, 0);
+
+  const current = h.fixtureTrack();
+  replacement.emit("TrackSubscribed", current);
+  current.failPlay();
+  await Promise.resolve();
+  assert.equal(h.children.length, 2);
+  assert.deepEqual(h.blocked, [true]);
+  assert.equal(replacement.attempts, 1);
+});

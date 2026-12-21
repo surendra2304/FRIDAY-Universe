@@ -272,8 +272,10 @@ export function VoiceCall({
       let lastRtt: number | null = null;
       let lastLoss: number | null = null;
       const bindRoomMediaHandlers = (targetRoom: Room) => {
+        const ownsMedia = () => !intentionalEndRef.current
+          && (roomRef.current ?? connectingRoomRef.current) === targetRoom;
         const attachAudio = (track: Track) => {
-          if (track.kind !== Track.Kind.Audio || track.attachedElements.length > 0) return;
+          if (!ownsMedia() || track.kind !== Track.Kind.Audio || track.attachedElements.length > 0) return;
           const element = track.attach() as HTMLAudioElement;
           element.setAttribute("data-livekit", "true");
           element.autoplay = true;
@@ -281,6 +283,7 @@ export function VoiceCall({
           element.volume = 1.0;
           document.body.appendChild(element);
           element.play().catch(() => {
+            if (!ownsMedia()) return;
             setAudioBlocked(true);
             void targetRoom.startAudio().catch(() => {});
           });
@@ -290,6 +293,7 @@ export function VoiceCall({
           if (track.kind === Track.Kind.Audio) attachAudio(track);
         });
         targetRoom.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
+          if (!ownsMedia()) return;
           const speaker = resolveTranscriptSpeaker(participant?.identity, participant?.name);
           for (const segment of segments) {
             if (!segment.text) continue;
@@ -303,7 +307,7 @@ export function VoiceCall({
           }
         });
         targetRoom.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
-          if (topic !== USER_TRANSCRIPT_TOPIC) return;
+          if (!ownsMedia() || topic !== USER_TRANSCRIPT_TOPIC) return;
           try {
             const turn = JSON.parse(new TextDecoder().decode(payload)) as {
               id?: unknown;
@@ -327,6 +331,7 @@ export function VoiceCall({
           track.detach().forEach((el) => el.remove());
         });
         targetRoom.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
+          if (!ownsMedia()) return;
           lastActivityRef.current = Date.now();
           const peer = speakers.some((s) => s.identity && !s.identity.startsWith("owner-"));
           const self = speakers.some((s) => s.identity?.startsWith("owner-"));
