@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import datetime
+import math
 import os
 import time
 import signal
@@ -79,6 +80,15 @@ def _parse_timeframes(tf_env: str) -> list:
     return [_normalize_timeframe_label(t) for t in raw] or ["1d"]
 
 
+def _risk_number(raw) -> float:
+    if isinstance(raw, bool):
+        raise ValueError("boolean in numeric risk field")
+    value = float(raw)
+    if not math.isfinite(value):
+        raise ValueError("nonfinite risk field")
+    return value
+
+
 def heat_capped_risk_amount(
     equity: float,
     risk_per_trade_pct: float,
@@ -93,9 +103,16 @@ def heat_capped_risk_amount(
     already-open stop-risk). A return value <= 0 means the strategy is
     at its heat cap and must open nothing new.
     """
-    equity = max(0.0, float(equity or 0.0))
-    per_trade = equity * float(risk_per_trade_pct)
-    remaining = equity * float(max_heat_pct) - float(open_risk_usd or 0.0)
+    try:
+        equity, fraction, committed, cap = map(
+            _risk_number, (equity, risk_per_trade_pct, open_risk_usd, max_heat_pct)
+        )
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    if equity <= 0 or not 0 < fraction <= 1 or not 0 < cap <= 1 or committed < 0:
+        return 0.0
+    per_trade = equity * fraction
+    remaining = equity * cap - committed
     return min(per_trade, remaining)
 
 
@@ -3318,26 +3335,38 @@ class StratexTradingEngine:
         """
         total = 0.0
         try:
-            positions = getattr(self.engine, "positions", {}) or {}
-            attribution = getattr(self.engine, "position_strategy", {}) or {}
+            positions = self.engine.positions
             for key, pos in positions.items():
-                if attribution.get(key) != strategy_name:
-                    continue
                 if venue is not None and not str(key).startswith(f"{venue}:"):
                     continue
-                qty = abs(float(getattr(pos, "quantity", 0) or 0))
-                entry = float(getattr(pos, "entry_price", 0) or 0)
-                stop = float(getattr(pos, "stop_loss", 0) or 0)
-                if qty <= 0 or entry <= 0:
+                owner = self.engine.position_strategy.get(key)
+                known = isinstance(owner, str) and owner.strip().lower() not in ("", "unknown", "unattributed")
+                if known and owner != strategy_name:
                     continue
+                qty = abs(_risk_number(pos.quantity))
+                if not qty:
+                    continue
+                if not known:
+                    raise ValueError("open position without attribution")
+                entry = _risk_number(pos.entry_price)
+                raw_stop = getattr(pos, "stop_loss", None)
+                stop = 0.0 if raw_stop is None else _risk_number(raw_stop)
+                if entry <= 0 or stop < 0:
+                    raise ValueError("invalid entry or stop")
                 if stop > 0:
                     total += qty * abs(entry - stop)
                 else:
-                    total += qty * entry * self.max_stop_pct
-        except Exception as e:
+                    fallback = _risk_number(self.max_stop_pct)
+                    if not 0 < fallback <= 1:
+                        raise ValueError("invalid stop fallback")
+                    total += qty * entry * fallback
+        except Exception as exc:
+            # A partial sum can look like spare capacity. Never size off it.
             logger.warning(
-                f"[STRATEX] Open-risk computation failed for {strategy_name}: {e}"
+                f"[STRATEX] Cannot measure open risk for {strategy_name} "
+                f"on {venue} ({type(exc).__name__}). Blocking new entries."
             )
+            return math.inf
         return total
 
     def _open_unrealized_by_strategy(self) -> Dict[str, float]:
