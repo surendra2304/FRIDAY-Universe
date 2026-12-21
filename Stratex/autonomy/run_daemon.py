@@ -412,6 +412,9 @@ class StratexTradingEngine:
         self._heartbeat_wake = threading.Event()
         self._heartbeat_stop = threading.Event()
         self._heartbeat_thread = None
+        # Durable Memora advisory consumer (paper-only decisions).
+        self._mesh_consumer_stop = threading.Event()
+        self._mesh_consumer_thread = None
         self._last_trend_manage = 0.0
         # TASK-STR-FWD-021: overlay manager throttles (separate for the
         # pre-gate exits pass and the post-gate entries pass).
@@ -4531,6 +4534,62 @@ class StratexTradingEngine:
                 exc_info=True,
             )
 
+    def _mesh_decision_loop(self, interval: float):
+        """Consume Futuris advisories and record paper-only Stratex decisions."""
+        from autonomy.memora_client import memora_client
+        from autonomy.mesh_decision import consume_and_decide
+
+        consumer_id = os.getenv("STRATEX_MESH_CONSUMER_ID", "stratex-journey")
+        while not self._mesh_consumer_stop.is_set():
+            try:
+                result = consume_and_decide(memora_client, consumer_id=consumer_id)
+                if result.get("status") == "ok":
+                    if result.get("decisions"):
+                        logger.info(
+                            "[STRATEX_MESH] consumer=%s decisions=%s next_after_id=%s",
+                            result.get("consumer_id"),
+                            json.dumps(result.get("decisions")),
+                            result.get("next_after_id"),
+                        )
+                else:
+                    logger.warning(
+                        "[STRATEX_MESH] consume failed: %s",
+                        json.dumps(result, default=str)[:500],
+                    )
+            except Exception as exc:
+                logger.warning("[STRATEX_MESH] consume failed: %s", exc)
+            self._mesh_consumer_stop.wait(interval)
+
+    def _start_mesh_consumer(self):
+        """Start the durable Memora consumer thread for Stratex."""
+        if self._mesh_consumer_thread is not None and self._mesh_consumer_thread.is_alive():
+            return
+        try:
+            interval = float(os.getenv("STRATEX_MESH_CONSUMER_INTERVAL_SEC", "15"))
+        except ValueError:
+            interval = 15.0
+        self._mesh_consumer_stop.clear()
+        self._mesh_consumer_thread = threading.Thread(
+            target=self._mesh_decision_loop,
+            args=(max(1.0, interval),),
+            name="stratex-mesh-consumer",
+            daemon=True,
+        )
+        self._mesh_consumer_thread.start()
+        logger.info(
+            "[STRATEX_MESH] consumer loop started id=%s interval=%.1fs",
+            os.getenv("STRATEX_MESH_CONSUMER_ID", "stratex-journey"),
+            max(1.0, interval),
+        )
+
+    def _stop_mesh_consumer(self):
+        """Stop the Memora consumer thread on daemon shutdown."""
+        self._mesh_consumer_stop.set()
+        thread = self._mesh_consumer_thread
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=5)
+        self._mesh_consumer_thread = None
+
     def run(self):
         """Main trading loop."""
         logger.info(f"[STRATEX] Trading engine started - scanning every {self.scan_interval}s")
@@ -4538,6 +4597,7 @@ class StratexTradingEngine:
         # TASK-STR-FWD-015: the pulse thread owns heartbeat writes
         # from here on; the loop below only publishes snapshots.
         self._start_heartbeat_pulse()
+        self._start_mesh_consumer()
 
         # TASK-STR-EXP-004: wire the self-experiment loop into the
         # lifespan (inert unless STRATEX_SELF_EXPERIMENTS is "on").
@@ -4586,6 +4646,7 @@ class StratexTradingEngine:
 
         self._publish_daemon_heartbeat(status="STOPPED")
         self._stop_heartbeat_pulse()
+        self._stop_mesh_consumer()
         self._stop_self_experiments()
 
 
