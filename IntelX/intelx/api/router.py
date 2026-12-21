@@ -140,6 +140,15 @@ def _lookup_findings_with_citations(findings, claims, sources):
     }
     sources_by_id = {str(s.id): s for s in sources if s.location and str(s.location).strip()}
 
+    def usable_statement(statement, confidence):
+        return (
+            isinstance(statement, str)
+            and bool(statement.strip())
+            and isinstance(confidence, (int, float))
+            and not isinstance(confidence, bool)
+            and 0.0 <= confidence <= 1.0
+        )
+
     def make_item(statement, confidence, claim_ids, threshold):
         citations = {}
         cited_claim_ids = []
@@ -169,11 +178,13 @@ def _lookup_findings_with_citations(findings, claims, sources):
         return [
             make_item(f.conclusion, f.confidence, _lookup_claim_ids(f.claim_ids_json), 0.70)
             for f in findings
+            if usable_statement(f.conclusion, f.confidence)
         ]
     return [
         make_item(c.text, c.confidence, [c.id], 0.75)
-        for c in list(claims_by_id.values())[:5]
-    ]
+        for c in claims_by_id.values()
+        if usable_statement(c.text, c.confidence)
+    ][:5]
 
 
 @root_api_router.post("/v1/task/execute", tags=["Universal Task Protocol"])

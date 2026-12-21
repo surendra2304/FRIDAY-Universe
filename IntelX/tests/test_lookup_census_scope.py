@@ -131,9 +131,9 @@ def test_malformed_citation_references_do_not_become_evidence(monkeypatch):
             return self.rows
 
     class FixtureSession:
-        def __init__(self, refs):
+        def __init__(self, refs, conclusion="Synthetic finding", confidence=0.95):
             self.responses = iter([
-                ["run"], [claim], [Row(conclusion="Synthetic finding", confidence=0.95, claim_ids_json=refs)],
+                ["run"], [claim], [Row(conclusion=conclusion, confidence=confidence, claim_ids_json=refs)],
                 [source],
             ])
 
@@ -156,6 +156,18 @@ def test_malformed_citation_references_do_not_become_evidence(monkeypatch):
     payload = {"action": "lookup", "payload": {"query": "fixture"}}
     for refs in ({"c": True}, "c", 17, ["c", None], ["c", " "]):
         monkeypatch.setattr(db_session, "get_sessionmaker", lambda: lambda: FixtureSession(refs))
+        response = client.post("/tasks", json=payload)
+        assert response.status_code == 200, response.text
+        outcome = response.json()["result"]
+        assert outcome["citations_count"] == 0
+        assert outcome["sources"] == [] and outcome["provenance_chain"] == []
+
+    # A source reference alone does not make a blank or malformed conclusion evidence.
+    for conclusion, confidence in ((None, 0.95), ("  ", 0.95), (17, 0.95),
+                                   ("Synthetic finding", None), ("Synthetic finding", True),
+                                   ("Synthetic finding", float("nan")), ("Synthetic finding", 1.1)):
+        monkeypatch.setattr(db_session, "get_sessionmaker",
+                            lambda: lambda: FixtureSession(["c"], conclusion, confidence))
         response = client.post("/tasks", json=payload)
         assert response.status_code == 200, response.text
         outcome = response.json()["result"]
