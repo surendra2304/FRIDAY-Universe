@@ -14,7 +14,7 @@ import importlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable
+from typing import Callable, NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -73,6 +73,13 @@ def _load_verified_candles(csv_path: Path, manifest_path: Path) -> tuple[pd.Data
         raise ValueError("candle low is inconsistent with OHLC")
     metadata["sha256"] = digest
     return candles, metadata
+
+
+class Bracket(NamedTuple):
+    """Distances fixed before the next opening price is known."""
+    side: str
+    stop_distance: float
+    target_distance: float
 
 
 def _signal_fields(signal) -> tuple[str | None, float | None, float | None]:
@@ -237,6 +244,15 @@ def evaluate_candidate(
                 next_bar = frame.iloc[i + 1]
                 entry = float(next_bar.open)
                 long_side = side == "BUY"
+                if isinstance(signal, Bracket):
+                    distances = (signal.stop_distance, signal.target_distance)
+                    if not all(math.isfinite(x) and x > 0 for x in distances):
+                        raise ValueError("Invalid bracket distance")
+                    sign = 1 if long_side else -1
+                    stop = entry - sign * signal.stop_distance
+                    target = entry + sign * signal.target_distance
+                    if min(stop, target) <= 0:
+                        raise ValueError("Nonpositive bracket price")
                 if stop is not None and ((long_side and stop < entry) or (not long_side and stop > entry)):
                     risk_budget = equity * risk_fraction
                     risk_per_unit = (
