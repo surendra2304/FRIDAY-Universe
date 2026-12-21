@@ -314,3 +314,14 @@ PR #4526. 16 simulated Chromium cases, 13 startup cases, 8 UI and 90 Python test
 
 ### FU-X102 — Distinguish process, configuration and dependency evidence
 PR #4528. Eight targeted local checks passed across five agents. The original failures were in run 50823268216. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X98 through FU-X102 integration evidence · 2026-12-21
+
+[Combined GitHub run 50884467204](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/50884467204) passed on `ff00c99da` with 13 successful jobs and the Docker job skipped. The follow-up merge `38775e0aa` has the same Git tree (`e5c500927396ee8f727f2943230ae57eb8b51da1`). This run verifies a combined checkout. Check each PR and its base separately before merging.
+
+- **#4525** · The cost comparison fixture originally stopped at the risk check. It now supplies a measured empty position book and venue equity. The local combined selection passed 102 tests and GitHub's Stratex job passed 741. The standalone collection audit covered all four changed test files. Require deployment proof and a guarded demo-only recovery check before resuming new entries.
+- **#4526** · GitHub's FRIDAY job passed 657 tests with three deselected. Voice regressions passed 838 with one skipped. Verify permission cancellation, reconnect, redial, English and Telugu audio on an actual device before release.
+- **#4527** · The VyralX job passed. Local migration replay twice preserved an old SQLite observation while excluding it from public reach. Six migration safety tests passed. Oracle DDL compiled locally. Verify target storage before rollout and keep owner approval mandatory.
+- **#4528** · The initial five-agent selection missed older mesh contract assertions. After separating HTTP receipts, configuration and missing transport, 40 local FRIDAY contract tests passed. A completed synthetic transport cannot prove a peer connection.
+
+Independent review, merge, deployment and live verification remain open for these changes.
