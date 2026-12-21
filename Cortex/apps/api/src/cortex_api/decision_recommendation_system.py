@@ -200,6 +200,11 @@ class DecisionRecommendationSystem:
 
     def recommend(self, problem_statement: str, decider: str = "") -> Recommendation:
         """Generate a decision recommendation."""
+        # The report and the audit log require a real, sliceable problem
+        # statement. Reject malformed caller input before recording either a
+        # decision or an incomplete-matrix refusal.
+        if not isinstance(problem_statement, str) or not problem_statement.strip():
+            raise HTTPException(422, "problem_statement must be non-empty text")
         if not self._criteria or not self._alternatives:
             raise HTTPException(400, "Need criteria and alternatives")
 

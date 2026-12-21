@@ -182,3 +182,29 @@ class TestDecisionReportOutcomes(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(ok.status_code, 200)
                 rec = await client.post(path + "/recommend", json={"problem_statement": "single"})
                 self.assertEqual(rec.json()["sensitivity_analysis"]["single"], {"ranking_change": False, "impact": 0.0})
+
+
+    async def test_only_nonempty_text_becomes_a_recommendation_record(self):
+        state = decision.DecisionRecommendationSystem()
+        criterion = state.add_criterion("quality")
+        option = state.add_alternative("option")
+        state.score_alternative(option.alternative_id, criterion.criterion_id, 0.75)
+        app = FastAPI()
+        app.include_router(decision.router)
+        path = "/api/v1/cortex/decision"
+        with patch.object(decision, "decision_system", state):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://fixture.invalid",
+                                   trust_env=False) as client:
+                for value in (17, True, ["text"], {"text": "fixture"}, "", "   "):
+                    response = await client.post(path + "/recommend", json={"problem_statement": value})
+                    self.assertEqual(response.status_code, 422)
+                    self.assertIn("problem_statement", response.json()["detail"])
+                report = (await client.get(path + "/report")).json()
+                self.assertEqual(report["total_recommendations"], 0)
+
+                response = await client.post(path + "/recommend", json={"problem_statement": "fixture decision"})
+                self.assertEqual(response.status_code, 200)
+                report = (await client.get(path + "/report")).json()
+                self.assertEqual(report["total_recommendations"], 1)
+                self.assertEqual(report["recent_recommendations"][0]["problem"], "fixture decision")
+                self.assertEqual(report["avg_recommendation_confidence"], response.json()["confidence"])
