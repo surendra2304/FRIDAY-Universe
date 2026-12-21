@@ -119,3 +119,113 @@ def test_paper_only_marking_and_ledger_round_trip(tmp_path, monkeypatch):
     assert report["total_paper_fills"] == 1
     assert all(fill["paper_only"] is True for fill in report["fills"])
     assert report["paper_only"] is True
+
+
+def test_record_paper_fill_once_writes_once(tmp_path, monkeypatch):
+    from paper_engine.paper_fill_reconciliation import record_paper_fill_once
+
+    ledger_path = tmp_path / "live_paper_fills.jsonl"
+    monkeypatch.setenv("PAPER_FILL_LEDGER", str(ledger_path))
+    fill = {
+        "fill_id": "live-fill-1",
+        "symbol": "BTCUSDT",
+        "side": "BUY",
+        "quantity": 0.1,
+        "fill_price": 100.02,
+        "fill_time": 4000.0,
+        "reference_price": 100.0,
+        "reference_time": 4000.0,
+        "status": "FILLED",
+    }
+
+    first = record_paper_fill_once(fill)
+    second = record_paper_fill_once(fill)
+
+    assert first is not None
+    assert second is not None
+    assert second["fill_id"] == first["fill_id"]
+    records = read_paper_fills(str(ledger_path))
+    assert len(records) == 1
+    assert records[0]["paper_only"] is True
+
+
+def test_record_paper_fill_once_write_failure_is_honest(tmp_path, monkeypatch, caplog):
+    from paper_engine import paper_fill_reconciliation as module
+
+    ledger_path = tmp_path / "failed_paper_fills.jsonl"
+    monkeypatch.setenv("PAPER_FILL_LEDGER", str(ledger_path))
+    monkeypatch.setattr(
+        module,
+        "append_paper_fill",
+        lambda *args, **kwargs: (_ for _ in ()).throw(OSError("boom")),
+    )
+
+    fill = {
+        "fill_id": "failed-fill",
+        "symbol": "BTCUSDT",
+        "side": "BUY",
+        "quantity": 0.1,
+        "fill_price": 100.02,
+        "fill_time": 4100.0,
+    }
+
+    result = module.record_paper_fill_once(fill)
+    assert result is None
+    assert "PAPER FILL LEDGER WRITE FAILED" in caplog.text
+
+
+def test_tolerance_and_staleness_behaviour():
+    fresh_reconciled = reconcile_fill(
+        {
+            "fill_id": "tol-ok",
+            "fill_price": 100.10,
+            "fill_time": 5000.0,
+            "reference_price": 100.0,
+            "reference_time": 5000.0,
+        },
+        tolerance_bps=20.0,
+        stale_seconds=300.0,
+    )
+    assert fresh_reconciled["reconciled"] is True
+
+    too_far = reconcile_fill(
+        {
+            "fill_id": "tol-bad",
+            "fill_price": 100.30,
+            "fill_time": 5000.0,
+            "reference_price": 100.0,
+            "reference_time": 5000.0,
+        },
+        tolerance_bps=20.0,
+        stale_seconds=300.0,
+    )
+    assert too_far["reconciled"] is False
+    assert too_far["reconciliation_reason"] == "price_difference_exceeds_tolerance"
+
+    stale = reconcile_fill(
+        {
+            "fill_id": "stale",
+            "fill_price": 100.05,
+            "fill_time": 5000.0,
+            "reference_price": 100.0,
+            "reference_time": 4600.0,
+        },
+        tolerance_bps=20.0,
+        stale_seconds=300.0,
+    )
+    assert stale["reconciled"] is False
+    assert stale["reconciliation_reason"] == "stale_reference_candle"
+
+
+def test_default_reconciliation_settings():
+    from paper_engine.paper_fill_reconciliation import (
+        DEFAULT_TOLERANCE_BPS,
+        DEFAULT_STALE_SECONDS,
+        get_reconciliation_tolerance_bps,
+        get_reconciliation_stale_seconds,
+    )
+
+    assert DEFAULT_TOLERANCE_BPS == 20.0
+    assert DEFAULT_STALE_SECONDS == 300.0
+    assert get_reconciliation_tolerance_bps() == 20.0
+    assert get_reconciliation_stale_seconds() == 300.0
