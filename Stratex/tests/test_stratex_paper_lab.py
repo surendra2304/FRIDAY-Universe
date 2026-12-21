@@ -297,3 +297,55 @@ def test_reject_invalid_funding_stress(reserve, stress):
     with pytest.raises(ValueError):
         evaluate_candidate(candles(), "test", signal_fn=signal_on_first_bar,
                            funding_reserve_bps=reserve, funding_debit_multiplier=stress)
+
+
+@pytest.mark.parametrize("direction", [1, -1])
+def test_paid_funding_only_tightens_next_bar_protection(direction):
+    from paper_signals import Signal
+    from research_phase9.cost_engine import CostEngine
+    costs = CostEngine.get_binance_taker_config()
+    stop = 100 - direction * 2
+    signal = Signal("BUY" if direction == 1 else "SELL", stop, 100 + direction * 10)
+    bars = candles()
+    bars[["open", "close", "low", "high"]] = [100., 100., 99., 101.]
+    # A stop tightened on bar 2 would be hit there. That would be lookahead.
+    bars.loc[2:, ["low", "high"]] = [98.1, 101.9]
+    bars["funding_per_unit"] = [0., 9.*direction, .5*direction, -.5*direction]
+
+    def replay(enabled):
+        return evaluate_candidate(
+            bars, "test", signal_fn=lambda h: signal if len(h) == 1 else None,
+            cost_engine=costs, funding_stop=enabled,
+        )["trades"][0]
+
+    fixed = replay(False)
+    assert fixed["exit_reason"] == "END_OF_DATA"
+    adjusted = replay(True)
+    assert adjusted["exit_reason"] == "STOP"
+    assert adjusted["exit_timestamp"] == bars.timestamp.iloc[-1].isoformat()
+    exit_cost = costs.exit_fee + costs.exit_slip + costs.spread
+    assert adjusted["exit_price"] == pytest.approx(stop + direction*.5/(1-direction*exit_cost))
+    assert adjusted["quantity"] == fixed["quantity"]
+    assert adjusted["funding_cost"] == 0
+    bars.loc[3, "funding_per_unit"] = 0.
+    paid = replay(True)
+    assert paid["net_pnl"] == pytest.approx(-paid["risk_budget"])
+    bars.loc[3, ["open", "high", "low"]] = [100-direction*4, 105, 95]
+    gap = replay(True)
+    assert gap["exit_price"] == 100-direction*4
+    assert gap["budget_overrun"] > 0
+    bars.loc[2, "funding_per_unit"] = 3*direction
+    bars.loc[3, "open"] = 100.
+    assert replay(True)["exit_reason"] == "FUNDING_EXIT"
+    assert replay(True)["exit_price"] == 100.
+
+
+def test_funding_stop_requires_history_and_cannot_rewrite_a_same_bar_stop():
+    with pytest.raises(ValueError, match="settlement history"):
+        evaluate_candidate(candles(), "test", signal_fn=signal_on_first_bar, funding_stop=True)
+    data = candles()
+    data["funding_per_unit"] = [0., 0., .25, 0.]
+    data.loc[2, "low"] = 98
+    trade = evaluate_candidate(data, "test", signal_fn=signal_on_first_bar, funding_stop=True)["trades"][0]
+    assert trade["exit_price"] == 99
+    assert trade["budget_overrun"] > 0
