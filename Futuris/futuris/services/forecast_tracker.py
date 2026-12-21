@@ -466,9 +466,7 @@ def build_probability_score_report(
             "calibration_buckets": buckets,
             "sample_too_small": sample_too_small,
             "single_class_outcomes": single_class,
-            "skill_claim_allowed": (not sample_too_small)
-            and (not single_class)
-            and skill_base is not None,
+            "skill_claim_allowed": verdict == "better_than_base_rate",
             "skill_verdict": verdict,
             "sample_note": note,
         }

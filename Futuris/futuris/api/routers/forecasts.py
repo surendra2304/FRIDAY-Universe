@@ -462,8 +462,8 @@ async def get_forecast_score(
     """Stage 5 probability scoring over a predeclared sample and timeframe.
 
     Returns Brier score, calibration buckets and a base-rate/coin-flip
-    baseline. The resolved count is always shown, and a thin or single-class
-    sample states plainly that it is too small to claim skill. This route is
+    baseline. A complete sample reports its resolved count; an incomplete
+    scan withholds counts and skill claims. This route is
     evaluation-only and carries no decision authority.
     """
     _ = user
@@ -488,6 +488,7 @@ async def get_forecast_score(
     )
     report["sample"].update(
         resolved_count=None,
+        total_resolved_pairs_considered=None,
         scan_limit=_SCORE_PAIR_LIMIT,
         candidate_pairs_lower_bound=len(pairs),
         truncated=True,

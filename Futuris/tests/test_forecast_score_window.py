@@ -60,6 +60,29 @@ def test_truncated_window_withholds_counts_and_skill(monkeypatch):
     assert report["status"] == "incomplete_data"
     assert report["resolved_count"] is None
     assert report["sample"]["candidate_pairs_lower_bound"] == 3
+    assert report["sample"]["total_resolved_pairs_considered"] is None
     assert report["brier_score"] is None
     assert report["skill_claim_allowed"] is False
     assert report["decision_authority"] is False
+
+
+def test_skill_claim_matches_score_against_base_rate():
+    def report_for(prob_true, prob_false):
+        pairs = []
+        for i in range(30):
+            actual = bool(i % 2)
+            pair = _pair(STAGE5_SAMPLE_START_UTC + timedelta(seconds=i), actual)
+            pair[0].probability = prob_true if actual else prob_false
+            pairs.append(pair)
+        return asyncio.run(forecasts.get_forecast_score(None, _OutcomeStore(pairs)))
+
+    improved = report_for(0.75, 0.25)
+    tied = report_for(0.5, 0.5)
+    worse = report_for(0.25, 0.75)
+    assert improved["skill_verdict"] == "better_than_base_rate"
+    assert improved["skill_claim_allowed"] is True
+    for no_improvement in (tied, worse):
+        assert no_improvement["status"] == "measured"
+        assert no_improvement["skill_verdict"] == "not_better_than_base_rate"
+        assert no_improvement["skill_claim_allowed"] is False
+        assert no_improvement["decision_authority"] is False
