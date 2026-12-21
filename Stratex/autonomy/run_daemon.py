@@ -3726,7 +3726,16 @@ class StratexTradingEngine:
         except Exception:
             return None
 
+    _demo_entry_lock = threading.Lock()
+
     def _execute_signal(self, venue: str, symbol: str, signal: dict, timeframe: str) -> bool:
+        if venue == "binance_futures":
+            # Serialize snapshot, sizing, submission and local position booking.
+            with self._demo_entry_lock:
+                return self._execute_checked_signal(venue, symbol, signal, timeframe)
+        return self._execute_checked_signal(venue, symbol, signal, timeframe)
+
+    def _execute_checked_signal(self, venue: str, symbol: str, signal: dict, timeframe: str) -> bool:
         """Execute a trading signal on the venue."""
         try:
             # Cross-process safety controls: the Telegram bot and the control API
@@ -4018,6 +4027,30 @@ class StratexTradingEngine:
                 logger.warning(f"[STRATEX] Invalid stop distance for {symbol}")
                 return False
 
+            if venue == "binance_futures":
+                adapter = self.engine.venues[venue]
+                expected = {}
+                for key, position in self.engine.positions.items():
+                    if not key.startswith(venue + ":"):
+                        continue
+                    direction = {"LONG": 1, "SHORT": -1}[position.side]
+                    quantity = _risk_number(position.quantity)
+                    if quantity <= 0:
+                        return False
+                    expected[key.split(":", 1)[1]] = direction * quantity
+                friction = getattr(self, "friction_rate_roundtrip", None)
+                friction = .0016 if friction is None else _risk_number(friction)
+                if not 0 < friction < 1:
+                    return False
+                friction = max(.0016, friction)
+                committed = adapter.demo_stop_risk(expected, friction)
+                shared = heat_capped_risk_amount(equity, .001, committed, .02)
+                if shared <= 0:
+                    logger.warning("[STRATEX] Demo stop budget exhausted or protection unknown")
+                    return False
+                risk_amount = min(risk_amount, shared)
+                risk_per_unit += max(current_price, stop_loss) * friction
+
             position_size = risk_amount / risk_per_unit
 
             # Hard exposure cap: one position may never exceed max_position_pct of
@@ -4053,7 +4086,9 @@ class StratexTradingEngine:
                                 f"budget {risk_amount:.2f}"
                             )
                             return False
-                if position_size <= 0:
+                if (not math.isfinite(position_size) or position_size <= 0
+                        or position_size * risk_per_unit > risk_amount + 1e-9
+                        or position_size * current_price > max_notional + 1e-9):
                     return False
             elif venue == "oanda":
                 units = max(1, round(position_size))
