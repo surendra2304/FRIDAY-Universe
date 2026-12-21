@@ -1430,22 +1430,26 @@ def _probe_disk() -> tuple[float | None, str, bool]:
 def _peers_mesh_state() -> str:
     """Truthful mesh-connectivity claim for the health payload (TASK-OBS-003).
 
-    "connected" is earned only by evidence: at least one mesh outcome in a
-    COMPLETED/SUCCESS state recorded by this process (the live mesh reported
-    CONFIGURED-BUT-UNVERIFIED with zero observed peer responses while /health
-    claimed "connected" unconditionally). A configured mesh with no observed
-    peer outcome reports "configured_unverified"; a mesh that cannot even be
-    inspected reports "unavailable". Never a hardcoded claim.
+    A completed HTTP peer receipt proves a prior response. A transport name
+    and peers prove configuration only. No transport means unverified.
     """
     try:
         mesh_status = get_mesh().status()
     except Exception:
         return "unavailable"
+    if not isinstance(mesh_status, dict):
+        return "unavailable"
     peers = mesh_status.get("peers") or []
     if not peers:
         return "unavailable"
-    if not mesh_status.get("transport"):
-        return "unavailable"
+    transport = mesh_status.get("transport")
+    if not isinstance(transport, str) or not transport.strip():
+        return "configured_unverified"
+    counts = mesh_status.get("state_counts")
+    if transport == "HttpTransport" and isinstance(counts, dict):
+        completed = counts.get("COMPLETED")
+        if type(completed) is int and completed > 0:
+            return "connected"
     return "config_verified"
 
 
@@ -1521,9 +1525,15 @@ async def health_check() -> JSONResponse:
         )
 
     mesh_state = _peers_mesh_state()
-    if mesh_state == "config_verified":
+    if mesh_state == "connected":
+        peer_mesh = _capability_entry("ok", "observed a completed HTTP peer receipt")
+    elif mesh_state == "configured_unverified":
         peer_mesh = _capability_entry(
-            "ok", "mesh config verified: URL and peer list readable"
+            "unknown", "peer list available without transport evidence", "CONFIG_UNVERIFIED"
+        )
+    elif mesh_state == "config_verified":
+        peer_mesh = _capability_entry(
+            "ok", "mesh configuration only: transport and peer list readable"
         )
     else:  # "unavailable" — the mesh cannot even be inspected.
         peer_mesh = _capability_entry(

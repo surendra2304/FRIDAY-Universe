@@ -77,7 +77,7 @@ def test_health_status_healthy_when_report_healthy() -> None:
 
 def test_peers_mesh_connected_only_with_completed_outcome() -> None:
     mesh = _MeshStub(
-        {"peers": [{"name": "inference"}], "state_counts": {"COMPLETED": 3}}
+        {"peers": [{"name": "inference"}], "transport": "HttpTransport", "state_counts": {"COMPLETED": 3}}
     )
     with patch("friday.api.server.get_mesh", return_value=mesh):
         assert _peers_mesh_state() == "connected"
@@ -96,3 +96,11 @@ def test_peers_mesh_unavailable_when_mesh_uninspectable() -> None:
         "friday.api.server.get_mesh", side_effect=RuntimeError("mesh down")
     ):
         assert _peers_mesh_state() == "unavailable"
+
+
+def test_configured_transport_alone_cannot_prove_connection() -> None:
+    for transport, count in [("HttpTransport", 0), ("HttpTransport", True), ("FakeTransport", 3)]:
+        mesh = _MeshStub({"peers": [{"name": "inference"}], "transport": transport,
+                          "state_counts": {"COMPLETED": count}})
+        with patch("friday.api.server.get_mesh", return_value=mesh):
+            assert _peers_mesh_state() == "config_verified"
