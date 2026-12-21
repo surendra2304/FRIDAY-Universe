@@ -128,6 +128,8 @@ async def get_lead(
     if not lead:
         raise HTTPException(status_code=404, detail="Lead not found")
 
+    lead_metadata = lead.lead_metadata or {}
+    authorization = lead_metadata.get("authorization") or {}
     return {
         "lead": {
             "id": lead.id,
@@ -136,7 +138,17 @@ async def get_lead(
             "score": lead.score,
             "status": lead.status,
             "source": lead.source,
-            "metadata": lead.lead_metadata,
+            "metadata": lead_metadata,
+            "authorized": bool(authorization.get("authorized", False)),
+            "authorized_by": authorization.get("authorized_by"),
+            "authorized_at": authorization.get("authorized_at"),
+            "authorization": {
+                "state": authorization.get("state", "not_authorized"),
+                "authorized": bool(authorization.get("authorized", False)),
+                "authorized_by": authorization.get("authorized_by"),
+                "authorized_at": authorization.get("authorized_at"),
+                "reason": authorization.get("reason"),
+            },
             "created_at": lead.created_at.isoformat() if lead.created_at else None,
         },
         "trace_id": get_current_trace_id(),
@@ -217,6 +229,222 @@ async def create_lead(
 
     return {
         "lead": {"id": lead_id, "tenant_id": db_lead.tenant_id, "score": db_lead.score, "status": db_lead.status},
+        "trace_id": get_current_trace_id(),
+    }
+
+
+def _lead_authorization(lead: LeadModel) -> dict[str, Any]:
+    metadata = lead.lead_metadata if isinstance(lead.lead_metadata, dict) else {}
+    authorization = metadata.get("authorization") if isinstance(metadata.get("authorization"), dict) else {}
+    return {
+        "state": authorization.get("state", "not_authorized"),
+        "authorized": bool(authorization.get("authorized", False)),
+        "authorized_by": authorization.get("authorized_by"),
+        "authorized_at": authorization.get("authorized_at"),
+        "reason": authorization.get("reason"),
+    }
+
+
+async def _load_lead(db, lead_id, tenant_id):
+    stmt = select(LeadModel).where(LeadModel.id == lead_id, LeadModel.tenant_id == tenant_id)
+    res = await db.execute(stmt)
+    return res.scalar_one_or_none()
+
+
+async def _record_lead_audit(db, tenant_id, actor_id, action, lead_id, changes, timestamp):
+    record = AuditRecordModel(
+        id=f"lead_audit_{uuid.uuid4().hex[:12]}",
+        tenant_id=tenant_id,
+        actor_id=str(actor_id or "unknown"),
+        action=action,
+        target_resource=f"lead:{lead_id}",
+        changes=changes,
+        verification_status="verified",
+        trace_id=get_current_trace_id(),
+        timestamp=timestamp,
+    )
+    db.add(record)
+    await db.commit()
+    await db.refresh(record)
+    return record
+
+
+@router.post("/leads/{lead_id}/authorize")
+async def authorize_lead(
+    lead_id: str,
+    payload: dict[str, Any] | None = None,
+    db: AsyncSession = Depends(get_db_session),
+    auth: dict[str, Any] = Depends(require_role(Role.CORTEX_OPERATOR)),
+):
+    payload = payload or {}
+    tenant_id = str(auth.get("tenant_id") or "default")
+    lead = await _load_lead(db, lead_id, tenant_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+
+    authorized = payload.get("authorized")
+    if authorized is None:
+        state_value = str(payload.get("state") or payload.get("authorization_state") or "").lower()
+        authorized = state_value in {"authorized", "true", "yes", "1"}
+    authorized = bool(authorized)
+
+    authorized_by = payload.get("authorized_by") or auth.get("sub") or auth.get("email") or "unknown"
+    timestamp = _utcnow()
+    reason = payload.get("reason")
+    state = "authorized" if authorized else "not_authorized"
+    metadata = dict(lead.lead_metadata) if isinstance(lead.lead_metadata, dict) else {}
+    metadata["authorization"] = {
+        "state": state,
+        "authorized": authorized,
+        "authorized_by": authorized_by,
+        "authorized_at": timestamp.isoformat(),
+        "reason": reason,
+    }
+    lead.lead_metadata = metadata
+    await db.commit()
+
+    audit = await _record_lead_audit(
+        db,
+        tenant_id,
+        authorized_by,
+        "lead_authorization",
+        lead_id,
+        {"step": "authorization", "result": state, "authorized": authorized, "authorized_by": authorized_by, "authorized_at": timestamp.isoformat()},
+        timestamp,
+    )
+    return {
+        "lead_id": lead_id,
+        "authorized": authorized,
+        "authorization": metadata["authorization"],
+        "audit_id": audit.id,
+        "record_id": audit.id,
+        "timestamp": timestamp.isoformat(),
+        "trace_id": get_current_trace_id(),
+    }
+
+
+async def _run_lead_workflow_step(lead_id, payload, db, auth):
+    payload = payload or {}
+    tenant_id = str(auth.get("tenant_id") or "default")
+    lead = await _load_lead(db, lead_id, tenant_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+
+    step = str(payload.get("step") or payload.get("action") or payload.get("workflow_step") or "qualify").strip() or "qualify"
+    authorization = _lead_authorization(lead)
+    timestamp = _utcnow()
+
+    if not authorization["authorized"]:
+        audit = await _record_lead_audit(
+            db,
+            tenant_id,
+            auth.get("sub") or auth.get("email") or "unknown",
+            "lead_workflow_refused",
+            lead_id,
+            {"step": step, "result": "refused", "reason": "lead is not authorized", "sent": False, "delivery": "none"},
+            timestamp,
+        )
+        return {
+            "status_code": 403,
+            "body": {
+                "detail": "lead is not authorized",
+                "reason": "lead is not authorized",
+                "lead_id": lead_id,
+                "step": step,
+                "result": "refused",
+                "audit_id": audit.id,
+                "record_id": audit.id,
+                "timestamp": timestamp.isoformat(),
+                "sent": False,
+                "delivery": "none",
+                "trace_id": get_current_trace_id(),
+            },
+        }
+
+    if step == "qualify":
+        lead.status = "qualified"
+
+    audit = await _record_lead_audit(
+        db,
+        tenant_id,
+        auth.get("sub") or auth.get("email") or "unknown",
+        "lead_workflow",
+        lead_id,
+        {"step": step, "result": "completed", "sent": False, "delivery": "none"},
+        timestamp,
+    )
+    return {
+        "status_code": 200,
+        "body": {
+            "lead_id": lead_id,
+            "step": step,
+            "result": "completed",
+            "status": "completed",
+            "authorized": True,
+            "audit_id": audit.id,
+            "record_id": audit.id,
+            "timestamp": timestamp.isoformat(),
+            "sent": False,
+            "delivery": "none",
+            "trace_id": get_current_trace_id(),
+        },
+    }
+
+
+@router.post("/leads/{lead_id}/workflow")
+@router.post("/leads/{lead_id}/workflow/step")
+@router.post("/leads/{lead_id}/workflow/run")
+@router.post("/leads/{lead_id}/qualify")
+async def run_lead_workflow(
+    lead_id: str,
+    payload: dict[str, Any] | None = None,
+    db: AsyncSession = Depends(get_db_session),
+    auth: dict[str, Any] = Depends(require_role(Role.CORTEX_OPERATOR)),
+):
+    outcome = await _run_lead_workflow_step(lead_id, payload, db, auth)
+    if outcome["status_code"] != 200:
+        from fastapi.responses import JSONResponse
+
+        return JSONResponse(status_code=outcome["status_code"], content=outcome["body"])
+    return outcome["body"]
+
+
+@router.get("/leads/{lead_id}/workflow/records")
+@router.get("/leads/{lead_id}/audit")
+async def get_lead_workflow_records(
+    lead_id: str,
+    db: AsyncSession = Depends(get_db_session),
+    auth: dict[str, Any] = Depends(require_role(Role.CORTEX_OPERATOR)),
+):
+    tenant_id = str(auth.get("tenant_id") or "default")
+    lead = await _load_lead(db, lead_id, tenant_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    stmt = (
+        select(AuditRecordModel)
+        .where(AuditRecordModel.tenant_id == tenant_id, AuditRecordModel.target_resource == f"lead:{lead_id}")
+        .order_by(desc(AuditRecordModel.timestamp))
+    )
+    records = (await db.execute(stmt)).scalars().all()
+    return {
+        "lead_id": lead_id,
+        "count": len(records),
+        "records": [
+            {
+                "id": record.id,
+                "actor_id": record.actor_id,
+                "action": record.action,
+                "target_resource": record.target_resource,
+                "result": (record.changes or {}).get("result"),
+                "reason": (record.changes or {}).get("reason"),
+                "step": (record.changes or {}).get("step"),
+                "sent": (record.changes or {}).get("sent", False),
+                "delivery": (record.changes or {}).get("delivery", "none"),
+                "timestamp": record.timestamp.isoformat() if record.timestamp else None,
+                "trace_id": record.trace_id,
+            }
+            for record in records
+        ],
         "trace_id": get_current_trace_id(),
     }
 
