@@ -284,3 +284,68 @@ def test_exit_fill_without_fresh_reference_is_not_false_reconciled():
 
     assert result["reconciled"] is False
     assert result["reconciliation_reason"] == "no fresh reference price"
+
+
+def test_concurrent_replay_of_same_paper_fill_records_one_row(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event, Lock
+    from paper_engine import paper_fill_reconciliation as module
+
+    ledger = str(tmp_path / "paper.jsonl")
+    fill = {"fill_id": "demo-event", "symbol": "BTCUSDT", "side": "BUY",
+            "quantity": 1, "fill_price": 105, "fill_time": 1234}
+    first_append = Event()
+    release_append = Event()
+    second_scan = Event()
+    scan_guard = Lock()
+    scans = 0
+    original_read = module.read_paper_fills
+    original_append = module.append_paper_fill
+
+    def instrument_read(path):
+        nonlocal scans
+        rows = original_read(path)
+        with scan_guard:
+            scans += 1
+            if scans == 2:
+                second_scan.set()
+        return rows
+
+    def delayed_append(*args, **kwargs):
+        first_append.set()
+        assert release_append.wait(5)
+        return original_append(*args, **kwargs)
+
+    monkeypatch.setattr(module, "read_paper_fills", instrument_read)
+    monkeypatch.setattr(module, "append_paper_fill", delayed_append)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(module.record_paper_fill_once, fill, ledger)
+        assert first_append.wait(5)
+        second = pool.submit(module.record_paper_fill_once, fill, ledger)
+        second_scan.wait(1)
+        release_append.set()
+        assert first.result(5) == second.result(5)
+    assert len(original_read(ledger)) == 1
+
+
+def test_conflicting_paper_replay_does_not_acknowledge_or_replace_original(tmp_path):
+    from paper_engine import paper_fill_reconciliation as module
+
+    ledger = str(tmp_path / "paper.jsonl")
+    original = {"fill_id": "paper-close", "symbol": "BTCUSDT", "side": "SELL",
+                "quantity": 2, "fill_price": 105, "fill_time": 1234}
+    first = module.record_paper_fill_once(original, ledger)
+    assert first is not None
+    assert module.record_paper_fill_once(dict(original, fill_price=106), ledger) is None
+    assert module.read_paper_fills(ledger) == [first]
+
+
+def test_interrupted_ledger_line_blocks_append_without_modifying_evidence(tmp_path):
+    from paper_engine import paper_fill_reconciliation as module
+
+    ledger = tmp_path / "paper.jsonl"
+    partial = b'{"fill_id":"interrupted"'
+    ledger.write_bytes(partial)
+    result = module.record_paper_fill_once({"fill_id": "next-paper-fill"}, str(ledger))
+    assert result is None
+    assert ledger.read_bytes() == partial

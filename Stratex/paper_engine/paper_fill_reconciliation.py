@@ -86,6 +86,12 @@ def _normalize_paper_fill(fill: dict[str, Any]) -> dict[str, Any]:
     return record
 
 
+_PAPER_FILL_IDENTITY_FIELDS = (
+    "symbol", "side", "quantity", "fill_price", "fill_time", "reference_price",
+    "reference_time", "source", "strategy", "timeframe",
+)
+
+
 def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dict[str, Any] | None:
     """Record one paper fill once, using its stable fill id for idempotency.
 
@@ -96,23 +102,28 @@ def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dic
     record = _normalize_paper_fill(fill)
     fill_id = record["fill_id"]
 
-    existing_records: list[dict[str, Any]] = []
     try:
-        existing_records = read_paper_fills(ledger_path)
-    except Exception as exc:  # pragma: no cover - defensive read failure path
-        logger.error(
-            "PAPER FILL LEDGER READ FAILED fill_id=%s path=%s error=%s",
-            fill_id,
-            ledger_path,
-            type(exc).__name__,
-        )
+        # Each worker opens its own lock descriptor. The OS releases it if that
+        # worker exits, so a recovery worker can replay safely after a restart.
+        ledger_path = os.path.realpath(ledger_path)
+        os.makedirs(os.path.dirname(ledger_path), exist_ok=True)
+        import fcntl
 
-    for existing in existing_records:
-        if existing.get("fill_id") == fill_id:
-            return existing
-
-    try:
-        return append_paper_fill(record, path=ledger_path)
+        with open(ledger_path + ".lock", "a", encoding="utf-8") as guard:
+            fcntl.flock(guard.fileno(), fcntl.LOCK_EX)
+            records = read_paper_fills(ledger_path)
+            if any(item.get("reconciliation_reason") == "corrupt_fill_record" for item in records):
+                logger.error("PAPER FILL LEDGER READ FAILED reason=corrupt_fill_record fill_id=%s", fill_id)
+                return None
+            for existing in records:
+                if existing.get("fill_id") != fill_id:
+                    continue
+                comparable = json.loads(json.dumps(record, default=str))
+                if any(existing.get(key) != comparable.get(key) for key in _PAPER_FILL_IDENTITY_FIELDS):
+                    logger.error("PAPER FILL LEDGER CONFLICT fill_id=%s", fill_id)
+                    return None
+                return existing
+            return append_paper_fill(record, path=ledger_path)
     except Exception as exc:
         logger.error(
             "PAPER FILL LEDGER WRITE FAILED fill_id=%s path=%s error=%s",
@@ -125,7 +136,6 @@ def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dic
             flush=True,
         )
         return None
-
 
 def read_paper_fills(path: str | None = None) -> list[dict[str, Any]]:
     """Read paper fill records from the JSONL ledger."""
@@ -168,6 +178,8 @@ def append_paper_fill(fill: dict[str, Any], path: str | None = None) -> dict[str
     os.makedirs(os.path.dirname(os.path.abspath(ledger_path)), exist_ok=True)
     with open(ledger_path, "a", encoding="utf-8") as handle:
         handle.write(json.dumps(record, sort_keys=True, default=str) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
     return record
 
 
