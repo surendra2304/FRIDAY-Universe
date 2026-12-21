@@ -539,6 +539,33 @@ async def _mission_execution_loop() -> None:
             logger.exception("Mission execution loop error (continuing)")
 
 
+async def _supervisor_task_loop() -> None:
+    """Stage 2: recover accepted supervisor tasks at boot and run each once."""
+    import socket
+    from friday.proactive.supervisor_tasks import DEFAULT_HANDLERS, get_supervisor_store
+
+    worker_id = f"friday-supervisor:{socket.gethostname()}:{os.getpid()}"
+    store = get_supervisor_store()
+    try:
+        recovery = await asyncio.to_thread(store.recover_on_startup, worker_id)
+        logger.info("Supervisor task startup recovery: %s", recovery)
+    except Exception:
+        logger.exception("Supervisor task startup recovery failed (continuing)")
+    while True:
+        try:
+            report = await asyncio.to_thread(
+                store.process_due_tasks, DEFAULT_HANDLERS, worker_id, max_tasks=10
+            )
+            if report.get("executed"):
+                logger.info("Supervisor task poll: %s", report)
+            await asyncio.sleep(2.0)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Supervisor task loop error (continuing)")
+            await asyncio.sleep(2.0)
+
+
 async def _agent_watch_loop() -> None:
     """Checklists F8/F9/F14/F15/F20 (batch 6, ZAI Agent 2): scheduled agent-depth passes.
 
@@ -620,6 +647,7 @@ async def lifespan(_: FastAPI):
     report_task = asyncio.create_task(_daily_report_loop(), name="friday-daily-self-report")
     # Checklists G6/G12: overnight mission execution (03:00–05:00 IST window).
     mission_task = asyncio.create_task(_mission_execution_loop(), name="friday-mission-executor")
+    supervisor_task = asyncio.create_task(_supervisor_task_loop(), name="friday-supervisor-tasks")
     # Checklists F8/F9/F14/F15/F20 (batch 6, ZAI Agent 2): scheduled
     # agent-depth passes — watchlist briefings, site health, Sentinel digest.
     agent_watch_task = asyncio.create_task(_agent_watch_loop(), name="friday-agent-watch")
@@ -648,8 +676,8 @@ async def lifespan(_: FastAPI):
         yield
     finally:
         logger.info("Graceful shutdown initiated: stopping background tasks and listener loops...")
-        background_tasks = [repair_task, supervision_task, memora_task, reflex_task, memory_mirror_task, consolidation_task, followup_task, telegram_task, report_task, mission_task, agent_watch_task, history_task, stratex_watch_task, intelx_watch_task, intelx_instant_watch_task]
-        for task in (repair_task, supervision_task, memora_task, reflex_task, memory_mirror_task, consolidation_task, followup_task, telegram_task, report_task, mission_task, agent_watch_task, history_task, stratex_watch_task, intelx_watch_task, intelx_instant_watch_task):
+        background_tasks = [repair_task, supervision_task, memora_task, reflex_task, memory_mirror_task, consolidation_task, followup_task, telegram_task, report_task, mission_task, supervisor_task, agent_watch_task, history_task, stratex_watch_task, intelx_watch_task, intelx_instant_watch_task]
+        for task in (repair_task, supervision_task, memora_task, reflex_task, memory_mirror_task, consolidation_task, followup_task, telegram_task, report_task, mission_task, supervisor_task, agent_watch_task, history_task, stratex_watch_task, intelx_watch_task, intelx_instant_watch_task):
             task.cancel()
         try:
             await asyncio.wait_for(
@@ -1874,6 +1902,97 @@ async def cancel_all_tasks_endpoint(_: None = Depends(_require_control_access)) 
     return {"status": "ok", "cancelled_count": count}
 
 
+class SupervisorTaskRequest(BaseModel):
+    task_type: str = "stage2_probe"
+    idempotency_key: str
+    payload: dict[str, Any] = {}
+    not_before_utc: str | None = None
+    task_id: str | None = None
+
+
+def _supervisor_task_response(status: str = "ok", **extra: Any) -> dict[str, Any]:
+    body = {
+        "status": status,
+        "scope": "durable_supervisor_tasks",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    body.update(extra)
+    return body
+
+
+@app.get("/v1/friday/tasks")
+@app.get("/api/v1/friday/tasks")
+async def list_supervisor_tasks(limit: int = 50) -> dict[str, Any]:
+    """List accepted durable supervisor tasks (Stage 2 exit proof)."""
+    from friday.proactive.supervisor_tasks import get_supervisor_store
+
+    store = get_supervisor_store()
+    tasks = await asyncio.to_thread(store.list_tasks, limit)
+    return _supervisor_task_response("ok", count=len(tasks), tasks=tasks)
+
+
+@app.get("/v1/friday/tasks/{task_id}")
+@app.get("/api/v1/friday/tasks/{task_id}")
+async def get_supervisor_task(task_id: str) -> JSONResponse:
+    from friday.proactive.supervisor_tasks import get_supervisor_store
+
+    store = get_supervisor_store()
+    task = await asyncio.to_thread(store.get_task, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail=f"supervisor task not found: {task_id}")
+    return JSONResponse(status_code=200, content=_supervisor_task_response("ok", task=task))
+
+
+@app.post("/v1/friday/tasks")
+@app.post("/api/v1/friday/tasks")
+async def accept_supervisor_task(
+    request: SupervisorTaskRequest,
+    _: None = Depends(_require_control_access),
+) -> JSONResponse:
+    """Accept a task durably; a repeated idempotency_key returns the same task."""
+    from friday.proactive.supervisor_tasks import DEFAULT_HANDLERS, get_supervisor_store
+
+    if request.task_type not in DEFAULT_HANDLERS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"unsupported task_type '{request.task_type}'; allowed: {sorted(DEFAULT_HANDLERS)}",
+        )
+    store = get_supervisor_store()
+    try:
+        task, duplicate = await asyncio.to_thread(
+            store.accept_task,
+            task_type=request.task_type,
+            idempotency_key=request.idempotency_key,
+            payload=request.payload,
+            task_id=request.task_id,
+            not_before_utc=request.not_before_utc,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    body = _supervisor_task_response(
+        "ok", accepted=True, duplicate=duplicate, task=task
+    )
+    return JSONResponse(status_code=200 if duplicate else 202, content=body)
+
+
+@app.delete("/v1/friday/tasks/{task_id}")
+@app.delete("/api/v1/friday/tasks/{task_id}")
+async def delete_supervisor_task(
+    task_id: str,
+    _: None = Depends(_require_control_access),
+) -> dict[str, Any]:
+    """Remove one test/probe supervisor task row for cleanup."""
+    from friday.proactive.supervisor_tasks import get_supervisor_store
+
+    store = get_supervisor_store()
+    removed = await asyncio.to_thread(store.delete_task, task_id)
+    return _supervisor_task_response(
+        "ok" if removed else "not_found", removed=removed, task_id=task_id, count=store.count_tasks()
+    )
+
+
 @app.post("/v1/emergency/stop")
 @app.post("/api/emergency/stop")
 async def emergency_stop_endpoint(_: None = Depends(_require_control_access)) -> dict[str, Any]:
@@ -2056,12 +2175,17 @@ async def get_agents_status() -> dict[str, Any]:
     expected_agents = len(CANONICAL_INTERNAL_MESH_URLS)
     all_agents_reported = len(statuses) == expected_agents
     overall_ok = all_agents_reported and status_counts["ONLINE"] == expected_agents
+    issue_counts: dict[str, int] = {}
+    for agent_status in statuses:
+        issue = getattr(agent_status, "issue", "unknown")
+        issue_counts[issue] = issue_counts.get(issue, 0) + 1
     return {
         "status": "ok" if overall_ok else "degraded",
         "scope": "health_capability_report",
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "agent_count": len(statuses),
         "status_counts": status_counts,
+        "issue_counts": issue_counts,
         "agents": [s.__dict__ for s in statuses],
         "note": "Capability reports from /health do not verify agent task execution, data persistence, or event delivery.",
     }
@@ -2165,6 +2289,10 @@ async def get_agents_supervision() -> dict[str, Any]:
         status: sum(1 for agent_status in agents if agent_status.get("status") == status)
         for status in ("ONLINE", "DEGRADED", "OFFLINE")
     }
+    issue_counts: dict[str, int] = {}
+    for agent_status in agents:
+        issue = agent_status.get("issue", "unknown") if isinstance(agent_status, dict) else "unknown"
+        issue_counts[issue] = issue_counts.get(issue, 0) + 1
     snapshot_is_fresh = age_seconds is not None and age_seconds <= FLEET_SUPERVISION_INTERVAL_SECONDS * 2
     expected_agents = len(CANONICAL_INTERNAL_MESH_URLS)
     all_agents_reported = len(agents) == expected_agents
@@ -2184,6 +2312,7 @@ async def get_agents_supervision() -> dict[str, Any]:
         "last_error": fleet_supervision_state.get("last_error"),
         "agent_count": len(agents),
         "status_counts": status_counts,
+        "issue_counts": issue_counts,
         "agents": agents,
         "memora_event_consumer": dict(memora_event_state),
         "note": "Capability reports from /health do not verify agent task execution, data persistence, or event delivery.",
