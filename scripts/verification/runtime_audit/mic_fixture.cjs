@@ -8,7 +8,13 @@ esbuild.build({
       import {createRoot} from "react-dom/client";
       import {VoiceCall} from "./components/VoiceCall";
       window.controls = {current:null};
-      createRoot(document.querySelector("main")).render(<VoiceCall linkRef={window.controls} />);
+      window.turns = [];
+      window.mount = () => {
+        window.root = createRoot(document.querySelector("main"));
+        root.render(<VoiceCall linkRef={window.controls} onLiveTurn={t => turns.push(t.text)}
+          onPhase={p => window.phase = p} />);
+      };
+      mount();
     `,
     resolveDir: ui, loader: "tsx",
   },
@@ -24,19 +30,49 @@ esbuild.build({
       build.onLoad({filter: /.*/, namespace: "mock"}, args => ({
         contents: args.path === "livekit-client" ? `
           window.rooms = [];
+          window.tracks = [];
+          export async function createLocalAudioTrack(options) {
+            if (!options.noiseSuppression || !options.echoCancellation || !options.autoGainControl)
+              throw Error("Missing capture processing");
+            const track = {
+              stopped: false,
+              stop() { this.stopped = true; },
+              async unmute() {
+                await this.participant.setMicrophoneEnabled(true);
+                // Simulate the SDK finishing a device restart after disconnect.
+                this.stopped = false;
+              },
+            };
+            tracks.push(track);
+            await window.acquireGate?.();
+            return track;
+          }
           export class Room {
             constructor() {
               rooms.push(this);
               this.events = {};
               this.mic = [];
-              this.localParticipant = {setMicrophoneEnabled: async enabled => this.mic.push(enabled)};
+              this.localParticipant = {
+                setMicrophoneEnabled: async enabled => this.mic.push(enabled),
+                publishTrack: async track => {
+                  track.participant = this.localParticipant;
+                  this.mic.push(true);
+                  await window.publishGate?.();
+                },
+              };
             }
             on(key, cb) { this.events[key] = cb; }
-            async connect() { this.state = "connected"; }
+            async connect() {
+              this.state = "connected";
+              if (window.dropOnConnect) await this.disconnect();
+            }
             async startAudio() {}
             async disconnect() {
+              await Promise.resolve();
+              if (this.state === "disconnected") return;
               this.state = "disconnected";
-              await this.events.Disconnected?.();
+              // LiveKit emits synchronously without awaiting async handlers.
+              this.events.Disconnected?.();
             }
           }
           export const Track = {Kind:{Audio:"audio"}};
