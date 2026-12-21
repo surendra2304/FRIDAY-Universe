@@ -34,6 +34,7 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -139,7 +140,18 @@ def _load_manifest(store_root: Path, checkpoint_id: str) -> dict:
         or not files
     ):
         raise CheckpointError(f"checkpoint {checkpoint_id} manifest is malformed")
+    executable_bits = manifest.get("executable_bits")
+    if "executable_bits" in manifest and (
+        not isinstance(executable_bits, dict)
+        or executable_bits.keys() != files.keys()
+        or any(type(bits) is not int or bits < 0 or bits & ~0o111 for bits in executable_bits.values())
+    ):
+        raise CheckpointError(f"checkpoint {checkpoint_id} executable metadata is malformed")
     return manifest
+
+
+def _executable_bits(project: Path, files) -> dict[str, int]:
+    return {rel: (project / rel).stat().st_mode & 0o111 for rel in files}
 
 
 def list_checkpoints(store_root: Path) -> List[Checkpoint]:
@@ -177,6 +189,7 @@ def create_checkpoint(project: Path, store_root: Path, label: str = "") -> Check
     store_root = Path(store_root)
     _check_store_outside_project(project, store_root)
     snapshot = project_snapshot(project)  # raises on unsafe/empty/oversize
+    executable_bits = _executable_bits(project, snapshot["files"])
     store_root.mkdir(parents=True, exist_ok=True)
     while True:
         checkpoint_id = _next_checkpoint_id(store_root)
@@ -202,8 +215,11 @@ def create_checkpoint(project: Path, store_root: Path, label: str = "") -> Check
                     f"project changed while capturing checkpoint {checkpoint_id}: {rel}"
                 )
 
+        if _executable_bits(project, snapshot["files"]) != executable_bits:
+            raise CheckpointError(f"project executable bits changed while capturing checkpoint {checkpoint_id}")
         manifest = {
             "version": 1,
+            "executable_bits": executable_bits,
             "id": checkpoint_id,
             "label": label,
             "files": snapshot["files"],
@@ -234,8 +250,12 @@ def diff_since_checkpoint(
     now = project_snapshot(Path(project), allow_empty=True)["files"]
     added = sorted(set(now) - set(then))
     deleted = sorted(set(then) - set(now))
+    shared = set(now) & set(then)
+    expected_bits = manifest.get("executable_bits")
+    current_bits = _executable_bits(Path(project), shared) if expected_bits is not None else {}
     modified = sorted(
-        rel for rel in set(now) & set(then) if now[rel] != then[rel]
+        rel for rel in shared
+        if now[rel] != then[rel] or (expected_bits is not None and current_bits[rel] != expected_bits[rel])
     )
     return CheckpointDiff(added=added, modified=modified, deleted=deleted)
 
@@ -267,7 +287,7 @@ def _directories_blocking_restore(project: Path, restore_paths: list[str], added
     return sorted(directories, key=lambda path: (-len(path.parts), path.as_posix()))
 
 
-def _restore_file(source: Path, target: Path, expected_digest: str) -> None:
+def _restore_file(source: Path, target: Path, expected_digest: str, executable_bits: int | None = None) -> None:
     """Publish a complete restored file or leave the prior file intact."""
     pending: Path | None = None
     try:
@@ -282,6 +302,9 @@ def _restore_file(source: Path, target: Path, expected_digest: str) -> None:
         if digest != expected_digest:
             raise CheckpointError("restored file does not match the checkpoint")
         shutil.copymode(target if target.exists() else source, pending)
+        if executable_bits is not None:
+            current_mode = stat.S_IMODE(pending.stat().st_mode)
+            pending.chmod((current_mode & ~0o111) | executable_bits)
         pending.replace(target)
     except OSError as exc:
         raise CheckpointError(f"could not restore {target.name}; retry rollback") from exc
@@ -300,6 +323,7 @@ def rollback(project: Path, store_root: Path, checkpoint_id: str) -> CheckpointD
     project = Path(project)
     manifest = _load_manifest(store_root, checkpoint_id)
     then: Dict[str, str] = dict(manifest["files"])
+    expected_bits = manifest.get("executable_bits", {})
     undone = diff_since_checkpoint(project, store_root, checkpoint_id)
     files_dir = _store_dir(store_root, checkpoint_id) / "files"
     # Validate every required copy before touching the working tree.
@@ -342,7 +366,7 @@ def rollback(project: Path, store_root: Path, checkpoint_id: str) -> CheckpointD
     for rel in restore_paths:
         source = files_dir / rel
         target = project / rel
-        _restore_file(source, target, then[rel])
+        _restore_file(source, target, then[rel], expected_bits.get(rel))
     for target in deferred:
         remove_added(target)
     for path in sorted(prune, key=lambda directory: (-len(directory.parts), directory.as_posix())):
@@ -353,9 +377,10 @@ def rollback(project: Path, store_root: Path, checkpoint_id: str) -> CheckpointD
     # Verify: the restored tree must hash-match the checkpoint exactly.
     try:
         now = project_snapshot(project)["files"]
+        matching_bits = not expected_bits or _executable_bits(project, now) == expected_bits
     except (OSError, ValueError) as exc:
         raise CheckpointError(f"rollback verification failed: {exc}")
-    if now != then:
+    if now != then or not matching_bits:
         raise CheckpointError(
             "rollback verification failed: restored tree does not match "
             f"checkpoint {checkpoint_id}"

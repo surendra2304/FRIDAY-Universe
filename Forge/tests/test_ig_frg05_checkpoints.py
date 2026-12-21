@@ -266,10 +266,11 @@ def test_interrupted_restore_copy_leaves_modified_file_intact_and_retries(projec
     from app.execution import checkpoints
 
     proj, store = project
-    cp = create_checkpoint(proj, store)
-    _write(proj, "main.py", "print('newer working copy')\n")
     target = proj / "main.py"
     target.chmod(0o751)
+    cp = create_checkpoint(proj, store)
+    _write(proj, "main.py", "print('newer working copy')\n")
+    target.chmod(0o640)
 
     def interrupt(_source, destination):
         Path(destination).write_bytes(b"partial")
@@ -281,6 +282,7 @@ def test_interrupted_restore_copy_leaves_modified_file_intact_and_retries(projec
         with pytest.raises((CheckpointError, OSError)):
             rollback(proj, store, cp.id)
     assert target.read_text() == "print('newer working copy')\n"
+    assert target.stat().st_mode & 0o777 == 0o640
     assert not list(proj.glob(".forge-restore-*"))
 
     assert rollback(proj, store, cp.id).modified == ["main.py"]
@@ -332,3 +334,42 @@ def test_rollback_keeps_unrelated_new_work_until_restore_succeeds(project, monke
     assert rollback(root, store, cp.id).added == ["drafts/notes.txt"]
     assert not (root / "drafts").exists()
     assert diff_since_checkpoint(root, store, cp.id).is_clean
+
+
+def test_rollback_restores_executable_bits_after_chmod_only_and_deletion(project):
+    proj, store = project
+    _write(proj, "launch.sh", "#!/bin/sh\necho ready\n")
+    launcher = proj / "launch.sh"
+    launcher.chmod(0o751)
+    ordinary = proj / "lib/util.py"
+    ordinary.chmod(0o644)
+    entry = proj / "main.py"
+    entry.chmod(0o700)
+    checkpoint = create_checkpoint(proj, store)
+
+    launcher.chmod(0o640)
+    ordinary.chmod(0o755)
+    entry.unlink()
+    diff = diff_since_checkpoint(proj, store, checkpoint.id)
+    assert diff.modified == ["launch.sh", "lib/util.py"]
+    assert diff.deleted == ["main.py"]
+
+    assert rollback(proj, store, checkpoint.id) == diff
+    assert launcher.stat().st_mode & 0o111 == 0o111
+    assert ordinary.stat().st_mode & 0o111 == 0
+    assert entry.stat().st_mode & 0o111 == 0o100
+    assert diff_since_checkpoint(proj, store, checkpoint.id).is_clean
+
+
+def test_legacy_checkpoint_without_executable_metadata_is_still_usable(project):
+    import json
+
+    proj, store = project
+    checkpoint = create_checkpoint(proj, store)
+    manifest_path = store / checkpoint.id / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest.pop("executable_bits", None)
+    manifest_path.write_text(json.dumps(manifest))
+    _write(proj, "main.py", "modified content")
+    assert rollback(proj, store, checkpoint.id).modified == ["main.py"]
+    assert (proj / "main.py").read_text() == "print('v1')\n"
