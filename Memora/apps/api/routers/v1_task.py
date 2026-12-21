@@ -220,13 +220,23 @@ def _execute_store(
 ) -> TaskResultModel:
     """Persist a memory through the canonical 10-step write pipeline."""
     payload = envelope.payload
-    content = str(
-        payload.get("content")
-        or payload.get("text")
-        or payload.get("content_text")
-        or payload.get("query")
-        or str(payload)
+    # Store only an explicit memory, not the task envelope's metadata.
+    content = next(
+        (
+            value
+            for key in ("content", "text", "content_text", "query")
+            if isinstance(value := payload.get(key), str) and value.strip()
+        ),
+        None,
     )
+    if content is None:
+        return TaskResultModel(
+            task_id=envelope.task_id,
+            target_agent=envelope.target_agent,
+            status="ERROR",
+            error="A non-blank content, text, content_text, or query field is required to store a memory.",
+            execution_time_ms=_elapsed_ms(t0),
+        )
     if len(content) > 100_000:
         return TaskResultModel(
             task_id=envelope.task_id,
