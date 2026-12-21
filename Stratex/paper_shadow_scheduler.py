@@ -187,12 +187,13 @@ class ShadowPaperScheduler:
                 if client is None:
                     client = self.market_data_client or self.market_data_factory()
                     self.market_data_client = client
+                observed_at_ms = self.now_ms()
                 candles = _fetch_closed_candles(
                     client,
                     symbol,
                     timeframe,
                     limit=CANDLE_LIMIT,
-                    now_ms=self.now_ms(),
+                    now_ms=observed_at_ms,
                 )
                 self._set_status("STARTING", "reading_public_klines", shadow_paper_data_source=PUBLIC_DATA_SOURCE)
             except AmbiguousPaperCandles:
@@ -203,6 +204,16 @@ class ShadowPaperScheduler:
                 continue
             if candles.empty:
                 errors.append(f"{symbol}/{timeframe}:no_closed_candles")
+                continue
+
+            # A nonempty response can still be a stale cached snapshot. Give
+            # the feed a short publication grace, then hold this market's
+            # cursor until the missing closed candles actually arrive.
+            step_ms = TIMEFRAME_MS[timeframe]
+            newest_open_ms = candles.iloc[-1]["timestamp"].value // 1_000_000
+            grace_ms = min(60_000, step_ms // 4)
+            if observed_at_ms >= newest_open_ms + 2 * step_ms + grace_ms:
+                errors.append(f"{symbol}/{timeframe}:stale_closed_candles")
                 continue
 
             for strategy, stream_symbol, stream_timeframe in stream_keys:

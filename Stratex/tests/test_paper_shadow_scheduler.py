@@ -337,15 +337,17 @@ def test_catchup_stops_at_internal_gap_and_recovers_in_order(monkeypatch):
     monkeypatch.setattr(processor_module, "_add_strategy_features", lambda _name, frame: frame)
     monkeypatch.setattr(processor_module, "_get_signal", no_signal)
     client = ReadOnlyPublicClient(rows[:2])
+    clock = [rows[1][6] + 2]
     store = FakeMemora()
     scheduler = ShadowPaperScheduler(
         store=store, market_data_client=client, streams=(key,),
-        now_ms=lambda: now_ms, enabled=True,
+        now_ms=lambda: clock[0], enabled=True,
     )
     timestamps = [pd.Timestamp(row[0], unit="ms", tz="UTC") for row in rows]
     assert scheduler.process_once() is True
     assert scheduler.processor.last_timestamps[key] == timestamps[1]
 
+    clock[0] = now_ms
     client.rows = rows[:3] + rows[4:]
     assert scheduler.process_once() is True
     assert scheduler.processor.last_timestamps[key] == timestamps[2]
@@ -410,10 +412,11 @@ def test_paper_evaluation_failure_retries_whole_batch_from_durable_cursor(monkey
     stream = ("adx_ema", "BTCUSDT", "4h")
     timestamps = [pd.Timestamp(row[0], unit="ms", tz="UTC") for row in rows]
     client = ReadOnlyPublicClient(rows[:2])
+    clock = [rows[1][6] + 2]
     store = FakeMemora()
     scheduler = ShadowPaperScheduler(
         store=store, market_data_client=client, streams=(stream,),
-        now_ms=lambda: now_ms, enabled=True,
+        now_ms=lambda: clock[0], enabled=True,
     )
     monkeypatch.setattr(processor_module, "_add_strategy_features", lambda _name, frame: frame)
     monkeypatch.setattr(processor_module, "_get_signal", lambda *_: type("NoSignal", (), {"side": None})())
@@ -437,6 +440,7 @@ def test_paper_evaluation_failure_retries_whole_batch_from_durable_cursor(monkey
         return decision
 
     monkeypatch.setattr(processor_module.ShadowPaperProcessor, "process_closed_candle", process)
+    clock[0] = now_ms
     client.rows = rows
     assert scheduler.process_once() is False
     assert store.save_calls == saved
@@ -530,3 +534,55 @@ def test_reconcile_committed_checkpoint_after_lost_receipt_even_when_feed_is_dow
     client.offline = False
     assert scheduler.process_once() is False
     assert read_paper_fills(ledger) == fills
+
+
+def test_stale_closed_feed_holds_cursor_then_replays_in_order(monkeypatch):
+    rows, _ = make_klines(count=5, now_offset_ms=2)
+    for row in rows:
+        row[2] = "110"
+    stream = ("adx_ema", "BTCUSDT", "4h")
+    clock = [rows[2][6] + 2]
+    client = ReadOnlyPublicClient(rows[:3])
+    store = FakeMemora()
+    observed = []
+    monkeypatch.setattr(processor_module, "_add_strategy_features", lambda _, df: df)
+    def no_signal(_strategy, frame):
+        observed.append(frame.iloc[-1]["timestamp"])
+        return type("NoSignal", (), {"side": None, "sl": None, "tp": None})()
+    monkeypatch.setattr(processor_module, "_get_signal", no_signal)
+    scheduler = ShadowPaperScheduler(store=store, market_data_client=client,
+                                    streams=(stream,), now_ms=lambda: clock[0], enabled=True)
+    stamps = [pd.Timestamp(row[0], unit="ms", tz="UTC") for row in rows]
+    assert scheduler.process_once() is True
+    assert scheduler.processor.last_timestamps[stream] == stamps[2]
+    saves = store.save_calls
+
+    # The next bar just closed; a short publication delay is not an outage.
+    clock[0] = rows[3][6] + 2
+    assert scheduler.process_once() is False
+    assert scheduler.get_status()["shadow_paper_status"] == "RUNNING"
+
+    # The snapshot now omits a full closed bar well past the grace period.
+    clock[0] = rows[-1][6] + 2
+    assert scheduler.process_once() is False
+    assert scheduler.get_status()["shadow_paper_reason"] == "BTCUSDT/4h:stale_closed_candles"
+    assert scheduler.get_status()["shadow_paper_status"] == "DEGRADED"
+    assert scheduler.processor.last_timestamps[stream] == stamps[2]
+    assert store.save_calls == saves
+
+    client.rows = rows
+    assert scheduler.process_once() is True
+    assert scheduler.processor.last_timestamps[stream] == stamps[-1]
+    assert scheduler.get_status()["shadow_paper_status"] == "RUNNING"
+    assert observed == stamps[2:]
+
+
+def test_stale_closed_feed_does_not_seed_a_new_shadow_stream():
+    rows, now_ms = make_klines(count=5, now_offset_ms=2)
+    scheduler = ShadowPaperScheduler(store=FakeMemora(),
+                                    market_data_client=ReadOnlyPublicClient(rows[:3]),
+                                    streams=(("adx_ema", "BTCUSDT", "4h"),),
+                                    now_ms=lambda: now_ms, enabled=True)
+    assert scheduler.process_once() is False
+    assert scheduler.get_status()["shadow_paper_reason"].endswith(":stale_closed_candles")
+    assert not scheduler.processor.last_timestamps
