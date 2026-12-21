@@ -3203,6 +3203,19 @@ def api_get_opportunities():
     return jsonify(res)
 
 
+@app.route('/api/paper/reconciliation')
+def api_paper_reconciliation():
+    """Report paper-only simulated fill reconciliation against reference prices."""
+    from paper_engine.paper_fill_reconciliation import (
+        paper_fill_ledger_path,
+        reconcile_paper_fills,
+    )
+
+    report = reconcile_paper_fills()
+    report["ledger_path"] = paper_fill_ledger_path()
+    return jsonify(report)
+
+
 @app.route('/api/paper/forward-status')
 def api_paper_forward_status():
     """Expose runner availability separately from actual validation evidence.
