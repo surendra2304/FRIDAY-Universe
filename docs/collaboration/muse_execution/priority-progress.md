@@ -325,3 +325,9 @@ PR #4528. Eight targeted local checks passed across five agents. The original fa
 - **#4528** · The initial five-agent selection missed older mesh contract assertions. After separating HTTP receipts, configuration and missing transport, 40 local FRIDAY contract tests passed. A completed synthetic transport cannot prove a peer connection.
 
 Independent review, merge, deployment and live verification remain open for these changes.
+
+### FU-X103 — Stress both four-hour Heikin-Ashi signals and a frozen direction control
+PR #4530. All 48 scenarios reconciled to net. None of the four variants qualified across all three markets. 46 paper lab tests passed. No activation. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X104 — Enforce shared demo stop exposure across ordinary Binance entries
+PR #4531. 19 failures reproduced. 162 focused tests passed on the branch and 169 on integration. A read-only exchange calculation returned a blocking verdict. This is a proposed control for regular entries in one daemon process. Existing pause remains separate. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
