@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import tempfile
 from datetime import datetime, timedelta, timezone
 
@@ -19,8 +20,10 @@ from intelx.db.session import check_database_health, get_sessionmaker
 
 router = APIRouter(tags=["Health & Telemetry"])
 
+logger = logging.getLogger(__name__)
+
 _RESEARCH_FRESHNESS = timedelta(hours=24)
-_RESEARCH_PROBE_TIMEOUT_SECONDS = 1.5
+_RESEARCH_PROBE_TIMEOUT_SECONDS = 10.0
 _PROVIDER_PROBE_TIMEOUT_SECONDS = 3.0
 
 
@@ -67,11 +70,15 @@ async def _probe_research() -> dict[str, str]:
         retrieved_at = await asyncio.wait_for(
             latest_source_time(), timeout=_RESEARCH_PROBE_TIMEOUT_SECONDS
         )
-    except Exception:
+    except Exception as exc:
+        logger.warning("research probe failed: %s: %s", type(exc).__name__, exc)
         return {
             "state": "unavailable",
             "detail": "RESEARCH_PROBE_UNAVAILABLE",
-            "evidence": "bounded read-only source-backed research probe failed",
+            "evidence": (
+                f"bounded read-only source-backed research probe failed: "
+                f"{type(exc).__name__}: {exc} (UTC {observed_at.isoformat()})"
+            ),
         }
 
     if retrieved_at is None:

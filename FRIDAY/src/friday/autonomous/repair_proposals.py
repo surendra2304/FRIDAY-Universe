@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import sqlite3
+import sys
 import subprocess
 import tempfile
 import urllib.request
@@ -54,6 +55,12 @@ class RepairProposal:
     cancelled_at: str | None = None
     transitions: list[dict[str, Any]] = field(default_factory=list)
     deployed: bool = False
+    notification_id: str | None = None
+    notification_sent_at: str | None = None
+    approve_action_token: str | None = None
+    reject_action_token: str | None = None
+    action_expires_at: str | None = None
+    action_used: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -75,6 +82,12 @@ class RepairProposal:
             "cancelled_at": self.cancelled_at,
             "transitions": self.transitions,
             "deployed": self.deployed,
+            "notification_id": self.notification_id,
+            "notification_sent_at": self.notification_sent_at,
+            "approve_action_token": self.approve_action_token,
+            "reject_action_token": self.reject_action_token,
+            "action_expires_at": self.action_expires_at,
+            "action_used": self.action_used,
         }
 
     @classmethod
@@ -98,13 +111,19 @@ class RepairProposal:
             cancelled_at=raw.get("cancelled_at"),
             transitions=list(raw.get("transitions") or []),
             deployed=bool(raw.get("deployed", False)),
+            notification_id=raw.get("notification_id"),
+            notification_sent_at=raw.get("notification_sent_at"),
+            approve_action_token=raw.get("approve_action_token"),
+            reject_action_token=raw.get("reject_action_token"),
+            action_expires_at=raw.get("action_expires_at"),
+            action_used=bool(raw.get("action_used", False)),
         )
 
 
 class RepairProposalStore:
     """Durable store for propose-only repair proposals."""
 
-    def __init__(self, db_path: str | Path | None = None) -> None:
+    def __init__(self, db_path: str | Path | None = None, owner_key: str | None = None) -> None:
         if db_path is None:
             db_path = os.environ.get(
                 "FRIDAY_REPAIR_PROPOSALS_DB",
@@ -112,6 +131,7 @@ class RepairProposalStore:
             )
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.owner_key = owner_key if owner_key is not None else os.environ.get("FRIDAY_REPAIR_OWNER_KEY")
         self._init_schema()
 
     def _connect(self) -> sqlite3.Connection:
@@ -208,7 +228,7 @@ class RepairProposalStore:
         proposal_id: str,
         *,
         repo_path: str | Path,
-        test_command: str,
+        test_command: str | None = None,
         timeout_seconds: int = 120,
     ) -> RepairProposal:
         record = self.get(proposal_id)
@@ -220,7 +240,14 @@ class RepairProposalStore:
         repo = Path(repo_path).resolve()
         if not repo.is_dir():
             raise ValueError("repo_path must be a directory")
-        if not test_command.strip():
+
+        touched_files = _touched_files(record.unified_diff)
+        if test_command is None or not str(test_command).strip():
+            test_command, chosen_tests, used_fallback = choose_isolated_tests(record.unified_diff, repo)
+        else:
+            chosen_tests = []
+            used_fallback = False
+        if not str(test_command).strip():
             raise ValueError("test_command is required")
 
         with tempfile.TemporaryDirectory(prefix="repair_proposal_") as temp_name:
@@ -241,6 +268,9 @@ class RepairProposalStore:
                     "passed": False,
                     "returncode": apply_result.returncode,
                     "command": f"git apply --check {diff_path.name}",
+                    "chosen_tests": chosen_tests,
+                    "used_fallback": used_fallback,
+                    "touched_files": touched_files,
                     "stdout": _truncate(apply_result.stdout),
                     "stderr": _truncate(apply_result.stderr),
                     "ran_at": _utcnow(),
@@ -263,6 +293,9 @@ class RepairProposalStore:
                     "passed": False,
                     "returncode": apply_result.returncode,
                     "command": f"git apply {diff_path.name}",
+                    "chosen_tests": chosen_tests,
+                    "used_fallback": used_fallback,
+                    "touched_files": touched_files,
                     "stdout": _truncate(apply_result.stdout),
                     "stderr": _truncate(apply_result.stderr),
                     "ran_at": _utcnow(),
@@ -285,6 +318,9 @@ class RepairProposalStore:
                 "passed": run_result.returncode == 0,
                 "returncode": run_result.returncode,
                 "command": test_command,
+                "chosen_tests": chosen_tests,
+                "used_fallback": used_fallback,
+                "touched_files": touched_files,
                 "stdout": _truncate(run_result.stdout),
                 "stderr": _truncate(run_result.stderr),
                 "ran_at": _utcnow(),
@@ -313,6 +349,8 @@ class RepairProposalStore:
         action: str = "deploy",
         service: str = "friday",
         timeout_seconds: int = 10,
+        notifications: Any = None,
+        action_base_url: str = "",
     ) -> RepairProposal:
         record = self.get(proposal_id)
         if record is None:
@@ -351,6 +389,44 @@ class RepairProposalStore:
             record.status = "SENTINEL_DECIDED"
             outcome = "ACCEPTED"
             detail = "Sentinel recorded a policy decision"
+        if record.sentinel_result == "needs_review" and not record.notification_sent_at:
+            now = _utcnow()
+            from datetime import timedelta
+            expiry = (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat()
+            record.approve_action_token = f"approve_{uuid.uuid4().hex}"
+            record.reject_action_token = f"reject_{uuid.uuid4().hex}"
+            record.action_expires_at = expiry
+            record.action_used = False
+            approve_url = f"{action_base_url.rstrip('/')}/api/repair-proposals/{record.proposal_id}/actions/approve?token={record.approve_action_token}"
+            reject_url = f"{action_base_url.rstrip('/')}/api/repair-proposals/{record.proposal_id}/actions/reject?token={record.reject_action_token}"
+            test_result = "not run"
+            if isinstance(record.isolated_test, dict):
+                test_result = "PASS" if record.isolated_test.get("passed") else "FAIL"
+            message = (
+                f"FRIDAY found a fault: {record.fault_evidence.get('summary') or record.fault_evidence.get('fault_id')}. "
+                f"File: {record.target_file}. "
+                f"Change: {record.rationale or 'proposed patch'}. "
+                f"Isolated test: {test_result}. "
+                f"Proposal id: {record.proposal_id}. "
+                f"Approve: {approve_url} Reject: {reject_url}"
+            )
+            metadata = {
+                "proposal_id": record.proposal_id,
+                "fault_id": record.fault_evidence.get("fault_id"),
+                "target_file": record.target_file,
+                "approve_url": approve_url,
+                "reject_url": reject_url,
+                "expires_at": expiry,
+            }
+            if notifications is not None and hasattr(notifications, "post_notification"):
+                record.notification_id = notifications.post_notification(
+                    message=message,
+                    category="repair_proposal",
+                    severity="warning",
+                    metadata=metadata,
+                )
+            record.notification_sent_at = now
+
         self._transition(
             record,
             "sentinel_decision",
@@ -366,7 +442,7 @@ class RepairProposalStore:
         self._save(record)
         return record
 
-    def approve(self, proposal_id: str, approver: str) -> RepairProposal:
+    def approve(self, proposal_id: str, approver: str, owner_key: str | None = None) -> RepairProposal:
         record = self.get(proposal_id)
         if record is None:
             raise ValueError(f"unknown proposal: {proposal_id}")
@@ -374,20 +450,30 @@ class RepairProposalStore:
             raise ValueError("rejected proposal cannot be approved")
         if record.status == "CANCELLED":
             raise ValueError("cancelled proposal cannot be approved")
+        expected_key = self.owner_key
+        supplied_key = owner_key if owner_key is not None else None
+        if not expected_key or supplied_key != expected_key:
+            raise PermissionError("owner key is required to approve a repair proposal")
         record.approval = {
             "approver": approver.strip(),
             "approved_at": _utcnow(),
             "approval_id": f"approval_{uuid.uuid4().hex[:12]}",
+            "deployment_triggered": False,
+            "deployment_note": "approval does not deploy; manual deploy required",
         }
         record.status = "APPROVED"
         self._transition(record, "approve", "ACCEPTED", "human approval recorded", evidence=record.approval)
         self._save(record)
         return record
 
-    def reject(self, proposal_id: str, reason: str = "") -> RepairProposal:
+    def reject(self, proposal_id: str, reason: str = "", owner_key: str | None = None) -> RepairProposal:
         record = self.get(proposal_id)
         if record is None:
             raise ValueError(f"unknown proposal: {proposal_id}")
+        expected_key = self.owner_key
+        supplied_key = owner_key if owner_key is not None else None
+        if not expected_key or supplied_key != expected_key:
+            raise PermissionError("owner key is required to reject a repair proposal")
         record.status = "REJECTED"
         record.rejection_reason = reason.strip() or "rejected by human"
         self._transition(record, "reject", "ACCEPTED", record.rejection_reason)
@@ -411,6 +497,45 @@ class RepairProposalStore:
             )
             conn.commit()
             return cursor.rowcount > 0
+
+    def _action_valid(self, record: RepairProposal, token: str, expected_token: str | None) -> None:
+        if not expected_token or token != expected_token:
+            raise PermissionError("invalid or unknown action token")
+        if record.action_used:
+            raise PermissionError("action already used")
+        if record.status != "SENTINEL_NEEDS_REVIEW":
+            raise ValueError("proposal is already decided")
+        if record.action_expires_at:
+            try:
+                expires = datetime.fromisoformat(str(record.action_expires_at).replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("invalid action expiry") from exc
+            if datetime.now(timezone.utc) > expires:
+                raise PermissionError("action expired")
+
+    def approve_from_notification(self, proposal_id: str, action_token: str) -> RepairProposal:
+        record = self.get(proposal_id)
+        if record is None:
+            raise ValueError(f"unknown proposal: {proposal_id}")
+        self._action_valid(record, action_token, record.approve_action_token)
+        approved = self.approve(proposal_id, "surendra", owner_key=self.owner_key)
+        approved.action_used = True
+        approved.approve_action_token = None
+        approved.reject_action_token = None
+        self._save(approved)
+        return approved
+
+    def reject_from_notification(self, proposal_id: str, action_token: str, reason: str = "rejected via notification") -> RepairProposal:
+        record = self.get(proposal_id)
+        if record is None:
+            raise ValueError(f"unknown proposal: {proposal_id}")
+        self._action_valid(record, action_token, record.reject_action_token)
+        rejected = self.reject(proposal_id, reason, owner_key=self.owner_key)
+        rejected.action_used = True
+        rejected.approve_action_token = None
+        rejected.reject_action_token = None
+        self._save(rejected)
+        return rejected
 
     def deploy(self, proposal_id: str, *, human_confirmed: bool = False) -> dict[str, Any]:
         record = self.get(proposal_id)
@@ -445,3 +570,73 @@ class RepairProposalStore:
             "deployed": False,
             "proposal_id": proposal_id,
         }
+
+
+def _touched_files(unified_diff: str) -> list[str]:
+    touched: list[str] = []
+    for line in unified_diff.splitlines():
+        if line.startswith("+++ ") or line.startswith("--- "):
+            path = line[6:].strip()
+            if path and path != "/dev/null":
+                if path.startswith("b/") or path.startswith("a/"):
+                    path = path[2:]
+                if path not in touched:
+                    touched.append(path)
+    return touched
+
+
+def choose_isolated_tests(unified_diff: str, repo_path: str | Path) -> tuple[str, list[str], bool]:
+    repo = Path(repo_path)
+    touched = _touched_files(unified_diff)
+    chosen: list[str] = []
+    for relative in touched:
+        if not relative.endswith(".py"):
+            continue
+        stem = Path(relative).stem
+        candidates = []
+        direct = repo / "tests" / f"test_{stem}.py"
+        if direct.is_file():
+            candidates.append(direct)
+        tests_dir = repo / "tests"
+        if tests_dir.is_dir():
+            for path in tests_dir.glob(f"*{stem}*.py"):
+                if path not in candidates:
+                    candidates.append(path)
+        for candidate in candidates:
+            rel = candidate.relative_to(repo).as_posix()
+            if rel not in chosen:
+                chosen.append(rel)
+    if chosen:
+        return f"{sys.executable} -m pytest -q " + " ".join(chosen), chosen, False
+    return f"{sys.executable} -m pytest -q", [], True
+
+
+def create_proposal_from_diagnosed_fault(
+    store: "RepairProposalStore",
+    fault: dict[str, Any],
+    *,
+    target_file: str,
+    unified_diff: str,
+    rationale: str = "",
+    proposed_by: str = "friday",
+) -> RepairProposal:
+    if not isinstance(fault, dict):
+        raise ValueError("fault must be a mapping")
+    if not (fault.get("fault_id") or fault.get("source")):
+        raise ValueError("fault must contain fault_id or source")
+    if not (fault.get("summary") or fault.get("evidence")):
+        raise ValueError("fault must contain summary or evidence")
+    fault_evidence = {
+        "fault_id": fault.get("fault_id"),
+        "source": fault.get("source"),
+        "summary": fault.get("summary"),
+        "detected_at": fault.get("detected_at") or _utcnow(),
+        "evidence": fault.get("evidence", {}),
+    }
+    return store.create_proposal(
+        fault_evidence=fault_evidence,
+        target_file=target_file,
+        unified_diff=unified_diff,
+        rationale=rationale,
+        proposed_by=proposed_by,
+    )

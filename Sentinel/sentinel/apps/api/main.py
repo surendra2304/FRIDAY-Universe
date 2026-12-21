@@ -493,10 +493,17 @@ async def health_check() -> dict[str, Any]:
     audit_ok = audit_logger.verify_integrity()
     entries = audit_logger.entry_count()
     durable = _storage_is_durable()
+    capabilities = {
+        "audit_chain": {
+            "state": "ok" if audit_ok else "degraded",
+            "evidence": f"audit chain valid, {entries} entries" if audit_ok else "audit chain invalid",
+            "checked_at": datetime.now(UTC).isoformat(),
+        },
+    }
     return {
-        "status": "ok",
+        "status": "ok" if (audit_ok and durable) else "degraded",
         "service": "sentinel",
-        "evidence_class": "process_liveness",
+        "evidence_class": "capability_report",
         "observed_at": datetime.now(UTC).isoformat(),
         "security_engine": "active",
         "version": "1.0.0",
@@ -510,6 +517,7 @@ async def health_check() -> dict[str, Any]:
         "audit_persistence_evidence": (
             "durable_store_configured" if durable else "in_memory_backend_lost_on_redeploy"
         ),
+        "capabilities": capabilities,
     }
 
 

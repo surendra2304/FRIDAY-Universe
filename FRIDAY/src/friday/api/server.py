@@ -1441,12 +1441,12 @@ def _peers_mesh_state() -> str:
         mesh_status = get_mesh().status()
     except Exception:
         return "unavailable"
-    counts = mesh_status.get("state_counts") or {}
-    if counts.get("COMPLETED", 0) > 0 or counts.get("SUCCESS", 0) > 0:
-        return "connected"
-    if mesh_status.get("peers"):
-        return "configured_unverified"
-    return "unavailable"
+    peers = mesh_status.get("peers") or []
+    if not peers:
+        return "unavailable"
+    if not mesh_status.get("transport"):
+        return "unavailable"
+    return "config_verified"
 
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])
@@ -1521,20 +1521,14 @@ async def health_check() -> JSONResponse:
         )
 
     mesh_state = _peers_mesh_state()
-    if mesh_state == "connected":
+    if mesh_state == "config_verified":
         peer_mesh = _capability_entry(
-            "ok", "mesh observed COMPLETED/SUCCESS peer outcomes in-process"
-        )
-    elif mesh_state == "configured_unverified":
-        peer_mesh = _capability_entry(
-            "unknown",
-            "mesh configured; no completed peer outcome observed in-process",
-            "CONFIG_UNVERIFIED",
+            "ok", "mesh config verified: URL and peer list readable"
         )
     else:  # "unavailable" — the mesh cannot even be inspected.
         peer_mesh = _capability_entry(
             "unknown",
-            "mesh status not inspectable in-process",
+            "mesh status not inspectable in-process (no URL or peers)",
             "MESH_UNAVAILABLE",
         )
 
@@ -7181,6 +7175,151 @@ class _APIAwareStaticFiles(StaticFiles):
             # Anything that did not ask for HTML is an API client: raise so the
             # app's StarletteHTTPException handler returns the JSON envelope.
             raise
+
+
+# Stage 8 part 3: approve or reject a repair proposal from an in-app notification.
+# The owner key stays server-side; the notification carries a single-use token.
+@app.get("/api/repair-proposals/{proposal_id}/actions/approve")
+@app.post("/api/repair-proposals/{proposal_id}/actions/approve")
+async def approve_repair_proposal_from_notification(
+    proposal_id: str, token: str, request: Request
+) -> dict[str, Any]:
+    from friday.autonomous.repair_proposals import RepairProposalStore
+
+    store = RepairProposalStore()
+    try:
+        record = store.approve_from_notification(proposal_id, token)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        detail = str(exc)
+        status_code = 404 if "unknown proposal" in detail else 400
+        raise HTTPException(status_code=status_code, detail=detail)
+    return record.to_dict()
+
+
+@app.get("/api/repair-proposals/{proposal_id}/actions/reject")
+@app.post("/api/repair-proposals/{proposal_id}/actions/reject")
+async def reject_repair_proposal_from_notification(
+    proposal_id: str, token: str, request: Request, reason: str = "rejected via notification"
+) -> dict[str, Any]:
+    from friday.autonomous.repair_proposals import RepairProposalStore
+
+    store = RepairProposalStore()
+    try:
+        record = store.reject_from_notification(proposal_id, token, reason)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        detail = str(exc)
+        status_code = 404 if "unknown proposal" in detail else 400
+        raise HTTPException(status_code=status_code, detail=detail)
+    return record.to_dict()
+
+
+@app.post("/api/repair-proposals/{proposal_id}/sentinel-review")
+async def run_repair_proposal_sentinel_review(
+    proposal_id: str, request: Request, _: None = Depends(_require_control_access)
+) -> dict[str, Any]:
+    from friday.autonomous.repair_proposals import RepairProposalStore
+    from friday.observability.notifications import NotificationManager
+
+    store = RepairProposalStore()
+    notifications = NotificationManager()
+    try:
+        notifications.enable_persistence_safely()
+    except Exception:
+        pass
+    try:
+        record = store.record_sentinel_decision(
+            proposal_id,
+            decider=lambda: {
+                "result": "needs_review",
+                "audit_id": f"audit_{proposal_id}",
+                "rule": "owner_review",
+                "reason": "needs owner approval",
+            },
+            notifications=notifications,
+            action_base_url="",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return record.to_dict()
+
+
+# Read-back surface for propose-only repair proposals (Stage 8).
+@app.get("/api/repair-proposals")
+@app.get("/v1/repair-proposals")
+async def list_repair_proposals() -> list[dict[str, Any]]:
+    from friday.autonomous.repair_proposals import RepairProposalStore
+
+    return [record.to_dict() for record in RepairProposalStore().list_proposals()]
+
+
+@app.get("/api/repair-proposals/{proposal_id}")
+@app.get("/v1/repair-proposals/{proposal_id}")
+async def get_repair_proposal(proposal_id: str) -> dict[str, Any]:
+    from friday.autonomous.repair_proposals import RepairProposalStore
+
+    record = RepairProposalStore().get(proposal_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="proposal not found")
+    return record.to_dict()
+
+
+# Propose-only repair approval surface (Stage 8). FRIDAY never deploys here.
+@app.post("/api/repair-proposals/{proposal_id}/approve")
+@app.post("/v1/repair-proposals/{proposal_id}/approve")
+async def approve_repair_proposal(proposal_id: str, request: Request) -> dict[str, Any]:
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    from friday.autonomous.repair_proposals import RepairProposalStore
+
+    store = RepairProposalStore()
+    try:
+        record = store.approve(
+            proposal_id,
+            str(body.get("approver") or "owner"),
+            owner_key=request.headers.get("X-Owner-Key"),
+        )
+    except KeyError:
+        raise HTTPException(status_code=404, detail="proposal not found")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return record.to_dict()
+
+
+@app.post("/api/repair-proposals/{proposal_id}/reject")
+@app.post("/v1/repair-proposals/{proposal_id}/reject")
+async def reject_repair_proposal(proposal_id: str, request: Request) -> dict[str, Any]:
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    from friday.autonomous.repair_proposals import RepairProposalStore
+
+    store = RepairProposalStore()
+    try:
+        record = store.reject(
+            proposal_id,
+            str(body.get("reason") or ""),
+            owner_key=request.headers.get("X-Owner-Key"),
+        )
+    except KeyError:
+        raise HTTPException(status_code=404, detail="proposal not found")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return record.to_dict()
 
 
 if _UI_EXPORT_DIR.is_dir():

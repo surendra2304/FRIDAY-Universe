@@ -133,15 +133,46 @@ def _start_queue_worker() -> None:
 
 @app.get("/health")
 def health():
-    # TASK-OBS-003: label this for what it is — process liveness, the fleet
-    # convention every other agent's /health already follows. Dependency
-    # truth lives in /ready (database, ffmpeg, worker, media warehouse).
+    # REL-004 section 2.2 contract: expose real capabilities so the fleet
+    # classifier can mark this peer ONLINE instead of capability_unknown.
+    database_ok = False
+    try:
+        with engine.connect() as connection:
+            connection.execute(select(1))
+        database_ok = True
+    except Exception:
+        log.exception("Health database check failed")
+    ffmpeg_ok = shutil.which(settings.ffmpeg_bin) is not None
+    media_receipt = media_warehouse_status()
+    media_ok = (
+        not media_receipt["configured"]
+        or (media_receipt["connected"] and bool(media_receipt["tables_found"]))
+    )
+    capabilities = {
+        "database": {
+            "state": "ok" if database_ok else "unavailable",
+            "evidence": "SELECT 1 succeeded" if database_ok else "SELECT 1 failed",
+            "checked_at": datetime.now(timezone.utc).isoformat(),
+        },
+        "ffmpeg": {
+            "state": "ok" if ffmpeg_ok else "unavailable",
+            "evidence": "ffmpeg binary found" if ffmpeg_ok else "ffmpeg binary missing",
+            "checked_at": datetime.now(timezone.utc).isoformat(),
+        },
+        "media_warehouse": {
+            "state": "ok" if media_ok else "unavailable",
+            "evidence": "media warehouse ready" if media_ok else "media warehouse not ready",
+            "checked_at": datetime.now(timezone.utc).isoformat(),
+        },
+    }
+    status_ok = database_ok and ffmpeg_ok and media_ok
     return {
-        "status": "ok",
+        "status": "ok" if status_ok else "degraded",
         "service": "vyralx",
         "version": app.version,
-        "evidence_class": "process_liveness",
+        "evidence_class": "capability_report",
         "observed_at": datetime.now(timezone.utc).isoformat(),
+        "capabilities": capabilities,
     }
 
 
