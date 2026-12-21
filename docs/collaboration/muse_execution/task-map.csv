@@ -3111,3 +3111,4 @@ expansion,redesign/expansion.md#FU-X93,FU-X93,Measure regional YouTube chart mom
 expansion,redesign/expansion.md#FU-X94,FU-X94,Detect offsetting demo close differences,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X95,FU-X95,Compare protective stops adjusted for settled funding,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X96,FU-X96,Challenge the frozen rule against separate earlier history,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X97,FU-X97,Prevent canceled voice sessions from interfering with redial,new scoped integration task,claimed,,,verify independently

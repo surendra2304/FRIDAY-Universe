@@ -296,3 +296,6 @@ PR #4514. 48 tests passed. Historical over-budget counts fell from 62 to 2 acros
 
 ### FU-X96 — Challenge the frozen rule against separate earlier history
 PR #4515. 51 tests passed. 228 archive hashes verified. ETH lost money and BTC had fewer than 15 trades per scenario. SOL was unsupported. All 24 prior outcomes reproduced. No activation. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X97 — Prevent canceled voice sessions from interfering with redial
+PR #4517. Three Chromium regressions reproduced before repair. Eight isolated browser cases and 13 startup cases passed. Integrated with #4509 and #4506 all 73 selected Python voice tests passed. No real audio. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
