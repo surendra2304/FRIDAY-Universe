@@ -15,6 +15,8 @@ except ImportError:
 
 
 import asyncio
+import os
+import sys
 import time
 
 from fastapi import APIRouter, Depends, Response, status
@@ -114,6 +116,66 @@ def _active_specialist_count() -> int:
 
 
 
+def _runtime_check() -> dict:
+    """Report the interpreter/venv this process runs under and whether the
+    paths exist. Also scan systemd drop-ins for ExecStart targets that do
+    not exist on disk. A missing path or broken drop-in is reported with
+    the path and the cause instead of being silently ignored."""
+    interpreter = sys.executable
+    prefix = sys.prefix
+    interpreter_exists = bool(interpreter) and os.path.exists(interpreter)
+    prefix_exists = bool(prefix) and os.path.exists(prefix)
+
+    dropin_dir = "/etc/systemd/system/Inference.service.d"
+    dropin_issues = []
+    if os.path.isdir(dropin_dir):
+        try:
+            for fname in sorted(os.listdir(dropin_dir)):
+                fpath = os.path.join(dropin_dir, fname)
+                if not os.path.isfile(fpath):
+                    continue
+                try:
+                    with open(fpath, encoding="utf-8") as fh:
+                        for raw in fh:
+                            line = raw.strip()
+                            if not line.startswith("ExecStart="):
+                                continue
+                            target = line[len("ExecStart="):].strip()
+                            if not target:
+                                continue
+                            binary = target.split()[0]
+                            if binary and not os.path.exists(binary):
+                                dropin_issues.append({
+                                    "file": fname,
+                                    "exec_start": target,
+                                    "missing_path": binary,
+                                    "cause": f"ExecStart target does not exist: {binary}",
+                                })
+                except OSError as exc:
+                    dropin_issues.append({"file": fname, "cause": str(exc)})
+        except OSError as exc:
+            dropin_issues.append({"file": dropin_dir, "cause": str(exc)})
+
+    ok = interpreter_exists and prefix_exists and not dropin_issues
+    cause = None
+    if not interpreter_exists:
+        cause = f"interpreter path does not exist: {interpreter}"
+    elif not prefix_exists:
+        cause = f"venv prefix path does not exist: {prefix}"
+    elif dropin_issues:
+        cause = dropin_issues[0]["cause"]
+
+    return {
+        "interpreter": interpreter,
+        "interpreter_exists": interpreter_exists,
+        "venv": prefix,
+        "venv_exists": prefix_exists,
+        "dropin_issues": dropin_issues,
+        "status": "ok" if ok else "broken",
+        "cause": cause,
+    }
+
+
 @health_router.get("/health", status_code=status.HTTP_200_OK)
 
 @health_router.head("/health", status_code=status.HTTP_200_OK)
@@ -122,9 +184,11 @@ async def basic_health():
 
     """Report process liveness only; no dependency readiness is implied."""
 
+    runtime = _runtime_check()
+
     return {
 
-        "status": "healthy",
+        "status": "healthy" if runtime["status"] == "ok" else "degraded",
 
         "service": "inference",
 
@@ -139,6 +203,8 @@ async def basic_health():
         "providers": ["groq", "cerebras", "openrouter", "gemini", "nvidia"],
 
         "active_specialist_agents": _active_specialist_count(),
+
+        "runtime": runtime,
 
         "version": VERSION,
 
@@ -531,4 +597,3 @@ async def prometheus_metrics() -> Response:
         media_type="text/plain; version=0.0.4",
 
     )
-

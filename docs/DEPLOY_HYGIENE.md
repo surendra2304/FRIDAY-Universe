@@ -81,3 +81,49 @@ sudo -n systemctl restart FRIDAY
   when live-only patches exist. Roll back from the backup directory instead.
 - `.github/workflows/deploy-monorepo.yml` — DIRTY-TREE GUARD (TASK-REL-102).
 - `docs/STATUS-2026-12-22.md` — incident report for the 2026-12-22 event.
+
+
+## Inference venv312 drop-in (do not restore)
+
+The Inference service on AWS runs from  (Python 3.10).
+A stale systemd drop-in at 
+previously pointed  at 
+(Python 3.12), a venv that had been deleted from disk. The process kept
+running from memory, so the service looked up while 
+silently failed. The drop-in was removed during recovery.
+
+**Rules for Inference deploys:**
+
+1. Do **not** restore or recreate  or any drop-in that redirects
+    to a venv path that does not exist on disk.
+2. Before restarting Inference, verify the target of every  in
+    exists: .
+3. The Inference  endpoint now reports ,
+   , , , and
+   . A non-existent path or broken drop-in makes
+    report  with the path and cause.
+4. The  import in  uses a try/except
+   fallback for Python 3.10 compatibility. Do not change it back to a bare
+   .
+
+
+## Inference venv312 drop-in (AWS)
+
+The Inference service on AWS was found running from a **deleted** venv
+(, Python 3.12). The drop-in override
+ pointed 
+at , which no longer existed.
+When Inference was restarted it failed with .
+
+**This drop-in is host configuration, not repo content. It must NOT be
+restored.** The canonical service unit uses 
+(Python 3.10). If a future deploy script or systemd unit change re-adds
+the drop-in,  will report the broken runtime (interpreter/venv
+path missing) and the provider-readiness probe will fail.
+
+The  endpoint now reports the interpreter and venv it runs under
+(, ) and whether those paths exist
+(, ). It also scans
+systemd drop-ins for  targets that do not exist on disk
+(). A missing path or broken drop-in makes
+ report  with the path and cause.
