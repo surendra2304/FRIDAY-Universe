@@ -5630,6 +5630,38 @@ async def proactive_endpoint() -> dict[str, Any]:
         return {"status": "error", "message": str(e)}
 
 
+@app.get("/v1/friday/daily")
+@app.get("/api/v1/friday/daily")
+async def friday_daily_update(max_items: int = 12) -> dict[str, Any]:
+    """Stage 6: read-only daily update from real sources; never sends outside messages."""
+    try:
+        from friday.proactive.daily_update import collect_daily_update
+
+        limit = max(1, min(int(max_items), 50))
+        return await collect_daily_update(max_items=limit)
+    except Exception as exc:
+        logger.exception("FRIDAY daily update failed")
+        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return {
+            "status": "error",
+            "generated_at_utc": now_iso,
+            "summary": "Daily update could not be built. Nothing is confirmed.",
+            "message": "Daily update could not be built. Nothing is confirmed.",
+            "items": [],
+            "delivery": {
+                "channel": "friday_route_only",
+                "status": "error_not_sent",
+                "held": False,
+                "delivered": False,
+                "note": "No delivery attempted.",
+            },
+            "decision_authority": False,
+            "action_taken": False,
+            "error": f"{type(exc).__name__}: {str(exc)[:200]}",
+            "text": "FRIDAY daily update could not be built. Nothing is confirmed. No delivery attempted.",
+        }
+
+
 @app.post("/api/proactive/dismiss")
 async def dismiss_proactive(_: None = Depends(_require_control_access)) -> dict[str, Any]:
     """Clear all pending proactive notifications."""
