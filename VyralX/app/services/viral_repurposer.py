@@ -72,3 +72,21 @@ def remix_file_matches_review(path: str | Path, options: dict) -> bool:
             return hashlib.file_digest(stream, "sha256").hexdigest() == expected
     except OSError:
         return False
+
+
+def is_public_destination(privacy_status: str, scheduled_at: object = None) -> bool:
+    """YouTube publishAt is submitted as private but destination is public."""
+    return str(privacy_status or "").lower() == "public" or bool(scheduled_at)
+
+
+def require_public_excerpt_music(options: dict) -> None:
+    """Fail before approval when a public excerpt lacks the required library track."""
+    mode = str(options.get("edit_mode") or "").lower()
+    if not (options.get("source_video_id") or options.get("remix_source_video_id")
+            or mode in {"framed", "commentary", "subtitle_only"}):
+        return
+    series = str(options.get("series") or "").strip().upper()
+    category = str(options.get("bgm_category") or "").strip().upper()
+    if options.get("bgm_real_track") is not True or not series or category != series:
+        raise ValueError("Public source excerpts require a category-matched library music track; "
+                         "a synthesized preview bed is not eligible")

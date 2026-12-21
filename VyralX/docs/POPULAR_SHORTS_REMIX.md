@@ -27,6 +27,9 @@ generate a new video from a topic or use stock/generative footage as a fallback.
 5. **Upload:** Use `POST /api/publish` and the existing explicit
    `POST /api/publish/{id}/execute` approval step. OAuth and publishing must be
    enabled for the worker; no upload is attempted by discovery or rendering.
+   The current synthesized bed is for review. Immediate and scheduled public
+   uploads require a category-matched library track and final media QA.
+   The workflow reports a missing library track before requesting approval.
 
 The former topic-to-video create/retry and autonomous start/produce API routes
 return 410. Historical jobs remain readable. Earlier narrative/remix research

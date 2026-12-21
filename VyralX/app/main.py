@@ -51,7 +51,10 @@ from app.security import require_api_key
 from app.services.probe import probe_media
 from app.services.discovery import discover_youtube_videos
 from app.services.audio_mixer import RemixMusicMood
-from app.services.viral_repurposer import remix_file_matches_review, search_top_viral_shorts, youtube_video_id
+from app.services.viral_repurposer import (
+    is_public_destination, remix_file_matches_review, require_public_excerpt_music,
+    search_top_viral_shorts, youtube_video_id,
+)
 from app.services.trends import rank_candidates
 from app.services.content import generate_content_pack
 from app.services.thumbnail import extract_thumbnail
@@ -1219,7 +1222,7 @@ def create_render(payload: RenderRequest, db: Session = Depends(get_db)):
     }
 
 
-def _require_intact_review_render(render: RenderJob, path: str | Path) -> None:
+def _require_intact_review_render(render: RenderJob, path: str | Path) -> dict:
     """Use the same verification for review downloads, queueing and approval."""
     try:
         options = json.loads(render.options_json or "{}")
@@ -1229,6 +1232,7 @@ def _require_intact_review_render(render: RenderJob, path: str | Path) -> None:
         raise HTTPException(409, "Render verification record is unreadable; render it again")
     if not remix_file_matches_review(path, options):
         raise HTTPException(409, "Finished remix does not match the render record; render it again")
+    return options
 
 
 @app.get("/api/render/{job_id}/download", dependencies=[Depends(require_api_key)])
@@ -1249,6 +1253,14 @@ def list_renders(db: Session = Depends(get_db)):
              "output_path": j.output_path, "attempts": j.attempts, "error": j.error,
              "created_at": j.created_at, "started_at": j.started_at,
              "completed_at": j.completed_at} for j in rows]
+
+
+def _preflight_public_publish(options: dict, privacy_status: str, scheduled_at: object = None) -> None:
+    if is_public_destination(privacy_status, scheduled_at):
+        try:
+            require_public_excerpt_music(options)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
 
 
 @app.post("/api/publish", dependencies=[Depends(require_api_key)])
@@ -1273,7 +1285,8 @@ def queue_publish(payload: PublishRequest, db: Session = Depends(get_db)):
     source = db.get(Source, asset.source_id) if asset.source_id else None
     if not source_is_publishable(source):
         raise HTTPException(403, "Current source record does not contain verified rights evidence")
-    _require_intact_review_render(render, render.output_path)
+    options = _require_intact_review_render(render, render.output_path)
+    _preflight_public_publish(options, privacy_status, scheduled_at)
     try:
         render_sources = verified_render_sources(render, db)
     except ValueError as exc:
@@ -1325,7 +1338,8 @@ def execute_publish(
         raise HTTPException(409, "The selected completed render is missing")
     if not asset.rights_verified or not source_is_publishable(source):
         raise HTTPException(403, "Current source record does not contain verified rights evidence")
-    _require_intact_review_render(render, render.output_path)
+    options = _require_intact_review_render(render, render.output_path)
+    _preflight_public_publish(options, job.privacy_status, job.scheduled_at)
     try:
         current_sources = verified_render_sources(render, db)
         refreshed_description = append_stock_attribution(job.description, current_sources)

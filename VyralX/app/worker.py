@@ -31,7 +31,9 @@ from app.migrations import run_additive_migrations
 from app.models import AgentTask, Asset, PublishJob, RenderJob, Source, VideoProject, utcnow
 from app.services.captions import write_ass, write_srt
 from app.services.audio_mixer import resolve_remix_music_mood, synthesize_ambient_pad_bgm
-from app.services.viral_repurposer import remix_file_matches_review, youtube_video_id
+from app.services.viral_repurposer import (
+    is_public_destination, remix_file_matches_review, require_public_excerpt_music, youtube_video_id,
+)
 from app.services.remix_captions import transcribe_remix_trim
 from app.services.media_quality import analyze_media_signals
 from app.services.montage import render_montage
@@ -96,10 +98,10 @@ def _public_framed_render_qa(
     privacy_status: str,
 ) -> dict | None:
     """Only subtitle-only source excerpts may pass the public render gate."""
-    if str(privacy_status or "").lower() != "public":
+    if not is_public_destination(privacy_status):
         return None
     edit_mode = str(render_options.get("edit_mode") or "").lower()
-    is_source_excerpt = bool(render_options.get("source_video_id")) or edit_mode in {
+    is_source_excerpt = bool(render_options.get("source_video_id") or render_options.get("remix_source_video_id")) or edit_mode in {
         "framed", "commentary", "subtitle_only",
     }
     if not is_source_excerpt:
@@ -113,16 +115,7 @@ def _public_framed_render_qa(
         or bool(str(render_options.get("narration_path") or "").strip())
     ):
         raise ValueError("Public subtitle-only excerpts must not include voiceover or narration")
-    series = str(render_options.get("series") or "").strip().upper()
-    bgm_category = str(render_options.get("bgm_category") or "").strip().upper()
-    if (
-        render_options.get("bgm_real_track") is not True
-        or not series
-        or bgm_category != series
-    ):
-        raise ValueError(
-            "Public subtitle-only excerpts require a category-matched library music track"
-        )
+    require_public_excerpt_music(render_options)
     from app.services.held_render_qa import run_held_render_qa
 
     metadata = probe_media(render_path)
@@ -780,9 +773,9 @@ def process_publish_job(job_id: int) -> None:
             if not remix_file_matches_review(render.output_path, render_options):
                 raise ValueError("The approved remix file changed; render and review it again")
             _enforce_source_excerpt_audio_policy(render_options)
-            if str(job.privacy_status or "").lower() == "public":
+            if is_public_destination(job.privacy_status, job.scheduled_at):
                 qa_report = _public_framed_render_qa(
-                    render.output_path, render_options, job.privacy_status
+                    render.output_path, render_options, "public"
                 )
                 if qa_report is not None:
                     render_options["public_publish_qa"] = qa_report
