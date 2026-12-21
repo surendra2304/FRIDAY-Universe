@@ -123,6 +123,45 @@ async def watch_outbox(lane: str = "main", api_key: ApiKey = Depends(get_friday_
     return {"lane": "instant" if lane == "instant" else "main", **snapshot}
 
 
+def _lookup_findings_with_citations(findings, claims, sources):
+    """Pair stored conclusions only with their undisputed, resolvable citations."""
+    claims_by_id = {str(c.id): c for c in claims if str(c.status).upper() != "DISPUTED"}
+    sources_by_id = {str(s.id): s for s in sources if s.location and str(s.location).strip()}
+
+    def make_item(statement, confidence, claim_ids, threshold):
+        citations = {}
+        fully_sourced = bool(claim_ids)
+        for claim_id in claim_ids:
+            claim = claims_by_id.get(str(claim_id))
+            source = sources_by_id.get(str(claim.source_id)) if claim else None
+            if source is None:
+                fully_sourced = False
+                continue
+            citations[str(source.id)] = {
+                "source_id": source.id,
+                "source_title": source.title or "Source Document",
+                "source_url": source.location,
+            }
+        return {
+            "statement": statement,
+            "confidence": confidence,
+            "confidence_score": confidence,
+            "status": "verified" if fully_sourced and confidence >= threshold else "inference",
+            "claim_ids": claim_ids,
+            "citations": list(citations.values()),
+        }
+
+    if findings:
+        return [
+            make_item(f.conclusion, f.confidence, [str(key) for key in (f.claim_ids_json or [])], 0.70)
+            for f in findings
+        ]
+    return [
+        make_item(c.text, c.confidence, [c.id], 0.75)
+        for c in list(claims_by_id.values())[:5]
+    ]
+
+
 @root_api_router.post("/v1/task/execute", tags=["Universal Task Protocol"])
 async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(get_friday_api_key)):
     """Universal Task Protocol endpoint for IntelX."""
@@ -329,7 +368,8 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
             missing_claim_ids = needed_claim_ids - known_claim_ids
             if missing_claim_ids:
                 extra_stmt = select(Claim).where(
-                    Claim.id.in_(missing_claim_ids), Claim.run_id.in_(run_ids)
+                    Claim.id.in_(missing_claim_ids), Claim.run_id.in_(run_ids),
+                    Claim.status != "DISPUTED",
                 )
                 claims.extend((await session.execute(extra_stmt)).scalars().all())
             source_ids = {claim.source_id for claim in claims}
@@ -353,59 +393,10 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
             findings = []
             sources = []
 
-        # Construct per-finding source citations from the exact supporting claims.
-        claims_by_id = {claim.id: claim for claim in claims}
-        sources_by_id = {source.id: source for source in sources}
-        findings_items = []
-        for finding in findings:
-            claim_ids = [str(claim_id) for claim_id in (finding.claim_ids_json or [])]
-            citations = []
-            for claim_id in claim_ids:
-                claim = claims_by_id.get(claim_id)
-                source = sources_by_id.get(claim.source_id) if claim else None
-                if source:
-                    citations.append(
-                        {
-                            "source_id": source.id,
-                            "source_title": source.title or "Source Document",
-                            "source_url": source.location,
-                        }
-                    )
-            findings_items.append(
-                {
-                    "statement": finding.conclusion,
-                    "confidence": finding.confidence,
-                    "confidence_score": finding.confidence,
-                    "status": "verified" if finding.confidence >= 0.70 else "inference",
-                    "claim_ids": claim_ids,
-                    "citations": citations,
-                }
-            )
-
-        if not findings_items and claims:
-            for claim in claims[:5]:
-                source = sources_by_id.get(claim.source_id)
-                citations = (
-                    [
-                        {
-                            "source_id": source.id,
-                            "source_title": source.title or "Source Document",
-                            "source_url": source.location,
-                        }
-                    ]
-                    if source
-                    else []
-                )
-                findings_items.append(
-                    {
-                        "statement": claim.text,
-                        "confidence": claim.confidence,
-                        "confidence_score": claim.confidence,
-                        "status": "verified" if claim.confidence >= 0.75 else "inference",
-                        "claim_ids": [claim.id],
-                        "citations": citations,
-                    }
-                )
+        findings_items = _lookup_findings_with_citations(findings, claims, sources)
+        cited_source_ids = {
+            str(citation["source_id"]) for finding in findings_items for citation in finding["citations"]
+        }
 
         provenance_chain = []
         for cl in claims[:10]:
@@ -433,7 +424,7 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
                 "publisher": s.publisher,
                 "trust_tier": str(s.trust_tier),
             }
-            for s in sources[:5]
+            for s in sources if str(s.id) in cited_source_ids
         ]
 
         spoken_summary = export_spoken_citations(findings_items, sources)
