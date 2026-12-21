@@ -32,7 +32,8 @@ generate a new video from a topic or use stock/generative footage as a fallback.
    `evidence_url`, and the exact file's lowercase `sha256`. The entry's
    `moods` must include the selected remix mood. Bare files do not qualify.
    The result records the track and evidence. `GET /api/render` shows the music label and title, or reports `synth_preview` if
-   the track is unavailable, changed, or cannot be rendered. The queue, approval endpoint, and worker check the exact catalog entry, current grant, and file again. If clearance or the file changes, re-render from a currently cleared track. Library-backed edits remain review-only until they pass the final upload QA path.
+   the track is unavailable, changed, or cannot be rendered. Duplicate catalog
+   entries for a filename block remix clearance until only one remains. The queue, approval endpoint, and worker check the exact catalog entry, current grant, and file again. If clearance or the file changes, re-render from a currently cleared track. Library-backed edits remain review-only until they pass the final upload QA path.
    The current synthesized bed is for review. Immediate and scheduled public
    uploads require a category-matched library track and final media QA.
    The workflow reports a missing library track before requesting approval.

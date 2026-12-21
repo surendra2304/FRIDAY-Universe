@@ -112,6 +112,7 @@ def load_catalog(settings: Any = None) -> list[dict[str, Any]]:
     if not folder.is_dir():
         return []
     by_file: dict[str, dict[str, Any]] = {}
+    duplicate_files: set[str] = set()
     path = catalog_path(settings)
     if path.is_file():
         try:
@@ -124,6 +125,8 @@ def load_catalog(settings: Any = None) -> list[dict[str, Any]]:
                 continue
             name = str(entry.get("file") or "").strip()
             if name:
+                if name in by_file:
+                    duplicate_files.add(name)
                 by_file[name] = entry
     tracks: list[dict[str, Any]] = []
     for file_path in sorted(folder.iterdir()):
@@ -145,7 +148,10 @@ def load_catalog(settings: Any = None) -> list[dict[str, Any]]:
             ],
             "styles": styles,
             "moods": [str(value).strip() for value in (entry.get("moods") or [])],
-            "remix_permission": entry.get("remix_permission"),
+            # A single authoritative entry is required for remix clearance.
+            # Keep ordinary music metadata, but don't let catalog order turn
+            # conflicting or repeated grants into permission.
+            "remix_permission": None if file_path.name in duplicate_files else entry.get("remix_permission"),
         })
     return tracks
 

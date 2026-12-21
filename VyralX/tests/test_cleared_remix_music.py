@@ -127,3 +127,40 @@ def test_cleared_library_music_is_mixed_from_staged_bytes_or_falls_back(tmp_path
     assert main._remix_music_review(job.options_json)["source"] == "synth_preview"
     assert used == ["cleared", "preview"]
     assert not list(tmp_path.glob("remix-input-*"))
+
+
+def test_duplicate_music_catalog_entries_cannot_clear_a_remix(tmp_path):
+    from app.services import viral_bgm
+
+    settings = Row(viral_bgm_library_dir=tmp_path)
+    track = tmp_path / "listed.wav"
+    track.write_bytes(b"fixture music bytes")
+    entry = {
+        "file": track.name,
+        "moods": ["ambient"],
+        "remix_permission": {
+            "edit_and_channel_upload": True,
+            "credit_required": False,
+            "sha256": hashlib.sha256(track.read_bytes()).hexdigest(),
+            "evidence_url": "https://example.test/clearance",
+        },
+    }
+    revoked = {**entry, "remix_permission": {**entry["remix_permission"], "edit_and_channel_upload": False}}
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"tracks": [entry]}))
+    chosen = viral_bgm.select_cleared_remix_track("ambient", settings)
+    assert chosen is not None
+    options = {
+        "remix_bgm_source": "cleared_library", "remix_bgm_mood": "ambient",
+        "remix_bgm_track": {k: v for k, v in chosen.items() if k != "path"},
+    }
+    viral_bgm.require_current_remix_music_clearance(options, settings)
+
+    for rows in ([entry, revoked], [revoked, entry], [entry, entry]):
+        catalog.write_text(json.dumps({"tracks": rows}))
+        assert viral_bgm.select_cleared_remix_track("ambient", settings) is None
+        with pytest.raises(ValueError, match="clearance or file changed"):
+            viral_bgm.require_current_remix_music_clearance(options, settings)
+
+    catalog.write_text(json.dumps({"tracks": [entry]}))
+    viral_bgm.require_current_remix_music_clearance(options, settings)
