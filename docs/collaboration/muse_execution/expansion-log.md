@@ -71,3 +71,5 @@
 - **[FU-X87](redesign/expansion.md#FU-X87)** · Evaluate UTC daily breakouts against a 30-day channel.
 - **[FU-X88](redesign/expansion.md#FU-X88)** · Estimate the effect of a fixed funding reserve.
 - **[FU-X89](redesign/expansion.md#FU-X89)** · Preserve reminder confirmation across reader cancellation.
+- **[FU-X90](redesign/expansion.md#FU-X90)** · Keep voice transcripts truthful through reconnection.
+- **[FU-X91](redesign/expansion.md#FU-X91)** · Prevent the microphone reactivating after a muted reconnect.

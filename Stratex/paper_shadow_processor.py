@@ -122,6 +122,8 @@ class ShadowPaperProcessor:
                 decision["decision"] = "PAPER_ENTRY"
                 decision["side"] = opened["side"]
                 decision["entry"] = opened["entry_price"]
+                decision["entry_fill"] = opened["entry_fill"]
+                decision["quantity"] = opened["quantity"]
                 immediate_exit = _find_exit(opened, bar, feature_frame, strategy)
                 if immediate_exit:
                     trade = self._close_position(key, opened, *immediate_exit, timestamp)
@@ -262,7 +264,9 @@ class ShadowPaperProcessor:
             "entry_timestamp": position["entry_timestamp"],
             "exit_timestamp": timestamp.isoformat(),
             "entry_price": position["entry_price"],
+            "entry_fill": position["entry_fill"],
             "exit_price": raw_exit,
+            "exit_fill": raw_exit * (1 - direction * self.cost_engine.exit_slip),
             "quantity": quantity,
             "exit_reason": reason,
             "gross_pnl": gross,

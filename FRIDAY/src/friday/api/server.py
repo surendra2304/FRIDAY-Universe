@@ -390,6 +390,38 @@ async def _daily_report_loop() -> None:
             logger.exception("Daily self-report loop error (continuing)")
 
 
+async def _daily_update_delivery_loop() -> None:
+    """Stage 6: send the daily update once per IST day through the in-app queue."""
+    import socket
+    from friday.proactive.daily_update_delivery import (
+        get_poll_seconds,
+        maybe_deliver_daily_update,
+        recover_interrupted_deliveries,
+    )
+
+    worker_id = f"friday-daily-update:{socket.gethostname()}:{os.getpid()}"
+    try:
+        recovery = await asyncio.to_thread(recover_interrupted_deliveries, worker_id)
+        logger.info("Daily update delivery startup recovery: %s", recovery)
+    except Exception:
+        logger.exception("Daily update delivery startup recovery failed (continuing)")
+    while True:
+        try:
+            await asyncio.sleep(get_poll_seconds())
+            outcome = await maybe_deliver_daily_update(
+                agent.notifications, trigger="scheduled", worker_id=worker_id
+            )
+            reason = str(outcome.get("reason") or "")
+            if outcome.get("status") == "delivered":
+                logger.info("Daily update delivered for %s", outcome.get("day_ist"))
+            elif reason.startswith(("send_failed", "build_failed", "state_unreadable")):
+                logger.warning("Daily update not sent: %s", reason)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Daily update delivery loop error (continuing)")
+
+
 async def _stratex_watch_loop() -> None:
     """TASK-PRO-001: proactive Stratex watch cycle.
 
@@ -566,6 +598,15 @@ async def lifespan(_: FastAPI):
     # Pre-flight environment validation
     is_prod = os.getenv("FRIDAY_ENV", "").lower() == "production"
     validate_runtime_environment(fail_fast=is_prod)
+    # Stage 6: use the existing Oracle notifications table; if it is down,
+    # NotificationManager keeps messages in memory and reports the fallback.
+    try:
+        notification_persistence = await asyncio.to_thread(
+            agent.notifications.enable_persistence_safely
+        )
+        logger.info("In-app notification persistence: %s", notification_persistence)
+    except Exception:
+        logger.exception("In-app notification persistence setup failed; staying in memory")
     # TASK-FRD-064: env-gated tracemalloc observation watch (WATCH230 §C.2).
     # Inert unless FRIDAY_TRACEMALLOC=1; approved for one observation restart.
     maybe_start_tracemalloc_watch()
@@ -618,6 +659,9 @@ async def lifespan(_: FastAPI):
     # Checklists G7/G8: daily self-report (21:00 IST) + Sunday weekly summary,
     # delivered through the same owner Telegram channel.
     report_task = asyncio.create_task(_daily_report_loop(), name="friday-daily-self-report")
+    daily_update_task = asyncio.create_task(
+        _daily_update_delivery_loop(), name="friday-daily-update-delivery"
+    )
     # Checklists G6/G12: overnight mission execution (03:00–05:00 IST window).
     mission_task = asyncio.create_task(_mission_execution_loop(), name="friday-mission-executor")
     # Checklists F8/F9/F14/F15/F20 (batch 6, ZAI Agent 2): scheduled
@@ -648,8 +692,8 @@ async def lifespan(_: FastAPI):
         yield
     finally:
         logger.info("Graceful shutdown initiated: stopping background tasks and listener loops...")
-        background_tasks = [repair_task, supervision_task, memora_task, reflex_task, memory_mirror_task, consolidation_task, followup_task, telegram_task, report_task, mission_task, agent_watch_task, history_task, stratex_watch_task, intelx_watch_task, intelx_instant_watch_task]
-        for task in (repair_task, supervision_task, memora_task, reflex_task, memory_mirror_task, consolidation_task, followup_task, telegram_task, report_task, mission_task, agent_watch_task, history_task, stratex_watch_task, intelx_watch_task, intelx_instant_watch_task):
+        background_tasks = [repair_task, supervision_task, memora_task, reflex_task, memory_mirror_task, consolidation_task, followup_task, telegram_task, report_task, daily_update_task, mission_task, agent_watch_task, history_task, stratex_watch_task, intelx_watch_task, intelx_instant_watch_task]
+        for task in (repair_task, supervision_task, memora_task, reflex_task, memory_mirror_task, consolidation_task, followup_task, telegram_task, report_task, daily_update_task, mission_task, agent_watch_task, history_task, stratex_watch_task, intelx_watch_task, intelx_instant_watch_task):
             task.cancel()
         try:
             await asyncio.wait_for(
@@ -5634,6 +5678,203 @@ async def proactive_endpoint() -> dict[str, Any]:
         }
     except Exception as e:
         return {"status": "error", "message": str(e)}
+
+
+@app.get("/v1/friday/daily")
+@app.get("/api/v1/friday/daily")
+async def friday_daily_update(max_items: int = 12) -> dict[str, Any]:
+    """Stage 6: read-only daily update from real sources; never sends outside messages."""
+    try:
+        from friday.proactive.daily_update import collect_daily_update
+
+        limit = max(1, min(int(max_items), 50))
+        return await collect_daily_update(max_items=limit)
+    except Exception as exc:
+        logger.exception("FRIDAY daily update failed")
+        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return {
+            "status": "error",
+            "generated_at_utc": now_iso,
+            "summary": "Daily update could not be built. Nothing is confirmed.",
+            "message": "Daily update could not be built. Nothing is confirmed.",
+            "items": [],
+            "delivery": {
+                "channel": "friday_route_only",
+                "status": "error_not_sent",
+                "held": False,
+                "delivered": False,
+                "note": "No delivery attempted.",
+            },
+            "decision_authority": False,
+            "action_taken": False,
+            "error": f"{type(exc).__name__}: {str(exc)[:200]}",
+            "text": "FRIDAY daily update could not be built. Nothing is confirmed. No delivery attempted.",
+        }
+
+
+@app.post("/v1/friday/daily/deliver")
+@app.post("/api/v1/friday/daily/deliver")
+async def deliver_friday_daily_update(_: None = Depends(_require_control_access)) -> dict[str, Any]:
+    """Stage 6: trigger the daily update job by hand through the in-app path only."""
+    from friday.proactive.daily_update_delivery import (
+        CHANNEL,
+        get_daily_update_time_ist,
+        maybe_deliver_daily_update,
+        notification_counts,
+    )
+
+    worker_id = f"friday-daily-update:{os.getpid()}"
+    outcome = await maybe_deliver_daily_update(
+        agent.notifications, trigger="manual", worker_id=worker_id
+    )
+    receipt = outcome.get("receipt") if isinstance(outcome.get("receipt"), dict) else None
+    counts = notification_counts(agent.notifications, receipt.get("notification_id") if receipt else None)
+    return {
+        "scope": "daily_update_delivery",
+        "checked_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "channel": CHANNEL,
+        "scheduled_time_ist": get_daily_update_time_ist(),
+        **outcome,
+        "in_app_notifications": counts,
+    }
+
+
+@app.get("/v1/friday/daily/delivery")
+@app.get("/api/v1/friday/daily/delivery")
+async def get_friday_daily_delivery() -> dict[str, Any]:
+    """Stage 6: read delivery receipts and in-app pending counts without consuming them."""
+    from friday.proactive.daily_update_delivery import (
+        CHANNEL,
+        get_daily_update_time_ist,
+        list_deliveries,
+        notification_counts,
+    )
+
+    rows = await asyncio.to_thread(list_deliveries)
+    latest_id = rows[0].get("notification_id") if rows else None
+    counts = notification_counts(agent.notifications, latest_id)
+    now_utc = datetime.now(timezone.utc)
+    return {
+        "status": "ok",
+        "scope": "daily_update_delivery",
+        "checked_at_utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "current_time_ist": now_utc.astimezone(OWNER_TZ).isoformat(timespec="seconds"),
+        "channel": CHANNEL,
+        "scheduled_time_ist": get_daily_update_time_ist(),
+        "quiet_hours_ist": "22:00-07:00",
+        "row_count": len(rows),
+        "receipts": rows,
+        "in_app_notifications": counts,
+    }
+
+
+@app.delete("/v1/friday/daily/delivery/{day_ist}")
+@app.delete("/api/v1/friday/daily/delivery/{day_ist}")
+async def delete_friday_daily_delivery(
+    day_ist: str,
+    _: None = Depends(_require_control_access),
+) -> dict[str, Any]:
+    """Stage 6 cleanup: delete one test delivery row and its own notification only."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day_ist or ""):
+        raise HTTPException(status_code=422, detail="day_ist must be YYYY-MM-DD")
+    from friday.proactive.daily_update_delivery import delete_delivery_row
+
+    result = await asyncio.to_thread(
+        delete_delivery_row, day_ist, notifications=agent.notifications
+    )
+    return {
+        "scope": "daily_update_delivery",
+        "checked_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        **result,
+    }
+
+
+class TestNotificationRequest(BaseModel):
+    notification_id: str
+    message: str = "Stage 6 restart-safe in-app notification test"
+
+
+@app.post("/v1/friday/notifications/test")
+@app.post("/api/v1/friday/notifications/test")
+async def post_test_notification(
+    request: TestNotificationRequest,
+    _: None = Depends(_require_control_access),
+) -> dict[str, Any]:
+    """Stage 6 proof helper: queue one in-app notification through the existing path."""
+    from friday.proactive.daily_update_delivery import notification_counts
+
+    notif_id = await asyncio.to_thread(
+        agent.notifications.post_notification,
+        request.message,
+        category="stage6_restart_probe",
+        severity="info",
+        metadata={"test": True, "purpose": "stage6 restart-safe notification proof"},
+        notification_id=request.notification_id,
+    )
+    counts = await asyncio.to_thread(notification_counts, agent.notifications, notif_id)
+    return {
+        "status": "ok",
+        "scope": "in_app_notification_test",
+        "notification_id": notif_id,
+        "category": "stage6_restart_probe",
+        "in_app_notifications": counts,
+        "persistence": agent.notifications.persistence_status(),
+        "checked_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+
+
+@app.get("/v1/friday/notifications")
+@app.get("/api/v1/friday/notifications")
+async def list_in_app_notifications(
+    _: None = Depends(_require_control_access),
+) -> dict[str, Any]:
+    """Stage 6: read pending in-app notifications without consuming them."""
+    from friday.proactive.daily_update_delivery import notification_counts
+
+    pending = await asyncio.to_thread(agent.notifications.fetch_pending_notifications, False)
+    counts = await asyncio.to_thread(notification_counts, agent.notifications, None)
+    return {
+        "status": "ok",
+        "scope": "in_app_notifications",
+        "checked_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "count": len(pending),
+        "notifications": [
+            {
+                "notification_id": item.notification_id,
+                "message": item.message,
+                "category": item.category,
+                "severity": item.severity,
+                "timestamp": item.timestamp.isoformat(),
+                "delivered": bool(item.delivered),
+                "metadata": item.metadata,
+            }
+            for item in pending
+        ],
+        "in_app_notifications": counts,
+        "persistence": agent.notifications.persistence_status(),
+    }
+
+
+@app.delete("/v1/friday/notifications/{notification_id}")
+@app.delete("/api/v1/friday/notifications/{notification_id}")
+async def delete_in_app_notification(
+    notification_id: str,
+    _: None = Depends(_require_control_access),
+) -> dict[str, Any]:
+    """Stage 6 cleanup: delete only one named in-app notification."""
+    from friday.proactive.daily_update_delivery import notification_counts
+
+    removed = await asyncio.to_thread(agent.notifications.delete_notification, notification_id)
+    counts = await asyncio.to_thread(notification_counts, agent.notifications, notification_id)
+    return {
+        "status": "ok" if removed else "not_found",
+        "scope": "in_app_notifications",
+        "checked_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "notification_id": notification_id,
+        "removed": removed,
+        "in_app_notifications": counts,
+        "persistence": agent.notifications.persistence_status(),
+    }
 
 
 @app.post("/api/proactive/dismiss")

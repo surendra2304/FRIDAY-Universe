@@ -67,6 +67,42 @@ def _derive_trading_target_observations(observations: list[Observation], target:
     return derived
 
 
+def _advisory_confidence_score(forecast: Forecast) -> float:
+    confidence = getattr(forecast, "confidence", None)
+    value = str(getattr(confidence, "value", confidence) or "").lower()
+    return {"high": 0.9, "medium": 0.75, "low": 0.5}.get(value, 0.5)
+
+
+async def _latest_intelx_correlations(session: Any) -> tuple[dict[str, str], str | None]:
+    """Map each news category to its latest stored IntelX notice correlation."""
+    from sqlalchemy import select
+
+    from futuris.core.series_providers import notice_category
+    from futuris.storage.models import IntelXNoticeModel
+
+    rows = (
+        await session.execute(
+            select(IntelXNoticeModel.payload)
+            .order_by(IntelXNoticeModel.received_at.desc())
+            .limit(2000)
+        )
+    ).scalars().all()
+    by_category: dict[str, str] = {}
+    latest: str | None = None
+    for payload in rows:
+        if not isinstance(payload, dict):
+            continue
+        correlation_id = str(payload.get("correlation_id") or "").strip()
+        if not correlation_id:
+            continue
+        if latest is None:
+            latest = correlation_id
+        category = notice_category(payload)
+        if category and category not in by_category:
+            by_category[category] = correlation_id
+    return by_category, latest
+
+
 async def _recover_scheduler_session(session: Any) -> None:
     """Roll back a session a failed universe refresh left unusable.
 
@@ -539,6 +575,17 @@ class ForecastScheduler:
                 )
                 return []
 
+            try:
+                intelx_correlations, latest_intelx_correlation = await _latest_intelx_correlations(
+                    session
+                )
+            except Exception as exc:
+                logger.warning(
+                    "universe_provider_refresh_intelx_correlation_unavailable",
+                    error=str(exc),
+                )
+                intelx_correlations, latest_intelx_correlation = {}, None
+
             refreshed: list[Forecast] = []
             for target in targets:
                 try:
@@ -565,6 +612,53 @@ class ForecastScheduler:
                         prediction=forecast.prediction,
                         model_version=forecast.model_version,
                     )
+
+                if (
+                    forecast.status == ForecastStatus.ACTIVE
+                    and str(target).startswith("intelx:")
+                ):
+                    category = None
+                    if target.startswith("intelx:signals:") and target.endswith(
+                        "_volume_24h"
+                    ):
+                        category = target[len("intelx:signals:") : -len("_volume_24h")]
+                    correlation_id = (
+                        intelx_correlations.get(category)
+                        if category is not None
+                        else latest_intelx_correlation
+                    ) or latest_intelx_correlation
+                    if not correlation_id:
+                        logger.warning(
+                            "universe_provider_refresh_advisory_skipped_no_correlation",
+                            target=target,
+                            forecast_id=str(forecast.forecast_id),
+                        )
+                        continue
+                    try:
+                        from futuris.integrations.memora_forecast_publisher import (
+                            publish_forecast_advisory,
+                        )
+
+                        event_id = await publish_forecast_advisory(
+                            forecast,
+                            _advisory_confidence_score(forecast),
+                            correlation_id=correlation_id,
+                        )
+                    except Exception as exc:
+                        logger.warning(
+                            "universe_provider_refresh_advisory_publish_failed",
+                            target=target,
+                            forecast_id=str(forecast.forecast_id),
+                            error=str(exc),
+                        )
+                    else:
+                        logger.info(
+                            "universe_provider_refresh_advisory_published",
+                            target=target,
+                            forecast_id=str(forecast.forecast_id),
+                            correlation_id=correlation_id,
+                            event_id=event_id,
+                        )
             logger.info(
                 "universe_provider_refresh_job_completed",
                 generated=len(refreshed),

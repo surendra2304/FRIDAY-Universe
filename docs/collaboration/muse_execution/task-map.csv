@@ -3104,3 +3104,5 @@ expansion,redesign/expansion.md#FU-X86,FU-X86,Verify the review dashboard in iso
 expansion,redesign/expansion.md#FU-X87,FU-X87,Evaluate UTC daily breakouts against a 30-day channel,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X88,FU-X88,Estimate the effect of a fixed funding reserve,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X89,FU-X89,Preserve reminder confirmation across reader cancellation,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X90,FU-X90,Keep voice transcripts truthful through reconnection,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X91,FU-X91,Prevent the microphone reactivating after a muted reconnect,new scoped integration task,claimed,,,verify independently

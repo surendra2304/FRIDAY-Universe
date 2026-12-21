@@ -2,7 +2,7 @@
 
 import { Mic, MicOff, PhoneCall, PhoneOff, Radio } from "lucide-react";
 import { ConnectionState, Room, RoomEvent, Track } from "livekit-client";
-import { resolveTranscriptSpeaker } from "@/lib/voice-speaker.mjs";
+import { forwardedCaller, participantSpeaker } from "@/lib/voice-speaker.mjs";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { apiBase, durationClock, fetchWorker, requestJson, type WorkerStatus } from "@/lib/wire";
 
@@ -70,6 +70,9 @@ export function VoiceCall({
   const [seconds, setSeconds] = useState(0);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [micPending, setMicPending] = useState(false);
+  const pendingMicRoom = useRef<Room | null>(null);
+  const mutedIntentRef = useRef(false);
   const [worker, setWorker] = useState<WorkerStatus | null>(null);
   const roomRef = useRef<Room | null>(null);
   const connectingRoomRef = useRef<Room | null>(null);
@@ -150,13 +153,27 @@ export function VoiceCall({
 
   const toggleMute = useCallback(() => {
     const room = roomRef.current;
-    if (!room || status !== "connected") return;
-    const next = !muted;
-    setMuted(next);
-    void room.localParticipant.setMicrophoneEnabled(!next).catch(() => {
-      setMuted(!next);
+    if (!room || status !== "connected" || pendingMicRoom.current === room) return;
+    const next = !mutedIntentRef.current;
+    pendingMicRoom.current = room;
+    setMicPending(true);
+    // Reconnect silently during either transition. Only a successful,
+    // explicit unmute in the current room may clear this privacy latch.
+    mutedIntentRef.current = true;
+    void room.localParticipant.setMicrophoneEnabled(!next, {
+      noiseSuppression: true, echoCancellation: true, autoGainControl: true,
+    }).then(() => {
+      if (roomRef.current !== room) return;
+      mutedIntentRef.current = next;
+      setMuted(next);
+      setMessage(next ? "Your microphone is muted." : "Your microphone is on.");
+    }).catch(() => {
+      if (roomRef.current === room) endCall("Microphone change failed. Closing the call.");
+    }).finally(() => {
+      if (pendingMicRoom.current === room) pendingMicRoom.current = null;
+      if (roomRef.current === room) setMicPending(false);
     });
-  }, [muted, status]);
+  }, [endCall, status]);
 
   /* Call clock and the two self-rest rules. */
   useEffect(() => {
@@ -194,7 +211,6 @@ export function VoiceCall({
     if (!linkRef) return;
     linkRef.current = {
       start: () => {
-        setMuted(false);
         void startCall();
       },
       end: () => endCall(),
@@ -233,6 +249,9 @@ export function VoiceCall({
     setMicSpeaking(false);
     setAudioBlocked(false);
     intentionalEndRef.current = false;
+    mutedIntentRef.current = false;
+    setMicPending(false);
+    setMuted(false);
 
     /* A fresh room for every call. The old shared room collected
        one agent per call and left them talking to nobody; a new
@@ -281,12 +300,15 @@ export function VoiceCall({
         targetRoom.on(RoomEvent.TrackSubscribed, (track) => {
           if (track.kind === Track.Kind.Audio) attachAudio(track);
         });
+        const currentTranscriptRoom = () => !intentionalEndRef.current &&
+          (roomRef.current === targetRoom || connectingRoomRef.current === targetRoom);
         targetRoom.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
-          const speaker = resolveTranscriptSpeaker(participant?.identity, participant?.name);
+          if (!currentTranscriptRoom()) return;
+          const speaker = participantSpeaker(participant);
           for (const segment of segments) {
             if (!segment.text) continue;
             onLiveTurn?.({
-              id: segment.id,
+              id: JSON.stringify([roomName, participant?.identity, segment.id]),
               role: speaker.role,
               speakerLabel: speaker.label,
               text: segment.text,
@@ -294,34 +316,19 @@ export function VoiceCall({
             });
           }
         });
-        targetRoom.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
-          if (topic !== USER_TRANSCRIPT_TOPIC) return;
-          try {
-            const turn = JSON.parse(new TextDecoder().decode(payload)) as {
-              id?: unknown;
-              text?: unknown;
-              final?: unknown;
-            };
-            if (typeof turn.id === "string" && typeof turn.text === "string" && turn.text) {
-              onLiveTurn?.({
-                id: turn.id,
-                role: "owner",
-                speakerLabel: "Surendra",
-                text: turn.text,
-                final: turn.final === true,
-              });
-            }
-          } catch {
-            /* a malformed transcript payload is dropped, never fatal */
-          }
+        targetRoom.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
+          if (!currentTranscriptRoom() || topic !== USER_TRANSCRIPT_TOPIC) return;
+          const turn = forwardedCaller(payload, participant?.isAgent, roomName);
+          if (turn) onLiveTurn?.(turn);
         });
         targetRoom.on(RoomEvent.TrackUnsubscribed, (track) => {
           track.detach().forEach((el) => el.remove());
         });
         targetRoom.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
           lastActivityRef.current = Date.now();
-          const peer = speakers.some((s) => s.identity && !s.identity.startsWith("owner-"));
-          const self = speakers.some((s) => s.identity?.startsWith("owner-"));
+          if (!currentTranscriptRoom()) return;
+          const peer = speakers.some((s) => s.isAgent);
+          const self = speakers.some((s) => s.isLocal);
           if (peer || self) lastVoiceRef.current = Date.now();
           setPeerSpeaking(peer);
           setMicSpeaking(self);
@@ -419,7 +426,9 @@ export function VoiceCall({
                 if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;
                 return;
               }
-              await fresh.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
+              if (!mutedIntentRef.current) {
+                await fresh.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
+              }
               if (intentionalEndRef.current) {
                 await fresh.disconnect();
                 if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;
@@ -433,7 +442,9 @@ export function VoiceCall({
               connectedAtRef.current = Date.now();
               lastActivityRef.current = Date.now();
               setStatus("connected");
-              setMessage("Back. Where were we?");
+              setMuted(mutedIntentRef.current);
+              setMicPending(false);
+              setMessage(mutedIntentRef.current ? "Back. Your microphone is muted." : "Back. Where were we?");
               return;
             }
           } catch {
@@ -528,7 +539,6 @@ export function VoiceCall({
             if (status === "connected") {
               endCall();
             } else {
-              setMuted(false);
               void startCall();
             }
           }}
@@ -555,11 +565,12 @@ export function VoiceCall({
             type="button"
             className={`voice-mute ${muted ? "is-muted" : ""}`}
             onClick={toggleMute}
+            disabled={micPending}
             aria-label={muted ? "Unmute the microphone" : "Mute the microphone"}
             aria-pressed={muted}
           >
             {muted ? <MicOff size={16} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
-            {muted ? "Muted" : "Mute"}
+            {micPending ? "Updating…" : muted ? "Muted" : "Mute"}
           </button>
         )}
       </div>

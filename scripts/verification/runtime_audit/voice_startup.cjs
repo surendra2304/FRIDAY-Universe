@@ -17,11 +17,17 @@ const js = esbuild.transformSync(source.slice(start, end), { loader: 'ts', forma
 
 async function scenario(name) {
   const rooms = [];
+  const {forwardedCaller, participantSpeaker, upsertTurn} = await import(
+    '../../../FRIDAY/ui/lib/voice-speaker.mjs'
+  );
+  const USER_TRANSCRIPT_TOPIC = "friday.user_transcript";
+  let transcript = [];
   let status = 'idle', message = '', diagnosticPosts = 0;
   const noop = () => {};
   const roomRef = { current: null };
   const connectingRoomRef = { current: null };
   const intentionalEndRef = { current: false };
+  const mutedIntentRef = { current: false };
   const ConnectionState = { Connected: 'connected', Disconnected: 'disconnected' };
   class Room {
     constructor() {
@@ -70,11 +76,12 @@ async function scenario(name) {
     }
   }
   const context = vm.createContext({
-    Error, Room, status,
+    Error, Room, status, forwardedCaller, participantSpeaker, USER_TRANSCRIPT_TOPIC,
+    onLiveTurn: turn => { transcript = upsertTurn(transcript, turn); },
     RoomEvent: new Proxy({}, { get: (_, key) => String(key) }),
     Track: { Kind: { Audio: 'audio' } }, ConnectionState,
     crypto: { randomUUID: () => 'offline-fixture-uuid' },
-    roomRef, connectingRoomRef, intentionalEndRef,
+    roomRef, connectingRoomRef, intentionalEndRef, mutedIntentRef, setMuted: noop, setMicPending: noop,
     lastActivityRef: { current: Date.now() }, connectedAtRef: { current: 0 },
     sessionIdRef: { current: '' }, sessionStartRef: { current: Date.now() },
     setStatus: value => { status = value; }, setMessage: value => { message = value; },
@@ -92,7 +99,8 @@ async function scenario(name) {
   vm.runInContext(js + '\nglobalThis.runActualStartCall = startCall;', context);
   await context.runActualStartCall();
   await Promise.resolve();
-  if (['reconnect_success', 'reconnect_twice', 'end_during_reconnect'].includes(name)) {
+  if (['reconnect_success', 'reconnect_muted', 'reconnect_twice', 'end_during_reconnect'].includes(name)) {
+    mutedIntentRef.current = name === 'reconnect_muted';
     const original = rooms[0];
     original.connected = false;
     original.state = ConnectionState.Disconnected;
@@ -113,7 +121,7 @@ async function scenario(name) {
     assert.equal(roomRef.current, null, name + ': no dangling component ref');
     assert.equal(diagnosticPosts, 0, name + ': not a completed voice session');
     if (name === 'cleanup_failure') assert.match(message, /Mic permission denied/, 'Cleanup must not mask the original error');
-  } else if (['reconnect_success', 'reconnect_twice', 'end_during_reconnect'].includes(name)) {
+  } else if (['reconnect_success', 'reconnect_muted', 'reconnect_twice', 'end_during_reconnect'].includes(name)) {
     assert.equal(status, name === 'end_during_reconnect' ? 'idle' : 'connected');
     assert.equal(rooms.length, name === 'reconnect_twice' ? 3 : 2);
     if (name === 'end_during_reconnect') {
@@ -122,10 +130,28 @@ async function scenario(name) {
     } else {
       const current = rooms.at(-1);
       assert.equal(roomRef.current, current);
-      assert.equal(current.microphoneEnables, 1);
+      assert.equal(current.microphoneEnables, name === 'reconnect_muted' ? 0 : 1);
       for (const event of ['TrackSubscribed', 'TranscriptionReceived', 'DataReceived', 'TrackUnsubscribed', 'ActiveSpeakersChanged', 'ConnectionQualityChanged', 'Disconnected']) {
         assert.equal(current.events.has(event), true, `replacement room must subscribe to ${event}`);
       }
+      const deliver = (room, isAgent, text, final) => room.events.get('DataReceived')(
+        Buffer.from(JSON.stringify({id:"u-friday-offline--0", text, final})),
+        {isAgent}, null, USER_TRANSCRIPT_TOPIC
+      );
+      deliver(rooms[0], true, 'stale', true);
+      deliver(current, false, 'not the relay', true);
+      rooms[0].events.get('TranscriptionReceived')([{id:'old',text:'stale',final:true}],{isAgent:true});
+      assert.equal(transcript.length, 0);
+      deliver(current, true, 'రేపు', false);
+      deliver(current, true, 'రేపు check Stratex', true);
+      deliver(current, true, 'late partial', false);
+      current.events.get('TranscriptionReceived')(
+        [{id:'0',text:'సరే',final:true}],{identity:'voice-worker',isAgent:true}
+      );
+      assert.equal(transcript.length, 2);
+      assert.equal(transcript[0].text, 'రేపు check Stratex');
+      assert.equal(transcript[0].speakerLabel, 'Caller');
+      assert.equal(transcript[1].speakerLabel, 'FRIDAY');
       assert.equal(connectingRoomRef.current, null);
     }
   } else {
@@ -144,7 +170,7 @@ async function scenario(name) {
 
 (async () => {
   const tests = [];
-  for (const name of ['microphone_denied', 'microphone_missing', 'token_failure', 'connect_failure', 'startup_disconnect', 'startup_disconnect_without_rejection', 'cleanup_failure', 'successful_startup', 'intentional_end', 'reconnect_success', 'reconnect_twice', 'end_during_reconnect']) {
+  for (const name of ['microphone_denied', 'microphone_missing', 'token_failure', 'connect_failure', 'startup_disconnect', 'startup_disconnect_without_rejection', 'cleanup_failure', 'successful_startup', 'intentional_end', 'reconnect_success', 'reconnect_muted', 'reconnect_twice', 'end_during_reconnect']) {
     const result = await scenario(name);
     tests.push(result);
   }

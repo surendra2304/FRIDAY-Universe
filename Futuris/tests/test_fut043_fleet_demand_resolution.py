@@ -138,9 +138,9 @@ def test_fleet_rule_resolves_expiry_day_count() -> None:
     counts = _counts_frame(days={"2026-11-26": 259.0, "2026-11-27": 322.0})
     outcome = rule.resolve(_forecast(), counts)
     assert outcome.observed_value == pytest.approx(322.0)
-    assert outcome.event_occurred is None
+    assert outcome.event_occurred is True  # 322 >= the target's 200 threshold
     assert outcome.resolution_method.value == "automatic"
-    assert outcome.resolution_rule_version == "rule:fleet_forecast_demand:v1.0"
+    assert outcome.resolution_rule_version == "rule:fleet_forecast_demand:v1.1"
 
 
 def test_fleet_rule_defers_when_expiry_day_incomplete() -> None:
@@ -162,7 +162,9 @@ def test_fleet_rule_uses_the_frame_it_is_given() -> None:
         _forecast(), _counts_frame(days={"2026-11-27": 400.0})
     )
     assert first.observed_value == pytest.approx(100.0)
+    assert first.event_occurred is False  # 100 < the target's 200 threshold
     assert second.observed_value == pytest.approx(400.0)
+    assert second.event_occurred is True  # 400 >= the target's 200 threshold
 
 
 # ---------------------------------------------------------------------------
@@ -179,7 +181,7 @@ def test_resolver_never_resolves_fleet_against_telemetry() -> None:
     # The telemetry max is ~2348; the daily count is 322. Before FUT-043
     # the resolver returned the telemetry max for this target.
     assert outcome.observed_value == pytest.approx(322.0)
-    assert outcome.resolution_rule_version == "rule:fleet_forecast_demand:v1.0"
+    assert outcome.resolution_rule_version == "rule:fleet_forecast_demand:v1.1"
 
 
 def test_resolver_defers_fleet_without_daily_counts() -> None:
@@ -300,7 +302,7 @@ async def test_lifecycle_sweep_defers_not_ready_and_resolves_ready(
     assert report.outcomes[0].observed_value == pytest.approx(322.0)
     assert (
         report.outcomes[0].resolution_rule_version
-        == "rule:fleet_forecast_demand:v1.0"
+        == "rule:fleet_forecast_demand:v1.1"
     )
 
     ready_after = await f_repo.get(ready.forecast_id)

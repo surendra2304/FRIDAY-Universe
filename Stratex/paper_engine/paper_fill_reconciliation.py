@@ -1,0 +1,317 @@
+"""Paper-only simulated fill reconciliation for Stratex.
+
+This module keeps a separate record for each simulated paper fill and checks
+the fill price against a reference market price for the same time. It never
+places an exchange order and never reads trading credentials.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import math
+import os
+import time
+from typing import Any, Iterable
+
+PAPER_ONLY = True
+DEFAULT_TOLERANCE_BPS = 20.0
+DEFAULT_STALE_SECONDS = 300.0
+
+_TOLERANCE_ENV_NAMES = (
+    "PAPER_FILL_TOLERANCE_BPS",
+    "PAPER_FILL_RECONCILIATION_TOLERANCE_BPS",
+)
+_STALE_ENV_NAMES = (
+    "PAPER_FILL_STALE_SECONDS",
+    "PAPER_FILL_RECONCILIATION_STALE_SECONDS",
+)
+
+
+def _finite(value: Any) -> bool:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(number)
+
+
+def paper_fill_ledger_path() -> str:
+    return os.getenv("PAPER_FILL_LEDGER", "paper_fills.jsonl")
+
+
+logger = logging.getLogger("stratex.paper_fill_reconciliation")
+
+
+def _env_float(names: tuple[str, ...], default: float) -> float:
+    for name in names:
+        value = os.getenv(name)
+        if value is None or value.strip() == "":
+            continue
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(number) and number >= 0:
+            return number
+    return default
+
+
+def get_reconciliation_tolerance_bps() -> float:
+    """Return the configured paper fill tolerance in basis points."""
+    return _env_float(_TOLERANCE_ENV_NAMES, DEFAULT_TOLERANCE_BPS)
+
+
+def get_reconciliation_stale_seconds() -> float:
+    """Return the configured maximum reference candle age in seconds."""
+    return _env_float(_STALE_ENV_NAMES, DEFAULT_STALE_SECONDS)
+
+
+def _stable_fill_id(fill: dict[str, Any]) -> str:
+    fill_id = fill.get("fill_id")
+    if fill_id is not None and str(fill_id).strip() != "":
+        return str(fill_id)
+    symbol = str(fill.get("symbol") or "unknown")
+    side = str(fill.get("side") or "unknown")
+    fill_time = fill.get("fill_time")
+    time_part = str(int(float(fill_time) * 1000)) if _finite(fill_time) else str(int(time.time() * 1000))
+    return f"paper-fill-{symbol}-{side}-{time_part}"
+
+
+def _normalize_paper_fill(fill: dict[str, Any]) -> dict[str, Any]:
+    record = dict(fill)
+    record["fill_id"] = _stable_fill_id(record)
+    record["paper_only"] = PAPER_ONLY
+    record.setdefault("status", "FILLED")
+    return record
+
+
+def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dict[str, Any] | None:
+    """Record one paper fill once, using its stable fill id for idempotency.
+
+    A write failure is logged loudly and returns None. The paper flow must keep
+    working; a fill is never silently dropped and never marked reconciled here.
+    """
+    ledger_path = path or paper_fill_ledger_path()
+    record = _normalize_paper_fill(fill)
+    fill_id = record["fill_id"]
+
+    existing_records: list[dict[str, Any]] = []
+    try:
+        existing_records = read_paper_fills(ledger_path)
+    except Exception as exc:  # pragma: no cover - defensive read failure path
+        logger.error(
+            "PAPER FILL LEDGER READ FAILED fill_id=%s path=%s error=%s",
+            fill_id,
+            ledger_path,
+            type(exc).__name__,
+        )
+
+    for existing in existing_records:
+        if existing.get("fill_id") == fill_id:
+            return existing
+
+    try:
+        return append_paper_fill(record, path=ledger_path)
+    except Exception as exc:
+        logger.error(
+            "PAPER FILL LEDGER WRITE FAILED fill_id=%s path=%s error=%s",
+            fill_id,
+            ledger_path,
+            type(exc).__name__,
+        )
+        print(
+            f"PAPER FILL LEDGER WRITE FAILED fill_id={fill_id} path={ledger_path} error={type(exc).__name__}",
+            flush=True,
+        )
+        return None
+
+
+def read_paper_fills(path: str | None = None) -> list[dict[str, Any]]:
+    """Read paper fill records from the JSONL ledger."""
+    ledger_path = path or paper_fill_ledger_path()
+    if not os.path.exists(ledger_path):
+        return []
+    records: list[dict[str, Any]] = []
+    with open(ledger_path, encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, 1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                records.append(
+                    {
+                        "fill_id": f"corrupt-line-{line_number}",
+                        "paper_only": PAPER_ONLY,
+                        "status": "FILLED",
+                        "reconciled": False,
+                        "reconciliation_reason": "corrupt_fill_record",
+                    }
+                )
+                continue
+            if isinstance(record, dict):
+                record.setdefault("paper_only", PAPER_ONLY)
+                records.append(record)
+    return records
+
+
+def append_paper_fill(fill: dict[str, Any], path: str | None = None) -> dict[str, Any]:
+    """Append one paper-only fill record and return the normalized record."""
+    ledger_path = path or paper_fill_ledger_path()
+    record = dict(fill)
+    record["paper_only"] = PAPER_ONLY
+    record.setdefault("status", "FILLED")
+    record.setdefault("fill_id", f"paper-fill-{int(time.time() * 1000)}")
+    record.setdefault("created_at_utc", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    os.makedirs(os.path.dirname(os.path.abspath(ledger_path)), exist_ok=True)
+    with open(ledger_path, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(record, sort_keys=True, default=str) + "\n")
+    return record
+
+
+def reconcile_fill(
+    fill: dict[str, Any],
+    reference_price: float | None = None,
+    reference_time: float | None = None,
+    tolerance_bps: float | None = None,
+    stale_seconds: float | None = None,
+) -> dict[str, Any]:
+    if tolerance_bps is None:
+        tolerance_bps = get_reconciliation_tolerance_bps()
+    if stale_seconds is None:
+        stale_seconds = get_reconciliation_stale_seconds()
+    """Reconcile one paper fill against a reference market price."""
+    result = dict(fill)
+    result.setdefault("paper_only", PAPER_ONLY)
+
+    fill_price = fill.get("fill_price")
+    fill_time = fill.get("fill_time")
+
+    if reference_price is None:
+        reference_price = fill.get("reference_price")
+    if reference_time is None:
+        reference_time = fill.get("reference_time")
+
+    reason: str | None = None
+    reconciled = False
+    price_difference: float | None = None
+    price_difference_bps: float | None = None
+
+    if not _finite(fill_price):
+        reason = "missing_fill_price"
+    elif not _finite(fill_time):
+        reason = "missing_fill_time"
+    elif not _finite(reference_price):
+        reason = "no fresh reference price"
+    else:
+        fill_price_f = float(fill_price)
+        reference_price_f = float(reference_price)
+        price_difference = fill_price_f - reference_price_f
+        if reference_price_f == 0:
+            price_difference_bps = None
+            reason = "invalid_reference_price"
+        else:
+            price_difference_bps = abs(price_difference) / reference_price_f * 10000.0
+            stale = (
+                not _finite(reference_time)
+                or not _finite(fill_time)
+                or abs(float(reference_time) - float(fill_time)) > stale_seconds
+            )
+            if stale:
+                reason = "no fresh reference price"
+            elif price_difference_bps <= tolerance_bps:
+                reconciled = True
+                reason = None
+            else:
+                reason = "price_difference_exceeds_tolerance"
+
+    result.update(
+        {
+            "reference_price": reference_price if _finite(reference_price) else None,
+            "reference_time": reference_time if _finite(reference_time) else None,
+            "price_difference": price_difference,
+            "price_difference_bps": price_difference_bps,
+            "reconciled": reconciled,
+            "reconciliation_reason": reason,
+            "reconciliation_tolerance_bps": tolerance_bps,
+            "reconciliation_stale_seconds": stale_seconds,
+        }
+    )
+    return result
+
+
+def reconcile_paper_fills(
+    fills: Iterable[dict[str, Any]] | None = None,
+    path: str | None = None,
+    reference_prices: dict[str, tuple[float, float]] | None = None,
+    tolerance_bps: float | None = None,
+    stale_seconds: float | None = None,
+) -> dict[str, Any]:
+    if tolerance_bps is None:
+        tolerance_bps = get_reconciliation_tolerance_bps()
+    if stale_seconds is None:
+        stale_seconds = get_reconciliation_stale_seconds()
+    """Reconcile all paper fills and return counts, details and price differences."""
+    if fills is None:
+        fills = read_paper_fills(path)
+
+    fill_list = list(fills)
+    reference_prices = reference_prices or {}
+
+    if not fill_list:
+        return {
+            "status": "no_paper_fills",
+            "message": "No paper fills recorded.",
+            "total_paper_fills": 0,
+            "reconciled": 0,
+            "unreconciled": 0,
+            "unreconciled_fills": [],
+            "average_price_difference_bps": 0.0,
+            "worst_price_difference_bps": 0.0,
+            "reconciliation_tolerance_bps": tolerance_bps,
+            "reconciliation_stale_seconds": stale_seconds,
+            "paper_only": PAPER_ONLY,
+            "fills": [],
+        }
+
+    reconciled_fills: list[dict[str, Any]] = []
+    unreconciled_fills: list[dict[str, Any]] = []
+    differences: list[float] = []
+
+    for fill in fill_list:
+        reference_price = None
+        reference_time = None
+        if fill.get("fill_id") in reference_prices:
+            reference_price, reference_time = reference_prices[fill["fill_id"]]
+        reconciled = reconcile_fill(
+            fill,
+            reference_price=reference_price,
+            reference_time=reference_time,
+            tolerance_bps=tolerance_bps,
+            stale_seconds=stale_seconds,
+        )
+        if reconciled["reconciled"]:
+            reconciled_fills.append(reconciled)
+        else:
+            unreconciled_fills.append(reconciled)
+        if _finite(reconciled.get("price_difference_bps")):
+            differences.append(abs(float(reconciled["price_difference_bps"])))
+
+    average_difference = sum(differences) / len(differences) if differences else 0.0
+    worst_difference = max(differences) if differences else 0.0
+
+    return {
+        "status": "ok" if not unreconciled_fills else "unreconciled_fills_present",
+        "total_paper_fills": len(fill_list),
+        "reconciled": len(reconciled_fills),
+        "unreconciled": len(unreconciled_fills),
+        "unreconciled_fills": unreconciled_fills,
+        "average_price_difference_bps": average_difference,
+        "worst_price_difference_bps": worst_difference,
+        "reconciliation_tolerance_bps": tolerance_bps,
+        "reconciliation_stale_seconds": stale_seconds,
+        "paper_only": PAPER_ONLY,
+        "fills": reconciled_fills + unreconciled_fills,
+    }

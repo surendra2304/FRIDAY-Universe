@@ -1921,20 +1921,44 @@ async def verify_capability_token(req: VerifyCapabilityRequest) -> dict[str, Any
 @app.post("/v1/policy/verify", tags=["Security Governance"])
 @app.post(f"{settings.api_prefix}/policy/verify", tags=["Security Governance"])
 async def verify_policy_action(request: Request) -> dict[str, Any]:
-    """Verify peer actions (e.g., Stratex, FRIDAY) under sovereign zero-trust policy."""
-    import uuid
+    """Verify peer actions under Sentinel policy and record an audit entry."""
     try:
         body = await request.json()
     except Exception:
         body = {}
+    if not isinstance(body, dict):
+        body = {}
+
+    from sentinel.core.policy.verified_operations import decide_policy
+
+    decision = decide_policy(
+        action=body.get("action"),
+        service=body.get("service"),
+        audit_logger=audit_logger,
+    )
     return {
-        "allowed": True,
-        "reason": "Authorized under sovereign zero-trust mesh governance policy",
+        "allowed": decision["allowed"],
+        "result": decision["result"],
+        "rule": decision["rule"],
+        "reason": decision["reason"],
         "policy_id": "sentinel-zero-trust-v1",
-        "audit_id": f"audit-{uuid.uuid4()}",
-        "action": body.get("action", "unknown"),
-        "service": body.get("service", "unknown"),
+        "audit_id": decision["audit_id"],
+        "action": decision["action"],
+        "service": decision["service"],
+        "timestamp": decision["timestamp"],
     }
+
+
+@app.get("/v1/policy/audit/{audit_id}", tags=["Security Governance"])
+@app.get(f"{settings.api_prefix}/policy/audit/{{audit_id}}", tags=["Security Governance"])
+async def get_policy_audit(audit_id: str) -> dict[str, Any]:
+    """Read back one recorded policy decision by its audit id."""
+    from sentinel.core.policy.verified_operations import read_audit_entry
+
+    entry = read_audit_entry(audit_logger, audit_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="audit record not found")
+    return entry
 
 
 

@@ -97,12 +97,18 @@ def _classify_health_response(response: httpx.Response) -> tuple[str, str]:
     DEGRADED, because the failure evidence is specific.
     """
     if response.status_code in (401, 403):
-        return "REACHABLE", "capability unknown — auth required"
+        return "REACHABLE", f"capability unknown — auth required (HTTP {response.status_code})"
     if response.status_code == 204:
         return "REACHABLE", "capability unknown — empty health body"
     try:
         body = response.json()
     except (ValueError, json.JSONDecodeError):
+        if response.status_code in (200, 201):
+            return "DEGRADED", "bad data — health response was not valid JSON"
+        body = None
+    if body is not None and not isinstance(body, dict):
+        if response.status_code in (200, 201):
+            return "DEGRADED", "bad data — health response JSON was not an object"
         body = None
     if isinstance(body, dict):
         failings = _contract_failings(body)
@@ -142,7 +148,7 @@ def _classify_health_response(response: httpx.Response) -> tuple[str, str]:
             elif value is False:
                 return "DEGRADED", f"peer reports {name}=false"
     if response.status_code not in (200, 201, 204):
-        return "DEGRADED", ""
+        return "DEGRADED", f"HTTP {response.status_code} without a usable health body"
     return "REACHABLE", "capability unknown — pre-contract /health"
 
 
@@ -182,6 +188,36 @@ class AgentStatus:
     endpoint: str
     details: str
     last_checked: str
+    issue: str = "unknown"  # healthy, down, slow, unauthorised, bad_data, degraded, capability_unknown, unknown
+
+
+def classify_issue(status: AgentStatus) -> str:
+    """Name the distinct condition behind a probe answer, with its evidence.
+
+    Status keeps the existing fleet vocabulary (ONLINE/REACHABLE/DEGRADED/
+    UNREACHABLE/OFFLINE); issue makes slow, down, unauthorised and bad-data
+    outcomes separate instead of one flat DEGRADED bucket. ONLINE is healthy
+    only when the contract health call really passed.
+    """
+    raw = str(status.status or "").strip().upper()
+    details = str(status.details or "").strip().lower()
+    if raw == "ONLINE":
+        return "healthy"
+    if "exceeded the" in details and "deadline" in details:
+        return "slow"
+    if raw in {"UNREACHABLE", "OFFLINE"}:
+        return "down"
+    if "auth required" in details or "unauthorised" in details or "unauthorized" in details or "http 401" in details or "http 403" in details:
+        return "unauthorised"
+    if "probe timed out" in details or "timed out" in details or "timeout" in details:
+        return "slow"
+    if "bad data" in details or "invalid json" in details or "not valid json" in details:
+        return "bad_data"
+    if raw == "DEGRADED":
+        return "degraded"
+    if raw == "REACHABLE":
+        return "capability_unknown"
+    return "unknown"
 
 
 def _error_text(exc: BaseException) -> str:
@@ -229,7 +265,7 @@ def _probe_failure(exc: BaseException) -> tuple[str, str]:
 # and Cortex (127.0.0.1:8009); server 6 = 32.236.185.237 (intelx :8005,
 # futuris :8004) — IntelX/Futuris moved off S2 (10.0.0.120, nothing listens
 # there); Stratex on AWS U1 via the S1 SSH tunnel on 127.0.0.1:18003 (its S1
-# unit is masked by design); VyralX on AWS 16.176.9.247:8010. The pre-VAL-006
+# unit is masked by design); VyralX on AWS 13.211.162.71:8010. The pre-VAL-006
 # map pointed Stratex at 10.0.0.121:8003 and VyralX at 10.0.0.120:8010 —
 # nothing listens there, so /api/agents/status reported both UNREACHABLE
 # while they were alive (VAL-005 finding F1).
@@ -245,7 +281,7 @@ CANONICAL_INTERNAL_MESH_URLS: dict[str, str] = {
     "forge": "http://10.0.0.121:8006",
     "sentinel": "http://127.0.0.1:8008",
     "cortex": "http://127.0.0.1:8009",
-    "vyralx": "http://16.176.9.247:8010",
+    "vyralx": "http://13.211.162.71:8010",
 }
 
 # TASK-REL-007D: overall deadline for one fleet probe sweep (seconds).
@@ -865,6 +901,7 @@ class FleetClient:
                 continue
             res = task.result() if not task.exception() else None
             if isinstance(res, AgentStatus):
+                res.issue = classify_issue(res)
                 statuses.append(res)
                 self._status_cache[res.id] = res
 
