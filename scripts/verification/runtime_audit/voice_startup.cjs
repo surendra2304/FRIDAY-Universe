@@ -129,6 +129,9 @@ async function scenario(name) {
       const current = rooms.at(-1);
       assert.equal(roomRef.current, current);
       assert.equal(current.microphoneEnables, 1);
+      for (const event of ['TrackSubscribed', 'TranscriptionReceived', 'DataReceived', 'TrackUnsubscribed', 'ActiveSpeakersChanged', 'ConnectionQualityChanged', 'Disconnected']) {
+        assert.equal(current.events.has(event), true, `replacement room must subscribe to ${event}`);
+      }
       const deliver = (room, isAgent, text, final) => room.events.get('DataReceived')(
         Buffer.from(JSON.stringify({id:"u-friday-offline--0", text, final})),
         {isAgent}, null, USER_TRANSCRIPT_TOPIC
@@ -147,9 +150,6 @@ async function scenario(name) {
       assert.equal(transcript[0].text, 'రేపు check Stratex');
       assert.equal(transcript[0].speakerLabel, 'Caller');
       assert.equal(transcript[1].speakerLabel, 'FRIDAY');
-      for (const event of ['TrackSubscribed', 'TranscriptionReceived', 'DataReceived', 'TrackUnsubscribed', 'ActiveSpeakersChanged', 'ConnectionQualityChanged', 'Disconnected']) {
-        assert.equal(current.events.has(event), true, `replacement room must subscribe to ${event}`);
-      }
       assert.equal(connectingRoomRef.current, null);
     }
   } else {
