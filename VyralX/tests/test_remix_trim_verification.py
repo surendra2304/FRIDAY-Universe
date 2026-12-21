@@ -41,3 +41,19 @@ def test_shorts_review_rejects_duration_drift_from_requested_trim(tmp_path, monk
         with pytest.raises(ValueError, match="not portrait"):
             worker._verify_rendered_video(str(wrong), wrong, dict(options))
         assert worker._verify_rendered_video(str(wrong), wrong, {})["width"] >= 100
+
+    damaged = tmp_path / "damaged.mp4"
+    contents = bytearray(ok.read_bytes())
+    # Preserve the container's stream metadata and timestamps but damage
+    # its encoded samples. A metadata probe alone still accepts this file.
+    tag = contents.index(b"mdat")
+    size = int.from_bytes(contents[tag - 4:tag], "big")
+    start, end = tag + 4, tag - 4 + size
+    assert end <= len(contents) and end > start
+    start += (end - start) // 2
+    contents[start:end] = bytes(end - start)
+    damaged.write_bytes(contents)
+    meta = worker.probe_media(damaged)
+    assert meta["duration_seconds"] > 1 and (meta["width"], meta["height"]) == (90, 160)
+    with pytest.raises(ValueError, match="unable to decode"):
+        worker._verify_rendered_video(str(damaged), damaged, dict(options))

@@ -11,6 +11,7 @@ import logging
 import math
 import os
 import signal
+import subprocess
 import tempfile
 import time
 from datetime import datetime, timedelta, timezone
@@ -448,6 +449,20 @@ def _verify_rendered_video(rendered_path: str, expected: Path, options: dict) ->
         # truncated or overlong clip as the reviewable requested edit.
         if not 0 < requested < 60 or duration >= 60 or abs(duration - requested) > 0.25:
             raise ValueError("Rendered Shorts duration does not match the requested trim")
+        # Container metadata can survive damaged frames. Decode the exact
+        # review file, without producing a second file or contacting a service.
+        try:
+            decoded = subprocess.run(
+                [settings.ffmpeg_bin, "-nostdin", "-v", "error", "-xerror",
+                 "-abort_on", "empty_output_stream", "-threads", "1", "-i", str(expected),
+                 "-map", "0:v:0", "-map", "0:a?", "-f", "null", "-"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                timeout=90, check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise ValueError("Rendered Shorts output unable to decode for review") from exc
+        if decoded.returncode:
+            raise ValueError("Rendered Shorts output unable to decode for review")
     # A retry must not inherit an older attempt's measurements.
     options.pop("signal_analysis", None)
     try:
