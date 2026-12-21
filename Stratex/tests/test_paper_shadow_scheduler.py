@@ -362,3 +362,37 @@ def test_catchup_stops_at_internal_gap_and_recovers_in_order(monkeypatch):
     assert seen == timestamps[1:]
     assert scheduler.get_status()["shadow_paper_status"] == "RUNNING"
     assert scheduler.get_status()["shadow_paper_candles_processed"] == 4
+
+
+def test_conflicting_closed_candle_does_not_advance_and_clean_retry_recovers(monkeypatch):
+    rows, now_ms = make_klines(now_offset_ms=2)
+    conflict = list(rows[-1])
+    conflict[4] = "101"  # a valid but different close at the same timestamp
+    market = ReadOnlyPublicClient(rows + [conflict])
+    store = FakeMemora()
+    seen = []
+    monkeypatch.setattr(processor_module, "_add_strategy_features", lambda _name, frame: frame)
+
+    def record(_strategy, frame):
+        seen.append(frame.iloc[-1]["timestamp"])
+        return type("NoSignal", (), {"side": None, "sl": None, "tp": None})()
+
+    monkeypatch.setattr(processor_module, "_get_signal", record)
+    stream = ("adx_ema", "BTCUSDT", "4h")
+    scheduler = ShadowPaperScheduler(
+        store=store, market_data_client=market, streams=(stream,),
+        now_ms=lambda: now_ms, enabled=True,
+    )
+    assert scheduler.process_once() is False
+    assert scheduler.processor.last_timestamps == {}
+    assert scheduler.get_status()["shadow_paper_reason"] == "BTCUSDT/4h:conflicting_candles"
+    assert seen == []
+    assert store.save_calls == 1  # bootstrap snapshot only
+
+    # A clean repeat of the same candle is unambiguous and processed once.
+    market.rows = rows + [list(rows[-1])]
+    assert scheduler.process_once() is True
+    assert scheduler.get_status()["shadow_paper_status"] == "RUNNING"
+    assert seen == [pd.Timestamp(rows[-1][0], unit="ms", tz="UTC")]
+    assert scheduler.process_once() is False
+    assert store.save_calls == 2

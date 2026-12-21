@@ -49,6 +49,10 @@ TIMEFRAME_MS = {
 ENABLED_ENV = "STRATEX_SHADOW_PAPER_ENABLED"
 
 
+class AmbiguousPaperCandles(RuntimeError):
+    """Multiple different values were supplied for a closed candle."""
+
+
 class ShadowPaperScheduler:
     """Durability-gated processor for real, completed public klines."""
 
@@ -191,6 +195,9 @@ class ShadowPaperScheduler:
                     now_ms=self.now_ms(),
                 )
                 self._set_status("STARTING", "reading_public_klines", shadow_paper_data_source=PUBLIC_DATA_SOURCE)
+            except AmbiguousPaperCandles:
+                errors.append(f"{symbol}/{timeframe}:conflicting_candles")
+                continue
             except Exception as exc:
                 errors.append(f"{symbol}/{timeframe}:market_data:{type(exc).__name__}")
                 continue
@@ -462,6 +469,10 @@ def _fetch_closed_candles(
     for column in ("open", "high", "low", "close", "volume"):
         frame[column] = pd.to_numeric(frame[column], errors="raise")
     frame, quality = sanitize_ohlcv(frame[["timestamp", "open", "high", "low", "close", "volume"]], interval=timeframe)
+    if quality.conflicting_duplicates:
+        # The shared sanitizer resolves duplicates for display. A paper
+        # decision must not select one of two conflicting closed candles.
+        raise AmbiguousPaperCandles()
     if quality.status == UNUSABLE:
         # The shadow sample must not evaluate an older bar as the newest one,
         # nor bars with NaN/zero prices or high<low.
