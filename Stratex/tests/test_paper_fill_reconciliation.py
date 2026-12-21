@@ -57,7 +57,7 @@ def test_unreconciled_fill_reports_reason():
     assert report["reconciled"] == 0
     assert report["unreconciled"] == 1
     assert report["unreconciled_fills"][0]["fill_id"] == "fill-2"
-    assert report["unreconciled_fills"][0]["reconciliation_reason"] == "no_reference_candle"
+    assert report["unreconciled_fills"][0]["reconciliation_reason"] == "no fresh reference price"
     assert report["status"] == "unreconciled_fills_present"
 
 
@@ -214,7 +214,7 @@ def test_tolerance_and_staleness_behaviour():
         stale_seconds=300.0,
     )
     assert stale["reconciled"] is False
-    assert stale["reconciliation_reason"] == "stale_reference_candle"
+    assert stale["reconciliation_reason"] == "no fresh reference price"
 
 
 def test_default_reconciliation_settings():
@@ -229,3 +229,58 @@ def test_default_reconciliation_settings():
     assert DEFAULT_STALE_SECONDS == 300.0
     assert get_reconciliation_tolerance_bps() == 20.0
     assert get_reconciliation_stale_seconds() == 300.0
+
+
+def test_exit_fill_uses_real_reference_price():
+    exit_fill_price = 99.95  # includes exit slippage
+    reference_price = 100.0
+
+    result = reconcile_fill(
+        {
+            "fill_id": "exit-fill-real-reference",
+            "fill_price": exit_fill_price,
+            "fill_time": 6000.0,
+            "reference_price": reference_price,
+            "reference_time": 6000.0,
+        },
+        tolerance_bps=20.0,
+        stale_seconds=300.0,
+    )
+
+    assert result["reconciled"] is True
+    assert result["price_difference_bps"] == pytest.approx(5.0)
+    assert result["reference_price"] == reference_price
+
+
+def test_exit_fill_missing_reference_price_is_unreconciled():
+    result = reconcile_fill(
+        {
+            "fill_id": "exit-fill-no-reference",
+            "fill_price": 99.95,
+            "fill_time": 6000.0,
+            "reference_price": None,
+            "reference_time": None,
+        },
+        tolerance_bps=20.0,
+        stale_seconds=300.0,
+    )
+
+    assert result["reconciled"] is False
+    assert result["reconciliation_reason"] == "no fresh reference price"
+
+
+def test_exit_fill_without_fresh_reference_is_not_false_reconciled():
+    result = reconcile_fill(
+        {
+            "fill_id": "exit-fill-stale-reference",
+            "fill_price": 100.0,
+            "fill_time": 6000.0,
+            "reference_price": 100.0,
+            "reference_time": 5000.0,
+        },
+        tolerance_bps=20.0,
+        stale_seconds=300.0,
+    )
+
+    assert result["reconciled"] is False
+    assert result["reconciliation_reason"] == "no fresh reference price"
