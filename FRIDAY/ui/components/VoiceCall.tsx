@@ -530,11 +530,10 @@ export function VoiceCall({
       }
       if (connectingRoomRef.current === room) connectingRoomRef.current = null;
       intentionalEndRef.current = true;
-      /* roomRef is only assigned once the mic publishes; the
-         locally allocated room is cleaned up either way, and a
-         cleanup failure never masks the original error. */
+      // An opening room is never reusable. Release it, but do not keep the
+      // call controls locked while the SDK waits on a failed transport.
       try {
-        await room.disconnect();
+        void room.disconnect().catch(() => {});
       } catch {
         /* keep the original error */
       }

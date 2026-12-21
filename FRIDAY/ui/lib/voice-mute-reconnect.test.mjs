@@ -299,8 +299,8 @@ function startupHarness() {
     localParticipant = { setMicrophoneEnabled: async () => { state.mic++; } };
     async startAudio() {}
     on() {}
-    async connect() { state.connects++; }
-    async disconnect() { this.disconnects++; }
+    async connect() { state.connects++; if (this.connectError) throw this.connectError; }
+    async disconnect() { this.disconnects++; if (this.cleanup) await this.cleanup; }
   }
   const noop = () => {};
   const context = {
@@ -495,4 +495,30 @@ test("a reconnect that finishes mic setup after the quiet deadline closes its ro
   assert.equal(h.state.disconnected, 1);
   assert.equal(h.state.settled, 1);
   assert.equal(h.roomRef.current, null);
+});
+
+
+test("an opening failure unlocks the call while its own transport is still cleaning up", async () => {
+  const h = startupHarness();
+  const first = h.start();
+  h.rooms[0].connectError = new Error("signaling stopped");
+  let finishCleanup;
+  h.rooms[0].cleanup = new Promise(resolve => { finishCleanup = resolve; });
+  h.resolve(0);
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(h.rooms[0].disconnects, 1);
+    assert.equal(h.state.status, "error");
+    assert.equal(h.state.mic, 0);
+    const second = h.start();
+    h.resolve(1);
+    await second;
+    assert.equal(h.state.status, "connected");
+    assert.equal(h.state.mic, 1);
+  } finally {
+    finishCleanup();
+    await first;
+  }
+  assert.equal(h.state.status, "connected");
+  assert.equal(h.rooms[1].disconnects, 0);
 });
