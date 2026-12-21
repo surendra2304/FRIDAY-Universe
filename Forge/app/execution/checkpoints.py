@@ -319,21 +319,32 @@ def rollback(project: Path, store_root: Path, checkpoint_id: str) -> CheckpointD
                 f"checkpoint {checkpoint_id} stored copy does not match its manifest: {rel}"
             )
     blocking_dirs = _directories_blocking_restore(project, restore_paths, undone.added)
-    # Remove files added since the checkpoint. Only their parent directories
-    # may need pruning; unrelated empty or excluded directories are untouched.
+    # Remove only paths that block a restore before copying checkpoint files.
+    # If a restore fails, unrelated new files must still be available for retry.
+    blocking_dir_set = set(blocking_dirs)
+    restore_ancestors = {parent for rel in restore_paths for parent in (project / rel).parents}
     prune: set[Path] = set()
-    for rel in undone.added:
-        target = project / rel
+
+    def remove_added(target: Path) -> None:
         if target.is_file() and not target.is_symlink():
             target.unlink()
             prune.update(parent for parent in target.parents if project in parent.parents)
+
+    deferred = []
+    for rel in undone.added:
+        target = project / rel
+        if blocking_dir_set.intersection(target.parents) or target in restore_ancestors:
+            remove_added(target)
+        else:
+            deferred.append(target)
     for directory in blocking_dirs:
         directory.rmdir()
-    # Restore modified and deleted files from the stored copies.
     for rel in restore_paths:
         source = files_dir / rel
         target = project / rel
         _restore_file(source, target, then[rel])
+    for target in deferred:
+        remove_added(target)
     for path in sorted(prune, key=lambda directory: (-len(directory.parts), directory.as_posix())):
         try:
             path.rmdir()  # only succeeds when empty

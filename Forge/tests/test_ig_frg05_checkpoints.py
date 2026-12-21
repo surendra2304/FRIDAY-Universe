@@ -307,3 +307,28 @@ def test_rollback_prunes_only_parents_of_removed_files(project):
     assert rollback(proj, store, cp.id).is_clean
     assert empty.is_dir()
     assert excluded.is_dir()
+
+
+def test_rollback_keeps_unrelated_new_work_until_restore_succeeds(project, monkeypatch):
+    from app.execution import checkpoints
+
+    root, store = project
+    cp = create_checkpoint(root, store)
+    _write(root, "main.py", "new working version")
+    _write(root, "drafts/notes.txt", "keep until rollback can finish")
+    restore = checkpoints._restore_file
+
+    def fail_restore(*_args):
+        raise CheckpointError("simulated storage error")
+
+    with monkeypatch.context() as edit:
+        edit.setattr(checkpoints, "_restore_file", fail_restore)
+        with pytest.raises(CheckpointError, match="simulated storage error"):
+            rollback(root, store, cp.id)
+
+    assert checkpoints._restore_file is restore
+    assert (root / "drafts/notes.txt").read_text() == "keep until rollback can finish"
+    assert (root / "main.py").read_text() == "new working version"
+    assert rollback(root, store, cp.id).added == ["drafts/notes.txt"]
+    assert not (root / "drafts").exists()
+    assert diff_since_checkpoint(root, store, cp.id).is_clean
