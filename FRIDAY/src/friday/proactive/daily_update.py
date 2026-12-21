@@ -7,15 +7,18 @@ turns an empty or failed source into a success claim.
 from __future__ import annotations
 
 import asyncio
+import gzip
 import html
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeoutError
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable
 
@@ -27,6 +30,21 @@ QUIET_END_HOUR = 7
 DEFAULT_MAX_ITEMS = 12
 DEFAULT_MAX_PER_SOURCE = 4
 MAX_ITEMS_HARD_LIMIT = 50
+
+# Speed and honesty budget for the live collector. Sources run concurrently, so
+# one slow source can never hold the whole route: it becomes a gap with a reason.
+SOURCE_TIMEOUT_S = 16.0
+COLLECT_DEADLINE_S = 22.0
+CACHE_TTL_S = 60.0
+_MEMORA_PAGE_LIMIT = 500
+_MEMORA_MAX_PAGES = 12
+
+# The assembled update, keyed by item limit. Short TTL so a repeated read is
+# instant while the 08:00 delivery still builds from live sources.
+_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+# Flipped off if the running Memora build does not accept created_after/
+# created_before, so the collector keeps working against an older Memora.
+_MEMORA_WINDOW_SUPPORTED = True
 
 _NOISY_MEMORA_TYPES = frozenset(
     {
@@ -235,6 +253,7 @@ def _memora_items(
     events: Iterable[dict[str, Any]] | None,
     start: datetime,
     end: datetime,
+    raw_total: int | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     items: list[dict[str, Any]] = []
     counts = Counter()
@@ -434,6 +453,10 @@ def _memora_items(
                     dedupe_keys=common_keys,
                 )
             )
+    if raw_total is not None:
+        # Memora counted every event type in the window, including the noisy
+        # bookkeeping types this collector does not fetch.
+        counts["raw_in_window"] = max(int(raw_total), counts["raw_in_window"])
     return items, dict(counts)
 
 
@@ -886,6 +909,7 @@ def _build_source_statuses(
     intelx_counts: dict[str, int],
     futuris_counts: dict[str, int],
     health_info: dict[str, Any],
+    source_timings: dict[str, float] | None = None,
 ) -> list[dict[str, Any]]:
     statuses: list[dict[str, Any]] = []
 
@@ -1006,6 +1030,13 @@ def _build_source_statuses(
     for key in source_errors:
         if key not in _SOURCE_LABELS:
             add(key, status="error", detail=f"Unavailable: {source_errors[key]}")
+
+    timings = source_timings or {}
+    for source in statuses:
+        key = str(source.get("key"))
+        source["elapsed_ms"] = timings.get(key)
+        if key in source_errors:
+            source["reason"] = source_errors[key]
     return statuses
 
 
@@ -1062,6 +1093,8 @@ def build_daily_update(
     stratex_health: dict[str, Any] | None = None,
     agent_statuses: Iterable[Any] | None = None,
     source_errors: dict[str, str] | None = None,
+    source_timings: dict[str, float] | None = None,
+    memora_raw_total: int | None = None,
     max_items: int = DEFAULT_MAX_ITEMS,
     max_per_source: int = DEFAULT_MAX_PER_SOURCE,
 ) -> dict[str, Any]:
@@ -1077,7 +1110,7 @@ def build_daily_update(
     futuris_list = None if futuris_forecasts is None else list(futuris_forecasts)
     health_list = None if agent_statuses is None else list(agent_statuses)
 
-    memora_items, memora_counts = _memora_items(memora_list, start, now_utc)
+    memora_items, memora_counts = _memora_items(memora_list, start, now_utc, raw_total=memora_raw_total)
     intelx_items, intelx_counts = _intelx_items(intelx_list, start, now_utc)
     futuris_items, futuris_counts = _futuris_items(futuris_list, start, now_utc)
     stratex_error_items = _stratex_errors(stratex_health, now_utc)
@@ -1130,6 +1163,7 @@ def build_daily_update(
         intelx_counts=intelx_counts,
         futuris_counts=futuris_counts,
         health_info=health_info,
+        source_timings=source_timings,
     )
     if errors:
         overall_status = "degraded"
@@ -1203,6 +1237,15 @@ def build_daily_update(
             "omitted_items": omitted,
         },
         "sources": sources,
+        "source_gaps": [
+            {
+                "source": key,
+                "name": _SOURCE_LABELS.get(key, key),
+                "reason": str(value),
+                "elapsed_ms": (source_timings or {}).get(key),
+            }
+            for key, value in errors.items()
+        ],
         "items": out_items,
     }
     result["text"] = _compose_text(result)
@@ -1222,14 +1265,40 @@ def _error_text(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {str(exc)[:160]}"
 
 
+def clear_daily_update_cache() -> None:
+    """Drop the assembled-update cache (tests and forced rebuilds)."""
+    _CACHE.clear()
+
+
+def _cache_get(key: str) -> dict[str, Any] | None:
+    entry = _CACHE.get(key)
+    if entry is None:
+        return None
+    stored_at, value = entry
+    if time.monotonic() - stored_at > CACHE_TTL_S:
+        _CACHE.pop(key, None)
+        return None
+    return value
+
+
+def _cache_put(key: str, value: dict[str, Any]) -> None:
+    _CACHE[key] = (time.monotonic(), value)
+
+
 def _http_get_json(url: str, headers: dict[str, str], timeout: float = 20.0) -> Any:
-    request = urllib.request.Request(url, headers=headers, method="GET")
+    """GET JSON, asking for gzip: the ingress compresses event feeds ~5x."""
+    request_headers = dict(headers)
+    request_headers.setdefault("Accept-Encoding", "gzip")
+    request = urllib.request.Request(url, headers=request_headers, method="GET")
     with urllib.request.urlopen(request, timeout=timeout) as response:
         status = getattr(response, "status", 200)
         if status != 200:
             raise RuntimeError(f"HTTP {status}")
-        raw = response.read().decode("utf-8", "replace")
-    return json.loads(raw)
+        body = response.read()
+        encoding = (response.headers.get("Content-Encoding") or "").lower()
+    if encoding in {"gzip", "x-gzip"}:
+        body = gzip.decompress(body)
+    return json.loads(body.decode("utf-8", "replace"))
 
 
 def _service_headers(api_key: str, header_name: str = "X-API-Key") -> dict[str, str]:
@@ -1247,7 +1316,11 @@ def _base_url(env_name: str) -> str:
     return value
 
 
-def _fetch_memora_events(start: datetime, end: datetime) -> list[dict[str, Any]]:
+def _fetch_memora_events(
+    start: datetime,
+    end: datetime,
+    meta: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
     base = _base_url("FRIDAY_MEMORA_URL")
     api_key = (os.getenv("FRIDAY_MEMORA_API_KEY") or os.getenv("FRIDAY_API_KEY") or "").strip()
     if not api_key:
@@ -1258,30 +1331,46 @@ def _fetch_memora_events(start: datetime, end: datetime) -> list[dict[str, Any]]
         "X-Agent-Name": "friday",
     }
 
-    def page(after_id: int, limit: int = 500) -> dict[str, Any]:
-        query = urllib.parse.urlencode({"after_id": after_id, "limit": limit})
-        data = _http_get_json(f"{base}/v1/events?{query}", headers, timeout=20.0)
+    def page(
+        after_id: int,
+        limit: int = _MEMORA_PAGE_LIMIT,
+        *,
+        windowed: bool = True,
+        include_counts: bool = False,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {"after_id": after_id, "limit": limit}
+        if windowed:
+            params["created_after"] = iso_utc(start)
+            params["created_before"] = iso_utc(end)
+            # Memory bookkeeping events are never daily items; Memora counts them
+            # for the evidence line but does not send them.
+            params["exclude_types"] = sorted(_NOISY_MEMORA_TYPES)
+            if include_counts:
+                params["include_counts"] = "true"
+        query = urllib.parse.urlencode(params, doseq=True)
+        data = _http_get_json(f"{base}/v1/events?{query}", headers, timeout=15.0)
         if not isinstance(data, dict) or not isinstance(data.get("events"), list):
             raise RuntimeError("Memora returned an invalid event feed")
         return data
 
-    def first_after(after_id: int) -> dict[str, Any] | None:
-        data = page(after_id, limit=1)
-        event = data["events"][0] if data["events"] else None
-        return event if isinstance(event, dict) else None
+    def in_window(events: Iterable[Any]) -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = []
+        for event in events:
+            if not isinstance(event, dict):
+                continue
+            created = parse_timestamp(event.get("created_at"))
+            if created is not None and start <= created <= end:
+                found.append(event)
+        return found
 
-    def collect_from(start_after: int) -> list[dict[str, Any]]:
+    def collect_pages(start_after: int) -> list[dict[str, Any]]:
         found: list[dict[str, Any]] = []
         cursor = start_after
-        for _ in range(60):
-            data = page(cursor, limit=500)
-            events = data["events"]
-            for event in events:
-                if not isinstance(event, dict):
-                    continue
-                created = parse_timestamp(event.get("created_at"))
-                if created is not None and start <= created <= end:
-                    found.append(event)
+        for index in range(_MEMORA_MAX_PAGES):
+            data = page(cursor, include_counts=(index == 0))
+            if meta is not None and isinstance(data.get("total_in_window"), int):
+                meta["raw_total"] = int(data["total_in_window"])
+            found.extend(in_window(data["events"]))
             next_after = data.get("next_after_id", cursor)
             if not isinstance(next_after, int) or next_after <= cursor:
                 break
@@ -1290,7 +1379,38 @@ def _fetch_memora_events(start: datetime, end: datetime) -> list[dict[str, Any]]
                 break
         return found
 
-    # Fast path: use the consumer's recent event id as a high bound, binary-search
+    # Fast path: one pass over the window, filtered by Memora itself, so the
+    # whole scan is a few calls instead of ~13 id probes plus pages.
+    global _MEMORA_WINDOW_SUPPORTED
+    if _MEMORA_WINDOW_SUPPORTED:
+        try:
+            return collect_pages(0)
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (400, 404, 422):
+                raise
+            # Older Memora build without the time window: use the id search.
+            _MEMORA_WINDOW_SUPPORTED = False
+
+    def first_after(after_id: int) -> dict[str, Any] | None:
+        data = page(after_id, limit=1, windowed=False)
+        event = data["events"][0] if data["events"] else None
+        return event if isinstance(event, dict) else None
+
+    def collect_from(start_after: int) -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = []
+        cursor = start_after
+        for _ in range(60):
+            data = page(cursor, windowed=False)
+            found.extend(in_window(data["events"]))
+            next_after = data.get("next_after_id", cursor)
+            if not isinstance(next_after, int) or next_after <= cursor:
+                break
+            cursor = next_after
+            if not data.get("has_more"):
+                break
+        return found
+
+    # Fallback: use the consumer's recent event id as a high bound, binary-search
     # the first event inside the time window, then read forward only from there.
     max_id = 0
     try:
@@ -1301,7 +1421,7 @@ def _fetch_memora_events(start: datetime, end: datetime) -> list[dict[str, Any]]
         cursor_after = cursor_data.get("after_id") if isinstance(cursor_data, dict) else None
         if isinstance(cursor_after, int) and cursor_after > 0:
             max_id = cursor_after
-            probe = page(cursor_after, limit=500)
+            probe = page(cursor_after, windowed=False)
             probe_events = [ev for ev in probe["events"] if isinstance(ev, dict)]
             for event in probe_events:
                 event_id = event.get("id")
@@ -1378,50 +1498,122 @@ def _collect_sync_sources(
     start: datetime,
     end: datetime,
     errors: dict[str, str],
+    timings: dict[str, float] | None = None,
+    *,
+    deadline_s: float = SOURCE_TIMEOUT_S,
 ) -> dict[str, Any]:
+    """Fetch independent sources concurrently under one hard time budget."""
+    timings = timings if timings is not None else {}
+    deadline = time.perf_counter() + deadline_s
+
     def run(key: str, fn: Any) -> Any:
+        started = time.perf_counter()
         try:
             return fn()
         except Exception as exc:  # noqa: BLE001 - each source fails independently
             errors[key] = _error_text(exc)
             return None
+        finally:
+            timings[key] = round((time.perf_counter() - started) * 1000, 1)
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    memora_meta: dict[str, Any] = {}
+    pool = ThreadPoolExecutor(max_workers=4)
+    try:
         futures = {
-            "memora": pool.submit(run, "memora", lambda: _fetch_memora_events(start, end)),
+            "memora": pool.submit(run, "memora", lambda: _fetch_memora_events(start, end, memora_meta)),
             "intelx": pool.submit(run, "intelx", lambda: _fetch_intelx_envelopes(start, end)),
             "futuris": pool.submit(run, "futuris", lambda: _fetch_futuris_forecasts(start, end)),
             "stratex": pool.submit(run, "stratex", _fetch_stratex_health),
         }
-        return {key: future.result() for key, future in futures.items()}
+        results: dict[str, Any] = {}
+        for key, future in futures.items():
+            remaining = max(0.1, deadline - time.perf_counter())
+            try:
+                results[key] = future.result(timeout=remaining)
+            except FuturesTimeoutError:
+                errors.setdefault(key, f"timeout after {deadline_s:.0f}s")
+                timings.setdefault(key, round(deadline_s * 1000, 1))
+                results[key] = None
+            except Exception as exc:  # noqa: BLE001 - reported as a gap, never hidden
+                errors.setdefault(key, _error_text(exc))
+                results[key] = None
+        results["memora_raw_total"] = memora_meta.get("raw_total")
+        return results
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+async def _collect_health(
+    errors: dict[str, str],
+    timings: dict[str, float],
+    deadline: float,
+) -> list[dict[str, Any]] | None:
+    """Fleet health runs beside the other sources, inside the same budget."""
+    started = time.perf_counter()
+    budget = max(1.0, min(15.0, deadline - started))
+    try:
+        from friday.ecosystem.fleet_client import fleet_client
+
+        raw_statuses = await asyncio.wait_for(
+            fleet_client.get_all_statuses(), timeout=budget
+        )
+        return [_as_status_dict(status) for status in (raw_statuses or [])]
+    except (asyncio.TimeoutError, TimeoutError):
+        errors["health"] = f"timeout after {budget:.0f}s"
+        return None
+    except Exception as exc:  # noqa: BLE001 - health fetch failure is reported, not hidden
+        errors["health"] = _error_text(exc)
+        return None
+    finally:
+        timings["health"] = round((time.perf_counter() - started) * 1000, 1)
 
 
 async def collect_daily_update(
     now: datetime | None = None,
     *,
     max_items: int = DEFAULT_MAX_ITEMS,
+    use_cache: bool = True,
 ) -> dict[str, Any]:
     """Fetch real sources, then build the daily update. Never sends a message."""
+    started = time.perf_counter()
+    cache_key = f"daily:{int(max_items)}"
+    # An explicit ``now`` means the caller wants a build for that moment.
+    use_cache = bool(use_cache) and now is None
+    if use_cache:
+        cached = _cache_get(cache_key)
+        if cached is not None:
+            hit = dict(cached)
+            hit["cache_hit"] = True
+            hit["total_ms"] = round((time.perf_counter() - started) * 1000, 1)
+            return hit
+
     fetch_now = _utc(now or datetime.now(timezone.utc))
     start = fetch_now - timedelta(hours=WINDOW_HOURS)
     errors: dict[str, str] = {}
-    sync_data = await asyncio.to_thread(_collect_sync_sources, start, fetch_now, errors)
+    timings: dict[str, float] = {}
+    deadline = time.perf_counter() + COLLECT_DEADLINE_S
 
-    agent_statuses: list[dict[str, Any]] | None = None
-    try:
-        from friday.ecosystem.fleet_client import fleet_client
-
-        raw_statuses = await asyncio.wait_for(
-            fleet_client.get_all_statuses(), timeout=20.0
-        )
-        agent_statuses = [_as_status_dict(status) for status in (raw_statuses or [])]
-    except Exception as exc:  # noqa: BLE001 - health fetch failure is reported, not hidden
-        errors["health"] = _error_text(exc)
+    sync_task = asyncio.create_task(
+        asyncio.to_thread(_collect_sync_sources, start, fetch_now, errors, timings)
+    )
+    health_task = asyncio.create_task(_collect_health(errors, timings, deadline))
+    sync_result, agent_statuses = await asyncio.gather(
+        sync_task, health_task, return_exceptions=True
+    )
+    if isinstance(sync_result, dict):
+        sync_data = sync_result
+    else:
+        sync_data = {}
+        if isinstance(sync_result, BaseException):
+            errors.setdefault("memora", _error_text(sync_result))
+    if isinstance(agent_statuses, BaseException):
+        errors.setdefault("health", _error_text(agent_statuses))
+        agent_statuses = None
 
     # Timestamp the built update after collection so health checks never appear
     # to have happened in the future relative to generated_at_utc.
     build_now = _utc(now) if now is not None else _utc(datetime.now(timezone.utc))
-    return build_daily_update(
+    result = build_daily_update(
         build_now,
         memora_events=sync_data.get("memora"),
         intelx_envelopes=sync_data.get("intelx"),
@@ -1429,5 +1621,12 @@ async def collect_daily_update(
         stratex_health=sync_data.get("stratex"),
         agent_statuses=agent_statuses,
         source_errors=errors,
+        source_timings=timings,
+        memora_raw_total=sync_data.get("memora_raw_total"),
         max_items=max_items,
     )
+    result["cache_hit"] = False
+    result["total_ms"] = round((time.perf_counter() - started) * 1000, 1)
+    if use_cache:
+        _cache_put(cache_key, result)
+    return result
