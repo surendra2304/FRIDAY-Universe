@@ -117,7 +117,7 @@ def _next_checkpoint_id(store_root: Path) -> str:
     root = Path(store_root)
     if root.is_dir():
         for child in root.iterdir():
-            if child.is_dir() and child.name.isdigit():
+            if child.name.isdigit():
                 existing.append(int(child.name))
     return f"{(max(existing) + 1) if existing else 1:04d}"
 
@@ -131,7 +131,12 @@ def _load_manifest(store_root: Path, checkpoint_id: str) -> dict:
     except (OSError, ValueError) as exc:
         raise CheckpointError(f"checkpoint {checkpoint_id} manifest unreadable: {exc}")
     files = manifest.get("files") if isinstance(manifest, dict) else None
-    if manifest.get("version") != 1 or not isinstance(files, dict) or not files:
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("version") != 1
+        or not isinstance(files, dict)
+        or not files
+    ):
         raise CheckpointError(f"checkpoint {checkpoint_id} manifest is malformed")
     return manifest
 
@@ -171,23 +176,47 @@ def create_checkpoint(project: Path, store_root: Path, label: str = "") -> Check
     store_root = Path(store_root)
     _check_store_outside_project(project, store_root)
     snapshot = project_snapshot(project)  # raises on unsafe/empty/oversize
-    checkpoint_id = _next_checkpoint_id(store_root)
-    dest = _store_dir(store_root, checkpoint_id)
-    files_dir = dest / "files"
-    files_dir.mkdir(parents=True, exist_ok=False)
-    for rel in sorted(snapshot["files"]):
-        target = files_dir / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(project / rel, target)
-    manifest = {
-        "version": 1,
-        "id": checkpoint_id,
-        "label": label,
-        "files": snapshot["files"],
-    }
-    (dest / "manifest.json").write_text(
-        json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8"
-    )
+    store_root.mkdir(parents=True, exist_ok=True)
+    while True:
+        checkpoint_id = _next_checkpoint_id(store_root)
+        dest = _store_dir(store_root, checkpoint_id)
+        try:
+            dest.mkdir()
+            break
+        except FileExistsError:
+            # Another creator reserved this ID after our directory scan.
+            continue
+
+    try:
+        files_dir = dest / "files"
+        files_dir.mkdir()
+        for rel, expected_digest in sorted(snapshot["files"].items()):
+            target = files_dir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(project / rel, target)
+            with target.open("rb") as stream:
+                copied_digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            if copied_digest != expected_digest:
+                raise CheckpointError(
+                    f"project changed while capturing checkpoint {checkpoint_id}: {rel}"
+                )
+
+        manifest = {
+            "version": 1,
+            "id": checkpoint_id,
+            "label": label,
+            "files": snapshot["files"],
+        }
+        # The final name is the publication marker. A killed process can leave
+        # a reserved ID, but readers will never see its half-written manifest.
+        pending_manifest = dest / "manifest.pending"
+        pending_manifest.write_text(
+            json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8"
+        )
+        pending_manifest.replace(dest / "manifest.json")
+    except Exception:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise
     return Checkpoint(
         id=checkpoint_id,
         label=label,

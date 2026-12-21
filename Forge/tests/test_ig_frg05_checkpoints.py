@@ -145,3 +145,54 @@ def test_invalid_backup_is_detected_before_rollback_touches_project(project, dam
         rollback(proj, store, checkpoint.id)
 
     assert project_snapshot(proj) == snapshot
+
+
+def test_checkpoint_cannot_publish_if_project_changes_during_copy(project, monkeypatch):
+    from app.execution import checkpoints
+
+    proj, store = project
+    copy_file = checkpoints.shutil.copyfile
+
+    def racing_copy(source, destination):
+        if source.name == "main.py":
+            source.write_text("changed during checkpoint\n", encoding="utf-8")
+        return copy_file(source, destination)
+
+    monkeypatch.setattr(checkpoints.shutil, "copyfile", racing_copy)
+    with pytest.raises(CheckpointError, match="project changed"):
+        create_checkpoint(proj, store)
+    assert list_checkpoints(store) == []
+    assert (proj / "main.py").read_text() == "changed during checkpoint\n"
+
+    monkeypatch.setattr(checkpoints.shutil, "copyfile", copy_file)
+    assert create_checkpoint(proj, store).snapshot == project_snapshot(proj)["files"]
+
+
+def test_interrupted_manifest_is_not_published_and_next_checkpoint_works(project, monkeypatch):
+    proj, store = project
+    write_text = Path.write_text
+
+    def interrupt_manifest(path, data, *args, **kwargs):
+        if path.name.startswith("manifest."):
+            write_text(path, data[:15], *args, **kwargs)
+            raise KeyboardInterrupt
+        return write_text(path, data, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", interrupt_manifest)
+    with pytest.raises(KeyboardInterrupt):
+        create_checkpoint(proj, store)
+    assert not (store / "0001" / "manifest.json").exists()
+    assert list_checkpoints(store) == []
+
+    monkeypatch.setattr(Path, "write_text", write_text)
+    committed = create_checkpoint(proj, store)
+    assert [cp.id for cp in list_checkpoints(store)] == [committed.id]
+
+
+def test_legacy_malformed_manifest_does_not_hide_valid_checkpoints(project):
+    proj, store = project
+    valid = create_checkpoint(proj, store)
+    invalid_manifest = store / "0000" / "manifest.json"
+    invalid_manifest.parent.mkdir()
+    invalid_manifest.write_text("[]", encoding="utf-8")
+    assert [cp.id for cp in list_checkpoints(store)] == [valid.id]
