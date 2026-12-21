@@ -1,0 +1,35 @@
+# VyralX: popular Shorts remix workflow
+
+Current owner direction (21 Dec 2026): **work from existing Shorts only.**
+Find popular candidates, select an existing clip cleared for edits and channel
+upload, cut it for retention, add styled captions and fitting background music,
+review the finished file, and then use VyralX's approved upload path. Do not
+generate a new video from a topic or use stock/generative footage as a fallback.
+
+## Operator flow
+
+1. **Find leads:** `POST /api/shorts/remix/candidates` with a query, or use the
+   dashboard. It ranks short-duration YouTube metadata by public view counts.
+   Search access does not supply a downloadable copy or verify Shorts format,
+   permission, ownership, or suitability. The fifty-nine-second workflow limit
+   is a channel setting, not a statement about YouTube's platform limit.
+2. **Clear and import the exact clip:** Register the original YouTube URL and
+   permission reference through `POST /api/sources`, then upload the approved
+   export or file via `POST /api/assets/upload`. Evidence must cover the edit,
+   original audio retained in the clip, and channel upload. Skip unclear cases.
+   Do not use an unofficial downloader or mark popularity as rights evidence.
+3. **Edit:** `POST /api/shorts/remix` takes the YouTube ID, imported asset ID,
+   trim boundaries, timed caption cues, and a background-music mood. The worker
+   applies a vertical frame, styled ASS captions, and a low-volume synthesized
+   music bed. It does not generate replacement footage or narration. Currently,
+   the editor supplies caption timings and selects the mood.
+4. **Review:** Inspect the completed current-attempt file and the captions,
+   music, attribution, and permission scope. A render receipt is not approval.
+5. **Upload:** Use `POST /api/publish` and the existing explicit
+   `POST /api/publish/{id}/execute` approval step. OAuth and publishing must be
+   enabled for the worker; no upload is attempted by discovery or rendering.
+
+The former topic-to-video create/retry and autonomous start/produce API routes
+return 410. Historical jobs remain readable. Earlier narrative/remix research
+under `docs/` is reference material, not the active workflow. The old direct
+YouTube download and auto-reupload helper is removed.

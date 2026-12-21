@@ -1,5 +1,7 @@
 # VyralX
 
+**Current workflow: existing Shorts only.** See [the Shorts remix workflow](docs/POPULAR_SHORTS_REMIX.md) for discovery, permission, captions, background music, and approved upload. The topic-to-video creation instructions below are historical and are not the active operator workflow.
+
 **FRIDAY Universe video production and distribution agent**  
 *Discover. Research. Script. Produce. Review. Publish. Measure.*
 
@@ -81,7 +83,7 @@ Submit to \`POST /api/v1/tasks\`, then poll the returned \`status_url\`. Support
 
 The stable machine-readable contract is at \`GET /api/agent/manifest\`. Peer health is available at \`GET /api/agents/health\`. Peer base URLs and API keys remain unconfigured until set in Dokploy.
 
-## End-to-end topic-to-video projects
+## Historical topic-to-video projects (retired)
 
 Use \`POST /api/projects\` to queue a complete project without holding the request open. The worker generates an original script/scene plan through Inference, searches official Pexels stock results for each scene, downloads up to four permitted clips after explicit license confirmation, produces timed captions from the spoken script, adjusts local eSpeak narration speed toward the selected duration by default (or uses a separately configured external TTS provider), renders a 9:16 Shorts or 16:9 landscape montage, and extracts a thumbnail. Completion records a production-QA snapshot covering output duration and dimensions, requested audio, narration duration, caption presence/word coverage/timing, thumbnail presence, and scene provenance; warnings require operator review and never auto-approve publishing.
 

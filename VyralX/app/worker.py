@@ -5,6 +5,7 @@ The API and worker share the database and media volumes. Jobs survive restarts.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import math
@@ -27,12 +28,13 @@ from app.media_store import (
 )
 from app.migrations import run_additive_migrations
 from app.models import AgentTask, Asset, PublishJob, RenderJob, Source, VideoProject, utcnow
-from app.services.captions import write_srt
+from app.services.captions import write_ass, write_srt
+from app.services.audio_mixer import synthesize_ambient_pad_bgm
+from app.services.viral_repurposer import remix_file_matches_review, youtube_video_id
 from app.services.media_quality import analyze_media_signals
 from app.services.montage import render_montage
 from app.services.peers import post_friday_task_completion, post_peer_json
 from app.services.probe import probe_media
-from app.services.project_pipeline import execute_project_pipeline
 from app.services.renderer import render_video
 from app.services.rights import (
     append_stock_attribution,
@@ -331,7 +333,7 @@ def process_video_project(project_id: int) -> None:
     with SessionLocal() as db:
         _heartbeat("busy", f"project:{project_id}")
         try:
-            execute_project_pipeline(project_id, db)
+            raise RuntimeError("Original-video projects are retired; use the Shorts remix workflow.")
         except Exception as exc:
             log.exception("Unexpected project worker failure project_id=%s", project_id)
             db.rollback()
@@ -554,10 +556,25 @@ def process_render_job(job_id: int) -> None:
         output = settings.render_dir / f"asset-{asset.id}-job-{job.id}-attempt-{job.attempts}-{job.preset}.mp4"
         _heartbeat("busy", f"render:{job.id}")
         caption_path = None
+        bgm_path = None
         try:
             _enforce_source_excerpt_audio_policy(options)
             segments = options.get("subtitle_segments") or []
-            if segments:
+            source_video_id = options.get("remix_source_video_id")
+            if source_video_id:
+                if youtube_video_id(source.source_url) != source_video_id:
+                    raise ValueError("The verified source changed since the remix was queued")
+                duration = float(options["trim_end_seconds"]) - float(options.get("trim_start_seconds", 0))
+                if not 0 < duration < 60 or not segments:
+                    raise ValueError("A Shorts remix requires valid trim and styled captions")
+                caption_path = settings.data_dir / f"captions-job-{job.id}-attempt-{job.attempts}.ass"
+                write_ass(segments, caption_path, style="ViralWhite")
+                bgm_path = settings.media_dir / "music" / f"remix-bgm-{job.id}-attempt-{job.attempts}.m4a"
+                bgm_path.parent.mkdir(parents=True, exist_ok=True)
+                synthesize_ambient_pad_bgm(bgm_path, duration + 1.0, mood=options["bgm_mood"])
+                if not bgm_path.is_file() or not bgm_path.stat().st_size:
+                    raise RuntimeError("The background music track is unavailable")
+            elif segments:
                 caption_path = write_srt(segments, settings.data_dir / f"captions-job-{job.id}-attempt-{job.attempts}.srt")
             rendered_path = render_video(
                 asset.file_path,
@@ -568,6 +585,8 @@ def process_render_job(job_id: int) -> None:
                 fit_mode=str(options.get("fit_mode", "pad")),
                 subtitle_file=caption_path,
                 voiceover_path=None,
+                bgm_path=bgm_path,
+                bgm_volume=0.18 if bgm_path else None,
                 cpu_threads=settings.render_max_cpu_threads,
                 max_memory_mb=settings.render_max_memory_mb,
                 normalize_loudness=True,
@@ -575,6 +594,11 @@ def process_render_job(job_id: int) -> None:
             )
             # Probe result and scan signals before considering the job complete.
             final_meta = _verify_rendered_video(rendered_path, output, options)
+            if bgm_path:
+                if not final_meta.get("audio_stream_count"):
+                    raise ValueError("The Shorts remix output has no audio track")
+                with output.open("rb") as stream:
+                    options["remix_render_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
             job.output_path = str(output)
             job.options_json = json.dumps(options, ensure_ascii=False)
             job.status = "completed"
@@ -600,6 +624,8 @@ def process_render_job(job_id: int) -> None:
         finally:
             if caption_path is not None:
                 caption_path.unlink(missing_ok=True)
+            if bgm_path is not None:
+                bgm_path.unlink(missing_ok=True)
             job.completed_at = utcnow()
             job.updated_at = utcnow()
             db.commit()
@@ -713,6 +739,8 @@ def process_publish_job(job_id: int) -> None:
             # finished render. The renderer's earlier caption check is not a
             # substitute for verifying the exact file that will be uploaded.
             render_options = json.loads(render.options_json or "{}")
+            if not remix_file_matches_review(render.output_path, render_options):
+                raise ValueError("The approved remix file changed; render and review it again")
             _enforce_source_excerpt_audio_policy(render_options)
             if str(job.privacy_status or "").lower() == "public":
                 qa_report = _public_framed_render_qa(
