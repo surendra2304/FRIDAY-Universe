@@ -349,3 +349,44 @@ def test_funding_stop_requires_history_and_cannot_rewrite_a_same_bar_stop():
     trade = evaluate_candidate(data, "test", signal_fn=signal_on_first_bar, funding_stop=True)["trades"][0]
     assert trade["exit_price"] == 99
     assert trade["budget_overrun"] > 0
+
+
+def test_earlier_breakout_history_is_complete_and_separate(monkeypatch):
+    import monthly_replay
+    stamps = pd.date_range("2022-01-01", "2024-01-01", freq="4h", tz="UTC", inclusive="left")
+    frame = pd.DataFrame({"timestamp": stamps})
+    calls = []
+
+    def load(root, symbol, path):
+        calls.append((symbol, path.name))
+        return frame
+
+    monkeypatch.setattr(monthly_replay, "load_archive", load)
+    assert monthly_replay.earlier_history(None, "ETHUSDT") is frame
+    assert calls == [("ETHUSDT", "earlier.json")]
+    for bad in (stamps[1:], stamps[:-1], stamps + pd.Timedelta(days=1), stamps[::-1]):
+        frame = pd.DataFrame({"timestamp": bad})
+        with pytest.raises(ValueError, match="2022"):
+            monthly_replay.earlier_history(None, "ETHUSDT")
+
+
+def test_headerless_candles_keep_first_price(tmp_path):
+    from funding_replay import _price_chunk
+    path = tmp_path / "prices.csv"
+    path.write_text("1640995200000,10,11,9,10,1,1,0,1,0,0,0\n1641009600000,11,12,10,11,1,1,0,1,0,0,0\n")
+    assert _price_chunk(path).open.tolist() == [10, 11]
+
+
+def test_unresolved_funding_never_produces_earlier_returns(monkeypatch):
+    import monthly_replay
+    from funding_replay import UnsupportedFundingInterval
+
+    def fail(*args):
+        raise UnsupportedFundingInterval("requires fixed interval")
+
+    monkeypatch.setattr(monthly_replay, "load_archive", fail)
+    rows = list(monthly_replay.continuous(None, history=monthly_replay.earlier_history))
+    assert len(rows) == 3
+    assert all(row["evidence_status"] == "UNSUPPORTED" and "net_pnl" not in row for row in rows)
+    with pytest.raises(UnsupportedFundingInterval):
+        next(monthly_replay.continuous(None))
