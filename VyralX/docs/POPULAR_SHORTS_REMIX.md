@@ -19,7 +19,7 @@ generate a new video from a topic or use stock/generative footage as a fallback.
    original audio retained in the clip, and channel upload. Skip unclear cases.
    Do not use an unofficial downloader or mark popularity as rights evidence.
 3. **Edit:** `POST /api/shorts/remix` takes the YouTube ID, imported asset ID,
-   trim boundaries and an optional background-music mood. Timed caption cues are optional. The worker
+   trim boundaries and an optional background-music mood. The worker edits a verified copy of the exact queued asset; if the source changed or the job predates this check, re-import or queue it again. Timed caption cues are optional. The worker
    applies a vertical frame, styled ASS captions, and a low-volume synthesized
    music bed. It does not generate replacement footage or narration. If no cues are supplied, the worker transcribes speech from the selected trim with local Whisper and uses its word timings. Supply manual cues when the selected audio has no clear speech or transcription is unavailable. With the default Auto setting, the worker chooses a mood from caption cues, uses a calm bed if cues conflict or are unclear, and records the result in the render options. An editor-selected mood always overrides Auto. Review the fit before approving upload.
 4. **Review:** Inspect the completed current-attempt file and the captions,

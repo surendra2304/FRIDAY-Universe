@@ -1,3 +1,4 @@
+import hashlib
 import math
 from typing import Literal
 import json
@@ -1040,9 +1041,17 @@ def queue_existing_short_remix(payload: ExistingShortRemixRequest, db: Session =
         if not cue.text.strip() or start < previous_end or end <= start or cue.end_seconds > length:
             raise HTTPException(422, "Captions must be nonblank, ordered, and fit the trimmed clip")
         previous_end = end
+    input_path = Path(asset.file_path)
+    try:
+        if not 0 < input_path.stat().st_size <= settings.max_upload_mb * 1024 * 1024:
+            raise ValueError("Source size is outside the upload limit")
+        with input_path.open("rb") as stream:
+            input_digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    except (OSError, ValueError):
+        raise HTTPException(409, "The imported source cannot be verified; import the approved file again") from None
     options = payload.model_dump(mode="json", exclude={"asset_id", "video_id"})
     options.update(remix_source_video_id=payload.video_id, source_video_id=payload.video_id,
-                   edit_mode="subtitle_only", fit_mode="pad")
+                   remix_source_sha256=input_digest, edit_mode="subtitle_only", fit_mode="pad")
     job = RenderJob(asset_id=asset.id, preset="shorts", status="queued", options_json=json.dumps(options))
     db.add(job)
     db.commit()

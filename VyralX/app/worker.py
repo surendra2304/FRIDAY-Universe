@@ -11,6 +11,7 @@ import logging
 import math
 import os
 import signal
+import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -455,6 +456,21 @@ def _verify_rendered_video(rendered_path: str, expected: Path, options: dict) ->
     return meta
 
 
+def _stage_remix_input(source: Path, staged: Path, expected: str, max_bytes: int) -> None:
+    """Freeze the queued input and verify the bytes actually passed to FFmpeg."""
+    digest = hashlib.sha256()
+    total = 0
+    with source.open("rb") as src, staged.open("xb") as dst:
+        while chunk := src.read(1024 * 1024):
+            total += len(chunk)
+            if total > max_bytes:
+                raise ValueError("The imported remix source exceeds the upload limit")
+            digest.update(chunk)
+            dst.write(chunk)
+    if not total or digest.hexdigest() != expected:
+        raise ValueError("The imported remix source changed; re-import and queue it again")
+
+
 def process_render_job(job_id: int) -> None:
     """Process a render job with bounded CPU/RAM resources and quality signal measurement."""
     with SessionLocal() as db:
@@ -558,6 +574,8 @@ def process_render_job(job_id: int) -> None:
         _heartbeat("busy", f"render:{job.id}")
         caption_path = None
         bgm_path = None
+        stage = None
+        input_path = Path(asset.file_path)
         try:
             _enforce_source_excerpt_audio_policy(options)
             segments = options.get("subtitle_segments") or []
@@ -565,12 +583,19 @@ def process_render_job(job_id: int) -> None:
             if source_video_id:
                 if youtube_video_id(source.source_url) != source_video_id:
                     raise ValueError("The verified source changed since the remix was queued")
+                expected_source = options.get("remix_source_sha256")
+                if not isinstance(expected_source, str) or len(expected_source) != 64:
+                    raise ValueError("The queued remix has no verified input; queue it again")
+                stage = tempfile.TemporaryDirectory(prefix="remix-input-", dir=settings.data_dir)
+                staged_input = Path(stage.name) / f"source{input_path.suffix}"
+                _stage_remix_input(input_path, staged_input, expected_source, settings.max_upload_mb * 1024 * 1024)
+                input_path = staged_input
                 duration = float(options["trim_end_seconds"]) - float(options.get("trim_start_seconds", 0))
                 if not 0 < duration < 60:
                     raise ValueError("A Shorts remix requires a valid trim")
                 if not segments:
                     segments = transcribe_remix_trim(
-                        asset.file_path, float(options.get("trim_start_seconds", 0)), duration,
+                        str(input_path), float(options.get("trim_start_seconds", 0)), duration,
                     )
                     options["subtitle_segments"] = segments
                     options["caption_source"] = "source_speech"
@@ -588,7 +613,7 @@ def process_render_job(job_id: int) -> None:
             elif segments:
                 caption_path = write_srt(segments, settings.data_dir / f"captions-job-{job.id}-attempt-{job.attempts}.srt")
             rendered_path = render_video(
-                asset.file_path,
+                str(input_path),
                 output,
                 job.preset,
                 trim_start_seconds=float(options.get("trim_start_seconds", 0)),
@@ -633,6 +658,8 @@ def process_render_job(job_id: int) -> None:
             log.exception("Render failed job_id=%s", job.id)
             Path(output).unlink(missing_ok=True)
         finally:
+            if stage is not None:
+                stage.cleanup()
             if caption_path is not None:
                 caption_path.unlink(missing_ok=True)
             if bgm_path is not None:
