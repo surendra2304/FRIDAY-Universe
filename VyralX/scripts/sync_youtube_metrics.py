@@ -30,7 +30,7 @@ from sqlalchemy import select  # noqa: E402
 
 from app.config import get_settings  # noqa: E402
 from app.database import SessionLocal  # noqa: E402
-from app.models import PublishJob, VideoMetric  # noqa: E402
+from app.models import PublishJob  # noqa: E402
 from app.services.youtube_analytics import (  # noqa: E402
     calculate_engagement_rate,
     classify_performance_tier,
@@ -108,32 +108,28 @@ def _sync_video_ids(db, limit: int) -> list[str]:
     return list(dict.fromkeys([*ids, *channel_ids]))
 
 
-def _report(db) -> None:
-    metrics = db.scalars(
-        select(VideoMetric).order_by(VideoMetric.view_count.desc()).limit(100)
-    ).all()
+def _report(result: dict) -> None:
+    """Rank only public observations from this invocation, never the historical cache."""
+    metrics = sorted(result["metrics"], key=lambda m: m["view_count"], reverse=True)
+    coverage = result["coverage"]
+    print(
+        f"REPORT: {len(metrics)}/{coverage['requested']} fresh public videos, "
+        f"{coverage['unavailable_or_nonpublic']} unavailable or nonpublic"
+    )
     if not metrics:
-        print("REPORT: no video metrics stored yet")
+        print("Public views unknown; no verified observations")
         return
-    titles = {
-        job.youtube_video_id: job.title
-        for job in db.scalars(
-            select(PublishJob).where(
-                PublishJob.youtube_video_id.in_([m.youtube_video_id for m in metrics])
-            )
-        ).all()
-    }
 
-    def _line(m: VideoMetric) -> str:
-        rate = calculate_engagement_rate(m.view_count, m.like_count, m.comment_count)
-        tier = classify_performance_tier(m.view_count, m.like_count, m.comment_count)
-        title = (titles.get(m.youtube_video_id) or "")[:60]
+    def _line(m: dict) -> str:
+        views, likes, comments = m["view_count"], m["like_count"], m["comment_count"]
+        rate = calculate_engagement_rate(views, likes, comments)
+        tier = classify_performance_tier(views, likes, comments)
+        title = (m.get("title") or "")[:60]
         return (
-            f"  {m.youtube_video_id}  views={m.view_count:,} likes={m.like_count:,} "
-            f"comments={m.comment_count:,} engagement={rate}% tier={tier}  {title}"
+            f"  {m['youtube_video_id']}  views={views:,} likes={likes:,} "
+            f"comments={comments:,} engagement={rate}% tier={tier}  {title}"
         )
 
-    print(f"REPORT: {len(metrics)} videos tracked")
     print("TOP PERFORMERS:")
     for m in metrics[:5]:
         print(_line(m))
@@ -176,7 +172,7 @@ def main() -> int:
             print(f"FAILED: {exc}")
             return 1
         print(f"SYNCED: {result.get('synced_count', 0)} videos")
-        _report(db)
+        _report(result)
     return 0
 
 

@@ -127,8 +127,20 @@ class ContentPack(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class VideoMetricRefresh(Base):
+    """One completed request set, including those with no measurable public videos."""
+
+    __tablename__ = "video_metric_refreshes"
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    requested: Mapped[int] = mapped_column(Integer)
+    fetched_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class VideoMetric(Base):
     __tablename__ = "video_metrics"
+    # Only a complete, explicitly public observation receives a refresh ID.
+    # Existing snapshots have unknown visibility and remain history only.
+    public_refresh_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     publish_job_id: Mapped[int] = mapped_column(Integer, index=True)
     youtube_video_id: Mapped[str] = mapped_column(String(100), index=True)

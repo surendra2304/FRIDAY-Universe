@@ -1,6 +1,8 @@
 """Coverage tests for core FastAPI endpoints in app.main."""
 from __future__ import annotations
 
+import hashlib
+import secrets
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
@@ -214,6 +216,21 @@ def test_api_pexels_discover(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_api_content_and_render_and_publish_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    # A reused asset id in a shared SQLite test DB can inherit old upload history.
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app.database import Base, get_db
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'review.sqlite'}")
+    Base.metadata.create_all(engine)
+    SessionLocal = sessionmaker(bind=engine)
+
+    def isolated_db():
+        with SessionLocal() as db:
+            yield db
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, isolated_db)
+    owner_key = secrets.token_hex(32)
     fake_video = tmp_path / "rendered_clip.mp4"
     fake_video.write_bytes(b"DATA" * 500)
 
@@ -221,6 +238,7 @@ def test_api_content_and_render_and_publish_flow(tmp_path: Path, monkeypatch: py
         "app.main.settings",
         SimpleNamespace(
             render_dir=tmp_path,
+            api_key="", youtube_owner_key=owner_key, youtube_category_id="22", youtube_default_language="en",
             media_dir=tmp_path,
             youtube_upload_enabled=True,
             youtube_default_privacy="private",
@@ -258,7 +276,7 @@ def test_api_content_and_render_and_publish_flow(tmp_path: Path, monkeypatch: py
             title="Render Test Source",
             platform="manual",
             license_name="Standard Commercial License",
-            permission_reference="PERM-RENDER-123",
+            permission_reference=f"PERM-RENDER-{uuid4().hex}",
             rights_verified=True,
         )
         db.add(src)
@@ -324,7 +342,7 @@ def test_api_content_and_render_and_publish_flow(tmp_path: Path, monkeypatch: py
             "confirm_rights": True,
         }
         res_pub = client.post("/api/publish", json=publish_payload)
-        assert res_pub.status_code == 200
+        assert res_pub.status_code == 200, res_pub.text
         pub_id = res_pub.json()["job_id"]
 
         # List publish jobs
@@ -333,7 +351,16 @@ def test_api_content_and_render_and_publish_flow(tmp_path: Path, monkeypatch: py
         assert any(p["id"] == pub_id for p in res_pubs.json())
 
         # Execute publish (approve upload)
-        res_exec = client.post(f"/api/publish/{pub_id}/execute", json={"confirm_review": True})
+        review = next(p for p in res_pubs.json() if p["id"] == pub_id)
+        assert review["status"] == "pending_approval"
+        url = f"/api/publish/{pub_id}/execute"
+        payload = {
+            "confirm_review": True,
+            "review_sha256": hashlib.sha256(res_dl.content).hexdigest(),
+            "review_revision": review["review_revision"],
+        }
+        assert client.post(url, json=payload).status_code == 403
+        res_exec = client.post(url, headers={"X-YouTube-Owner-Key": owner_key}, json=payload)
         assert res_exec.status_code == 202
         assert res_exec.json()["status"] == "queued"
 
@@ -449,13 +476,14 @@ def test_api_reconcile_and_thumbnails_and_analytics(tmp_path: Path, monkeypatch:
         mock_metrics = [
             {
                 "youtube_video_id": "yt-metric-test-1",
+                "privacy": "public",
                 "title": "Uploaded Video",
                 "view_count": 500,
                 "like_count": 40,
                 "comment_count": 10,
             }
         ]
-        monkeypatch.setattr("app.main.fetch_video_metrics", lambda ids: mock_metrics)
+        monkeypatch.setattr("app.services.youtube_analytics.fetch_video_metrics", lambda ids: mock_metrics)
 
         res_refresh = client.post("/api/analytics/refresh")
         assert res_refresh.status_code == 200

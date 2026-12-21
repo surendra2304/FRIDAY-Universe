@@ -21,6 +21,7 @@ PROVISIONED_TABLES: tuple[str, ...] = (
     "publish_jobs",
     "render_jobs",
     "sources",
+    "video_metric_refreshes",
     "video_metrics",
     "video_projects",
 )
