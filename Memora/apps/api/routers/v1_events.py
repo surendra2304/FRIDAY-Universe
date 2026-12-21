@@ -13,6 +13,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from pydantic import BaseModel, Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
@@ -281,20 +282,40 @@ def read_events(
     after_id: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=500),
     event_type: str | None = Query(default=None, min_length=1, max_length=128),
+    created_after: datetime | None = Query(default=None),
+    created_before: datetime | None = Query(default=None),
+    exclude_types: list[str] | None = Query(default=None, max_length=50),
+    include_counts: bool = Query(default=False),
     agent: str = Depends(authenticate_agent),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Return ordered, replayable notification metadata after a consumer cursor."""
+    """Return ordered, replayable notification metadata after a consumer cursor.
+
+    ``created_after`` and ``created_before`` are optional ISO-8601 bounds on the
+    event creation time, so a consumer that needs a time window does not have to
+    probe the id space with many round trips. ``exclude_types`` drops event types
+    the caller does not read. ``include_counts`` adds a per-type count for the
+    whole window (the counts ignore ``exclude_types``).
+    """
     # Agent credentials currently identify ecosystem services, not tenants. Keep
     # this feed on the shared default tenant until key-to-tenant grants exist.
     tenant_id = "default"
-    query = db.query(EventLog).filter(
+    filters = [
         EventLog.id > after_id,
         EventLog.tenant_id == tenant_id,
         (EventLog.target_agent.is_(None) | (EventLog.target_agent == agent)),
-    )
+    ]
     if event_type:
-        query = query.filter(EventLog.event_type == event_type)
+        filters.append(EventLog.event_type == event_type)
+    if created_after is not None:
+        lower = created_after if created_after.tzinfo is not None else created_after.replace(tzinfo=timezone.utc)
+        filters.append(EventLog.created_at >= lower)
+    if created_before is not None:
+        upper = created_before if created_before.tzinfo is not None else created_before.replace(tzinfo=timezone.utc)
+        filters.append(EventLog.created_at <= upper)
+    query = db.query(EventLog).filter(*filters)
+    if exclude_types:
+        query = query.filter(EventLog.event_type.notin_(list(exclude_types)))
     rows = query.order_by(EventLog.id.asc()).limit(limit).all()
     events = []
     for row in rows:
@@ -320,12 +341,23 @@ def read_events(
             "created_at": row["created_at"] if isinstance(row, dict) else (row.created_at.isoformat() if row.created_at else None),
             "payload": payload,
         })
-    return {
+    result: dict[str, Any] = {
         "agent": agent,
         "events": events,
         "next_after_id": events[-1]["id"] if events else after_id,
         "has_more": len(events) == limit,
     }
+    if include_counts:
+        count_rows = (
+            db.query(EventLog.event_type, func.count(EventLog.id))
+            .filter(*filters)
+            .group_by(EventLog.event_type)
+            .all()
+        )
+        counts_by_type = {str(row[0]): int(row[1]) for row in count_rows if row[0]}
+        result["counts_by_type"] = counts_by_type
+        result["total_in_window"] = sum(counts_by_type.values())
+    return result
 
 
 
