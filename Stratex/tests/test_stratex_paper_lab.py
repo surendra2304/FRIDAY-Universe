@@ -426,3 +426,24 @@ def test_ha_filter_uses_only_trailing_direction():
                          "close": close, "volume": 1.})
     assert prepare(data, "one", False)[289].side == "BUY"
     assert 289 not in prepare(data, "one", True)
+
+
+def test_ha_short_distances_and_adverse_gap():
+    from ha_validation import Bracket
+    bars = pd.DataFrame({"open": [110., 100., 106.], "high": [113., 101., 107.],
+                         "low": [109., 99., 93.], "close": [110., 100., 104.],
+                         "volume": 1.})
+    result = evaluate_candidate(bars, "ha", signal_fn=lambda h: Bracket("SELL", 2., 4.)
+                                if len(h) == 1 else None)
+    trade, = result["trades"]
+    assert trade["exit_price"] == 106
+    assert trade["budget_overrun"] > 0
+
+
+def test_ha_acceptance_requires_every_gate():
+    from ha_validation import rejection_reasons
+    base = dict(trade_count=50, net_pnl=1, profit_factor=1.1, max_drawdown_pct=5)
+    assert rejection_reasons(base) == []
+    for key, value in dict(trade_count=49, net_pnl=0, profit_factor=None,
+                           max_drawdown_pct=5.001).items():
+        assert rejection_reasons({**base, key: value})
