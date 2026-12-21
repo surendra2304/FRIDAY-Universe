@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { upsertTurn } from "@/lib/voice-speaker.mjs";
 import type { LiveTurn, VoiceLinkControls, VoicePhase } from "../VoiceCall";
 import { Conversation } from "../stage/Conversation";
 import { UltronOrb } from "./UltronOrb";
@@ -83,11 +84,7 @@ export function UltronStage() {
      dimmed partial in place; the list keeps the newest 40 turns. */
   const [liveTurns, setLiveTurns] = useState<LiveTurn[]>([]);
   const upsertLiveTurn = useCallback((turn: LiveTurn) => {
-    setLiveTurns((current) => {
-      const at = current.findIndex((t) => t.id === turn.id);
-      const next = at >= 0 ? current.map((t, i) => (i === at ? turn : t)) : [...current, turn];
-      return next.slice(-40);
-    });
+    setLiveTurns((current) => upsertTurn(current, turn));
   }, []);
   const [fleet, setFleet] = useState<FleetSnapshot | null>(null);
   const [fleetOk, setFleetOk] = useState(false);
@@ -132,7 +129,19 @@ export function UltronStage() {
       }
       try {
         const a = await fetchAutonomy();
-        if (!cancelled) setAutonomy(a);
+        if (cancelled) return;
+        setAutonomy(a);
+        // Live socket frames arriving during this request take precedence.
+        const seed: LogEntry[] = (a.recent_actions ?? []).slice(0, 7).map((a) => ({
+          id: ++logSeq,
+          /* recorded_at is the full ISO instant (TASK-FRD-029); the bare
+             `timestamp` is a time-of-day string that never parses, and an
+             entry with neither renders no time rather than "--:--:--". */
+          at: clockTimeOrBlank(a.recorded_at || a.timestamp),
+          text: oneLine(a.directive || a.action_type || a.target || "action", 110),
+          done: a.success === true,
+        }));
+        if (seed.length) setLog((current) => current.length ? current : seed);
       } catch {
         /* autonomy quiet → the log simply starts empty */
       }
@@ -144,23 +153,6 @@ export function UltronStage() {
       window.clearInterval(timer);
     };
   }, []);
-
-  /* The activity log: seeded once from the autonomy ledger's recent
-     actions, then fed live by the activity socket. */
-  useEffect(() => {
-    if (!autonomy?.recent_actions || log.length > 0) return;
-    const seed: LogEntry[] = autonomy.recent_actions.slice(0, 7).map((a) => ({
-      id: ++logSeq,
-      /* recorded_at is the full ISO instant (TASK-FRD-029); the bare
-         `timestamp` is a time-of-day string that never parses, and an
-         entry with neither renders no time rather than "--:--:--". */
-      at: clockTimeOrBlank(a.recorded_at || a.timestamp),
-      text: oneLine(a.directive || a.action_type || a.target || "action", 110),
-      done: a.success === true,
-    }));
-    if (seed.length > 0) setLog(seed);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autonomy]);
 
   useEffect(() => {
     const socket = openActivitySocket((frame) => {
@@ -484,7 +476,7 @@ export function UltronStage() {
               </button>
             </div>
             <p className="ultron-nodata">
-              The mock's autonomy / voice-rate / cursor sliders changed nothing real, so they are not carried over.
+              Use the microphone control to mute or unmute your call.
             </p>
           </section>
         </div>

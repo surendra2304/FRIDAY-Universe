@@ -2,7 +2,7 @@
 
 import { Mic, MicOff, PhoneCall, PhoneOff, Radio } from "lucide-react";
 import { ConnectionState, Room, RoomEvent, Track } from "livekit-client";
-import { resolveTranscriptSpeaker } from "@/lib/voice-speaker.mjs";
+import { forwardedCaller, participantSpeaker } from "@/lib/voice-speaker.mjs";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { apiBase, durationClock, fetchWorker, requestJson, type WorkerStatus } from "@/lib/wire";
 
@@ -281,12 +281,15 @@ export function VoiceCall({
         targetRoom.on(RoomEvent.TrackSubscribed, (track) => {
           if (track.kind === Track.Kind.Audio) attachAudio(track);
         });
+        const currentTranscriptRoom = () => !intentionalEndRef.current &&
+          (roomRef.current === targetRoom || connectingRoomRef.current === targetRoom);
         targetRoom.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
-          const speaker = resolveTranscriptSpeaker(participant?.identity, participant?.name);
+          if (!currentTranscriptRoom()) return;
+          const speaker = participantSpeaker(participant);
           for (const segment of segments) {
             if (!segment.text) continue;
             onLiveTurn?.({
-              id: segment.id,
+              id: JSON.stringify([roomName, participant?.identity, segment.id]),
               role: speaker.role,
               speakerLabel: speaker.label,
               text: segment.text,
@@ -294,34 +297,19 @@ export function VoiceCall({
             });
           }
         });
-        targetRoom.on(RoomEvent.DataReceived, (payload, _participant, _kind, topic) => {
-          if (topic !== USER_TRANSCRIPT_TOPIC) return;
-          try {
-            const turn = JSON.parse(new TextDecoder().decode(payload)) as {
-              id?: unknown;
-              text?: unknown;
-              final?: unknown;
-            };
-            if (typeof turn.id === "string" && typeof turn.text === "string" && turn.text) {
-              onLiveTurn?.({
-                id: turn.id,
-                role: "owner",
-                speakerLabel: "Surendra",
-                text: turn.text,
-                final: turn.final === true,
-              });
-            }
-          } catch {
-            /* a malformed transcript payload is dropped, never fatal */
-          }
+        targetRoom.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
+          if (!currentTranscriptRoom() || topic !== USER_TRANSCRIPT_TOPIC) return;
+          const turn = forwardedCaller(payload, participant?.isAgent, roomName);
+          if (turn) onLiveTurn?.(turn);
         });
         targetRoom.on(RoomEvent.TrackUnsubscribed, (track) => {
           track.detach().forEach((el) => el.remove());
         });
         targetRoom.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
           lastActivityRef.current = Date.now();
-          const peer = speakers.some((s) => s.identity && !s.identity.startsWith("owner-"));
-          const self = speakers.some((s) => s.identity?.startsWith("owner-"));
+          if (!currentTranscriptRoom()) return;
+          const peer = speakers.some((s) => s.isAgent);
+          const self = speakers.some((s) => s.isLocal);
           if (peer || self) lastVoiceRef.current = Date.now();
           setPeerSpeaking(peer);
           setMicSpeaking(self);
