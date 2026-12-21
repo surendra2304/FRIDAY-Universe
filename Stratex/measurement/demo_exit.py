@@ -28,6 +28,12 @@ def verified_close(rows, symbol, entry_id, side, quantity):
         count = 0
         for _, row in ordered:
             order = int(row["orderId"])
+            if exited == size:
+                # The order pair is complete. A later order belongs to a
+                # different position. Never trim excess fills of this pair.
+                if order in (opened, closing):
+                    return None
+                continue
             if not entered and order != opened:
                 continue
             timestamp = int(row["time"])
@@ -62,3 +68,20 @@ def verified_close(rows, symbol, entry_id, side, quantity):
         return dict(result, order_id=str(closing), entry_order_id=str(opened))
     except (InvalidOperation, KeyError, TypeError, ValueError, OverflowError):
         return None
+
+
+def read_close(adapter, symbol, entry_id, side, quantity):
+    """Recover aged-out entry fills by exact order ID, never by nearest time."""
+    if not entry_id:
+        return None
+    recent = adapter.get_user_trades(symbol, limit=1000)
+    if not recent or len(recent) >= 1000:
+        return None
+    if not any(str(row["orderId"]) == str(entry_id) for row in recent):
+        parts = adapter.demo_entry_fills(symbol, entry_id)
+        if not parts or len(parts) >= 1000 or any(
+            str(row["orderId"]) != str(entry_id) for row in parts
+        ):
+            return None
+        recent = parts + recent
+    return verified_close(recent, symbol, entry_id, side, quantity)

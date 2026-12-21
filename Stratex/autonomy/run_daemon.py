@@ -1500,10 +1500,10 @@ class StratexTradingEngine:
                     pnl_info: Optional[dict] = None
                     demo_close = venue == "binance_futures" and daemon_opened
                     if demo_close:
-                        from measurement.demo_exit import verified_close
+                        from measurement.demo_exit import read_close
 
-                        pnl_info = verified_close(
-                            adapter.get_user_trades(symbol, limit=1000), symbol,
+                        pnl_info = read_close(
+                            adapter, symbol,
                             getattr(pos, "entry_order_id", ""), pos.side, pos.quantity,
                         )
                         if pnl_info is None:
