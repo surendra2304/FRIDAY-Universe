@@ -237,6 +237,8 @@ def _error_code(body: str | None) -> str | None:
         return "PERMISSION_DENIED"
     if "revoked" in body_lower:
         return "API_KEY_INVALID"
+    if "restricted" in body_lower:
+        return "API_KEY_INVALID"
     return None
 
 
