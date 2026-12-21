@@ -1566,8 +1566,10 @@ async def chat_completions(req: ChatCompletionRequest):
         async def _stream_generator():
             cmpl_id = f"chatcmpl-{uuid.uuid4().hex[:12]}"
             created = int(time.time())
+            has_text = False
             try:
                 async for chunk in model_gateway.stream(provider=provider, request=prov_req, stage_name="chat_stream"):
+                    has_text = has_text or bool(chunk.strip())
                     payload = {
                         "id": cmpl_id,
                         "object": "chat.completion.chunk",
@@ -1587,6 +1589,17 @@ async def chat_completions(req: ChatCompletionRequest):
                 }
                 yield f"data: {json.dumps(error_payload)}\n\n"
             else:
+                if not has_text:
+                    error_payload = {
+                        "error": {
+                            "message": "The provider returned no text.",
+                            "type": "gateway_error",
+                            "code": "empty_completion",
+                        }
+                    }
+                    yield f"data: {json.dumps(error_payload)}\n\n"
+                    yield "data: [DONE]\n\n"
+                    return
                 end_payload = {
                     "id": cmpl_id,
                     "object": "chat.completion.chunk",
