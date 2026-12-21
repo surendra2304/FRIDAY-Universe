@@ -78,3 +78,4 @@
 - **[FU-X94](redesign/expansion.md#FU-X94)** · Detect offsetting demo close differences.
 - **[FU-X95](redesign/expansion.md#FU-X95)** · Compare protective stops adjusted for settled funding.
 - **[FU-X96](redesign/expansion.md#FU-X96)** · Challenge the frozen rule against separate earlier history.
+- **[FU-X97](redesign/expansion.md#FU-X97)** · Prevent canceled voice sessions from interfering with redial.
