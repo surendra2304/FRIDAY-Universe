@@ -5670,13 +5670,16 @@ async def proactive_endpoint() -> dict[str, Any]:
 
 @app.get("/v1/friday/daily")
 @app.get("/api/v1/friday/daily")
-async def friday_daily_update(max_items: int = 12) -> dict[str, Any]:
+async def friday_daily_update(response: Response, max_items: int = 12) -> dict[str, Any]:
     """Stage 6: read-only daily update from real sources; never sends outside messages."""
     try:
         from friday.proactive.daily_update import collect_daily_update
 
         limit = max(1, min(int(max_items), 50))
-        return await collect_daily_update(max_items=limit)
+        result = await collect_daily_update(max_items=limit)
+        response.headers["X-FRIDAY-Daily-Ms"] = str(result.get("total_ms", ""))
+        response.headers["X-FRIDAY-Daily-Cache"] = "hit" if result.get("cache_hit") else "miss"
+        return result
     except Exception as exc:
         logger.exception("FRIDAY daily update failed")
         now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
