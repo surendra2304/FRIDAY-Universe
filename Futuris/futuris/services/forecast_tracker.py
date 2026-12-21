@@ -296,9 +296,12 @@ def build_probability_score_report(
         "invalid_probability": 0,
         "missing_binary_outcome": 0,
         "invalid_binary_outcome": 0,
+        "invalid_forecast_pair": 0,
+        "duplicate_forecast_pair": 0,
+        "conflicting_forecast_pair": 0,
     }
-    probs: list[float] = []
-    actuals: list[bool] = []
+    contributions: dict[UUID, tuple[float, bool, datetime, datetime, datetime, str, str]] = {}
+    conflicts: set[UUID] = set()
 
     for forecast, outcome in pairs:
         if not isinstance(outcome.resolved_at, datetime):
@@ -345,9 +348,29 @@ def build_probability_score_report(
         if not isinstance(outcome.event_occurred, bool):
             excluded["invalid_binary_outcome"] += 1
             continue
-        probs.append(probability)
-        actuals.append(outcome.event_occurred)
+        forecast_id = getattr(forecast, "forecast_id", None)
+        if not isinstance(forecast_id, UUID) or getattr(outcome, "forecast_id", None) != forecast_id:
+            excluded["invalid_forecast_pair"] += 1
+            continue
+        if forecast_id in conflicts:
+            excluded["conflicting_forecast_pair"] += 1
+            continue
+        candidate = (
+            probability, outcome.event_occurred, as_of, expires_at, resolved_at,
+            forecast.target, outcome.resolution_rule_version,
+        )
+        previous = contributions.get(forecast_id)
+        if previous is None:
+            contributions[forecast_id] = candidate
+        elif candidate == previous:
+            excluded["duplicate_forecast_pair"] += 1
+        else:
+            del contributions[forecast_id]
+            conflicts.add(forecast_id)
+            excluded["conflicting_forecast_pair"] += 2
 
+    probs = [item[0] for item in contributions.values()]
+    actuals = [item[1] for item in contributions.values()]
     n = len(probs)
     sample = {
         "name": STAGE5_SAMPLE_NAME,
@@ -361,6 +384,7 @@ def build_probability_score_report(
             "valid timestamps; forecast issued before expiry and matured before or at outcome.resolved_at",
             "recorded resolution rule applies to the forecast target",
             "forecast.probability is finite in [0, 1] and outcome.event_occurred is boolean",
+            "matching forecast and outcome identifiers; count identical replays once and exclude conflicting pairs",
         ],
         "minimum_samples": min_samples,
         "total_resolved_pairs_considered": len(pairs),

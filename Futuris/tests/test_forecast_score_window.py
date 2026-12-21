@@ -2,6 +2,7 @@
 import asyncio
 from datetime import timedelta
 from types import SimpleNamespace
+from uuid import uuid4
 
 from futuris.api.routers import forecasts
 from futuris.core.enums import EvidenceClass
@@ -9,7 +10,9 @@ from futuris.services.forecast_tracker import STAGE5_SAMPLE_END_UTC, STAGE5_SAMP
 
 
 def _pair(resolved_at, actual=True):
+    forecast_id = uuid4()
     forecast = SimpleNamespace(
+        forecast_id=forecast_id,
         as_of=resolved_at - timedelta(hours=2),
         expires_at=resolved_at - timedelta(hours=1),
         evidence_class=EvidenceClass.LIVE,
@@ -17,6 +20,7 @@ def _pair(resolved_at, actual=True):
         probability=0.75 if actual else 0.25,
     )
     outcome = SimpleNamespace(
+        forecast_id=forecast_id,
         resolved_at=resolved_at,
         event_occurred=actual,
         resolution_rule_version="rule:capacity_exceedance:v1",
@@ -191,3 +195,40 @@ def test_malformed_timestamps_do_not_hide_the_valid_forecast_score(monkeypatch):
     assert report["brier_score"] == 0.0625
     assert report["skill_claim_allowed"] is False
     assert report["decision_authority"] is False
+
+
+def test_identical_forecast_replays_cannot_reach_the_skill_threshold(monkeypatch):
+    at = STAGE5_SAMPLE_START_UTC + timedelta(days=1)
+    good, bad = _pair(at), _pair(at, False)
+    scorer = forecasts.build_probability_score_report
+    monkeypatch.setattr(forecasts, "build_probability_score_report", lambda pairs: scorer(
+        pairs, now=STAGE5_SAMPLE_END_UTC,
+    ))
+    report = asyncio.run(forecasts.get_forecast_score(None, _OutcomeStore([good, bad] * 15)))
+    assert report["resolved_count"] == 2
+    assert report["sample"]["excluded"]["duplicate_forecast_pair"] == 28
+    assert report["brier_score"] == 0.0625
+    assert report["skill_claim_allowed"] is False
+
+
+def test_conflicting_replays_and_mismatched_ids_are_not_scored(monkeypatch):
+    at = STAGE5_SAMPLE_START_UTC + timedelta(days=1)
+    original = _pair(at)
+    contradictory = (original[0], SimpleNamespace(**vars(original[1])))
+    contradictory[1].event_occurred = False
+    wrong_pair = _pair(at)
+    wrong_pair[1].forecast_id = uuid4()
+    independent = _pair(at, False)
+    scorer = forecasts.build_probability_score_report
+    monkeypatch.setattr(forecasts, "build_probability_score_report", lambda pairs: scorer(
+        pairs, now=STAGE5_SAMPLE_END_UTC,
+    ))
+    for uncertain in (original, contradictory), (contradictory, original):
+        report = asyncio.run(forecasts.get_forecast_score(None, _OutcomeStore(
+            [*uncertain, original, wrong_pair, independent],
+        )))
+        assert report["resolved_count"] == 1
+        assert report["brier_score"] == 0.0625
+        assert report["sample"]["excluded"]["conflicting_forecast_pair"] == 3
+        assert report["sample"]["excluded"]["invalid_forecast_pair"] == 1
+        assert report["skill_claim_allowed"] is False
