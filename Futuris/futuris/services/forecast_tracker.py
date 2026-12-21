@@ -288,6 +288,7 @@ def build_probability_score_report(
     excluded = {
         "outside_timeframe": 0,
         "not_yet_resolved_as_of": 0,
+        "invalid_timestamps": 0,
         "not_live_evidence": 0,
         "not_fresh": 0,
         "rule_target_mismatch": 0,
@@ -300,6 +301,9 @@ def build_probability_score_report(
     actuals: list[bool] = []
 
     for forecast, outcome in pairs:
+        if not isinstance(outcome.resolved_at, datetime):
+            excluded["invalid_timestamps"] += 1
+            continue
         resolved_at = _ensure_utc(outcome.resolved_at)
         if resolved_at < start or resolved_at >= end:
             excluded["outside_timeframe"] += 1
@@ -309,6 +313,9 @@ def build_probability_score_report(
             continue
         if forecast.evidence_class != EvidenceClass.LIVE:
             excluded["not_live_evidence"] += 1
+            continue
+        if not isinstance(forecast.as_of, datetime) or not isinstance(forecast.expires_at, datetime):
+            excluded["invalid_timestamps"] += 1
             continue
         as_of = _ensure_utc(forecast.as_of)
         expires_at = _ensure_utc(forecast.expires_at)
@@ -351,7 +358,7 @@ def build_probability_score_report(
         "inclusion_rules": [
             "outcome.resolved_at inside the predeclared UTC window and no later than evaluation time",
             "forecast.evidence_class == live (no synthetic/demo/backtest rows)",
-            "forecast matured: expires_at <= outcome.resolved_at",
+            "valid timestamps; forecast issued before expiry and matured before or at outcome.resolved_at",
             "recorded resolution rule applies to the forecast target",
             "forecast.probability is finite in [0, 1] and outcome.event_occurred is boolean",
         ],

@@ -163,3 +163,31 @@ def test_score_excludes_future_dated_outcomes_until_evaluation_reaches_them(monk
     assert after["resolved_count"] == 2
     assert after["sample"]["excluded"]["not_yet_resolved_as_of"] == 0
     assert after["brier_score"] == 0.3925
+
+
+def test_malformed_timestamps_do_not_hide_the_valid_forecast_score(monkeypatch):
+    at = STAGE5_SAMPLE_START_UTC + timedelta(days=1)
+    valid = [_pair(at), _pair(at, False)]
+    missing_issue = _pair(at)
+    missing_issue[0].as_of = None
+    text_expiry = _pair(at)
+    text_expiry[0].expires_at = at.isoformat()
+    missing_resolution = _pair(at)
+    missing_resolution[1].resolved_at = None
+
+    # A repository normally enforces the outcome date. This fixture models
+    # an inconsistent adapter returning malformed rows along with good ones.
+    class InconsistentStore:
+        async def list_resolved_with_forecasts(self, **kwargs):
+            return [missing_resolution, missing_issue, text_expiry, *valid]
+
+    scorer = forecasts.build_probability_score_report
+    monkeypatch.setattr(forecasts, "build_probability_score_report", lambda pairs: scorer(
+        pairs, now=STAGE5_SAMPLE_END_UTC,
+    ))
+    report = asyncio.run(forecasts.get_forecast_score(None, InconsistentStore()))
+    assert report["resolved_count"] == 2
+    assert report["sample"]["excluded"]["invalid_timestamps"] == 3
+    assert report["brier_score"] == 0.0625
+    assert report["skill_claim_allowed"] is False
+    assert report["decision_authority"] is False
