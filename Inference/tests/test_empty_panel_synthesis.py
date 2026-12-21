@@ -1,6 +1,5 @@
 """An empty specialist synthesis must not become a successful task."""
 import importlib
-import importlib
 from types import SimpleNamespace as Row
 
 from fastapi import FastAPI
@@ -75,3 +74,51 @@ def test_blank_panel_answer_fails_audit_and_next_request_recovers(monkeypatch):
     assert good["answer"].startswith("నమస్కారం")
     assert good["evidence"] == ["fixture evidence"]
     assert outer_outcomes[1][1]["status_value"] == "completed"
+
+
+def test_debate_distinguishes_empty_partial_and_healthy_consensus(monkeypatch):
+    answers = iter([(" \n ", False), ("పాక్షిక సమాధానం", True), ("A useful synthesis.", False)])
+    outcomes = []
+    async def collaborate(**_):
+        answer, degraded = next(answers)
+        return Row(final_answer=answer, mode_used="debate", confidence=0.7,
+                   debate_id="fixture-debate", unresolved_disagreements=["one"],
+                   models_used=["fixture-model"], degraded=degraded, degradation_reasons=[],
+                   agent_coverage={}, failed_agents=[], participating_agents=["fixture"],
+                   key_evidence=["fixture evidence"], total_tokens=5)
+
+    async def record(*args, **kwargs):
+        outcomes.append((args, kwargs))
+
+    monkeypatch.setattr(routes, "debate_engine", Row(run_collaboration=collaborate))
+    monkeypatch.setattr(routes, "agent_registry", Row(get_agent=lambda key: Row(id=key)))
+    monkeypatch.setattr(routes, "_record_task_outcome", record)
+    monkeypatch.setattr(routes, "_scrub_and_verify", lambda topic, context, _: (topic, context))
+    monkeypatch.setattr(routes, "_check_insufficient_data", lambda *_: (False, []))
+    app = FastAPI()
+    app.post("/debate")(routes.debate_v1)
+    client = TestClient(app)
+
+    envelope = {"topic": "Compare the supplied proposals"}
+    failed, partial, healthy = [
+        client.post("/debate", json={**envelope, "task_id": name}).json()
+        for name in ("blank-debate", "partial-debate", "healthy-debate")
+    ]
+    assert failed["status"] == "DEGRADED"
+    assert failed["failure_state"] == "empty_panel_synthesis"
+    assert failed["answer"] == "" and not failed["evidence"]
+    assert failed["proposed_actions"] == [] and not failed["authorization_required"]
+
+    assert partial["status"] == "DEGRADED"
+    assert partial["failure_state"] == "partial_debate"
+    assert partial["answer"] == "పాక్షిక సమాధానం"
+    assert partial["proposed_actions"] == [] and not partial["authorization_required"]
+
+    assert healthy["status"] == "SUCCESS"
+    assert healthy["failure_state"] is None
+    assert healthy["answer"] == "A useful synthesis."
+    assert healthy["agents_used"] == ["fixture"]
+    assert healthy["proposed_actions"][0]["is_executable_command"] is False
+    assert healthy["authorization_required"] is True
+
+    assert [q[1]["status_value"] for q in outcomes] == ["failed", "degraded", "completed"]

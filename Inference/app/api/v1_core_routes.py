@@ -793,8 +793,12 @@ async def debate_v1(
         )
         latency_ms = int((time.perf_counter() - start_time) * 1000)
 
-        # Build advisory proposed actions
-        advisory_actions: list[ProposedAction] = [
+        if not isinstance(collab_result.final_answer, str) or not collab_result.final_answer.strip():
+            raise EmptyPanelSynthesis("Specialist debate returned no usable synthesis")
+
+        # A partial panel can share its answer, but not authorize a consensus action.
+        degraded = bool(collab_result.degraded)
+        advisory_actions: list[ProposedAction] = [] if degraded else [
             ProposedAction(
                 action="apply_debate_consensus",
                 target="system_architect",
@@ -807,7 +811,7 @@ async def debate_v1(
         ]
 
         # Extract agents used
-        agents_used_ids = [a.id for a in participating_agents] if participating_agents else collab_result.participating_agents
+        agents_used_ids = collab_result.participating_agents
 
         await _record_task_outcome(
             task_id,
@@ -836,18 +840,20 @@ async def debate_v1(
             answer=collab_result.final_answer,
             reasoning_summary=(
                 f"Deliberated across {len(agents_used_ids)} specialist roles. "
-                f"Consensus mode: {collab_result.mode_used}. Disagreements resolved: {len(collab_result.unresolved_disagreements)}."
+                f"Deliberation mode: {collab_result.mode_used}. Unresolved disagreements: {len(collab_result.unresolved_disagreements)}."
             ),
             confidence=collab_result.confidence,
             uncertainty=round(1.0 - collab_result.confidence, 4),
             evidence=collab_result.key_evidence,
             agents_used=agents_used_ids,
-            recommendations=[
-                "Implement agreed consensus points.",
-                "Maintain audit log of dissenting viewpoints.",
-            ],
+            recommendations=(
+                ["Verify the partial answer or retry before acting."] if degraded else [
+                    "Implement agreed consensus points.",
+                    "Maintain audit log of dissenting viewpoints.",
+                ]
+            ),
             proposed_actions=advisory_actions,
-            authorization_required=True,
+            authorization_required=bool(advisory_actions),
             provider_metadata=ProviderMetadata(
                 provider="multi_provider_council",
                 model="consensus_ensemble",
@@ -855,8 +861,27 @@ async def debate_v1(
                 total_tokens=collab_result.total_tokens,
                 latency_ms=latency_ms,
             ),
-            failure_state=None,
-            status="SUCCESS",
+            failure_state="partial_debate" if degraded else None,
+            status="DEGRADED" if degraded else "SUCCESS",
+        )
+
+    except EmptyPanelSynthesis:
+        latency_ms = int((time.perf_counter() - start_time) * 1000)
+        await _record_task_outcome(
+            task_id, clean_topic, "", mode="debate", status_value="failed",
+            confidence=DEGRADED_CONFIDENCE,
+            metadata={"trace_id": trace_id, "error": "empty_panel_synthesis"},
+        )
+        return InferenceTaskResponse(
+            task_id=task_id, trace_id=trace_id, answer="",
+            reasoning_summary="The specialist debate did not produce a usable answer.",
+            confidence=DEGRADED_CONFIDENCE, uncertainty=1.0,
+            evidence=[], agents_used=[], proposed_actions=[], authorization_required=False,
+            recommendations=["Retry the debate or ask for a single-model answer."],
+            provider_metadata=ProviderMetadata(
+                provider="multi_provider_council", model="consensus_ensemble", latency_ms=latency_ms,
+            ),
+            failure_state="empty_panel_synthesis", status="DEGRADED",
         )
 
     except Exception as exc:
