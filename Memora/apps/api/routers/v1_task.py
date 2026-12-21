@@ -453,22 +453,40 @@ def _execute_query(
             execution_time_ms=_elapsed_ms(t0),
         )
 
-    # An explicit namespace is an exact boundary. Do not serialize any
-    # partial result if the search backend returns inconsistent scope.
-    if namespace is not None and any(
-        item.record.namespace is None or item.record.namespace.path != namespace
-        for item in results
-    ):
-        return TaskResultModel(
-            task_id=envelope.task_id,
-            target_agent=envelope.target_agent,
-            status="UNAVAILABLE",
-            error="Memory recall could not verify the requested scope.",
-            execution_time_ms=_elapsed_ms(t0),
-        )
-
     recalled = []
     for item in results:
+        record = getattr(item, "record", None)
+        namespace_path = getattr(getattr(record, "namespace", None), "path", None)
+        if namespace is not None and namespace_path != namespace:
+            return TaskResultModel(
+                task_id=envelope.task_id,
+                target_agent=envelope.target_agent,
+                status="UNAVAILABLE",
+                error="Memory recall could not verify the requested scope.",
+                execution_time_ms=_elapsed_ms(t0),
+            )
+
+        record_id = getattr(record, "id", None)
+        content_text = getattr(record, "content_text", None)
+        memory_type = getattr(getattr(record, "memory_type", None), "value", None)
+        if (
+            not isinstance(record_id, (str, int, uuid.UUID))
+            or isinstance(record_id, bool)
+            or not str(record_id).strip()
+            or not isinstance(content_text, str)
+            or not content_text.strip()
+            or not isinstance(memory_type, str)
+            or not memory_type.strip()
+        ):
+            # Incomplete storage results cannot substantiate a successful recall.
+            return TaskResultModel(
+                task_id=envelope.task_id,
+                target_agent=envelope.target_agent,
+                status="UNAVAILABLE",
+                error="Memory recall returned an invalid record.",
+                execution_time_ms=_elapsed_ms(t0),
+            )
+
         score = getattr(item, "final_score", None)
         if not isinstance(score, (float, int)) or isinstance(score, bool) or not 0.0 <= score <= 1.0:
             # A broken ranking result is not a verified empty or partial recall.
@@ -480,10 +498,10 @@ def _execute_query(
                 execution_time_ms=_elapsed_ms(t0),
             )
         recalled.append({
-            "id": item.record.id,
-            "content_text": item.record.content_text,
-            "memory_type": item.record.memory_type.value,
-            "namespace_path": item.record.namespace.path if item.record.namespace else None,
+            "id": record_id,
+            "content_text": content_text,
+            "memory_type": memory_type,
+            "namespace_path": namespace_path,
             "score": round(float(score), 4),
         })
 

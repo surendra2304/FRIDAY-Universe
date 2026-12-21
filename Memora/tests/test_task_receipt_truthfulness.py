@@ -433,3 +433,36 @@ def test_invalid_recall_ranking_has_no_partial_receipt_and_retry_can_recover(cli
     assert recovered.status_code == 200, recovered.text
     assert recovered.json()["result"]["memories"][0]["score"] == 0.75
     assert recovered.json()["receipt"]["verification_evidence"]["recalled_count"] == 1
+
+
+def test_invalid_recall_record_is_not_acknowledged(client, test_db, monkeypatch):
+    from types import SimpleNamespace as Row
+    from core.memory.search_service import SearchService
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    headers = {"X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key"}
+    scope = "memora://forge/fixture"
+    def row(**changes):
+        data = dict(id="synthetic-id", content_text="synthetic body",
+                    namespace=Row(path=scope), memory_type=Row(value="episodic"))
+        return Row(record=Row(**(data | changes)), final_score=0.75)
+
+    responses = iter([
+        [row(), Row(final_score=0.7)],
+        [row(), row(content_text=None)],
+        [row(), row(id=" ")],
+        [row(), row(memory_type=None)],
+        [row()],
+    ])
+    monkeypatch.setattr(SearchService, "hybrid_search", lambda **_: next(responses))
+    request = {"action": "recall", "payload": {"query": "synthetic", "target_namespace_path": scope}}
+    for _ in range(4):
+        result = client.post("/v1/task/execute", json=request, headers=headers)
+        assert result.status_code == 503
+        assert result.json()["receipt"] is None
+        assert result.json()["result"] == {}
+    recovered = client.post("/v1/task/execute", json=request, headers=headers)
+    assert recovered.status_code == 200
+    assert recovered.json()["receipt"]["verification_evidence"]["recalled_count"] == 1
