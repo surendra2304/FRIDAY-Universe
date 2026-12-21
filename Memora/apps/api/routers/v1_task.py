@@ -11,6 +11,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from storage.relational.session import get_db, storage_receipt
@@ -168,6 +169,7 @@ _HTTP_FOR_STATUS = {
     # code to one side of that rename or emits a deprecation warning.
     "ERROR": 422,
     "REJECTED": 422,
+    "UNAVAILABLE": status.HTTP_503_SERVICE_UNAVAILABLE,
 }
 
 
@@ -338,13 +340,14 @@ def _execute_query(
     from every private namespace in the fabric.
     """
     payload = envelope.payload
-    query = str(
-        payload.get("query")
-        or payload.get("task_query")
-        or payload.get("prompt")
-        or payload.get("content")
-        or ""
-    ).strip()
+    query = next(
+        (
+            value.strip()
+            for key in ("query", "task_query", "prompt", "content")
+            if isinstance(value := payload.get(key), str) and value.strip()
+        ),
+        "",
+    )
     limit = payload.get("limit") or 5
     try:
         limit = max(1, min(int(limit), 100))
@@ -383,6 +386,15 @@ def _execute_query(
             target_agent=envelope.target_agent,
             status="DENIED",
             error=str(exc),
+            execution_time_ms=_elapsed_ms(t0),
+        )
+    except OperationalError:
+        # Do not turn a storage outage into a verified empty recall.
+        return TaskResultModel(
+            task_id=envelope.task_id,
+            target_agent=envelope.target_agent,
+            status="UNAVAILABLE",
+            error="Memory storage is temporarily unavailable.",
             execution_time_ms=_elapsed_ms(t0),
         )
 

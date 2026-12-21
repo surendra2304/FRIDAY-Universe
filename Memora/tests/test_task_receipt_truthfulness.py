@@ -87,3 +87,64 @@ def test_task_store_uses_non_blank_text_alias(client, test_db, monkeypatch):
     )
     assert response.status_code == 200, response.text
     assert response.json()["receipt"]["verification_evidence"]["memory_id"]
+
+
+def test_recall_uses_valid_alias_and_rejects_non_text(client, test_db, monkeypatch):
+    from core.memory.search_service import SearchService
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    headers = {"X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key"}
+    searches = []
+
+    def search(**kwargs):
+        searches.append(kwargs["query_text"])
+        return []
+
+    monkeypatch.setattr(SearchService, "hybrid_search", search)
+    response = client.post("/v1/task/execute", headers=headers, json={
+        "action": "recall", "payload": {"query": "  ", "task_query": "  synthetic phrase  "},
+    })
+    assert response.status_code == 200, response.text
+    assert response.json()["receipt"]["verification_evidence"]["recalled_count"] == 0
+
+    response = client.post("/v1/task/execute", headers=headers, json={
+        "action": "recall", "payload": {"query": {"id": "not a query"}, "prompt": 42},
+    })
+    assert response.status_code == 422, response.text
+    assert response.json()["receipt"] is None
+    assert searches == ["synthetic phrase"]
+
+
+def test_recall_storage_outage_has_no_receipt_and_next_request_recovers(
+    client, test_db, monkeypatch,
+):
+    from sqlalchemy.exc import OperationalError
+    from core.memory.search_service import SearchService
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    headers = {"X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key"}
+    calls = []
+
+    def search(**kwargs):
+        calls.append(kwargs["query_text"])
+        if len(calls) == 1:
+            raise OperationalError("SYNTHETIC SQL", {"private": "not public"}, RuntimeError("offline"))
+        return []
+
+    monkeypatch.setattr(SearchService, "hybrid_search", search)
+    request = {"action": "recall", "payload": {"query": "synthetic recall"}}
+    failed = client.post("/v1/task/execute", headers=headers, json=request)
+    assert failed.status_code == 503, failed.text
+    assert failed.json()["status"] == "UNAVAILABLE"
+    assert failed.json()["receipt"] is None
+    assert "SYNTHETIC SQL" not in failed.text
+    assert "not public" not in failed.text
+
+    recovered = client.post("/v1/task/execute", headers=headers, json=request)
+    assert recovered.status_code == 200, recovered.text
+    assert recovered.json()["receipt"]["verification_evidence"]["recalled_count"] == 0
+    assert calls == ["synthetic recall", "synthetic recall"]
