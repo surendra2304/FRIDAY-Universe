@@ -134,7 +134,8 @@ function mediaHarness() {
     "targetRoom", "roomRef", "connectingRoomRef", "intentionalEndRef", "Track", "RoomEvent",
     "document", "setAudioBlocked", "onLiveTurn", "resolveTranscriptSpeaker",
     "lastActivityRef", "lastVoiceRef", "setPeerSpeaking", "setMicSpeaking", "setMessage",
-    "USER_TRANSCRIPT_TOPIC", "Date", production,
+    "USER_TRANSCRIPT_TOPIC", "Date",
+    "let lastRtt = null, lastLoss = null;\n" + production + "\nreturn () => ({ lastRtt, lastLoss });",
   );
   const makeRoom = () => {
     const handlers = new Map();
@@ -145,7 +146,7 @@ function mediaHarness() {
       canPlaybackAudio: true,
       async startAudio() { this.attempts++; },
     };
-    bind(room, roomRef, connectingRoomRef, intentionalEndRef, { Kind: { Audio: "audio" } },
+    room.diagnostics = bind(room, roomRef, connectingRoomRef, intentionalEndRef, { Kind: { Audio: "audio" } },
       new Proxy({}, { get: (_, event) => event }), { body: { appendChild: (el) => { el.isConnected = true; children.push(el); } } },
       (v) => blocked.push(v), (turn) => turns.push(turn), () => ({ role: "friday", label: "FRIDAY" }),
       lastActivityRef, lastVoiceRef, (v) => speaking.push(v), () => {}, () => {}, "test-owner-transcript",
@@ -605,4 +606,34 @@ test("two participants with the same role can reuse a segment ID without merging
   assert.equal(h.turns[0].role, h.turns[1].role);
   assert.notEqual(h.turns[0].id, h.turns[1].id);
   assert.equal(h.turns[0].id, h.turns[2].id);
+});
+
+test("quality updates cannot change diagnostics after room replacement or hang-up", () => {
+  const h = mediaHarness();
+  const old = h.makeRoom(), replacement = h.makeRoom();
+  const quality = (room, rtt, loss) =>
+    room.emit("ConnectionQualityChanged", "good", { isLocal: true, connectionQuality: { rtt, loss } });
+  h.roomRef.current = old;
+  quality(old, 90, 0.04);
+  assert.deepEqual(old.diagnostics(), { lastRtt: 90, lastLoss: 4 });
+  h.roomRef.current = replacement;
+  quality(old, 980, 0.9);
+  assert.deepEqual(old.diagnostics(), { lastRtt: 90, lastLoss: 4 });
+  quality(replacement, 42, 0.02);
+  assert.deepEqual(replacement.diagnostics(), { lastRtt: 42, lastLoss: 2 });
+  h.intentionalEndRef.current = true;
+  quality(replacement, 280, 0.2);
+  assert.deepEqual(replacement.diagnostics(), { lastRtt: 42, lastLoss: 2 });
+});
+
+test("non-finite latency is ignored without erasing valid voice diagnostics", () => {
+  const h = mediaHarness();
+  const room = h.makeRoom();
+  h.roomRef.current = room;
+  for (const rtt of [42, Infinity, NaN]) {
+    room.emit("ConnectionQualityChanged", "good", {
+      isLocal: true, connectionQuality: { rtt, fractionLost: 0 },
+    });
+  }
+  assert.deepEqual(room.diagnostics(), { lastRtt: 42, lastLoss: 0 });
 });

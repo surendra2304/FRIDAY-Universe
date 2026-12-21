@@ -378,6 +378,7 @@ export function VoiceCall({
           }
         });
         targetRoom.on(RoomEvent.ConnectionQualityChanged, (_quality: unknown, participant: unknown) => {
+          if (!ownsMedia()) return;
           const p = participant as
             | { isLocal?: boolean; connectionQuality?: { rtt?: unknown; roundTripTime?: unknown; loss?: unknown; fractionLost?: unknown } }
             | undefined;
@@ -386,7 +387,7 @@ export function VoiceCall({
           if (info && typeof info === "object") {
             const rtt = info.rtt ?? info.roundTripTime;
             const loss = info.loss ?? info.fractionLost;
-            if (typeof rtt === "number" && rtt > 0) lastRtt = rtt;
+            if (typeof rtt === "number" && Number.isFinite(rtt) && rtt > 0) lastRtt = rtt;
             if (typeof loss === "number" && loss >= 0 && loss <= 1) lastLoss = loss * 100;
           }
         });
