@@ -1,0 +1,79 @@
+"""Offline paired-leg cash flow and collateral checks."""
+import pandas as pd
+import pytest
+
+from carry_stress import evaluate, price_grid, passes
+
+
+def flat():
+    data = pd.DataFrame({"timestamp": pd.date_range("2026-01-01", periods=3, freq="4h", tz="UTC"),
+                         "funding_per_unit": [2., 0., .1]})
+    for name in ("open", "close", "spot_open", "spot_close", "mark_open", "mark_high", "mark_close"):
+        data[name] = 100.
+    return data
+
+
+def test_funding_excludes_entry_and_costs_charge_both_sides():
+    out = evaluate(flat(), "BTCUSDT")
+    assert out["coins"] == 25
+    assert out["funding"] == pytest.approx(2.5)
+    assert out["costs"] == pytest.approx(9.5)
+    assert out["net"] == pytest.approx(-7)
+    assert not passes([out])
+
+
+def test_stressed_payments_and_no_double_charge():
+    d = flat()
+    d.loc[2, "funding_per_unit"] = -.1
+    out = evaluate(d, "ETHUSDT", stress=True)
+    assert out["funding"] == pytest.approx(-5.)
+    assert out["costs"] == pytest.approx(13.5)
+    assert out["net"] == pytest.approx(-18.5)
+
+
+def test_same_coin_hedge_and_basis():
+    d = flat()
+    d.loc[2, ["spot_close", "close"]] = [131., 130.]
+    out = evaluate(d, "SOLUSDT")
+    assert out["basis"] == pytest.approx(25)
+    assert out["net"] == pytest.approx(25 + 2.5 - out["costs"])
+
+
+def test_adverse_mark_wipes_collateral_even_if_close_recovers():
+    d = flat()
+    d.loc[1, "mark_high"] = 400.
+    out = evaluate(d, "BTCUSDT")
+    assert out["exit"] == "MARGIN_BREACH"
+    assert out["net"] is None and not passes([out])
+
+
+def test_unwind_uses_next_open_and_boundary_settlement():
+    d = flat()
+    d.loc[1, ["mark_high", "mark_close"]] = 251.
+    d.loc[2, ["spot_open", "open", "mark_open", "mark_high"]] = 252.
+    d.loc[2, "mark_high"] = 500.
+    d.loc[2, "spot_close"] = 1.
+    out = evaluate(d, "BTCUSDT")
+    assert out["exit"] == "DE_RISK"
+    assert out["basis"] == 0.
+    assert out["funding"] == pytest.approx(2.5)
+    assert out["costs"] == pytest.approx(25 * (100 + 252) * .0019)
+
+
+@pytest.mark.parametrize("key,bad", [("open", 0), ("mark_high", float("nan")),
+                                      ("funding_per_unit", float("inf")), ("spot_close", -5)])
+def test_invalid_data_rejected(key, bad):
+    d = flat()
+    d.loc[1, key] = bad
+    with pytest.raises(ValueError):
+        evaluate(d, "BTCUSDT")
+
+
+def test_spot_microsecond_conversion_preserves_grid():
+    grid = flat().timestamp
+    ms = [int(t.timestamp() * 1000) for t in grid]
+    for ticks in (ms, [x * 1000 for x in ms]):
+        price_grid(pd.Series(ticks), grid)
+    for wrong in (ms[:-1], ms[::-1], [ms[0], ms[0], ms[2]], [x * 1000 + 1 for x in ms]):
+        with pytest.raises(ValueError):
+            price_grid(pd.Series(wrong), grid)
