@@ -170,3 +170,36 @@ def test_regional_topics_never_sum_global_counts_or_grant_rights():
     assert hits == [{"video_id": "one", "title": "Topic", "regions": ["IN", "US"],
                      "average_views_per_hour": 600, "rights_review_required": True}]
     assert service.videos.call_count == 2
+
+
+def test_chart_distinguishes_observed_growth_from_initial_averages():
+    import json
+    from datetime import datetime, timedelta, timezone
+    from app.services.youtube_api_discovery import regional_chart_topics
+
+    start = datetime(2026, 12, 19, 2, tzinfo=timezone.utc)
+    service = Mock()
+
+    def hit(key, views):
+        return {"id": key, "snippet": {"title": key, "publishedAt": "2026-12-19T00:00:00Z"},
+                "statistics": {"viewCount": views}}
+
+    def sample(state, minutes, *rows):
+        service.videos.return_value.list.return_value.execute.side_effect = [
+            {"items": list(rows)}, {"items": [hit("rising", 90)]},
+        ]
+        return regional_chart_topics(service, ["US", "IN"], set(),
+                                     now=start+timedelta(minutes=minutes), state=state)
+
+    state = {}
+    first = sample(state, 0, hit("flat", 10000), hit("rising", 100))
+    assert first[0]["observed_views_per_hour"] is None
+    state = json.loads(json.dumps(state))
+    sample(state, 5, hit("flat", 10000), hit("rising", 150))
+    hits = sample(state, 30, hit("flat", 10000), hit("rising", 300), hit("fresh", 50))
+    assert [h["video_id"] for h in hits] == ["rising", "fresh", "flat"]
+    assert [h["observed_views_per_hour"] for h in hits] == [400, None, 0]
+    assert hits[0]["average_views_per_hour"] == 120
+    assert all(h["rights_review_required"] for h in hits)
+    for minutes, views in [(60, 100), (1600, 200)]:
+        assert sample(state, minutes, hit("rising", views))[0]["observed_views_per_hour"] is None
