@@ -29,7 +29,11 @@ from futuris.infra.auth import AllowAnonymousRead, RequireAdmin, RequireAnalyst
 from futuris.models.adapters import STATSFORECAST_AVAILABLE, StatsForecastUnavailableError
 from futuris.presentation.uncertainty import forecast_presentation
 from futuris.scenarios.spec import ScenarioSpec
-from futuris.services.forecast_tracker import build_probability_score_report
+from futuris.services.forecast_tracker import (
+    STAGE5_SAMPLE_END_UTC,
+    STAGE5_SAMPLE_START_UTC,
+    build_probability_score_report,
+)
 from futuris.storage.repositories import (
     EventRepository,
     ForecastRepository,
@@ -42,6 +46,7 @@ from futuris.upgrade.quality import ForecastQualityGate
 router = APIRouter(prefix="/v1/forecasts", tags=["Forecasts"])
 
 
+_SCORE_PAIR_LIMIT = 50_000
 MIN_HORIZON = timedelta(minutes=1)
 MAX_HORIZON = timedelta(days=365)
 
@@ -462,8 +467,33 @@ async def get_forecast_score(
     evaluation-only and carries no decision authority.
     """
     _ = user
-    pairs = await outcome_repo.list_resolved_with_forecasts(limit=50_000)
-    return build_probability_score_report(pairs)
+    pairs = await outcome_repo.list_resolved_with_forecasts(
+        limit=_SCORE_PAIR_LIMIT + 1,
+        resolved_at_or_after=STAGE5_SAMPLE_START_UTC,
+        resolved_before=STAGE5_SAMPLE_END_UTC,
+    )
+    if len(pairs) <= _SCORE_PAIR_LIMIT:
+        return build_probability_score_report(pairs)
+
+    # A bounded scan is not a complete sample. Don't publish partial scores
+    # (or claim there are zero eligible outcomes) when the cap was exceeded.
+    report = build_probability_score_report([])
+    report.update(
+        status="incomplete_data",
+        resolved_count=None,
+        sample_too_small=None,
+        single_class_outcomes=None,
+        skill_verdict="withheld_incomplete_sample",
+        sample_note="The forecast sample exceeded the scoring limit; counts and scores are withheld.",
+    )
+    report["sample"].update(
+        resolved_count=None,
+        scan_limit=_SCORE_PAIR_LIMIT,
+        candidate_pairs_lower_bound=len(pairs),
+        truncated=True,
+    )
+    report["sample"]["excluded"] = None
+    return report
 
 
 @router.get("/{forecast_id}", response_model=ForecastResponse, summary="Get Full Forecast Details")

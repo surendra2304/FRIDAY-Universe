@@ -1,0 +1,65 @@
+"""Regression coverage for the predeclared forecast-score sample."""
+import asyncio
+from datetime import timedelta
+from types import SimpleNamespace
+
+from futuris.api.routers import forecasts
+from futuris.core.enums import EvidenceClass
+from futuris.services.forecast_tracker import STAGE5_SAMPLE_END_UTC, STAGE5_SAMPLE_START_UTC
+
+
+def _pair(resolved_at, actual=True):
+    forecast = SimpleNamespace(
+        as_of=resolved_at - timedelta(hours=2),
+        expires_at=resolved_at - timedelta(hours=1),
+        evidence_class=EvidenceClass.LIVE,
+        target="service:sample:capacity_exceedance_24h",
+        probability=0.75 if actual else 0.25,
+    )
+    outcome = SimpleNamespace(
+        resolved_at=resolved_at,
+        event_occurred=actual,
+        resolution_rule_version="rule:capacity_exceedance:v1",
+    )
+    return forecast, outcome
+
+
+class _OutcomeStore:
+    def __init__(self, pairs):
+        self.pairs = pairs
+
+    async def list_resolved_with_forecasts(self, *, limit, resolved_at_or_after=None, resolved_before=None):
+        return [
+            pair for pair in self.pairs
+            if (resolved_at_or_after is None or pair[1].resolved_at >= resolved_at_or_after)
+            and (resolved_before is None or pair[1].resolved_at < resolved_before)
+        ][:limit]
+
+
+def test_repository_window_precedes_the_limit(monkeypatch):
+    monkeypatch.setattr(forecasts, "_SCORE_PAIR_LIMIT", 2)
+    older = [_pair(STAGE5_SAMPLE_START_UTC - timedelta(days=1))] * 50_000
+    store = _OutcomeStore(older + [
+        _pair(STAGE5_SAMPLE_START_UTC),
+        _pair(STAGE5_SAMPLE_END_UTC - timedelta(seconds=1), False),
+        _pair(STAGE5_SAMPLE_END_UTC),
+    ])
+    report = asyncio.run(forecasts.get_forecast_score(None, store))
+    assert report["sample"]["total_resolved_pairs_considered"] == 2
+    assert report["resolved_count"] == 2
+    assert report["brier_score"] == 0.0625
+
+
+def test_truncated_window_withholds_counts_and_skill(monkeypatch):
+    monkeypatch.setattr(forecasts, "_SCORE_PAIR_LIMIT", 2)
+    store = _OutcomeStore([
+        _pair(STAGE5_SAMPLE_START_UTC + timedelta(seconds=i), bool(i % 2))
+        for i in range(4)
+    ])
+    report = asyncio.run(forecasts.get_forecast_score(None, store))
+    assert report["status"] == "incomplete_data"
+    assert report["resolved_count"] is None
+    assert report["sample"]["candidate_pairs_lower_bound"] == 3
+    assert report["brier_score"] is None
+    assert report["skill_claim_allowed"] is False
+    assert report["decision_authority"] is False
