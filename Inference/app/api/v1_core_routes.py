@@ -796,29 +796,35 @@ async def debate_v1(
         if not isinstance(collab_result.final_answer, str) or not collab_result.final_answer.strip():
             raise EmptyPanelSynthesis("Specialist debate returned no usable synthesis")
 
-        # A partial panel can share its answer, but not authorize a consensus action.
-        degraded = bool(collab_result.degraded)
+        # One participant may return a useful answer but cannot establish
+        # consensus. Count distinct participants, not requested roles.
+        agents_used_ids = list(dict.fromkeys(
+            agent_id for agent_id in collab_result.participating_agents
+            if isinstance(agent_id, str) and agent_id.strip()
+        ))
+        insufficient_participation = len(agents_used_ids) < 2
+        degraded = bool(collab_result.degraded) or insufficient_participation
+        degradation_reasons = list(collab_result.degradation_reasons)
+        if insufficient_participation:
+            degradation_reasons.append("insufficient_participation")
         advisory_actions: list[ProposedAction] = [] if degraded else [
             ProposedAction(
                 action="apply_debate_consensus",
                 target="system_architect",
                 parameters={"debate_id": collab_result.debate_id},
-                rationale="Advisory consensus produced by 6-role multi-agent deliberation.",
+                rationale=f"Advisory consensus from {len(agents_used_ids)} participating specialists.",
                 is_executable_command=False,
                 requires_authorization=True,
                 risk_level="medium",
             )
         ]
 
-        # Extract agents used
-        agents_used_ids = collab_result.participating_agents
-
         await _record_task_outcome(
             task_id,
             clean_topic,
             collab_result.final_answer,
             mode="debate",
-            status_value="degraded" if collab_result.degraded else "completed",
+            status_value="degraded" if degraded else "completed",
             confidence=collab_result.confidence,
             metadata={
                 "trace_id": trace_id,
@@ -827,8 +833,8 @@ async def debate_v1(
                 "agents_used": agents_used_ids,
                 "models_used": collab_result.models_used,
                 "unresolved_disagreements": collab_result.unresolved_disagreements,
-                "degraded": collab_result.degraded,
-                "degradation_reasons": collab_result.degradation_reasons,
+                "degraded": degraded,
+                "degradation_reasons": degradation_reasons,
                 "agent_coverage": collab_result.agent_coverage,
                 "failed_agents": collab_result.failed_agents,
             },
@@ -861,7 +867,10 @@ async def debate_v1(
                 total_tokens=collab_result.total_tokens,
                 latency_ms=latency_ms,
             ),
-            failure_state="partial_debate" if degraded else None,
+            failure_state=(
+                "insufficient_participation" if insufficient_participation
+                else ("partial_debate" if degraded else None)
+            ),
             status="DEGRADED" if degraded else "SUCCESS",
         )
 

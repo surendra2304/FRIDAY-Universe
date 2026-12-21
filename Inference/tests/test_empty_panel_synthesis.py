@@ -19,7 +19,7 @@ def test_blank_panel_answer_fails_audit_and_next_request_recovers(monkeypatch):
             final_answer=next(answers), mode_used="consensus", confidence=0.8,
             debate_id="fixture-debate", unresolved_disagreements=[],
             models_used=["fixture-model"], degraded=False, degradation_reasons=[],
-            agent_coverage={}, failed_agents=[], participating_agents=["fixture"],
+            agent_coverage={}, failed_agents=[], participating_agents=["fixture", "fixture-two"],
             key_evidence=["fixture evidence"], structured_evidence=[], claims=[],
             adjudication=None, total_tokens=12,
         )
@@ -117,8 +117,54 @@ def test_debate_distinguishes_empty_partial_and_healthy_consensus(monkeypatch):
     assert healthy["status"] == "SUCCESS"
     assert healthy["failure_state"] is None
     assert healthy["answer"] == "A useful synthesis."
-    assert healthy["agents_used"] == ["fixture"]
+    assert healthy["agents_used"] == ["fixture", "fixture-two"]
     assert healthy["proposed_actions"][0]["is_executable_command"] is False
     assert healthy["authorization_required"] is True
 
     assert [q[1]["status_value"] for q in outcomes] == ["failed", "degraded", "completed"]
+
+
+def test_single_specialist_answer_is_not_a_consensus(monkeypatch):
+    from types import SimpleNamespace as Row
+
+    routes = importlib.import_module("app.api.v1_core_routes")
+    outcomes = []
+    panels = iter([["solo"], ["solo", "solo", " "], ["first", "second"]])
+
+    async def collaborate(**_):
+        return Row(final_answer="Useful specialist advice.", mode_used="debate",
+                   confidence=0.7, debate_id="fixture-consensus",
+                   unresolved_disagreements=[], models_used=["fixture-model"],
+                   degraded=False, degradation_reasons=[], agent_coverage={},
+                   failed_agents=[], participating_agents=next(panels),
+                   key_evidence=[], total_tokens=5)
+
+    async def record(*args, **kwargs):
+        outcomes.append(kwargs)
+
+    monkeypatch.setattr(routes, "debate_engine", Row(run_collaboration=collaborate))
+    monkeypatch.setattr(routes, "agent_registry", Row(get_agent=lambda key: Row(id=key)))
+    monkeypatch.setattr(routes, "_record_task_outcome", record)
+    monkeypatch.setattr(routes, "_scrub_and_verify", lambda topic, context, _: (topic, context))
+    monkeypatch.setattr(routes, "_check_insufficient_data", lambda *_: (False, []))
+    app = FastAPI()
+    app.post("/debate")(routes.debate_v1)
+    client = TestClient(app)
+
+    for _ in range(2):
+        response = client.post("/debate", json={"topic": "Compare the supplied proposals"})
+        assert response.status_code == 200, response.text
+        answer = response.json()
+        assert answer["answer"] == "Useful specialist advice."
+        assert answer["status"] == "DEGRADED"
+        assert answer["failure_state"] == "insufficient_participation"
+        assert answer["agents_used"] == ["solo"]
+        assert answer["proposed_actions"] == [] and not answer["authorization_required"]
+        assert outcomes[-1]["status_value"] == "degraded"
+        assert "insufficient_participation" in outcomes[-1]["metadata"]["degradation_reasons"]
+
+    recovered = client.post("/debate", json={"topic": "Compare the supplied proposals"}).json()
+    assert recovered["status"] == "SUCCESS"
+    assert recovered["agents_used"] == ["first", "second"]
+    assert "2 participating specialists" in recovered["proposed_actions"][0]["rationale"]
+    assert outcomes[-1]["status_value"] == "completed"
