@@ -467,16 +467,25 @@ def _execute_query(
             execution_time_ms=_elapsed_ms(t0),
         )
 
-    recalled = [
-        {
+    recalled = []
+    for item in results:
+        score = getattr(item, "final_score", None)
+        if not isinstance(score, (float, int)) or isinstance(score, bool) or not 0.0 <= score <= 1.0:
+            # A broken ranking result is not a verified empty or partial recall.
+            return TaskResultModel(
+                task_id=envelope.task_id,
+                target_agent=envelope.target_agent,
+                status="UNAVAILABLE",
+                error="Memory recall returned an invalid ranking result.",
+                execution_time_ms=_elapsed_ms(t0),
+            )
+        recalled.append({
             "id": item.record.id,
             "content_text": item.record.content_text,
             "memory_type": item.record.memory_type.value,
             "namespace_path": item.record.namespace.path if item.record.namespace else None,
-            "score": round(item.final_score, 4),
-        }
-        for item in results
-    ]
+            "score": round(float(score), 4),
+        })
 
     lat = _elapsed_ms(t0)
     result = {"count": len(recalled), "memories": recalled, "query": query}

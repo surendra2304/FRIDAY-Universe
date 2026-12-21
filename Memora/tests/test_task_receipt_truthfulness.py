@@ -394,3 +394,42 @@ def test_unusable_storage_metadata_preserves_store_result_without_durability_cla
     assert evidence["backend"] == evidence["durability"] == "unknown"
     assert evidence["durable"] is False
     assert evidence["durable_write"] is False
+
+
+def test_invalid_recall_ranking_has_no_partial_receipt_and_retry_can_recover(client, test_db, monkeypatch):
+    from types import SimpleNamespace
+    from core.memory.search_service import SearchService
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    scope = "memora://forge/fixture"
+
+    def match(score):
+        return SimpleNamespace(
+            record=SimpleNamespace(
+                id="fixture", content_text="synthetic only",
+                memory_type=SimpleNamespace(value="episodic"),
+                namespace=SimpleNamespace(path=scope),
+            ),
+            final_score=score,
+        )
+
+    good = match(0.75)
+    replies = iter([
+        [good, match(float("nan"))], [good, match(float("inf"))],
+        [good, match("0.8")], [good, match(True)], [good, match(10**400)],
+        [good, match(-0.1)], [good, match(1.1)], [good],
+    ])
+    monkeypatch.setattr(SearchService, "hybrid_search", lambda **_: next(replies))
+    headers = {"X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key"}
+    payload = {"action": "recall", "payload": {"query": "synthetic topic", "target_namespace_path": scope}}
+    for _ in range(7):
+        failed = client.post("/v1/task/execute", headers=headers, json=payload)
+        assert failed.status_code == 503, failed.text
+        assert failed.json()["receipt"] is None
+        assert failed.json()["result"] == {}
+    recovered = client.post("/v1/task/execute", headers=headers, json=payload)
+    assert recovered.status_code == 200, recovered.text
+    assert recovered.json()["result"]["memories"][0]["score"] == 0.75
+    assert recovered.json()["receipt"]["verification_evidence"]["recalled_count"] == 1
