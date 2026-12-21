@@ -17,6 +17,11 @@ const js = esbuild.transformSync(source.slice(start, end), { loader: 'ts', forma
 
 async function scenario(name) {
   const rooms = [];
+  const {forwardedCaller, participantSpeaker, upsertTurn} = await import(
+    '../../../FRIDAY/ui/lib/voice-speaker.mjs'
+  );
+  const USER_TRANSCRIPT_TOPIC = "friday.user_transcript";
+  let transcript = [];
   let status = 'idle', message = '', diagnosticPosts = 0;
   const noop = () => {};
   const roomRef = { current: null };
@@ -70,7 +75,8 @@ async function scenario(name) {
     }
   }
   const context = vm.createContext({
-    Error, Room, status,
+    Error, Room, status, forwardedCaller, participantSpeaker, USER_TRANSCRIPT_TOPIC,
+    onLiveTurn: turn => { transcript = upsertTurn(transcript, turn); },
     RoomEvent: new Proxy({}, { get: (_, key) => String(key) }),
     Track: { Kind: { Audio: 'audio' } }, ConnectionState,
     crypto: { randomUUID: () => 'offline-fixture-uuid' },
@@ -123,6 +129,24 @@ async function scenario(name) {
       const current = rooms.at(-1);
       assert.equal(roomRef.current, current);
       assert.equal(current.microphoneEnables, 1);
+      const deliver = (room, isAgent, text, final) => room.events.get('DataReceived')(
+        Buffer.from(JSON.stringify({id:"u-friday-offline--0", text, final})),
+        {isAgent}, null, USER_TRANSCRIPT_TOPIC
+      );
+      deliver(rooms[0], true, 'stale', true);
+      deliver(current, false, 'not the relay', true);
+      rooms[0].events.get('TranscriptionReceived')([{id:'old',text:'stale',final:true}],{isAgent:true});
+      assert.equal(transcript.length, 0);
+      deliver(current, true, 'రేపు', false);
+      deliver(current, true, 'రేపు check Stratex', true);
+      deliver(current, true, 'late partial', false);
+      current.events.get('TranscriptionReceived')(
+        [{id:'0',text:'సరే',final:true}],{identity:'voice-worker',isAgent:true}
+      );
+      assert.equal(transcript.length, 2);
+      assert.equal(transcript[0].text, 'రేపు check Stratex');
+      assert.equal(transcript[0].speakerLabel, 'Caller');
+      assert.equal(transcript[1].speakerLabel, 'FRIDAY');
       for (const event of ['TrackSubscribed', 'TranscriptionReceived', 'DataReceived', 'TrackUnsubscribed', 'ActiveSpeakersChanged', 'ConnectionQualityChanged', 'Disconnected']) {
         assert.equal(current.events.has(event), true, `replacement room must subscribe to ${event}`);
       }
