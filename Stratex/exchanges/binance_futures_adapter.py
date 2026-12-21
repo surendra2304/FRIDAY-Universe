@@ -538,6 +538,14 @@ class BinanceFuturesAdapter(BaseExchange):
 
         return self._parse_positions(data)
 
+    def demo_entry_fills(self, symbol, entry_id):
+        if self.environment != "demo" or self.base_url != "https://demo-fapi.binance.com":
+            return []
+        data = self._get("/fapi/v1/userTrades", signed=True, params={
+            "symbol": self.denormalize_symbol(symbol), "orderId": str(entry_id), "limit": 1000,
+        })
+        return data if isinstance(data, list) else []
+
     def get_user_trades(
         self,
         symbol: str,

@@ -664,6 +664,17 @@ def test_lane_strategy_blocked_on_non_demo_venue(scan_env):
 # --- Ledger tagging through the reconciler ----------------------------------
 
 class _ReconcileAdapter:
+    def get_user_trades(self, symbol, limit):
+        now = int(time.time() * 1000)
+        common = dict(symbol=symbol, qty=".1", commissionAsset="USDT",
+                      commission=".005", positionSide="BOTH")
+        return [
+            dict(common, id=11, orderId=21, time=now-3600000, price="100",
+                 side="BUY", realizedPnl="0"),
+            dict(common, id=12, orderId=22, time=now, price="101",
+                 side="SELL", realizedPnl=".1"),
+        ]
+
     def get_positions_or_none(self):
         return []  # flat at the broker: the tracked position has closed
 
@@ -692,6 +703,7 @@ class _ReconcileEngine:
                 entry_price=100.0,
                 mark_price=101.0,
                 position_id="t1",
+                entry_order_id="21",
             )
         }
         self.position_opened_at = {key: (time.time() - 3600) * 1000}

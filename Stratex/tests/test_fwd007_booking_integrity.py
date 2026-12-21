@@ -282,3 +282,35 @@ def test_unprovable_demo_exits_stay_pending(change):
     rows = _demo_pair()
     rows[-1].update(change)
     assert verified_close(rows, "XYZUSDT", "11", "SHORT", 3.) is None
+
+
+def test_older_demo_entry_requires_exact_receipt_and_excludes_later_roundtrip():
+    from measurement.demo_exit import read_close
+    rows = _demo_pair()
+    calls = []
+
+    class Adapter:
+        def get_user_trades(self, symbol, limit):
+            return rows[1:] + [dict(rows[0], orderId=13, id=104, time=3100)]
+
+        def demo_entry_fills(self, symbol, order):
+            calls.append((symbol, order))
+            return rows[:1]
+
+    result = read_close(Adapter(), "XYZUSDT", "11", "SHORT", 3.)
+    assert calls == [("XYZUSDT", "11")]
+    assert result["gross"] == -8 and result["order_id"] == "12"
+
+
+def test_missing_demo_entry_never_uses_an_unrelated_order():
+    from measurement.demo_exit import read_close
+    rows = _demo_pair()
+
+    class Adapter:
+        def get_user_trades(self, symbol, limit):
+            return rows[1:]
+
+        def demo_entry_fills(self, symbol, order):
+            return [dict(rows[0], orderId=999)]
+
+    assert read_close(Adapter(), "XYZUSDT", "11", "SHORT", 3.) is None
