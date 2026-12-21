@@ -150,6 +150,22 @@ export function VoiceCall({
     [clearAudioElements],
   );
 
+  const enablePlayback = useCallback(() => {
+    const room = roomRef.current ?? connectingRoomRef.current;
+    if (!room || intentionalEndRef.current) return;
+    // LiveKit must receive the browser gesture directly, without first
+    // awaiting a token, reconnection, or a different asynchronous action.
+    void room.startAudio().then(() => {
+      if (!intentionalEndRef.current
+          && (roomRef.current ?? connectingRoomRef.current) === room
+          && room.canPlaybackAudio) {
+        setAudioBlocked(false);
+      }
+    }).catch(() => {
+      // Keep the prompt visible if the browser still disallows playback.
+    });
+  }, []);
+
   const toggleMute = useCallback(() => {
     const room = roomRef.current;
     if (!room || status !== "connected") return;
@@ -295,6 +311,9 @@ export function VoiceCall({
           });
         };
 
+        targetRoom.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+          if (ownsMedia()) setAudioBlocked(!targetRoom.canPlaybackAudio);
+        });
         targetRoom.on(RoomEvent.TrackSubscribed, (track) => {
           if (track.kind === Track.Kind.Audio) attachAudio(track);
         });
@@ -591,8 +610,11 @@ export function VoiceCall({
         )}
       </div>
 
-      {audioBlocked && (
-        <p className="voice-note">Your browser is holding the sound back — tap once anywhere, then start again.</p>
+      {audioBlocked && (status === "connected" || status === "connecting") && (
+        <p className="voice-note">
+          Your browser blocked sound.{" "}
+          <button type="button" onClick={enablePlayback}>Enable call audio</button>
+        </p>
       )}
       <p className="voice-note">The mic stays open for the whole conversation. English and Telugu both work.</p>
     </div>

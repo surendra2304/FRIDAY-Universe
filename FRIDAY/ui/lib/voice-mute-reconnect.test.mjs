@@ -137,6 +137,7 @@ function mediaHarness() {
       on(event, fn) { handlers.set(event, fn); },
       emit(event, ...args) { handlers.get(event)(...args); },
       attempts: 0,
+      canPlaybackAudio: true,
       async startAudio() { this.attempts++; },
     };
     bind(room, roomRef, connectingRoomRef, intentionalEndRef, { Kind: { Audio: "audio" } },
@@ -377,4 +378,53 @@ test("a retry does not reopen the mic once the 30-minute call budget expires in 
   assert.equal(h.state.attempted, 0);
   assert.equal(h.state.publishedMic, 0);
   assert.equal(h.state.settled, 1);
+});
+
+
+test("only the current room may show or clear the browser audio prompt", () => {
+  const h = mediaHarness();
+  const first = h.makeRoom(), current = h.makeRoom();
+  h.roomRef.current = first;
+  first.canPlaybackAudio = false;
+  first.emit("AudioPlaybackStatusChanged");
+  h.roomRef.current = current;
+  first.canPlaybackAudio = true;
+  first.emit("AudioPlaybackStatusChanged");
+  current.canPlaybackAudio = true;
+  current.emit("AudioPlaybackStatusChanged");
+  assert.deepEqual(h.blocked, [true, false]);
+});
+
+test("the enable-audio gesture retries browser sound in the existing room only", async () => {
+  const audioStates = [];
+  let resolve;
+  let reject;
+  let starts = 0;
+  const room = { canPlaybackAudio: false, startAudio: () => {
+    starts++;
+    return new Promise((ok, fail) => { resolve = ok; reject = fail; });
+  } };
+  const roomRef = {current: room}, connectingRoomRef = {current: null}, intentionalEndRef = {current: false};
+  const click = new Function("roomRef", "connectingRoomRef", "intentionalEndRef", "setAudioBlocked",
+    body("  const enablePlayback = useCallback(() => {", "\n  }, []);"));
+  const press = () => click(roomRef, connectingRoomRef, intentionalEndRef, v => audioStates.push(v));
+
+  press();
+  assert.equal(starts, 1); // startAudio is invoked in the same event, before yielding
+  reject(new Error("still blocked"));
+  await Promise.resolve();
+  assert.deepEqual(audioStates, []);
+
+  press();
+  room.canPlaybackAudio = true;
+  resolve();
+  await Promise.resolve();
+  assert.deepEqual(audioStates, [false]);
+  assert.equal(roomRef.current, room);
+
+  press();
+  roomRef.current = {};
+  resolve();
+  await Promise.resolve();
+  assert.deepEqual(audioStates, [false]);
 });
