@@ -105,3 +105,25 @@ silently failed. The drop-in was removed during recovery.
 4. The  import in  uses a try/except
    fallback for Python 3.10 compatibility. Do not change it back to a bare
    .
+
+
+## Inference venv312 drop-in (AWS)
+
+The Inference service on AWS was found running from a **deleted** venv
+(, Python 3.12). The drop-in override
+ pointed 
+at , which no longer existed.
+When Inference was restarted it failed with .
+
+**This drop-in is host configuration, not repo content. It must NOT be
+restored.** The canonical service unit uses 
+(Python 3.10). If a future deploy script or systemd unit change re-adds
+the drop-in,  will report the broken runtime (interpreter/venv
+path missing) and the provider-readiness probe will fail.
+
+The  endpoint now reports the interpreter and venv it runs under
+(, ) and whether those paths exist
+(, ). It also scans
+systemd drop-ins for  targets that do not exist on disk
+(). A missing path or broken drop-in makes
+ report  with the path and cause.
