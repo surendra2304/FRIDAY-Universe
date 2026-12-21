@@ -27,7 +27,9 @@ function setup() {
   const setter = (v) => { state.muted = v; };
   const toggle = new Function("roomRef", "mutedRef", "muteChangeRef", "muted", "setMuted", "status",
     source.match(/const toggleMute = useCallback\(\(\) => \{([\s\S]*?)\n  \}, \[/)[1]);
-  const reconnectFragment = body("                return;\n              }\n", "\n              if (intentionalEndRef.current) {\n                await fresh.disconnect();\n                if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;\n                return;\n              }\n              if (fresh.state");
+  const reconnectFragment = source.includes("let attemptRoom")
+    ? body("              if (!ownsCall() || intentionalEndRef.current) return;\n", "\n              if (!ownsCall() || intentionalEndRef.current) return;\n              if (fresh.state")
+    : body("                return;\n              }\n", "\n              if (intentionalEndRef.current) {\n                await fresh.disconnect();\n                if (connectingRoomRef.current === fresh) connectingRoomRef.current = null;\n                return;\n              }\n              if (fresh.state");
   const reconnect = new Function("fresh", "mutedRef", "MIC_CAPTURE_OPTIONS", "return (async () => {" + reconnectFragment + "})();");
   return {
     actions, state, refs, capture,
@@ -63,12 +65,13 @@ function disconnectedHarness(active) {
   const roomRef = { current: active ? activeRoom : null };
   const handlerBody = source.match(
     /const bindDisconnectHandler = \(targetRoom: Room\) => targetRoom\.on\(RoomEvent\.Disconnected, async \(\) => \{([\s\S]*?)\n      \}\);/,
-  )?.[1];
+  )?.[1]?.replace("let attemptRoom: Room | null", "let attemptRoom");
   assert.ok(handlerBody, "disconnect handler must be exercised");
   const run = new Function(
     "targetRoom", "roomRef", "intentionalEndRef", "settleClosed", "clearAudioElements",
     "setPeerSpeaking", "setMicSpeaking",
     `return (async () => {
+      const ownsCall = () => true;
       let startupFailed = false, startupComplete = true, startupDisconnected = false;
       let reconnecting = false, reconnectAttempts = 0;
       const sessionStartRef = { current: 1 };
@@ -191,4 +194,81 @@ test("stale audio cannot attach or change the replacement room’s playback prom
   assert.equal(h.children.length, 2);
   assert.deepEqual(h.blocked, [true]);
   assert.equal(replacement.attempts, 1);
+});
+
+
+function retryHarness({ outcomes, muted = false, replaceCall = false }) {
+  const state = { attempted: 0, disconnected: 0, publishedMic: 0, settled: 0, delays: [] };
+  const roomRef = { current: {} };
+  const connectingRoomRef = { current: null };
+  const intentionalEndRef = { current: false };
+  const anotherCall = {};
+  let owns = true;
+  class Room {
+    state = "disconnected";
+    localParticipant = { setMicrophoneEnabled: async () => { state.publishedMic++; } };
+    async startAudio() {}
+    async connect() {
+      const ok = outcomes[state.attempted++];
+      if (!ok) throw new Error("synthetic reconnect failure");
+      this.state = "connected";
+    }
+    async disconnect() { state.disconnected++; }
+  }
+  const handler = source.match(
+    /const bindDisconnectHandler = \(targetRoom: Room\) => targetRoom\.on\(RoomEvent\.Disconnected, async \(\) => \{([\s\S]*?)\n      \}\);/,
+  )?.[1].replace("let attemptRoom: Room | null", "let attemptRoom");
+  const run = new Function("targetRoom", "roomRef", "connectingRoomRef", "intentionalEndRef", "Room",
+    "window", "state", "ownsCall", "mutedRef", `return (async () => {
+      const sessionStartRef = {current: Date.now()};
+      const lastActivityRef = {current: Date.now()};
+      const connectedAtRef = {current: 0};
+      const ConnectionState = { Connected: "connected" };
+      const body = { server_url: "synthetic", token: "synthetic" };
+      const MIC_CAPTURE_OPTIONS = {};
+      const MAX_RECONNECT = 2, IDLE_TIMEOUT_MS = 120000;
+      const noop = () => {};
+      const settleClosed = async () => { state.settled++; };
+      const clearAudioElements = noop, setPeerSpeaking = noop, setMicSpeaking = noop;
+      const setStatus = noop, setMessage = noop, bindRoomMediaHandlers = noop, bindDisconnectHandler = noop;
+      let reconnecting = false, reconnectAttempts = 0;
+      let startupFailed = false, startupComplete = true, startupDisconnected = false;
+      ${handler}
+    })();`);
+  const window = { setTimeout(resolve, delay) {
+    state.delays.push(delay);
+    if (replaceCall) { owns = false; connectingRoomRef.current = anotherCall; }
+    resolve();
+  }};
+  return { state, anotherCall, roomRef, connectingRoomRef,
+    run: () => run(roomRef.current, roomRef, connectingRoomRef, intentionalEndRef, Room,
+      window, state, () => owns, { current: muted }) };
+}
+
+test("a failed first reconnect retries once and recovers without publishing a muted mic", async () => {
+  const h = retryHarness({ outcomes: [false, true], muted: true });
+  await h.run();
+  assert.deepEqual(h.state.delays, [1000, 2000]);
+  assert.equal(h.state.attempted, 2);
+  assert.equal(h.state.publishedMic, 0);
+  assert.equal(h.state.disconnected, 1);
+  assert.equal(h.state.settled, 0);
+  assert.equal(h.roomRef.current.state, "connected");
+});
+
+test("two failed reconnects stop and settle once", async () => {
+  const h = retryHarness({ outcomes: [false, false] });
+  await h.run();
+  assert.equal(h.state.attempted, 2);
+  assert.equal(h.state.disconnected, 2);
+  assert.equal(h.state.settled, 1);
+  assert.equal(h.connectingRoomRef.current, null);
+});
+
+test("a retry whose owner has started a new call cannot connect or clear that new room", async () => {
+  const h = retryHarness({ outcomes: [true], replaceCall: true });
+  await h.run();
+  assert.equal(h.state.attempted, 0);
+  assert.equal(h.state.settled, 0);
+  assert.equal(h.connectingRoomRef.current, h.anotherCall);
 });
