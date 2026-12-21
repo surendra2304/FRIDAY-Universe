@@ -453,10 +453,10 @@ class DecisionRecommendationSystem:
 
         Until this method existed, a stored recommendation could never gain
         an outcome after the fact — the log showed what was picked, never
-        what happened. Returns True when the recommendation was found.
+        what happened. Returns True only when a decided recommendation was found.
         """
         for rec in self._recommendations:
-            if rec.recommendation_id == recommendation_id:
+            if rec.recommendation_id == recommendation_id and rec.outcome.get("status") in {"decided", "outcome_recorded"}:
                 rec.outcome = {
                     "status": "outcome_recorded",
                     "selected": rec.best_alternative,
@@ -556,27 +556,35 @@ class DecisionRecommendationSystem:
         return analysis
 
     def get_report(self) -> dict:
-        """Get decision recommendation system report."""
+        """Keep refusals in the audit trail, not in recommendation metrics."""
+        decided = [
+            r for r in self._recommendations
+            if r.outcome.get("status") in {"decided", "outcome_recorded"}
+        ]
         return {
             "total_criteria": len(self._criteria),
             "total_alternatives": len(self._alternatives),
             "total_recommendations": len(self._recommendations),
+            "decided_recommendations": len(decided),
+            "rejected_requests": len(self._recommendations) - len(decided),
             "total_stakeholders": len(self._stakeholders),
             "total_uncertainty_analyses": len(self._uncertainty),
-            "avg_recommendation_confidence": sum(r.confidence for r in self._recommendations) / max(1, len(self._recommendations)),
-            # Ordinal mean of the stored risk_level (low=0, medium=1,
-            # high=2). Previously read a non-existent r.risk_score
-            # attribute and crashed once a recommendation existed.
-            "avg_risk_level": sum(
-                {"low": 0.0, "medium": 1.0, "high": 2.0}.get(r.risk_level, 1.0)
-                for r in self._recommendations
-            ) / max(1, len(self._recommendations)),
-            "high_risk_recommendations": sum(1 for r in self._recommendations if r.risk_level == "high"),
+            "avg_recommendation_confidence": (
+                sum(r.confidence for r in decided) / len(decided) if decided else None
+            ),
+            # Ordinal mean: low=0, medium=1, high=2. A refused request
+            # contributes neither a zero confidence nor a medium risk.
+            "avg_risk_level": (
+                sum({"low": 0.0, "medium": 1.0, "high": 2.0}[r.risk_level] for r in decided)
+                / len(decided) if decided else None
+            ),
+            "high_risk_recommendations": sum(1 for r in decided if r.risk_level == "high"),
             "recent_recommendations": [
                 {
                     "problem": r.problem_statement[:50],
                     "best": r.best_alternative,
-                    "confidence": r.confidence,
+                    "status": r.outcome.get("status"),
+                    "confidence": r.confidence if r.outcome.get("status") in {"decided", "outcome_recorded"} else None,
                     "risk": r.risk_level,
                     # TASK-COR-002: surface how much of each past decision
                     # rested on defaulted (never-supplied) inputs.
