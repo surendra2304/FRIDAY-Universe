@@ -165,7 +165,8 @@ def test_store_recovery_does_not_claim_a_new_write_for_a_reused_record(
         "backend": "fixture", "durable": True, "durability": "fixture_durable",
     })
     calls = []
-    record = SimpleNamespace(id="canonical-record", owner_agent="forge", scope="private")
+    record = SimpleNamespace(id="canonical-record", owner_agent="forge", scope="private",
+                             namespace=SimpleNamespace(path="memora://forge/general"))
 
     def store(**kwargs):
         calls.append(kwargs["content_text"])
@@ -222,7 +223,8 @@ def test_task_invalid_namespace_never_falls_back_to_default_scope(
 
     def write(**kwargs):
         scopes.append(kwargs["target_namespace_path"])
-        record = SimpleNamespace(id="synthetic-record", owner_agent="forge", scope="private")
+        record = SimpleNamespace(id="synthetic-record", owner_agent="forge", scope="private",
+                                 namespace=SimpleNamespace(path=kwargs["target_namespace_path"]))
         return SimpleNamespace(record=record, is_duplicate=False)
 
     monkeypatch.setattr(v1_task.SearchService, "hybrid_search", search)
@@ -299,3 +301,56 @@ def test_scoped_recall_withholds_inconsistent_backend_results_and_recovers(clien
     assert empty.status_code == 200
     assert empty.json()["receipt"]["verification_evidence"]["recalled_count"] == 0
     assert empty.json()["receipt"]["verification_evidence"]["namespace_path"] == scope
+
+
+def test_store_scope_receipt_matches_storage_result_even_on_replay(client, test_db, monkeypatch):
+    from types import SimpleNamespace
+    from apps.api.routers import v1_task
+    from core.memory.pipeline.write_service import MemoryWriteService
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    monkeypatch.setattr(v1_task, "storage_receipt", lambda: {
+        "backend": "fixture", "durable": True, "durability": "fixture_durable",
+    })
+    scope = "memora://forge/fixture"
+
+    def saved(record_id, path, duplicate):
+        return SimpleNamespace(
+            record=SimpleNamespace(
+                id=record_id, owner_agent="forge", scope="private",
+                namespace=SimpleNamespace(path=path) if path else None,
+            ),
+            is_duplicate=duplicate,
+        )
+
+    outcomes = iter([
+        saved("wrong-scope-id", "memora://forge/other-fixture", True),
+        saved("missing-scope-id", None, False),
+        saved("", scope, False),
+        saved("verified-fixture", scope, True),
+    ])
+
+    def store(**kwargs):
+        assert kwargs["target_namespace_path"] == scope
+        return next(outcomes)
+
+    monkeypatch.setattr(MemoryWriteService, "execute_pipeline", store)
+    headers = {"X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key"}
+    body = {"action": "store", "payload": {"content": "synthetic observation", "target_namespace_path": scope}}
+
+    for _ in range(3):
+        failed = client.post("/v1/task/execute", headers=headers, json=body)
+        assert failed.status_code == 503, failed.text
+        assert failed.json()["result"] == {}
+        assert failed.json()["receipt"] is None
+        assert "unconfirmed" in failed.json()["error"]
+        assert "wrong-scope-id" not in failed.text
+        assert "other-fixture" not in failed.text
+
+    replay = client.post("/v1/task/execute", headers=headers, json=body)
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["result"]["memory_id"] == "verified-fixture"
+    assert replay.json()["result"]["duplicate"] is True
+    assert replay.json()["receipt"]["verification_evidence"]["namespace_path"] == scope

@@ -294,6 +294,9 @@ def _execute_store(
             # duplicates; occurrence-style writes (skill outcomes, user-model
             # corrections) opt out inside their own services, deliberately.
         )
+        record = getattr(write_res, "record", None)
+        record_id = getattr(record, "id", None)
+        actual_namespace = getattr(getattr(record, "namespace", None), "path", None)
     except (SecretDetectedSecurityViolation, PoisonMemoryViolation) as exc:
         # A security rejection is a refusal, not a server fault. Report it in-band
         # so the calling agent can act on it, but never as SUCCESS.
@@ -333,13 +336,24 @@ def _execute_store(
             execution_time_ms=_elapsed_ms(t0),
         )
 
+    # The requested namespace is not evidence of where the write landed.
+    # This also applies when the storage pipeline reports an existing duplicate.
+    if record_id is None or not str(record_id).strip() or actual_namespace != ns_path:
+        return TaskResultModel(
+            task_id=envelope.task_id,
+            target_agent=envelope.target_agent,
+            status="UNAVAILABLE",
+            error="Memory storage could not verify the requested scope; the write outcome is unconfirmed.",
+            execution_time_ms=_elapsed_ms(t0),
+        )
+
     lat = _elapsed_ms(t0)
     return TaskResultModel(
         task_id=envelope.task_id,
         target_agent=envelope.target_agent,
         status="SUCCESS",
         result={
-            "memory_id": write_res.record.id,
+            "memory_id": record_id,
             "namespace_path": ns_path,
             "memory_type": mtype.value,
             "owner_agent": getattr(write_res.record, "owner_agent", None),
