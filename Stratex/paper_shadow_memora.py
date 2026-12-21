@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import urllib.error
@@ -22,6 +23,7 @@ from paper_shadow_processor import SHADOW_CANDIDATES
 
 NAMESPACE = "memora://stratex/private/paper-shadow"
 TASK_ID = "paper-shadow-checkpoint"
+CHECKPOINT_KIND = "stratex.paper_shadow.checkpoint"
 SCHEMA_VERSION = 1
 MAX_SNAPSHOT_BYTES = 900_000
 
@@ -108,7 +110,9 @@ class MemoraShadowStore:
                 snapshot = json.loads(content)
             except (TypeError, json.JSONDecodeError):
                 continue
-            if _is_our_snapshot(snapshot):
+            if isinstance(snapshot, dict) and snapshot.get("kind") == CHECKPOINT_KIND:
+                # A recognized but incompatible newest checkpoint is not cold
+                # start or permission to fall back to an older candle cursor.
                 _restore_processor(processor, snapshot)
                 return True
         return False
@@ -144,7 +148,7 @@ def _snapshot_processor(processor: Any) -> dict[str, Any]:
     """Serialize only the small state required to resume shadow simulation."""
     key = lambda parts: "|".join(parts)
     snapshot = {
-        "kind": "stratex.paper_shadow.checkpoint",
+        "kind": CHECKPOINT_KIND,
         "schema_version": SCHEMA_VERSION,
         "evidence_status": "UNVALIDATED_PAPER_SHADOW",
         "market_data_source": getattr(processor, "market_data_source", None),
@@ -172,7 +176,7 @@ def _snapshot_processor(processor: Any) -> dict[str, Any]:
 def _is_our_snapshot(snapshot: Any) -> bool:
     return (
         isinstance(snapshot, dict)
-        and snapshot.get("kind") == "stratex.paper_shadow.checkpoint"
+        and snapshot.get("kind") == CHECKPOINT_KIND
         and snapshot.get("schema_version") == SCHEMA_VERSION
         and snapshot.get("evidence_status") == "UNVALIDATED_PAPER_SHADOW"
     )
@@ -201,7 +205,8 @@ def _restore_processor(processor: Any, snapshot: dict[str, Any]) -> None:
             for k, v in snapshot["last_timestamps"].items()
         }
         if not (
-            equity > 0
+            math.isfinite(equity) and equity > 0
+            and all(not pd.isna(ts) and ts.tzinfo is not None for ts in timestamps.values())
             and all(key[0] in SHADOW_CANDIDATES for key in positions)
             and all(key[0] in SHADOW_CANDIDATES for key in pending)
             and all(key[0] in SHADOW_CANDIDATES for key in timestamps)

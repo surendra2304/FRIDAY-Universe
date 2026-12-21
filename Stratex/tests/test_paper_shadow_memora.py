@@ -195,3 +195,43 @@ def test_configuration_mismatch_and_foreign_snapshot_are_not_restored():
     )
     with pytest.raises(ShadowPersistenceError, match="configuration differs"):
         store.load_latest(processor())
+
+
+def test_newest_recognized_checkpoint_with_new_schema_cannot_roll_back():
+    from paper_shadow_memora import _snapshot_processor
+
+    original = processor()
+    good = _snapshot_processor(original)
+    newer = dict(good, schema_version=2)
+    rows = [{"content_text": json.dumps(row)} for row in (newer, good)]
+    store = MemoraShadowStore(api_key="fixture", transport=lambda *_args: (200, rows))
+    fresh = processor()
+    fresh.last_timestamps = {}
+    with pytest.raises(ShadowPersistenceError, match="schema"):
+        store.load_latest(fresh)
+    assert fresh.last_timestamps == {}
+    assert fresh.seen_signal_ids == {"sample-signal"}
+
+
+def test_restore_rejects_invalid_equity_and_candle_cursor_before_mutation():
+    from paper_shadow_memora import _snapshot_processor
+
+    original = processor()
+    good = _snapshot_processor(original)
+    key = next(iter(good["last_timestamps"]))
+    corrupt = [
+        dict(good, realized_equity="Infinity"),
+        dict(good, last_timestamps={key: "NaT"}),
+        dict(good, last_timestamps={key: "2026-01-01T00:00:00"}),
+    ]
+    for row in corrupt:
+        store = MemoraShadowStore(
+            api_key="fixture",
+            transport=lambda *_args: (200, [{"content_text": json.dumps(row)}]),
+        )
+        fresh = processor()
+        fresh.last_timestamps = {}
+        with pytest.raises(ShadowPersistenceError, match="invalid shadow state"):
+            store.load_latest(fresh)
+        assert fresh.last_timestamps == {}
+        assert fresh.seen_signal_ids == {"sample-signal"}
