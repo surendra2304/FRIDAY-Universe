@@ -454,6 +454,7 @@ def _execute_query(
         )
 
     recalled = []
+    seen = {}
     for item in results:
         record = getattr(item, "record", None)
         namespace_path = getattr(getattr(record, "namespace", None), "path", None)
@@ -497,6 +498,19 @@ def _execute_query(
                 error="Memory recall returned an invalid ranking result.",
                 execution_time_ms=_elapsed_ms(t0),
             )
+        key = str(record_id)
+        fingerprint = (namespace_path, content_text, memory_type, score)
+        if key in seen:
+            if seen[key] != fingerprint:
+                return TaskResultModel(
+                    task_id=envelope.task_id,
+                    target_agent=envelope.target_agent,
+                    status="UNAVAILABLE",
+                    error="Memory recall returned conflicting records for one ID.",
+                    execution_time_ms=_elapsed_ms(t0),
+                )
+            continue
+        seen[key] = fingerprint
         recalled.append({
             "id": record_id,
             "content_text": content_text,

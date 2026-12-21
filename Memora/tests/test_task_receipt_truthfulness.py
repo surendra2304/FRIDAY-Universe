@@ -466,3 +466,39 @@ def test_invalid_recall_record_is_not_acknowledged(client, test_db, monkeypatch)
     recovered = client.post("/v1/task/execute", json=request, headers=headers)
     assert recovered.status_code == 200
     assert recovered.json()["receipt"]["verification_evidence"]["recalled_count"] == 1
+
+
+def test_retry_counts_identical_recall_records_once_and_rejects_conflicts(client, test_db, monkeypatch):
+    from types import SimpleNamespace as Row
+    from core.memory.search_service import SearchService
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    headers = {"X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key"}
+    scope = "memora://forge/fixture"
+
+    def row(record_id="fixture", content="synthetic only", score=0.75):
+        return Row(
+            record=Row(id=record_id, content_text=content, namespace=Row(path=scope),
+                       memory_type=Row(value="episodic")),
+            final_score=score,
+        )
+
+    responses = iter([
+        [row(), row(content="different synthetic text")],
+        [row(), row(score=0.25)],
+        [row(), row(), row(record_id="second-fixture", score=0.62)],
+    ])
+    monkeypatch.setattr(SearchService, "hybrid_search", lambda **_: next(responses))
+    request = {"action": "recall", "payload": {"query": "synthetic", "target_namespace_path": scope}}
+    for _ in range(2):
+        failed = client.post("/v1/task/execute", json=request, headers=headers)
+        assert failed.status_code == 503
+        assert failed.json()["receipt"] is None
+        assert failed.json()["result"] == {}
+    recovered = client.post("/v1/task/execute", json=request, headers=headers)
+    assert recovered.status_code == 200
+    body = recovered.json()
+    assert [memory["id"] for memory in body["result"]["memories"]] == ["fixture", "second-fixture"]
+    assert body["result"]["count"] == body["receipt"]["verification_evidence"]["recalled_count"] == 2
