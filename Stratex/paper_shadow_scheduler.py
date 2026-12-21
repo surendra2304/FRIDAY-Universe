@@ -313,16 +313,17 @@ class ShadowPaperScheduler:
                     exit_time = pd.Timestamp(trade.get("exit_timestamp")).timestamp()
                 except Exception:
                     exit_time = fill_time
-                exit_price = trade.get("exit_price")
-                if exit_price is not None and trade.get("quantity") is not None:
+                exit_fill_price = trade.get("exit_fill")
+                exit_reference_price = trade.get("exit_price")
+                if exit_fill_price is not None and exit_reference_price is not None and trade.get("quantity") is not None:
                     exit_fill = {
                         "fill_id": f"{decision.get('signal_id')}:exit",
                         "symbol": trade.get("symbol"),
                         "side": "SELL" if trade.get("side") == "LONG" else "BUY",
                         "quantity": trade.get("quantity"),
-                        "fill_price": exit_price,
+                        "fill_price": exit_fill_price,
                         "fill_time": exit_time,
-                        "reference_price": exit_price,
+                        "reference_price": exit_reference_price,
                         "reference_time": exit_time,
                         "status": "FILLED",
                         "source": "stratex:paper_shadow",
