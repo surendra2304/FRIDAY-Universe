@@ -61,6 +61,7 @@ class ShadowPaperProcessor:
     pending_entries: dict[tuple[str, str, str], dict[str, Any]] = field(default_factory=dict)
     last_timestamps: dict[tuple[str, str, str], pd.Timestamp] = field(default_factory=dict)
     seen_signal_ids: set[str] = field(default_factory=set)
+    paper_fill_outbox: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if not np.isfinite(self.starting_capital) or self.starting_capital <= 0:

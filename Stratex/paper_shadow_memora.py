@@ -162,6 +162,7 @@ def _snapshot_processor(processor: Any) -> dict[str, Any]:
         "positions": {key(k): v for k, v in processor.positions.items()},
         "pending_entries": {key(k): v for k, v in processor.pending_entries.items()},
         "last_timestamps": {key(k): v.isoformat() for k, v in processor.last_timestamps.items()},
+        "paper_fill_outbox": getattr(processor, "paper_fill_outbox", []),
     }
     # Ensure snapshots contain JSON-safe finite data before any network call.
     json.dumps(snapshot, allow_nan=False)
@@ -186,6 +187,12 @@ def _restore_processor(processor: Any, snapshot: dict[str, Any]) -> None:
     if snapshot.get("market_data_source") != getattr(processor, "market_data_source", None):
         raise ShadowPersistenceError("checkpoint market data source differs from this scheduler")
     try:
+        fill_outbox = snapshot.get("paper_fill_outbox", [])
+        if not isinstance(fill_outbox, list) or any(
+            not isinstance(item, dict) or item.get("decision") not in
+            {"PAPER_ENTRY", "PAPER_EXIT", "PAPER_ENTRY_AND_EXIT"} for item in fill_outbox
+        ):
+            raise ValueError("invalid paper fill outbox")
         equity = float(snapshot["realized_equity"])
         positions = {_parse_key(k): v for k, v in snapshot["positions"].items()}
         pending = {_parse_key(k): v for k, v in snapshot["pending_entries"].items()}
@@ -206,6 +213,7 @@ def _restore_processor(processor: Any, snapshot: dict[str, Any]) -> None:
     processor.positions = positions
     processor.pending_entries = pending
     processor.last_timestamps = timestamps
+    processor.paper_fill_outbox = fill_outbox
     # The per-stream timestamp cursor is authoritative for duplicate rejection.
     processor.seen_signal_ids = set()
 

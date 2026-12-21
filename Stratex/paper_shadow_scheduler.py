@@ -130,6 +130,8 @@ class ShadowPaperScheduler:
                 shadow_paper_ready=False,
             )
             return False
+        if not self._flush_paper_fill_outbox():
+            return False
         try:
             receipt = self.store.save(self.processor)
             _require_durable_receipt(receipt)
@@ -162,6 +164,9 @@ class ShadowPaperScheduler:
         if self.stopped:
             return False
         if not self.ready and not self._bootstrap():
+            return False
+
+        if not self._flush_paper_fill_outbox():
             return False
 
         trial = copy.deepcopy(self.processor)
@@ -230,6 +235,12 @@ class ShadowPaperScheduler:
         if transitions == 0:
             return False
 
+        # Put fills beside the candle cursor in the same durable checkpoint.
+        # A restart between confirmation and the local ledger write can replay them.
+        trial.paper_fill_outbox = [
+            decision for decision in cycle_decisions
+            if decision.get("decision") in {"PAPER_ENTRY", "PAPER_EXIT", "PAPER_ENTRY_AND_EXIT"}
+        ]
         try:
             receipt = self.store.save(trial)
             _require_durable_receipt(receipt)
@@ -256,26 +267,54 @@ class ShadowPaperScheduler:
             ),
             shadow_paper_uncommitted_transitions=0,
         )
-        self._record_paper_fills(cycle_decisions)
+        self._flush_paper_fill_outbox()
         return True
 
-    def _record_paper_fills(self, decisions: list[dict[str, Any]]) -> None:
-        """Record durable paper fills without failing the paper flow."""
+    def _flush_paper_fill_outbox(self) -> bool:
+        pending = self.processor.paper_fill_outbox
+        if not pending:
+            return True
+        if not self._record_paper_fills(pending):
+            self._set_status(
+                "DEGRADED", "paper_fill_ledger_pending",
+                shadow_paper_pending_fill_decisions=len(pending),
+            )
+            return False
+        # Do not need a second checkpoint: a crash before the next save replays
+        # the already-confirmed batch, and stable fill IDs deduplicate every row.
+        self.processor.paper_fill_outbox = []
+        with self._status_lock:
+            if self.status["shadow_paper_reason"] == "paper_fill_ledger_pending":
+                self.status["shadow_paper_reason"] = "paper_fill_ledger_confirmed"
+                self.status["shadow_paper_status"] = "RUNNING"
+            self.status["shadow_paper_pending_fill_decisions"] = 0
+        return True
+
+    def _record_paper_fills(self, decisions: list[dict[str, Any]]) -> bool:
+        """Confirm all durable paper fills in the local ledger before advancing."""
         for decision in decisions:
             decision_type = decision.get("decision")
             if decision_type in {"PAPER_ENTRY", "PAPER_ENTRY_AND_EXIT"}:
-                self._record_entry_fill(decision)
-            trade = decision.get("trade")
-            if decision_type in {"PAPER_EXIT", "PAPER_ENTRY_AND_EXIT"} and isinstance(trade, dict):
+                if not self._record_entry_fill(decision):
+                    return False
+            if decision_type in {"PAPER_EXIT", "PAPER_ENTRY_AND_EXIT"}:
+                trade = decision.get("trade")
+                if not isinstance(trade, dict):
+                    return False
                 # Keep existing same-bar ledger IDs compatible with historical replays.
                 exit_id = decision.get("signal_id") if decision_type == "PAPER_ENTRY_AND_EXIT" else trade.get("signal_id")
-                self._record_exit_fill(trade, exit_id)
+                if not self._record_exit_fill(trade, exit_id):
+                    return False
+        return True
 
-    def _record_entry_fill(self, decision: dict[str, Any]) -> None:
+    def _record_entry_fill(self, decision: dict[str, Any]) -> bool:
         try:
-            fill_time = pd.Timestamp(decision.get("timestamp")).timestamp()
-        except Exception:
-            fill_time = time.time()
+            timestamp = pd.Timestamp(decision["timestamp"])
+            if pd.isna(timestamp) or not decision.get("signal_id"):
+                raise ValueError("missing fill time or identity")
+            fill_time = timestamp.timestamp()
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return False
         quantity = decision.get("quantity")
         if quantity is None and isinstance(decision.get("trade"), dict):
             quantity = decision["trade"].get("quantity")
@@ -292,7 +331,7 @@ class ShadowPaperScheduler:
                 % (decision.get("signal_id"),),
                 flush=True,
             )
-            return
+            return False
         fill = {
             "fill_id": f"{decision.get('signal_id')}:entry",
             "symbol": decision.get("symbol"),
@@ -314,9 +353,9 @@ class ShadowPaperScheduler:
                 % fill["fill_id"],
                 flush=True,
             )
+        return recorded is not None
 
-
-    def _record_exit_fill(self, trade: dict[str, Any], signal_id: str | None) -> None:
+    def _record_exit_fill(self, trade: dict[str, Any], signal_id: str | None) -> bool:
         side = trade.get("side")
         exit_fill_price = trade.get("exit_fill")
         exit_reference_price = trade.get("exit_price")
@@ -325,7 +364,7 @@ class ShadowPaperScheduler:
             value is None for value in (quantity, exit_fill_price, exit_reference_price)
         ):
             print("PAPER FILL LEDGER WRITE FAILED reason=missing_exit_fields", flush=True)
-            return
+            return False
         try:
             timestamp = pd.Timestamp(trade["exit_timestamp"])
             if pd.isna(timestamp):
@@ -333,7 +372,7 @@ class ShadowPaperScheduler:
             exit_time = timestamp.timestamp()
         except (KeyError, TypeError, ValueError, OverflowError):
             print("PAPER FILL LEDGER WRITE FAILED reason=invalid_exit_timestamp", flush=True)
-            return
+            return False
 
         exit_fill = {
             "fill_id": f"{signal_id}:exit",
@@ -351,6 +390,8 @@ class ShadowPaperScheduler:
         }
         if record_paper_fill_once(exit_fill) is None:
             print("PAPER FILL LEDGER WRITE FAILED fill_id=%s" % exit_fill["fill_id"], flush=True)
+            return False
+        return True
 
     def run_forever(self) -> None:
         """Poll until disabled or explicitly stopped, retrying transient failures."""

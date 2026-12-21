@@ -249,3 +249,75 @@ def test_memora_checkpoint_records_and_validates_public_market_source():
     wrong_source.market_data_source = "BINANCE_TESTNET_READ_ONLY"
     with pytest.raises(ShadowPersistenceError, match="market data source differs"):
         _restore_processor(wrong_source, checkpoint)
+
+
+def test_durable_fill_outbox_recovers_partial_ledger_after_restart(monkeypatch, tmp_path):
+    import json
+    from types import SimpleNamespace
+
+    import paper_shadow_scheduler as scheduler_module
+    from paper_engine.paper_fill_reconciliation import read_paper_fills, record_paper_fill_once
+
+    class CheckpointStore:
+        latest = None
+
+        def load_latest(self, processor):
+            if self.latest is None:
+                return False
+            _restore_processor(processor, json.loads(self.latest))
+            return True
+
+        def save(self, processor):
+            self.latest = json.dumps(_snapshot_processor(processor), allow_nan=False)
+            return {"storage_durable": True, "memory_id": "fixture-receipt"}
+
+    ledger = str(tmp_path / "fills.jsonl")
+    writable = False
+
+    def write(fill):
+        if not writable and fill["fill_id"].endswith(":exit"):
+            return None
+        return record_paper_fill_once(fill, ledger)
+
+    monkeypatch.setattr(scheduler_module, "record_paper_fill_once", write)
+    monkeypatch.setattr(processor_module, "_add_strategy_features", lambda _name, frame: frame)
+    monkeypatch.setattr(processor_module, "_get_signal", lambda *_: SimpleNamespace(side=None))
+    rows, now_ms = make_klines(now_offset_ms=2)
+    stream = ("adx_ema", "BTCUSDT", "4h")
+    store = CheckpointStore()
+
+    def make_scheduler():
+        client = ReadOnlyPublicClient(rows)
+        worker = ShadowPaperScheduler(store=store, market_data_client=client, streams=(stream,),
+                                      now_ms=lambda: now_ms, enabled=True)
+        return worker, client
+
+    first, client = make_scheduler()
+    first.processor.pending_entries[stream] = {
+        "signal_id": "fixture-signal", "side": "BUY", "stop": 99.5, "target": None,
+    }
+    assert first.process_once() is True
+    assert first.get_status()["shadow_paper_reason"] == "paper_fill_ledger_pending"
+    assert first.process_once() is False
+    assert len(client.calls) == 1  # don't advance the cursor over missing evidence
+    assert len(read_paper_fills(ledger)) == 1
+    assert len(json.loads(store.latest)["paper_fill_outbox"]) == 1
+
+    writable = True
+    restarted, _ = make_scheduler()
+    assert restarted.process_once() is False  # original candle cursor is restored
+    entries = read_paper_fills(ledger)
+    assert len(entries) == 2
+    assert {row["fill_id"].rsplit(":", 1)[-1] for row in entries} == {"entry", "exit"}
+    assert not restarted.processor.paper_fill_outbox
+    again, _ = make_scheduler()
+    assert again.process_once() is False
+    assert read_paper_fills(ledger) == entries
+
+
+def test_legacy_checkpoint_does_not_invent_pending_fills():
+    worker = ShadowPaperScheduler(enabled=False).processor
+    old_snapshot = _snapshot_processor(worker)
+    old_snapshot.pop("paper_fill_outbox")
+    _restore_processor(worker, old_snapshot)
+    assert worker.paper_fill_outbox == []
