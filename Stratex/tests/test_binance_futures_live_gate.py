@@ -242,3 +242,27 @@ def test_demo_bracket_recovery_does_not_repeat_entry(adapter_cls, monkeypatch, m
     assert result.target_confirmed is (recovered and mode != "target_only")
     assert submits.count("TAKE_PROFIT_MARKET") == int(recovered)
     assert pauses == ([] if recovered else [True])
+
+
+def test_unconfirmed_levels_never_disguise_a_filled_demo_order(monkeypatch):
+    from types import SimpleNamespace
+    from autonomy.multi_venue_engine import MultiVenueEngine
+    from measurement import fill_ledger
+
+    tags = []
+    monkeypatch.setattr(fill_ledger, "append_position_tag", tags.append)
+    fill = SimpleNamespace(status="FILLED", executed_qty=2, avg_price=100,
+                           order_id="1", stop_confirmed=False, target_confirmed=False)
+    engine = MultiVenueEngine.__new__(MultiVenueEngine)
+    engine.venues = {"binance_futures": SimpleNamespace(place_order=lambda **kw: fill)}
+    engine.can_open_position = lambda venue: (True, "")
+    engine.telegram_bot = None
+    engine.order_history = []
+    engine.positions, engine.position_strategy = {}, {}
+    engine.position_opened_at, engine.position_timeframe = {}, {}
+    result = engine.place_order("binance_futures", "XYZUSDT", "SELL", "MARKET", 2,
+                                stop_loss=105, take_profit=90, strategy_name="paper")
+    assert result is fill and tags[0]["order_id"] == "1"
+    pos = engine.positions["binance_futures:XYZUSDT"]
+    assert pos.quantity == 2 and pos.stop_loss == pos.take_profit == 0
+    assert engine.order_history[0]["stop_loss"] is None
