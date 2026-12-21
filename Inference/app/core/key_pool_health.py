@@ -223,10 +223,19 @@ _KNOWN_ERROR_CODES = (
 def _error_code(body: str | None) -> str | None:
     if not body:
         return None
+    body_lower = body.lower()
+    # Case-insensitive match against known provider error codes.
     for code in _KNOWN_ERROR_CODES:
-        if code in body:
+        if code.lower() in body_lower:
             return code
-    if "api key not valid" in body.lower():
+    # Match common provider wordings for dead keys, regardless of case.
+    if "api key not valid" in body_lower or "invalid key" in body_lower:
+        return "API_KEY_INVALID"
+    if "invalid_api_key" in body_lower:
+        return "INVALID_API_KEY"
+    if "unauthorized" in body_lower:
+        return "PERMISSION_DENIED"
+    if "revoked" in body_lower:
         return "API_KEY_INVALID"
     return None
 
@@ -251,7 +260,7 @@ def classify_response(
         return KeyStatus.EXHAUSTED, f"payment required / credits{suffix}"
     if http_status in (401, 403):
         return KeyStatus.DEAD, f"credential rejected HTTP {http_status}{suffix}"
-    if http_status == 400 and code == "API_KEY_INVALID":
+    if http_status == 400 and code in ("API_KEY_INVALID", "INVALID_API_KEY", "PERMISSION_DENIED"):
         return KeyStatus.DEAD, f"credential rejected HTTP 400{suffix}"
     if 500 <= http_status <= 599:
         return KeyStatus.TRANSIENT, f"provider error HTTP {http_status}{suffix}"
