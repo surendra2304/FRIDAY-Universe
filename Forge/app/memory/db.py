@@ -131,6 +131,17 @@ CREATE TABLE memora_outbox (
     tenant_id VARCHAR2(64) DEFAULT 'default',
     created_at VARCHAR2(64) NOT NULL
 )""",
+    "forge_verified_operations": """
+CREATE TABLE forge_verified_operations (
+    id VARCHAR2(64) PRIMARY KEY,
+    operation VARCHAR2(128) NOT NULL,
+    request_payload CLOB DEFAULT '{}',
+    ran_payload CLOB DEFAULT '{}',
+    result VARCHAR2(32) NOT NULL,
+    evidence CLOB DEFAULT '{}',
+    error_message CLOB,
+    created_at VARCHAR2(64) NOT NULL
+)""",
 }
 
 SCHEMA_INDEXES: dict[str, str] = {
