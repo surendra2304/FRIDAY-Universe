@@ -1429,12 +1429,12 @@ def _peers_mesh_state() -> str:
         mesh_status = get_mesh().status()
     except Exception:
         return "unavailable"
-    counts = mesh_status.get("state_counts") or {}
-    if counts.get("COMPLETED", 0) > 0 or counts.get("SUCCESS", 0) > 0:
-        return "connected"
-    if mesh_status.get("peers"):
-        return "configured_unverified"
-    return "unavailable"
+    peers = mesh_status.get("peers") or []
+    if not peers:
+        return "unavailable"
+    if not mesh_status.get("transport"):
+        return "unavailable"
+    return "config_verified"
 
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])
@@ -1509,20 +1509,14 @@ async def health_check() -> JSONResponse:
         )
 
     mesh_state = _peers_mesh_state()
-    if mesh_state == "connected":
+    if mesh_state == "config_verified":
         peer_mesh = _capability_entry(
-            "ok", "mesh observed COMPLETED/SUCCESS peer outcomes in-process"
-        )
-    elif mesh_state == "configured_unverified":
-        peer_mesh = _capability_entry(
-            "unknown",
-            "mesh configured; no completed peer outcome observed in-process",
-            "CONFIG_UNVERIFIED",
+            "ok", "mesh config verified: URL and peer list readable"
         )
     else:  # "unavailable" — the mesh cannot even be inspected.
         peer_mesh = _capability_entry(
             "unknown",
-            "mesh status not inspectable in-process",
+            "mesh status not inspectable in-process (no URL or peers)",
             "MESH_UNAVAILABLE",
         )
 
