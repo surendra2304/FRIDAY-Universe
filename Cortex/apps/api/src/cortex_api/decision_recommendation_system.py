@@ -190,6 +190,11 @@ class DecisionRecommendationSystem:
         if not alt:
             raise HTTPException(404, f"Alternative {alternative_id} not found")
 
+        if criterion_id not in self._criteria:
+            raise HTTPException(404, f"Criterion {criterion_id} not found")
+        score = _finite_decision_input(score, "score")
+        if not 0.0 <= score <= 1.0:
+            raise HTTPException(422, "score must be between 0 and 1")
         alt.criteria_scores[criterion_id] = score
         return alt
 
@@ -232,10 +237,14 @@ class DecisionRecommendationSystem:
         # (TASK-COR-002) and snapshot (TASK-COR-003); with the gate, the
         # defaulted-cells list is always empty.
         defaulted_cells: list[str] = []
-        scores = {}
+        # Scale by the largest weight before combining. This preserves relative
+        # weights even below one and avoids overflow for large finite inputs.
+        maximum_weight = max(c.weight for c in self._criteria.values())
+        weights = {key: criterion.weight / maximum_weight for key, criterion in self._criteria.items()}
+        normalized_scores: dict[str, dict[str, float]] = {}
         provenance_inputs = []
         for alt_id, alt in self._alternatives.items():
-            total_score = 0.0
+            normalized_scores[alt_id] = {}
             for crit_id, crit in self._criteria.items():
                 supplied = crit_id in alt.criteria_scores
                 score = alt.criteria_scores[crit_id]
@@ -247,12 +256,16 @@ class DecisionRecommendationSystem:
                 # Normalize if direction is minimize
                 if crit.direction == "minimize":
                     score = 1.0 - score
-                # Weight by criterion weight
-                total_score += score * crit.weight
+                normalized_scores[alt_id][crit_id] = score
 
-            # Average by total weight
-            total_weight = sum(c.weight for c in self._criteria.values())
-            scores[alt_id] = total_score / max(1, total_weight)
+        def weighted_scores(selected_weights: dict[str, float]) -> dict[str, float]:
+            denominator = math.fsum(selected_weights.values())
+            return {
+                alt_id: math.fsum(score * selected_weights[key] for key, score in values.items()) / denominator
+                for alt_id, values in normalized_scores.items()
+            }
+
+        scores = weighted_scores(weights)
 
         for crit in self._criteria.values():
             provenance_inputs.append(input_record(
@@ -277,22 +290,23 @@ class DecisionRecommendationSystem:
         risk = best_alt.risk_score if best_alt else 0.5
         risk_level = "high" if risk > 0.7 else "medium" if risk > 0.4 else "low"
 
-        # Sensitivity analysis
+        # Change one criterion's weight at a time, in either direction.
+        # Keep all criteria in each calculation and renormalize the total.
         sensitivity = {}
         for crit_id, crit in self._criteria.items():
-            # Vary weight by ±20%
-            varied_scores = {}
-            for alt_id, alt in self._alternatives.items():
-                score = alt.criteria_scores[crit_id]
-                if crit.direction == "minimize":
-                    score = 1.0 - score
-                varied_scores[alt_id] = score * crit.weight * 1.2
-
-            # Check if ranking changes
-            varied_ranking = sorted(varied_scores.items(), key=lambda x: x[1], reverse=True)
+            ranking_change = False
+            impact = 0.0
+            for factor in (0.8, 1.2):
+                varied_weights = {**weights, crit_id: weights[crit_id] * factor}
+                varied = weighted_scores(varied_weights)
+                varied_best = max(varied.values())
+                winner_score = varied[best_alt_id]
+                if not math.isclose(varied_best, winner_score, rel_tol=1e-12, abs_tol=1e-12):
+                    ranking_change = True
+                impact = max(impact, abs(winner_score - best_score) / max(0.01, best_score))
             sensitivity[crit.name] = {
-                "ranking_change": varied_ranking[0][0] != best_alt_id,
-                "impact": abs(varied_ranking[0][1] - best_score) / max(0.01, best_score),
+                "ranking_change": ranking_change,
+                "impact": round(impact, 8),
             }
 
         recommendation = Recommendation(

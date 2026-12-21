@@ -131,3 +131,54 @@ class TestDecisionReportOutcomes(unittest.IsolatedAsyncioTestCase):
                 report = (await client.get(path + "/report")).json()
                 self.assertEqual(report["decided_recommendations"], 1)
                 self.assertEqual(report["recent_recommendations"][0]["status"], "outcome_recorded")
+
+
+    async def test_sensitivity_reweights_the_full_matrix_both_directions(self):
+        path = "/api/v1/cortex/decision"
+        async def response_for(weight):
+            state = decision.DecisionRecommendationSystem()
+            quality = state.add_criterion("quality", weight)
+            cost = state.add_criterion("cost", weight)
+            a = state.add_alternative("alpha")
+            b = state.add_alternative("beta")
+            for alt, x, y in [(a, 0.9, 0.4), (b, 0.4, 0.87)]:
+                state.score_alternative(alt.alternative_id, quality.criterion_id, x)
+                state.score_alternative(alt.alternative_id, cost.criterion_id, y)
+            app = FastAPI()
+            app.include_router(decision.router)
+            with patch.object(decision, "decision_system", state):
+                async with AsyncClient(transport=ASGITransport(app=app), base_url="http://fixture.invalid",
+                                       trust_env=False) as client:
+                    rec = await client.post(path + "/recommend", json={"problem_statement": "weights"})
+                    self.assertEqual(rec.status_code, 200)
+                    return rec.json()
+        below_one = await response_for(0.1)
+        enormous = await response_for(1e308)
+        self.assertEqual(below_one["alternatives_ranking"], [
+            {"name": "alpha", "score": 0.65}, {"name": "beta", "score": 0.635},
+        ])
+        self.assertEqual(enormous["alternatives_ranking"], below_one["alternatives_ranking"])
+        for criterion in ("quality", "cost"):
+            delta = below_one["sensitivity_analysis"][criterion]
+            self.assertTrue(delta["ranking_change"])
+            self.assertAlmostEqual(delta["impact"], 0.04273504)
+
+    async def test_single_weight_has_no_uncertainty_and_bad_scores_leave_no_cells(self):
+        state = decision.DecisionRecommendationSystem()
+        criterion = state.add_criterion("single", 0.2)
+        alt = state.add_alternative("alpha")
+        app = FastAPI()
+        app.include_router(decision.router)
+        path = "/api/v1/cortex/decision"
+        with patch.object(decision, "decision_system", state):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://fixture.invalid",
+                                   trust_env=False) as client:
+                score_endpoint = path + "/alternatives/" + alt.alternative_id + "/score"
+                for score in (-0.1, 1.1, "0.7", True):
+                    reject = await client.post(score_endpoint, json={"criterion_id": criterion.criterion_id, "score": score})
+                    self.assertEqual(reject.status_code, 422)
+                self.assertEqual(alt.criteria_scores, {})
+                ok = await client.post(score_endpoint, json={"criterion_id": criterion.criterion_id, "score": 0.7})
+                self.assertEqual(ok.status_code, 200)
+                rec = await client.post(path + "/recommend", json={"problem_statement": "single"})
+                self.assertEqual(rec.json()["sensitivity_analysis"]["single"], {"ranking_change": False, "impact": 0.0})
