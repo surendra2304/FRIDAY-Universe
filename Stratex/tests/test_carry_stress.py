@@ -77,3 +77,49 @@ def test_spot_microsecond_conversion_preserves_grid():
     for wrong in (ms[:-1], ms[::-1], [ms[0], ms[0], ms[2]], [x * 1000 + 1 for x in ms]):
         with pytest.raises(ValueError):
             price_grid(pd.Series(wrong), grid)
+
+
+def monthly_bars():
+    grid = pd.date_range("2025-01-01", "2025-03-02", freq="4h", tz="UTC")
+    frame = pd.concat([flat().iloc[[0]]] * len(grid), ignore_index=True)
+    frame["timestamp"] = grid
+    frame["funding_per_unit"] = 0.
+    return frame
+
+
+def test_decision_uses_only_settlements_strictly_before_open():
+    d = monthly_bars()
+    decision = 31 * 6
+    d.loc[decision, "funding_per_unit"] = 10.
+    out = evaluate(d, "BTCUSDT", policy="filtered")
+    assert out["entries"] == 1
+    assert out["first_entry"] == d.timestamp.iloc[59 * 6].isoformat()
+    assert out["funding"] == 0
+
+
+def test_inactive_account_is_flat_and_control_pays_costs():
+    d = monthly_bars()
+    cash = evaluate(d, "BTCUSDT", policy="filtered")
+    control = evaluate(d, "BTCUSDT", policy="continuous")
+    assert cash["net"] == cash["entries"] == cash["costs"] == 0
+    assert control["entries"] == 1 and control["net"] == pytest.approx(-9.5)
+
+
+def test_filter_exit_receives_settlement_then_exits_before_high():
+    d = monthly_bars()
+    d.loc[24, "funding_per_unit"] = .2
+    d.loc[59*6, "funding_per_unit"] = -.2
+    d.loc[59*6, "mark_high"] = 1000.
+    out = evaluate(d, "BTCUSDT", policy="filtered", stress=True)
+    assert out["funding"] == pytest.approx(-10)
+    assert out["net"] == pytest.approx(-23.5)
+    assert out["entries"] == 1 and out["exit"] == "FILTER"
+
+
+def test_de_risk_cannot_reenter_on_another_month():
+    d = monthly_bars()
+    d.loc[[24, 250], "funding_per_unit"] = .3
+    d.loc[210, ["mark_close", "mark_high"]] = 260.
+    out = evaluate(d, "BTCUSDT", policy="filtered")
+    assert out["entries"] == 1 and out["exit"] == "DE_RISK"
+    assert out["bar"] == d.timestamp.iloc[211].isoformat()
