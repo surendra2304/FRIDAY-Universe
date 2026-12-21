@@ -298,26 +298,35 @@ def reconcile_paper_fills(
     unreconciled_fills: list[dict[str, Any]] = []
     differences: list[float] = []
     id_counts = Counter(
-        key for fill in fill_list if isinstance(key := fill.get("fill_id"), str) and key
+        key for fill in fill_list if isinstance(key := fill.get("fill_id"), str) and key.strip()
     )
 
     for fill in fill_list:
-        reference_price = None
-        reference_time = None
-        if fill.get("fill_id") in reference_prices:
-            reference_price, reference_time = reference_prices[fill["fill_id"]]
-        reconciled = reconcile_fill(
-            fill,
-            reference_price=reference_price,
-            reference_time=reference_time,
-            tolerance_bps=tolerance_bps,
-            stale_seconds=stale_seconds,
-        )
         fill_id = fill.get("fill_id")
-        if isinstance(fill_id, str) and id_counts[fill_id] > 1:
+        if fill.get("reconciliation_reason") == "corrupt_fill_record":
+            unresolved_reason = "corrupt_fill_record"
+        elif not isinstance(fill_id, str) or not fill_id.strip():
+            unresolved_reason = "invalid_fill_id"
+        elif id_counts[fill_id] > 1:
             # No row in an ambiguous identity group counts as a reconciled fill.
-            reconciled.update(reconciled=False, reconciliation_reason="duplicate_fill_id",
-                              price_difference=None, price_difference_bps=None)
+            unresolved_reason = "duplicate_fill_id"
+        else:
+            unresolved_reason = None
+        if unresolved_reason:
+            reconciled = dict(
+                fill, paper_only=PAPER_ONLY, reconciled=False, reconciliation_reason=unresolved_reason,
+                price_difference=None, price_difference_bps=None,
+                reconciliation_tolerance_bps=tolerance_bps, reconciliation_stale_seconds=stale_seconds,
+            )
+        else:
+            reference_price, reference_time = reference_prices.get(fill_id, (None, None))
+            reconciled = reconcile_fill(
+                fill,
+                reference_price=reference_price,
+                reference_time=reference_time,
+                tolerance_bps=tolerance_bps,
+                stale_seconds=stale_seconds,
+            )
         if reconciled["reconciled"]:
             reconciled_fills.append(reconciled)
         else:

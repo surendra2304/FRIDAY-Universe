@@ -714,3 +714,28 @@ def test_paper_reconciliation_rejects_nonphysical_prices_without_polluting_metri
     assert abs(report["average_price_difference_bps"] - 10) < 1e-8
     assert abs(report["worst_price_difference_bps"] - 10) < 1e-8
     json.dumps(report, allow_nan=False)
+
+
+def test_reconciliation_reports_unidentified_rows_without_losing_valid_fills(tmp_path):
+    import json
+    from paper_engine.paper_fill_reconciliation import reconcile_paper_fills
+
+    base = {
+        "symbol": "BTCUSDT", "side": "BUY", "quantity": 1,
+        "fill_price": 100.1, "reference_price": 100.0, "fill_time": 25, "reference_time": 25,
+        "source": "stratex:paper_shadow",
+    }
+    ledger = tmp_path / "unidentified-ledger.jsonl"
+    rows = [dict(base, fill_id="good"), base] + [
+        dict(base, fill_id=value) for value in (" ", 4, ["not-a-text-id"], {})
+    ]
+    snapshot = "".join(json.dumps(row) + "\n" for row in rows) + "[]\n"
+    ledger.write_text(snapshot)
+    report = reconcile_paper_fills(path=str(ledger), reference_prices={"good": (100, 25)}, tolerance_bps=20)
+    assert report["total_paper_fills"] == 7
+    assert report["reconciled"] == 1
+    assert report["unreconciled"] == 6
+    reasons = [row["reconciliation_reason"] for row in report["unreconciled_fills"]]
+    assert reasons == ["invalid_fill_id"] * 5 + ["corrupt_fill_record"]
+    assert abs(report["average_price_difference_bps"] - 10) < 1e-8
+    assert ledger.read_text() == snapshot
