@@ -123,7 +123,7 @@ def test_livekit_reconnect_rebinds_media_transcripts_and_disconnect_handlers():
     assert "connectingRoomRef.current = fresh;" in voice_call
     assert "connectingRoom?.disconnect();" in voice_call
     assert voice_call.index(
-        "if (intentionalEndRef.current) {\n                await fresh.disconnect();"
+        "if (intentionalEndRef.current || superseded()) {\n                await fresh.disconnect();"
     ) < voice_call.index("await fresh.localParticipant.setMicrophoneEnabled")
     for event in (
         "TrackSubscribed",

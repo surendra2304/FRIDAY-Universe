@@ -75,6 +75,7 @@ async function scenario(name) {
     RoomEvent: new Proxy({}, { get: (_, key) => String(key) }),
     Track: { Kind: { Audio: 'audio' } }, ConnectionState,
     crypto: { randomUUID: () => 'offline-fixture-uuid' },
+    callGenerationRef: {current: 0},
     roomRef, connectingRoomRef, intentionalEndRef, mutedIntentRef, setMuted: noop, setMicPending: noop,
     lastActivityRef: { current: Date.now() }, connectedAtRef: { current: 0 },
     sessionIdRef: { current: '' }, sessionStartRef: { current: Date.now() },
