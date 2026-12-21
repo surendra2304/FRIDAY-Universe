@@ -202,3 +202,49 @@ def test_store_recovery_does_not_claim_a_new_write_for_a_reused_record(
     evidence = fresh.json()["receipt"]["verification_evidence"]
     assert evidence["memory_created"] is True
     assert evidence["durable_write"] is True
+
+
+@pytest.mark.parametrize("action,field", [("recall", "query"), ("store", "content")])
+def test_task_invalid_namespace_never_falls_back_to_default_scope(
+    client, test_db, monkeypatch, action, field,
+):
+    from types import SimpleNamespace
+    from apps.api.routers import v1_task
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    scopes = []
+
+    def search(**kwargs):
+        scopes.append(kwargs["namespace_path"])
+        return []
+
+    def write(**kwargs):
+        scopes.append(kwargs["target_namespace_path"])
+        record = SimpleNamespace(id="synthetic-record", owner_agent="forge", scope="private")
+        return SimpleNamespace(record=record, is_duplicate=False)
+
+    monkeypatch.setattr(v1_task.SearchService, "hybrid_search", search)
+    monkeypatch.setattr(v1_task.MemoryWriteService, "execute_pipeline", write)
+
+    def request(namespace):
+        return client.post("/v1/task/execute", headers={
+            "X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key",
+        }, json={
+            "action": action,
+            "payload": {field: "synthetic memory", "target_namespace_path": namespace},
+        })
+
+    for namespace in ("", "  ", False, [], " memora://forge/private "):
+        response = request(namespace)
+        assert response.status_code == 422, response.text
+        assert response.json()["receipt"] is None
+    assert scopes == []
+
+    response = request("memora://forge/private")
+    assert response.status_code == 200, response.text
+    assert scopes == ["memora://forge/private"]
+    response = request(None)
+    assert response.status_code == 200, response.text
+    assert scopes[-1] == (None if action == "recall" else "memora://forge/general")

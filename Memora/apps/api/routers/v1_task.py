@@ -195,7 +195,18 @@ def execute_task(
     t0 = time.time()
     action = envelope.action.lower().strip()
 
-    if action in _STORE_ACTIONS:
+    namespace = envelope.payload.get("target_namespace_path")
+    if action in (_STORE_ACTIONS | _QUERY_ACTIONS) and namespace is not None and (
+        not isinstance(namespace, str) or not namespace.strip() or namespace != namespace.strip()
+    ):
+        result = TaskResultModel(
+            task_id=envelope.task_id,
+            target_agent=envelope.target_agent,
+            status="ERROR",
+            error="target_namespace_path must be a non-blank string without surrounding whitespace.",
+            execution_time_ms=_elapsed_ms(t0),
+        )
+    elif action in _STORE_ACTIONS:
         result = _execute_store(db, envelope, actor, t0)
     elif action in _QUERY_ACTIONS:
         result = _execute_query(db, envelope, actor, t0)
