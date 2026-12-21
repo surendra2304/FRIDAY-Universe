@@ -587,6 +587,29 @@ async def maybe_deliver_daily_update(
             executed=False,
         )
 
+    # A slow build may finish after quiet hours start or after the day changes.
+    send_time_utc = _utc(now)
+    quiet_now = in_quiet_hours(send_time_utc)
+    if quiet_now or send_time_utc.astimezone(OWNER_TZ).strftime("%Y-%m-%d") != day_ist:
+        reason = "quiet_hours" if quiet_now else "day_changed_before_send"
+        receipt = _finalize_delivery(
+            day_ist,
+            attempt_id,
+            status="not_sent",
+            now_utc=send_time_utc,
+            state_path=state_path,
+            reason=reason,
+            item_count=items,
+            source_gaps=gaps,
+        )
+        return _outcome(
+            status="not_sent",
+            reason=reason,
+            day_ist=day_ist,
+            receipt=receipt,
+            scheduled_time_ist=schedule_text,
+        )
+
     # 6. Send through the existing in-app NotificationManager only.
     notification_id = f"daily_update:{day_ist}"
     metadata = {
@@ -638,7 +661,7 @@ async def maybe_deliver_daily_update(
         day_ist,
         attempt_id,
         status="delivered",
-        now_utc=now_utc,
+        now_utc=send_time_utc,
         state_path=state_path,
         reason=None,
         notification_id=notification_id,

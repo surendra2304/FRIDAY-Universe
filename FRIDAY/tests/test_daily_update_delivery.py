@@ -423,3 +423,25 @@ def test_build_failure_is_not_sent_and_cleanup_removes_test_rows(tmp_path):
     assert cleanup["in_app_notifications"]["pending_daily_update"] == 0
     assert delivery.list_deliveries(state_path) == []
     assert notifications.fetch_pending_notifications(mark_delivered=False) == []
+
+def test_slow_build_cannot_send_after_quiet_hours_begin(tmp_path, monkeypatch):
+    # UTC 16:29 -> 21:59 IST; builder resumes at 22:00 IST.
+    wall = [datetime(2026, 12, 21, 16, 29, tzinfo=UTC)]
+    original_utc = delivery._utc
+    monkeypatch.setattr(delivery, "_utc", lambda value=None: original_utc(wall[0] if value is None else value))
+    manager = _notifications(tmp_path)
+
+    async def slow_builder(_snapshot_utc):
+        await asyncio.sleep(0)
+        wall[0] = datetime(2026, 12, 21, 16, 30, tzinfo=UTC)
+        return _sample_update()
+
+    result = _run(delivery.maybe_deliver_daily_update(
+        manager, builder=slow_builder, state_path=tmp_path / "delivery.json",
+        schedule_time_ist="08:00",
+    ))
+
+    assert result["status"] == "not_sent"
+    assert result["reason"] == "quiet_hours"
+    assert result["receipt"]["retryable"] is True
+    assert delivery.notification_counts(manager)["pending_daily_update"] == 0
