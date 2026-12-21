@@ -442,10 +442,16 @@ export function VoiceCall({
         clearAudioElements();
         setPeerSpeaking(false);
         setMicSpeaking(false);
-        const withinCallBudget = () => Date.now() - connectedAtRef.current < HARD_CAP_MS;
+        // Freeze the quiet deadline from the last owned room. Events from a
+        // room still connecting must not renew permission to reopen the mic.
+        const idleReconnectDeadline = lastActivityRef.current + IDLE_TIMEOUT_MS;
+        const withinReconnectBudget = () => {
+          const now = Date.now();
+          return now < idleReconnectDeadline && now - connectedAtRef.current < HARD_CAP_MS;
+        };
         while (
           ownsCall() && !intentionalEndRef.current && !roomRef.current &&
-          reconnectAttempts < MAX_RECONNECT && withinCallBudget() && Date.now() - lastActivityRef.current < IDLE_TIMEOUT_MS
+          reconnectAttempts < MAX_RECONNECT && withinReconnectBudget()
         ) {
           reconnecting = true;
           reconnectAttempts += 1;
@@ -454,7 +460,7 @@ export function VoiceCall({
           let attemptRoom: Room | null = null;
           try {
             await new Promise((r) => window.setTimeout(r, 1000 * reconnectAttempts));
-            if (!withinCallBudget()) break;
+            if (!withinReconnectBudget()) break;
             if (ownsCall() && !intentionalEndRef.current && !roomRef.current) {
               const fresh = new Room({ adaptiveStream: true, dynacast: true });
               attemptRoom = fresh;
@@ -464,12 +470,12 @@ export function VoiceCall({
               bindDisconnectHandler(fresh);
               await fresh.connect(body.server_url, body.token);
               if (!ownsCall() || intentionalEndRef.current) return;
-              if (!withinCallBudget()) break;
+              if (!withinReconnectBudget()) break;
               if (!mutedRef.current) {
                 await fresh.localParticipant.setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS);
               }
               if (!ownsCall() || intentionalEndRef.current) return;
-              if (!withinCallBudget()) break;
+              if (!withinReconnectBudget()) break;
               if (fresh.state !== ConnectionState.Connected) {
                 throw new Error("The replacement room disconnected during reconnect.");
               }

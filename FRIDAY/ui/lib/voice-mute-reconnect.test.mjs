@@ -76,6 +76,8 @@ function disconnectedHarness(active) {
       let startupFailed = false, startupComplete = true, startupDisconnected = false;
       let reconnecting = false, reconnectAttempts = 0;
       const sessionStartRef = { current: 1 };
+      const lastActivityRef = { current: 1 };
+      const IDLE_TIMEOUT_MS = 3 * 60_000;
       const MAX_RECONNECT = 0;
       ${handlerBody}
     })();`,
@@ -199,7 +201,7 @@ test("stale audio cannot attach or change the replacement room’s playback prom
 });
 
 
-function retryHarness({ outcomes, muted = false, replaceCall = false, ageMs = 0, onBackoff }) {
+function retryHarness({ outcomes, muted = false, replaceCall = false, ageMs = 0, onBackoff, idleAgeMs = 0, connectDelayMs = 0, micDelayMs = 0 }) {
   const state = { attempted: 0, disconnected: 0, publishedMic: 0, settled: 0, delays: [] };
   const roomRef = { current: {} };
   const connectingRoomRef = { current: null };
@@ -211,9 +213,10 @@ function retryHarness({ outcomes, muted = false, replaceCall = false, ageMs = 0,
   let owns = true;
   class Room {
     state = "disconnected";
-    localParticipant = { setMicrophoneEnabled: async () => { state.publishedMic++; } };
+    localParticipant = { setMicrophoneEnabled: async () => { state.publishedMic++; clock += micDelayMs; } };
     async startAudio() {}
     async connect() {
+      clock += connectDelayMs;
       const ok = outcomes[state.attempted++];
       if (!ok) throw new Error("synthetic reconnect failure");
       this.state = "connected";
@@ -224,9 +227,9 @@ function retryHarness({ outcomes, muted = false, replaceCall = false, ageMs = 0,
     /const bindDisconnectHandler = \(targetRoom: Room\) => targetRoom\.on\(RoomEvent\.Disconnected, async \(\) => \{([\s\S]*?)\n      \}\);/,
   )?.[1].replace("let attemptRoom: Room | null", "let attemptRoom");
   const run = new Function("targetRoom", "roomRef", "connectingRoomRef", "intentionalEndRef", "Room",
-    "window", "state", "ownsCall", "mutedRef", "Date", "connectedAtRef", `return (async () => {
+    "window", "state", "ownsCall", "mutedRef", "Date", "connectedAtRef", "idleAgeMs", `return (async () => {
       const sessionStartRef = {current: Date.now()};
-      const lastActivityRef = {current: Date.now()};
+      const lastActivityRef = {current: Date.now() - idleAgeMs};
       const ConnectionState = { Connected: "connected" };
       const body = { server_url: "synthetic", token: "synthetic" };
       const MIC_CAPTURE_OPTIONS = {};
@@ -248,7 +251,7 @@ function retryHarness({ outcomes, muted = false, replaceCall = false, ageMs = 0,
   }};
   return { state, anotherCall, roomRef, connectingRoomRef, connectedAtRef, initialConnectionTime,
     run: () => run(roomRef.current, roomRef, connectingRoomRef, intentionalEndRef, Room,
-      window, state, () => owns, { current: muted }, { now: () => clock }, connectedAtRef) };
+      window, state, () => owns, { current: muted }, { now: () => clock }, connectedAtRef, idleAgeMs) };
 }
 
 test("a failed first reconnect retries once and recovers without publishing a muted mic", async () => {
@@ -463,4 +466,33 @@ test("Cancel call during reconnect backoff prevents another room or mic publish"
   assert.equal(h.state.attempted, 0);
   assert.equal(h.state.publishedMic, 0);
   assert.equal(h.connectingRoomRef.current, null);
+});
+
+
+test("the quiet deadline expiring during backoff does not open another room", async () => {
+  const h = retryHarness({ outcomes: [true], idleAgeMs: 120_000 - 1_000 });
+  await h.run();
+  assert.deepEqual(h.state.delays, [1000]);
+  assert.equal(h.state.attempted, 0);
+  assert.equal(h.state.publishedMic, 0);
+  assert.equal(h.state.settled, 1);
+});
+
+test("the quiet deadline expiring during connect never publishes a mic", async () => {
+  const h = retryHarness({ outcomes: [true], idleAgeMs: 118_000, connectDelayMs: 1_001 });
+  await h.run();
+  assert.equal(h.state.attempted, 1);
+  assert.equal(h.state.publishedMic, 0);
+  assert.equal(h.state.disconnected, 1);
+  assert.equal(h.state.settled, 1);
+});
+
+test("a reconnect that finishes mic setup after the quiet deadline closes its room", async () => {
+  const h = retryHarness({ outcomes: [true], idleAgeMs: 118_000, micDelayMs: 1_001 });
+  await h.run();
+  assert.equal(h.state.attempted, 1);
+  assert.equal(h.state.publishedMic, 1);
+  assert.equal(h.state.disconnected, 1);
+  assert.equal(h.state.settled, 1);
+  assert.equal(h.roomRef.current, null);
 });
