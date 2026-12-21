@@ -16,7 +16,11 @@ import threading
 import time
 from collections import deque
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+try:
+    from datetime import UTC, datetime
+except ImportError:
+    from datetime import datetime, timezone
+    UTC = timezone.utc
 from typing import Any
 
 from app.core.config import settings
