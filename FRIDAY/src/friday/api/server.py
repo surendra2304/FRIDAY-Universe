@@ -7177,6 +7177,76 @@ class _APIAwareStaticFiles(StaticFiles):
             raise
 
 
+# Stage 8 part 3: approve or reject a repair proposal from an in-app notification.
+# The owner key stays server-side; the notification carries a single-use token.
+@app.get("/api/repair-proposals/{proposal_id}/actions/approve")
+@app.post("/api/repair-proposals/{proposal_id}/actions/approve")
+async def approve_repair_proposal_from_notification(
+    proposal_id: str, token: str, request: Request
+) -> dict[str, Any]:
+    from friday.autonomous.repair_proposals import RepairProposalStore
+
+    store = RepairProposalStore()
+    try:
+        record = store.approve_from_notification(proposal_id, token)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        detail = str(exc)
+        status_code = 404 if "unknown proposal" in detail else 400
+        raise HTTPException(status_code=status_code, detail=detail)
+    return record.to_dict()
+
+
+@app.get("/api/repair-proposals/{proposal_id}/actions/reject")
+@app.post("/api/repair-proposals/{proposal_id}/actions/reject")
+async def reject_repair_proposal_from_notification(
+    proposal_id: str, token: str, request: Request, reason: str = "rejected via notification"
+) -> dict[str, Any]:
+    from friday.autonomous.repair_proposals import RepairProposalStore
+
+    store = RepairProposalStore()
+    try:
+        record = store.reject_from_notification(proposal_id, token, reason)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except ValueError as exc:
+        detail = str(exc)
+        status_code = 404 if "unknown proposal" in detail else 400
+        raise HTTPException(status_code=status_code, detail=detail)
+    return record.to_dict()
+
+
+@app.post("/api/repair-proposals/{proposal_id}/sentinel-review")
+async def run_repair_proposal_sentinel_review(
+    proposal_id: str, request: Request, _: None = Depends(_require_control_access)
+) -> dict[str, Any]:
+    from friday.autonomous.repair_proposals import RepairProposalStore
+    from friday.observability.notifications import NotificationManager
+
+    store = RepairProposalStore()
+    notifications = NotificationManager()
+    try:
+        notifications.enable_persistence_safely()
+    except Exception:
+        pass
+    try:
+        record = store.record_sentinel_decision(
+            proposal_id,
+            decider=lambda: {
+                "result": "needs_review",
+                "audit_id": f"audit_{proposal_id}",
+                "rule": "owner_review",
+                "reason": "needs owner approval",
+            },
+            notifications=notifications,
+            action_base_url="",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return record.to_dict()
+
+
 # Read-back surface for propose-only repair proposals (Stage 8).
 @app.get("/api/repair-proposals")
 @app.get("/v1/repair-proposals")
