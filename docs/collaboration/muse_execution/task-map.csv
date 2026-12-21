@@ -3106,3 +3106,6 @@ expansion,redesign/expansion.md#FU-X88,FU-X88,Estimate the effect of a fixed fun
 expansion,redesign/expansion.md#FU-X89,FU-X89,Preserve reminder confirmation across reader cancellation,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X90,FU-X90,Keep voice transcripts truthful through reconnection,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X91,FU-X91,Prevent the microphone reactivating after a muted reconnect,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X92,FU-X92,Keep the daily briefing schedule discoverable,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X93,FU-X93,Measure regional YouTube chart momentum across review runs,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X94,FU-X94,Detect offsetting demo close differences,new scoped integration task,claimed,,,verify independently
