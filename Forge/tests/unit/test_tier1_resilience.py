@@ -24,14 +24,32 @@ def test_client():
     return TestClient(app, raise_server_exceptions=False)
 
 
-def test_health_liveness_probe_contract(test_client: TestClient):
-    """GET /health must return 200 with status=ok, service=forge, and process_liveness evidence."""
+@pytest.mark.parametrize("connected", [True, False])
+def test_health_liveness_probe_contract(test_client: TestClient, monkeypatch, connected):
+    from contextlib import asynccontextmanager
+    from unittest.mock import AsyncMock
+    from app.api import health
+
+    @asynccontextmanager
+    async def connection():
+        if not connected:
+            raise ConnectionError("offline fixture")
+        conn = AsyncMock()
+        conn.execute.return_value.fetchone.return_value = {"one": 1}
+        yield conn
+
+    monkeypatch.setattr(health.db_manager, "connection", connection)
+    monkeypatch.setattr(health, "ping_statement", lambda _: "SELECT 1")
     resp = test_client.get("/health")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["status"] in ("ok", "healthy")
+    assert data["status"] == ("ok" if connected else "degraded")
+    assert data["database_connected"] is connected
+    db = data["capabilities"]["database"]
+    assert db["state"] == ("ok" if connected else "unavailable")
+    assert db["checked_at"]
     assert data["service"] == "forge"
-    assert data["evidence_class"] == "process_liveness"
+    assert data["evidence_class"] == "capability_report"
     assert "uptime_seconds" in data
     assert "observed_at" in data
 
