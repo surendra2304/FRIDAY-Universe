@@ -334,3 +334,11 @@ PR #4531. 19 failures reproduced. 162 focused tests passed on the branch and 169
 
 ### FU-X105 — Require complete order-pair evidence for demo protective exits
 PR #4532. 12 failed checks reproduced before repair. 125 targeted tests passed. Three previously missing demo order pairs were verified in read-only historical replay. No earlier ledger records changed. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X103 through FU-X105 integration evidence · 2026-12-21
+
+[Run 50889586835](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/50889586835) on `653aeeaa8` finished with 13 passing jobs and Docker skipped. [Stratex](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/50889586835/job/157082367687) passed 813 tests, also reproduced locally. This checkout contains the test adapter updates in `2237e9dff` for the governance and trading equity suites. Preserve them when integrating their branches. The earlier run failed because these fixtures did not implement the new protection read.
+
+A supplementary replay of the same frozen rules using earlier_history and the same cost scenarios covered 16 BTC and ETH combinations in 2022–23. SOL settlement intervals are unsupported in this period. The two-candle filtered ETH return under stress changed from +0.80% in the separate 2026 study to −0.65% in the earlier study. No strategy promoted.
+
+Review #4528 before refreshing #4525 against main. #4531 and #4532 build on the protection branch. #4530 is offline research stacked on #4515. For the running demo, require a reviewed build, broker and local exposure parity, confirmed exits, recovery from delayed fills and a fail-closed rehearsal with no new orders before reconsidering the pause. The shared cap covers ordinary Binance demo daemon signals only. Other entry paths need separate evidence. Do not deploy the combined test checkout as a fleet release.
