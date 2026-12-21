@@ -211,6 +211,9 @@ def test_local_only_resyncs_when_shared_store_recovers(tmp_path, stub_memora):
         assert res["cloud"] is False
         assert res["sync_pending"] is True
         assert res["sync_error"] == "HTTP 500"
+        assert res["storage_backend"] == "sqlite"
+        assert res["owner_agent"] == "friday"
+        assert res["scope"] == "PRIVATE"
         rows = _local_rows(db_path)
         assert len(rows) == 1 and rows[0][2] == "active"
         local_id = rows[0][0]

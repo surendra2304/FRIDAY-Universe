@@ -2191,7 +2191,14 @@ class MemoraClient:
             )
             created_ids.append(mid_ep)
 
-            return {"status": "success", "memory_ids": created_ids, "facts_extracted": len(facts)}
+            return {
+                "status": "success",
+                "memory_ids": created_ids,
+                "facts_extracted": len(facts),
+                "storage_backend": self._backend,
+                "owner_agent": agent_name.lower().strip(),
+                "scope": "PRIVATE",
+            }
         except Exception as e:
             logger.error(f"Local storage error: {e}")
             return {"status": "error", "error": str(e)}
@@ -2214,7 +2221,13 @@ class MemoraClient:
                 importance,
                 now_iso,
             )
-            return {"status": "success", "id": mid}
+            return {
+                "status": "success",
+                "id": mid,
+                "storage_backend": self._backend,
+                "owner_agent": agent_name.lower().strip(),
+                "scope": "PRIVATE",
+            }
         except Exception as e:
             return {"status": "error", "error": str(e)}
 
@@ -2398,7 +2411,16 @@ class MemoraClient:
                 0.99,
                 now_iso,
             )
-            return {"status": "success", "id": mid, "memory_type": "experience", "content": content_text, "rule": rule}
+            return {
+                "status": "success",
+                "id": mid,
+                "memory_type": "experience",
+                "content": content_text,
+                "rule": rule,
+                "storage_backend": self._backend,
+                "owner_agent": agent_name.lower().strip(),
+                "scope": "PRIVATE",
+            }
         except Exception as e:
             logger.error(f"Local learn-outcome record failed: {e}")
             return {"status": "error", "message": str(e)}
