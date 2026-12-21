@@ -174,6 +174,9 @@ class _GateAdapter:
 class _GateEngine:
     def __init__(self):
         self.venues = {"binance_futures": _GateAdapter()}
+        # No existing exposure in this fee comparison. A missing book blocks entry.
+        self.positions = {}
+        self.position_strategy = {}
         self.orders = []
 
     def can_open_position(self, venue):
