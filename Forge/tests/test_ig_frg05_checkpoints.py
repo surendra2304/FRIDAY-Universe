@@ -126,3 +126,22 @@ def test_digest_states_truncation(project):
     digest = project_context_digest(proj, max_files=1)
     assert "not shown" in digest
     assert "showing 1" in digest
+
+
+@pytest.mark.parametrize("damage", ["missing", "corrupt"])
+def test_invalid_backup_is_detected_before_rollback_touches_project(project, damage):
+    proj, store = project
+    checkpoint = create_checkpoint(proj, store)
+    _write(proj, "main.py", "print('new work')\n")
+    _write(proj, "notes.txt", "uncommitted notes\n")
+    snapshot = project_snapshot(proj)
+    stored = store / checkpoint.id / "files" / "main.py"
+    if damage == "missing":
+        stored.unlink()
+    else:
+        stored.write_text("corrupt but readable\n", encoding="utf-8")
+
+    with pytest.raises(CheckpointError):
+        rollback(proj, store, checkpoint.id)
+
+    assert project_snapshot(proj) == snapshot

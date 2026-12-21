@@ -30,6 +30,7 @@ them cannot be checkpointed and the refusal is explicit.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -221,18 +222,30 @@ def rollback(project: Path, store_root: Path, checkpoint_id: str) -> CheckpointD
     then: Dict[str, str] = dict(manifest["files"])
     undone = diff_since_checkpoint(project, store_root, checkpoint_id)
     files_dir = _store_dir(store_root, checkpoint_id) / "files"
+    # Validate every required copy before touching the working tree.
+    # An incomplete or damaged backup must not remove newer local work.
+    restore_paths = undone.modified + undone.deleted
+    for rel in restore_paths:
+        source = files_dir / rel
+        try:
+            with source.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        except OSError as exc:
+            raise CheckpointError(
+                f"checkpoint {checkpoint_id} cannot read its stored copy of {rel}"
+            ) from exc
+        if digest != then[rel]:
+            raise CheckpointError(
+                f"checkpoint {checkpoint_id} stored copy does not match its manifest: {rel}"
+            )
     # Remove files added since the checkpoint.
     for rel in undone.added:
         target = project / rel
         if target.is_file() and not target.is_symlink():
             target.unlink()
     # Restore modified and deleted files from the stored copies.
-    for rel in undone.modified + undone.deleted:
+    for rel in restore_paths:
         source = files_dir / rel
-        if not source.is_file():
-            raise CheckpointError(
-                f"checkpoint {checkpoint_id} is missing its stored copy of {rel}"
-            )
         target = project / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
