@@ -373,3 +373,29 @@ def test_legacy_checkpoint_without_executable_metadata_is_still_usable(project):
     _write(proj, "main.py", "modified content")
     assert rollback(proj, store, checkpoint.id).modified == ["main.py"]
     assert (proj / "main.py").read_text() == "print('v1')\n"
+
+
+@pytest.mark.parametrize("change", ["new_file", "edited_after_copy"])
+def test_checkpoint_declines_project_drift_before_publication(project, monkeypatch, change):
+    from app.execution import checkpoints
+
+    proj, store = project
+    original_copy = checkpoints.shutil.copyfile
+
+    def copy_with_editor_activity(source, target):
+        result = original_copy(source, target)
+        if source.name == "main.py":
+            if change == "new_file":
+                _write(proj, "new.py", "X = 2\n")
+            else:
+                _write(proj, "main.py", "print('edited')\n")
+        return result
+
+    with monkeypatch.context() as edit:
+        edit.setattr(checkpoints.shutil, "copyfile", copy_with_editor_activity)
+        with pytest.raises(CheckpointError, match="project changed"):
+            create_checkpoint(proj, store)
+    assert list_checkpoints(store) == []
+    recovered = create_checkpoint(proj, store)
+    assert recovered.snapshot == project_snapshot(proj)["files"]
+    assert diff_since_checkpoint(proj, store, recovered.id).is_clean

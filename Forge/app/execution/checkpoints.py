@@ -215,7 +215,16 @@ def create_checkpoint(project: Path, store_root: Path, label: str = "") -> Check
                     f"project changed while capturing checkpoint {checkpoint_id}: {rel}"
                 )
 
-        if _executable_bits(project, snapshot["files"]) != executable_bits:
+        # A copy can match its starting digest even if an editor changes
+        # that file after it was copied, or adds another file mid-capture.
+        try:
+            final_files = project_snapshot(project)["files"]
+            final_bits = _executable_bits(project, final_files)
+        except (OSError, ValueError) as exc:
+            raise CheckpointError(f"project changed while capturing checkpoint {checkpoint_id}") from exc
+        if final_files != snapshot["files"]:
+            raise CheckpointError(f"project changed while capturing checkpoint {checkpoint_id}")
+        if final_bits != executable_bits:
             raise CheckpointError(f"project executable bits changed while capturing checkpoint {checkpoint_id}")
         manifest = {
             "version": 1,
