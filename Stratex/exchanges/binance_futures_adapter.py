@@ -17,7 +17,7 @@ import math
 import time
 import hmac
 import hashlib
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode, quote
 
@@ -815,9 +815,21 @@ class BinanceFuturesAdapter(BaseExchange):
         mark = Decimal(pos["markPrice"])
         if not all(v.is_finite() and v > 0 for v in (qty, price, trigger, mark)):
             return False
+        position_price = Decimal(pos["entryPrice"])
+        if position_price != price:
+            # A multi-fill order may truncate avgPrice. Require the independent
+            # quote total to reconstruct both prices, never a percentage tolerance.
+            if not entry.get("cumQuote") or price.as_tuple().exponent > -4:
+                return False
+            quote = Decimal(str(entry["cumQuote"]))
+            if not quote.is_finite() or quote <= 0:
+                return False
+            weighted = quote / qty
+            if (weighted.quantize(price, rounding=ROUND_DOWN) != price
+                    or weighted.quantize(Decimal("1e-11")) != position_price):
+                return False
         above = short == (params["type"] == "STOP_MARKET")
         return (Decimal(pos["positionAmt"]) == (-qty if short else qty)
-                and Decimal(pos["entryPrice"]) == price
                 and abs(int(pos["updateTime"]) - int(entry["updateTime"])) <= 100
                 and (trigger > mark if above else trigger < mark))
 
