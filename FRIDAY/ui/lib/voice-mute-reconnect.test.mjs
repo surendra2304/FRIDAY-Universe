@@ -140,15 +140,15 @@ function mediaHarness() {
       async startAudio() { this.attempts++; },
     };
     bind(room, roomRef, connectingRoomRef, intentionalEndRef, { Kind: { Audio: "audio" } },
-      new Proxy({}, { get: (_, event) => event }), { body: { appendChild: (el) => children.push(el) } },
+      new Proxy({}, { get: (_, event) => event }), { body: { appendChild: (el) => { el.isConnected = true; children.push(el); } } },
       (v) => blocked.push(v), (turn) => turns.push(turn), () => ({ role: "agent", label: "FRIDAY" }),
       { current: 0 }, { current: 0 }, (v) => speaking.push(v), () => {}, () => {}, "test-owner-transcript");
     return room;
   };
   const fixtureTrack = () => {
     let reject;
-    const element = { setAttribute() {}, play: () => new Promise((_, fail) => { reject = fail; }) };
-    return { kind: "audio", attachedElements: [], attach: () => element,
+    const element = { isConnected: false, setAttribute() {}, remove() { this.isConnected = false; }, play: () => new Promise((_, fail) => { reject = fail; }) };
+    return { kind: "audio", attachedElements: [], attach: () => element, detach: () => [element],
       failPlay: () => reject(new Error("autoplay blocked")) };
   };
   return { turns, speaking, blocked, children, roomRef, connectingRoomRef, intentionalEndRef, makeRoom, fixtureTrack };
@@ -343,4 +343,18 @@ test("two immediate starts open only one room and publish the mic once", async (
   await Promise.all([opened, duplicate]);
   assert.equal(h.rooms.length, 1);
   assert.deepEqual(h.state, { status: "connected", connects: 1, mic: 1 });
+});
+
+test("unsubscribing pending audio does not show an autoplay warning in the same room", async () => {
+  const h = mediaHarness();
+  const room = h.makeRoom();
+  h.roomRef.current = room;
+  const pending = h.fixtureTrack();
+  room.emit("TrackSubscribed", pending);
+  room.emit("TrackUnsubscribed", pending);
+  pending.failPlay();
+  await Promise.resolve();
+  assert.equal(h.children[0].isConnected, false);
+  assert.deepEqual(h.blocked, []);
+  assert.equal(room.attempts, 0);
 });

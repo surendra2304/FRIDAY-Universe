@@ -288,7 +288,8 @@ export function VoiceCall({
           element.volume = 1.0;
           document.body.appendChild(element);
           element.play().catch(() => {
-            if (!ownsMedia()) return;
+            // Unsubscribing removes the element and can reject its pending play().
+            if (!ownsMedia() || !element.isConnected) return;
             setAudioBlocked(true);
             void targetRoom.startAudio().catch(() => {});
           });
