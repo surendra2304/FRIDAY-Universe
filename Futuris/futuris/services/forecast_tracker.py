@@ -301,6 +301,7 @@ def build_probability_score_report(
         "conflicting_forecast_pair": 0,
     }
     contributions: dict[UUID, tuple[float, bool, datetime, datetime, datetime, str, str]] = {}
+    counts: dict[UUID, int] = {}
     conflicts: set[UUID] = set()
 
     for forecast, outcome in pairs:
@@ -352,8 +353,8 @@ def build_probability_score_report(
         if not isinstance(forecast_id, UUID) or getattr(outcome, "forecast_id", None) != forecast_id:
             excluded["invalid_forecast_pair"] += 1
             continue
+        counts[forecast_id] = counts.get(forecast_id, 0) + 1
         if forecast_id in conflicts:
-            excluded["conflicting_forecast_pair"] += 1
             continue
         candidate = (
             probability, outcome.event_occurred, as_of, expires_at, resolved_at,
@@ -362,12 +363,15 @@ def build_probability_score_report(
         previous = contributions.get(forecast_id)
         if previous is None:
             contributions[forecast_id] = candidate
-        elif candidate == previous:
-            excluded["duplicate_forecast_pair"] += 1
-        else:
+        elif candidate != previous:
             del contributions[forecast_id]
             conflicts.add(forecast_id)
-            excluded["conflicting_forecast_pair"] += 2
+
+    # Classify the entire replay group after seeing all its eligible rows.
+    # Identical rows in a conflicting group are conflicting evidence, not
+    # benign duplicates, regardless of repository iteration order.
+    excluded["duplicate_forecast_pair"] = sum(counts[fid] - 1 for fid in contributions)
+    excluded["conflicting_forecast_pair"] = sum(counts[fid] for fid in conflicts)
 
     probs = [item[0] for item in contributions.values()]
     actuals = [item[1] for item in contributions.values()]

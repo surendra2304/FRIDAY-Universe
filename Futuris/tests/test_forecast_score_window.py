@@ -232,3 +232,28 @@ def test_conflicting_replays_and_mismatched_ids_are_not_scored(monkeypatch):
         assert report["sample"]["excluded"]["conflicting_forecast_pair"] == 3
         assert report["sample"]["excluded"]["invalid_forecast_pair"] == 1
         assert report["skill_claim_allowed"] is False
+
+
+def test_conflict_exclusion_counts_are_independent_of_replay_order(monkeypatch):
+    at = STAGE5_SAMPLE_START_UTC + timedelta(days=1)
+    original = _pair(at)
+    contradiction = (original[0], SimpleNamespace(**vars(original[1])))
+    contradiction[1].event_occurred = False
+    independent = _pair(at, False)
+    scorer = forecasts.build_probability_score_report
+    monkeypatch.setattr(forecasts, "build_probability_score_report", lambda rows: scorer(
+        rows, now=STAGE5_SAMPLE_END_UTC,
+    ))
+    for rows in (
+        [original, original, contradiction],
+        [contradiction, original, original],
+        [original, contradiction, original],
+    ):
+        report = asyncio.run(forecasts.get_forecast_score(
+            None, _OutcomeStore([*rows, independent, independent]),
+        ))
+        assert report["sample"]["excluded"]["conflicting_forecast_pair"] == 3
+        assert report["sample"]["excluded"]["duplicate_forecast_pair"] == 1
+        assert report["resolved_count"] == 1
+        assert report["brier_score"] == 0.0625
+        assert report["skill_claim_allowed"] is False
