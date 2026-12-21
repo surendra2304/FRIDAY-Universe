@@ -299,3 +299,18 @@ PR #4515. 51 tests passed. 228 archive hashes verified. ETH lost money and BTC h
 
 ### FU-X97 — Prevent canceled voice sessions from interfering with redial
 PR #4517. Three Chromium regressions reproduced before repair. Eight isolated browser cases and 13 startup cases passed. Integrated with #4509 and #4506 all 73 selected Python voice tests passed. No real audio. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X98 — Reject incomplete exposure when sizing a demo entry
+PR #4525. 16 sizing failures reproduced before repair. The final three focused files passed 87 tests including the protective order cases below. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X99 — Count only the latest verifiable public reach
+PR #4527. 40 tests passed separately on the branch and integration checkout. Includes owner-only review and isolated upload history. Storage migration pending. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X100 — Protect filled demo entries after a rejected exit
+PR #4525. Repeated missed exits confirmed on demo. Manual restoration and broker readback are separate from patch verification. New demo entries paused. Truncated-price regression failed before repair and passed alongside three negative controls. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X101 — End microphone capture after cancelled permission or failed reconnect
+PR #4526. 16 simulated Chromium cases, 13 startup cases, 8 UI and 90 Python tests passed in combination. No physical microphone used. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X102 — Distinguish process, configuration and dependency evidence
+PR #4528. Eight targeted local checks passed across five agents. The original failures were in run 50823268216. Implemented and locally tested. Independent review, merge, deployment and production verification pending.

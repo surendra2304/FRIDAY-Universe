@@ -79,3 +79,8 @@
 - **[FU-X95](redesign/expansion.md#FU-X95)** · Compare protective stops adjusted for settled funding.
 - **[FU-X96](redesign/expansion.md#FU-X96)** · Challenge the frozen rule against separate earlier history.
 - **[FU-X97](redesign/expansion.md#FU-X97)** · Prevent canceled voice sessions from interfering with redial.
+- **[FU-X98](redesign/expansion.md#FU-X98)** · Reject incomplete exposure when sizing a demo entry.
+- **[FU-X99](redesign/expansion.md#FU-X99)** · Count only the latest verifiable public reach.
+- **[FU-X100](redesign/expansion.md#FU-X100)** · Protect filled demo entries after a rejected exit.
+- **[FU-X101](redesign/expansion.md#FU-X101)** · End microphone capture after cancelled permission or failed reconnect.
+- **[FU-X102](redesign/expansion.md#FU-X102)** · Distinguish process, configuration and dependency evidence.
