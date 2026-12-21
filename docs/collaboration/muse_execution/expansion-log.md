@@ -73,3 +73,6 @@
 - **[FU-X89](redesign/expansion.md#FU-X89)** · Preserve reminder confirmation across reader cancellation.
 - **[FU-X90](redesign/expansion.md#FU-X90)** · Keep voice transcripts truthful through reconnection.
 - **[FU-X91](redesign/expansion.md#FU-X91)** · Prevent the microphone reactivating after a muted reconnect.
+- **[FU-X92](redesign/expansion.md#FU-X92)** · Keep the daily briefing schedule discoverable.
+- **[FU-X93](redesign/expansion.md#FU-X93)** · Measure regional YouTube chart momentum across review runs.
+- **[FU-X94](redesign/expansion.md#FU-X94)** · Detect offsetting demo close differences.

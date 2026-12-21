@@ -528,52 +528,17 @@ def utc_today() -> date:
     return datetime.now(timezone.utc).date()
 
 
-def _observed_growth(videos, observed, state):
-    """Track bounded samples of cumulative public view counts across cycles."""
-    stamp = observed.timestamp()
-    previous = state.get("youtube_observations")
-    samples = {}
-    rates = {}
-    if isinstance(previous, dict):
-        for key, sample in previous.items():
-            if not isinstance(sample, dict):
-                continue
-            at, views = sample.get("at"), sample.get("views")
-            if (type(at) in (int, float) and 0 <= stamp - at <= 86400
-                    and type(views) is int and 0 < views < 2**63):
-                samples[key] = sample
-    for video in videos:
-        key, views = video.video_id, video.view_count
-        if not key or type(views) is not int or not 0 < views < 2**63:
-            continue
-        old = samples.get(key)
-        if old and views >= old["views"]:
-            elapsed = stamp - old["at"]
-            if elapsed < 900:
-                # Avoid tiny denominators and keep the original baseline.
-                last = old.get("rate")
-                if type(last) in (int, float) and 0 <= last < 2**63:
-                    rates[key] = last
-                continue
-            rates[key] = round((views - old["views"]) * 3600 / elapsed, 2)
-        # A downward correction starts a fresh baseline.
-        samples[key] = {"at": stamp, "views": views, "rate": rates.get(key)}
-    newest = sorted(samples, key=lambda key: samples[key]["at"], reverse=True)[:512]
-    state["youtube_observations"] = {key: samples[key] for key in newest}
-    state["observed_views_per_hour"] = {key: rates[key] for key in newest if key in rates}
-    return rates
-
-
 def rank_for_audition(candidates, *, now=None, state=None) -> list[Candidate]:
     """Prioritize recent YouTube views/hour while preserving non-YouTube slots."""
-    from app.services.youtube_api_discovery import _recent_speed
+    from app.services.youtube_api_discovery import _recent_speed, observed_growth
 
     observed = now or datetime.now(timezone.utc)
     ranked = sorted(candidates, key=lambda item: item.score, reverse=True)
     slots = [i for i, item in enumerate(ranked)
              if getattr(item, "source_platform", "youtube") == "youtube"]
 
-    rates = _observed_growth((ranked[i] for i in slots), observed, state) if state is not None else {}
+    counts = ((ranked[i].video_id, ranked[i].view_count) for i in slots)
+    rates = observed_growth(counts, observed, state) if state is not None else {}
 
     def priority(item):
         speed = rates.get(item.video_id)

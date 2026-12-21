@@ -281,3 +281,12 @@ PR #4506. 8 JS checks, 72 Python tests, 12 isolated startup scenarios, TypeScrip
 
 ### FU-X91 — Prevent the microphone reactivating after a muted reconnect
 PR #4507. Reproduced unintended activation before repair. 5 Chromium cases, 13 startup scenarios, 24 Python tests, TypeScript and targeted lint passed against the main-based fix. No production microphone used. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X92 — Keep the daily briefing schedule discoverable
+PR #4509. Settings regression on main reproduced and 43 local checks passed. Documentation only. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X93 — Measure regional YouTube chart momentum across review runs
+PR #4511. 84 tests passed. Two private chart captures produced 38 measured rates. No downloads, upload or release. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X94 — Detect offsetting demo close differences
+PR #4512. 105 local reconciliation and ledger tests passed. Read-only demo probe found three divergent groups. No trade or ledger edits. Implemented and locally tested. Independent review, merge, deployment and production verification pending.

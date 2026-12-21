@@ -959,3 +959,25 @@ def test_aged_demo_entries_are_independent_bounded_evidence():
     result = check(reader, [dict(row, entry_order_id=str(i+1)) for i in range(12)], recent, now)
     assert result["deferred"] == 4
     assert reader.calls == 14
+
+
+def test_wallet_detects_offsetting_symbol_and_midnight_booking_gaps():
+    rows = [dict(time=1000, incomeType="TRANSFER", asset="USDT", income="5000", tranId=0)]
+    rows.extend(dict(time=t, incomeType="REALIZED_PNL", asset="USDT", income=v, symbol=s)
+                for t, s, v in [(2000, "AAA", "7"), (3000, "AAA", "1"),
+                                (4000, "BBB", "-3"), (86400001, "AAA", "-5")])
+    account = {"assets": [{"asset": "USDT", "walletBalance": "5000"}]}
+    fills = [dict(venue="binance_futures", exit_time=10, gross_pnl=0, net_pnl=0, symbol="AAA")]
+    report = job.demo_wallet_window(account, rows, fills)
+    assert report["gross_residual"] == 0
+    assert report["status"] == "DISCREPANCY"
+    gaps = report["gross_buckets"]
+    assert [(g["utc_date"], g["symbol"], g["delta"]) for g in gaps] == [
+        ("1970-01-01", "AAA", 8), ("1970-01-01", "BBB", -3), ("1970-01-02", "AAA", -5)]
+    assert gaps[0]["missing_exit_ids"] == 1
+    assert gaps[0]["income_events"] == 2
+    assert gaps[1]["ledger_closes"] == 0
+    assert job.demo_wallet_window(account, list(reversed(rows)), fills) == report
+    matched = [dict(fills[0], gross_pnl=r["income"], net_pnl=r["income"],
+                    symbol=r["symbol"], exit_time=r["time"]/1000) for r in rows[1:]]
+    assert job.demo_wallet_window(account, rows, matched)["gross_buckets"] == []

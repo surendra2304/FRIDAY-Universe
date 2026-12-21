@@ -1072,6 +1072,21 @@ def demo_wallet_window(account, income_rows, fills):
         grant = max(grants, key=lambda r: int(r["time"]))
         reset = int(grant["time"])
         totals = dict.fromkeys(("REALIZED_PNL", "COMMISSION", "FUNDING_FEE"), Decimal(0))
+        # This diagnostic is intentionally coarser than order matching.
+        # A midnight booking delay can split one close across two UTC days.
+        # Report both sides for review, never assign orders or rewrite fills.
+        buckets = {}
+
+        def bucket(row, millis):
+            day = _iso_utc(float(millis))[:10]
+            symbol = row.get("symbol") or ""
+            if not isinstance(symbol, str):
+                raise ValueError("invalid symbol")
+            return buckets.setdefault((day, symbol), {
+                "utc_date": day, "symbol": symbol, "delta": Decimal(0),
+                "income_events": 0, "ledger_closes": 0, "missing_exit_ids": 0,
+            })
+
         for row in rows:
             ts = int(row["time"])
             if ts < reset:
@@ -1080,23 +1095,36 @@ def demo_wallet_window(account, income_rows, fills):
                 continue
             if ts == reset or row["incomeType"] not in totals:
                 return {"status": "UNAVAILABLE", "reason": "ambiguous reset or additional cash flow"}
-            totals[row["incomeType"]] += amount(row["income"])
+            value = amount(row["income"])
+            totals[row["incomeType"]] += value
+            if row["incomeType"] == "REALIZED_PNL":
+                item = bucket(row, ts)
+                item["delta"] += value
+                item["income_events"] += 1
         closes = [f for f in fills if f.get("venue") == "binance_futures"
                   and f.get("record_type", "FILL") == "FILL"
                   and amount(f["exit_time"]) * 1000 > reset]
+        for fill in closes:
+            item = bucket(fill, amount(fill["exit_time"]) * 1000)
+            item["delta"] -= amount(fill["gross_pnl"])
+            item["ledger_closes"] += 1
+            item["missing_exit_ids"] += int(not fill.get("order_id"))
         gross = sum(amount(f["gross_pnl"]) for f in closes)
         ledger = sum(amount(f["net_pnl"]) for f in closes)
-    except (InvalidOperation, ValueError, KeyError, TypeError, StopIteration, OverflowError):
+    except (InvalidOperation, ValueError, KeyError, TypeError, StopIteration, OverflowError, OSError):
         return {"status": "UNAVAILABLE", "reason": "missing or invalid wallet, reset or fill data"}
     net = sum(totals.values())
     residual = wallet - 5000 - net
     gross_gap = totals["REALIZED_PNL"] - gross
-    matched = max(abs(residual), abs(gross_gap)) < Decimal("0.01")
+    gaps = [dict(item, delta=float(item["delta"])) for _, item in sorted(buckets.items())
+            if abs(item["delta"]) >= Decimal("0.01")]
+    matched = not gaps and max(abs(residual), abs(gross_gap)) < Decimal("0.01")
     return {
         "status": "MATCHED" if matched else "DISCREPANCY",
         "reset_ms": reset, "ledger_closes": len(closes),
         "wallet_balance": float(wallet), "wallet_residual": float(residual),
         "income_usdt": {k: float(v) for k, v in totals.items()},
+        "gross_buckets": gaps,
         "gross_residual": float(gross_gap), "net_after_costs": float(net),
         # Signed components sum to income net minus ledger net. Wallet drift
         # stays separate. Commission can include entries still open, whereas
