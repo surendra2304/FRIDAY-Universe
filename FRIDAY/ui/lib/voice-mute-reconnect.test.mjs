@@ -147,7 +147,7 @@ function mediaHarness() {
     };
     bind(room, roomRef, connectingRoomRef, intentionalEndRef, { Kind: { Audio: "audio" } },
       new Proxy({}, { get: (_, event) => event }), { body: { appendChild: (el) => { el.isConnected = true; children.push(el); } } },
-      (v) => blocked.push(v), (turn) => turns.push(turn), () => ({ role: "agent", label: "FRIDAY" }),
+      (v) => blocked.push(v), (turn) => turns.push(turn), () => ({ role: "friday", label: "FRIDAY" }),
       lastActivityRef, lastVoiceRef, (v) => speaking.push(v), () => {}, () => {}, "test-owner-transcript",
       { now: () => clock.now });
     return room;
@@ -177,7 +177,7 @@ test("only the current voice room can add Telugu or English turns and speaking s
   replacement.emit("ActiveSpeakersChanged", [{ identity: "current-agent" }]);
   h.intentionalEndRef.current = true;
   replacement.emit("TranscriptionReceived", [{ id: "ended", text: "after hangup", final: true }]);
-  assert.deepEqual(h.turns.map(({id, text}) => [id, text]), [["te", "నమస్కారం"], ["en", "I’m back."]]);
+  assert.deepEqual(h.turns.map(({id, text}) => [id, text]), [["friday:te", "నమస్కారం"], ["friday:en", "I’m back."]]);
   assert.deepEqual(h.speaking, [true]);
 });
 
@@ -572,4 +572,18 @@ test("a quiet successful reconnect keeps the existing idle deadline", async () =
   assert.equal(h.roomRef.current.state, "connected");
   assert.equal(h.state.publishedMic, 1);
   assert.equal(h.lastActivityRef.current, lastSpeech);
+});
+
+test("owner and FRIDAY captions with the same source ID stay separate", () => {
+  const h = mediaHarness();
+  const room = h.makeRoom();
+  h.roomRef.current = room;
+  const owner = (text, final) => room.emit("DataReceived",
+    new TextEncoder().encode(JSON.stringify({ id: "shared", text, final })),
+    null, null, "test-owner-transcript");
+  owner("నా ప్రశ్న", false);
+  room.emit("TranscriptionReceived", [{ id: "shared", text: "My answer", final: true }]);
+  owner("నా ప్రశ్న ఏమిటి?", true);
+  assert.equal(h.turns[0].id, h.turns[2].id);
+  assert.notEqual(h.turns[0].id, h.turns[1].id);
 });

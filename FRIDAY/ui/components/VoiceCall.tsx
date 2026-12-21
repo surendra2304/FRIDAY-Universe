@@ -324,7 +324,8 @@ export function VoiceCall({
           for (const segment of segments) {
             if (!segment.text) continue;
             onLiveTurn?.({
-              id: segment.id,
+              // SDK segment IDs and owner data-channel IDs are independent.
+              id: `${speaker.role}:${segment.id}`,
               role: speaker.role,
               speakerLabel: speaker.label,
               text: segment.text,
@@ -342,7 +343,7 @@ export function VoiceCall({
             };
             if (typeof turn.id === "string" && typeof turn.text === "string" && turn.text) {
               onLiveTurn?.({
-                id: turn.id,
+                id: `owner:${turn.id}`,
                 role: "owner",
                 speakerLabel: "Surendra",
                 text: turn.text,
