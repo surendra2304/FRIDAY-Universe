@@ -189,13 +189,21 @@ async def liveness_probe():
     at https://friday-universe.duckdns.org/cortex/health.
     """
     observed_at = datetime.now(UTC).isoformat()
+    capabilities = {
+        "process_liveness": {
+            "state": "ok",
+            "evidence": "process responding",
+            "checked_at": observed_at,
+        },
+    }
     return {
-        "status": "healthy",
+        "status": "ok",
         "service": "cortex",
         "version": "2.1.0",
-        "evidence_class": "process_liveness",
+        "evidence_class": "capability_report",
         "observed_at": observed_at,
         "timestamp": observed_at,
+        "capabilities": capabilities,
     }
 
 

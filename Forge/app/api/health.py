@@ -30,8 +30,9 @@ class LivenessResponse(BaseModel):
     version: str = "0.1.0"
     uptime_seconds: float
     database_connected: bool
-    evidence_class: str = "process_liveness"
+    evidence_class: str = "capability_report"
     observed_at: str = Field(default_factory=_observed_at)
+    capabilities: dict[str, Any] = Field(default_factory=dict)
 
 
 class ReadinessResponse(BaseModel):
@@ -80,14 +81,22 @@ async def health_liveness():
         # the process status, while readiness reports whether it can serve work.
         logger.warning("Forge liveness database probe failed", exc_info=True)
         db_ok = False
+    capabilities = {
+        "database": {
+            "state": "ok" if db_ok else "unavailable",
+            "evidence": "SELECT 1 succeeded" if db_ok else "SELECT 1 failed",
+            "checked_at": _observed_at(),
+        },
+    }
     return LivenessResponse(
-        status="ok",
+        status="ok" if db_ok else "degraded",
         service="forge",
         version=settings.app_version,
         uptime_seconds=sys_m["uptime_seconds"],
         database_connected=db_ok,
-        evidence_class="process_liveness",
+        evidence_class="capability_report",
         observed_at=_observed_at(),
+        capabilities=capabilities,
     )
 
 
