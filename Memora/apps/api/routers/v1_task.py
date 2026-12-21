@@ -132,7 +132,9 @@ def _receipt_for(
         evidence["namespace_path"] = payload.get("namespace_path")
         evidence["owner_agent"] = payload.get("owner_agent")
         evidence["scope"] = payload.get("scope")
-        evidence["durable_write"] = receipt["durable"]
+        created = payload.get("duplicate") is False
+        evidence["memory_created"] = created
+        evidence["durable_write"] = bool(receipt["durable"] and created)
     if "count" in payload:
         evidence["recalled_count"] = payload["count"]
         evidence["query"] = payload.get("query")
@@ -299,6 +301,15 @@ def _execute_store(
             summary="Write denied by the Memora policy engine.",
             execution_time_ms=_elapsed_ms(t0),
         )
+    except OperationalError:
+        # The connection may fail after the commit but before its receipt.
+        return TaskResultModel(
+            task_id=envelope.task_id,
+            target_agent=envelope.target_agent,
+            status="UNAVAILABLE",
+            error="Memory storage is temporarily unavailable; the write outcome is unconfirmed.",
+            execution_time_ms=_elapsed_ms(t0),
+        )
     except MemoryPipelineError as exc:
         return TaskResultModel(
             task_id=envelope.task_id,
@@ -322,7 +333,10 @@ def _execute_store(
             "scope": write_res.record.scope.value if hasattr(write_res.record.scope, "value") else write_res.record.scope,
             "duplicate": write_res.is_duplicate,
         },
-        summary=f"Stored memory into {ns_path} ({lat}ms)",
+        summary=(
+            f"Reused existing memory in {ns_path} ({lat}ms)"
+            if write_res.is_duplicate else f"Stored memory into {ns_path} ({lat}ms)"
+        ),
         execution_time_ms=lat,
     )
 

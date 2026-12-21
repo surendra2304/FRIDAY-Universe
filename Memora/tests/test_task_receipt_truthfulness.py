@@ -148,3 +148,57 @@ def test_recall_storage_outage_has_no_receipt_and_next_request_recovers(
     assert recovered.status_code == 200, recovered.text
     assert recovered.json()["receipt"]["verification_evidence"]["recalled_count"] == 0
     assert calls == ["synthetic recall", "synthetic recall"]
+
+
+def test_store_recovery_does_not_claim_a_new_write_for_a_reused_record(
+    client, test_db, monkeypatch,
+):
+    from types import SimpleNamespace
+    from sqlalchemy.exc import OperationalError
+    from apps.api.routers import v1_task
+    from core.memory.pipeline.write_service import MemoryWriteService
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    monkeypatch.setattr(v1_task, "storage_receipt", lambda: {
+        "backend": "fixture", "durable": True, "durability": "fixture_durable",
+    })
+    calls = []
+    record = SimpleNamespace(id="canonical-record", owner_agent="forge", scope="private")
+
+    def store(**kwargs):
+        calls.append(kwargs["content_text"])
+        if len(calls) == 1:
+            raise OperationalError("SYNTHETIC SQL", {}, RuntimeError("offline after write"))
+        return SimpleNamespace(record=record, is_duplicate=len(calls) == 2)
+
+    monkeypatch.setattr(MemoryWriteService, "execute_pipeline", store)
+    headers = {"X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key"}
+    def request(content):
+        return client.post("/v1/task/execute", headers=headers, json={
+            "action": "store", "payload": {"content": content},
+        })
+
+    failed = request("synthetic previously committed memory")
+    assert failed.status_code == 503, failed.text
+    assert failed.json()["receipt"] is None
+    assert "unconfirmed" in failed.json()["error"]
+    assert "SYNTHETIC SQL" not in failed.text
+
+    retry = request("synthetic previously committed memory")
+    assert retry.status_code == 200, retry.text
+    data = retry.json()
+    assert data["result"]["memory_id"] == "canonical-record"
+    assert data["result"]["duplicate"] is True
+    assert data["summary"].startswith("Reused existing memory")
+    evidence = data["receipt"]["verification_evidence"]
+    assert evidence["durable"] is True
+    assert evidence["memory_created"] is False
+    assert evidence["durable_write"] is False
+
+    fresh = request("another synthetic memory")
+    assert fresh.status_code == 200, fresh.text
+    evidence = fresh.json()["receipt"]["verification_evidence"]
+    assert evidence["memory_created"] is True
+    assert evidence["durable_write"] is True
