@@ -7177,6 +7177,26 @@ class _APIAwareStaticFiles(StaticFiles):
             raise
 
 
+# Read-back surface for propose-only repair proposals (Stage 8).
+@app.get("/api/repair-proposals")
+@app.get("/v1/repair-proposals")
+async def list_repair_proposals() -> list[dict[str, Any]]:
+    from friday.autonomous.repair_proposals import RepairProposalStore
+
+    return [record.to_dict() for record in RepairProposalStore().list_proposals()]
+
+
+@app.get("/api/repair-proposals/{proposal_id}")
+@app.get("/v1/repair-proposals/{proposal_id}")
+async def get_repair_proposal(proposal_id: str) -> dict[str, Any]:
+    from friday.autonomous.repair_proposals import RepairProposalStore
+
+    record = RepairProposalStore().get(proposal_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="proposal not found")
+    return record.to_dict()
+
+
 # Propose-only repair approval surface (Stage 8). FRIDAY never deploys here.
 @app.post("/api/repair-proposals/{proposal_id}/approve")
 @app.post("/v1/repair-proposals/{proposal_id}/approve")
