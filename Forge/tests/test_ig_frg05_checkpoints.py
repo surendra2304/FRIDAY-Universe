@@ -286,3 +286,24 @@ def test_interrupted_restore_copy_leaves_modified_file_intact_and_retries(projec
     assert rollback(proj, store, cp.id).modified == ["main.py"]
     assert target.read_text() == "print('v1')\n"
     assert target.stat().st_mode & 0o777 == 0o751
+
+
+def test_rollback_prunes_only_parents_of_removed_files(project):
+    proj, store = project
+    empty = proj / "empty-user-folder"
+    empty.mkdir()
+    excluded = proj / "node_modules" / "empty-cache"
+    excluded.mkdir(parents=True)
+    cp = create_checkpoint(proj, store)
+    _write(proj, "generated/deep/draft.py", "scratch")
+    _write(proj, "main.py", "new content")
+
+    undone = rollback(proj, store, cp.id)
+    assert undone.added == ["generated/deep/draft.py"]
+    assert not (proj / "generated").exists()
+    assert empty.is_dir()
+    assert excluded.is_dir()
+
+    assert rollback(proj, store, cp.id).is_clean
+    assert empty.is_dir()
+    assert excluded.is_dir()
