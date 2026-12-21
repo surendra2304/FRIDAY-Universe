@@ -239,3 +239,23 @@ def test_rollback_restores_directory_replaced_by_flat_file(project):
     assert diff.added == ["lib"]
     assert diff.deleted == ["lib/util.py"]
     assert (proj / "lib/util.py").read_text() == "X = 1\n"
+
+
+def test_rollback_restores_checkpoint_after_all_tracked_files_are_deleted(project):
+    root, store = project
+    expected = {
+        path.relative_to(root).as_posix(): path.read_bytes()
+        for path in root.rglob("*") if path.is_file()
+    }
+    checkpoint = create_checkpoint(root, store, label="before deletion")
+    for relative in expected:
+        (root / relative).unlink()
+    _write(root, "node_modules/cache.txt", "not part of the checkpoint")
+
+    delta = diff_since_checkpoint(root, store, checkpoint.id)
+    assert delta.deleted == sorted(expected)
+    assert not delta.added and not delta.modified
+    assert rollback(root, store, checkpoint.id) == delta
+    assert diff_since_checkpoint(root, store, checkpoint.id).is_clean
+    assert {relative: (root / relative).read_bytes() for relative in expected} == expected
+    assert (root / "node_modules/cache.txt").read_text() == "not part of the checkpoint"

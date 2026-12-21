@@ -230,7 +230,7 @@ def diff_since_checkpoint(
 ) -> CheckpointDiff:
     manifest = _load_manifest(store_root, checkpoint_id)
     then: Dict[str, str] = dict(manifest["files"])
-    now = project_snapshot(Path(project))["files"]
+    now = project_snapshot(Path(project), allow_empty=True)["files"]
     added = sorted(set(now) - set(then))
     deleted = sorted(set(then) - set(now))
     modified = sorted(

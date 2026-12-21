@@ -17,8 +17,8 @@ EXCLUDED = frozenset({'.git', '__pycache__', '.pytest_cache', '.ruff_cache',
                       'node_modules', 'dist', 'build'})
 
 
-def project_snapshot(project: Path) -> dict:
-    """Hash regular project files or raise ValueError/OSError; never follow links."""
+def project_snapshot(project: Path, *, allow_empty: bool = False) -> dict:
+    """Hash regular files without following links; empty scans require opt-in."""
     project = Path(project)
     if project.is_symlink() or not project.is_dir():
         raise ValueError('project_unavailable')
@@ -53,7 +53,7 @@ def project_snapshot(project: Path) -> dict:
                         raise ValueError('project_byte_limit')
                     digest.update(chunk)
             files[path.relative_to(project).as_posix()] = digest.hexdigest()
-    if not files:
+    if not files and not allow_empty:
         raise ValueError('empty_project')
     return {'version': 1, 'files': files}
 
