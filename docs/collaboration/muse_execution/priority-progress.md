@@ -290,3 +290,9 @@ PR #4511. 84 tests passed. Two private chart captures produced 38 measured rates
 
 ### FU-X94 — Detect offsetting demo close differences
 PR #4512. 105 local reconciliation and ledger tests passed. Read-only demo probe found three divergent groups. No trade or ledger edits. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X95 — Compare protective stops adjusted for settled funding
+PR #4514. 48 tests passed. Historical over-budget counts fell from 62 to 2 across repeated cost scenarios. Residual overruns and thin samples preclude promotion. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X96 — Challenge the frozen rule against separate earlier history
+PR #4515. 51 tests passed. 228 archive hashes verified. ETH lost money and BTC had fewer than 15 trades per scenario. SOL was unsupported. All 24 prior outcomes reproduced. No activation. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
