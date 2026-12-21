@@ -1,0 +1,22 @@
+{
+  "claim": "Free model scaledown/toolcall-fast:free listed on OpenRouter ($0 prompt / $0 completion pricing): Toolcall-Fast is the same Constrained Decoding Model (CDM) as ScaleDown Toolcall, with input capped at 100k tokens so it responds with lower latency. It is constrained to the tools you...",
+  "date": "2026-12-15",
+  "discovered_at": "2026-12-21",
+  "evaluation": "pending \u2014 IG-INF-03 gate (benchmarks/evaluate_candidate.py); not admitted, not routed",
+  "filed_by": "discovery-feed",
+  "id": "openrouter-scaledown-toolcall-fast-free",
+  "kind": "model",
+  "name": "ScaleDown: Toolcall Fast (free)",
+  "provenance": "Filed automatically by the Inference discovery feed (TASK-INF-041) from openrouter on 2026-12-21. Source listing only \u2014 no serve-check, no bench, no free-tier verification has been run on this record.",
+  "route": {
+    "api_key_env": "OPENROUTER_API_KEY",
+    "base_url": "https://openrouter.ai/api/v1",
+    "model_id": "scaledown/toolcall-fast:free",
+    "provider": "openrouter"
+  },
+  "schema": "inference.discovery-record/v1",
+  "source": "openrouter",
+  "source_url": "https://openrouter.ai/api/v1/models",
+  "status": "filed",
+  "verification": "pending \u2014 source listing only; not evaluated"
+}
