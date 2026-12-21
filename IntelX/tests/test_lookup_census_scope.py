@@ -174,9 +174,20 @@ def test_malformed_citation_references_do_not_become_evidence(monkeypatch):
         assert outcome["citations_count"] == 0
         assert outcome["sources"] == [] and outcome["provenance_chain"] == []
 
+    for invalid_location in (None, " ", 17, {"url": "https://example.test/source"}):
+        source.location = invalid_location
+        monkeypatch.setattr(db_session, "get_sessionmaker", lambda: lambda: FixtureSession(["c"]))
+        malformed = client.post("/tasks", json=payload)
+        assert malformed.status_code == 200, malformed.text
+        outcome = malformed.json()["result"]
+        assert outcome["citations_count"] == 0
+        assert outcome["sources"] == [] and outcome["provenance_chain"] == []
+
+    source.location = "https://example.test/source"
     monkeypatch.setattr(db_session, "get_sessionmaker", lambda: lambda: FixtureSession(["c", "c"]))
     response = client.post("/tasks", json=payload)
     assert response.status_code == 200, response.text
     outcome = response.json()["result"]
     assert outcome["citations_count"] == 1
     assert outcome["provenance_chain"][0]["claim_id"] == "c"
+    assert outcome["sources"][0]["url"] == outcome["provenance_chain"][0]["source_url"] == source.location

@@ -138,7 +138,10 @@ def _lookup_findings_with_citations(findings, claims, sources):
         str(c.id): c for c in claims
         if str(getattr(c.status, "value", c.status)).upper() == "ACTIVE"
     }
-    sources_by_id = {str(s.id): s for s in sources if s.location and str(s.location).strip()}
+    sources_by_id = {
+        str(s.id): s for s in sources
+        if isinstance(s.location, str) and s.location.strip()
+    }
 
     def usable_statement(statement, confidence):
         return (
