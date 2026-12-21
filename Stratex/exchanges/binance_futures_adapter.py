@@ -455,6 +455,58 @@ class BinanceFuturesAdapter(BaseExchange):
 
         return positions
 
+    def demo_stop_risk(self, expected, friction: float) -> float:
+        """Signed demo snapshots only. Sum mark-to-stop loss without netting.
+
+        Missing or mismatched evidence must never appear as spare capacity.
+        Fees and slippage are an allowance. Gaps and funding can cost more.
+        """
+        if self.environment != "demo" or self.base_url != "https://demo-fapi.binance.com":
+            return float("inf")
+        try:
+            rate = Decimal(str(friction))
+            if not rate.is_finite() or not 0 < rate < 1:
+                return float("inf")
+            positions = self._get("/fapi/v2/positionRisk", signed=True)
+            orders = self._get("/fapi/v1/openAlgoOrders", signed=True)
+            if not isinstance(positions, list) or not isinstance(orders, list):
+                return float("inf")
+            total = Decimal(0)
+            remaining = dict(expected)
+            for position in positions:
+                qty = Decimal(str(position["positionAmt"]))
+                if not qty.is_finite():
+                    return float("inf")
+                if not qty:
+                    continue
+                symbol = position["symbol"]
+                if (position["positionSide"] != "BOTH"
+                        or qty != Decimal(str(remaining.pop(symbol)))):
+                    return float("inf")
+                stops = [o for o in orders if o["symbol"] == symbol
+                         and o["orderType"] == "STOP_MARKET"]
+                if len(stops) != 1:
+                    return float("inf")
+                stop = stops[0]
+                if (not stop.get("algoId") or stop["algoStatus"] != "NEW"
+                        or stop["workingType"] != "MARK_PRICE"
+                        or stop["positionSide"] != "BOTH"
+                        or str(stop["closePosition"]).lower() != "true"
+                        or stop["side"] != ("SELL" if qty > 0 else "BUY")):
+                    return float("inf")
+                mark = Decimal(str(position["markPrice"]))
+                trigger = Decimal(str(stop["triggerPrice"]))
+                if not all(v.is_finite() and v > 0 for v in (mark, trigger)):
+                    return float("inf")
+                loss = qty * (mark - trigger)
+                if loss <= 0:
+                    return float("inf")
+                total += loss + abs(qty) * max(mark, trigger) * rate
+            return float("inf") if remaining else float(total)
+        except Exception as exc:
+            logger.warning("Demo risk snapshot unavailable (%s)", type(exc).__name__)
+            return float("inf")
+
     def get_positions(self) -> List[UnifiedPosition]:
         """Get open futures positions with unrealized PnL."""
         if not self._has_credentials():
