@@ -7,7 +7,9 @@ risk-return optimization, stakeholder analysis, and recommendation explanations.
 from __future__ import annotations
 
 import hashlib
+import json
 import math
+from threading import Lock
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -144,6 +146,7 @@ class DecisionRecommendationSystem:
         self._stakeholders: list[Stakeholder] = []
         self._uncertainty: list[UncertaintyAnalysis] = []
         self._history: dict[str, DecisionHistory] = {}
+        self._outcome_lock = Lock()
 
     def add_criterion(self, name: str, weight: float = 1.0, direction: str = "maximize") -> DecisionCriterion:
         """Add a decision criterion."""
@@ -472,19 +475,39 @@ class DecisionRecommendationSystem:
     def record_outcome(
         self, recommendation_id: str, observed_result: object, success: bool | None = None
     ) -> bool:
-        """Attach the observed outcome to a stored recommendation (TASK-COR-003).
+        """Record the first outcome; acknowledge a replay without rewriting it.
 
-        Until this method existed, a stored recommendation could never gain
-        an outcome after the fact — the log showed what was picked, never
-        what happened. Returns True only when a decided recommendation was found.
+        A conflicting retry is not a correction workflow. Only decided
+        recommendations accept a result, and invalid observations return False.
         """
-        for rec in self._recommendations:
-            if rec.recommendation_id == recommendation_id and rec.outcome.get("status") in {"decided", "outcome_recorded"}:
+        if success is not None and not isinstance(success, bool):
+            return False
+        try:
+            payload = json.dumps(
+                {"observed_result": observed_result, "success": success},
+                allow_nan=False, sort_keys=True,
+            )
+            snapshot = json.loads(payload)
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            return False
+
+        with self._outcome_lock:
+            for rec in self._recommendations:
+                if rec.recommendation_id != recommendation_id:
+                    continue
+                status = rec.outcome.get("status")
+                if status == "outcome_recorded":
+                    prior = json.dumps(
+                        {"observed_result": rec.outcome["observed_result"], "success": rec.outcome["success"]},
+                        allow_nan=False, sort_keys=True,
+                    )
+                    return prior == payload
+                if status != "decided":
+                    return False
                 rec.outcome = {
                     "status": "outcome_recorded",
                     "selected": rec.best_alternative,
-                    "observed_result": observed_result,
-                    "success": success,
+                    **snapshot,
                     "recorded_at": time.time(),
                 }
                 return True

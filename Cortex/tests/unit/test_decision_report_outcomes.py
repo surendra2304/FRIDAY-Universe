@@ -95,3 +95,39 @@ class TestDecisionReportOutcomes(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HTTPException):
             state.add_alternative("fixture", risk_score=float("nan"))
         self.assertEqual(state.get_report()["total_alternatives"], 1)
+
+
+    async def test_outcome_replay_preserves_first_snapshot_and_rejects_conflicts(self):
+        state = decision.DecisionRecommendationSystem()
+        quality = state.add_criterion("fixture quality")
+        alpha = state.add_alternative("alpha")
+        state.score_alternative(alpha.alternative_id, quality.criterion_id, 0.8)
+        app = FastAPI()
+        app.include_router(decision.router)
+        path = "/api/v1/cortex/decision"
+        with patch.object(decision, "decision_system", state):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://fixture.invalid",
+                                   trust_env=False) as client:
+                decided = await client.post(path + "/recommend", json={"problem_statement": "Replay fixture"})
+                self.assertEqual(decided.status_code, 200)
+                rec_id = decided.json()["recommendation_id"]
+                rec = state._recommendations[-1]
+                self.assertFalse(state.record_outcome(rec_id, {"value": float("nan")}, success=True))
+                self.assertFalse(state.record_outcome(rec_id, "invalid flag", success="yes"))
+                self.assertEqual(rec.outcome["status"], "decided")
+
+                observed = {"summary": "done", "items": [1, 2]}
+                self.assertTrue(state.record_outcome(rec_id, observed, success=True))
+                first = rec.outcome.copy()
+                observed["items"].append(3)
+                self.assertEqual(rec.outcome["observed_result"]["items"], [1, 2])
+
+                with patch.object(decision.time, "time", return_value=first["recorded_at"] + 60):
+                    self.assertTrue(state.record_outcome(rec_id, {"items": [1, 2], "summary": "done"}, success=True))
+                    self.assertFalse(state.record_outcome(rec_id, {"items": [1, 2], "summary": "done"}, success=False))
+                    self.assertFalse(state.record_outcome(rec_id, {"items": [1, 9], "summary": "done"}, success=True))
+                self.assertEqual(rec.outcome, first)
+                self.assertFalse(state.record_outcome("not-found", "ignored", success=True))
+                report = (await client.get(path + "/report")).json()
+                self.assertEqual(report["decided_recommendations"], 1)
+                self.assertEqual(report["recent_recommendations"][0]["status"], "outcome_recorded")
