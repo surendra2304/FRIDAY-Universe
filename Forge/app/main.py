@@ -32,6 +32,7 @@ from app.api.distributed_dev_environment import router as dev_env_router
 from app.api.code_review_router import router as code_review_router
 from app.api.deployment_pipeline_manager import router as deployment_router
 from app.api.tasks import tasks_router
+from app.api.verified_operations import router as verified_operations_router
 from app.api.websocket import ws_router
 from app.config.production import production_settings
 from app.core.config import get_settings
@@ -419,6 +420,7 @@ def create_app() -> FastAPI:
     app.include_router(api_router, tags=["Core API"])
     app.include_router(api_router, prefix="/api/v1", tags=["API v1"])
     app.include_router(tasks_router, prefix="/api/v1", tags=["Tasks v1"])
+    app.include_router(verified_operations_router, tags=["Forge Verified Operations"])
     app.include_router(code_repair_router)
     app.include_router(quantum_optimizer_router)
     app.include_router(collaboration_router)
