@@ -276,3 +276,53 @@ def test_unconfirmed_levels_never_disguise_a_filled_demo_order(monkeypatch):
     pos = engine.positions["binance_futures:XYZUSDT"]
     assert pos.quantity == 2 and pos.stop_loss == pos.take_profit == 0
     assert engine.order_history[0]["stop_loss"] is None
+
+
+@pytest.mark.parametrize("bad", [
+    "none", "lost", "missing_stop", "crossed", "duplicate", "foreign", "side",
+    "partial", "stale", "price_type", "bad_qty", "unknown", "different_size",
+])
+def test_demo_book_risk_demands_all_protection(adapter_cls, monkeypatch, bad):
+    monkeypatch.setenv("BINANCE_ENV", "demo")
+    adapter = adapter_cls("test", "fixture")
+    positions = [dict(symbol=s, positionAmt=q, positionSide="BOTH", markPrice="100")
+                 for s, q in [("AAA", "3"), ("BBB", "-2")]]
+    orders = [dict(symbol=s, algoId=i, side=side, positionSide="BOTH",
+                   algoStatus="NEW", workingType="MARK_PRICE", closePosition=True,
+                   orderType="STOP_MARKET", triggerPrice=price)
+              for i, s, side, price in [(1, "AAA", "SELL", "90"), (2, "BBB", "BUY", "115")]]
+    if bad == "lost":
+        positions = []
+    if bad == "missing_stop":
+        orders.pop()
+    if bad == "crossed":
+        orders[-1]["triggerPrice"] = "99"
+    if bad == "duplicate":
+        orders.append(dict(orders[-1]))
+    if bad == "foreign":
+        orders[-1]["symbol"] = "CCC"
+    if bad == "side":
+        orders[-1]["side"] = "SELL"
+    if bad == "partial":
+        orders[-1]["closePosition"] = False
+    if bad == "stale":
+        orders[-1]["algoStatus"] = "CANCELED"
+    if bad == "price_type":
+        orders[-1]["workingType"] = "CONTRACT_PRICE"
+    if bad == "bad_qty":
+        positions[-1]["positionAmt"] = "NaN"
+    if bad == "different_size":
+        positions[-1]["positionAmt"] = "-1"
+    if bad == "unknown":
+        orders = None
+
+    def get(path, signed):
+        assert signed
+        return {"/fapi/v2/positionRisk": positions, "/fapi/v1/openAlgoOrders": orders}[path]
+
+    monkeypatch.setattr(adapter, "_get", get)
+    risk = adapter.demo_stop_risk({"AAA": 3, "BBB": -2}, .002)
+    if bad == "none":
+        assert risk == pytest.approx(61.06)
+    else:
+        assert risk == float("inf")
