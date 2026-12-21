@@ -12,9 +12,40 @@ def exercise(page, bundle, case):
     page.route("**/*", lambda r: r.fulfill(content_type="text/html", body="<main></main>"))
     page.goto("http://localhost/")
     page.add_script_tag(path=bundle)
-    page.get_by_label("Start a voice call with FRIDAY").click()
+    start = page.get_by_label("Start a voice call with FRIDAY")
+    if case == "late_token":
+        page.evaluate("""() => {
+            window.tokenGate = () => new Promise(resolve => window.release = resolve);
+        }""")
+    start.click()
     mute = page.get_by_label("Mute the microphone", exact=True)
     unmute = page.get_by_label("Unmute the microphone", exact=True)
+    if case in ("late_token", "late_diagnostics", "late_drop"):
+        if case == "late_token":
+            page.wait_for_function("!!window.release")
+            page.evaluate("window.tokenGate = null")
+        else:
+            expect(mute).to_be_enabled()
+            if case == "late_diagnostics":
+                page.evaluate("""() => {
+                    window.fetch = () => new Promise(resolve => window.release = resolve);
+                }""")
+            else:
+                page.evaluate("""() => {
+                    rooms[0].disconnect = async () => { window.release = rooms[0].events.Disconnected };
+                }""")
+        page.evaluate("controls.current.end()")
+        expect(start).to_be_enabled()
+        start.click()
+        expect(mute).to_be_enabled()
+        page.evaluate("async () => { await release({}); await new Promise(requestAnimationFrame) }")
+        assert page.evaluate("rooms[0].mic.length") == (0 if case == "late_token" else 1)
+        assert page.evaluate("rooms.length") == 2
+        expect(mute).to_be_enabled(timeout=1500)
+        mute.click()
+        expect(unmute).to_be_enabled(timeout=1500)
+        assert page.evaluate("rooms[1].mic") == [True, False]
+        return
     expect(mute).to_be_enabled()
     if case == "unmute_in_flight":
         mute.click()
@@ -54,7 +85,7 @@ if __name__ == "__main__":
         bundle = Path(tmp) / "call.js"
         subprocess.run(["node", Path(__file__).with_name("mic_fixture.cjs"), bundle], check=True)
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
-        for case in ("muted", "mute_in_flight", "unmute_in_flight", "failure", "two_drops"):
+        for case in ("late_token", "late_diagnostics", "late_drop", "muted", "mute_in_flight", "unmute_in_flight", "failure", "two_drops"):
             tab = browser.new_page(service_workers="block")
             exercise(tab, bundle, case)
             tab.close()
