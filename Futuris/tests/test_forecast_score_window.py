@@ -86,3 +86,24 @@ def test_skill_claim_matches_score_against_base_rate():
         assert no_improvement["skill_verdict"] == "not_better_than_base_rate"
         assert no_improvement["skill_claim_allowed"] is False
         assert no_improvement["decision_authority"] is False
+
+
+def test_malformed_resolved_rows_do_not_poison_valid_scores():
+    at = STAGE5_SAMPLE_START_UTC + timedelta(days=1)
+    valid = [_pair(at), _pair(at, False)]
+    invalid = []
+    for value in (float("nan"), float("inf"), -0.1, 1.1, True, "0.75"):
+        pair = _pair(at)
+        pair[0].probability = value
+        invalid.append(pair)
+    for value in ("false", 0):
+        pair = _pair(at)
+        pair[1].event_occurred = value
+        invalid.append(pair)
+    report = asyncio.run(forecasts.get_forecast_score(None, _OutcomeStore(invalid + valid)))
+    assert report["resolved_count"] == 2
+    assert report["brier_score"] == 0.0625
+    assert report["sample"]["excluded"]["invalid_probability"] == 6
+    assert report["sample"]["excluded"]["invalid_binary_outcome"] == 2
+    assert report["skill_claim_allowed"] is False
+    assert report["decision_authority"] is False

@@ -49,6 +49,7 @@ Honesty rules (the FUT-002/003/004 standard):
 from __future__ import annotations
 
 import fnmatch
+import math
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -288,7 +289,9 @@ def build_probability_score_report(
         "not_fresh": 0,
         "rule_target_mismatch": 0,
         "missing_probability": 0,
+        "invalid_probability": 0,
         "missing_binary_outcome": 0,
+        "invalid_binary_outcome": 0,
     }
     probs: list[float] = []
     actuals: list[bool] = []
@@ -314,11 +317,23 @@ def build_probability_score_report(
         if forecast.probability is None:
             excluded["missing_probability"] += 1
             continue
+        try:
+            if isinstance(forecast.probability, (bool, str)):
+                raise ValueError("expected a numeric probability")
+            probability = float(forecast.probability)
+            if not math.isfinite(probability) or not 0.0 <= probability <= 1.0:
+                raise ValueError("probability outside the valid range")
+        except (TypeError, ValueError, OverflowError):
+            excluded["invalid_probability"] += 1
+            continue
         if outcome.event_occurred is None:
             excluded["missing_binary_outcome"] += 1
             continue
-        probs.append(float(forecast.probability))
-        actuals.append(bool(outcome.event_occurred))
+        if not isinstance(outcome.event_occurred, bool):
+            excluded["invalid_binary_outcome"] += 1
+            continue
+        probs.append(probability)
+        actuals.append(outcome.event_occurred)
 
     n = len(probs)
     sample = {
@@ -331,7 +346,7 @@ def build_probability_score_report(
             "forecast.evidence_class == live (no synthetic/demo/backtest rows)",
             "forecast matured: expires_at <= outcome.resolved_at",
             "recorded resolution rule applies to the forecast target",
-            "forecast.probability is present and outcome.event_occurred is present",
+            "forecast.probability is finite in [0, 1] and outcome.event_occurred is boolean",
         ],
         "minimum_samples": min_samples,
         "total_resolved_pairs_considered": len(pairs),
