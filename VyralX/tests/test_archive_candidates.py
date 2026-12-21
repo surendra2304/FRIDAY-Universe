@@ -203,3 +203,30 @@ def test_chart_distinguishes_observed_growth_from_initial_averages():
     assert all(h["rights_review_required"] for h in hits)
     for minutes, views in [(60, 100), (1600, 200)]:
         assert sample(state, minutes, hit("rising", views))[0]["observed_views_per_hour"] is None
+
+
+def test_chart_history_cli_survives_restart_and_failed_sample(tmp_path):
+    import pytest
+    from datetime import datetime, timedelta, timezone
+    from scripts.chart_topics import collect
+
+    service = Mock()
+    call = service.videos.return_value.list.return_value.execute
+    start = datetime(2026, 12, 19, 2, tzinfo=timezone.utc)
+    row = {"id": "v", "snippet": {"title": "Title", "publishedAt": start.isoformat()},
+           "statistics": {"viewCount": "500"}}
+    call.return_value = {"items": [row]}
+    assert collect(service, ["US"], set(), tmp_path, now=start)[0]["observed_views_per_hour"] is None
+    history = tmp_path / "chart-observations.json"
+    before = history.read_bytes()
+    call.side_effect = TimeoutError
+    with pytest.raises(TimeoutError):
+        collect(service, ["US"], set(), tmp_path, now=start+timedelta(hours=1))
+    assert history.read_bytes() == before
+    call.side_effect = None
+    row["statistics"]["viewCount"] = "600"
+    assert collect(service, ["US"], set(), tmp_path, now=start+timedelta(hours=2))[0]["observed_views_per_hour"] == 50
+    history.write_text("[]")
+    with pytest.raises(ValueError):
+        collect(service, ["IN"], set(), tmp_path, now=start)
+    assert history.read_text() == "[]"

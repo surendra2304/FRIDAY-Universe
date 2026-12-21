@@ -617,7 +617,7 @@ def chart_opportunities(service, region: str, used: set[str], *, now=None):
         speed = _recent_speed(info.get("publishedAt"), views, now)
         if speed is not None:
             hits[key] = dict(video_id=key, title=info.get("title"), region=region,
-                             views_per_hour=speed, rights_review_required=True)
+                             view_count=views, views_per_hour=speed, rights_review_required=True)
     return sorted(hits.values(), key=lambda hit: (-hit["views_per_hour"], hit["video_id"]))
 
 
@@ -632,10 +632,46 @@ def _recent_speed(timestamp, views, now):
     return None
 
 
-def regional_chart_topics(service, regions, used, *, now=None):
+def observed_growth(counts, observed, state):
+    """Track bounded samples of cumulative public view counts across cycles."""
+    stamp = observed.timestamp()
+    previous = state.get("youtube_observations")
+    samples = {}
+    rates = {}
+    if isinstance(previous, dict):
+        for key, sample in previous.items():
+            if not isinstance(sample, dict):
+                continue
+            at, views = sample.get("at"), sample.get("views")
+            if (type(at) in (int, float) and 0 <= stamp - at <= 86400
+                    and type(views) is int and 0 < views < 2**63):
+                samples[key] = sample
+    for key, views in counts:
+        if not key or type(views) is not int or not 0 < views < 2**63:
+            continue
+        old = samples.get(key)
+        if old and views >= old["views"]:
+            elapsed = stamp - old["at"]
+            if elapsed < 900:
+                # Avoid tiny denominators and keep the original baseline.
+                last = old.get("rate")
+                if type(last) in (int, float) and 0 <= last < 2**63:
+                    rates[key] = last
+                continue
+            rates[key] = round((views - old["views"]) * 3600 / elapsed, 2)
+        # A downward correction starts a fresh baseline.
+        samples[key] = {"at": stamp, "views": views, "rate": rates.get(key)}
+    newest = sorted(samples, key=lambda key: samples[key]["at"], reverse=True)[:512]
+    state["youtube_observations"] = {key: samples[key] for key in newest}
+    state["observed_views_per_hour"] = {key: rates[key] for key in newest if key in rates}
+    return rates
+
+
+def regional_chart_topics(service, regions, used, *, now=None, state=None):
     """Return topic leads only. YouTube counters are global across regions."""
     now = now or datetime.now(timezone.utc)
     topics = {}
+    counts = {}
     for region in sorted(set(regions)):
         for hit in chart_opportunities(service, region, used, now=now):
             key, title = hit["video_id"], hit["title"]
@@ -645,8 +681,15 @@ def regional_chart_topics(service, regions, used, *, now=None):
                 video_id=key, title=title.strip(), regions=[],
                 average_views_per_hour=0, rights_review_required=True,
             ))
+            counts[key] = max(counts.get(key, 0), hit["view_count"])
             topic["regions"].append(region)
             topic["average_views_per_hour"] = max(
                 topic["average_views_per_hour"], hit["views_per_hour"]
             )
-    return sorted(topics.values(), key=lambda t: (-t["average_views_per_hour"], t["video_id"]))
+    rates = observed_growth(counts.items(), now, state) if state is not None else {}
+    if state is not None:
+        for key, topic in topics.items():
+            topic["observed_views_per_hour"] = rates.get(key)
+    return sorted(topics.values(), key=lambda t: (
+        -rates.get(t["video_id"], t["average_views_per_hour"]), t["video_id"],
+    ))
