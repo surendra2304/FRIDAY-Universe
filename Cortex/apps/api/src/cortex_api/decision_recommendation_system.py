@@ -634,16 +634,22 @@ class DecisionRecommendationSystem:
 
     def get_report(self) -> dict:
         """Keep refusals in the audit trail, not in recommendation metrics."""
-        decided = [
-            r for r in self._recommendations
-            if r.outcome.get("status") in {"decided", "outcome_recorded"}
-        ]
+        # Take one snapshot so the counters and rows agree even if an
+        # outcome is recorded while the report is being assembled.
+        with self._outcome_lock:
+            records = [(r, r.outcome.get("status")) for r in self._recommendations.copy()]
+        recorded = sum(status == "outcome_recorded" for _, status in records)
+        pending = sum(status == "decided" for _, status in records)
+        decided = [r for r, status in records if status in {"decided", "outcome_recorded"}]
         return {
+            "history_scope": "current_process",
             "total_criteria": len(self._criteria),
             "total_alternatives": len(self._alternatives),
-            "total_recommendations": len(self._recommendations),
+            "total_recommendations": len(records),
             "decided_recommendations": len(decided),
-            "rejected_requests": len(self._recommendations) - len(decided),
+            "rejected_requests": len(records) - len(decided),
+            "recorded_outcomes": recorded,
+            "pending_outcomes": pending,
             "total_stakeholders": len(self._stakeholders),
             "total_uncertainty_analyses": len(self._uncertainty),
             "avg_recommendation_confidence": (
@@ -658,17 +664,18 @@ class DecisionRecommendationSystem:
             "high_risk_recommendations": sum(1 for r in decided if r.risk_level == "high"),
             "recent_recommendations": [
                 {
+                    "recommendation_id": r.recommendation_id,
                     "problem": r.problem_statement[:50],
                     "best": r.best_alternative,
-                    "status": r.outcome.get("status"),
-                    "confidence": r.confidence if r.outcome.get("status") in {"decided", "outcome_recorded"} else None,
+                    "status": status,
+                    "confidence": r.confidence if status in {"decided", "outcome_recorded"} else None,
                     "risk": r.risk_level,
                     # TASK-COR-002: surface how much of each past decision
                     # rested on defaulted (never-supplied) inputs.
                     "data_status": r.provenance.get("data_status", "unknown"),
                     "defaults_applied": r.provenance.get("defaults_applied", []),
                 }
-                for r in self._recommendations[-10:]
+                for r, status in records[-10:]
             ],
             "recent_uncertainty": [
                 {

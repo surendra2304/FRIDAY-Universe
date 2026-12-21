@@ -239,3 +239,47 @@ class TestDecisionReportOutcomes(unittest.IsolatedAsyncioTestCase):
                 report = (await client.get(path + "/report")).json()
                 self.assertEqual(report["total_criteria"], 1)
                 self.assertEqual(report["total_alternatives"], 1)
+
+    async def test_report_distinguishes_recorded_outcomes_from_pending_decisions(self):
+        state = decision.DecisionRecommendationSystem()
+        criterion = state.add_criterion("Quality")
+        first = state.add_alternative("First")
+        second = state.add_alternative("Second")
+        state.score_alternative(first.alternative_id, criterion.criterion_id, 0.8)
+        app = FastAPI()
+        app.include_router(decision.router)
+        prefix = "/api/v1/cortex/decision"
+        with patch.object(decision, "decision_system", state):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://fixture.invalid",
+                                   trust_env=False) as client:
+                refused = await client.post(prefix + "/recommend", json={"problem_statement": "missing score"})
+                self.assertEqual(refused.status_code, 422)
+                state.score_alternative(second.alternative_id, criterion.criterion_id, 0.3)
+                decided_ids = [
+                    (await client.post(prefix + "/recommend", json={"problem_statement": f"decision {i}"}))
+                    .json()["recommendation_id"]
+                    for i in range(2)
+                ]
+                rid = decided_ids[0]
+                self.assertTrue(state.record_outcome(rid, "private observation fixture", success=True))
+                self.assertTrue(state.record_outcome(rid, "private observation fixture", success=True))
+                self.assertFalse(state.record_outcome(rid, "different observation", success=False))
+                response = await client.get(prefix + "/report")
+                self.assertEqual(response.status_code, 200)
+                report = response.json()
+                self.assertEqual(report["history_scope"], "current_process")
+                self.assertEqual(report["recorded_outcomes"], 1)
+                self.assertEqual(report["pending_outcomes"], 1)
+                self.assertEqual(report["rejected_requests"], 1)
+                rows = {row["recommendation_id"]: row for row in report["recent_recommendations"]}
+                self.assertEqual(len(rows), 3)
+                self.assertEqual(rows[rid]["status"], "outcome_recorded")
+                self.assertEqual(rows[decided_ids[1]]["status"], "decided")
+                self.assertNotIn("private observation fixture", response.text)
+
+                with patch.object(decision, "decision_system", decision.DecisionRecommendationSystem()):
+                    fresh = (await client.get(prefix + "/report")).json()
+                    self.assertEqual(fresh["history_scope"], "current_process")
+                    self.assertEqual(fresh["recorded_outcomes"], 0)
+                    self.assertEqual(fresh["pending_outcomes"], 0)
+                    self.assertEqual(fresh["recent_recommendations"], [])
