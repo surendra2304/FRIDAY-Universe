@@ -55,6 +55,12 @@ class RepairProposal:
     cancelled_at: str | None = None
     transitions: list[dict[str, Any]] = field(default_factory=list)
     deployed: bool = False
+    notification_id: str | None = None
+    notification_sent_at: str | None = None
+    approve_action_token: str | None = None
+    reject_action_token: str | None = None
+    action_expires_at: str | None = None
+    action_used: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -76,6 +82,12 @@ class RepairProposal:
             "cancelled_at": self.cancelled_at,
             "transitions": self.transitions,
             "deployed": self.deployed,
+            "notification_id": self.notification_id,
+            "notification_sent_at": self.notification_sent_at,
+            "approve_action_token": self.approve_action_token,
+            "reject_action_token": self.reject_action_token,
+            "action_expires_at": self.action_expires_at,
+            "action_used": self.action_used,
         }
 
     @classmethod
@@ -99,6 +111,12 @@ class RepairProposal:
             cancelled_at=raw.get("cancelled_at"),
             transitions=list(raw.get("transitions") or []),
             deployed=bool(raw.get("deployed", False)),
+            notification_id=raw.get("notification_id"),
+            notification_sent_at=raw.get("notification_sent_at"),
+            approve_action_token=raw.get("approve_action_token"),
+            reject_action_token=raw.get("reject_action_token"),
+            action_expires_at=raw.get("action_expires_at"),
+            action_used=bool(raw.get("action_used", False)),
         )
 
 
@@ -331,6 +349,8 @@ class RepairProposalStore:
         action: str = "deploy",
         service: str = "friday",
         timeout_seconds: int = 10,
+        notifications: Any = None,
+        action_base_url: str = "",
     ) -> RepairProposal:
         record = self.get(proposal_id)
         if record is None:
@@ -369,6 +389,44 @@ class RepairProposalStore:
             record.status = "SENTINEL_DECIDED"
             outcome = "ACCEPTED"
             detail = "Sentinel recorded a policy decision"
+        if record.sentinel_result == "needs_review" and not record.notification_sent_at:
+            now = _utcnow()
+            from datetime import timedelta
+            expiry = (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat()
+            record.approve_action_token = f"approve_{uuid.uuid4().hex}"
+            record.reject_action_token = f"reject_{uuid.uuid4().hex}"
+            record.action_expires_at = expiry
+            record.action_used = False
+            approve_url = f"{action_base_url.rstrip('/')}/api/repair-proposals/{record.proposal_id}/actions/approve?token={record.approve_action_token}"
+            reject_url = f"{action_base_url.rstrip('/')}/api/repair-proposals/{record.proposal_id}/actions/reject?token={record.reject_action_token}"
+            test_result = "not run"
+            if isinstance(record.isolated_test, dict):
+                test_result = "PASS" if record.isolated_test.get("passed") else "FAIL"
+            message = (
+                f"FRIDAY found a fault: {record.fault_evidence.get('summary') or record.fault_evidence.get('fault_id')}. "
+                f"File: {record.target_file}. "
+                f"Change: {record.rationale or 'proposed patch'}. "
+                f"Isolated test: {test_result}. "
+                f"Proposal id: {record.proposal_id}. "
+                f"Approve: {approve_url} Reject: {reject_url}"
+            )
+            metadata = {
+                "proposal_id": record.proposal_id,
+                "fault_id": record.fault_evidence.get("fault_id"),
+                "target_file": record.target_file,
+                "approve_url": approve_url,
+                "reject_url": reject_url,
+                "expires_at": expiry,
+            }
+            if notifications is not None and hasattr(notifications, "post_notification"):
+                record.notification_id = notifications.post_notification(
+                    message=message,
+                    category="repair_proposal",
+                    severity="warning",
+                    metadata=metadata,
+                )
+            record.notification_sent_at = now
+
         self._transition(
             record,
             "sentinel_decision",
@@ -439,6 +497,45 @@ class RepairProposalStore:
             )
             conn.commit()
             return cursor.rowcount > 0
+
+    def _action_valid(self, record: RepairProposal, token: str, expected_token: str | None) -> None:
+        if not expected_token or token != expected_token:
+            raise PermissionError("invalid or unknown action token")
+        if record.action_used:
+            raise PermissionError("action already used")
+        if record.status != "SENTINEL_NEEDS_REVIEW":
+            raise ValueError("proposal is already decided")
+        if record.action_expires_at:
+            try:
+                expires = datetime.fromisoformat(str(record.action_expires_at).replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("invalid action expiry") from exc
+            if datetime.now(timezone.utc) > expires:
+                raise PermissionError("action expired")
+
+    def approve_from_notification(self, proposal_id: str, action_token: str) -> RepairProposal:
+        record = self.get(proposal_id)
+        if record is None:
+            raise ValueError(f"unknown proposal: {proposal_id}")
+        self._action_valid(record, action_token, record.approve_action_token)
+        approved = self.approve(proposal_id, "surendra", owner_key=self.owner_key)
+        approved.action_used = True
+        approved.approve_action_token = None
+        approved.reject_action_token = None
+        self._save(approved)
+        return approved
+
+    def reject_from_notification(self, proposal_id: str, action_token: str, reason: str = "rejected via notification") -> RepairProposal:
+        record = self.get(proposal_id)
+        if record is None:
+            raise ValueError(f"unknown proposal: {proposal_id}")
+        self._action_valid(record, action_token, record.reject_action_token)
+        rejected = self.reject(proposal_id, reason, owner_key=self.owner_key)
+        rejected.action_used = True
+        rejected.approve_action_token = None
+        rejected.reject_action_token = None
+        self._save(rejected)
+        return rejected
 
     def deploy(self, proposal_id: str, *, human_confirmed: bool = False) -> dict[str, Any]:
         record = self.get(proposal_id)
