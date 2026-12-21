@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from app.config import get_settings
 from app.database import SessionLocal
 from app.main import app
-from app.models import PublishJob, VideoMetric
+from app.models import PublishJob, VideoMetric, VideoMetricRefresh
 from app.services import youtube as yt
 from app.services.source_analysis import SpeechReport
 from app.services.viral_remix import build_metadata
@@ -105,11 +105,16 @@ def test_analytics_summary_surfaces_top_and_bottom():
             asset_id=0, render_job_id=0, title="Growth Blockbuster",
             youtube_video_id="growthTop001", status="uploaded",
         ))
+        refresh = VideoMetricRefresh(requested=2)
+        db.add(refresh)
+        db.flush()
         db.add(VideoMetric(
+            public_refresh_id=refresh.id,
             publish_job_id=0, youtube_video_id="growthTop001",
             view_count=10**9, like_count=10**6, comment_count=10**5,
         ))
         db.add(VideoMetric(
+            public_refresh_id=refresh.id,
             publish_job_id=0, youtube_video_id="growthLow001",
             view_count=3, like_count=0, comment_count=0,
         ))

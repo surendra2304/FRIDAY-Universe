@@ -21,6 +21,7 @@ from sqlalchemy.engine import Engine
 log = logging.getLogger("vyralx.migrations")
 
 ADDITIVE_COLUMNS: dict[str, dict[str, str]] = {
+    "video_metrics": {"public_refresh_id": "INTEGER"},
     "sources": {
         "repeat_use_allowed": "BOOLEAN NOT NULL DEFAULT FALSE",
         "repeat_use_reviewed_at": "TIMESTAMP",

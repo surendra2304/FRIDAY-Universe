@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from typing import Any
 
 import httpx
@@ -9,10 +10,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import PublishJob, VideoMetric, utcnow
+from app.models import PublishJob, VideoMetric, VideoMetricRefresh, utcnow
 from app.services.peers import configured_peers, post_peer_json
 
 log = logging.getLogger("vyralx.youtube_analytics")
+
+# The scheduled sync runs every five hours. Allow one hour of delay.
+MAX_METRIC_AGE = timedelta(hours=6)
 
 VIDEOS_URL = "https://www.googleapis.com/youtube/v3/videos"
 
@@ -114,43 +118,85 @@ def extract_top_performing_topics(metrics_records: list[dict[str, Any]], thresho
     return sorted(dict.fromkeys(high_performers))
 
 
+def _coverage(refresh: VideoMetricRefresh | None, public: int) -> dict[str, Any]:
+    requested = refresh.requested if refresh else 0
+    return {
+        "requested": requested,
+        "fresh_public": public,
+        "unavailable_or_nonpublic": requested - public,
+        "fetched_at": refresh.fetched_at if refresh else None,
+    }
+
+
+def current_public_metrics(db: Session) -> tuple[list[VideoMetric], dict[str, Any]]:
+    """Never fall back to an older successful batch when the latest is empty."""
+    refresh = db.scalar(select(VideoMetricRefresh).order_by(VideoMetricRefresh.id.desc()).limit(1))
+    stale = refresh is not None and utcnow() - refresh.fetched_at > MAX_METRIC_AGE
+    metrics = []
+    if refresh is not None and not stale:
+        metrics = db.scalars(
+            select(VideoMetric)
+            .where(VideoMetric.public_refresh_id == refresh.id)
+            .order_by(VideoMetric.view_count.desc(), VideoMetric.id.desc())
+        ).all()
+    return metrics, {**_coverage(refresh, len(metrics)), "stale": stale}
+
+
 def sync_video_metrics_batch(db: Session, video_ids: list[str]) -> dict[str, Any]:
-    """Fetch metrics for published videos and persist or update in database."""
-    metrics_data = fetch_video_metrics(video_ids)
-    synced_count = 0
-    now = utcnow()
+    """Commit coverage and one cumulative observation per verified public ID together."""
+    ids = list(dict.fromkeys(v.strip() for v in video_ids if v and v.strip()))
+    requested = set(ids)
+    public = {}
+    for item in fetch_video_metrics(ids):
+        vid = item.get("youtube_video_id")
+        if vid not in requested or item.get("privacy") != "public":
+            continue
+        counts = (item.get(k) for k in ("view_count", "like_count", "comment_count"))
+        if all(type(v) is int and v >= 0 for v in counts):
+            public[vid] = item
 
-    for item in metrics_data:
-        vid = item["youtube_video_id"]
-        # Look up corresponding publish job
-        publish_job = db.scalar(
-            select(PublishJob).where(PublishJob.youtube_video_id == vid).order_by(PublishJob.id.desc())
-        )
-        job_id = publish_job.id if publish_job else 0
-
-        existing = db.scalar(select(VideoMetric).where(VideoMetric.youtube_video_id == vid))
-        if existing is not None:
-            existing.view_count = item["view_count"]
-            existing.like_count = item["like_count"]
-            existing.comment_count = item["comment_count"]
-            existing.fetched_at = now
-        else:
-            metric = VideoMetric(
-                publish_job_id=job_id,
-                youtube_video_id=vid,
-                view_count=item["view_count"],
-                like_count=item["like_count"],
-                comment_count=item["comment_count"],
-                fetched_at=now,
+    refresh = VideoMetricRefresh(requested=len(ids), fetched_at=utcnow())
+    db.add(refresh)
+    db.flush()
+    # Batch both lookups. The most recent job and snapshot win for legacy duplicates.
+    job_ids = {}
+    existing = {}
+    if public:
+        job_ids = dict(db.execute(
+            select(PublishJob.youtube_video_id, PublishJob.id)
+            .where(PublishJob.status == "uploaded", PublishJob.youtube_video_id.in_(list(public)))
+            .order_by(PublishJob.id)
+        ).all())
+        existing = {
+            row.youtube_video_id: row
+            for row in db.scalars(
+                select(VideoMetric).where(VideoMetric.youtube_video_id.in_(list(public)))
+                .order_by(VideoMetric.fetched_at, VideoMetric.id)
             )
-            db.add(metric)
-        synced_count += 1
+        }
 
+    metrics = []
+    for vid, item in public.items():
+        job_id = job_ids.get(vid, 0)  # Channel playlist uploads may have no publish job.
+        row = existing.get(vid)
+        if row is None:
+            row = VideoMetric(youtube_video_id=vid)
+            db.add(row)
+        row.publish_job_id = job_id
+        row.view_count = item["view_count"]
+        row.like_count = item["like_count"]
+        row.comment_count = item["comment_count"]
+        row.fetched_at = refresh.fetched_at
+        row.public_refresh_id = refresh.id
+        metrics.append({**item, "publish_job_id": job_id})
+
+    coverage = _coverage(refresh, len(metrics))
     db.commit()
     return {
         "status": "synced",
-        "synced_count": synced_count,
-        "metrics": metrics_data,
+        "synced_count": len(metrics),
+        "metrics": metrics,
+        "coverage": coverage,
     }
 
 
