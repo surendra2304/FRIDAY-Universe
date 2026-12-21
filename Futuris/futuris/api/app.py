@@ -5,7 +5,7 @@ import math
 import re
 import time
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -521,7 +521,12 @@ async def _health_payload() -> dict[str, Any]:
             "detail": detail,
         }
     forecasting_cap = _probe_forecasting_capability(observed_at)
-    forecasting_cap = _apply_production_input_status(forecasting_cap, observed_at)
+    real_source_probe: dict[str, Any] | None = None
+    if is_production_environment(settings.APP_ENV) and forecasting_cap.get("state") == "ok":
+        real_source_probe = await _probe_production_real_source(observed_at)
+    forecasting_cap = _apply_production_input_status(
+        forecasting_cap, observed_at, real_source_probe=real_source_probe
+    )
     capabilities: dict[str, Any] = {
         "storage": storage_cap,
         "forecasting": forecasting_cap,
@@ -543,15 +548,71 @@ async def _health_payload() -> dict[str, Any]:
     }
 
 
+_REAL_SOURCE_PROBE_TTL_S = 60.0
+_real_source_probe_cache: dict[str, Any] = {"monotonic": 0.0, "result": None}
+
+
+async def _probe_production_real_source(checked_at: str) -> dict[str, Any]:
+    """Verify one configured real data source with a bounded live fetch.
+
+    The scheduler routes supported market and macro targets through the real
+    MarketDataBackbone (Yahoo/Stooq); those forecasts do not use the synthetic
+    general telemetry connector. A short cached SPY OHLCV fetch proves that a
+    real source is reachable and returns real bars. Synthetic telemetry stays
+    disabled and is never used as probe evidence.
+    """
+    now = time.monotonic()
+    cached = _real_source_probe_cache.get("result")
+    if cached is not None and now - float(_real_source_probe_cache.get("monotonic", 0.0)) < _REAL_SOURCE_PROBE_TTL_S:
+        return dict(cached)
+
+    result: dict[str, Any]
+    try:
+        from futuris.market_data.service import MarketDataBackbone
+
+        end = datetime.now(UTC)
+        fetch = MarketDataBackbone.from_settings().get_ohlcv(
+            "SPY", end - timedelta(days=10), end, interval="1d"
+        )
+        market = await asyncio.wait_for(fetch, timeout=8.0)
+        if market.status == "ok" and len(market.bars) >= 2:
+            provider = market.provider or "configured provider"
+            result = {
+                "ok": True,
+                "evidence": (
+                    f"live market-data probe returned {len(market.bars)} real daily bars "
+                    f"for SPY via {provider}"
+                ),
+            }
+        else:
+            result = {
+                "ok": False,
+                "evidence": "live market-data probe returned no real bars",
+            }
+    except Exception as exc:
+        result = {
+            "ok": False,
+            "evidence": f"live market-data probe failed ({type(exc).__name__})",
+        }
+
+    _real_source_probe_cache["monotonic"] = time.monotonic()
+    _real_source_probe_cache["result"] = dict(result)
+    return result
+
+
 def _apply_production_input_status(
-    forecasting_cap: dict[str, Any], checked_at: str
+    forecasting_cap: dict[str, Any],
+    checked_at: str,
+    *,
+    real_source_probe: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Do not call forecasting production-ready when its configured inputs are unverified.
 
     The local model probe is deliberately deterministic and proves only that the
     model code can fit and predict. Production readiness also depends on the
-    scheduler's telemetry source. A synthetic source is disabled and degraded;
-    configured remote sources remain unknown until a live data probe exists.
+    scheduler's telemetry source. A synthetic source is disabled; it is degraded
+    unless a configured real source passed a live probe. Configured remote
+    sources remain unknown until a live data probe exists.
     """
     from futuris.infra.config import settings
     from futuris.upgrade.safe_config import is_production_environment
@@ -563,13 +624,26 @@ def _apply_production_input_status(
 
     source = settings.FUTURIS_TELEMETRY_SOURCE
     if source == "synthetic":
-        detail = "SYNTHETIC_SOURCE_DISABLED"
-        evidence = (
-            "local model fit passed, but the configured general telemetry source is synthetic "
-            "and disabled in production; targets without a dedicated verified source are "
-            "unavailable"
-        )
-        state = "degraded"
+        probe = real_source_probe or {}
+        if probe.get("ok"):
+            detail = "REAL_SOURCE_VERIFIED"
+            evidence = (
+                "local model fit passed; "
+                f"{probe.get('evidence') or 'live real-data probe passed'}; "
+                "synthetic general telemetry stays disabled, so targets without a dedicated "
+                "verified source remain unavailable"
+            )
+            state = "ok"
+        else:
+            detail = "SYNTHETIC_SOURCE_DISABLED"
+            evidence = (
+                "local model fit passed, but the configured general telemetry source is synthetic "
+                "and disabled in production; targets without a dedicated verified source are "
+                "unavailable"
+            )
+            if probe.get("evidence"):
+                evidence += f"; {probe['evidence']}"
+            state = "degraded"
     else:
         detail = "LIVE_INPUTS_UNVERIFIED"
         evidence = (

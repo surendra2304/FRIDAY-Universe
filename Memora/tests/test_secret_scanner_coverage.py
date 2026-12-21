@@ -58,6 +58,9 @@ BENIGN = [
     "Rotate the API key every 90 days per policy",
     "Password management is handled by the vault",
     "We never store passwords in plaintext",
+    # A hyphenated word inside a URL contains "sk-" but is not an API key.
+    "Source link: https://cryptobriefing.com/one-third-of-bitcoin-at-risk-from-quantum-threats-delphi-digital-warns-the-post",
+    "risk-from-quantum-threats-delphi-digital-warns-the-post",
 ]
 
 
