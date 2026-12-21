@@ -358,7 +358,7 @@ _VOICECALL = Path(__file__).resolve().parents[1] / "ui" / "components" / "VoiceC
 
 
 def test_mic_capture_options_pinned():
-    """Both setMicrophoneEnabled(true) sites pass the pinned
+    """Startup, reconnect and unmute share the pinned
     capture options — noise suppression, echo cancellation, auto
     gain control — so steady fan noise is attenuated before it
     reaches Gemini's detector. (Best-effort browser processing;
@@ -367,12 +367,8 @@ def test_mic_capture_options_pinned():
     assert "noiseSuppression: true" in src
     assert "echoCancellation: true" in src
     assert "autoGainControl: true" in src
-    assert src.count("setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS)") == 2
-    # No bare enable left: every publish states its processing.
-    assert "setMicrophoneEnabled(true)" not in src.replace("setMicrophoneEnabled(true, MIC_CAPTURE_OPTIONS)", "")
-    # The options const MUST live inside startCall: the
-    # startup-regression harness executes that function standalone
-    # from source, so a module-level const is a ReferenceError there
-    # (CI failure on the first push of this PR).
-    start = src.index("async function startCall() {")
-    assert src.index("const MIC_CAPTURE_OPTIONS") > start
+    assert src.count("createLocalAudioTrack(") == 1
+    assert "setMicrophoneEnabled(true" not in src
+    assert "await enableMicrophone(room)" in src
+    assert "await enableMicrophone(fresh)" in src
+    assert ": enableMicrophone(room)" in src

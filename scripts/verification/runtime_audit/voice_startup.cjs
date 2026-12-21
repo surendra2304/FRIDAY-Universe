@@ -13,7 +13,10 @@ const source = fs.readFileSync(sourcePath, 'utf8');
 const start = source.indexOf('  async function startCall() {');
 const end = source.indexOf('\n  return (', start);
 assert(start >= 0 && end > start, 'Actual source boundary changed; inspect the harness, never substitute a mirror');
-const js = esbuild.transformSync(source.slice(start, end), { loader: 'ts', format: 'cjs' }).code;
+const mic = source.indexOf('  const micRef =');
+const toggle = source.indexOf('  const toggleMute =');
+assert(mic >= 0 && toggle > mic && start > toggle, 'Missing microphone and teardown helpers');
+const js = esbuild.transformSync(source.slice(mic, toggle) + source.slice(start, end), { loader: 'ts', format: 'cjs' }).code;
 
 async function scenario(name) {
   const rooms = [];
@@ -36,10 +39,8 @@ async function scenario(name) {
       this.disconnects = 0;
       this.microphoneEnables = 0;
       this.events = new Map();
-      this.localParticipant = { setMicrophoneEnabled: async () => {
+      this.localParticipant = { publishTrack: async () => {
         this.microphoneEnables++;
-        if (['microphone_denied', 'cleanup_failure'].includes(name)) throw Error('Permission denied');
-        if (name === 'microphone_missing') throw Error('Requested device not found');
         if (name === 'startup_disconnect_without_rejection') {
           this.connected = false;
           await this.events.get('Disconnected')?.();
@@ -78,6 +79,14 @@ async function scenario(name) {
   const context = vm.createContext({
     Error, Room, status, forwardedCaller, participantSpeaker, USER_TRANSCRIPT_TOPIC,
     onLiveTurn: turn => { transcript = upsertTurn(transcript, turn); },
+    useRef: current => ({ current }), useCallback: fn => fn,
+    pendingMicRoom: { current: null }, lastVoiceRef: { current: 0 },
+    createLocalAudioTrack: async options => {
+      assert.equal(options.noiseSuppression && options.echoCancellation && options.autoGainControl, true);
+      if (['microphone_denied', 'cleanup_failure'].includes(name)) throw Error('Permission denied');
+      if (name === 'microphone_missing') throw Error('Requested device not found');
+      return { stop: noop };
+    },
     RoomEvent: new Proxy({}, { get: (_, key) => String(key) }),
     Track: { Kind: { Audio: 'audio' } }, ConnectionState,
     crypto: { randomUUID: () => 'offline-fixture-uuid' },
@@ -159,8 +168,8 @@ async function scenario(name) {
     assert.equal(status, 'connected');
     assert.equal(roomRef.current, rooms[0]);
     if (name === 'intentional_end') {
-      intentionalEndRef.current = true;
-      await rooms[0].disconnect();
+      vm.runInContext('endCall()', context);
+      await Promise.resolve();
       assert.equal(status, 'idle');
       assert.equal(rooms.length, 1, 'Intentional End must not reconnect');
       assert.equal(diagnosticPosts, 1, 'A real established session still posts diagnostics');
