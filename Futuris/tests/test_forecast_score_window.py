@@ -66,7 +66,12 @@ def test_truncated_window_withholds_counts_and_skill(monkeypatch):
     assert report["decision_authority"] is False
 
 
-def test_skill_claim_matches_score_against_base_rate():
+def test_skill_claim_matches_score_against_base_rate(monkeypatch):
+    scorer = forecasts.build_probability_score_report
+    monkeypatch.setattr(forecasts, "build_probability_score_report", lambda pairs: scorer(
+        pairs, now=STAGE5_SAMPLE_END_UTC,
+    ))
+
     def report_for(prob_true, prob_false):
         pairs = []
         for i in range(30):
@@ -107,3 +112,27 @@ def test_malformed_resolved_rows_do_not_poison_valid_scores():
     assert report["sample"]["excluded"]["invalid_binary_outcome"] == 2
     assert report["skill_claim_allowed"] is False
     assert report["decision_authority"] is False
+
+
+def test_score_window_displays_preliminary_metrics_without_claiming_skill(monkeypatch):
+    pairs = [
+        _pair(STAGE5_SAMPLE_START_UTC + timedelta(seconds=i), bool(i % 2)) for i in range(30)
+    ]
+    scorer = forecasts.build_probability_score_report
+    now = STAGE5_SAMPLE_END_UTC - timedelta(microseconds=1)
+    monkeypatch.setattr(forecasts, "build_probability_score_report", lambda rows: scorer(rows, now=now))
+
+    before = asyncio.run(forecasts.get_forecast_score(None, _OutcomeStore(pairs)))
+    assert before["brier_score"] == 0.0625
+    assert before["status"] == "preliminary"
+    assert before["sample"]["window_closed"] is False
+    assert before["skill_claim_allowed"] is False
+    assert before["skill_verdict"] == "withheld_open_window"
+
+    now = STAGE5_SAMPLE_END_UTC
+    boundary = asyncio.run(forecasts.get_forecast_score(None, _OutcomeStore(pairs)))
+    assert boundary["brier_score"] == before["brier_score"]
+    assert boundary["status"] == "measured"
+    assert boundary["sample"]["window_closed"] is True
+    assert boundary["skill_claim_allowed"] is True
+    assert boundary["decision_authority"] is False

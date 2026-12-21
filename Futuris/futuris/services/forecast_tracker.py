@@ -283,6 +283,8 @@ def build_probability_score_report(
     """
     start = _ensure_utc(sample_start)
     end = _ensure_utc(sample_end)
+    evaluated_at = _ensure_utc(now or datetime.now(UTC))
+    window_closed = evaluated_at >= end
     excluded = {
         "outside_timeframe": 0,
         "not_live_evidence": 0,
@@ -341,6 +343,7 @@ def build_probability_score_report(
         "predeclared": True,
         "timeframe_start_utc": start.isoformat(),
         "timeframe_end_utc": end.isoformat(),
+        "window_closed": window_closed,
         "inclusion_rules": [
             "outcome.resolved_at inside the predeclared UTC window",
             "forecast.evidence_class == live (no synthetic/demo/backtest rows)",
@@ -373,7 +376,7 @@ def build_probability_score_report(
         "decision_authority": False,
         "prediction_is_not_authorization": True,
         "evidence_class": "derived",
-        "generated_at_utc": _ensure_utc(now or datetime.now(UTC)).isoformat(),
+        "generated_at_utc": evaluated_at.isoformat(),
     }
     if n == 0:
         base["status"] = "insufficient_data"
@@ -460,6 +463,14 @@ def build_probability_score_report(
             f"({start.isoformat()} to {end.isoformat()}). Brier={brier:.4f} vs "
             f"base-rate baseline={base_rate_brier:.4f}; lower is better. "
             f"Verdict: {verdict}. Evaluation only; no decision authority."
+        )
+
+    if not window_closed and not sample_too_small:
+        status = "preliminary"
+        verdict = "withheld_open_window"
+        note = (
+            f"Resolved count is {n}. Scores are preliminary until "
+            f"{end.isoformat()}; no skill claim is made before the window closes."
         )
 
     base.update(
