@@ -121,7 +121,7 @@ def audit(manifest_path):
                for x in group) or any(x["source_writer"] != writer for x in group):
             conflicts.append({"event_id": event, "reason": "unexpected_or_conflicting_writer",
                               "observations": group})
-        elif len({x["row_sha256"] for x in group}) != 1:
+        elif None not in writers and len({x["row_sha256"] for x in group}) != 1:
             conflicts.append({"event_id": event, "reason": "conflicting_event_content",
                               "observations": group})
         elif None not in writers:
