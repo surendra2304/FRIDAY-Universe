@@ -377,3 +377,43 @@ def test_forward_check_needs_full_future_day_and_all_receipts(monkeypatch):
     receipts.pop()
     with pytest.raises(ValueError, match="funding"):
         w.outcome("ADAUSDT", sample, start+pd.Timedelta(hours=25))
+
+
+def _roll_pair():
+    t = pd.Timestamp("2025-04-01", tz="UTC")
+    delta = pd.Timedelta(hours=72)
+    a = dict(symbol="ABC", side=1, start=t, end=t+delta, stop=90., price=100.,
+             entry=98., units=3., exit_bar=18, stress=True, costs=1.188,
+             net=4.812, lows=[0.]*18+[4.812], path=[0.]*18+[4.812])
+    b = dict(a, start=t+delta, end=t+2*delta, units=2., entry=100., price=101.,
+             net=1.196, costs=.804, path=[0.]*18+[1.196], lows=[0.]*18+[1.196])
+    return a, b
+
+
+def test_roll_saves_only_shared_quantity_and_never_changes_originals():
+    from entry_quality import net_orders
+    a, b = _roll_pair()
+    x, y = net_orders([b, a])
+    assert x["costs"] == pytest.approx(1.188-.4)
+    assert y["costs"] == pytest.approx(.804-.4)
+    assert x["path"][-2] == 0 and y["lows"][0] == pytest.approx(.4)
+    assert x["path"][-1] + y["path"][-1] == pytest.approx(6.808)
+    assert a["net"] == 4.812 and b["net"] == 1.196
+
+
+@pytest.mark.parametrize("change", [dict(stop=100.), dict(stop=101.), dict(exit_bar=17),
+                                    dict(side=-1), dict(symbol="OTHER"), dict(stress=False),
+                                    dict(end=pd.Timestamp("2025-04-03", tz="UTC"))])
+def test_no_netting_without_live_contiguous_same_side(change):
+    from entry_quality import net_orders
+    a, b = _roll_pair()
+    a.update(change)
+    assert sum(r["net"] for r in net_orders([a, b])) == pytest.approx(6.008)
+
+
+def test_confirmation_uses_only_closed_delayed_bar():
+    from entry_quality import confirmed
+    prices = [104, 100, 101, 80, 75]
+    assert confirmed(prices, 4, 1) and not confirmed(prices, 4, -1)
+    prices[2] = prices[1]
+    assert not confirmed(prices, 4, 1) and not confirmed(prices, 4, -1)
