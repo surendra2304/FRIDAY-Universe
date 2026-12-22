@@ -442,7 +442,7 @@ def _verify_rendered_video(rendered_path: str, expected: Path, options: dict) ->
     if not math.isfinite(duration) or duration <= 0 or min(meta["width"], meta["height"]) <= 0:
         raise ValueError("Rendered output has no verifiable video stream and duration")
     if options.get("remix_source_video_id"):
-        if meta["width"] >= meta["height"]:
+        if not meta.get("display_is_portrait"):
             raise ValueError("Rendered Shorts output is not portrait")
         requested = float(options["trim_end_seconds"]) - float(options.get("trim_start_seconds", 0))
         # Allow a little encoder/container rounding, but do not mark a

@@ -75,3 +75,30 @@ def test_shorts_review_rejects_duration_drift_from_requested_trim(tmp_path, monk
         else:
             with pytest.raises(ValueError, match="video stream does not cover the requested trim"):
                 worker._verify_rendered_video(str(muxed), muxed, dict(options))
+
+    rotated = tmp_path / "rotated-landscape.mp4"
+    rotation_command = subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-display_rotation:v:0", "90",
+         "-i", str(ok), "-c", "copy", str(rotated)],
+        capture_output=True,
+    )
+    if rotation_command.returncode:
+        subprocess.run(
+            [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", str(ok),
+             "-c", "copy", "-metadata:s:v:0", "rotate=90", str(rotated)],
+            check=True,
+        )
+    assert worker.probe_media(rotated)["width"] < worker.probe_media(rotated)["height"]
+    with pytest.raises(ValueError, match="not portrait"):
+        worker._verify_rendered_video(str(rotated), rotated, dict(options))
+
+    stretched = tmp_path / "stretched-landscape.mp4"
+    subprocess.run(
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+         "-i", "color=c=black:s=90x160:r=25:d=1", "-vf", "setsar=2/1",
+         "-c:v", "mpeg4", str(stretched)],
+        check=True,
+    )
+    assert worker.probe_media(stretched)["width"] < worker.probe_media(stretched)["height"]
+    with pytest.raises(ValueError, match="not portrait"):
+        worker._verify_rendered_video(str(stretched), stretched, dict(options))
