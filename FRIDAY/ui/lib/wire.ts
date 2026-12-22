@@ -366,7 +366,7 @@ export function fetchAutonomy(): Promise<AutonomySnapshot> {
 }
 
 export function fetchTimeline(): Promise<TimelineSnapshot> {
-  return requestJson<TimelineSnapshot>("/api/tasks/timeline");
+  return privateOwnerJson<TimelineSnapshot>("/api/tasks/timeline");
 }
 
 export async function fetchWorker(): Promise<WorkerStatus | null> {
@@ -375,27 +375,52 @@ export async function fetchWorker(): Promise<WorkerStatus | null> {
 }
 
 export function fetchMemories(): Promise<MemoryBrowserSnapshot> {
-  return requestJson<MemoryBrowserSnapshot>("/api/memory/browser");
+  return privateOwnerJson<MemoryBrowserSnapshot>("/api/memory/browser");
 }
 
-export function openActivitySocket(onFrame: (frame: ActivityFrame) => void): WebSocket | null {
+async function privateOwnerJson<T>(
+  path: "/api/tasks/timeline" | "/api/memory/browser" | "/api/private/activity-session",
+  extra: Record<string,string> = {},
+): Promise<T> {
+  const key = readStoredControlKey();
+  if (!key) throw new ControlAuthError("control-auth-required", "Owner key required for private data.");
+  const res = await fetch(path, {
+    headers: { ...extra, "X-FRIDAY-API-Key": key },
+    cache: "no-store", credentials: "same-origin", mode: "same-origin", redirect: "error",
+  });
+  if (!res.ok) await throwForBadResponse(res);
+  return await res.json() as T;
+}
+
+export function openActivitySocket(onFrame: (frame: ActivityFrame) => void): { close: () => void } | null {
   if (typeof window === "undefined") return null;
-  try {
-    const base = apiBase();
-    const url = `${base.replace(/^http/, "ws")}/api/ws/activity`;
-    const socket = new WebSocket(url);
-    socket.onmessage = (event) => {
-      try {
-        const parsed = JSON.parse(String(event.data)) as ActivityFrame;
-        if (parsed && typeof parsed === "object") onFrame(parsed);
-      } catch {
-        /* a malformed frame is dropped, never rendered */
-      }
-    };
-    return socket;
-  } catch {
-    return null;
+  let socket: WebSocket | null = null;
+  let closed = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  async function connect(): Promise<void> {
+    if (closed) return;
+    try {
+      const session = await privateOwnerJson<{token: string; expires_at: number}>(
+        "/api/private/activity-session", { "X-FRIDAY-Activity-Origin": location.origin });
+      if (closed || !/^fas1\.[0-9]{1,12}\.[0-9a-f]{64}$/.test(session.token)) return;
+      const url = `${location.origin.replace(/^http/, "ws")}/api/ws/activity`;
+      socket = new WebSocket(url, ["friday-private-activity", session.token]);
+      socket.onmessage = event => {
+        if (closed) return;
+        try {
+          const parsed = JSON.parse(String(event.data)) as ActivityFrame;
+          if (parsed && typeof parsed === "object") onFrame(parsed);
+        } catch { /* drop malformed frames */ }
+      };
+      socket.onclose = () => {
+        // Renew only a normally expired session, never loop on an auth denial.
+        if (!closed && Date.now() / 1000 >= session.expires_at - 1)
+          retry = setTimeout(() => void connect(), 1000);
+      };
+    } catch { /* locked/unavailable activity must not expose data */ }
   }
+  void connect();
+  return { close: () => { closed = true; if (retry) clearTimeout(retry); socket?.close(); } };
 }
 
 /* ------------------------------------------------------------- wording */
