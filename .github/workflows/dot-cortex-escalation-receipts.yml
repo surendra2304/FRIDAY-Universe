@@ -22,7 +22,7 @@ jobs:
       - name: Verify exact source and install test dependencies
         run: |
           test "$(git rev-parse HEAD)" = b22dcb0a2bdd8f2695aecbc159f24bac48842430
-          python3 -m pip install pytest pytest-asyncio httpx pydantic pydantic-settings
+          python3 -m pip install pytest pytest-asyncio httpx pydantic pydantic-settings redis 'sqlalchemy[asyncio]' aiosqlite aiohttp PyJWT fastapi oracledb
       - name: Exercise real notifier and sink through localhost capture server
         run: |
           python3 -m py_compile Cortex/packages/core/src/cortex_core/resilience.py Cortex/apps/api/src/cortex_api/agent_budgets.py
