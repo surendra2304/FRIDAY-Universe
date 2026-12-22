@@ -187,3 +187,54 @@ def test_december_cash_delta_is_mark_to_market_without_reopening():
     assert result["extended"]["entries"] == 1
     with pytest.raises(ValueError):
         compare(d.iloc[:300], d.iloc[301:], "BTCUSDT", "filtered", 0)
+
+
+def _rotation_frame():
+    from rotation import STEPS
+    data = pd.DataFrame({"timestamp": pd.date_range("2024-01-01", periods=190, freq="4h", tz="UTC")})
+    for col in ("open", "high", "low", "close", "mark_close"):
+        data[col] = 100.
+    data["funding_per_unit"] = 0.
+    panel = {s: data.copy() for s in STEPS}
+    panel["BTCUSDT"].loc[180, ["open", "high"]] = 102.
+    panel["ETHUSDT"].loc[180, ["open", "low"]] = 98.
+    return panel
+
+
+def test_rotation_skips_latest_day_and_charges_four_executions():
+    from rotation import simulate
+    panel = _rotation_frame()
+    panel["SOLUSDT"].loc[185, ["open", "high"]] = 200.
+    panel["BTCUSDT"].loc[186, "funding_per_unit"] = 100.
+    panel["BTCUSDT"].loc[188, "funding_per_unit"] = 1.
+    panel["ETHUSDT"].loc[188, "funding_per_unit"] = .5
+    assert simulate(panel)["net"] == pytest.approx(-4.5)
+    assert simulate(panel, stress=True)["net"] == pytest.approx(-11.5)
+    assert simulate(panel, reverse=True)["net"] == pytest.approx(.5)
+
+
+def test_rotation_gap_and_survivor_close():
+    from rotation import simulate
+    p = _rotation_frame()
+    p["BTCUSDT"].loc[187, ["open", "low"]] = 80.
+    p["ETHUSDT"].loc[188, ["open", "high"]] = 105.
+    p["ETHUSDT"].loc[188, "funding_per_unit"] = 1.
+    p["ETHUSDT"].loc[189, "high"] = 120.
+    result = simulate(p)
+    assert result["net"] == pytest.approx(-125 + 5 - 1.925)
+    assert result["months"][0]["stops"] == 1
+
+
+def test_rotation_rejects_bad_panels_and_counts_joint_losses():
+    from rotation import simulate
+    p = _rotation_frame()
+    p["BTCUSDT"].loc[186, "low"] = 75.
+    p["ETHUSDT"].loc[186, "high"] = 125.
+    assert simulate(p)["net"] == pytest.approx(-102.)
+    assert simulate(p)["drawdown_pct"] == pytest.approx(1.02)
+    p["BTCUSDT"].loc[188, "high"] = float("nan")
+    with pytest.raises(ValueError):
+        simulate(p)
+    del p["BTCUSDT"]
+    with pytest.raises(ValueError):
+        simulate(p)
