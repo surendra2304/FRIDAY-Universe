@@ -3125,3 +3125,4 @@ expansion,redesign/expansion.md#FU-X107,FU-X107,Compare lagged funding decisions
 expansion,redesign/expansion.md#FU-X108,FU-X108,Measure execution sensitivity through December 20,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X109,FU-X109,Estimate round trips from paired public depth,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X110,FU-X110,Observe fixed public hedge quantities prospectively,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X111,FU-X111,Separate demo reset carryovers from evidenced strategy closes,new scoped integration task,claimed,,,verify independently
