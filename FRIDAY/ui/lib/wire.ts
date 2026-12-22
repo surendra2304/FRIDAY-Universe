@@ -95,8 +95,8 @@ export interface LiveAgent {
   reachability: string;
   latency_ms?: number;
   last_checked?: string;
-  in_flight?: { task_id: string; description: string; status: string; since: string } | null;
-  last_outcome?: { task_id: string; description: string; status: string; at: string } | null;
+  in_flight?: { task_id?: string; description?: string; status: string; since: string } | null;
+  last_outcome?: { task_id?: string; description?: string; status: string; at: string } | null;
   total_records?: number;
 }
 
@@ -105,6 +105,7 @@ export interface AgentsLiveSnapshot {
   scope: string;
   timestamp: string;
   ledger_total: number;
+  private_details_visible?: boolean;
   agents: LiveAgent[];
   note?: string;
 }
@@ -354,7 +355,11 @@ export function fetchFleet(): Promise<FleetSnapshot> {
 }
 
 export function fetchLive(): Promise<AgentsLiveSnapshot> {
-  return requestJson<AgentsLiveSnapshot>("/api/agents/live");
+  // Anonymous readers retain status; only an explicit owner credential may
+  // request task descriptions, and only on the same origin.
+  return readStoredControlKey()
+    ? privateOwnerJson<AgentsLiveSnapshot>("/api/agents/live")
+    : requestJson<AgentsLiveSnapshot>("/api/agents/live");
 }
 
 export function fetchTelemetry(): Promise<HostTelemetry> {
@@ -379,7 +384,7 @@ export function fetchMemories(): Promise<MemoryBrowserSnapshot> {
 }
 
 async function privateOwnerJson<T>(
-  path: "/api/tasks/timeline" | "/api/memory/browser" | "/api/private/activity-session",
+  path: "/api/tasks/timeline" | "/api/memory/browser" | "/api/private/activity-session" | "/api/agents/live",
   extra: Record<string,string> = {},
 ): Promise<T> {
   const key = readStoredControlKey();

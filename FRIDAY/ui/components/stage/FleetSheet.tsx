@@ -109,9 +109,9 @@ export function FleetSheet() {
               </div>
               <p className="fleet-now">
                 {now?.in_flight
-                  ? `Working: ${oneLine(now.in_flight.description, 110)}`
+                  ? `Working: ${(oneLine(now.in_flight.description, 110) || "Private task details")}`
                   : now?.last_outcome
-                    ? `Last: ${oneLine(now.last_outcome.description, 110)}`
+                    ? `Last: ${(oneLine(now.last_outcome.description, 110) || "Private task details")}`
                     : "Idle — nothing in flight."}
               </p>
             </SpotlightCard>

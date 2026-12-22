@@ -321,9 +321,9 @@ export function CitySheet({ onSummon }: { onSummon: (kind: RoomKind) => void }) 
                       <span className="city-panel-latency">{selectedAgent.latency_ms} ms</span>
                     )}
                     {selectedLive?.in_flight ? (
-                      <span className="city-panel-task">at work: {oneLine(selectedLive.in_flight.description, 90)}</span>
+                      <span className="city-panel-task">at work: {(oneLine(selectedLive.in_flight.description, 90) || "Private task details")}</span>
                     ) : selectedLive?.last_outcome ? (
-                      <span className="city-panel-task">last: {oneLine(selectedLive.last_outcome.description, 90)}</span>
+                      <span className="city-panel-task">last: {(oneLine(selectedLive.last_outcome.description, 90) || "Private task details")}</span>
                     ) : null}
                   </div>
                 </>

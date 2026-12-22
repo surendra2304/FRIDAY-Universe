@@ -854,7 +854,7 @@ async def _dashboard_cache_headers(request: Request, call_next):
             latency_ms=(time.perf_counter() - started_at) * 1000.0,
             error=response.status_code >= 500,
         )
-    if path in {"/api/v1/conversation/history", "/api/v1/conversation/export",
+    if path in {"/api/v1/conversation/history", "/api/v1/conversation/export", "/api/v1/conversation/entry", "/api/agents/live",
                 "/api/autonomous/emergency-halt", "/api/autonomous/history",
                 "/api/tasks/timeline", "/api/memory/browser", "/api/owner/preferences",
                 "/api/rsvp/start", "/api/rsvp/control", "/api/private/activity-session"} or path.startswith(("/api/rsvp/status/", "/api/rsvp/session/")):
@@ -2344,7 +2344,7 @@ async def get_memory_browser(_: None = Depends(_require_origin_gate)) -> dict[st
 
 
 @app.get("/api/agents/live")
-async def get_agents_live(_: None = Depends(_require_origin_gate)) -> dict[str, Any]:
+async def get_agents_live(request: Request, _: None = Depends(_require_origin_gate)) -> dict[str, Any]:
     """Checklist D12: per-agent 'what is each agent doing RIGHT NOW' surface.
 
     Combines the supervision snapshot's peer reachability with the unified
@@ -2357,6 +2357,18 @@ async def get_agents_live(_: None = Depends(_require_origin_gate)) -> dict[str, 
     - nothing is ever synthesized: an agent with no records says so
       (``total_records: 0``) and is never dressed up as busy.
     """
+    # Anonymous status retains reachability, counts and lifecycle state but
+    # never exposes owner-entered descriptions or identifiers. Legacy session
+    # tokens are not proof of ownership; they can be minted keylessly.
+    expected = _control_secret()
+    supplied = request.headers.get("x-friday-api-key", "").strip()
+    authorization = request.headers.get("authorization", "")
+    if not supplied and authorization.lower().startswith("bearer "):
+        supplied = authorization[7:].strip()
+    private_details_visible = bool(
+        supplied and _control_secret_is_usable(expected)
+        and hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8"))
+    )
     records_store = None
     try:
         from friday_core.task_records import get_shared_task_records
@@ -2407,11 +2419,9 @@ async def get_agents_live(_: None = Depends(_require_origin_gate)) -> dict[str, 
                 entry["total_records"] = len(records_store.list(agent=agent_id))
             except Exception:
                 pass
-            shared = {
-                "task_id": record.task_id,
-                "description": record.description,
-                "status": record.status,
-            }
+            shared = {"status": record.status}
+            if private_details_visible:
+                shared.update(task_id=record.task_id, description=record.description)
             if record.status in {"submitted", "assigned", "dispatched"}:
                 entry["in_flight"] = {
                     **shared,
@@ -2432,6 +2442,7 @@ async def get_agents_live(_: None = Depends(_require_origin_gate)) -> dict[str, 
     return {
         "status": "ok",
         "scope": "reachability_plus_task_ledger",
+        "private_details_visible": private_details_visible,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "ledger_total": ledger_total,
         "in_flight_count": in_flight_count,
@@ -6395,7 +6406,7 @@ async def export_conversation_history(
 
 
 @app.post("/api/v1/conversation/entry")
-async def add_conversation_entry(entry: ConversationEntry, _: None = Depends(_require_control_access)) -> dict[str, Any]:
+async def add_conversation_entry(entry: ConversationEntry, _: None = Depends(_require_private_history_access)) -> dict[str, Any]:
     """Add a new conversation entry (for real-time logging)."""
     now = datetime.now(timezone.utc).isoformat()
     entry_id = entry.id or str(_uuid.uuid4())
@@ -6435,7 +6446,7 @@ async def add_conversation_entry(entry: ConversationEntry, _: None = Depends(_re
 
 
 @app.delete("/api/v1/conversation/history")
-async def clear_conversation_history(_: None = Depends(_require_control_access)) -> dict[str, Any]:
+async def clear_conversation_history(_: None = Depends(_require_private_history_access)) -> dict[str, Any]:
     """Clear all conversation history."""
     global _history_hydrated
     async with _conversation_lock:
