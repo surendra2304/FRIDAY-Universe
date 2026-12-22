@@ -30,11 +30,12 @@ class TestReadOnlyHTTP(TestCase):
     def test_chat_history_not_swallowed_by_memory_recall(self):
         prior=server.ConversationEntry(id="prior",user_input="Actual prior message",friday_reply="fixture",status="success")
         message="What was my previous message?"
-        with mock.patch.object(server,"_conversation_history",deque([prior])), \
+        with mock.patch.object(server,"_control_secret",return_value="synthetic-recall-owner-key"), \
+             mock.patch.object(server,"_conversation_history",deque([prior])), \
              mock.patch.object(server,"_ensure_history_hydrated",new=mock.AsyncMock()), \
              mock.patch.object(server,"_persist_history_entry",new=mock.AsyncMock()), \
              mock.patch.object(server.agent,"process_message",side_effect=AssertionError("Brain called")) as brain:
-            result=TestClient(server.app).post("/api/chat",json={"message":message})
+            result=TestClient(server.app).post("/api/chat",json={"message":message},headers={"X-FRIDAY-API-Key":"synthetic-recall-owner-key"})
         self.assertEqual(result.status_code,200,result.text[:200])
         self.assertEqual(result.json()["metadata"]["exact_quote"],prior.user_input)
         brain.assert_not_called()

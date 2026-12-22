@@ -22,6 +22,8 @@ import re
 import subprocess
 import sys
 import time
+import threading
+from concurrent.futures import Future
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -854,10 +856,11 @@ async def _dashboard_cache_headers(request: Request, call_next):
             latency_ms=(time.perf_counter() - started_at) * 1000.0,
             error=response.status_code >= 500,
         )
-    if path in {"/api/v1/conversation/history", "/api/v1/conversation/export", "/api/v1/conversation/entry", "/api/agents/live",
+    if (path in {"/api/v1/conversation/history", "/api/v1/conversation/export", "/api/v1/conversation/entry", "/api/agents/live",
                 "/api/autonomous/emergency-halt", "/api/autonomous/history",
                 "/api/tasks/timeline", "/api/memory/browser", "/api/owner/preferences",
-                "/api/rsvp/start", "/api/rsvp/control", "/api/private/activity-session"} or path.startswith(("/api/rsvp/status/", "/api/rsvp/session/")):
+                "/api/rsvp/start", "/api/rsvp/control", "/api/private/activity-session"} or path.startswith(("/api/rsvp/status/", "/api/rsvp/session/"))
+            or (path in {"/api/chat", "/api/command"} and request.method == "POST")):
         # The global HTTP exception renderer intentionally reconstructs error
         # responses. Apply private cache policy to every outcome here, including
         # authentication failures and validation errors.
@@ -1438,7 +1441,9 @@ def _probe_memory_database() -> tuple[str, str, str | None]:
 
         from friday.core.oracle import get_engine
 
-        engine = get_engine(dsn)
+        # A health poll must not bootstrap tables or wait on its own DDL.
+        # SELECT DUAL proves connectivity only, not schema completeness.
+        engine = get_engine(dsn, create_schema=False)
         with engine.connect() as conn:
             conn.execute(text("SELECT 1 FROM DUAL"))
         return "connected", backend, None
@@ -1497,6 +1502,69 @@ def _peers_mesh_state() -> str:
         return "unavailable"
 
 
+# Health checks may block in a DB driver, import, filesystem, or local mesh
+# lock. Never run them on the event loop, and never create a new queued worker
+# for every poll after a timed-out request. A single *daemon* worker per fixed
+# probe is shared by concurrent /health and /ready calls. No previous verdict
+# is cached: once the worker completes, the next request starts a fresh probe.
+_HEALTH_PROBE_TIMEOUT_SECONDS = 2.0
+_HEALTH_PROBE_LOCK = threading.Lock()
+_HEALTH_PROBE_WORKERS: dict[str, Future] = {}
+
+
+async def _bounded_health_probe(name: str, check, unavailable):
+    with _HEALTH_PROBE_LOCK:
+        future = _HEALTH_PROBE_WORKERS.get(name)
+        if future is None or future.done():
+            future = Future()
+            _HEALTH_PROBE_WORKERS[name] = future
+
+            def run_probe(target=future, operation=check):
+                try:
+                    target.set_result((True, operation()))
+                except BaseException as exc:
+                    # Never return driver strings, DSNs or credentials.
+                    target.set_result((False, type(exc).__name__))
+
+            try:
+                threading.Thread(target=run_probe, name=f"friday-health-{name}", daemon=True).start()
+            except Exception as exc:
+                future.set_result((False, type(exc).__name__))
+
+    # Poll the shared concurrent future rather than registering a new callback
+    # per request: a permanently hung driver must not accumulate abandoned
+    # asyncio futures. The caller's cancellation never cancels the worker.
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + _HEALTH_PROBE_TIMEOUT_SECONDS
+    while not future.done():
+        remaining = deadline - loop.time()
+        if remaining <= 0:
+            return unavailable("HealthProbeTimeout")
+        await asyncio.sleep(min(0.025, remaining))
+    ok, result = future.result()
+    return result if ok else unavailable(result)
+
+
+async def _bounded_database_probe():
+    return await _bounded_health_probe(
+        "database", _probe_memory_database,
+        lambda reason: ("unavailable", "unverified", reason),
+    )
+
+
+async def _bounded_disk_probe():
+    return await _bounded_health_probe(
+        "disk", _probe_disk, lambda reason: (None, f"unknown: {reason}", False),
+    )
+
+
+async def _bounded_environment_probe():
+    return await _bounded_health_probe(
+        "environment", lambda: validate_runtime_environment(fail_fast=False),
+        lambda reason: {"valid": False, "issues": [reason]},
+    )
+
+
 @app.api_route("/api/health", methods=["GET", "HEAD"])
 @app.api_route("/health", methods=["GET", "HEAD"])
 async def health_check() -> JSONResponse:
@@ -1512,16 +1580,35 @@ async def health_check() -> JSONResponse:
     (200 iff ok, else 503). Existing fields (overall, checks, peers_mesh,
     service, agent, version) are kept unchanged.
     """
-    rep = build_health_report(["friday", "friday_deep"])
-    data = rep.as_dict()
+    rep, db_probe, mesh_state, disk_probe, env_rep = await asyncio.gather(
+        _bounded_health_probe(
+            "imports", lambda: build_health_report(["friday", "friday_deep"]),
+            lambda reason: reason,
+        ),
+        _bounded_database_probe(),
+        _bounded_health_probe("mesh", _peers_mesh_state, lambda _: "unavailable"),
+        _bounded_disk_probe(),
+        _bounded_environment_probe(),
+    )
+    if isinstance(rep, str):
+        # A timed-out import probe is not evidence of a healthy process.
+        data = {
+            "overall": "failed",
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "checks": [{"name": "import_probe", "state": "failed", "details": rep}],
+        }
+    else:
+        data = rep.as_dict()
     # TASK-OBS-003: `status` must be the report's own computed verdict. This
     # handler previously overwrote it with the constant "healthy", so a
     # degraded import check still surfaced as healthy to every consumer that
     # reads `status` (including FRIDAY's own fleet classifier vocabulary).
     # REL-067: the contract vocabulary is ok/degraded/unavailable, derived
     # from the capabilities below — never the report's "healthy" string.
-    failed_checks = [c.name for c in rep.checks if c.state is not Health.HEALTHY]
-    if rep.overall is Health.HEALTHY:
+    failed_checks = [] if isinstance(rep, str) else [c.name for c in rep.checks if c.state is not Health.HEALTHY]
+    if isinstance(rep, str):
+        orchestration = _capability_entry("unavailable", "import probe did not complete", rep)
+    elif rep.overall is Health.HEALTHY:
         orchestration = _capability_entry(
             "ok", "import checks ok: friday, friday_deep"
         )
@@ -1538,12 +1625,13 @@ async def health_check() -> JSONResponse:
             "IMPORT_CHECK_FAILED",
         )
 
-    db_status, db_backend, db_error = _probe_memory_database()
+    db_status, db_backend, db_error = db_probe
     db_evidence = (
         "Oracle SELECT 1 FROM DUAL"
         if db_backend == "oracle"
         else "SQLite SELECT 1"
         if db_backend == "sqlite"
+        else "database probe did not establish backend" if db_backend == "unverified"
         else "no Oracle DSN configured"
     )
     if db_status in ("connected", "healthy"):
@@ -1557,18 +1645,18 @@ async def health_check() -> JSONResponse:
             "unavailable", db_evidence, "DATABASE_UNCONFIGURED"
         )
     else:
+        detail = "DATABASE_PROBE_TIMEOUT" if db_error == "HealthProbeTimeout" else "DATABASE_UNREACHABLE"
         memory_backend = _capability_entry(
             "unavailable",
             f"{db_evidence} failed ({db_error})",
-            "DATABASE_UNREACHABLE",
+            detail,
         )
         database = _capability_entry(
             "unavailable",
             f"{db_evidence} failed ({db_error})",
-            "DATABASE_UNREACHABLE",
+            detail,
         )
 
-    mesh_state = _peers_mesh_state()
     if mesh_state == "connected":
         peer_mesh = _capability_entry(
             "ok", "verified completed peer receipt observed in this process; current fleet reachability not probed"
@@ -1585,7 +1673,7 @@ async def health_check() -> JSONResponse:
             "MESH_UNAVAILABLE",
         )
 
-    free_mb, disk_label, disk_low = _probe_disk()
+    free_mb, disk_label, disk_low = disk_probe
     if disk_low:
         disk = _capability_entry(
             "unavailable",
@@ -1596,12 +1684,14 @@ async def health_check() -> JSONResponse:
         disk = _capability_entry("ok", f"{round(free_mb, 1)} MB free")
     else:  # probe exception — "unknown: <ExcType>".
         disk = _capability_entry(
-            "unknown", f"disk probe failed ({disk_label})", "DISK_PROBE_FAILED"
+            "unknown", f"disk probe failed ({disk_label})",
+            "DISK_PROBE_TIMEOUT" if disk_label == "unknown: HealthProbeTimeout" else "DISK_PROBE_FAILED",
         )
 
-    env_rep = validate_runtime_environment(fail_fast=False)
     if env_rep["valid"]:
         environment = _capability_entry("ok", "runtime environment valid")
+    elif env_rep["issues"] == ["HealthProbeTimeout"]:
+        environment = _capability_entry("unavailable", "environment probe timed out", "ENVIRONMENT_PROBE_TIMEOUT")
     else:
         environment = _capability_entry(
             "degraded",
@@ -1685,7 +1775,10 @@ async def readiness_check() -> JSONResponse:
     # recorded separately in database_error for the operator. Never embed
     # the raw exception string here: k8s/compose probes and fleet watchers
     # compare this field literally (tier1 + e2e F7.B2, pinned 2026-11-12).
-    db_status, db_backend, db_error = _probe_memory_database()
+    db_probe, disk_probe, env_rep = await asyncio.gather(
+        _bounded_database_probe(), _bounded_disk_probe(), _bounded_environment_probe(),
+    )
+    db_status, db_backend, db_error = db_probe
     status["database_backend"] = db_backend
     if db_error is not None:
         status["database_error"] = db_error
@@ -1695,15 +1788,14 @@ async def readiness_check() -> JSONResponse:
         status["status"] = "not_ready"
 
     # TASK-REL-067: /ready shares the disk probe with /health (REL-004 §2.5).
-    free_mb, disk_label, disk_low = _probe_disk()
+    free_mb, disk_label, disk_low = disk_probe
     if free_mb is not None:
         status["disk_free_mb"] = round(free_mb, 1)
     status["disk"] = disk_label
-    if disk_low:
+    if disk_low or disk_label == "unknown: HealthProbeTimeout":
         status["ready"] = False
         status["status"] = "not_ready"
 
-    env_rep = validate_runtime_environment(fail_fast=False)
     if not env_rep["valid"]:
         status["ready"] = False
         status["status"] = "not_ready"
@@ -3390,6 +3482,10 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
     # TASK-FRD-003: per-stage wall-clock for the chat latency breakdown
     # attached to the response metadata below (persist-begin / dispatch /
     # persist-finalize / total). Pure measurement — no behaviour change.
+    from friday.api.chat_history_lookup import history_intent, private_recall_authorized
+    private_recall = history_intent(req.command)
+    if private_recall and not private_recall_authorized.get():
+        return JSONResponse(status_code=401, content={"reply":"Use owner-authenticated chat for exact retained history.","metadata":{"success":False,"read_only":True}}, headers=_PRIVATE_HISTORY_HEADERS)
     _frd003_t0 = time.perf_counter()
     entry = await _begin_conversation_entry(req.command)
     _frd003_t1 = time.perf_counter()
@@ -3457,13 +3553,14 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
     try:
         from friday.api.activity_stream import emit
 
-        emit({
-            "type": "chat_command",
-            "command": (req.command or "")[:140],
-            "agents_involved": meta.get("agent_id") or meta.get("peer_name") or "friday",
-            "status": "received",
-            "detail": (result.get("reply") or "")[:140],
-        })
+        if not private_recall:
+            emit({
+                "type": "chat_command",
+                "command": (req.command or "")[:140],
+                "agents_involved": meta.get("agent_id") or meta.get("peer_name") or "friday",
+                "status": "received",
+                "detail": (result.get("reply") or "")[:140],
+            })
     except Exception as exc:
         logger.debug(f"activity emit skipped in execute_command: {exc}")
     
@@ -3618,8 +3715,10 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
     # shapes to the brain now, AFTER destructive/injection/owner security gates,
     # so these requests cannot be swallowed by a single specialist or memory.
     from friday.agent.read_only_snapshots import match_history_lookup, match_parallel_snapshot
-    from friday.api.chat_history_lookup import current_entry_id, exact_history_reply, history_intent
+    from friday.api.chat_history_lookup import current_entry_id, exact_history_reply, history_intent, private_recall_authorized
     if history_intent(raw_cmd):
+        if not private_recall_authorized.get():
+            return {"reply":"Use owner-authenticated chat for exact retained history.","metadata":{"success":False,"read_only":True,"fast_path":True}}
         async with _conversation_lock:
             retained = list(_conversation_history)
         return exact_history_reply(raw_cmd, retained, current_entry_id.get())
@@ -5542,36 +5641,53 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
     keep their status codes, and /api/command's pinned contract is untouched.
     """
     from friday.api.chat_budget import ChatDeadline, ChatDisconnected, run_bounded
-    # Cap the complete interactive HTTP turn, including history persistence.
-    # /api/command retains its longer execution budget for explicit jobs.
+    from friday.api.chat_history_lookup import history_intent, private_recall_authorized
+    private_recall = history_intent(req.message)
+    if private_recall:
+        # Exact prior-message lookup is a private-history read even when
+        # reached via chat. Same explicit owner key; never a legacy token.
+        if request is None:
+            return JSONResponse(status_code=401, content={"detail":"Owner key required for private history."}, headers=_PRIVATE_HISTORY_HEADERS)
+        await _require_private_history_access(request, Response())
+    token = private_recall_authorized.set(private_recall)
+    headers = _PRIVATE_HISTORY_HEADERS if private_recall else None
     try:
-        result = await run_bounded(
-            execute_command(CommandRequest(command=req.message), boss_verified=False),
-            timeout=min(_chat_timeout_seconds(), 45.0),
-            disconnected=request.is_disconnected if request else None,
-        )
-    except ChatDisconnected:
-        return JSONResponse(status_code=499, content={"metadata": {
-            "success": False, "disconnected": True, "outcome_unknown": True,
-            "automatic_retry": False,
-        }})
-    except ChatDeadline:
-        return JSONResponse(status_code=200, content={
-            "reply": "This chat timed out. I stopped waiting and requested cancellation. "
-                     "A dispatched action may still have taken effect; its outcome is unknown. "
-                     "I will not retry automatically. You can send a new message now, but verify "
-                     "the previous action before repeating it.",
-            "metadata": {"success": False, "timeout": True, "error": "chat_timeout",
-                         "outcome_unknown": True, "automatic_retry": False},
-        })
-    if isinstance(result, Response) and result.status_code == 502:
         try:
-            body = json.loads(result.body.decode("utf-8"))
-        except Exception:
-            body = None
-        if isinstance(body, dict) and isinstance(body.get("reply"), str) and body["reply"].strip():
-            return JSONResponse(status_code=200, content=body)
-    return result
+            result = await run_bounded(
+                execute_command(CommandRequest(command=req.message), boss_verified=False),
+                timeout=min(_chat_timeout_seconds(), 45.0),
+                disconnected=request.is_disconnected if request else None,
+            )
+        except ChatDisconnected:
+            return JSONResponse(status_code=499, content={"metadata": {
+                "success": False, "disconnected": True, "outcome_unknown": True,
+                "automatic_retry": False,
+            }}, headers=headers)
+        except ChatDeadline:
+            return JSONResponse(status_code=200, content={
+                "reply": "This chat timed out. I stopped waiting and requested cancellation. "
+                         "A dispatched action may still have taken effect; its outcome is unknown. "
+                         "I will not retry automatically. You can send a new message now, but verify "
+                         "the previous action before repeating it.",
+                "metadata": {"success": False, "timeout": True, "error": "chat_timeout",
+                             "outcome_unknown": True, "automatic_retry": False},
+            }, headers=headers)
+        if isinstance(result, Response) and result.status_code == 502:
+            try:
+                body = json.loads(result.body.decode("utf-8"))
+            except Exception:
+                body = None
+            if isinstance(body, dict) and isinstance(body.get("reply"), str) and body["reply"].strip():
+                return JSONResponse(status_code=200, content=body, headers=headers)
+        if private_recall:
+            if isinstance(result, Response):
+                for name, value in _PRIVATE_HISTORY_HEADERS.items():
+                    result.headers[name] = value
+            else:
+                return JSONResponse(status_code=200, content=result, headers=headers)
+        return result
+    finally:
+        private_recall_authorized.reset(token)
 
 
 # Browser vision requires an explicit owner session even on loopback:
