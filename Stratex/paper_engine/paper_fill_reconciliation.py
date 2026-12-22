@@ -100,6 +100,9 @@ def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dic
     working; a fill is never silently dropped and never marked reconciled here.
     """
     ledger_path = path or paper_fill_ledger_path()
+    if fill.get("paper_only", PAPER_ONLY) is not True:
+        logger.error("PAPER FILL LEDGER REJECTED reason=invalid_paper_provenance")
+        return None
     record = _normalize_paper_fill(fill)
     fill_id = record["fill_id"]
 
@@ -122,6 +125,9 @@ def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dic
                 return None
             if matching:
                 existing = matching[0]
+                if existing.get("paper_only", PAPER_ONLY) is not True:
+                    logger.error("PAPER FILL LEDGER CONFLICT reason=invalid_paper_provenance fill_id=%s", fill_id)
+                    return None
                 comparable = json.loads(json.dumps(record, default=str))
                 # JSON booleans are not numeric fill values even though
                 # Python equality treats True as 1 and False as 0. Do not
@@ -234,7 +240,9 @@ def reconcile_fill(
     price_difference: float | None = None
     price_difference_bps: float | None = None
 
-    if not _finite(fill_price):
+    if result["paper_only"] is not True:
+        reason = "invalid_paper_provenance"
+    elif not _finite(fill_price):
         reason = "missing_fill_price"
     elif isinstance(fill_price, bool) or float(fill_price) <= 0:
         reason = "invalid_fill_price"
@@ -322,6 +330,8 @@ def reconcile_paper_fills(
         fill_id = fill.get("fill_id")
         if fill.get("reconciliation_reason") == "corrupt_fill_record":
             unresolved_reason = "corrupt_fill_record"
+        elif fill.get("paper_only", PAPER_ONLY) is not True:
+            unresolved_reason = "invalid_paper_provenance"
         elif not isinstance(fill_id, str) or not fill_id.strip():
             unresolved_reason = "invalid_fill_id"
         elif id_counts[fill_id] > 1:
@@ -343,10 +353,11 @@ def reconcile_paper_fills(
                 reference_price, reference_time = override
         if unresolved_reason:
             reconciled = dict(
-                fill, paper_only=PAPER_ONLY, reconciled=False, reconciliation_reason=unresolved_reason,
+                fill, reconciled=False, reconciliation_reason=unresolved_reason,
                 price_difference=None, price_difference_bps=None,
                 reconciliation_tolerance_bps=tolerance_bps, reconciliation_stale_seconds=stale_seconds,
             )
+            reconciled.setdefault("paper_only", PAPER_ONLY)
         else:
             reconciled = reconcile_fill(
                 fill,

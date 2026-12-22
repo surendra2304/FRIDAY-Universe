@@ -958,3 +958,25 @@ def test_reconciliation_refuses_invalid_explicit_diagnostic_limits(tmp_path):
         reference_prices={"fixture": (100, 1000)}, tolerance_bps=20, stale_seconds=300)
     assert recovered["reconciled"] == 1 and recovered["unreconciled"] == 0
     assert ledger.read_bytes() == snapshot
+
+
+def test_paper_diagnostics_never_certify_non_paper_record(tmp_path):
+    import json
+    from paper_engine.paper_fill_reconciliation import reconcile_paper_fills, record_paper_fill_once
+
+    ledger = tmp_path / "fills.jsonl"
+    sample = {"fill_id": "good", "fill_price": 100, "fill_time": 1000,
+              "reference_price": 100, "reference_time": 1000}
+    assert record_paper_fill_once(sample, str(ledger)) is not None
+    with ledger.open("a") as out:
+        for fid, marker in (("explicit_false", False), ("numeric", 1), ("text", "true")):
+            out.write(json.dumps({**sample, "fill_id": fid, "paper_only": marker}) + "\n")
+    before = ledger.read_bytes()
+    result = reconcile_paper_fills(path=str(ledger))
+    assert result["reconciled"] == 1 and result["unreconciled"] == 3
+    assert all(row["reconciliation_reason"] == "invalid_paper_provenance" for row in result["unreconciled_fills"])
+    assert record_paper_fill_once({**sample, "fill_id": "explicit_false"}, str(ledger)) is None
+    assert ledger.read_bytes() == before
+    # A known-good paper fill can still be acknowledged idempotently.
+    assert record_paper_fill_once(sample, str(ledger)) is not None
+    assert ledger.read_bytes() == before
