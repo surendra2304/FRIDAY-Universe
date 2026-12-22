@@ -281,3 +281,37 @@ async def test_health_stays_fast_and_keeps_slow_schema_probe_running(
         second = await client.get("/health")
     assert second.status_code == 200, second.text
     assert second.json()["status"] == "ok"
+
+
+@pytest.mark.asyncio
+async def test_stale_stuck_schema_probe_is_abandoned_and_health_recovers(
+    monkeypatch: pytest.MonkeyPatch, health_storage
+) -> None:
+    """A probe hung past its max age is replaced, so /health cannot stay 503 forever."""
+    _ = health_storage
+    never = asyncio.Event()
+
+    async def _stuck_verify() -> dict[str, object]:
+        await never.wait()
+        return {"ready": False, "expected": 0, "present": 0, "missing": [], "error": "late"}
+
+    async def _ready_verify() -> dict[str, object]:
+        return {"ready": True, "expected": 12, "present": 12, "missing": [], "error": None}
+
+    monkeypatch.setattr(storage_db, "verify_schema", _stuck_verify)
+    monkeypatch.setattr(storage_db, "_SCHEMA_PROBE_TIMEOUT_SECONDS", 0.1)
+    monkeypatch.setattr(storage_db, "_SCHEMA_PROBE_MAX_AGE_SECONDS", 0.05)
+    monkeypatch.setattr(storage_db, "_schema_probe_task", None)
+    monkeypatch.setattr(storage_db, "_schema_probe_started", 0.0)
+
+    async with _api_client() as client:
+        first = await client.get("/health")
+    assert first.status_code == 503
+    assert first.json()["storage"]["pending"] is True
+
+    await asyncio.sleep(0.1)
+    monkeypatch.setattr(storage_db, "verify_schema", _ready_verify)
+    async with _api_client() as client:
+        second = await client.get("/health")
+    assert second.status_code == 200, second.text
+    assert second.json()["status"] == "ok"

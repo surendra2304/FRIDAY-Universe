@@ -92,7 +92,10 @@ def get_async_engine(db_url: str | None = None) -> AsyncEngine:
         "pool_pre_ping": True,
         "pool_size": 10,
         "max_overflow": 20,
-        "pool_recycle": 300,
+        # ADB closes idle sessions on its own schedule and the listener can
+        # refuse bursty fresh logons. 30 minutes keeps the pool warm while
+        # still replacing stale sessions (matches the other agents).
+        "pool_recycle": 1800,
         # DPY-4011 can close a new Oracle connection during its handshake.
         # Retry the connection itself so every request benefits, not only the
         # readiness probe's application-level retry.
