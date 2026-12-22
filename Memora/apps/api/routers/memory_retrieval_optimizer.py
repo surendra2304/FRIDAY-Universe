@@ -124,12 +124,27 @@ class CrossNamespaceResult:
 class MemoryRetrievalOptimizer:
     """Memory retrieval optimization engine."""
 
+    MAX_CACHE_ENTRIES = 256
+    MAX_MEMORIES = 1000
+    MAX_HISTORY = 200
+
     def __init__(self):
         self._memories: dict[str, MemoryItem] = {}
         self._cache: dict[str, RetrievalCache] = {}
         self._priorities: dict[str, PriorityScore] = {}
         self._multi_hop_paths: list[MultiHopPath] = []
         self._consolidation_triggers: list[ConsolidationTrigger] = []
+
+    def _evict_oldest_cache(self) -> None:
+        """Keep the retrieval cache bounded by evicting the least recently used."""
+        while len(self._cache) > self.MAX_CACHE_ENTRIES:
+            oldest = min(self._cache.values(), key=lambda c: c.last_accessed)
+            del self._cache[oldest.cache_key]
+
+    def _evict_oldest_memory(self) -> None:
+        while len(self._memories) > self.MAX_MEMORIES:
+            oldest_id = next(iter(self._memories))
+            del self._memories[oldest_id]
 
     # ── Semantic Search Optimization ─────────────────────────────────────
 
@@ -209,6 +224,7 @@ class MemoryRetrievalOptimizer:
             },
             last_accessed=time.time(),
         )
+        self._evict_oldest_cache()
 
         elapsed = (time.time() - start_time) * 1000
 
@@ -468,6 +484,8 @@ class MemoryRetrievalOptimizer:
             ))
 
         self._consolidation_triggers.extend(triggers)
+        if len(self._consolidation_triggers) > self.MAX_HISTORY:
+            del self._consolidation_triggers[:-self.MAX_HISTORY]
         return triggers
 
     # ── Retrieval Caching ────────────────────────────────────────────────

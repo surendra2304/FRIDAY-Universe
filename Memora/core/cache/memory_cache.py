@@ -24,9 +24,11 @@ class CacheItem:
 class TenantScopedCache:
     """Thread-safe LRU cache with TTL expiration and tenant-level partitioning."""
 
-    def __init__(self, max_capacity_per_tenant: int = 1000, default_ttl: float = 300.0):
+    def __init__(self, max_capacity_per_tenant: int = 1000, default_ttl: float = 300.0,
+                 max_tenants: int = 128):
         self.max_capacity = max_capacity_per_tenant
         self.default_ttl = default_ttl
+        self.max_tenants = max(1, int(max_tenants))
         self._lock = threading.RLock()
         # Mapping: tenant_id -> OrderedDict[key, CacheItem]
         self._stores: Dict[str, OrderedDict[str, CacheItem]] = {}
@@ -35,9 +37,17 @@ class TenantScopedCache:
         self._evictions = 0
 
     def _get_tenant_store(self, tenant_id: str) -> OrderedDict[str, CacheItem]:
-        if tenant_id not in self._stores:
-            self._stores[tenant_id] = OrderedDict()
-        return self._stores[tenant_id]
+        store = self._stores.get(tenant_id)
+        if store is None:
+            while len(self._stores) >= self.max_tenants:
+                oldest_tenant = next(iter(self._stores))
+                del self._stores[oldest_tenant]
+                self._evictions += 1
+            store = OrderedDict()
+            self._stores[tenant_id] = store
+        else:
+            self._stores[tenant_id] = self._stores.pop(tenant_id)
+        return store
 
     def get(self, tenant_id: str, key: str) -> Optional[Any]:
         """Retrieve a value from the cache if present and not expired."""

@@ -1,7 +1,9 @@
+import asyncio
 import hashlib
 import hmac
 import json
 import logging
+import os
 import time
 import uuid
 from datetime import datetime, timezone
@@ -10,6 +12,7 @@ from typing import Any, Literal
 from urllib.parse import urlparse
 
 import redis.asyncio as aioredis
+from fastapi.responses import JSONResponse
 from fastapi import (
     APIRouter,
     Depends,
@@ -181,13 +184,12 @@ async def prometheus_metrics(
 _START_TIME = time.time()
 
 
-@router.api_route("/health", methods=["GET", "HEAD"])
-async def liveness_probe():
-    """Liveness probe: verifies the process is alive and answering requests.
+#: Bounded deadline for the liveness answer. Liveness does no storage I/O; the
+#: deadline guarantees a slow capability probe can never turn /health into a hang.
+HEALTH_DEADLINE_SECONDS = float(os.getenv("CORTEX_HEALTH_DEADLINE_SECONDS", "2.0"))
 
-    Used by the Docker HEALTHCHECK directive and the Caddy reverse proxy
-    at https://friday-universe.duckdns.org/cortex/health.
-    """
+
+async def _liveness_payload() -> dict[str, Any]:
     observed_at = datetime.now(UTC).isoformat()
     capabilities = {
         "process_liveness": {
@@ -205,6 +207,42 @@ async def liveness_probe():
         "timestamp": observed_at,
         "capabilities": capabilities,
     }
+
+
+@router.api_route("/health", methods=["GET", "HEAD"])
+async def liveness_probe():
+    """Liveness probe: verifies the process is alive and answering requests.
+
+    Used by the Docker HEALTHCHECK directive and the Caddy reverse proxy
+    at https://friday-universe.duckdns.org/cortex/health. The answer has a hard
+    deadline and never performs blocking storage I/O; a missed deadline returns
+    an honest 503 with ``degraded`` instead of hanging.
+    """
+    try:
+        return await asyncio.wait_for(_liveness_payload(), timeout=HEALTH_DEADLINE_SECONDS)
+    except asyncio.TimeoutError:
+        observed_at = datetime.now(UTC).isoformat()
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "degraded",
+                "service": "cortex",
+                "version": "2.1.0",
+                "evidence_class": "capability_report",
+                "observed_at": observed_at,
+                "timestamp": observed_at,
+                "error": "TimeoutError",
+                "detail": "HEALTH_CHECK_TIMEOUT",
+                "capabilities": {
+                    "process_liveness": {
+                        "state": "unavailable",
+                        "evidence": f"health check did not finish within {HEALTH_DEADLINE_SECONDS:.1f}s",
+                        "checked_at": observed_at,
+                        "detail": "HEALTH_CHECK_TIMEOUT",
+                    },
+                },
+            },
+        )
 
 
 @router.api_route("/status", methods=["GET", "HEAD"])

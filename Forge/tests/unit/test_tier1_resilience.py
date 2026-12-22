@@ -31,7 +31,7 @@ def test_health_liveness_probe_contract(test_client: TestClient):
     data = resp.json()
     assert data["status"] in ("ok", "healthy")
     assert data["service"] == "forge"
-    assert data["evidence_class"] == "process_liveness"
+    assert data["evidence_class"] == "capability_report"
     assert "uptime_seconds" in data
     assert "observed_at" in data
 

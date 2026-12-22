@@ -2,7 +2,9 @@
 Health, Readiness, Diagnostics, and Prometheus Metrics Endpoints for Project FORGE.
 """
 
+import asyncio
 import logging
+import os
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -17,6 +19,30 @@ from app.monitoring.production_monitor import AlertStatus, production_monitor
 
 health_router = APIRouter(tags=["Health & Monitoring"])
 logger = logging.getLogger(__name__)
+
+#: Bounded database probe for /health: a stalled connect answers 503, never hangs.
+HEALTH_PROBE_TIMEOUT_SECONDS = float(os.getenv("FORGE_HEALTH_PROBE_TIMEOUT_SECONDS", "2.0"))
+
+
+class _DatabasePingError(Exception):
+    """Raised with a stable code when the bounded database probe fails."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+async def _bounded_database_ping(timeout: float) -> bool:
+    async def _ping() -> bool:
+        async with db_manager.connection() as conn:
+            cursor = await conn.execute(ping_statement(db_manager))
+            row = await cursor.fetchone()
+            return row is not None and next(iter(row.values()), None) == 1
+
+    try:
+        return await asyncio.wait_for(_ping(), timeout=timeout)
+    except asyncio.TimeoutError as exc:
+        raise _DatabasePingError("DATABASE_TIMEOUT") from exc
 
 
 def _observed_at() -> str:
@@ -33,6 +59,7 @@ class LivenessResponse(BaseModel):
     evidence_class: str = "capability_report"
     observed_at: str = Field(default_factory=_observed_at)
     capabilities: dict[str, Any] = Field(default_factory=dict)
+    error: str | None = None
 
 
 class ReadinessResponse(BaseModel):
@@ -65,29 +92,41 @@ class DiagnosticResponse(BaseModel):
 @health_router.api_route(
     "/health", methods=["GET", "HEAD"], response_model=LivenessResponse, summary="Liveness Probe"
 )
-async def health_liveness():
-    """Report process liveness and an observed database connectivity check."""
+async def health_liveness(response: Response = None):
+    """Report process liveness and an observed database connectivity check.
+
+    The probe has a short hard deadline. On timeout or error the answer is an
+    honest 503 with ``status=degraded`` and ``DATABASE_UNREACHABLE`` — never a
+    fake ``ok`` and never a 20-second hang.
+    """
     settings = get_settings()
     sys_m = production_monitor.get_system_metrics()
     db_ok = False
+    error = None
     try:
-        async with db_manager.connection() as conn:
-            # Oracle needs "SELECT 1 FROM DUAL"; resolved after connecting.
-            cursor = await conn.execute(ping_statement(db_manager))
-            row = await cursor.fetchone()
-            db_ok = row is not None and next(iter(row.values()), None) == 1
-    except Exception:
+        db_ok = await _bounded_database_ping(HEALTH_PROBE_TIMEOUT_SECONDS)
+    except _DatabasePingError as exc:
+        error = "TimeoutError"
+        logger.warning("Forge liveness database probe timed out: %s", exc.code)
+    except Exception as exc:
+        error = type(exc).__name__
         # Keep liveness independent from database health: callers still receive
         # the process status, while readiness reports whether it can serve work.
-        logger.warning("Forge liveness database probe failed", exc_info=True)
+        logger.warning("Forge liveness database probe failed: %s", error)
         db_ok = False
+    detail = None
+    if not db_ok:
+        detail = "DATABASE_TIMEOUT" if error == "TimeoutError" else "DATABASE_UNREACHABLE"
     capabilities = {
         "database": {
             "state": "ok" if db_ok else "unavailable",
-            "evidence": "SELECT 1 succeeded" if db_ok else "SELECT 1 failed",
+            "evidence": "SELECT 1 succeeded" if db_ok else f"SELECT 1 failed ({error or 'UnknownError'})",
             "checked_at": _observed_at(),
+            **({"detail": detail} if detail else {}),
         },
     }
+    if response is not None and not db_ok:
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return LivenessResponse(
         status="ok" if db_ok else "degraded",
         service="forge",
@@ -97,6 +136,7 @@ async def health_liveness():
         evidence_class="capability_report",
         observed_at=_observed_at(),
         capabilities=capabilities,
+        error=error,
     )
 
 

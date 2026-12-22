@@ -487,20 +487,52 @@ def _telegram_channel_ready() -> bool:
         return False
 
 
+#: Bounded audit verification for /health. Reading a large audit ledger must not
+#: keep the health probe open until the caller times out.
+HEALTH_AUDIT_DEADLINE_SECONDS = float(os.getenv("SENTINEL_HEALTH_AUDIT_DEADLINE_SECONDS", "2.0"))
+
+
+def _audit_probe() -> tuple[bool, int, str | None]:
+    try:
+        return bool(audit_logger.verify_integrity()), audit_logger.entry_count(), None
+    except Exception as exc:
+        return False, 0, type(exc).__name__
+
+
 @app.api_route("/health", methods=["GET", "HEAD"], tags=["System"])
-async def health_check() -> dict[str, Any]:
-    """Report process liveness, chain integrity, and whether the record is durable."""
-    audit_ok = audit_logger.verify_integrity()
-    entries = audit_logger.entry_count()
+async def health_check():
+    """Report process liveness, chain integrity, and whether the record is durable.
+
+    The audit-chain verification runs off the event loop under a short deadline.
+    A timeout or error answers 503 with ``status=degraded`` and an explicit
+    capability detail instead of hanging.
+    """
+    probe_error = None
+    try:
+        audit_ok, entries, probe_error = await asyncio.wait_for(
+            asyncio.to_thread(_audit_probe), timeout=HEALTH_AUDIT_DEADLINE_SECONDS
+        )
+    except asyncio.TimeoutError:
+        audit_ok, entries, probe_error = False, 0, "TimeoutError"
     durable = _storage_is_durable()
+    if probe_error == "TimeoutError":
+        probe_detail = "AUDIT_CHECK_TIMEOUT"
+        probe_evidence = f"audit check did not finish within {HEALTH_AUDIT_DEADLINE_SECONDS:.1f}s"
+    elif probe_error is not None:
+        probe_detail = "AUDIT_CHECK_FAILED"
+        probe_evidence = f"audit check failed ({probe_error})"
+    else:
+        probe_detail = None
+        probe_evidence = f"audit chain valid, {entries} entries" if audit_ok else "audit chain invalid"
     capabilities = {
         "audit_chain": {
-            "state": "ok" if audit_ok else "degraded",
-            "evidence": f"audit chain valid, {entries} entries" if audit_ok else "audit chain invalid",
+            "state": "ok" if audit_ok else "unavailable",
+            "evidence": probe_evidence,
             "checked_at": datetime.now(UTC).isoformat(),
+            **({"detail": probe_detail} if probe_detail else {}),
         },
     }
-    return {
+    payload = {
         "status": "ok" if (audit_ok and durable) else "degraded",
         "service": "sentinel",
         "evidence_class": "capability_report",
@@ -519,6 +551,10 @@ async def health_check() -> dict[str, Any]:
         ),
         "capabilities": capabilities,
     }
+    if probe_error is not None:
+        payload["error"] = probe_error
+        return JSONResponse(status_code=503, content=payload)
+    return payload
 
 
 @app.api_route("/ready", methods=["GET", "HEAD"], tags=["System"])

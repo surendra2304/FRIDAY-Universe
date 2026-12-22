@@ -44,14 +44,15 @@ async def test_liveness_reports_observed_database_state(monkeypatch):
     healthy = await health_module.health_liveness()
     assert healthy.status == "ok"
     assert healthy.database_connected is True
-    assert healthy.evidence_class == "process_liveness"
+    assert healthy.evidence_class == "capability_report"
     assert datetime.fromisoformat(healthy.observed_at).tzinfo is not None
 
     monkeypatch.setattr(health_module, "db_manager", UnavailableDatabase())
     unavailable = await health_module.health_liveness()
-    assert unavailable.status == "ok"  # process is alive even when storage is down
+    assert unavailable.status == "degraded"  # honest: the database probe failed
     assert unavailable.database_connected is False
-    assert unavailable.evidence_class == "process_liveness"
+    assert unavailable.capabilities["database"]["detail"] == "DATABASE_UNREACHABLE"
+    assert unavailable.evidence_class == "capability_report"
 
 
 @pytest.mark.asyncio
