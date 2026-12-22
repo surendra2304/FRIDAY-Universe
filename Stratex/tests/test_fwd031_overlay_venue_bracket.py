@@ -404,3 +404,12 @@ def test_close_cancels_protective_orders(monkeypatch):
     assert adapter.orders[0]["kw"] == {"reduce_only": True}
     assert adapter.cancel_calls == ["BTCUSDT"]
     assert adapter.algo_orders == []
+
+
+def test_overlay_cannot_open_with_exhausted_shared_budget(monkeypatch):
+    _restrict_configs(monkeypatch, [ONE])
+    engine = _FakeEngine(_trend_closes())
+    calls = []
+    engine.venues["binance_futures"].demo_addition_fits = lambda *a: calls.append(a) or False
+    _daemon(engine)._manage_overlay_positions(allow_entries=True)
+    assert calls and not engine.opened

@@ -449,3 +449,11 @@ def test_d10_registry_entry():
     v43 = PRODUCTION_STRATEGY_REGISTRY["sleeve_v43"]
     assert v43["sleeve_capital_pct"] is None
     assert "execution_mode" not in v43 or v43.get("execution_mode") != "sleeve"
+
+
+def test_sleeve_entries_respect_venue_budget(env):
+    daemon, engine = env
+    calls = []
+    engine.venues[VENUE].demo_addition_fits = lambda *a: calls.append(a) or False
+    daemon._manage_sleeve_v45_positions(allow_entries=True)
+    assert calls and not engine.orders and not engine.venues[VENUE].orders
