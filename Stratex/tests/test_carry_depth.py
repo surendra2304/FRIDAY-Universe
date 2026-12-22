@@ -49,3 +49,39 @@ def test_no_estimate_for_unusable_pair(case):
         spot["book"]["asks"][0][1] = "-1"
     with pytest.raises(ValueError):
         measure("BTCUSDT", spot, perp)
+
+
+def test_forward_mark_uses_original_quantity_with_signed_funding():
+    from carry_forward import mark, INTERVAL
+    pair = dict(spot=snapshot(), futures=snapshot())
+    end = copy.deepcopy(pair)
+    for quote in end.values():
+        for k in ("started_ms", "received_ms", "server_ms"):
+            quote[k] += INTERVAL
+        quote["book"]["T"] += INTERVAL
+        for side in ("asks", "bids"):
+            for level in quote["book"][side]:
+                level[0] = str(float(level[0]) + 25)
+    rows = [dict(symbol="BTCUSDT", fundingTime=INTERVAL+4, fundingRate=".001", markPrice="125")]
+    result = mark("BTCUSDT", pair, end, rows)
+    assert result["coins"] == 25
+    assert result["gross"] == pytest.approx(-180)
+    assert result["funding"] == pytest.approx(3.125)
+    assert result["fees"] == pytest.approx(25*(101.8*.001+98.2*.0005+123.2*.001+126.8*.0005))
+    for bad in ([], rows * 2, [dict(rows[0], symbol="BAD")],
+                [dict(rows[0], markPrice="0")], [dict(rows[0], fundingTime=INTERVAL-5)]):
+        with pytest.raises(ValueError):
+            mark("BTCUSDT", pair, end, bad)
+
+
+def test_forward_rejects_backwards_or_boundary_straddling_quotes():
+    from carry_forward import mark, INTERVAL
+    pair = dict(spot=snapshot(), futures=snapshot())
+    with pytest.raises(ValueError):
+        mark("BTCUSDT", pair, pair, [])
+    end = copy.deepcopy(pair)
+    for quote in end.values():
+        quote.update(started_ms=INTERVAL-100, received_ms=INTERVAL+100, server_ms=INTERVAL)
+        quote["book"]["T"] = INTERVAL+30
+    with pytest.raises(ValueError):
+        mark("BTCUSDT", pair, end, [])
