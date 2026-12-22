@@ -292,6 +292,7 @@ def build_probability_score_report(
         "not_live_evidence": 0,
         "not_fresh": 0,
         "rule_target_mismatch": 0,
+        "invalid_resolution_metadata": 0,
         "missing_probability": 0,
         "invalid_probability": 0,
         "missing_binary_outcome": 0,
@@ -326,9 +327,13 @@ def build_probability_score_report(
         if resolved_at < expires_at or as_of >= expires_at:
             excluded["not_fresh"] += 1
             continue
-        if not _resolution_rule_matches_target(
-            outcome.resolution_rule_version, forecast.target
-        ):
+        rule_version = getattr(outcome, "resolution_rule_version", None)
+        target = getattr(forecast, "target", None)
+        if not (isinstance(rule_version, str) and rule_version.strip()
+                and isinstance(target, str) and target.strip()):
+            excluded["invalid_resolution_metadata"] += 1
+            continue
+        if not _resolution_rule_matches_target(rule_version, target):
             excluded["rule_target_mismatch"] += 1
             continue
         if forecast.probability is None:
@@ -358,7 +363,7 @@ def build_probability_score_report(
             continue
         candidate = (
             probability, outcome.event_occurred, as_of, expires_at, resolved_at,
-            forecast.target, outcome.resolution_rule_version,
+            target, rule_version,
         )
         previous = contributions.get(forecast_id)
         if previous is None:
@@ -386,7 +391,7 @@ def build_probability_score_report(
             "outcome.resolved_at inside the predeclared UTC window and no later than evaluation time",
             "forecast.evidence_class == live (no synthetic/demo/backtest rows)",
             "valid timestamps; forecast issued before expiry and matured before or at outcome.resolved_at",
-            "recorded resolution rule applies to the forecast target",
+            "nonempty recorded resolution rule and target; known rule families must match the target",
             "forecast.probability is finite in [0, 1] and outcome.event_occurred is boolean",
             "matching forecast and outcome identifiers; count identical replays once and exclude conflicting pairs",
         ],

@@ -282,3 +282,28 @@ def test_conflicting_outcomes_withhold_skill_in_an_otherwise_qualifying_window(m
     assert affected["skill_claim_allowed"] is False
     assert affected["skill_verdict"] == "withheld_conflicting_outcomes"
     assert affected["decision_authority"] is False
+
+
+def test_malformed_resolution_metadata_is_excluded_without_hiding_valid_scores(monkeypatch):
+    at = STAGE5_SAMPLE_START_UTC + timedelta(days=1)
+    valid = [_pair(at), _pair(at, False)]
+    malformed = [_pair(at) for _ in range(4)]
+    malformed[0][1].resolution_rule_version = None
+    malformed[1][1].resolution_rule_version = 11
+    malformed[2][0].target = 12
+    malformed[3][1].resolution_rule_version = "  "
+    wrong_rule = _pair(at)
+    wrong_rule[1].resolution_rule_version = "rule:fleet_forecast_demand:v1"
+
+    scorer = forecasts.build_probability_score_report
+    monkeypatch.setattr(forecasts, "build_probability_score_report", lambda pairs: scorer(
+        pairs, now=STAGE5_SAMPLE_END_UTC,
+    ))
+    report = asyncio.run(forecasts.get_forecast_score(None, _OutcomeStore([
+        *malformed, wrong_rule, *valid,
+    ])))
+    assert report["resolved_count"] == 2
+    assert report["sample"]["excluded"]["invalid_resolution_metadata"] == 4
+    assert report["sample"]["excluded"]["rule_target_mismatch"] == 1
+    assert report["brier_score"] == 0.0625
+    assert report["decision_authority"] is False
