@@ -33,14 +33,15 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import tempfile
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Dict, List
 
-from app.verification.source_integrity import EXCLUDED, project_snapshot
+from app.verification.source_integrity import EXCLUDED, MAX_FILES, project_snapshot
 
 _ENTRY_POINT_NAMES = frozenset(
     {
@@ -140,6 +141,25 @@ def _load_manifest(store_root: Path, checkpoint_id: str) -> dict:
         or not files
     ):
         raise CheckpointError(f"checkpoint {checkpoint_id} manifest is malformed")
+    # A checkpoint must describe the same canonical relative file inventory
+    # the snapshotter creates. Corruption must be detected before rollback
+    # uses a manifest path, and invalid digests must not be listed as usable.
+    if len(files) > MAX_FILES:
+        raise CheckpointError(f"checkpoint {checkpoint_id} inventory is malformed")
+    for rel, digest in files.items():
+        path = PurePosixPath(rel)
+        if (
+            not path.parts
+            or path.is_absolute()
+            or path.as_posix() != rel
+            or ".." in path.parts
+            or "\x00" in rel
+            or any(part in EXCLUDED for part in path.parts[:-1])
+            or path.name.endswith((".pyc", ".pyo"))
+            or not isinstance(digest, str)
+            or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+        ):
+            raise CheckpointError(f"checkpoint {checkpoint_id} inventory is malformed")
     executable_bits = manifest.get("executable_bits")
     if "executable_bits" in manifest and (
         not isinstance(executable_bits, dict)

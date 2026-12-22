@@ -434,3 +434,32 @@ def test_checkpoint_storage_error_keeps_previous_checkpoint_and_allows_retry(pro
     latest = create_checkpoint(proj, store, "retry")
     assert latest.id != previous.id
     assert diff_since_checkpoint(proj, store, latest.id).is_clean
+
+
+@pytest.mark.parametrize("malformed", ["noncanonical_path", "excluded_directory", "invalid_digest", "nontext_digest"])
+def test_malformed_checkpoint_inventory_rejected_before_restore(project, malformed):
+    import json
+
+    proj, store = project
+    checkpoint = create_checkpoint(proj, store)
+    manifest_path = store / checkpoint.id / "manifest.json"
+    original = manifest_path.read_text()
+    content = json.loads(original)
+    content.pop("executable_bits", None)
+    if malformed == "noncanonical_path":
+        content["files"]["./main.py"] = content["files"].pop("main.py")
+    elif malformed == "excluded_directory":
+        content["files"]["node_modules/cache.js"] = content["files"].pop("main.py")
+    elif malformed == "invalid_digest":
+        content["files"]["main.py"] = "not-a-sha256"
+    else:
+        content["files"]["main.py"] = 17
+    manifest_path.write_text(json.dumps(content))
+    _write(proj, "main.py", "local edit")
+    assert list_checkpoints(store) == []
+    with pytest.raises(CheckpointError, match="inventory is malformed"):
+        diff_since_checkpoint(proj, store, checkpoint.id)
+    assert (proj / "main.py").read_text() == "local edit"
+    manifest_path.write_text(original)
+    assert rollback(proj, store, checkpoint.id).modified == ["main.py"]
+    assert diff_since_checkpoint(proj, store, checkpoint.id).is_clean
