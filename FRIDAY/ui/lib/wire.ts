@@ -231,17 +231,38 @@ async function throwForBadResponse(res: Response): Promise<never> {
   throw new Error(`${res.status} ${res.statusText}${detail ? ` — ${detail}` : ""}`);
 }
 
+/** Bound asynchronous token mint/refresh and any transport that ignores a
+ * cancellation signal. The underlying credential mint carries no chat body;
+ * a stopped wait can never dispatch after that late mint resolves. */
+function abortAware<T>(promise: Promise<T>, signal?: AbortSignal | null): Promise<T> {
+  if (!signal) return promise;
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      signal.removeEventListener("abort", abort);
+      reject(new DOMException("Request cancelled", "AbortError"));
+    };
+    if (signal.aborted) { void promise.catch(() => {}); abort(); return; }
+    signal.addEventListener("abort", abort, { once: true });
+    promise.then(
+      value => { signal.removeEventListener("abort", abort); resolve(value); },
+      error => { signal.removeEventListener("abort", abort); reject(error); },
+    );
+  });
+}
+
 export async function requestJson<T>(path: string, init?: RequestInit, opts?: { auth?: boolean }): Promise<T> {
   const baseHeaders: Record<string, string> = {
     "Content-Type": "application/json",
     ...((init?.headers as Record<string, string> | undefined) ?? {}),
   };
-  const call = (headers: Record<string, string>) =>
-    fetch(`${apiBase()}${path}`, {
+  const call = (headers: Record<string, string>) => {
+    if (init?.signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
+    return abortAware(fetch(`${apiBase()}${path}`, {
       cache: "no-store",
       ...init,
       headers,
-    });
+    }), init?.signal);
+  };
   if (!opts?.auth) {
     const res = await call(baseHeaders);
     if (!res.ok) await throwForBadResponse(res);
@@ -250,7 +271,8 @@ export async function requestJson<T>(path: string, init?: RequestInit, opts?: { 
   /* Authenticated call (TASK-FRD-038): attach the fcs1 session when
      this browser holds the owner key; without a key the request goes
      out bare, exactly as before. */
-  const first = await call({ ...baseHeaders, ...(await controlAuthHeaders()) });
+  if (init?.signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
+  const first = await call({ ...baseHeaders, ...(await abortAware(controlAuthHeaders(), init?.signal)) });
   if (first.ok) return (await first.json()) as T;
   if (first.status !== 401) await throwForBadResponse(first);
   if (!hasStoredControlKey()) {
@@ -262,7 +284,8 @@ export async function requestJson<T>(path: string, init?: RequestInit, opts?: { 
   /* One refresh-and-retry: the cached token may predate a key rotation
      or a server restart. A second 401 means the stored key itself is
      refused, not a stale token. */
-  const fresh = await refreshControlSession();
+  if (init?.signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
+  const fresh = await abortAware(refreshControlSession(), init?.signal);
   const retry = await call({ ...baseHeaders, [CONTROL_SESSION_HEADER]: fresh.token });
   if (retry.ok) return (await retry.json()) as T;
   if (retry.status === 401) {
@@ -279,11 +302,14 @@ export async function requestJson<T>(path: string, init?: RequestInit, opts?: { 
 /** The chat ceiling is a contract, not a preference: five minutes. */
 export const CHAT_CEILING_MS = 300_000;
 
-export async function sendChat(message: string): Promise<ChatReply> {
+export async function sendChat(message: string, externalSignal?: AbortSignal): Promise<ChatReply> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), CHAT_CEILING_MS);
+  const cancel = () => controller.abort();
+  if (externalSignal?.aborted) cancel();
+  externalSignal?.addEventListener("abort", cancel, { once: true });
+  const timer = setTimeout(cancel, CHAT_CEILING_MS);
   try {
-    return await requestJson<ChatReply>(
+    return await abortAware(requestJson<ChatReply>(
       "/api/chat",
       {
         method: "POST",
@@ -291,9 +317,10 @@ export async function sendChat(message: string): Promise<ChatReply> {
         signal: controller.signal,
       },
       { auth: true },
-    );
+    ), controller.signal);
   } finally {
     clearTimeout(timer);
+    externalSignal?.removeEventListener("abort", cancel);
   }
 }
 

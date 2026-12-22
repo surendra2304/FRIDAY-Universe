@@ -200,6 +200,62 @@ import {
     );
     assert.equal(calls.filter((c) => c.url === "/api/chat").length, 2);
     assert.equal(storage.get(CONTROL_KEY_STORAGE), "owner-key"); // the key stays stored; the gate clears it on a fresh paste
+
+    // 6. Already-cancelled requests never mint or send chat.
+    reset();
+    const already = new AbortController(); already.abort();
+    calls = installFetch(() => { throw new Error("cancelled call should not fetch"); });
+    await assert.rejects(sendChat("never dispatch", already.signal), { name: "AbortError" });
+    assert.equal(calls.length,0);
+
+    // 7. Cancellation during token mint must not dispatch after a late mint.
+    reset();
+    storeControlKey("owner-key");
+    const stopped = new AbortController();
+    let finishMint!: (response: Response)=>void;
+    let chatCalls=0;
+    const mintStarted = new Promise<void>(ready=>{
+      globalThis.fetch = ((url: string) => {
+        if (url === "/api/control/session") {
+          return new Promise<Response>(resolve=>{finishMint=resolve;ready();});
+        }
+        chatCalls++;
+        throw new Error("must not dispatch after cancelled mint");
+      }) as typeof fetch;
+    });
+    const beforeDispatch = sendChat("never dispatch late", stopped.signal);
+    await mintStarted;
+    stopped.abort();
+    await assert.rejects(beforeDispatch,{name:"AbortError"});
+    finishMint(new Response(JSON.stringify(mintBody(TOKEN_1)),{status:200}));
+    await new Promise(resolve=>setTimeout(resolve,0));
+    assert.equal(chatCalls,0);
+
+    // 8. Cancellation of the local wait cannot trigger a duplicate submission.
+    reset();
+    const active = new AbortController();
+    let fulfill!: (response:Response)=>void;
+    let sent=0;
+    const dispatchStarted=new Promise<void>(ready=>{
+      globalThis.fetch=((url:string,init?:RequestInit)=>{
+        assert.equal(url,"/api/chat"); sent++;
+        assert.equal(init?.signal?.aborted,false);
+        return new Promise<Response>(resolve=>{fulfill=resolve;ready();});
+      }) as typeof fetch;
+    });
+    const waiting=sendChat("potential mutation",active.signal);
+    await dispatchStarted;
+    active.abort();
+    await assert.rejects(waiting,{name:"AbortError"});
+    fulfill(new Response(JSON.stringify({reply:"late response"}),{status:200}));
+    await new Promise(resolve=>setTimeout(resolve,0));
+    assert.equal(sent,1);
+
+    // 9. A transport exception is ambiguous and not retried.
+    reset();
+    calls=installFetch(()=>{throw new Error("transport lost");});
+    await assert.rejects(sendChat("mutation"),/transport lost/);
+    assert.equal(calls.length,1);
   } finally {
     globalThis.fetch = realFetch;
     clearControlSession();
