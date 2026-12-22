@@ -254,3 +254,126 @@ def test_rotation_pays_boundary_only_on_the_outgoing_side():
     result = simulate(p)
     assert [m["funding"] for m in result["months"]] == [-5., 0.]
     assert result["net"] == pytest.approx(-9)
+
+
+def _family_bars():
+    d = pd.DataFrame({"timestamp": pd.date_range("2024-01-01", periods=240, freq="4h", tz="UTC"),
+                      "open": 100., "high": 101., "low": 99., "close": 100.,
+                      "volume": 100., "taker_buy_volume": 50., "funding_per_unit": 0.})
+    return d
+
+
+def test_family_no_signal_leakage():
+    from family_screen import features
+    d = _family_bars()
+    d.loc[198, "close"] = 105
+    initial = features(d).iloc[200]
+    assert initial.momentum == initial.breakout == 1 and initial.reversion == -1
+    d.loc[199:, ["close", "funding_per_unit", "volume"]] = 999
+    pd.testing.assert_series_equal(initial, features(d).iloc[200])
+
+
+def test_family_stop_gap_and_boundary_funding():
+    from family_screen import episode
+    d = _family_bars()
+    d.loc[200, "funding_per_unit"] = 100
+    d.loc[202, "funding_per_unit"] = .25
+    d.loc[202, ["open", "low"]] = 90
+    x = episode(d, 200, 1, 2, .01, True)
+    assert x["exit_bar"] == 2 and x["price"] == 90
+    assert x["net"] == pytest.approx(x["units"] * (-10 - .5 - .002 * 190))
+    assert x["net"] == pytest.approx(x["path"][-1])
+    assert x["net"] < -10
+
+
+def test_family_short_no_stop_and_no_terminal_lookahead():
+    from family_screen import episode
+    d = _family_bars()
+    d.loc[218, ["high", "funding_per_unit"]] = [200, .5]
+    x = episode(d, 200, -1, 2, .01, True)
+    assert x["exit_bar"] == 18 and x["net"] == pytest.approx(.1 * x["units"])
+
+
+def test_family_selector_ignores_unsettled_and_holdout_rows():
+    from family_screen import select, DEV
+    month = pd.Timestamp("2026-01-01", tz="UTC")
+    rows = [dict(symbol=s, family="momentum", regime="trend", start=month-pd.Timedelta(days=7),
+                 end=month-pd.Timedelta(days=4), net=1.) for s in DEV for _ in range(10)]
+    assert select(rows, month, "trend") == "momentum"
+    for r in rows:
+        r["end"] = month
+    assert select(rows, month, "trend") == "cash"
+    for r in rows:
+        r.update(symbol="ADAUSDT", end=month-pd.Timedelta(days=1))
+    assert select(rows, month, "trend") == "cash"
+
+
+def test_family_replication_preserves_panel_and_refuses_double_exposure():
+    from family_screen import score, REPLICA
+    m = pd.Timestamp("2025-02-01", tz="UTC")
+    r = dict(symbol="AVAXUSDT", start=m, net=1., costs=.2, funding=0.,
+             path=[1.]*19, lows=[-1.]*19)
+    result = score([r], REPLICA)
+    assert len(result["markets"]) == 8 and "breadth" in result["failed"]
+    assert result["net"] == pytest.approx(1)
+    with pytest.raises(ValueError):
+        score([r, r], REPLICA)
+    with pytest.raises(ValueError):
+        score([dict(r, symbol="BTCUSDT")], REPLICA)
+
+
+def test_forecast_needs_live_point_in_time_intel_and_cannot_manufacture_signal():
+    from family_watch import context
+    now = pd.Timestamp("2026-12-22T15:00Z")
+    data = dict(status="OK", forecast_id="proof", symbol="ADAUSDT", evidence_class="live",
+                confidence_status="measured", intelx_context_included=True,
+                drawdown_risk=dict(horizon_hours=24, risk_level="LOW"),
+                regime_outlook=dict(current="TRENDING_BULL"),
+                timestamp=now.isoformat(), received_at=now.timestamp()+1)
+    decision = now + pd.Timedelta(seconds=5)
+    assert context(data, "ADAUSDT", decision, 1) == "aligned"
+    assert context(data, "ADAUSDT", decision, -1) == "opposed"
+    assert context(data, "ADAUSDT", decision, 0) == "flat"
+    for invalid in [dict(symbol="BTCUSDT"), dict(evidence_class="synthetic"),
+                    dict(timestamp=(now+pd.Timedelta(hours=2)).isoformat()),
+                    dict(received_at=now.timestamp()+20), dict(intelx_context_included=False),
+                    dict(timestamp="2026-12-22"), dict(confidence_status="uncalibrated")]:
+        assert context(dict(data, **invalid), "ADAUSDT", decision, 1) == "unverified"
+    assert context(data, "ADAUSDT", decision+pd.Timedelta(hours=1), 1) == "unverified"
+
+
+def test_watch_requests_4h_candles_and_blocks_missing_grid(monkeypatch):
+    import family_watch
+
+    def missing(path, symbol, **params):
+        assert params["interval"] == "4h" and params["limit"] == 200
+        return []
+
+    monkeypatch.setattr(family_watch, "get", missing)
+    with pytest.raises(ValueError, match="Missing candles"):
+        family_watch.snapshot("ADAUSDT", {})
+
+
+def test_forward_check_needs_full_future_day_and_all_receipts(monkeypatch):
+    import family_watch as w
+    start = pd.Timestamp("2026-01-01T00:02:17Z")
+    sample = dict(observed=start.isoformat(), bid=99, ask=100,
+                  signals={"momentum": 1, "reversion": -1, "flow": 0})
+    with pytest.raises(ValueError, match="pending"):
+        w.outcome("ADAUSDT", sample, start+pd.Timedelta(hours=23))
+    receipts = [dict(symbol="ADAUSDT", fundingTime=int(start.floor("D").timestamp()+h*3600)*1000,
+                     markPrice="100", fundingRate=".001") for h in [8,16,24]]
+
+    def get(path, symbol, **params):
+        if path == "fundingRate":
+            return receipts
+        return [[params["startTime"], 105]]
+
+    monkeypatch.setattr(w, "get", get)
+    result = w.outcome("ADAUSDT", sample, start+pd.Timedelta(hours=25))
+    assert result["momentum"] == pytest.approx(100*(5 - .6 - .002*205)/100)
+    assert result["reversion"] == pytest.approx(100*(-6 + .3 - .002*204)/99)
+    assert result["flow"] == 0
+    receipts.pop()
+    with pytest.raises(ValueError, match="funding"):
+        w.outcome("ADAUSDT", sample, start+pd.Timedelta(hours=25))
