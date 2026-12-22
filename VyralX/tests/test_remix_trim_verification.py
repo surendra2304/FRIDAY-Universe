@@ -241,3 +241,32 @@ def test_remix_recognizer_metadata_never_becomes_caption_text():
     assert _caption_cues([Row(words=malformed + good)], 1.0) == [
         {"start_seconds": 0.1, "end_seconds": 0.8, "text": "నమస్కారం hello"},
     ]
+
+
+def test_styled_caption_writer_rejects_metadata_and_renders_real_text(tmp_path):
+    from app.services.captions import write_ass
+
+    path = tmp_path / "styled.ass"
+    for bad in (
+        {"start_seconds": 0, "end_seconds": 1, "text": None},
+        {"start_seconds": 0, "end_seconds": 1, "text": {"not": "speech"}},
+        {"start_seconds": False, "end_seconds": 1, "text": "Hello"},
+        {"start_seconds": 0, "end_seconds": True, "text": "Hello"},
+    ):
+        with pytest.raises(ValueError, match="caption"):
+            write_ass([bad], path)
+        assert not path.exists()
+    write_ass([{"start_seconds": 0.1, "end_seconds": 0.8, "text": "CLEAR SPEECH"}], path)
+    content = path.read_text()
+    assert "Dialogue: 0,0:00:00.10,0:00:00.80,ViralWhite" in content
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("FFmpeg required")
+    args = [ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=black:s=360x640:r=10:d=1",
+            "-vf", "ass=styled.ass", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"]
+    result = subprocess.run(args, cwd=tmp_path, check=True, capture_output=True, timeout=20)
+    size = 360 * 640 * 3
+    assert len(result.stdout) == 10 * size
+    assert not any(result.stdout[:size])
+    assert any(result.stdout[3 * size:4 * size])
+    assert not any(result.stdout[-size:])

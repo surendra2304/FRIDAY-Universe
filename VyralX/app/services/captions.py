@@ -177,6 +177,12 @@ def write_ass(
     previous_end_cs = -1
 
     for cue in segments:
+        if (
+            not isinstance(cue, dict) or not isinstance(cue.get("text"), str)
+            or isinstance(cue.get("start_seconds"), bool)
+            or isinstance(cue.get("end_seconds"), bool)
+        ):
+            raise ValueError("Each caption requires text and numeric start and end times")
         try:
             start = float(cue["start_seconds"])
             end = float(cue["end_seconds"])
