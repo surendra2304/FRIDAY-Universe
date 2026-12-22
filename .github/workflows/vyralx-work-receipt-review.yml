@@ -1,0 +1,57 @@
+name: VyralX aggregate work receipt review
+on:
+  push:
+    branches: ['dot/vyralx-work-receipt-runtime-ci']
+permissions:
+  contents: read
+jobs:
+  channel-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: VyralX
+    env:
+      APP_ENV: development
+      DATABASE_URL: "sqlite:///:memory:"
+      MEDIA_DATABASE_URL: "sqlite:///:memory:"
+      PYTHONPATH: .
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Install observed Server5 runtime dependency versions
+        run: |
+          python -m pip install --disable-pip-version-check \
+            'fastapi==0.161.1' 'starlette==1.7.0' 'httpx==0.28.1' \
+            'sqlalchemy==2.0.55' 'oracledb==26.0.1' 'pydantic==2.14.1' \
+            'pydantic-settings==2.15.0' 'uvicorn==0.54.0' 'pytest==9.2.0' \
+            'annotated-types==0.8.0' 'typing-extensions==4.16.0' \
+            'typing-inspection==0.4.4' 'pydantic-core==2.50.1' \
+            'python-dotenv==1.2.4' 'anyio==4.15.1' 'idna==3.20' \
+            'sniffio==1.3.1' 'httpcore==1.0.9' 'h11==0.16.0' \
+            'certifi==2026.10.19' 'greenlet==3.5.6' 'packaging==26.3' \
+            'pluggy==1.7.0' 'iniconfig==2.3.1' 'exceptiongroup==1.3.1' \
+            'tomli==2.5.0' 'pygments==2.21.0' 'click==8.5.0' \
+            'importlib-metadata==9.0.1' 'zipp==4.1.2' 'cffi==2.1.1' \
+            'cryptography==50.0.2' 'pycparser==3.11' 'annotated-doc==0.0.5'
+          python -m pip check
+      - name: Verify runtime version and exact source
+        run: |
+          python - <<'PY'
+          import sys
+          from importlib.metadata import version
+          assert sys.version_info[:3] == (3,10,22), sys.version
+          pins = {"fastapi":"0.161.1","starlette":"1.7.0","httpx":"0.28.1","sqlalchemy":"2.0.55","oracledb":"26.0.1","pydantic":"2.14.1","pydantic-settings":"2.15.0","uvicorn":"0.54.0","pytest":"9.2.0"}
+          for name, expected in pins.items():
+              assert version(name) == expected, (name,version(name))
+              print(name, expected)
+          PY
+          test "$(git hash-object app/api/work_receipt.py)" = aa3f53e055d43d47a689793f701605ec124a61bb
+          test "$(git hash-object tests/test_work_receipt.py)" = 18f062621d4f6c678c345d76bf36aa7657086859
+      - name: Run actual ASGI auth, aggregate SQLite and heartbeat tests
+        run: python -m pytest -q tests/test_work_receipt.py
