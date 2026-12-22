@@ -417,3 +417,29 @@ def test_confirmation_uses_only_closed_delayed_bar():
     assert confirmed(prices, 4, 1) and not confirmed(prices, 4, -1)
     prices[2] = prices[1]
     assert not confirmed(prices, 4, 1) and not confirmed(prices, 4, -1)
+
+
+def test_netting_crosscheck_rebuilds_actual_cash_flows_and_detects_inflated_savings():
+    from entry_quality import net_orders, verify_orders
+    a, b = _roll_pair()
+    a.update(funding=0.)
+    b.update(funding=0.)
+    x, y = net_orders([a, b])
+    check = verify_orders([x, y])
+    assert check["orders"] == 3  # buy 3, sell 1, sell remaining 2
+    assert check["campaigns"] == 1
+    assert check["turnover"] == pytest.approx(596.)
+    assert check["net"] == pytest.approx(6.808)
+    with pytest.raises(ValueError):
+        verify_orders([dict(x, net=x["net"]+.01), y])
+
+
+def test_netting_reversal_charges_two_sides_at_boundary():
+    from entry_quality import net_orders, verify_orders
+    a, b = _roll_pair()
+    a.update(funding=0.)
+    b.update(funding=0., side=-1, net=-2.804)
+    check = verify_orders(net_orders([a, b]))
+    assert check["turnover"] == pytest.approx(996)
+    assert check["campaigns"] == 2
+    assert check["net"] == pytest.approx(2.008)
