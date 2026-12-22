@@ -17,8 +17,17 @@ SOURCE_FILES = tuple(PACKAGE + path for path in (
     "proactive/daily_update.py",
     "agent/mixins/cognitive.py",
     "agent/read_only_snapshots.py",
+    "agent/specialist_result_reads.py",
+    "api/browser_vision.py",
+    "api/chat_budget.py",
+    "autonomous/owner_capabilities.py",
+    "autonomous/repair_loop.py",
     "cognition/source_cards.py",
     "memory/memora_client.py",
+))
+ADDED_FILES = frozenset(PACKAGE + p for p in (
+    "agent/read_only_snapshots.py", "agent/specialist_result_reads.py",
+    "api/browser_vision.py", "api/chat_budget.py", "autonomous/owner_capabilities.py",
 ))
 PROPERTIES = ("WorkingDirectory","ActiveState","MainPID","BindPaths","BindReadOnlyPaths","RootDirectory","RootImage")
 class Blocked(ValueError):
@@ -71,7 +80,7 @@ def validate(snapshot, expected):
     require(type(expected["dirty_count"]) is int and expected["dirty_count"]>=0 and snapshot.get("dirty_count")==expected["dirty_count"],"checkout dirty count changed")
     for path in SOURCE_FILES:
         value=expected_sources[path]
-        require((value is None and path.endswith("/read_only_snapshots.py")) or (isinstance(value,str) and re.fullmatch("[0-9a-f]{40}",value)), "invalid expected source blob: "+path)
+        require((value is None and path in ADDED_FILES) or (path not in ADDED_FILES and isinstance(value,str) and re.fullmatch("[0-9a-f]{40}",value)), "invalid expected source blob: "+path)
         require(actual_sources[path]==value,"source preimage mismatch: "+path)
     require(re.fullmatch("[0-9a-f]{64}",expected["html_sha256"]), "invalid expected HTML digest")
     require(snapshot.get("html_sha256")==expected["html_sha256"],"HTML preimage mismatch")

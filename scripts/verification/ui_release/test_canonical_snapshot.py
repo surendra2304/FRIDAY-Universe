@@ -3,12 +3,12 @@ import hashlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from canonical_snapshot import SOURCE_FILES, PROPERTIES, validate, digest_path, Blocked
+from canonical_snapshot import SOURCE_FILES, ADDED_FILES, PROPERTIES, validate, digest_path, Blocked
 
 class Tests(unittest.TestCase):
     def fixture(self):
         expected={"checkout_head":"a"*40,"dirty_count":7,
-            "source_blobs":{p:None if p.endswith("/read_only_snapshots.py") else "c"*40 for p in SOURCE_FILES},
+            "source_blobs":{p:None if p in ADDED_FILES else "c"*40 for p in SOURCE_FILES},
             "html_sha256":"b"*64}
         snapshot=copy.deepcopy(expected)
         snapshot.update(host="friday-server",voice_active="active",unit={k:"" for k in PROPERTIES})
