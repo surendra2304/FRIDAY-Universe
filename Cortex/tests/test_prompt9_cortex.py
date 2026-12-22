@@ -567,3 +567,35 @@ def test_task_status_and_properties_registry_endpoints():
     assert props_resp.status_code == 200
     prop_ids = [p["property_id"] for p in props_resp.json()["properties"]]
     assert "site_new_webapp" in prop_ids
+
+
+def test_properties_provenance_is_registry_only(monkeypatch):
+    from cortex_api import friday_router
+    from cortex_core.web_property import PropertyRegistry
+
+    monkeypatch.setattr(friday_router, "global_property_registry", PropertyRegistry())
+    client = _get_test_client()
+    response = client.get("/v1/friday/properties")
+    assert response.status_code == 200
+    result = response.json()
+    assert result["evidence_scope"] == "registry_only"
+    assert result["total_properties"] == 5
+    assert {row["property_id"]: row["registry_source"] for row in result["properties"]} == {
+        "site_storefront": "placeholder_seed",
+        "site_main": "placeholder_seed",
+        "app_dashboard": "placeholder_seed",
+        "site_friday_universe": "configured_seed",
+        "site_staging": "placeholder_seed",
+    }
+
+    created = client.post(
+        "/v1/friday/properties/register",
+        json={"property_id": "site_example", "registry_source": "configured_seed"},
+    )
+    assert created.status_code == 200
+    response = client.get("/v1/friday/properties")
+    assert response.status_code == 200
+    result = response.json()
+    assert result["evidence_scope"] == "registry_only"
+    rows = {row["property_id"]: row for row in result["properties"]}
+    assert rows["site_example"]["registry_source"] == "registered"
