@@ -179,3 +179,47 @@ def test_as_dict_shape():
         "not_duplicate",
         "remediation_stated",
     ]
+
+
+def test_malformed_evidence_containers_never_count_as_refs():
+    for malformed in ("fake-ref", {"fake-ref": True}, 1, None, ["real-name", 1], [True]):
+        result = validate_finding(_finding(evidence_refs=malformed))
+        assert result.recommended_status == "review_required"
+        assert "evidence_attached" in result.failed
+
+
+def test_explicit_simulation_cannot_be_verified():
+    for extra in ({"simulated": True}, {"evidence_class": "synthetic"},
+                  {"evidence_class": " Fixture "}, {"evidence_class": "mock"}):
+        result = validate_finding(_finding(**extra))
+        assert result.recommended_status == "review_required"
+        assert result.failed == ["evidence_attached"]
+        assert "simulated" in result.checks[0].detail
+
+
+def test_confidence_malformed_unbounded_or_absent_fails():
+    for bad in (True, "0.9", 1.1, -0.2, float("inf"), float("-inf"), float("nan"), {}, None):
+        result = validate_finding(_finding(confidence=bad))
+        assert result.recommended_status == "review_required"
+        assert result.failed == ["confidence_floor"]
+    record = _finding()
+    record.pop("confidence")
+    assert validate_finding(record).failed == ["confidence_floor"]
+    assert validate_finding(_finding(confidence=1)).passed is True
+    # A missing or malformed confidence is not valid even at a zero floor.
+    assert "confidence_floor" in validate_finding(_finding(severity="info", confidence=None)).failed
+
+
+def test_malformed_duplicate_evidence_fails_closed_without_crash():
+    for cves in ("CVE-2026-0001", {"CVE-2026-0001": True}, 1, [42]):
+        assert "not_duplicate" in validate_finding(_finding(related_cves=cves)).failed
+    for existing in (None, {}, "invalid", [None], [_finding(related_cves=1)]):
+        result = validate_finding(_finding(), existing=existing)
+        assert result.recommended_status == "review_required"
+        assert "not_duplicate" in result.failed
+
+
+def test_anonymous_record_does_not_skip_anonymous_twin():
+    record = _finding(id="")
+    result = validate_finding(record, existing=[dict(record)])
+    assert "not_duplicate" in result.failed
