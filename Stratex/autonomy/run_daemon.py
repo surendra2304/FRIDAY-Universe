@@ -80,6 +80,14 @@ def _parse_timeframes(tf_env: str) -> list:
     return [_normalize_timeframe_label(t) for t in raw] or ["1d"]
 
 
+def _reduce_market(adapter, venue, symbol, side, quantity, *, trim=False):
+    """Never retry a rejected Binance reduction as an unrestricted order."""
+    options = {"reduce_only": True} if venue == "binance_futures" else {}
+    if options and trim:
+        options["allow_trim"] = True
+    return adapter.place_order(symbol, side, "MARKET", quantity, **options)
+
+
 def _risk_number(raw) -> float:
     if isinstance(raw, bool):
         raise ValueError("boolean in numeric risk field")
@@ -1894,9 +1902,7 @@ class StratexTradingEngine:
                     continue
 
                 close_side = "SELL" if is_long else "BUY"
-                result = adapter.place_order(
-                    symbol, close_side, "MARKET", pos.quantity
-                )
+                result = _reduce_market(adapter, venue, symbol, close_side, pos.quantity)
                 if result is None:
                     logger.warning(
                         f"[STRATEX] Trend exit rejected for {venue}:{symbol}"
@@ -2276,9 +2282,7 @@ class StratexTradingEngine:
             or (target_notional > 0) != (cur_notional > 0)
         ):
             close_side = "SELL" if cur_qty > 0 else "BUY"
-            result = adapter.place_order(
-                symbol, close_side, "MARKET", abs(cur_qty)
-            )
+            result = _reduce_market(adapter, venue, symbol, close_side, abs(cur_qty))
             if result is None:
                 logger.warning(
                     f"[STRATEX] Overlay close rejected for {key} {venue}:{symbol}"
@@ -2311,7 +2315,7 @@ class StratexTradingEngine:
             if reduce_qty <= 0:
                 return "held"
             side = "SELL" if cur_qty > 0 else "BUY"
-            result = adapter.place_order(symbol, side, "MARKET", reduce_qty)
+            result = _reduce_market(adapter, venue, symbol, side, reduce_qty, trim=True)
             if result is None:
                 logger.warning(
                     f"[STRATEX] Overlay reduce rejected for {key} {venue}:{symbol}"
@@ -2715,7 +2719,7 @@ class StratexTradingEngine:
             or (target_notional > 0) != (cur_notional > 0)
         ):
             close_side = "SELL" if cur_qty > 0 else "BUY"
-            result = adapter.place_order(symbol, close_side, "MARKET", abs(cur_qty))
+            result = _reduce_market(adapter, venue, symbol, close_side, abs(cur_qty))
             if result is None:
                 logger.warning(
                     f"[STRATEX] Sleeve v4.5 close rejected for {venue}:{symbol}"
@@ -2731,7 +2735,7 @@ class StratexTradingEngine:
             if reduce_qty <= 0:
                 return "held"
             side = "SELL" if cur_qty > 0 else "BUY"
-            result = adapter.place_order(symbol, side, "MARKET", reduce_qty)
+            result = _reduce_market(adapter, venue, symbol, side, reduce_qty, trim=True)
             if result is None:
                 logger.warning(
                     f"[STRATEX] Sleeve v4.5 reduce rejected for {venue}:{symbol}"
@@ -3082,9 +3086,7 @@ class StratexTradingEngine:
                     continue
                 is_long = str(pos.side).upper() in ("LONG", "BUY")
                 close_side = "SELL" if is_long else "BUY"
-                result = adapter.place_order(
-                    symbol, close_side, "MARKET", pos.quantity
-                )
+                result = _reduce_market(adapter, venue, symbol, close_side, pos.quantity)
                 if result is None:
                     logger.warning(
                         f"[STRATEX] Forward time exit rejected for {venue}:{symbol}"
@@ -3316,9 +3318,7 @@ class StratexTradingEngine:
                     continue
                 is_long = str(pos.side).upper() in ("LONG", "BUY")
                 close_side = "SELL" if is_long else "BUY"
-                result = adapter.place_order(
-                    symbol, close_side, "MARKET", pos.quantity
-                )
+                result = _reduce_market(adapter, venue, symbol, close_side, pos.quantity)
                 if result is None:
                     logger.warning(
                         f"[STRATEX] Trailing exit rejected for {venue}:{symbol}"
