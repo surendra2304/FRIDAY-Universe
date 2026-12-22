@@ -500,8 +500,15 @@
   /* ============================================================ API HELPERS */
   async function api(path, options = {}) {
     const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
-    if (token) headers["X-FRIDAY-Control-Token"] = token;
-    const res = await fetch(BASE + path, Object.assign({}, options, { headers, cache: "no-store" }));
+    const read = (options.method || "GET").toUpperCase() === "GET";
+    const protectedRead = read && (/^\/(?:api|v1)\/tasks(?:\/|\?|$)/.test(path) || /^\/api\/autonomous\/(?:goals\/|plans(?:\?|$))/.test(path));
+    const ownerStatus = read && /^\/api\/autonomous\/(?:daemon|status)(?:\?|$)/.test(path);
+    const ownerKey = (protectedRead || ownerStatus) ? localStorage.getItem("friday_prime_key") : null;
+    if (protectedRead && !ownerKey) throw new Error("Owner key required; connect in the main FRIDAY dashboard.");
+    if (ownerKey) headers["X-FRIDAY-API-Key"] = ownerKey;
+    else if (token) headers["X-FRIDAY-Control-Token"] = token;
+    const privateOptions = ownerKey ? { credentials: "same-origin", mode: "same-origin", redirect: "error" } : {};
+    const res = await fetch(BASE + path, Object.assign({}, options, privateOptions, { headers, cache: "no-store" }));
     if (res.status === 401 || res.status === 403) { token = null; }
     const text = await res.text();
     let body = null;
@@ -515,7 +522,13 @@
 
   async function ensureToken() {
     if (token) return token;
-    const data = await fetch(BASE + "/api/control/session", { cache: "no-store" }).then(r => r.json());
+    const ownerKey = localStorage.getItem("friday_prime_key");
+    if (!ownerKey) throw new Error("Owner key required; connect in the main FRIDAY dashboard.");
+    const response = await fetch(BASE + "/api/control/session", {
+      headers: { "X-FRIDAY-API-Key": ownerKey }, cache: "no-store", credentials: "same-origin", mode: "same-origin", redirect: "error"
+    });
+    if (!response.ok) throw new Error("Control session unavailable");
+    const data = await response.json();
     token = data.token;
     return token;
   }

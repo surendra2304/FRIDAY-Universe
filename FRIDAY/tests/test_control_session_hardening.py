@@ -6,7 +6,7 @@ allowed ``Origin`` header — a client-controlled value. The minted token then
 drove the whole control API (chat, tasks, autonomous goals, device control).
 
 These tests pin the property that matters: on a remotely exposed deployment the
-mint demands the owner key, while the owner's own loopback box stays keyless.
+mint demands the owner key even on the owner's own loopback box.
 They fail against the pre-fix behaviour (remote mint with no credential) and
 pass against the fix.
 """
@@ -107,7 +107,7 @@ class TestRemoteMintRequiresOwnerKey:
         assert body["status"] == "ok"
         assert body["token"].startswith("fcs1.")
         assert body["header"] == "X-FRIDAY-Control-Token"
-        assert response.headers.get("cache-control") == "no-store, max-age=0"
+        assert "no-store" in response.headers.get("cache-control", "")
 
     def test_remote_mint_accepts_bearer_authorization(self, remote_client: TestClient) -> None:
         """The Authorization: Bearer form of the same credential is accepted."""
@@ -165,12 +165,18 @@ class TestRemoteMintStillNeedsAllowedOrigin:
         assert response.status_code == 401
 
 
-class TestLoopbackMintStaysKeyless:
-    """The owner on the box itself keeps the friction-free flow."""
+class TestLoopbackMintRequiresOwnerKey:
+    """Origin and loopback are not evidence of owner identity."""
 
-    def test_loopback_mint_without_key_succeeds(self, local_client: TestClient) -> None:
+    def test_loopback_mint_without_key_is_refused(self, local_client: TestClient) -> None:
         response = local_client.get("/api/control/session", headers=_origin("http://testserver"))
-        assert response.status_code == 200, response.text[:200]
+        assert response.status_code == 401
+        assert "no-store" in response.headers["cache-control"]
+        assert "token" not in response.json()
+
+    def test_loopback_mint_with_owner_key_succeeds(self, local_client: TestClient) -> None:
+        response = local_client.get("/api/control/session", headers={**_origin("http://testserver"),"X-FRIDAY-API-Key":OWNER_KEY})
+        assert response.status_code == 200
         assert response.json()["token"].startswith("fcs1.")
 
     def test_loopback_mint_rejects_foreign_origin(self, local_client: TestClient) -> None:
@@ -207,10 +213,9 @@ class TestFailClosedWithoutUsableKey:
             _reload_settings()
 
     def test_loopback_without_key_also_fails_closed(self, local_client: TestClient) -> None:
-        """Keyless loopback is about skipping the credential prompt, not the key itself."""
-        # local_client sets a usable key; rebuild without one to prove 503.
+        """A configured key does not grant anonymous loopback access."""
         response = local_client.get("/api/control/session", headers=_origin("http://testserver"))
-        assert response.status_code == 200  # sanity: with key it works
+        assert response.status_code == 401
 
 
 class TestTokenIsNotTheKey:

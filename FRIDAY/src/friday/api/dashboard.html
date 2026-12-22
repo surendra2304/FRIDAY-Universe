@@ -870,8 +870,15 @@
   function api(path, options) {
     options = options || {};
     var headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
-    if (token) headers["X-FRIDAY-Control-Token"] = token;
-    return fetch(BASE + path, Object.assign({}, options, { headers: headers, cache: "no-store" }))
+    var read = (options.method || "GET").toUpperCase() === "GET";
+    var protectedRead = read && (/^\/(?:api|v1)\/tasks(?:\/|\?|$)/.test(path) || /^\/api\/autonomous\/(?:goals\/|plans(?:\?|$))/.test(path));
+    var ownerStatus = read && /^\/api\/autonomous\/(?:daemon|status)(?:\?|$)/.test(path);
+    var ownerKey = (protectedRead || ownerStatus) ? localStorage.getItem("friday_prime_key") : null;
+    if (protectedRead && !ownerKey) return Promise.reject(new Error("Owner key required; connect in the main FRIDAY dashboard."));
+    if (ownerKey) headers["X-FRIDAY-API-Key"] = ownerKey;
+    else if (token) headers["X-FRIDAY-Control-Token"] = token;
+    var privateOptions = ownerKey ? { credentials: "same-origin", mode: "same-origin", redirect: "error" } : {};
+    return fetch(BASE + path, Object.assign({}, options, privateOptions, { headers: headers, cache: "no-store" }))
       .then(function (res) {
         if (res.status === 401 || res.status === 403) { token = null; tokenExpiry = 0; }
         return res.text().then(function (text) {
@@ -891,7 +898,9 @@
 
   function ensureToken() {
     if (token && Date.now() / 1000 < tokenExpiry - 30) return Promise.resolve(token);
-    return fetch(BASE + "/api/control/session", { cache: "no-store" })
+    var ownerKey = localStorage.getItem("friday_prime_key");
+    if (!ownerKey) return Promise.reject(new Error("Owner key required; connect in the main FRIDAY dashboard."));
+    return fetch(BASE + "/api/control/session", { headers: { "X-FRIDAY-API-Key": ownerKey }, cache: "no-store", credentials: "same-origin", mode: "same-origin", redirect: "error" })
       .then(function (r) { if (!r.ok) throw new Error("control session " + r.status); return r.json(); })
       .then(function (d) {
         token = d.token;

@@ -169,12 +169,15 @@ class TaskManager:
             self._event_queues[task_id] = []
         self._event_queues[task_id].append(q)
 
-        # Initial status event
-        task = self._tasks.get(task_id)
-        init_state = task.final_state.value if task else "UNKNOWN"
-        yield f"event: status\ndata: {{\"task_id\": \"{task_id}\", \"status\": \"{init_state}\"}}\n\n"
-
         try:
+            # Include the initial yield in the cleanup scope; an owner
+            # disconnect or key rotation immediately after this event must
+            # not leave its event queue registered.
+            import json
+            task = self._tasks.get(task_id)
+            init_state = task.final_state.value if task else "UNKNOWN"
+            payload = json.dumps({"task_id": task_id, "status": init_state})
+            yield f"event: status\ndata: {payload}\n\n"
             while True:
                 event = await q.get()
                 ev_type = event.get("type", "message")
@@ -185,6 +188,8 @@ class TaskManager:
         finally:
             if task_id in self._event_queues and q in self._event_queues[task_id]:
                 self._event_queues[task_id].remove(q)
+                if not self._event_queues[task_id]:
+                    self._event_queues.pop(task_id, None)
 
     async def _notify_completion(self, task_id: str, envelope: TaskEnvelope, result: TaskResult) -> None:
         event = {

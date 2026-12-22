@@ -81,8 +81,9 @@ export interface AutonomyAction {
 
 export interface AutonomySnapshot {
   autonomous_mode?: boolean;
-  full_access_mode?: boolean;
-  sensitive_actions_auto_approved?: boolean;
+  full_access_mode?: boolean | null;
+  sensitive_actions_auto_approved?: boolean | null;
+  private_details_visible?: boolean;
   active_agent?: string | null;
   active_directive?: string | null;
   history_count?: number;
@@ -393,7 +394,9 @@ export function fetchTelemetry(): Promise<HostTelemetry> {
 }
 
 export function fetchAutonomy(): Promise<AutonomySnapshot> {
-  return requestJson<AutonomySnapshot>("/api/autonomous/status");
+  return readStoredControlKey()
+    ? privateOwnerJson<AutonomySnapshot>("/api/autonomous/status")
+    : requestJson<AutonomySnapshot>("/api/autonomous/status");
 }
 
 export function fetchTimeline(): Promise<TimelineSnapshot> {
@@ -410,7 +413,7 @@ export function fetchMemories(): Promise<MemoryBrowserSnapshot> {
 }
 
 async function privateOwnerJson<T>(
-  path: "/api/tasks/timeline" | "/api/memory/browser" | "/api/private/activity-session" | "/api/agents/live",
+  path: "/api/tasks/timeline" | "/api/memory/browser" | "/api/private/activity-session" | "/api/agents/live" | "/api/autonomous/status",
   extra: Record<string,string> = {},
 ): Promise<T> {
   const key = readStoredControlKey();

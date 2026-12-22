@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {fetchMemories,fetchTimeline,fetchLive,openActivitySocket} from "./wire.ts";
+import {fetchMemories,fetchTimeline,fetchLive,fetchAutonomy,openActivitySocket} from "./wire.ts";
 import {setControlSessionStorage,storeControlKey,clearStoredControlKey} from "./controlSession.ts";
 
 const storage=new Map<string,string>();
@@ -26,10 +26,10 @@ try {
   await assert.rejects(fetchTimeline());
   assert.equal(calls.length,0);
   storeControlKey("synthetic-owner-key");
-  await fetchMemories();await fetchTimeline();await fetchLive();
+  await fetchMemories();await fetchTimeline();await fetchLive();await fetchAutonomy();
   const socket=openActivitySocket(()=>{});
   await new Promise(r=>setTimeout(r,20));
-  assert.deepEqual(calls.map(c=>c.url),["/api/memory/browser","/api/tasks/timeline","/api/agents/live","/api/private/activity-session"]);
+  assert.deepEqual(calls.map(c=>c.url),["/api/memory/browser","/api/tasks/timeline","/api/agents/live","/api/autonomous/status","/api/private/activity-session"]);
   for(const call of calls){
     const headers =new Headers(call.init?.headers);
     assert.equal(headers.get("X-FRIDAY-API-Key"),"synthetic-owner-key");
@@ -37,7 +37,7 @@ try {
     assert.equal(call.init?.redirect,"error");
     assert.equal(call.init?.cache,"no-store");
   }
-  assert.equal(new Headers(calls[3].init?.headers).get("X-FRIDAY-Activity-Origin"),"https://friday.invalid");
+  assert.equal(new Headers(calls[4].init?.headers).get("X-FRIDAY-Activity-Origin"),"https://friday.invalid");
   assert.deepEqual(tokens,[{url:"wss://friday.invalid/api/ws/activity",protocols:["friday-private-activity",token]}]);
   socket?.close();
 }finally{

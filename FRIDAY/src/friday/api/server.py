@@ -859,7 +859,11 @@ async def _dashboard_cache_headers(request: Request, call_next):
     if (path in {"/api/v1/conversation/history", "/api/v1/conversation/export", "/api/v1/conversation/entry", "/api/agents/live",
                 "/api/autonomous/emergency-halt", "/api/autonomous/history",
                 "/api/tasks/timeline", "/api/memory/browser", "/api/owner/preferences",
-                "/api/rsvp/start", "/api/rsvp/control", "/api/private/activity-session"} or path.startswith(("/api/rsvp/status/", "/api/rsvp/session/"))
+                "/api/rsvp/start", "/api/rsvp/control", "/api/private/activity-session",
+                "/api/control/session", "/api/tasks", "/v1/tasks",
+                "/api/autonomous/status", "/api/autonomous/daemon", "/api/autonomous/plans"}
+            or path.startswith(("/api/rsvp/status/", "/api/rsvp/session/",
+                                "/api/tasks/", "/v1/tasks/", "/api/autonomous/goals/"))
             or (path in {"/api/chat", "/api/command"} and request.method == "POST")):
         # The global HTTP exception renderer intentionally reconstructs error
         # responses. Apply private cache policy to every outcome here, including
@@ -1315,8 +1319,7 @@ async def control_session(request: Request) -> JSONResponse:
     to mint a session. The previous origin-only gate was demonstrated forgeable
     — ``Origin`` is a client-controlled header, so any unauthenticated remote
     client could mint a control capability (see ACTIVITY_LOG 2026-11-10). The
-    key is verified with a constant-time comparison; only loopback callers keep
-    the keyless mint (the owner on the box itself).
+    key is verified with a constant-time comparison on every caller, including loopback.
 
     Constraints retained:
 
@@ -1340,23 +1343,15 @@ async def control_session(request: Request) -> JSONResponse:
             status_code=503,
             detail="Remote control is disabled until a non-example FRIDAY_API_KEY is configured.",
         )
-    client_host = request.client.host if request.client else ""
-    client_is_remote = False
-    try:
-        client_is_remote = not ipaddress.ip_address(client_host).is_loopback
-    except ValueError:
-        pass
-    remotely_exposed = bool(os.getenv("RENDER") or client_is_remote)
-    if remotely_exposed:
-        provided = request.headers.get("x-friday-api-key", "")
-        authorization = request.headers.get("authorization", "")
-        if not provided and authorization.lower().startswith("bearer "):
-            provided = authorization[7:].strip()
-        if not provided or not hmac.compare_digest(provided, secret):
-            raise HTTPException(
-                status_code=401,
-                detail="Owner key required: present FRIDAY_API_KEY as x-friday-api-key to mint a control session.",
-            )
+    provided = request.headers.get("x-friday-api-key", "").strip()
+    authorization = request.headers.get("authorization", "")
+    if not provided and authorization.lower().startswith("bearer "):
+        provided = authorization[7:].strip()
+    # Loopback and forwarded-origin/IP headers are not owner authentication.
+    # Require the exact key even behind an ingress proxy, using the same
+    # captured secret for validation and token mint to avoid rotation races.
+    if not provided or not hmac.compare_digest(provided.encode("utf-8"), secret.encode("utf-8")):
+        raise HTTPException(status_code=401, detail="Owner key required to mint a control session.", headers=_PRIVATE_HISTORY_HEADERS)
     token, expires = _mint_control_token(secret)
     response = JSONResponse(
         {
@@ -2021,16 +2016,16 @@ async def get_tasks_timeline(
 
 
 
-@app.get("/v1/tasks")
-@app.get("/api/tasks")
+@app.get("/v1/tasks", dependencies=[Depends(_require_private_history_access)])
+@app.get("/api/tasks", dependencies=[Depends(_require_private_history_access)])
 async def list_tasks_endpoint(limit: int = 50) -> dict[str, Any]:
     """List recent tasks managed by FRIDAY Core."""
     tasks = [t.model_dump() for t in task_manager.list_tasks(limit=limit)]
     return {"status": "ok", "tasks": tasks, "count": len(tasks), "success": True}
 
 
-@app.get("/v1/tasks/{task_id}")
-@app.get("/api/tasks/{task_id}")
+@app.get("/v1/tasks/{task_id}", dependencies=[Depends(_require_private_history_access)])
+@app.get("/api/tasks/{task_id}", dependencies=[Depends(_require_private_history_access)])
 async def get_task_status(task_id: str) -> Any:
     """Retrieve state and observability progress for a task envelope."""
     t = task_manager.get_task(task_id)
@@ -2042,14 +2037,51 @@ async def get_task_status(task_id: str) -> Any:
     return {"status": "ok", "task": t.model_dump(), "success": True}
 
 
-@app.get("/v1/tasks/{task_id}/events")
-@app.get("/api/tasks/{task_id}/events")
-async def get_task_events(task_id: str) -> StreamingResponse:
-    """Server-Sent Events (SSE) channel for real-time task progress and findings."""
+def _explicit_private_owner(request: Request) -> bool:
+    """Compare only the explicit owner credential; legacy control tokens are not proof."""
+    expected = _control_secret()
+    supplied = request.headers.get("x-friday-api-key", "").strip()
+    authorization = request.headers.get("authorization", "")
+    if not supplied and authorization.lower().startswith("bearer "):
+        supplied = authorization[7:].strip()
+    return bool(supplied and _control_secret_is_usable(expected)
+                and hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")))
+
+
+_TASK_STREAM_LEASE_SECONDS = 60.0
+
+
+async def _private_task_stream(request: Request, task_id: str):
+    # Revalidate the current key immediately before each private event; a
+    # rotated key cannot continue receiving data. Bound idle/total lifetime.
+    deadline = time.monotonic() + _TASK_STREAM_LEASE_SECONDS
+    iterator = task_manager.subscribe_events(task_id)
+    try:
+        while _explicit_private_owner(request):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            try:
+                event = await asyncio.wait_for(iterator.__anext__(), remaining)
+            except (StopAsyncIteration, asyncio.TimeoutError):
+                break
+            if not _explicit_private_owner(request) or time.monotonic() >= deadline:
+                break
+            yield event
+    finally:
+        await iterator.aclose()
+
+
+@app.get("/v1/tasks/{task_id}/events", dependencies=[Depends(_require_private_history_access)])
+@app.get("/api/tasks/{task_id}/events", dependencies=[Depends(_require_private_history_access)])
+async def get_task_events(task_id: str, request: Request) -> StreamingResponse:
+    """Owner-only, bounded task progress stream. No subscription for unknown task."""
+    if not task_manager.get_task(task_id):
+        raise HTTPException(status_code=404, detail="Task not found.")
     return StreamingResponse(
-        task_manager.subscribe_events(task_id),
+        _private_task_stream(request, task_id),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
+        headers={**_PRIVATE_HISTORY_HEADERS, "Connection": "keep-alive"},
     )
 
 
@@ -2823,9 +2855,16 @@ async def get_public_status() -> dict[str, Any]:
 
 
 @app.get("/api/autonomous/status")
-async def get_autonomous_status() -> dict[str, Any]:
-    """Expose real-time state of the autonomous execution and recovery subsystem."""
-    return autonomous_controller.get_status()
+async def get_autonomous_status(request: Request, _: None = Depends(_require_origin_gate)) -> dict[str, Any]:
+    """Public lifecycle/counts; explicit owner credential for private directives/results."""
+    data = autonomous_controller.get_status()
+    if _explicit_private_owner(request):
+        return {**data, "private_details_visible": True}
+    return {"autonomous_mode": data.get("autonomous_mode"),
+            "autonomous_mode_persistence": "runtime_only", "history_count": data.get("history_count"),
+            "active_agent": None, "active_directive": None, "recent_actions": [], "agent_activity": {},
+            "full_access_mode": None, "sensitive_actions_auto_approved": None,
+            "private_details_visible": False}
 
 
 @app.post("/api/autonomous/toggle")
@@ -2885,17 +2924,19 @@ async def submit_autonomous_goal(
 
 
 @app.get("/api/autonomous/daemon")
-async def get_autonomous_daemon_status(
-    _: None = Depends(_require_control_access),
-) -> dict[str, Any]:
-    """Get the autonomous daemon status and goal queue."""
-    return autonomous_daemon.get_status()
+async def get_autonomous_daemon_status(request: Request, _: None = Depends(_require_origin_gate)) -> dict[str, Any]:
+    """Public daemon counts; private goal descriptions only for the explicit owner."""
+    data = autonomous_daemon.get_status()
+    if _explicit_private_owner(request):
+        return {**data, "private_details_visible": True}
+    return {**{key: data.get(key) for key in ("daemon_running","queued","running","completed","max_concurrent")},
+            "goals": {"queued": [], "running": [], "recent_completed": []}, "private_details_visible": False}
 
 
 @app.get("/api/autonomous/goals/{goal_id}")
 async def get_autonomous_goal(
     goal_id: str,
-    _: None = Depends(_require_control_access),
+    _: None = Depends(_require_private_history_access),
 ) -> dict[str, Any]:
     """Return one goal with its human summary and per-agent step pipeline.
 
@@ -2942,7 +2983,7 @@ async def decompose_goal_autonomous(
 
 @app.get("/api/autonomous/plans")
 async def get_autonomous_plans(
-    _: None = Depends(_require_control_access),
+    _: None = Depends(_require_private_history_access),
 ) -> dict[str, Any]:
     """Get active and recent execution plans."""
     active = enhanced_controller.get_active_plan()
