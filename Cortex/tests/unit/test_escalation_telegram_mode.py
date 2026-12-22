@@ -16,6 +16,7 @@ the detector so the real classes can run against a local capture server.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -128,21 +129,31 @@ def test_text_is_truncated_to_telegrams_limit():
 
 class _CaptureHandler(BaseHTTPRequestHandler):
     captured: list[dict] = []
+    reply: bytes = b'{"ok":true,"result":{"message_id":123}}'
+    status: int = 200
 
     def do_POST(self):  # noqa: N802 - http.server API
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length)
         type(self).captured.append(json.loads(body.decode("utf-8")))
-        self.send_response(200)
+        self.send_response(type(self).status)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(type(self).reply)))
         self.end_headers()
+        self.wfile.write(type(self).reply)
 
     def log_message(self, *args):  # keep the test output clean
         pass
 
 
 class _capture_server:
+    def __init__(self, reply=b'{"ok":true,"result":{"message_id":123}}', status=200):
+        self.reply, self.status = reply, status
+
     def __enter__(self):
         _CaptureHandler.captured = []
+        _CaptureHandler.reply = self.reply
+        _CaptureHandler.status = self.status
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), _CaptureHandler)
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
         self._thread.start()
@@ -215,3 +226,49 @@ async def test_notifier_generic_webhook_payload_is_unchanged():
         record = await notifier.deliver(dict(ESCALATION))
     assert record["delivered"] is True
     assert _CaptureHandler.captured == [ESCALATION]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reply", [
+    b'{"ok":false,"description":"synthetic-private-marker"}',
+    b'{"ok":true,"result":{}}',
+    b'{"ok":true,"result":{"message_id":true}}',
+    b'{"ok":true,"result":{"message_id":0}}',
+    b'not-json',
+])
+async def test_2xx_without_real_message_id_is_not_delivered_or_deduped(
+        monkeypatch, telegram_mode, reply):
+    monkeypatch.setenv(TELEGRAM_CHAT_ID_ENV, "12345")
+    with _capture_server(reply=reply) as url:
+        notifier = EscalationNotifier(webhook_url=url)
+        first = await notifier.deliver(dict(ESCALATION))
+        assert first["delivered"] is False
+        assert "synthetic-private-marker" not in str(first)
+        _CaptureHandler.reply = b'{"ok":true,"result":{"message_id":42}}'
+        recovered = await notifier.deliver(dict(ESCALATION))
+        assert recovered["delivered"] is True
+        suppressed = await notifier.deliver(dict(ESCALATION))
+        assert suppressed["delivered"] is False
+    assert len(_CaptureHandler.captured) == 2
+    assert notifier.status()["delivered"] == 1
+    assert notifier.status()["suppressed_duplicates"] == 1
+
+
+def test_budget_sink_refuses_unacknowledged_telegram_2xx(monkeypatch, telegram_mode):
+    monkeypatch.setenv(TELEGRAM_CHAT_ID_ENV, "12345")
+    with _capture_server(reply=b'{"ok":false,"description":"synthetic-private-marker"}') as url:
+        record = WebhookBreachAlertSink(webhook_url=url)(dict(ALERT))
+    assert record["delivered"] is False
+    assert "synthetic-private-marker" not in str(record)
+    assert len(_CaptureHandler.captured) == 1
+
+
+@pytest.mark.asyncio
+async def test_concurrent_escalation_sends_only_once(monkeypatch, telegram_mode):
+    monkeypatch.setenv(TELEGRAM_CHAT_ID_ENV, "12345")
+    with _capture_server() as url:
+        notifier = EscalationNotifier(webhook_url=url)
+        receipts = await asyncio.gather(*(notifier.deliver(dict(ESCALATION)) for _ in range(10)))
+    assert sum(r["delivered"] is True for r in receipts) == 1
+    assert len(_CaptureHandler.captured) == 1
+    assert notifier.status()["suppressed_duplicates"] == 9
