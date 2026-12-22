@@ -156,3 +156,47 @@ def test_judge_stopped_sampler_fails():
 def test_percentile_edges():
     assert forge_selfcheck.percentile([], 0.95) is None
     assert forge_selfcheck.percentile([5.0], 0.95) == 5.0
+
+
+def test_invalid_lag_never_becomes_a_zero_or_nonfinite_measurement():
+    import json
+
+    stats = LagStats()
+    for value in [float("nan"), float("inf"), -float("inf")]:
+        stats.record(value)
+    snap = stats.snapshot()
+    assert snap["measurement_status"] == "unknown"
+    assert snap["samples"] == snap["total_samples"] == 0
+    assert snap["invalid_samples"] == 3
+    assert snap["last_ms"] is snap["p95_ms"] is None
+    json.dumps(snap, allow_nan=False)
+
+
+def test_sampler_preserves_valid_stall_through_clock_faults_and_recovery(monkeypatch):
+    import json
+    from app.monitoring import loop_lag
+
+    # First wake stalls, then the clock moves backwards and returns NaN,
+    # then a fresh relative interval is valid again.
+    clock = iter([1.0, 1.75, 5.0, 4.0, float("nan"), 8.0, 9.0, 9.25, 10.0])
+    snapshots = []
+    sampler = LoopLagSampler(interval_s=0.25, clock=lambda: next(clock))
+
+    async def fake_sleep(_):
+        snapshots.append(sampler.snapshot())
+        if len(snapshots) == 5:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(loop_lag.asyncio, "sleep", fake_sleep)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(sampler._run())
+
+    _, stall, after_rollback, after_nan, recovery = snapshots
+    assert stall["last_ms"] == after_rollback["last_ms"] == after_nan["last_ms"] == 500.0
+    assert after_rollback["invalid_samples"] == 1
+    assert after_nan["invalid_samples"] == recovery["invalid_samples"] == 2
+    assert recovery["measurement_status"] == "observed"
+    assert recovery["samples"] == recovery["total_samples"] == 2
+    assert recovery["last_ms"] == 0.0
+    assert recovery["max_ms"] == 500.0 and recovery["wedge_events"] == 1
+    json.dumps(snapshots, allow_nan=False)
