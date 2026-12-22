@@ -106,9 +106,8 @@ async def _latest_intelx_correlations(session: Any) -> tuple[dict[str, str], str
 async def _recover_scheduler_session(session: Any) -> None:
     """Roll back a session a failed universe refresh left unusable.
 
-    Mirrors ``universe_forecasting._recover_session``: a write cancelled
-    or failed mid-flush leaves the session in pending-rollback state, in
-    which every later target's write would fail too. Only the failed
+    A write that fails mid-flush leaves the session in pending-rollback
+    state, in which every later target's write would fail too. Only the failed
     target's write is lost -- completed targets commit inside
     ``generate_universe_forecast`` itself.
     """

@@ -10,6 +10,7 @@ from collections.abc import AsyncGenerator
 from pathlib import Path
 
 from sqlalchemy import event as sa_event
+from sqlalchemy.exc import TimeoutError as SQLATimeoutError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -131,6 +132,55 @@ async def get_session() -> AsyncGenerator[AsyncSession, None]:
             await session.close()
 
 
+def _pool_status_text(target_engine: AsyncEngine) -> str:
+    try:
+        return str(target_engine.pool.status())
+    except Exception:  # noqa: BLE001 - diagnostics must never fail
+        return "unavailable"
+
+
+async def recover_starved_pool(reason: str) -> bool:
+    """Rebuild the pool when a checkout timeout proves its slots were lost.
+
+    Cancelling an async task while it waits for a pooled connection can drop
+    the connection slot without returning it to the pool.  The pool then
+    reports a checkout timeout for 15 s even though nothing holds a
+    connection -- the service answers 503 ``server_busy`` with zero Oracle
+    sockets open.  A genuine concurrency timeout has every slot checked out
+    (``checkedout() >= pool_size``); a timeout with fewer than ``pool_size``
+    checked out is impossible while the accounting is healthy, so the pool is
+    starved.  Disposing it rebuilds fresh slots.  Returns True when rebuilt.
+    """
+    # Resolved at call time: the test suite swaps the process-wide engine.
+    target_engine = engine
+    pool = getattr(target_engine, "pool", None)
+    if pool is None:
+        return False
+    try:
+        pool_size = pool.size()
+        checked_out = pool.checkedout()
+        checked_in = pool.checkedin()
+    except Exception:  # noqa: BLE001 - static pools do not expose these counters
+        return False
+    if pool_size <= 0 or checked_out >= pool_size:
+        return False
+    logger.warning(
+        "db_pool_slots_lost_rebuilding",
+        reason=reason,
+        pool_status=_pool_status_text(target_engine),
+        checked_out=checked_out,
+        checked_in=checked_in,
+        pool_size=pool_size,
+    )
+    try:
+        await target_engine.dispose()
+    except Exception as exc:  # noqa: BLE001 - recovery is best-effort
+        logger.warning("db_pool_slots_lost_rebuild_failed", error=type(exc).__name__)
+        return False
+    logger.info("db_pool_rebuilt", reason=reason)
+    return True
+
+
 async def verify_schema() -> dict[str, object]:
     """Report whether every table the ORM declares exists.
 
@@ -156,6 +206,8 @@ async def verify_schema() -> dict[str, object]:
         # carry raw exception text, which can contain a DSN fragment (§2.2
         # rule 8 / criterion 5). The payload keeps the stable type name.
         logger.warning("schema_verify_failed", error=f"{type(exc).__name__}: {exc}")
+        if isinstance(exc, SQLATimeoutError):
+            await recover_starved_pool("verify_schema_pool_timeout")
         return {
             "ready": False,
             "expected": len(expected),
@@ -171,6 +223,84 @@ async def verify_schema() -> dict[str, object]:
         "present": len(present & expected),
         "missing": missing,
         "error": None,
+    }
+
+
+#: Wall-clock bound on the /health schema probe.  The probe used to wait for
+#: the 15 s pool checkout timeout when the pool was starved; health must stay
+#: fast and honest (unknown, not down) while a probe is still running.  Five
+#: seconds tolerates a cold ADB connect (~3.5 s measured) while still bounding
+#: a starved pool well below the 15 s checkout timeout.
+_SCHEMA_PROBE_TIMEOUT_SECONDS = 5.0
+_schema_probe_task: asyncio.Task | None = None
+
+
+def _retrieve_probe_outcome(task: asyncio.Task) -> None:
+    """Consume a background probe's exception so asyncio never warns about it."""
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        logger.warning("schema_probe_failed", error=type(exc).__name__)
+
+
+def _probe_error_report(exc: BaseException) -> dict[str, object]:
+    return {
+        "ready": False,
+        "expected": 0,
+        "present": 0,
+        "missing": [],
+        "error": type(exc).__name__,
+    }
+
+
+async def verify_schema_bounded(timeout_seconds: float | None = None) -> dict[str, object]:
+    """Live schema verdict inside a fixed wall-clock budget, never cancelling.
+
+    A ``verify_schema()`` run that does not finish inside the budget is left
+    running in the background -- cancelling DB work during checkout is what
+    lost pool slots in the first place -- and this call reports ``pending``
+    (unknown, not down).  Concurrent polls share one in-flight probe, so a
+    burst of /health calls runs at most one schema inspection.
+    """
+    global _schema_probe_task
+    if timeout_seconds is None:
+        timeout_seconds = _SCHEMA_PROBE_TIMEOUT_SECONDS
+    loop = asyncio.get_running_loop()
+    task = _schema_probe_task
+    if task is not None and task.get_loop() is not loop:
+        # A probe bound to another (closed) event loop cannot be awaited here.
+        _schema_probe_task = None
+        task = None
+    if task is not None and task.done():
+        _schema_probe_task = None
+        if task.cancelled():
+            return _probe_error_report(asyncio.CancelledError())
+        try:
+            return task.result()
+        except BaseException as exc:  # noqa: BLE001 - reported as a stable type name
+            return _probe_error_report(exc)
+    if task is None:
+        task = loop.create_task(verify_schema())
+        task.add_done_callback(_retrieve_probe_outcome)
+        _schema_probe_task = task
+    done, _ = await asyncio.wait({task}, timeout=timeout_seconds)
+    if task in done:
+        if _schema_probe_task is task:
+            _schema_probe_task = None
+        if task.cancelled():
+            return _probe_error_report(asyncio.CancelledError())
+        try:
+            return task.result()
+        except BaseException as exc:  # noqa: BLE001 - reported as a stable type name
+            return _probe_error_report(exc)
+    return {
+        "ready": False,
+        "expected": 0,
+        "present": 0,
+        "missing": [],
+        "error": None,
+        "pending": True,
     }
 
 

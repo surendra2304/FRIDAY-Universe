@@ -475,17 +475,20 @@ async def root(request: Request) -> Any:
 async def _health_payload() -> dict[str, Any]:
     """Build the /health capability report (REL-004 §2.2, TASK-REL-067 §5).
 
-    ``storage`` is a live check: ``verify_schema()`` opens a real
-    connection and inspects the live schema on every call (§6 Q6 — no
-    caching). ``forecasting`` runs a bounded in-process GARCH model probe;
-    in production, its state also reflects whether configured inputs are
+    ``storage`` is a live check: ``verify_schema_bounded()`` opens a real
+    connection and inspects the live schema on every call, inside a short
+    wall-clock budget that never cancels a DB operation (a probe that
+    outlives the budget reports ``pending`` -- unknown, not down -- and keeps
+    running in the background; §6 Q6 — no caching of a finished verdict).
+    ``forecasting`` runs a bounded in-process GARCH model probe; in
+    production, its state also reflects whether configured inputs are
     synthetic or have been verified by a live source probe. Storage readiness
     is never used as evidence of forecasting ability.
     """
-    from futuris.storage.db import verify_schema
+    from futuris.storage.db import verify_schema_bounded
 
     observed_at = datetime.now(UTC).isoformat()
-    storage = await verify_schema()
+    storage = await verify_schema_bounded()
     ready = bool(storage.get("ready"))
     expected = storage.get("expected") or 0
     present = storage.get("present") or 0
@@ -501,10 +504,17 @@ async def _health_payload() -> dict[str, Any]:
             "evidence": "live round-trip (schema inspection over a fresh connection) + all required tables present",
         }
     else:
-        detail = "DATABASE_UNREACHABLE" if storage.get("error") else "SCHEMA_INCOMPLETE"
-        if detail == "DATABASE_UNREACHABLE":
+        if storage.get("pending"):
+            detail = "STORAGE_CHECK_PENDING"
+            evidence = (
+                "live schema inspection did not finish within the health budget; "
+                "it continues in the background and the state is unknown, not down"
+            )
+        elif storage.get("error"):
+            detail = "DATABASE_UNREACHABLE"
             evidence = "live schema inspection failed to connect"
         else:
+            detail = "SCHEMA_INCOMPLETE"
             evidence = (
                 f"live schema inspection: {present}/{expected} required tables present; "
                 f"missing: {', '.join(str(m) for m in missing)}"

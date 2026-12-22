@@ -389,9 +389,10 @@ async def list_forecasts(
 ) -> list[ForecastResponse]:
     """List forecasts with pagination and total count headers.
 
-    Filtering and pagination happen in SQL (``list_filtered``/``count_filtered``):
-    ``limit`` bounds the rows the database returns instead of slicing a fully
-    loaded table in Python.
+    Filtering, pagination and the total count happen in one SQL round trip
+    (``list_filtered_page`` uses ``COUNT(*) OVER ()``): ``limit`` bounds the
+    rows the database returns, and a listing request never needs a second
+    sequential query on the same connection.
     """
     _ = user
     # Filter semantics preserved from the original route: an explicit status
@@ -399,19 +400,13 @@ async def list_forecasts(
     effective_status = status if status is not None else (None if target else ForecastStatus.ACTIVE)
     effective_target = target if status is None else None
 
-    items = await forecast_repo.list_filtered(
+    items, total_count = await forecast_repo.list_filtered_page(
         target=effective_target,
         status=effective_status,
         as_of_after=as_of_after,
         as_of_before=as_of_before,
         limit=limit,
         offset=offset,
-    )
-    total_count = await forecast_repo.count_filtered(
-        target=effective_target,
-        status=effective_status,
-        as_of_after=as_of_after,
-        as_of_before=as_of_before,
     )
     response.headers["X-Total-Count"] = str(total_count)
     response.headers["X-Limit"] = str(limit)
