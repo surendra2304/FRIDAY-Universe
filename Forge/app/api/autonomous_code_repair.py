@@ -1,8 +1,9 @@
 """
 Forge/app/api/autonomous_code_repair.py — Forge Autonomous Code Repair Engine.
 
-Automatically detects bugs, analyzes root causes, generates fixes,
-tests them, and deploys repairs. Closed-loop: detect → analyze → fix → test → deploy.
+Registers operator-supplied bug reports and stages unverified repair
+requests. This router has no authorized patch/test/deployment executor.
+Do not report simulated results as completed repairs.
 """
 from __future__ import annotations
 
@@ -27,7 +28,8 @@ class BugReport:
     code_snippet: str = ""
     detected_by: str = ""  # test_failure, lint, static_analysis, runtime_error
     detected_at: float = 0.0
-    status: str = "open"
+    status: str = "reported"
+    evidence_class: str = "caller_report_unverified"
 
 
 @dataclass
@@ -39,7 +41,8 @@ class RootCauseAnalysis:
     affected_components: list[str]
     blast_radius: str  # small, medium, large
     analysis: str
-    complexity: float  # 0-1, how hard to fix
+    complexity: float | None  # unknown until independently diagnosed
+    evidence_class: str = "unverified_hypothesis"
 
 
 @dataclass
@@ -50,22 +53,25 @@ class FixProposal:
     description: str
     diff: str = ""
     changes: list[str] = field(default_factory=list)
-    confidence: float = 0.5
-    estimated_effort: float = 0.0  # hours
-    risk_level: str = "low"
+    confidence: float | None = None
+    estimated_effort: float | None = None
+    risk_level: str = "unassessed"
+    status: str = "draft"
+    evidence_class: str = "unverified_request"
 
 
 @dataclass
 class FixTestResult:
     """Result of testing a fix."""
     proposal_id: str
-    status: str  # pass, fail, partial
+    status: str  # not_run (this route has no verified executor)
     tests_passed: int
     tests_failed: int
     tests_total: int
-    coverage: float
-    regression: bool
+    coverage: float | None
+    regression: bool | None
     error_message: str = ""
+    evidence_class: str = "no_execution_evidence"
 
 
 @dataclass
@@ -85,7 +91,7 @@ class RepairCycle:
 
 
 class AutonomousCodeRepairEngine:
-    """Autonomous code repair engine."""
+    """Stage repair reports; never simulate implementation or deploy."""
 
     def __init__(self):
         self._bugs: dict[str, BugReport] = {}
@@ -104,7 +110,7 @@ class AutonomousCodeRepairEngine:
         code_snippet: str = "",
         detected_by: str = "",
     ) -> BugReport:
-        """Detect and register a bug."""
+        """Register a caller report; this does not inspect the named file."""
         bug = BugReport(
             bug_id=hashlib.md5(
                 f"bug:{file_path}:{line_number}:{time.time()}".encode()
@@ -127,24 +133,17 @@ class AutonomousCodeRepairEngine:
         if not bug:
             raise HTTPException(404, f"Bug {bug_id} not found")
 
-        # Analyze based on category
+        # File path and category are caller assertions, not evidence. A
+        # diagnosis requires an authorized workspace and separately observed
+        # failure evidence; do not manufacture a root cause.
         analysis = RootCauseAnalysis(
             bug_id=bug_id,
-            root_cause=f"{bug.category.upper()} issue in {bug.file_path} at line {bug.line_number}",
-            contributing_factors=[
-                f"Missing error handling",
-                f"Incorrect logic in conditional",
-                f"Resource not properly managed",
-            ],
-            affected_components=[bug.file_path],
-            blast_radius="medium",
-            analysis=(
-                f"The bug in {bug.file_path}:{bug.line_number} is a {bug.severity.lower()} "
-                f"{bug.category} issue. The root cause appears to be related to "
-                f"the code logic at the specified location. Affected components "
-                f"include the immediate function and any callers."
-            ),
-            complexity=0.3 + (ord(hashlib.md5(bug_id.encode()).hexdigest()[:1]) % 50) / 100,
+            root_cause="Unverified",
+            contributing_factors=[],
+            affected_components=[],
+            blast_radius="unknown",
+            analysis="A scoped diagnostic must reproduce the reported issue.",
+            complexity=None,
         )
 
         self._analyses[bug_id] = analysis
@@ -156,9 +155,8 @@ class AutonomousCodeRepairEngine:
         if not bug:
             raise HTTPException(404, f"Bug {bug_id} not found")
 
-        analysis = self._analyses.get(bug_id)
-        if not analysis:
-            analysis = self.analyze_bug(bug_id)
+        if bug_id not in self._analyses:
+            self.analyze_bug(bug_id)
 
         proposal = FixProposal(
             proposal_id=hashlib.md5(
@@ -166,14 +164,6 @@ class AutonomousCodeRepairEngine:
             ).hexdigest()[:12],
             bug_id=bug_id,
             description=description,
-            diff=f"--- a/{bug.file_path}\n+++ b/{bug.file_path}\n@@ -{bug.line_number},1 +{bug.line_number},1 @@\n- old code\n+ new code",
-            changes=[
-                f"Fixed line {bug.line_number} in {bug.file_path}",
-                f"Updated logic to handle {bug.category} issue",
-            ],
-            confidence=0.7 - analysis.complexity * 0.3,
-            estimated_effort=analysis.complexity * 4,
-            risk_level="medium" if analysis.blast_radius == "medium" else "low",
         )
 
         self._fixes[proposal.proposal_id] = proposal
@@ -185,131 +175,64 @@ class AutonomousCodeRepairEngine:
         if not proposal:
             raise HTTPException(404, f"Proposal {proposal_id} not found")
 
-        # Simulate test results
-        bug = self._bugs.get(proposal.bug_id)
-        tests_total = 50 + (ord(hashlib.md5(proposal_id.encode()).hexdigest()[:1]) % 50)
-
-        if proposal.confidence > 0.6:
-            tests_passed = int(tests_total * (0.9 + proposal.confidence * 0.1))
-            tests_failed = tests_total - tests_passed
-            status = "pass" if tests_failed == 0 else "partial"
-            regression = False
-        else:
-            tests_passed = int(tests_total * proposal.confidence)
-            tests_failed = tests_total - tests_passed
-            status = "fail"
-            regression = tests_failed > tests_total * 0.2
-
+        # No exact patch, isolated test executor, or signed test receipt is
+        # available here. Never infer pass/fail/coverage from a confidence score.
         result = FixTestResult(
             proposal_id=proposal_id,
-            status=status,
-            tests_passed=tests_passed,
-            tests_failed=tests_failed,
-            tests_total=tests_total,
-            coverage=0.7 + proposal.confidence * 0.3,
-            regression=regression,
-            error_message="" if status != "fail" else "Tests failed after fix",
+            status="not_run",
+            tests_passed=0,
+            tests_failed=0,
+            tests_total=0,
+            coverage=None,
+            regression=None,
+            error_message="Verified patch and isolated test executor required.",
         )
-
         self._test_results[proposal_id] = result
-
-        # Update bug status
-        if proposal.bug_id in self._bugs:
-            if status == "pass":
-                self._bugs[proposal.bug_id].status = "fixed"
-            elif status == "fail":
-                self._bugs[proposal.bug_id].status = "fix_failed"
-
         return result
 
     def deploy_fix(self, proposal_id: str) -> dict:
-        """Deploy a tested fix."""
-        proposal = self._fixes.get(proposal_id)
-        test = self._test_results.get(proposal_id)
-
-        if not proposal or not test:
-            return {"status": "not_ready", "reason": "Proposal or test result not found"}
-
-        if test.status != "pass":
-            return {"status": "failed", "reason": "Tests did not pass"}
-
-        if test.regression:
-            return {"status": "blocked", "reason": "Regression detected"}
-
-        bug = self._bugs.get(proposal.bug_id)
-        if bug:
-            bug.status = "deployed"
-
+        """Refuse deployment without authorized, exact-patch execution evidence."""
+        if proposal_id not in self._fixes:
+            return {"status": "not_ready", "reason": "Proposal not found"}
         return {
-            "status": "deployed",
+            "status": "blocked",
             "proposal_id": proposal_id,
-            "bug_id": proposal.bug_id,
-            "description": proposal.description,
+            "reason": "This router has no authorized deploy executor, exact patch approval, or verified test receipt.",
+            "deployed": False,
+            "evidence_class": "no_execution_evidence",
         }
 
     def run_repair_cycle(self) -> dict:
-        """Run a full repair cycle: detect → analyze → fix → test → deploy."""
-        # Simulate bug detection
-        bug1 = self.detect_bug(
-            file_path="Memora/apps/api/routers/knowledge_consolidation.py",
-            line_number=142,
-            severity="high",
-            category="logic",
-            description="Null check missing in merge_entries",
-            detected_by="test_failure",
-        )
-
-        bug2 = self.detect_bug(
-            file_path="Stratex/execution/trade_optimizer.py",
-            line_number=88,
-            severity="medium",
-            category="performance",
-            description="Redundant computation in _compute_correlation",
-            detected_by="static_analysis",
-        )
-
-        # Analyze bugs
-        self.analyze_bug(bug1.bug_id)
-        self.analyze_bug(bug2.bug_id)
-
-        # Propose fixes
-        fix1 = self.propose_fix(bug1.bug_id, "Add null check before accessing entries list")
-        fix2 = self.propose_fix(bug2.bug_id, "Cache correlation matrix computation")
-
-        # Test fixes
-        test1 = self.test_fix(fix1.proposal_id)
-        test2 = self.test_fix(fix2.proposal_id)
-
-        # Deploy fixes
-        deploy1 = self.deploy_fix(fix1.proposal_id)
-        deploy2 = self.deploy_fix(fix2.proposal_id)
-
-        cycle = RepairCycle(
-            cycle_id=hashlib.md5(f"repair_cycle:{time.time()}".encode()).hexdigest()[:12],
-            bugs_detected=2,
-            bugs_analyzed=2,
-            fixes_proposed=2,
-            fixes_tested=2,
-            fixes_deployed=sum(1 for d in [deploy1, deploy2] if d.get("status") == "deployed"),
-            tests_run=test1.tests_total + test2.tests_total,
-            time_saved_hours=fix1.estimated_effort + fix2.estimated_effort,
-            start_time=time.time(),
-            end_time=time.time(),
-        )
-
-        self._cycles.append(cycle)
-
+        """No synthetic bugs, test counts, or deployment successes."""
         return {
+            "status": "blocked",
+            "reason": "A scoped observed incident and verified repair workflow are required.",
             "cycle": {
-                "cycle_id": cycle.cycle_id,
-                "bugs_detected": cycle.bugs_detected,
-                "bugs_fixed": cycle.fixes_deployed,
-                "tests_passed": test1.tests_passed + test2.tests_passed,
-                "time_saved_hours": cycle.time_saved_hours,
+                "cycle_id": None,
+                "bugs_detected": 0,
+                "bugs_fixed": 0,
+                "tests_passed": 0,
+                "time_saved_hours": 0,
             },
-            "fixes": [
-                {"bug": "Null check missing", "status": deploy1.get("status")},
-                {"bug": "Redundant computation", "status": deploy2.get("status")},
+            "fixes": [],
+        }
+
+    def capabilities(self) -> dict:
+        """Read-only statement of this router's actual constraints, not fleet health."""
+        return {
+            "status": "staged_only",
+            "evidence_class": "local_capability_report",
+            "report_intake": True,
+            "diagnosis_verified": False,
+            "patch_generation": False,
+            "test_execution": False,
+            "deployment_execution": False,
+            "external_infrastructure_checked": [],
+            "requires_verified_workflow": [
+                "scoped incident observation",
+                "exact patch and independent test receipt",
+                "separately authorized deployment and rollback plan",
+                "post-change live health verification",
             ],
         }
 
@@ -324,6 +247,9 @@ class AutonomousCodeRepairEngine:
             categories[bug.category] = categories.get(bug.category, 0) + 1
 
         return {
+            "status": "staged_only",
+            "evidence_class": "in_memory_report_registry",
+            "registered_reports": total_bugs,
             "total_bugs": total_bugs,
             "total_fixed": total_fixed,
             "total_deployed": total_deployed,
@@ -334,7 +260,7 @@ class AutonomousCodeRepairEngine:
             ),
             "total_cycles": len(self._cycles),
             "total_time_saved_hours": sum(c.time_saved_hours for c in self._cycles),
-            "open_bugs": sum(1 for b in self._bugs.values() if b.status == "open"),
+            "open_bugs": sum(1 for b in self._bugs.values() if b.status in ("open", "reported")),
         }
 
 
@@ -347,7 +273,7 @@ code_repair = AutonomousCodeRepairEngine()
 
 @router.post("/api/v1/forge/repair/bugs/detect")
 async def detect_bug(payload: dict):
-    """Detect a bug."""
+    """Register an unverified bug report."""
     bug = code_repair.detect_bug(
         file_path=payload["file_path"],
         line_number=payload["line_number"],
@@ -362,7 +288,7 @@ async def detect_bug(payload: dict):
 
 @router.post("/api/v1/forge/repair/bugs/{bug_id}/analyze")
 async def analyze_bug(bug_id: str):
-    """Analyze root cause of a bug."""
+    """Return unverified diagnostic status; no repository inspection occurs."""
     analysis = code_repair.analyze_bug(bug_id)
     return analysis.__dict__
 
@@ -376,20 +302,20 @@ async def propose_fix(bug_id: str, payload: dict):
 
 @router.post("/api/v1/forge/repair/proposals/{proposal_id}/test")
 async def test_fix(proposal_id: str):
-    """Test a proposed fix."""
+    """Report that testing requires a verified executor."""
     result = code_repair.test_fix(proposal_id)
     return result.__dict__
 
 
 @router.post("/api/v1/forge/repair/proposals/{proposal_id}/deploy")
 async def deploy_fix(proposal_id: str):
-    """Deploy a tested fix."""
+    """Report deployment blocked; no deploy executor is connected here."""
     return code_repair.deploy_fix(proposal_id)
 
 
 @router.post("/api/v1/forge/repair/cycle/run")
 async def run_repair_cycle():
-    """Run a full repair cycle."""
+    """Report that a verified repair cycle is unavailable through this router."""
     return code_repair.run_repair_cycle()
 
 
@@ -397,3 +323,9 @@ async def run_repair_cycle():
 async def get_repair_report():
     """Get repair report."""
     return code_repair.get_repair_report()
+
+
+@router.get("/api/v1/forge/repair/capabilities")
+async def get_repair_capabilities():
+    """Report the bounded capabilities of this router without changing state."""
+    return code_repair.capabilities()
