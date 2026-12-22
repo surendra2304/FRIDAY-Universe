@@ -392,3 +392,26 @@ class TestDecisionReportOutcomes(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(state.record_outcome(rid, {1: "observed"}, success=True))
                 report = (await client.get(path + "/report")).json()
                 self.assertEqual((report["pending_outcomes"], report["recorded_outcomes"]), (0, 1))
+
+    async def test_malformed_score_identifier_does_not_mutate_matrix(self):
+        state = decision.DecisionRecommendationSystem()
+        criterion = state.add_criterion("Quality")
+        option = state.add_alternative("Option")
+        app = FastAPI()
+        app.include_router(decision.router)
+        path = "/api/v1/cortex/decision"
+        endpoint = path + "/alternatives/" + option.alternative_id + "/score"
+        with patch.object(decision, "decision_system", state):
+            async with AsyncClient(transport=ASGITransport(app=app, raise_app_exceptions=False), base_url="http://fixture.invalid",
+                                   trust_env=False) as client:
+                for malformed in ([], {}, True, 10, "", "  ", f" {criterion.criterion_id} "):
+                    result = await client.post(endpoint, json={"criterion_id": malformed, "score": 0.8})
+                    self.assertEqual(result.status_code, 422, malformed)
+                    self.assertEqual(option.criteria_scores, {})
+                unknown = await client.post(endpoint, json={"criterion_id": "unknown", "score": 0.8})
+                self.assertEqual(unknown.status_code, 404)
+                valid = await client.post(endpoint, json={"criterion_id": criterion.criterion_id, "score": 0.8})
+                self.assertEqual(valid.status_code, 200)
+                recommendation = await client.post(path + "/recommend", json={"problem_statement": "fixture"})
+                self.assertEqual(recommendation.status_code, 200)
+                self.assertEqual(recommendation.json()["best_alternative"], "Option")

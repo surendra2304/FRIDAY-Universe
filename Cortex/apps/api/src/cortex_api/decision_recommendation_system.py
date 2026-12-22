@@ -203,6 +203,8 @@ class DecisionRecommendationSystem:
         if not alt:
             raise HTTPException(404, f"Alternative {alternative_id} not found")
 
+        if not isinstance(criterion_id, str) or not criterion_id.strip() or criterion_id != criterion_id.strip():
+            raise HTTPException(422, "criterion_id must be a nonempty identifier")
         if criterion_id not in self._criteria:
             raise HTTPException(404, f"Criterion {criterion_id} not found")
         score = _finite_decision_input(score, "score")
