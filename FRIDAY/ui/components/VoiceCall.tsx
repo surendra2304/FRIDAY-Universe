@@ -173,6 +173,7 @@ export function VoiceCall({
     const change = ++muteChangeRef.current;
     mutedRef.current = next;
     setMuted(next);
+    if (next) setMicSpeaking(false);
     void room.localParticipant.setMicrophoneEnabled(!next, {
       noiseSuppression: true,
       echoCancellation: true,
@@ -361,7 +362,8 @@ export function VoiceCall({
         targetRoom.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
           if (!ownsMedia()) return;
           const peer = speakers.some((s) => s.identity && !s.identity.startsWith("owner-"));
-          const self = speakers.some((s) => s.identity?.startsWith("owner-"));
+          // Buffered speaker updates must not make a muted mic look active.
+          const self = !mutedRef.current && speakers.some((s) => s.identity?.startsWith("owner-"));
           const speakingNow = peer || self;
           // Count speech and its transition back to silence, not repeated empty
           // speaker updates (which can otherwise keep a quiet call open).

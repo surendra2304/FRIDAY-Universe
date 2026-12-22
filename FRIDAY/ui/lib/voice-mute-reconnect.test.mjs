@@ -12,7 +12,7 @@ function body(start, end) {
 }
 
 function setup() {
-  const state = { muted: false };
+  const state = { muted: false, micSpeaking: true };
   const refs = { roomRef: { current: null }, mutedRef: { current: false }, muteChangeRef: { current: 0 } };
   const actions = [];
   let reject;
@@ -26,7 +26,7 @@ function setup() {
   refs.roomRef.current = stale;
   const capture = { noiseSuppression: true, echoCancellation: true, autoGainControl: true };
   const setter = (v) => { state.muted = v; };
-  const toggle = new Function("roomRef", "mutedRef", "muteChangeRef", "muted", "setMuted", "status",
+  const toggle = new Function("roomRef", "mutedRef", "muteChangeRef", "muted", "setMuted", "status", "setMicSpeaking",
     source.match(/const toggleMute = useCallback\(\(\) => \{([\s\S]*?)\n  \}, \[/)[1]);
   const reconnectFragment = source.includes("let attemptRoom")
     ? "if (!mutedRef.current) {" + body("              if (!mutedRef.current) {", "\n              if (!ownsCall() || intentionalEndRef.current) return;")
@@ -34,7 +34,7 @@ function setup() {
   const reconnect = new Function("fresh", "mutedRef", "MIC_CAPTURE_OPTIONS", "return (async () => {" + reconnectFragment + "})();");
   return {
     actions, state, refs, capture,
-    toggle() { toggle(refs.roomRef, refs.mutedRef, refs.muteChangeRef, state.muted, setter, "connected"); },
+    toggle() { toggle(refs.roomRef, refs.mutedRef, refs.muteChangeRef, state.muted, setter, "connected", (v) => { state.micSpeaking = v; }); },
     async reconnect() { await reconnect(fresh, refs.mutedRef, capture); refs.roomRef.current = fresh; },
     reject() { reject(new Error("old room gone")); },
   };
@@ -115,6 +115,8 @@ test("an intentional hangup still settles the session after the reference is cle
 function mediaHarness() {
   const turns = [];
   const speaking = [];
+  const micSpeaking = [];
+  const mutedRef = { current: false };
   const blocked = [];
   const children = [];
   const roomRef = { current: null };
@@ -134,7 +136,7 @@ function mediaHarness() {
     "targetRoom", "roomRef", "connectingRoomRef", "intentionalEndRef", "Track", "RoomEvent",
     "document", "setAudioBlocked", "onLiveTurn", "resolveTranscriptSpeaker",
     "lastActivityRef", "lastVoiceRef", "setPeerSpeaking", "setMicSpeaking", "setMessage",
-    "USER_TRANSCRIPT_TOPIC", "Date",
+    "USER_TRANSCRIPT_TOPIC", "Date", "mutedRef",
     "let lastRtt = null, lastLoss = null;\n" + production + "\nreturn () => ({ lastRtt, lastLoss });",
   );
   const makeRoom = () => {
@@ -149,8 +151,8 @@ function mediaHarness() {
     room.diagnostics = bind(room, roomRef, connectingRoomRef, intentionalEndRef, { Kind: { Audio: "audio" } },
       new Proxy({}, { get: (_, event) => event }), { body: { appendChild: (el) => { el.isConnected = true; children.push(el); } } },
       (v) => blocked.push(v), (turn) => turns.push(turn), () => ({ role: "friday", label: "FRIDAY" }),
-      lastActivityRef, lastVoiceRef, (v) => speaking.push(v), () => {}, () => {}, "test-owner-transcript",
-      { now: () => clock.now });
+      lastActivityRef, lastVoiceRef, (v) => speaking.push(v), (v) => micSpeaking.push(v), () => {}, "test-owner-transcript",
+      { now: () => clock.now }, mutedRef);
     return room;
   };
   const fixtureTrack = () => {
@@ -159,7 +161,7 @@ function mediaHarness() {
     return { kind: "audio", attachedElements: [], attach: () => element, detach: () => [element],
       failPlay: () => reject(new Error("autoplay blocked")) };
   };
-  return { turns, speaking, blocked, children, roomRef, connectingRoomRef, intentionalEndRef,
+  return { turns, speaking, micSpeaking, mutedRef, blocked, children, roomRef, connectingRoomRef, intentionalEndRef,
     makeRoom, fixtureTrack, lastActivityRef, lastVoiceRef, clock };
 }
 
@@ -636,4 +638,38 @@ test("non-finite latency is ignored without erasing valid voice diagnostics", ()
     });
   }
   assert.deepEqual(room.diagnostics(), { lastRtt: 42, lastLoss: 0 });
+});
+
+test("pressing mute immediately clears the visible microphone activity", async () => {
+  const h = setup();
+  h.toggle();
+  assert.equal(h.state.muted, true);
+  assert.equal(h.state.micSpeaking, false);
+  h.reject();
+  await Promise.resolve();
+});
+
+test("delayed owner activity while muted cannot light up the mic or refresh speech time", () => {
+  const h = mediaHarness();
+  const room = h.makeRoom();
+  const owner = { identity: "owner-fixture" };
+  h.roomRef.current = room;
+  h.mutedRef.current = true;
+  h.clock.now = 100;
+  room.emit("ActiveSpeakersChanged", [owner]);
+  assert.equal(h.micSpeaking.at(-1), false);
+  assert.equal(h.lastVoiceRef.current, 0);
+  assert.equal(h.lastActivityRef.current, 0);
+
+  h.clock.now = 200;
+  room.emit("ActiveSpeakersChanged", [owner, { identity: "friday-agent" }]);
+  assert.equal(h.micSpeaking.at(-1), false);
+  assert.equal(h.speaking.at(-1), true);
+  assert.equal(h.lastVoiceRef.current, 200);
+
+  h.mutedRef.current = false;
+  h.clock.now = 300;
+  room.emit("ActiveSpeakersChanged", [owner]);
+  assert.equal(h.micSpeaking.at(-1), true);
+  assert.equal(h.lastVoiceRef.current, 300);
 });
