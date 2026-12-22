@@ -255,3 +255,18 @@ def static_interfaces_reply() -> dict[str, Any]:
         "**Cortex — decision and web-property oversight.** Read-only client interfaces: GET /v1/friday/health_summary (service health report), GET /v1/friday/properties (governed property records). These do not execute decisions.\n"
         "This is a description of FRIDAY's existing client contracts in fleet_client.py; no peer was invoked and live connectivity or returned results are not verified."
     ), "metadata": {"success": True, "fast_path": True, "read_only": True, "static_contract_inventory": True, "live_connectivity_verified": False}}
+
+
+def match_bilingual_greeting(text: str) -> bool:
+    # An explicit response-only greeting must not enter a tool-bearing loop.
+    return bool(re.fullmatch(
+        r"\s*(?:friday,?\s+)?(?:reply|respond)\s+with\s+(?:a\s+)?brief\s+greeting\s+in\s+english\s+and\s+telugu[.!?]?\s*"
+        r"(?:no\s+tools\s+or\s+specialist\s+actions\s+needed[.!?]?)?\s*",
+        text, re.I,
+    ))
+
+
+def bilingual_greeting_reply() -> dict[str, Any]:
+    return {"reply": "Hello! How are you?\nనమస్తే! మీరు ఎలా ఉన్నారు?",
+            "metadata": {"success": True, "fast_path": True, "conversational": True,
+                         "response_only_greeting": True, "tool_dispatch": False}}

@@ -3625,7 +3625,10 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
     )
     from friday.agent.specialist_result_reads import (
         match_single_read, reply_single_read, match_static_interfaces, static_interfaces_reply,
+        match_bilingual_greeting, bilingual_greeting_reply,
     )
+    if match_bilingual_greeting(raw_cmd):
+        return bilingual_greeting_reply()
     if match_static_interfaces(raw_cmd):
         return static_interfaces_reply()
     _single_read = match_single_read(raw_cmd)

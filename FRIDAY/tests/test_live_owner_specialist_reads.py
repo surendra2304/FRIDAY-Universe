@@ -30,6 +30,16 @@ class TestSpecialistRead(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(route, (peer, True))
             return await reads.reply_single_read(self.fleet, *route)
 
+    async def test_explicit_response_only_bilingual_greeting(self):
+        query = "FRIDAY, reply with a brief greeting in English and Telugu. No tools or specialist actions needed."
+        self.assertTrue(reads.match_bilingual_greeting(query))
+        self.assertFalse(reads.match_bilingual_greeting(query + " Now create a forecast."))
+        reply = reads.bilingual_greeting_reply()
+        self.assertIn("Hello", reply["reply"])
+        self.assertIn("నమస్తే", reply["reply"])
+        self.assertFalse(reply["metadata"]["tool_dispatch"])
+        self.assertEqual(self.calls, [])
+
     async def test_static_interface_inventory_never_invokes_peers(self):
         query = "Explain what Forge, Sentinel and Cortex are each responsible for, and identify their existing read-only status and result interfaces, without invoking or changing anything."
         self.assertTrue(reads.match_static_interfaces(query))
@@ -136,3 +146,14 @@ class TestHTTPReadRouting(unittest.TestCase):
         self.assertEqual(response.status_code,200,response.text[:500])
         self.assertTrue(response.json()["metadata"]["static_contract_inventory"])
         self.assertFalse(response.json()["metadata"]["live_connectivity_verified"])
+
+    def test_http_exact_bilingual_greeting_before_tool_loop(self):
+        from fastapi.testclient import TestClient
+        from friday.api import server
+        from unittest.mock import AsyncMock
+        query = "FRIDAY, reply with a brief greeting in English and Telugu. No tools or specialist actions needed."
+        with patch.object(reads,"reply_single_read",AsyncMock(side_effect=AssertionError("No peer call allowed"))), patch.object(server,"_begin_conversation_entry",AsyncMock(return_value=SimpleNamespace(id="fixture"))), patch.object(server,"_finalize_conversation_entry",AsyncMock()):
+            response = TestClient(server.app).post("/api/chat",json={"message":query})
+        self.assertEqual(response.status_code,200,response.text[:500])
+        self.assertIn("నమస్తే",response.json()["reply"])
+        self.assertFalse(response.json()["metadata"]["tool_dispatch"])
