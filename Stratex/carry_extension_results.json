@@ -1,0 +1,768 @@
+{
+  "replication_usdt_per_10000": [
+    {
+      "policy": "filtered",
+      "extra_bps": 0,
+      "prior": 1.2358319425572215,
+      "incremental": 1.6400760437451634,
+      "extended": 2.875907986302385
+    },
+    {
+      "policy": "filtered",
+      "extra_bps": 1,
+      "prior": 0.02691087585420367,
+      "incremental": 1.6616330573676048,
+      "extended": 1.6885439332218084
+    },
+    {
+      "policy": "filtered",
+      "extra_bps": 3,
+      "prior": -2.390965403146159,
+      "incremental": 1.7047218823511987,
+      "extended": -0.6862435207949602
+    },
+    {
+      "policy": "continuous",
+      "extra_bps": 0,
+      "prior": -47.00596012953914,
+      "incremental": 0.2746176911083846,
+      "extended": -46.73134243843075
+    },
+    {
+      "policy": "continuous",
+      "extra_bps": 1,
+      "prior": -47.793767967872554,
+      "incremental": 0.30286912777531444,
+      "extended": -47.49089884009724
+    },
+    {
+      "policy": "continuous",
+      "extra_bps": 3,
+      "prior": -49.36938364453939,
+      "incremental": 0.35937200110856793,
+      "extended": -49.01001164343082
+    }
+  ],
+  "results": [
+    {
+      "symbol": "BTCUSDT",
+      "policy": "continuous",
+      "extra_bps": 0,
+      "previous_net": 28.922157441602394,
+      "incremental_net": 3.444470971780902,
+      "extended": {
+        "basis": -0.3016300000003248,
+        "costs": 10.475892372,
+        "funding": 43.1441507853831,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 7272.787143958739,
+        "net": 32.366628413383296,
+        "return_pct": 0.32366628413383297,
+        "drawdown_pct": 0.3862932659425678
+      }
+    },
+    {
+      "symbol": "BTCUSDT",
+      "policy": "continuous",
+      "extra_bps": 1,
+      "previous_net": 28.06455093560362,
+      "incremental_net": 3.526119360778466,
+      "extended": {
+        "basis": -0.3016300000003248,
+        "costs": 11.251850489000002,
+        "funding": 43.1441507853831,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 7272.028240718759,
+        "net": 31.590670296382086,
+        "return_pct": 0.3159067029638209,
+        "drawdown_pct": 0.3961422461825714
+      }
+    },
+    {
+      "symbol": "BTCUSDT",
+      "policy": "continuous",
+      "extra_bps": 3,
+      "previous_net": 26.349337923602434,
+      "incremental_net": 3.689416138780871,
+      "extended": {
+        "basis": -0.3016300000003248,
+        "costs": 12.803766722999999,
+        "funding": 43.1441507853831,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 7270.5104342387995,
+        "net": 30.038754062383305,
+        "return_pct": 0.30038754062383305,
+        "drawdown_pct": 0.4158402066625786
+      }
+    },
+    {
+      "symbol": "BTCUSDT",
+      "policy": "filtered",
+      "extra_bps": 0,
+      "previous_net": 33.70319803087659,
+      "incremental_net": 3.6666949054433644,
+      "extended": {
+        "basis": 0.1724999999994325,
+        "costs": 22.894674484,
+        "funding": 60.09206742031982,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 2,
+        "minimum_buffer": 7099.753022387826,
+        "net": 37.36989293631996,
+        "return_pct": 0.37369892936319954,
+        "drawdown_pct": 0.3000023476196657
+      }
+    },
+    {
+      "symbol": "BTCUSDT",
+      "policy": "filtered",
+      "extra_bps": 1,
+      "previous_net": 31.920448779877916,
+      "incremental_net": 3.7536109324428253,
+      "extended": {
+        "basis": 0.1724999999994325,
+        "costs": 24.590507708000004,
+        "funding": 60.09206742031982,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 2,
+        "minimum_buffer": 7098.075344355493,
+        "net": 35.67405971232074,
+        "return_pct": 0.3567405971232074,
+        "drawdown_pct": 0.31867904001965147
+      }
+    },
+    {
+      "symbol": "BTCUSDT",
+      "policy": "filtered",
+      "extra_bps": 3,
+      "previous_net": 28.354950277875105,
+      "incremental_net": 3.927442986443566,
+      "extended": {
+        "basis": 0.1724999999994325,
+        "costs": 27.982174156,
+        "funding": 60.09206742031982,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 2,
+        "minimum_buffer": 7094.719988290825,
+        "net": 32.28239326431867,
+        "return_pct": 0.3228239326431867,
+        "drawdown_pct": 0.35603242481965935
+      }
+    },
+    {
+      "symbol": "ETHUSDT",
+      "policy": "continuous",
+      "extra_bps": 0,
+      "previous_net": -2.9761555950481124,
+      "incremental_net": 3.5317225662292913,
+      "extended": {
+        "basis": -0.7540600000000092,
+        "costs": 10.984714023999999,
+        "funding": 12.294340995181173,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 7096.66283945499,
+        "net": 0.5555669711811788,
+        "return_pct": 0.0055556697118117875,
+        "drawdown_pct": 0.46585229037524184
+      }
+    },
+    {
+      "symbol": "ETHUSDT",
+      "policy": "continuous",
+      "extra_bps": 1,
+      "previous_net": -3.8150677250487206,
+      "incremental_net": 3.5569978422299755,
+      "extended": {
+        "basis": -0.7540600000000092,
+        "costs": 11.798350878,
+        "funding": 12.294340995181173,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 7095.877375241084,
+        "net": -0.2580698828187451,
+        "return_pct": -0.0025806988281874507,
+        "drawdown_pct": 0.47556701858524325
+      }
+    },
+    {
+      "symbol": "ETHUSDT",
+      "policy": "continuous",
+      "extra_bps": 3,
+      "previous_net": -5.492891985048118,
+      "incremental_net": 3.607548394229525,
+      "extended": {
+        "basis": -0.7540600000000092,
+        "costs": 13.425624586,
+        "funding": 12.294340995181173,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 7094.306446813272,
+        "net": -1.885343590818593,
+        "return_pct": -0.01885343590818593,
+        "drawdown_pct": 0.4949964750052459
+      }
+    },
+    {
+      "symbol": "ETHUSDT",
+      "policy": "filtered",
+      "extra_bps": 0,
+      "previous_net": 2.9589743286815064,
+      "incremental_net": 4.304611802999716,
+      "extended": {
+        "basis": -0.41141000000008915,
+        "costs": 24.045852329999995,
+        "funding": 31.720848461682202,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 2,
+        "minimum_buffer": 6467.877160640898,
+        "net": 7.2635861316812225,
+        "return_pct": 0.07263586131681223,
+        "drawdown_pct": 0.4147580946897142
+      }
+    },
+    {
+      "symbol": "ETHUSDT",
+      "policy": "filtered",
+      "extra_bps": 1,
+      "previous_net": 1.1470786456811766,
+      "incremental_net": 4.335418371001651,
+      "extended": {
+        "basis": -0.41141000000008915,
+        "costs": 25.826941445,
+        "funding": 31.720848461682202,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 2,
+        "minimum_buffer": 6466.130409522951,
+        "net": 5.482497016682828,
+        "return_pct": 0.05482497016682828,
+        "drawdown_pct": 0.43325370402259067
+      }
+    },
+    {
+      "symbol": "ETHUSDT",
+      "policy": "filtered",
+      "extra_bps": 3,
+      "previous_net": -2.498436098341699,
+      "incremental_net": 4.393491223983801,
+      "extended": {
+        "basis": -0.411530000000089,
+        "costs": 29.377411479000003,
+        "funding": 31.683996604641912,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 2,
+        "minimum_buffer": 6465.4613082085425,
+        "net": 1.8950551256421022,
+        "return_pct": 0.018950551256421023,
+        "drawdown_pct": 0.4702436052544544
+      }
+    },
+    {
+      "symbol": "SOLUSDT",
+      "policy": "continuous",
+      "extra_bps": 0,
+      "previous_net": -80.79047450917096,
+      "incremental_net": 2.9981631944756373,
+      "extended": {
+        "basis": -2.3670000000000337,
+        "costs": 10.54541106,
+        "funding": -64.87990025469598,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 6925.130472836316,
+        "net": -77.79231131469533,
+        "return_pct": -0.7779231131469533,
+        "drawdown_pct": 1.0196370652885889
+      }
+    },
+    {
+      "symbol": "SOLUSDT",
+      "policy": "continuous",
+      "extra_bps": 1,
+      "previous_net": -81.63343421917125,
+      "incremental_net": 3.0600602444756078,
+      "extended": {
+        "basis": -2.3670000000000337,
+        "costs": 11.326473720000003,
+        "funding": -64.87990025469598,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 6924.335316839629,
+        "net": -78.57337397469564,
+        "return_pct": -0.7857337397469565,
+        "drawdown_pct": 1.0279814503885791
+      }
+    },
+    {
+      "symbol": "SOLUSDT",
+      "policy": "continuous",
+      "extra_bps": 3,
+      "previous_net": -83.31935363917182,
+      "incremental_net": 3.1838543444755487,
+      "extended": {
+        "basis": -2.3670000000000337,
+        "costs": 12.88859904,
+        "funding": -64.87990025469598,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 6922.745004846255,
+        "net": -80.13549929469627,
+        "return_pct": -0.8013549929469628,
+        "drawdown_pct": 1.0446702205885776
+      }
+    },
+    {
+      "symbol": "SOLUSDT",
+      "policy": "filtered",
+      "extra_bps": 0,
+      "previous_net": 0.9097421106307593,
+      "incremental_net": 3.071628959274676,
+      "extended": {
+        "basis": -0.7275000000001999,
+        "costs": 10.640681749999999,
+        "funding": 15.349552819905371,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-09-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 6933.465000797918,
+        "net": 3.9813710699054354,
+        "return_pct": 0.03981371069905436,
+        "drawdown_pct": 0.152254385385404
+      }
+    },
+    {
+      "symbol": "SOLUSDT",
+      "policy": "filtered",
+      "extra_bps": 1,
+      "previous_net": 0.05817911063059,
+      "incremental_net": 3.135042709274785,
+      "extended": {
+        "basis": -0.7275000000001999,
+        "costs": 11.428831,
+        "funding": 15.349552819905371,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-09-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 6932.662412873872,
+        "net": 3.193221819905375,
+        "return_pct": 0.03193221819905375,
+        "drawdown_pct": 0.16250819338847577
+      }
+    },
+    {
+      "symbol": "SOLUSDT",
+      "policy": "filtered",
+      "extra_bps": 3,
+      "previous_net": -1.6449468893697485,
+      "incremental_net": 3.2618702092750027,
+      "extended": {
+        "basis": -0.7275000000001999,
+        "costs": 13.005129499999999,
+        "funding": 15.349552819905371,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-09-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 6931.0572370257805,
+        "net": 1.6169233199052542,
+        "return_pct": 0.01616923319905254,
+        "drawdown_pct": 0.18343594338846744
+      }
+    },
+    {
+      "symbol": "LTCUSDT",
+      "policy": "continuous",
+      "extra_bps": 0,
+      "previous_net": 22.99792353652265,
+      "incremental_net": 3.042444659746252,
+      "extended": {
+        "basis": 0.41994999999991645,
+        "costs": 11.65764402,
+        "funding": 37.27806221626924,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 6832.8757616082785,
+        "net": 26.0403681962689,
+        "return_pct": 0.260403681962689,
+        "drawdown_pct": 0.19845010905108212
+      }
+    },
+    {
+      "symbol": "LTCUSDT",
+      "policy": "continuous",
+      "extra_bps": 1,
+      "previous_net": 22.129550926521915,
+      "incremental_net": 3.0473580747475353,
+      "extended": {
+        "basis": 0.41994999999991645,
+        "costs": 12.521103215,
+        "funding": 37.27806221626924,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 6832.061216418895,
+        "net": 25.17690900126945,
+        "return_pct": 0.25176909001269454,
+        "drawdown_pct": 0.20802622890107159
+      }
+    },
+    {
+      "symbol": "LTCUSDT",
+      "policy": "continuous",
+      "extra_bps": 3,
+      "previous_net": 20.392805706522267,
+      "incremental_net": 3.057184904746464,
+      "extended": {
+        "basis": 0.41994999999991645,
+        "costs": 14.248021605,
+        "funding": 37.27806221626924,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 6830.432126040128,
+        "net": 23.44999061126873,
+        "return_pct": 0.2344999061126873,
+        "drawdown_pct": 0.22717846860106872
+      }
+    },
+    {
+      "symbol": "LTCUSDT",
+      "policy": "filtered",
+      "extra_bps": 0,
+      "previous_net": 12.161381197636729,
+      "incremental_net": 3.276233656461045,
+      "extended": {
+        "basis": 0.03226999999969521,
+        "costs": 24.939559110999998,
+        "funding": 40.34490396509772,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 2,
+        "minimum_buffer": 6576.902316863332,
+        "net": 15.437614854097774,
+        "return_pct": 0.15437614854097773,
+        "drawdown_pct": 0.3171240781162305
+      }
+    },
+    {
+      "symbol": "LTCUSDT",
+      "policy": "filtered",
+      "extra_bps": 1,
+      "previous_net": 10.306375295527687,
+      "incremental_net": 3.2812343713267182,
+      "extended": {
+        "basis": 0.03222999999969528,
+        "costs": 26.785661768000004,
+        "funding": 40.3410414348538,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 2,
+        "minimum_buffer": 6575.409126819138,
+        "net": 13.587609666854405,
+        "return_pct": 0.13587609666854406,
+        "drawdown_pct": 0.3367205616639694
+      }
+    },
+    {
+      "symbol": "LTCUSDT",
+      "policy": "filtered",
+      "extra_bps": 3,
+      "previous_net": 6.596261054526622,
+      "incremental_net": 3.291160194277836,
+      "extended": {
+        "basis": 0.032139999999695246,
+        "costs": 30.477069493000002,
+        "funding": 40.33235074180494,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 2,
+        "minimum_buffer": 6572.498574019451,
+        "net": 9.887421248804458,
+        "return_pct": 0.09887421248804458,
+        "drawdown_pct": 0.37590420325890594
+      }
+    },
+    {
+      "symbol": "BCHUSDT",
+      "policy": "continuous",
+      "extra_bps": 0,
+      "previous_net": -115.30106744030672,
+      "incremental_net": -3.7990668165311945,
+      "extended": {
+        "basis": -1.3790000000001454,
+        "costs": 9.175146949999998,
+        "funding": -108.54598730683796,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 7075.306003718175,
+        "net": -119.10013425683792,
+        "return_pct": -1.1910013425683792,
+        "drawdown_pct": 1.2026552845273
+      }
+    },
+    {
+      "symbol": "BCHUSDT",
+      "policy": "continuous",
+      "extra_bps": 1,
+      "previous_net": -116.01047921530699,
+      "incremental_net": -3.7692262415312143,
+      "extended": {
+        "basis": -1.3790000000001454,
+        "costs": 9.85471815,
+        "funding": -108.54598730683796,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 7074.518093772643,
+        "net": -119.7797054568382,
+        "return_pct": -1.197797054568382,
+        "drawdown_pct": 1.2102486495272933
+      }
+    },
+    {
+      "symbol": "BCHUSDT",
+      "policy": "continuous",
+      "extra_bps": 3,
+      "previous_net": -117.42930276530751,
+      "incremental_net": -3.709545091531254,
+      "extended": {
+        "basis": -1.3790000000001454,
+        "costs": 11.21386055,
+        "funding": -108.54598730683796,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 7072.9422738815765,
+        "net": -121.13884785683877,
+        "return_pct": -1.2113884785683875,
+        "drawdown_pct": 1.225435379527298
+      }
+    },
+    {
+      "symbol": "BCHUSDT",
+      "policy": "filtered",
+      "extra_bps": 0,
+      "previous_net": -16.30672798872365,
+      "incremental_net": -0.24278248088012333,
+      "extended": {
+        "basis": 1.2140400000000462,
+        "costs": 12.564261832,
+        "funding": -5.199288637603486,
+        "exit": "FILTER",
+        "bar": "2026-12-01T00:00:00+00:00",
+        "first_entry": "2026-09-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 6244.797809280651,
+        "net": -16.549510469603774,
+        "return_pct": -0.16549510469603773,
+        "drawdown_pct": 0.2255157921940554
+      }
+    },
+    {
+      "symbol": "BCHUSDT",
+      "policy": "filtered",
+      "extra_bps": 1,
+      "previous_net": -17.23733011672448,
+      "incremental_net": -0.24280271487805294,
+      "extended": {
+        "basis": 1.2140400000000462,
+        "costs": 13.494884194000003,
+        "funding": -5.199288637603486,
+        "exit": "FILTER",
+        "bar": "2026-12-01T00:00:00+00:00",
+        "first_entry": "2026-09-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 6243.927528975256,
+        "net": -17.480132831602532,
+        "return_pct": -0.17480132831602532,
+        "drawdown_pct": 0.23749968220405207
+      }
+    },
+    {
+      "symbol": "BCHUSDT",
+      "policy": "filtered",
+      "extra_bps": 3,
+      "previous_net": -19.098534372724316,
+      "incremental_net": -0.24284318287936912,
+      "extended": {
+        "basis": 1.2140400000000462,
+        "costs": 15.356128918,
+        "funding": -5.199288637603486,
+        "exit": "FILTER",
+        "bar": "2026-12-01T00:00:00+00:00",
+        "first_entry": "2026-09-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 6242.186968364466,
+        "net": -19.341377555603685,
+        "return_pct": -0.19341377555603684,
+        "drawdown_pct": 0.26146746222406364
+      }
+    },
+    {
+      "symbol": "XRPUSDT",
+      "policy": "continuous",
+      "extra_bps": 0,
+      "previous_net": -48.71473648483334,
+      "incremental_net": 1.5804752301100962,
+      "extended": {
+        "basis": -1.3653000000001865,
+        "costs": 9.931768659999998,
+        "funding": -35.83719259472302,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 7329.097294803411,
+        "net": -47.13426125472324,
+        "return_pct": -0.4713426125472324,
+        "drawdown_pct": 0.7305192288034232
+      }
+    },
+    {
+      "symbol": "XRPUSDT",
+      "policy": "continuous",
+      "extra_bps": 1,
+      "previous_net": -49.50037561483259,
+      "incremental_net": 1.6304755501096224,
+      "extended": {
+        "basis": -1.3653000000001865,
+        "costs": 10.66740747,
+        "funding": -35.83719259472302,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 7328.3400485902575,
+        "net": -47.86990006472297,
+        "return_pct": -0.4786990006472297,
+        "drawdown_pct": 0.7390004724034225
+      }
+    },
+    {
+      "symbol": "XRPUSDT",
+      "policy": "continuous",
+      "extra_bps": 3,
+      "previous_net": -51.07165387483292,
+      "incremental_net": 1.730476190110494,
+      "extended": {
+        "basis": -1.3653000000001865,
+        "costs": 12.138685090000001,
+        "funding": -35.83719259472302,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-02-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 7326.825556163952,
+        "net": -49.341177684722425,
+        "return_pct": -0.49341177684722426,
+        "drawdown_pct": 0.7559629596034211
+      }
+    },
+    {
+      "symbol": "XRPUSDT",
+      "policy": "filtered",
+      "extra_bps": 0,
+      "previous_net": 7.8528426187585865,
+      "incremental_net": 1.8867769556545682,
+      "extended": {
+        "basis": -0.5432999999999402,
+        "costs": 10.550270259999998,
+        "funding": 20.833189834413638,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-09-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 6962.006777055621,
+        "net": 9.739619574413155,
+        "return_pct": 0.09739619574413154,
+        "drawdown_pct": 0.1370635428999958
+      }
+    },
+    {
+      "symbol": "XRPUSDT",
+      "policy": "filtered",
+      "extra_bps": 1,
+      "previous_net": 7.011687448759403,
+      "incremental_net": 1.9464675156541489,
+      "extended": {
+        "basis": -0.5432999999999402,
+        "costs": 11.331734870000002,
+        "funding": 20.833189834413638,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-09-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 6961.206999128272,
+        "net": 8.958154964413552,
+        "return_pct": 0.08958154964413552,
+        "drawdown_pct": 0.14708181379999588
+      }
+    },
+    {
+      "symbol": "XRPUSDT",
+      "policy": "filtered",
+      "extra_bps": 3,
+      "previous_net": 5.329377108759218,
+      "incremental_net": 2.0658486356551293,
+      "extended": {
+        "basis": -0.5432999999999402,
+        "costs": 12.894664090000001,
+        "funding": 20.833189834413638,
+        "exit": "WINDOW_END",
+        "bar": "2026-12-20T20:00:00+00:00",
+        "first_entry": "2026-09-01T00:00:00+00:00",
+        "entries": 1,
+        "minimum_buffer": 6959.607443273576,
+        "net": 7.395225744414347,
+        "return_pct": 0.07395225744414347,
+        "drawdown_pct": 0.167118355599996
+      }
+    }
+  ]
+}
