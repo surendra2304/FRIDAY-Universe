@@ -935,3 +935,26 @@ def test_paper_replay_rejects_boolean_numeric_identity_conflicts(tmp_path):
         assert record_paper_fill_once({**seed, field: 1.0}, str(ledger)) is not None
         assert record_paper_fill_once({**seed, field: True}, str(ledger)) is None
         assert ledger.read_bytes() == repaired
+
+
+def test_reconciliation_refuses_invalid_explicit_diagnostic_limits(tmp_path):
+    from paper_engine.paper_fill_reconciliation import reconcile_fill, reconcile_paper_fills, record_paper_fill_once
+
+    ledger = tmp_path / "fills.jsonl"
+    sample = {"fill_id": "fixture", "fill_price": 100.1, "fill_time": 1000,
+              "reference_price": 100, "reference_time": 2000}
+    assert record_paper_fill_once(sample, str(ledger)) is not None
+    snapshot = ledger.read_bytes()
+    for field in ("tolerance_bps", "stale_seconds"):
+        for invalid in (True, float("nan"), float("inf"), -1, "unusable"):
+            with pytest.raises(ValueError, match="reconciliation limit"):
+                reconcile_fill(sample, **{field: invalid})
+            with pytest.raises(ValueError, match="reconciliation limit"):
+                reconcile_paper_fills(path=str(ledger), **{field: invalid})
+            assert ledger.read_bytes() == snapshot
+    bad = reconcile_paper_fills(path=str(ledger), tolerance_bps=20, stale_seconds=300)
+    assert bad["reconciled"] == 0
+    recovered = reconcile_paper_fills(path=str(ledger),
+        reference_prices={"fixture": (100, 1000)}, tolerance_bps=20, stale_seconds=300)
+    assert recovered["reconciled"] == 1 and recovered["unreconciled"] == 0
+    assert ledger.read_bytes() == snapshot

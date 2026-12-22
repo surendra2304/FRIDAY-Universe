@@ -200,6 +200,14 @@ def append_paper_fill(fill: dict[str, Any], path: str | None = None) -> dict[str
     return record
 
 
+def _validated_limit(value: float | None, configured, name: str) -> float:
+    if value is None:
+        value = configured()
+    if isinstance(value, bool) or not _finite(value) or float(value) < 0:
+        raise ValueError(f"invalid reconciliation limit: {name}")
+    return float(value)
+
+
 def reconcile_fill(
     fill: dict[str, Any],
     reference_price: float | None = None,
@@ -207,10 +215,8 @@ def reconcile_fill(
     tolerance_bps: float | None = None,
     stale_seconds: float | None = None,
 ) -> dict[str, Any]:
-    if tolerance_bps is None:
-        tolerance_bps = get_reconciliation_tolerance_bps()
-    if stale_seconds is None:
-        stale_seconds = get_reconciliation_stale_seconds()
+    tolerance_bps = _validated_limit(tolerance_bps, get_reconciliation_tolerance_bps, "tolerance_bps")
+    stale_seconds = _validated_limit(stale_seconds, get_reconciliation_stale_seconds, "stale_seconds")
     """Reconcile one paper fill against a reference market price."""
     result = dict(fill)
     result.setdefault("paper_only", PAPER_ONLY)
@@ -280,10 +286,8 @@ def reconcile_paper_fills(
     tolerance_bps: float | None = None,
     stale_seconds: float | None = None,
 ) -> dict[str, Any]:
-    if tolerance_bps is None:
-        tolerance_bps = get_reconciliation_tolerance_bps()
-    if stale_seconds is None:
-        stale_seconds = get_reconciliation_stale_seconds()
+    tolerance_bps = _validated_limit(tolerance_bps, get_reconciliation_tolerance_bps, "tolerance_bps")
+    stale_seconds = _validated_limit(stale_seconds, get_reconciliation_stale_seconds, "stale_seconds")
     """Reconcile all paper fills and return counts, details and price differences."""
     if fills is None:
         fills = read_paper_fills(path)
