@@ -683,6 +683,58 @@ def _open_positions_by_strategy(
     return open_by_strategy
 
 
+def _distinct_bar_evidence(
+    rows: List[Dict[str, Any]], verifications: List[Dict[str, Any]], now: float
+) -> Dict[str, Any]:
+    """Count distinct, screened ledger close receipts for the reporting bar.
+
+    Booked P&L and existing kill-gate statistics remain unchanged. This
+    only controls evidence for the archived sample milestone, not orders
+    or strategy sizing. A missing ID, unverified/future close or conflicting
+    duplicate cannot help satisfy the sample threshold.
+    """
+    groups: Dict[tuple, list] = {}
+    missing = 0
+    for row, verification in zip(rows, verifications):
+        key = tuple(str(row.get(k) or "").strip() for k in ("venue", "symbol", "order_id"))
+        if not all(key) or key[2].lower() in {"none", "null", "unknown", "n/a", "0"}:
+            missing += 1
+            continue
+        signature = None
+        if verification.get("status") != "unverified":
+            try:
+                numbers = tuple(float(row[k]) for k in (
+                    "exit_time", "qty", "entry_price", "exit_price",
+                    "gross_pnl", "fees", "net_pnl",
+                ))
+                if all(math.isfinite(v) for v in numbers) and 0 < numbers[0] <= now and numbers[1] > 0:
+                    signature = (str(row.get("strategy") or ""), _norm_side(row.get("side")), *numbers)
+            except (KeyError, TypeError, ValueError, OverflowError):
+                pass
+        groups.setdefault(key, []).append(signature)
+    valid = 0
+    duplicates = 0
+    conflicted = 0
+    invalid = 0
+    for signatures in groups.values():
+        if any(s is None for s in signatures):
+            invalid += len(signatures)
+        elif len(set(signatures)) != 1:
+            conflicted += len(signatures)
+        else:
+            valid += 1
+            duplicates += len(signatures) - 1
+    return {
+        "evidence_basis": "distinct_screened_ledger_close_receipts",
+        "booked_rows": len(rows),
+        "distinct_valid_closes": valid,
+        "duplicate_rows_excluded": duplicates,
+        "conflicting_rows_excluded": conflicted,
+        "missing_receipt_identity_rows": missing,
+        "invalid_or_unverified_rows_excluded": invalid,
+    }
+
+
 def score_entrant(
     entrant: Dict[str, Any],
     fills: List[Dict[str, Any]],
@@ -738,6 +790,9 @@ def score_entrant(
         ]
         open_positions.sort(key=lambda p: _finite(p.get("opened_ts"), 0.0))
     days_in_window = max(0.0, (now - start) / 86400.0)
+    bar_evidence = _distinct_bar_evidence(rows, verifications, now)
+    bar = _bar_block(bar_evidence["distinct_valid_closes"], days_in_window, now, start)
+    bar.update(bar_evidence)
     kill = _kill_block(stats, equity_usd, entrant["sleeve"])
     if entrant["sleeve"] and not entrant["strategies"]:
         kill["note"] = (
@@ -760,7 +815,7 @@ def score_entrant(
         verdict = "OPEN_POSITIONS"
     elif stats["trades"] == 0:
         verdict = "NO_TRADES_YET"
-    elif _bar_block(int(stats["trades"]), days_in_window, now, start)["bar_met"]:
+    elif bar["bar_met"]:
         verdict = "BAR_MET"
     else:
         verdict = "IN_WINDOW"
@@ -800,7 +855,7 @@ def score_entrant(
         "max_drawdown_usd": round(float(stats["max_drawdown_usd"]), 2),
         **_extra_stats(rows),
         "pre_window_fills_excluded": len(pre_window),
-        "bar": _bar_block(int(stats["trades"]), days_in_window, now, start),
+        "bar": bar,
         "kill": kill,
         "verdict": verdict,
     }

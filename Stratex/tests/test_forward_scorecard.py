@@ -184,7 +184,7 @@ def test_pf_infinite_serializes_as_null():
 
 # 4. bar distance -----------------------------------------------------------
 def test_bar_distance_and_projection():
-    fills = [_fill(net=1.0, exit_time=START + 3600.0 * (i + 1)) for i in range(40)]
+    fills = [_fill(net=1.0, exit_time=START + 3600.0 * (i + 1), order_id=f"close-{i}") for i in range(40)]
     card = fsc.score_entrant(_entrant(["strategy_alpha"]), fills,
                              equity_usd=10000.0, now=START + 28 * DAY)
     assert card["bar"]["days_in_window"] == 28.0
@@ -195,7 +195,7 @@ def test_bar_distance_and_projection():
 
 
 def test_bar_met():
-    fills = [_fill(net=1.0, exit_time=START + 3600.0 * (i + 1)) for i in range(120)]
+    fills = [_fill(net=1.0, exit_time=START + 3600.0 * (i + 1), order_id=f"close-{i}") for i in range(120)]
     card = fsc.score_entrant(_entrant(["strategy_alpha"]), fills,
                              equity_usd=10000.0, now=START + 60 * DAY)
     assert card["bar"]["bar_met"] is True
@@ -561,3 +561,37 @@ def test_reopen_after_close_shows_open():
     assert dow["open_positions_count"] == 1
     assert dow["open_positions"][0]["entry_price"] == 64812.8
     assert dow["verdict"] == "IN_WINDOW"
+
+
+def test_archived_bar_distinct_receipts_at_threshold():
+    fills = [_fill(net=1.0, exit_time=START + 3600.0*(i+1), order_id=f"close-{i}") for i in range(100)]
+    ent = _entrant(["strategy_alpha"])
+    now = START+60*DAY
+    def card(rows):return fsc.score_entrant(ent,rows,equity_usd=10000.0,now=now)
+    under=card(fills[:99])
+    assert not under["bar"]["bar_met"] and under["bar"]["distinct_valid_closes"]==99
+    replay=card(fills[:99]+[dict(fills[0])])
+    assert replay["closed_trades_booked"]==100
+    assert replay["bar"]["distinct_valid_closes"]==99
+    assert replay["bar"]["duplicate_rows_excluded"]==1
+    assert not replay["bar"]["bar_met"] and replay["verdict"]=="IN_WINDOW"
+    full=card(fills)
+    assert full["bar"]["bar_met"] and full["verdict"]=="BAR_MET"
+
+
+def test_archived_bar_rejects_conflicts_missing_identity_future_and_unverified():
+    now=START+60*DAY
+    fills=[_fill(net=1.0,exit_time=START+3600.0*(i+1),order_id=f"close-{i}") for i in range(100)]
+    # One conflicting duplicate invalidates the entire identity.
+    rows=fills+[dict(fills[0],net_pnl=99.0)]
+    rows[1]=dict(rows[1],order_id="")
+    rows[2]=dict(rows[2],exit_time=now+10)
+    rows[3]=dict(rows[3],recorded_at=rows[3]["exit_time"])
+    card=fsc.score_entrant(_entrant(["strategy_alpha"]),rows,equity_usd=10000.0,now=now)
+    bar=card["bar"]
+    assert card["closed_trades_booked"]==101
+    assert bar["distinct_valid_closes"]==96
+    assert bar["conflicting_rows_excluded"]==2
+    assert bar["missing_receipt_identity_rows"]==1
+    assert bar["invalid_or_unverified_rows_excluded"]==2
+    assert not bar["bar_met"]
