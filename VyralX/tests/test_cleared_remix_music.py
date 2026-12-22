@@ -92,7 +92,7 @@ def test_cleared_library_music_is_mixed_from_staged_bytes_or_falls_back(tmp_path
     monkeypatch.setattr(worker, "SessionLocal", DB)
     monkeypatch.setattr(worker, "source_is_publishable", lambda *_: True)
     monkeypatch.setattr(worker, "_heartbeat", lambda *_: None)
-    monkeypatch.setattr(worker, "write_ass", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(worker, "write_remix_ass", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(worker, "_verify_rendered_video", lambda *_: {"audio_stream_count": 1})
     monkeypatch.setattr(worker, "record_media_file", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(worker, "render_cleared_remix_bed", encode)

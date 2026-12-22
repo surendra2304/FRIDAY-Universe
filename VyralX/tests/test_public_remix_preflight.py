@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace as Row
 
 from fastapi import HTTPException
+import pytest
 
 
 def test_public_remix_preflight_runs_before_approval(tmp_path, monkeypatch):
@@ -83,7 +84,8 @@ def test_public_remix_preflight_runs_before_approval(tmp_path, monkeypatch):
     assert db.writes == 2
 
 
-def test_scheduled_worker_jobs_reach_public_media_qa(tmp_path, monkeypatch):
+@pytest.mark.parametrize("preview_only", [False, True])
+def test_scheduled_worker_jobs_reach_public_media_qa(tmp_path, monkeypatch, preview_only):
     from app import worker
 
     output = tmp_path / "review.mp4"
@@ -92,6 +94,7 @@ def test_scheduled_worker_jobs_reach_public_media_qa(tmp_path, monkeypatch):
     render = Row(id=3, asset_id=1, status="completed", output_path=str(output),
                  options_json=json.dumps({"edit_mode": "subtitle_only",
                    "remix_source_video_id": "abcdef01234",
+                   "remix_preview_only": preview_only,
                    "remix_render_sha256": hashlib.sha256(output.read_bytes()).hexdigest()}))
     job = Row(id=4, asset_id=1, render_job_id=3, privacy_status="private",
               scheduled_at="2030-01-01T00:00:00Z", description="Reviewed metadata")
@@ -131,5 +134,9 @@ def test_scheduled_worker_jobs_reach_public_media_qa(tmp_path, monkeypatch):
     monkeypatch.setattr(worker, "_public_framed_render_qa", reached_public_qa)
     monkeypatch.setattr(worker, "upload_video", no_upload)
     worker.process_publish_job(job.id)
-    assert calls == [(str(output), "public")]
-    assert job.status == "failed" and "category-matched library music" in job.error
+    if preview_only:
+        assert calls == []
+        assert job.status == "failed" and "cannot be published" in job.error
+    else:
+        assert calls == [(str(output), "public")]
+        assert job.status == "failed" and "category-matched library music" in job.error

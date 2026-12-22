@@ -1,6 +1,7 @@
 """Shorts review accepts encoder rounding, not a different-length clip."""
 
 import shutil
+import re
 import subprocess
 
 import pytest
@@ -184,7 +185,9 @@ def test_verified_remix_can_caption_staged_media_when_data_dir_is_separate(tmp_p
     def render(staged, output, _preset, **kwargs):
         assert Path(staged).parent.parent == media
         assert Path(staged).read_bytes() == source_file.read_bytes()
-        assert "fixture caption" in kwargs["subtitle_file"].read_text()
+        content = kwargs["subtitle_file"].read_text()
+        assert "RemixDepth" in content
+        assert "fixture caption" in re.sub(r"\{[^}]*\}", "", content)
         calls.append("render")
         shutil.copyfile(staged, output)
         return str(output)
@@ -293,7 +296,10 @@ def test_remix_recognizer_metadata_never_becomes_caption_text():
     good = [Row(word="నమస్కారం", start=0.1, end=0.4),
             Row(word="hello", start=0.4, end=0.8)]
     assert _caption_cues([Row(words=malformed + good)], 1.0) == [
-        {"start_seconds": 0.1, "end_seconds": 0.8, "text": "నమస్కారం hello"},
+        {"start_seconds": 0.1, "end_seconds": 0.8, "text": "నమస్కారం hello", "words": [
+            {"text": "నమస్కారం", "start_seconds": 0.1, "end_seconds": 0.4},
+            {"text": "hello", "start_seconds": 0.4, "end_seconds": 0.8},
+        ]},
     ]
 
 

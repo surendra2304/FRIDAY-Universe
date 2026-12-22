@@ -11,14 +11,15 @@ from app.config import get_settings
 
 def _caption_cues(segments, duration: float) -> list[dict]:
     cues = []
-    words: list[str] = []
+    words: list[dict] = []
     start = end = 0
     limit = math.floor(duration * 100)
 
     def flush():
         nonlocal words
         if words:
-            cues.append({"start_seconds": start / 100, "end_seconds": end / 100, "text": " ".join(words)})
+            cues.append({"start_seconds": start / 100, "end_seconds": end / 100,
+                         "text": " ".join(word["text"] for word in words), "words": words})
             words = []
 
     for segment in segments:
@@ -47,7 +48,7 @@ def _caption_cues(segments, duration: float) -> list[dict]:
             if not words:
                 start = begin
             end = finish
-            words.append(text)
+            words.append({"text": text, "start_seconds": begin / 100, "end_seconds": finish / 100})
     flush()
     if len(cues) > 100:
         raise ValueError("Automatic captions are too dense; supply reviewed timed cues")

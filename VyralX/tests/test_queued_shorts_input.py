@@ -57,7 +57,7 @@ def test_remix_worker_stages_exact_queued_input_and_rejects_replacement(tmp_path
     monkeypatch.setattr(worker, "SessionLocal", lambda: db)
     monkeypatch.setattr(worker, "_heartbeat", lambda *_: None)
     monkeypatch.setattr(worker, "_enforce_source_excerpt_audio_policy", lambda *_: None)
-    monkeypatch.setattr(worker, "write_ass", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(worker, "write_remix_ass", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(worker, "synthesize_ambient_pad_bgm", lambda path, *_args, **_kwargs: path.write_bytes(b"music"))
     monkeypatch.setattr(worker, "_verify_rendered_video", lambda *_: {"audio_stream_count": 1})
     monkeypatch.setattr(worker, "record_media_file", lambda *_args, **_kwargs: None)

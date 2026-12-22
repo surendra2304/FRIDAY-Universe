@@ -20,8 +20,14 @@ def test_word_timings_split_at_silence_and_clamp_to_trim():
         Row(word="broken", start=float("nan"), end=2.0),
     ])
     assert remix_captions._caption_cues([segment], 1.8) == [
-        {"start_seconds": 0.0, "end_seconds": 0.44, "text": "First line"},
-        {"start_seconds": 1.0, "end_seconds": 1.8, "text": "Second line"},
+        {"start_seconds": 0.0, "end_seconds": 0.44, "text": "First line", "words": [
+            {"text": "First", "start_seconds": 0.0, "end_seconds": 0.22},
+            {"text": "line", "start_seconds": 0.22, "end_seconds": 0.44},
+        ]},
+        {"start_seconds": 1.0, "end_seconds": 1.8, "text": "Second line", "words": [
+            {"text": "Second", "start_seconds": 1.0, "end_seconds": 1.25},
+            {"text": "line", "start_seconds": 1.25, "end_seconds": 1.8},
+        ]},
     ]
 
 
@@ -52,7 +58,10 @@ def test_real_ffmpeg_extracts_only_the_selected_audio_for_captioning(tmp_path, m
     monkeypatch.setattr(source_analysis, "_whisper", lambda _name: Recognizer())
     if speech:
         assert remix_captions.transcribe_remix_trim(source, 1.1, 1.5) == [
-            {"start_seconds": 0.1, "end_seconds": 0.8, "text": "original speech"},
+            {"start_seconds": 0.1, "end_seconds": 0.8, "text": "original speech", "words": [
+                {"text": "original", "start_seconds": 0.1, "end_seconds": 0.4},
+                {"text": "speech", "start_seconds": 0.4, "end_seconds": 0.8},
+            ]},
         ]
     else:
         with pytest.raises(ValueError, match="No clear speech"):

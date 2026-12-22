@@ -30,7 +30,8 @@ from app.media_store import (
 )
 from app.migrations import run_additive_migrations
 from app.models import AgentTask, Asset, PublishJob, RenderJob, Source, VideoProject, utcnow
-from app.services.captions import write_ass, write_srt
+from app.services.captions import write_srt
+from app.services.remix_caption_style import write_remix_ass
 from app.services.audio_mixer import resolve_remix_music_mood, synthesize_ambient_pad_bgm
 from app.services.viral_repurposer import (
     is_public_destination, remix_file_matches_review, require_public_excerpt_music, youtube_video_id,
@@ -682,7 +683,8 @@ def process_render_job(job_id: int) -> None:
                     if not math.isfinite(end) or end > duration + 1e-9:
                         raise ValueError("A remix caption ends outside the selected trim")
                 caption_path = settings.data_dir / f"captions-job-{job.id}-attempt-{job.attempts}.ass"
-                write_ass(segments, caption_path, style="ViralWhite")
+                write_remix_ass(segments, caption_path)
+                options["remix_caption_style"] = "animated_depth"
                 bgm_path = settings.media_dir / "music" / f"remix-bgm-{job.id}-attempt-{job.attempts}.m4a"
                 bgm_path.parent.mkdir(parents=True, exist_ok=True)
                 mood, mood_source = resolve_remix_music_mood(options.get("bgm_mood", "auto"), segments)
@@ -876,6 +878,8 @@ def process_publish_job(job_id: int) -> None:
             # finished render. The renderer's earlier caption check is not a
             # substitute for verifying the exact file that will be uploaded.
             render_options = json.loads(render.options_json or "{}")
+            if render_options.get("remix_preview_only"):
+                raise ValueError("This original-source preview is local review only and cannot be published")
             if not remix_file_matches_review(render.output_path, render_options):
                 raise ValueError("The approved remix file changed; render and review it again")
             if render_options.get("remix_bgm_source") == "cleared_library":
