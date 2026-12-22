@@ -132,10 +132,12 @@ def test_malformed_citation_references_do_not_become_evidence(monkeypatch):
         def all(self):
             return self.rows
 
+    claim_rows = [claim]
+
     class FixtureSession:
         def __init__(self, refs, conclusion="Synthetic finding", confidence=0.95):
             self.responses = iter([
-                ["run"], [claim], [Row(conclusion=conclusion, confidence=confidence, claim_ids_json=refs)],
+                ["run"], claim_rows, [Row(conclusion=conclusion, confidence=confidence, claim_ids_json=refs)],
                 source_rows,
             ])
 
@@ -224,3 +226,21 @@ def test_malformed_citation_references_do_not_become_evidence(monkeypatch):
     recovered = client.post("/tasks", json=payload)
     assert recovered.status_code == 200
     assert recovered.json()["result"]["citations_count"] == 1
+
+    # Repeated claim rows can be harmless retries or conflicting evidence.
+    # Conflicts must never produce a citation or duplicate provenance.
+    conflicting_claim = Row(**(vars(claim) | {"text": "Contradictory synthetic claim"}))
+    for rows in ([claim, conflicting_claim], [conflicting_claim, claim]):
+        claim_rows[:] = rows
+        response = client.post("/tasks", json=payload)
+        assert response.status_code == 200, response.text
+        outcome = response.json()["result"]
+        assert outcome["findings_count"] == 1
+        assert outcome["citations_count"] == 0
+        assert outcome["sources"] == [] and outcome["provenance_chain"] == []
+    claim_rows[:] = [claim, claim]
+    recovered = client.post("/tasks", json=payload)
+    assert recovered.status_code == 200
+    outcome = recovered.json()["result"]
+    assert outcome["citations_count"] == 1
+    assert len(outcome["provenance_chain"]) == 1

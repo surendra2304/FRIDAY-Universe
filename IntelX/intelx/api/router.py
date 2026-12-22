@@ -150,12 +150,33 @@ def _lookup_citable_sources(sources):
     return {key: source for key, source in by_id.items() if key not in conflicts}
 
 
+def _lookup_citable_claims(claims):
+    """Deduplicate identical claim rows; withhold ambiguous claim identities."""
+    by_id = {}
+    fingerprints = {}
+    conflicts = set()
+    for claim in claims:
+        key = str(claim.id)
+        fingerprint = (
+            str(getattr(claim.status, "value", claim.status)).upper(),
+            str(claim.source_id), str(claim.document_id), str(getattr(claim, "run_id", None)),
+            claim.text, claim.quote, claim.span_start, claim.span_end,
+            getattr(claim, "confidence", None),
+        )
+        if key in fingerprints and fingerprints[key] != fingerprint:
+            conflicts.add(key)
+        else:
+            fingerprints[key] = fingerprint
+            by_id.setdefault(key, claim)
+    return {
+        key: claim for key, claim in by_id.items()
+        if key not in conflicts and fingerprints[key][0] == "ACTIVE"
+    }
+
+
 def _lookup_findings_with_citations(findings, claims, sources):
     """Pair stored conclusions only with active claims and resolvable citations."""
-    claims_by_id = {
-        str(c.id): c for c in claims
-        if str(getattr(c.status, "value", c.status)).upper() == "ACTIVE"
-    }
+    claims_by_id = _lookup_citable_claims(claims)
     sources_by_id = _lookup_citable_sources(sources)
 
     def usable_statement(statement, confidence):
@@ -455,7 +476,8 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
             if key in cited_source_ids
         }
         provenance_chain = []
-        for cl in [claim for claim in claims if str(claim.id) in cited_claim_ids][:10]:
+        for cl in [claim for key, claim in _lookup_citable_claims(claims).items()
+                   if key in cited_claim_ids][:10]:
             matching_s = cited_sources_by_id.get(str(cl.source_id))
             if matching_s is None:
                 continue
