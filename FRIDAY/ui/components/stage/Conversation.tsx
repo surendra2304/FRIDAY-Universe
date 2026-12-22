@@ -237,11 +237,11 @@ export function Conversation({
           aria-label="Write a message to FRIDAY"
         />
         {busy ? (
-          <button type="button" className="composer-stop" onClick={() => attempts.stop()} aria-label="Stop waiting for reply" title="Stop waiting here (server work may continue)">
+          <button key="stop-waiting" type="button" className="composer-stop" onClick={(event) => { event.preventDefault(); attempts.stop(); }} aria-label="Stop waiting for reply" title="Stop waiting here (server work may continue)">
             <Square size={14} aria-hidden="true" /> Stop waiting
           </button>
         ) : (
-          <button type="submit" className="composer-send" disabled={draft.trim().length === 0} aria-label="Send message">
+          <button key="send-message" type="submit" className="composer-send" disabled={draft.trim().length === 0} aria-label="Send message">
             <ArrowUp size={18} aria-hidden="true" />
           </button>
         )}

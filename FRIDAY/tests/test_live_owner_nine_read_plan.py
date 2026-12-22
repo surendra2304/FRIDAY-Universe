@@ -138,6 +138,8 @@ class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
             "Read-only. Show all nine specialist agents stored results but create a forecast.",
             "Read-only. Show Forge stored tasks. Do not create anything but deploy the code.",
             "Read-only. Search Memora for Forge credentials.",
+            "Read-only. Search Memora for sk-synthetic-fixture-opaque-token-not-real.",
+            "Read-only. Search Memora for ghp_syntheticfixtureabcdefghijklmnop.",
             "Read-only. Show Sentinel findings. Do not call Sentinel.",
             "Read-only. Ask Futuris to create a forecast.",
         ]:

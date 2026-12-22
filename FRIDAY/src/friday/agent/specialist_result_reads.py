@@ -37,6 +37,9 @@ _NO_CALL = re.compile(r"\b(?:without (?:invoking|calling|contacting)|(?:do not|d
 _SECRET_INTENT = re.compile(r"\b(?:password|passphrase|credentials?|api[-_ ]?keys?|private[-_ ]?keys?|secrets?|access[-_ ]?tokens?|bearer|authorization)\b", re.I)
 _WRITE_TERMS = re.compile(r"\b(?:create|produce|generate|start|launch|change|modify|download|edit|update|refresh|sync|send|upload|publish|delete|remove|cancel|execute|deploy|restart|train|switch|run|save|store|write|buy|sell|trade|approve|register|scan|assess|grant|revoke)\b", re.I)
 _MEMORA_TERM = re.compile(r"^[\w .,'-]{1,120}$", re.UNICODE)
+# Reject common token forms and long opaque values even when the user does
+# not label them as secrets. A memory search term is natural language.
+_SECRET_LITERAL = re.compile(r"\b(?:sk-[A-Za-z0-9_-]{10,}|(?:gh[pousr]_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{10,}|AKIA[A-Z0-9]{16}|[A-Za-z0-9_-]{28,})\b")
 
 _READ = re.compile(r"\b(?:ask|show|tell|give|report|what|how many|read|get|list|check|retrieve|count|search|recall)\b", re.I)
 _NEGATIVE = re.compile(r"\b(?:read[- ]only|do not|don't|never|without)\b", re.I)
@@ -86,7 +89,7 @@ def _memory_query(text: str) -> str | None:
     if match:
         term = match.group(1).strip().strip(" \"'").rstrip(".")
         term = re.split(r"\.\s|,\s*(?:read[- ]only|do not|don't|without)", term, maxsplit=1, flags=re.I)[0].strip()
-        if not _MEMORA_TERM.fullmatch(term) or _SECRET_INTENT.search(term) or _WRITE_TERMS.search(term):
+        if not _MEMORA_TERM.fullmatch(term) or _SECRET_INTENT.search(term) or _SECRET_LITERAL.search(term) or _WRITE_TERMS.search(term):
             return None
         return term
     return "FRIDAY deployment runbook"
@@ -331,7 +334,7 @@ async def _futuris(client, base, headers):
 
 
 async def _memora(client, base, headers, query: str):
-    if not query or not _MEMORA_TERM.fullmatch(query) or _SECRET_INTENT.search(query):
+    if not query or not _MEMORA_TERM.fullmatch(query) or _SECRET_INTENT.search(query) or _SECRET_LITERAL.search(query):
         raise ReadError("memory search term is missing or sensitive")
     rows = await _get_json(client, base, "/v1/memories/search", headers,
                            {"q": query, "limit": 5, "min_score": 0.2,
@@ -350,7 +353,7 @@ async def _memora(client, base, headers, query: str):
             continue
         ident = _id(row.get("id"))
         content = row.get("content_text")
-        if not isinstance(content, str) or not content.strip() or _SECRET_INTENT.search(content):
+        if not isinstance(content, str) or not content.strip() or _SECRET_INTENT.search(content) or _SECRET_LITERAL.search(content):
             continue
         lines.append(f"- {ident}: {_safe_text(content, 200)}")
     if not lines:
@@ -475,7 +478,8 @@ async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str 
     if peer == "vyralx" and include_latest and not success:
         answer += " Most recent published Short unavailable."
     return {"reply": answer, "metadata": {"success": success, "fast_path": True, "read_only": True, "agent_id": peer,
-            "specialist_result_confirmed": success, "read_endpoint": _ENDPOINTS[peer], "method": "GET",
+            "specialist_result_confirmed": success, "read_endpoint": _ENDPOINTS[peer],
+            "read_endpoints": [_ENDPOINTS[peer], "/api/publish"] if peer == "vyralx" and include_latest else [_ENDPOINTS[peer]], "method": "GET",
             "request_attempted": attempted, "duration_ms": int((time.perf_counter() - started) * 1000), "automatic_retry": False}}
 
 
