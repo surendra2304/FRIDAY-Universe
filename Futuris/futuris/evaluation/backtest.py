@@ -161,6 +161,13 @@ class BacktestEngine:
         if end_date.tzinfo is None:
             end_date = end_date.replace(tzinfo=UTC)
 
+        if isinstance(stride_hours, bool) or not isinstance(stride_hours, int) or stride_hours <= 0:
+            raise ValueError("stride_hours must be a positive integer")
+        if horizon <= timedelta(0):
+            raise ValueError("horizon must be positive")
+        if end_date < start_date:
+            raise ValueError("end_date must not precede start_date")
+
         connector = SyntheticTelemetryConnector(seed=42)
         full_observations = await connector.fetch(
             start_date - timedelta(days=14), end_date + horizon + timedelta(days=2)
