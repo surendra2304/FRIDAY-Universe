@@ -264,7 +264,7 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         for field in ("fees", "realized_pnl"):
             valid = [r[field] for r in group if r[field] is not None]
             missing = len(group) - len(valid)
-            known = _rounded(sum(valid)) if compatible else None
+            known = _rounded(sum(valid)) if compatible and (valid or not group) else None
             out[field] = known if not missing else None
             out["known_" + field] = known
             out["missing_" + field] = missing
