@@ -521,12 +521,18 @@ class DecisionRecommendationSystem:
 
         # A missing observation is not an outcome, even when a success
         # flag is supplied. Zero and false can be real observations.
-        observed = snapshot["observed_result"]
-        if (
-            observed is None
-            or (isinstance(observed, str) and not observed.strip())
-            or (isinstance(observed, (dict, list)) and not observed)
-        ):
+        remaining = [snapshot["observed_result"]]
+        has_observation = False
+        while remaining:
+            observed = remaining.pop()
+            if isinstance(observed, dict):
+                remaining.extend(observed.values())
+            elif isinstance(observed, list):
+                remaining.extend(observed)
+            elif observed is not None and (not isinstance(observed, str) or observed.strip()):
+                has_observation = True
+                break
+        if not has_observation:
             return False
 
         with self._outcome_lock:
