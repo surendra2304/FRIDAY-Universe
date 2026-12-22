@@ -1,0 +1,13 @@
+{
+  "checkout_head": "6f2a652671ec43dab4876d1a0b17e0c0e702bb60",
+  "dirty_count": 7,
+  "source_blobs": {
+    "FRIDAY/src/friday/agent/mixins/cognitive.py": "9beb24f95784b3feb5cfbb0e0c5c489153af6ba1",
+    "FRIDAY/src/friday/agent/read_only_snapshots.py": null,
+    "FRIDAY/src/friday/api/server.py": "cd86ad5ce0a3ad3c4b18da2b9d97c50d2c7076d0",
+    "FRIDAY/src/friday/cognition/source_cards.py": "9b1aa2f1d45a0947ba55e57960c37c4db73ddfaf",
+    "FRIDAY/src/friday/memory/memora_client.py": "a785b8d84a0b3af3671b1d8c2e84e88ae924629b",
+    "FRIDAY/src/friday/proactive/daily_update.py": "bd276e8bb55ff2a82f76d4d05324832e1eafaea4"
+  },
+  "html_sha256": "8c62445128a981d633fa302770d715adf24d7a892c5a79973f076ca3e191444d"
+}

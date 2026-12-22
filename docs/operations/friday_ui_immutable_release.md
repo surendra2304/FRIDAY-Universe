@@ -87,22 +87,81 @@ previous release or touch canonical Git files. Keep the authenticated receipt
 with revision/artifact IDs, manifest, PID/mount proof, before/after statuses,
 rollback if needed, and owner-visible verified results.
 
-## Separate backend release remains blocked pending reconciliation
+## 2a. Machine-readable canonical preimage gate
 
-FRIDAY service is an editable-install Python app using a shared venv and
-canonical WorkingDirectory; live FRIDAY/api/server.py and daily_update.py are
-locally changed. The reviewed router also changes server.py. A clean Git
-archive of reviewed SHA in an independent workspace and exact read-only hashes
-of the five changed FRIDAY runtime files are required; obtain reviewed base
-and preserve live collaborator deltas via explicit three-way review in this
-workspace, never overlay the live checkout wholesale. Verify conflict-free
-diff against BOTH bases, regression suites on merged candidate, and immutable
-new artifact/manifest. A distinct port, loopback-only, no production env,
-synthetic isolated data, no broker/provider credentials, no real trade/voice
-session or writes to shared runtime state, and test doubles for specialists
-are REQUIRED for candidate tests. A new production candidate process even on
-a distinct port is NOT authorized by this preflight; obtain approval before
-starting it. Do not point an alternate process at shared live .env, state
-directories or external services. Full fleet backend release must follow
-reviewed service-specific transactions and restore safe canonical checkout
-ownership with collaborators, CI branch guard intact.
+Capture the allowlisted file hashes and unit metadata with
+`canonical_snapshot.py --capture` using approved read-only execution on Server
+3; run it via stdin (no script installation, no production metadata file,
+no credentials or .env read, Git optional locks disabled). Transfer its stdout
+only to an isolated workspace. Validate against an independently reviewed
+expected manifest, never one generated from the just-captured file:
+
+    python3 scripts/verification/ui_release/canonical_snapshot.py \
+      --snapshot live_snapshot.json --expected expected_preimages.json
+
+`expected_preimages.example.json` is the historical read-only baseline from
+Dec 22; it is NOT an authorization to deploy and MUST be refreshed from the
+reviewed preimages for the exact latest candidate. Validation rejects any
+unknown/missing paths, changed source/HTML hash, HEAD/dirty-count drift,
+inactive API/voice, wrong host/working directory, invalid PID or unexpected
+existing namespace. New review revisions with different runtime file delta
+require an explicit reviewed update to the allowlist. Recheck at apply.
+
+## Separate FRIDAY API immutable package rollout remains gated
+
+Server3 live source reconciliation on Dec 22: canonical HEAD
+6f2a652671ec43dab4876d1a0b17e0c0e702bb60 (24 behind review base
+cb3c987c2d3e51f6c6b109ef003818998eefe582). GitHub path comparison found
+only two FRIDAY runtime file changes between those revisions, both already
+present locally as collaborator modifications; their exact live blob digests
+equal reviewed base (server.py and daily_update.py). The other three existing
+review-changed runtime files also match the base, and new read_only_snapshots.py
+is absent. All six are pinned by the example metadata manifest. No need to
+read credentials, copy collaborator data, reset or switch branch. Latest
+candidate must repeat the comparison and separately inspect any new changes.
+
+The editable-install .pth and unit PYTHONPATH point to canonical FRIDAY/src.
+The package path is existing /opt/friday_universe/FRIDAY/src/friday. It contains
+Python, HTML/JS/CSS assets and audio, not the external state directories.
+Review of observed normal runtime defaults places persisted autonomous task
+state, reports, proactive watches and phone screenshots in FRIDAY/.data,
+FRIDAY/state and FRIDAY/reports, outside this source mount; do not assume this
+proves every dynamic workflow. Python bytecode caches may be unwritable;
+set `Environment=PYTHONDONTWRITEBYTECODE=1` on the candidate. Intentional
+self-improvement/tool-installation/file-write-to-source code in
+cognition/installation.py and workflows/self_improve_workflow.py must no
+longer mutate running packages. Such actions belong in isolated worktree,
+review and approved release only. This is the explicit immutable deployment
+design, not a normal runtime persistence change.
+
+Build the source package in a separate clean review workspace from exact
+reviewed commit `git archive` for FRIDAY/src/friday, verify each path hash
+against the pinned Git tree (reject extra files/symlinks), pin its dependencies
+and package provenance; never archive live checkout or copy ignored backups.
+Before applying, test startup and ordinary read-only API routes at a distinct
+loopback-only port in an isolated candidate environment; no production .env,
+provider credentials, shared state, real broker/voice activity or external
+writes. Stub external integrations and use scratch state. Candidate process
+launch on a production host still needs explicit approval.
+
+At approved activation, install **new** verified root-owned immutable source
+directory `/opt/friday-releases/FULL_REVIEW_SHA/friday-src` containing only
+the contents of FRIDAY/src/friday (files 0444, directories 0555). Do not
+write canonical. To support newly added source files without systemd
+creating a destination file in canonical, bind the entire existing package
+directory (not a file-level bind of the new path). The service-only new drop-in
+would contain exactly:
+
+    [Service]
+    Environment=PYTHONDONTWRITEBYTECODE=1
+    BindReadOnlyPaths=/opt/friday-releases/FULL_REVIEW_SHA/friday-src:/opt/friday_universe/FRIDAY/src/friday
+    BindReadOnlyPaths=/opt/friday-releases/FULL_REVIEW_SHA/ui-out:/opt/friday_universe/FRIDAY/ui/out
+
+Scope only FRIDAY.service. Existing FRIDAY-Voice and other agent units remain
+unchanged. Package mount requires distinct backend-specific approval and
+full candidate evidence. Rollback removes only this exact new drop-in and
+restarts that same unit; the unchanged canonical package and UI resume.
+Proof requires new PID, both mount namespace source paths, hashes of imported
+runtime source files read through the new PID namespace, expected UI assets,
+health and safe normal API route results. No service restart or deployment
+performed by either preflight script.
