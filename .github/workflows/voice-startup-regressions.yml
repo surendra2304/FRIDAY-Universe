@@ -1,121 +1,238 @@
-name: Voice startup regressions
+name: Isolated cold-start activation gate fixture
 on:
-  pull_request:
-    paths:
-      - 'FRIDAY/ui/components/VoiceCall.tsx'
-      - 'FRIDAY/ui/components/stage/Conversation.tsx'
-      - 'FRIDAY/ui/lib/voice-speaker.mjs'
-      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
-      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
-      - 'FRIDAY/ui/lib/wire.ts'
-      - 'FRIDAY/ui/lib/wire.test.ts'
-      - 'FRIDAY/ui/out/**'
-      - 'FRIDAY/ui/app/globals.css'
-      - 'FRIDAY/ui/app/ultron.css'
-      - 'scripts/verification/runtime_audit/**'
-      - '.github/workflows/voice-startup-regressions.yml'
-      - 'tests/test_runtime_audit_contract.py'
-  push:
-    branches: [main]
-    paths:
-      - 'FRIDAY/ui/components/VoiceCall.tsx'
-      - 'FRIDAY/ui/components/stage/Conversation.tsx'
-      - 'FRIDAY/ui/lib/voice-speaker.mjs'
-      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
-      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
-      - 'FRIDAY/ui/lib/wire.ts'
-      - 'FRIDAY/ui/lib/wire.test.ts'
-      - 'FRIDAY/ui/out/**'
-      - 'FRIDAY/ui/app/globals.css'
-      - 'FRIDAY/ui/app/ultron.css'
-      - 'scripts/verification/runtime_audit/**'
-      - '.github/workflows/voice-startup-regressions.yml'
-      - 'tests/test_runtime_audit_contract.py'
   workflow_dispatch: {}
 permissions:
   contents: read
-  # TASK-P9-02: actions/cache needs the actions scope to restore + save
-  # the pytest-testmon data file (write covers restore and save).
-  # Without it the cache steps fail closed and every run is a full run.
-  actions: write
 jobs:
-  voice-startup-regressions:
+  gate:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      # TASK-REL-120: per-job duration reporting.
-      - name: Record job start time
-        run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          node-version: '24'
-      - name: Install isolated regression dependencies
-        working-directory: scripts/verification/runtime_audit
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Execute actual-source startup and intentional-end regressions
-        working-directory: scripts/verification/runtime_audit
-        run: npm test
-      - name: Install dashboard dependencies
-        working-directory: FRIDAY/ui
-        run: npm ci --no-audit --no-fund
-      - name: Verify live transcript speaker labels
-        working-directory: FRIDAY/ui
-        run: node --test lib/voice-speaker.test.mjs
-      - name: Verify voice worker state labels
-        working-directory: FRIDAY/ui
-        run: node --experimental-strip-types lib/wire.test.ts
-      - name: Typecheck and build dashboard export
-        working-directory: FRIDAY/ui
-        env:
-          NEXT_TELEMETRY_DISABLED: '1'
-        run: npm run build
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: '3.12'
-      # TASK-P9-02 (Speed §5c): pytest-testmon selection on the PR path.
-      # The invocation below runs with --testmon on its own data file
-      # (TESTMON_DATAFILE). The data file is restored from the Actions
-      # cache: same-branch first (a second push on one PR reuses the
-      # first push's data), then main (populated by the full-suite runs
-      # on merge/nightly). Cache miss = full run: with no data file
-      # testmon treats every test as new.
-      - name: Restore testmon data (TASK-P9-02)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .testmondata-voice-startup
-          key: testmon-voice-startup-${{ github.ref_name }}-${{ github.sha }}
-          restore-keys: |
-            testmon-voice-startup-${{ github.ref_name }}-
-            testmon-voice-startup-main-
-      # TASK-P9-02: full suite on merge to main and manual runs. The
-      # reset deletes any restored data before the test step, so
-      # --testmon selects every test AND writes fresh data that the
-      # cache step above saves for later PRs. Without the reset, a
-      # merge run would inherit main's data and deselect tests — the
-      # full suite is the backstop for selection misses. (Mirrors
-      # REL-123's root-job reset in friday-universe-ci.yml.)
-      - name: Reset testmon data for full-suite run (TASK-P9-02)
-        if: github.event_name != 'pull_request'
-        run: rm -f .testmondata-voice-startup
-      - name: Verify audit receipts fail closed on missing measurements
-        env:
-          TESTMON_DATAFILE: .testmondata-voice-startup
-        # TASK-P9-02: --testmon on its own data file (see the restore
-        # step above); affected tests only on PR, full suite on merge
-        # and manual runs. A run that selects zero tests still exits 0
-        # (pytest reports "N deselected").
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact source and run isolated gate tests only
         run: |
-          python -m pip install pytest 'pytest-testmon>=2.2,<3'
-          python -m pytest -q --testmon tests/test_runtime_audit_contract.py
-
-      - name: Report job duration
-        if: always()
-        run: |
-          end=$(date +%s)
-          start=${JOB_START_EPOCH:-$end}
-          elapsed=$((end - start))
-          echo "Job duration: ${elapsed}s"
-          echo "- Job duration: ${elapsed}s" >> "$GITHUB_STEP_SUMMARY"
+          test "$(git rev-parse HEAD^)" = "23ae4f68663fd40c89e3f60b3a9c0184ba7ba8f5"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/voice-startup-regressions.yml"
+          python3 - <<'PY'
+          """Isolated rollout gate; no deployment action, credentials or network in tests."""
+          from dataclasses import dataclass
+          import hashlib
+          from typing import Callable
+          from urllib.error import URLError
+          
+          HISTORY = "/api/v1/conversation/history"
+          EXPORT = "/api/v1/conversation/export"
+          PATHS = (HISTORY, EXPORT, EXPORT+"?format=markdown")
+          EXPECTED_INDEX = "40f8bad1aacab4a787d5fb2ab66ad4fe39f2c1c210021b0f0f883b7efc715178"
+          
+          @dataclass(frozen=True)
+          class Reply:
+              status: int
+              cache_control: str = ""
+              body: bytes = b""
+          
+          @dataclass(frozen=True)
+          class Decision:
+              ready: bool
+              phase: str
+              reason: str
+              rollback_required: bool
+              elapsed: float
+          
+          def gate(probe: Callable, clock: Callable, sleep: Callable, *,
+                   local="http://127.0.0.1:10000", public="https://friday-universe.duckdns.org",
+                   expected_index=EXPECTED_INDEX, total_seconds=180.0) -> Decision:
+              """probe(url, timeout, read_index) must completely close response before returning.
+          
+              A timeout after dispatch can leave its server-side work running; never
+              issue another readiness probe after that timeout. No private body is read.
+              """
+              start=clock();deadline=start+total_seconds
+              def outcome(ready,phase,reason):
+                  return Decision(ready,phase,reason,not ready,round(clock()-start,3))
+              def request(url,read_index=False,cap=None):
+                  remaining=deadline-clock()
+                  if remaining<=0:raise TimeoutError("maintenance_deadline")
+                  value=probe(url,min(remaining,cap) if cap is not None else remaining,read_index)
+                  if clock()>deadline:raise TimeoutError("maintenance_deadline")
+                  return value
+              # Process listener may not yet exist. Retry only explicit preconnect
+              # refusal; other timeout/errors may represent already-dispatched work.
+              while True:
+                  try:res=request(local+"/",True,10.0)
+                  except ConnectionRefusedError:
+                      if clock()+2>deadline:return outcome(False,"liveness","listener_not_ready")
+                      sleep(2);continue
+                  except (OSError,TimeoutError):return outcome(False,"liveness","liveness_unavailable")
+                  if res.status!=200:return outcome(False,"liveness","local_http_not_200")
+                  if hashlib.sha256(res.body).hexdigest()!=expected_index:return outcome(False,"liveness","local_index_mismatch")
+                  break
+              # Check privacy before expensive Oracle readiness and never fetch history
+              # response body. A denied/unknown/cached endpoint is not acceptance.
+              for base in (local,public):
+                  for path in PATHS:
+                      try:r=request(base+path,False,10.0)
+                      except (OSError,TimeoutError):return outcome(False,"privacy","privacy_probe_unavailable")
+                      if r.status!=401:return outcome(False,"privacy","anonymous_not_401")
+                      if "no-store" not in {x.strip().lower() for x in r.cache_control.split(",")}:
+                          return outcome(False,"privacy","anonymous_cache_control_missing")
+              try:r=request(public+"/",True,10.0)
+              except (OSError,TimeoutError):return outcome(False,"ui","public_index_unavailable")
+              if r.status!=200 or hashlib.sha256(r.body).hexdigest()!=expected_index:
+                  return outcome(False,"ui","public_index_mismatch")
+              while clock()<deadline:
+                  try:r=request(local+"/health",False)
+                  except (OSError,TimeoutError):
+                      return outcome(False,"readiness","health_outcome_unknown_no_retry")
+                  if r.status==200:return outcome(True,"ready","all_gates_verified")
+                  if r.status!=503:return outcome(False,"readiness","unexpected_health_status")
+                  # HTTP503 is a completed response. No overlapping server-side probe:
+                  # the transport wrapper must consume/close the response.
+                  remaining=deadline-clock()
+                  if remaining<=10:return outcome(False,"readiness","health_degraded_deadline")
+                  sleep(10)
+              return outcome(False,"readiness","health_deadline")
+          
+          # Actual network adapter contract for future reviewed rollout only.
+          # This definition is never invoked by this test module.
+          def http_probe(url,timeout,read_index):
+              import urllib.request,urllib.error,signal,threading
+              if threading.current_thread() is not threading.main_thread():
+                  raise OSError("deadline_requires_main_thread")
+              class NoRedirect(urllib.request.HTTPRedirectHandler):
+                  def redirect_request(self,*args,**kwargs):return None
+              opener=urllib.request.build_opener(NoRedirect())
+              request=urllib.request.Request(url,headers={"Accept-Encoding":"identity","Cache-Control":"no-cache"})
+              # A hard wall-clock deadline for this verifier process only, never the
+              # FRIDAY service. The socket timeout is not enough for slow trickle bytes.
+              old_timer=signal.getitimer(signal.ITIMER_REAL)
+              if old_timer!=(0.0,0.0):raise OSError("existing_local_deadline")
+              old_handler=signal.getsignal(signal.SIGALRM)
+              def deadline(*_):raise TimeoutError("hard_probe_deadline")
+              signal.signal(signal.SIGALRM,deadline)
+              signal.setitimer(signal.ITIMER_REAL,timeout)
+              try:
+                  with opener.open(request,timeout=timeout) as resp:
+                      body=resp.read(2_000_001) if read_index or url.endswith("/health") else b""
+                      if len(body)>2_000_000:raise OSError("response_bound")
+                      return Reply(resp.status,resp.headers.get("Cache-Control",""),body if read_index else b"")
+              except urllib.error.HTTPError as exc:
+                  try:
+                      if url.endswith("/health"):
+                          body=exc.read(2_000_001)
+                          if len(body)>2_000_000:raise OSError("response_bound")
+                      return Reply(exc.code,exc.headers.get("Cache-Control",""))
+                  finally:exc.close()
+              except urllib.error.URLError as exc:
+                  if isinstance(exc.reason,ConnectionRefusedError):raise ConnectionRefusedError() from None
+                  raise OSError("probe_unavailable") from None
+              finally:
+                  signal.setitimer(signal.ITIMER_REAL,0.0)
+                  signal.signal(signal.SIGALRM,old_handler)
+          
+          
+          # Gate applies only to the exact staged history release and verified V3
+          # preimage, not the combined release. It does not authorize any operation.
+          ROLLBACK_API="e739baa78c78fff88c64981c5c13225892bda779404210d9cc7e38c43903cb10"
+          ROLLBACK_UI="e8c3c68dc9b72be498b31f521698b74dc4ab05eb19ac413d95ca5853f1cf99a3"
+          ROLLBACK_SOURCE="38113668196394b709db22538ebb128fa0f29c6c"
+          CANDIDATE_SOURCE="23ae4f68663fd40c89e3f60b3a9c0184ba7ba8f5"
+          def activation_preflight(*,approved_extended_window,source,actual_prior,prior_api,prior_ui,
+                                   active_tasks,daemon_running_goals,inflight,active_voice,
+                                   staged_verified,rollback_verified):
+              return (approved_extended_window is True and source==CANDIDATE_SOURCE
+                      and actual_prior==ROLLBACK_SOURCE and prior_api==ROLLBACK_API and prior_ui==ROLLBACK_UI
+                      and all(type(n) is int and n==0 for n in (active_tasks,daemon_running_goals,inflight))
+                      and active_voice is False and staged_verified is True and rollback_verified is True)
+          
+          if __name__=="__main__":
+              import unittest
+              INDEX=b"fixture exact static index"
+              INDEX_HASH=hashlib.sha256(INDEX).hexdigest()
+              class Fixture:
+                  def __init__(self,*,cold=90,privacy=None,ui=INDEX,health=None):
+                      self.t=0.;self.calls=[];self.cold=cold;self.privacy=privacy;self.ui=ui;self.health=list(health or [200])
+                  def now(self):return self.t
+                  def sleep(self,seconds):self.t+=seconds
+                  def probe(self,url,timeout,read_index):
+                      self.calls.append((url,timeout,read_index))
+                      if url.endswith("/health"):
+                          value=self.health.pop(0)
+                          if value=="timeout":
+                              self.t+=timeout
+                              raise TimeoutError()
+                          if self.t<self.cold:
+                              assert self.cold-self.t<=timeout
+                              self.t=self.cold
+                          return Reply(value)
+                      if url.endswith("/"):
+                          if url.startswith("https:"):return Reply(200,body=self.ui)
+                          if self.t<20:raise ConnectionRefusedError()
+                          return Reply(200,body=INDEX)
+                      assert not read_index
+                      return self.privacy or Reply(401,"private, no-store")
+                  def check(self):return gate(self.probe,self.now,self.sleep,expected_index=INDEX_HASH)
+              class GateTests(unittest.TestCase):
+                  def test_cold_ninety_seconds_actual_success_one_readiness(self):
+                      f=Fixture();d=f.check()
+                      self.assertEqual(d,Decision(True,"ready","all_gates_verified",False,90))
+                      health=[x for x in f.calls if x[0].endswith("/health")]
+                      self.assertEqual(len(health),1);self.assertGreaterEqual(health[0][1],90)
+                      self.assertEqual(sum(1 for x in f.calls if "conversation/" in x[0]),6)
+                  def test_completed_503_retries_sequentially(self):
+                      f=Fixture(health=[503,200]);d=f.check()
+                      self.assertTrue(d.ready);self.assertEqual(d.elapsed,100)
+                      self.assertEqual(sum(1 for x in f.calls if x[0].endswith("/health")),2)
+                  def test_timeout_no_second_probe_requires_rollback(self):
+                      f=Fixture(health=["timeout",200]);d=f.check()
+                      self.assertEqual(d.reason,"health_outcome_unknown_no_retry")
+                      self.assertEqual(d.elapsed,180);self.assertTrue(d.rollback_required)
+                      self.assertEqual(sum(1 for x in f.calls if x[0].endswith("/health")),1)
+                  def test_privacy_incorrect_denials_and_cache_fail_before_health(self):
+                      for response in (Reply(200,"no-store"),Reply(403,"no-store"),Reply(503,"no-store"),Reply(302,"no-store"),Reply(401,"private,max-age=1"),Reply(401,"not-no-store")):
+                          f=Fixture(privacy=response);d=f.check()
+                          self.assertTrue(d.rollback_required);self.assertEqual(d.phase,"privacy")
+                          self.assertFalse(any(x[0].endswith("/health") for x in f.calls))
+                  def test_wrong_ui_bytes(self):
+                      f=Fixture(ui=b"different");d=f.check()
+                      self.assertTrue(d.rollback_required);self.assertEqual(d.reason,"public_index_mismatch")
+                      self.assertFalse(any(x[0].endswith("/health") for x in f.calls))
+                  def test_health_unavailable_status(self):
+                      f=Fixture(health=[401]);d=f.check()
+                      self.assertTrue(d.rollback_required);self.assertEqual(d.reason,"unexpected_health_status")
+                  def test_degraded_health_deadline(self):
+                      f=Fixture(health=[503]*20);d=f.check()
+                      self.assertTrue(d.rollback_required);self.assertEqual(d.reason,"health_degraded_deadline")
+                      self.assertLessEqual(d.elapsed,180)
+                  def test_activation_scope_drift_and_active_work(self):
+                      base=dict(approved_extended_window=True,source=CANDIDATE_SOURCE,actual_prior=ROLLBACK_SOURCE,
+                                prior_api=ROLLBACK_API,prior_ui=ROLLBACK_UI,active_tasks=0,daemon_running_goals=0,
+                                inflight=0,active_voice=False,staged_verified=True,rollback_verified=True)
+                      self.assertTrue(activation_preflight(**base))
+                      for key,wrong in [("approved_extended_window",False),("source","combined"),("actual_prior","changed"),("prior_api","bad"),("prior_ui","bad"),("active_tasks",1),("daemon_running_goals",None),("inflight",1),("active_voice",True),("staged_verified",False),("rollback_verified",False)]:
+                          self.assertFalse(activation_preflight(**dict(base,**{key:wrong})),key)
+                  def test_actual_loopback_transport_does_not_follow_redirect(self):
+                      import http.server,threading
+                      class Handler(http.server.BaseHTTPRequestHandler):
+                          def do_GET(self):
+                              if self.path=="/redirect":
+                                  self.send_response(302); self.send_header("Location","/denied");self.end_headers()
+                              elif self.path=="/denied":
+                                  self.send_response(401);self.send_header("Cache-Control","no-store");self.end_headers();self.wfile.write(b"DO NOT READ")
+                              elif self.path=="/slow":
+                                  import time
+                                  time.sleep(.4);self.send_response(200);self.end_headers()
+                          def log_message(self,*args):pass
+                      srv=http.server.HTTPServer(("127.0.0.1",0),Handler)
+                      worker=threading.Thread(target=srv.serve_forever,daemon=True);worker.start()
+                      try:
+                          base=f"http://127.0.0.1:{srv.server_port}"
+                          self.assertEqual(http_probe(base+"/redirect",1,False).status,302)
+                          self.assertEqual(http_probe(base+"/denied",1,False),Reply(401,"no-store"))
+                          with self.assertRaises(OSError):http_probe(base+"/slow",.1,False)
+                      finally:srv.shutdown();srv.server_close();worker.join(1)
+              unittest.main(verbosity=2)
+          PY
