@@ -99,37 +99,41 @@ def iter_route_paths(application: FastAPI) -> set[str]:
     return paths
 
 
+async def _startup_db_init() -> None:
+    """Warm a small pool only after the real startup schema is verified."""
+    from futuris.storage.db import warm_pool
+
+    try:
+        report = await ensure_schema()
+    except Exception as exc:
+        logger.error("startup_init_failed", error=type(exc).__name__)
+        return
+    if report.get("ready") is not True:
+        logger.error(
+            "startup_db_schema_incomplete",
+            missing=report.get("missing", []),
+            error=report.get("error"),
+        )
+        logger.info("startup_pool_prewarm_skipped", reason="schema_not_verified")
+        return
+    logger.info("startup_db_tables_verified", tables=report["present"])
+
+    # A cold listener already refusing sessions does not benefit from a
+    # parallel ten-connection burst. The verified schema probe returns its
+    # connection before the small warmup starts; requests can expand lazily.
+    try:
+        warm = await warm_pool()
+        logger.info("startup_pool_prewarmed", **warm)
+    except Exception as exc:
+        logger.warning("startup_pool_prewarm_failed", error=type(exc).__name__)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Initialize storage and background workers without fabricating production telemetry."""
     import sys
 
-    from futuris.storage.db import STARTUP_DB_BUDGET_SECONDS, warm_pool
-
-    async def _startup_db_init() -> None:
-        async def _verify_schema_and_log() -> None:
-            try:
-                report = await ensure_schema()
-                if report["ready"]:
-                    logger.info("startup_db_tables_verified", tables=report["present"])
-                else:
-                    # Booting with an unusable schema must be loud: requests will be
-                    # refused with a storage error until it is fixed.
-                    logger.error(
-                        "startup_db_schema_incomplete",
-                        missing=report["missing"],
-                        error=report["error"],
-                    )
-            except Exception as exc:
-                logger.error("startup_init_failed", error=f"{type(exc).__name__}: {exc}")
-
-        schema_task = asyncio.create_task(_verify_schema_and_log())
-        try:
-            warm = await warm_pool()
-            logger.info("startup_pool_prewarmed", **warm)
-        except Exception as exc:
-            logger.warning("startup_pool_prewarm_failed", error=type(exc).__name__)
-        await schema_task
+    from futuris.storage.db import STARTUP_DB_BUDGET_SECONDS
 
     startup_db_task = asyncio.create_task(_startup_db_init())
 
