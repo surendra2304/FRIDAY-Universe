@@ -265,7 +265,9 @@ def reconcile_fill(
         reason = "invalid_fill_time"
     elif not _finite(fill_time):
         reason = "missing_fill_time"
-    elif isinstance(reference_time, bool):
+    elif float(fill_time) < 0:
+        reason = "invalid_fill_time"
+    elif isinstance(reference_time, bool) or (_finite(reference_time) and float(reference_time) < 0):
         reason = "invalid_reference_time"
     elif not _finite(reference_price):
         reason = "no fresh reference price"
@@ -360,6 +362,7 @@ def reconcile_paper_fills(
             if (
                 not isinstance(override, (tuple, list)) or len(override) != 2
                 or any(isinstance(value, bool) or not _finite(value) for value in override)
+                or float(override[1]) < 0
             ):
                 # Don't substitute stale ledger fields for an explicit but
                 # unusable override, and don't lose the rest of the report.

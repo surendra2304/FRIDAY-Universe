@@ -1013,3 +1013,29 @@ def test_paper_writer_needs_stable_timestamp_when_id_is_absent(tmp_path):
         assert record_paper_fill_once({**seed, "fill_time": bad}, str(ledger)) is None, bad
         assert ledger.read_bytes() == saved
     assert reconcile_paper_fills(path=str(ledger))["reconciled"] == 1
+
+
+def test_paper_diagnostics_reject_negative_timestamps_without_rewriting_ledger(tmp_path):
+    from paper_engine.paper_fill_reconciliation import record_paper_fill_once, reconcile_paper_fills
+
+    path = tmp_path / "paper.jsonl"
+    seed = {"fill_price": 100, "reference_price": 100, "fill_time": 1000,
+            "reference_time": 1000}
+    for values in (
+        {"fill_id": "good"},
+        {"fill_id": "epoch", "fill_time": 0, "reference_time": 0},
+        {"fill_id": "bad-fill", "fill_time": -1, "reference_time": -1},
+        {"fill_id": "bad-reference", "fill_time": 1, "reference_time": -1},
+    ):
+        assert record_paper_fill_once({**seed, **values}, str(path)) is not None
+    saved = path.read_bytes()
+    result = reconcile_paper_fills(path=str(path))
+    assert result["reconciled"] == 2 and result["unreconciled"] == 2
+    reasons = {r["fill_id"]: r["reconciliation_reason"] for r in result["unreconciled_fills"]}
+    assert reasons == {"bad-fill": "invalid_fill_time", "bad-reference": "invalid_reference_time"}
+    override = reconcile_paper_fills(path=str(path), reference_prices={"good": (100, -1)})
+    assert any(r["fill_id"] == "good" and r["reconciliation_reason"] == "invalid_reference_override"
+               for r in override["unreconciled_fills"])
+    repaired = reconcile_paper_fills(path=str(path), reference_prices={"bad-reference": (100, 1)})
+    assert repaired["reconciled"] == 3 and repaired["unreconciled"] == 1
+    assert path.read_bytes() == saved
