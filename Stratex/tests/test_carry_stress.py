@@ -458,3 +458,67 @@ def test_no_savings_for_a_synthetic_jump_at_roll():
 def test_flat_inventory_matches_zero_turnover():
     from entry_quality import verify_orders
     assert verify_orders([]) == dict(orders=0, campaigns=0, turnover=0, net=0, costs=0)
+
+
+def _demo_lots():
+    return dict(status="TRADING", filters=[
+        dict(filterType="LOT_SIZE", stepSize=".02", minQty=".02", maxQty="100"),
+        dict(filterType="MARKET_LOT_SIZE", stepSize=".03", minQty=".03", maxQty="50"),
+        dict(filterType="MIN_NOTIONAL", notional="5")])
+
+
+def test_market_lot_intersection_and_minimum():
+    from lot_replay import rules, eligible
+    r = rules(_demo_lots())
+    assert float(r["step"]) == .06
+    assert eligible(r, .06, 100) and not eligible(r, .06, 80)
+    assert not eligible(r, .02, 1000) and not eligible(r, 60, 100)
+    assert not eligible(r, 0, 100)
+
+
+@pytest.mark.parametrize("error", ["duplicate", "missing", "nan", "suspended"])
+def test_bad_lots_do_not_create_a_trade(error):
+    from lot_replay import rules
+    x = _demo_lots()
+    if error == "duplicate":
+        x["filters"].append(x["filters"][0])
+    elif error == "missing":
+        x["filters"].pop()
+    elif error == "nan":
+        x["filters"][0]["stepSize"] = "NaN"
+    else:
+        x["status"] = "BREAK"
+    with pytest.raises(ValueError):
+        rules(x)
+
+
+def test_untradeable_difference_loses_cost_credit_but_equal_size_needs_no_order():
+    from lot_replay import rules, split_required
+    r = rules(_demo_lots())
+    assert split_required(r, .18, .12, 80)
+    assert not split_required(r, .18, .18, 80)
+    assert not split_required(r, .24, .12, 80)
+
+
+def test_forced_split_is_reconciled_with_four_fills():
+    from entry_quality import net_orders, verify_orders
+    a, b = _roll_pair()
+    a.update(funding=0.)
+    b.update(funding=0., force_split=True)
+    x = verify_orders(net_orders([a, b]))
+    assert x["orders"] == 4 and x["turnover"] == pytest.approx(996)
+    assert x["net"] == pytest.approx(6.008)
+
+
+def test_subminimum_addition_keeps_actual_quantity_and_reprices_paths():
+    from lot_replay import shrink
+    _, b = _roll_pair()
+    b.update(funding=.2, net=1.396, path=[0.]*18+[1.396], lows=[-1.]*19)
+    x = shrink(b, 1.)
+    assert x["units"] == 1 and x["price"] == b["price"] and x["stop"] == b["stop"]
+    assert x["costs"] == pytest.approx(.402) and x["funding"] == .1
+    assert x["net"] == x["path"][-1] == pytest.approx(.698)
+    assert x["lows"][0] == -.5 and b["units"] == 2.
+    for bad in [0., 3., float("nan")]:
+        with pytest.raises(ValueError):
+            shrink(b, bad)
