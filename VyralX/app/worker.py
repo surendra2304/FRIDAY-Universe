@@ -721,6 +721,7 @@ def process_render_job(job_id: int) -> None:
                 voiceover_path=None,
                 bgm_path=bgm_path,
                 bgm_volume=0.18 if bgm_path else None,
+                preserve_source_audio=bool(source_video_id and bgm_path),
                 cpu_threads=settings.render_max_cpu_threads,
                 max_memory_mb=settings.render_max_memory_mb,
                 normalize_loudness=True,

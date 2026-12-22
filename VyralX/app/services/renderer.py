@@ -82,6 +82,7 @@ def render_video(
     voiceover_path: str | Path | None = None,
     bgm_path: str | Path | None = None,
     bgm_volume: float | None = None,
+    preserve_source_audio: bool = False,
     ducking_attenuation_db: float | None = None,
     cpu_threads: int | None = None,
     max_memory_mb: int | None = None,
@@ -126,6 +127,7 @@ def render_video(
     filter_graph = ",".join(filters)
 
     voice_path: Path | None = None
+    mix_source_audio = False
     if voiceover_path is not None:
         voice_path = Path(voiceover_path).resolve()
         if settings.media_dir.resolve() not in voice_path.parents or not voice_path.is_file():
@@ -156,6 +158,12 @@ def render_video(
             voice_path = mixed_audio
         else:
             voice_path = bgm_file
+            if preserve_source_audio:
+                # The source's actual speech must survive a Shorts remix.
+                # A silent source still receives its music-only soundtrack.
+                from app.services.probe import probe_media
+
+                mix_source_audio = probe_media(src)["audio_stream_count"] > 0
 
     settings.render_dir.mkdir(parents=True, exist_ok=True)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -185,7 +193,19 @@ def render_video(
     audio_filters.append("apad")
     af_chain = ",".join(audio_filters)
 
-    if voice_path is not None:
+    if mix_source_audio:
+        from app.services.audio_mixer import build_ducking_filter_graph
+
+        graph = build_ducking_filter_graph(
+            voice_index=0, bgm_index=1,
+            bgm_volume=bgm_volume if bgm_volume is not None else 0.18,
+            normalize_loudness=normalize_loudness,
+            loudness_target_lufs=loudness_target_lufs,
+        )
+        # Keep duration tied to the video even when its speech ends early.
+        graph += ";[out_a]volume=-2.5dB,apad[remix_a]"
+        command.extend(["-filter_complex", graph, "-map", "[remix_a]", "-shortest"])
+    elif voice_path is not None:
         command.extend(["-map", "1:a:0", "-af", af_chain, "-shortest"])
     else:
         if normalize_loudness:
