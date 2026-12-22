@@ -45,7 +45,9 @@ from apps.api.routers import (
 )
 
 import asyncio
+import ctypes
 import os
+import sys
 import threading
 import logging
 from datetime import datetime, timezone
@@ -56,6 +58,47 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 logger = logging.getLogger("memora")
+
+
+def _limit_glibc_arenas(max_arenas: int = 2) -> bool:
+    """Cap glibc malloc arenas on Linux.
+
+    FastAPI runs the blocking ORM endpoints in AnyIO worker threads. Those
+    threads are created and retired as traffic comes and goes, and glibc gives
+    each new thread its own 64 MB malloc arena. With 2 CPUs the default cap is
+    8-16 arenas; each arena keeps freed pages resident, so RSS creeps up by
+    several MB per hour even though no Python container grows. Capping the
+    arenas keeps the allocator working set flat. Returns True when the cap was
+    applied.
+    """
+    if not sys.platform.startswith("linux"):
+        return False
+    try:
+        # glibc: M_ARENA_MAX == -8, mallopt returns 1 on success.
+        libc = ctypes.CDLL("libc.so.6")
+        return libc.mallopt(-8, int(max_arenas)) == 1
+    except Exception as exc:  # pragma: no cover - non-glibc platform
+        logger.debug("glibc arena cap unavailable: %s", exc)
+        return False
+
+
+def _trim_glibc_heap() -> bool:
+    """Return freed heap pages to the OS after a memory-heavy background pass."""
+    if not sys.platform.startswith("linux"):
+        return False
+    try:
+        libc = ctypes.CDLL("libc.so.6")
+        malloc_trim = getattr(libc, "malloc_trim", None)
+        if malloc_trim is None:
+            return False
+        return bool(malloc_trim(0))
+    except Exception as exc:  # pragma: no cover - non-glibc platform
+        logger.debug("glibc malloc_trim unavailable: %s", exc)
+        return False
+
+
+if _limit_glibc_arenas():
+    logger.info("glibc malloc arenas capped at 2 for Memora worker threads.")
 
 # TASK-MEM-012: the background consolidation / wiki-compile / skill
 # passes are synchronous, seconds-long, whole-database sweeps. They
@@ -106,6 +149,10 @@ def _run_memora_bg_pass() -> None:
             finally:
                 skill_db.close()
     finally:
+        # Release pages the pass built (wiki report, snapshot JSON, queries) so
+        # the 5-minute pass cannot leave a larger resident heap behind.
+        if _trim_glibc_heap():
+            logger.debug("glibc heap trimmed after background pass.")
         _MEMORA_BG_PASS_LOCK.release()
 
 

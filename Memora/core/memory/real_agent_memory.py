@@ -1032,6 +1032,8 @@ class SleepConsolidator:
     An unattended pass may add and update. Deletion is only ever a proposal.
     """
 
+    MAX_TOKEN_CACHE = 2000
+
     def __init__(
         self,
         store: MemoryStore,
@@ -1043,6 +1045,19 @@ class SleepConsolidator:
         self.half_life_days = half_life_days
         self.forget_threshold = forget_threshold
         self.merge_similarity = merge_similarity
+        self._token_cache: dict[tuple[int, str], frozenset[str]] = {}
+
+    def _body_tokens(self, memory: MarkdownMemory) -> frozenset[str]:
+        """Tokenize a body once per pass instead of O(n^2) repeated tokenization."""
+        key = (id(memory), memory.frontmatter.updated)
+        cached = self._token_cache.get(key)
+        if cached is not None:
+            return cached
+        if len(self._token_cache) >= self.MAX_TOKEN_CACHE:
+            self._token_cache.clear()
+        tokens = frozenset(tokenize(memory.body))
+        self._token_cache[key] = tokens
+        return tokens
 
     @staticmethod
     def _parse_ts(stamp: str) -> datetime:
@@ -1068,7 +1083,7 @@ class SleepConsolidator:
                 continue
             similarity = max(
                 similarity,
-                jaccard(tokenize(memory.body), tokenize(other.body)),
+                jaccard(self._body_tokens(memory), self._body_tokens(other)),
             )
         uniqueness = 1.0 - similarity
         authority = min(1.0, AUTHORITY_RANK.get(fm.authority, 0) / 3.0)
@@ -1084,7 +1099,7 @@ class SleepConsolidator:
     def duplicate_pairs(self) -> list[tuple[str, str, float]]:
         names = sorted(self.store.records)
         pairs: list[tuple[str, str, float]] = []
-        tokens = {n: tokenize(self.store.records[n].body) for n in names}
+        tokens = {n: self._body_tokens(self.store.records[n]) for n in names}
         for i, a in enumerate(names):
             for b in names[i + 1:]:
                 sim = jaccard(tokens[a], tokens[b])
@@ -1095,6 +1110,7 @@ class SleepConsolidator:
 
     def propose(self, now: datetime | None = None) -> list[ConsolidationProposal]:
         now = now or datetime.now(timezone.utc)
+        self._token_cache.clear()
         proposals: list[ConsolidationProposal] = []
         for a, b, sim in self.duplicate_pairs():
             keep = a if self.value(self.store.records[a], now) >= self.value(self.store.records[b], now) else b
