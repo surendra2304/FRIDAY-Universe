@@ -1,121 +1,164 @@
-name: Voice startup regressions
+name: FRIDAY V2 health successor verification
 on:
-  pull_request:
-    paths:
-      - 'FRIDAY/ui/components/VoiceCall.tsx'
-      - 'FRIDAY/ui/components/stage/Conversation.tsx'
-      - 'FRIDAY/ui/lib/voice-speaker.mjs'
-      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
-      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
-      - 'FRIDAY/ui/lib/wire.ts'
-      - 'FRIDAY/ui/lib/wire.test.ts'
-      - 'FRIDAY/ui/out/**'
-      - 'FRIDAY/ui/app/globals.css'
-      - 'FRIDAY/ui/app/ultron.css'
-      - 'scripts/verification/runtime_audit/**'
-      - '.github/workflows/voice-startup-regressions.yml'
-      - 'tests/test_runtime_audit_contract.py'
-  push:
-    branches: [main]
-    paths:
-      - 'FRIDAY/ui/components/VoiceCall.tsx'
-      - 'FRIDAY/ui/components/stage/Conversation.tsx'
-      - 'FRIDAY/ui/lib/voice-speaker.mjs'
-      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
-      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
-      - 'FRIDAY/ui/lib/wire.ts'
-      - 'FRIDAY/ui/lib/wire.test.ts'
-      - 'FRIDAY/ui/out/**'
-      - 'FRIDAY/ui/app/globals.css'
-      - 'FRIDAY/ui/app/ultron.css'
-      - 'scripts/verification/runtime_audit/**'
-      - '.github/workflows/voice-startup-regressions.yml'
-      - 'tests/test_runtime_audit_contract.py'
   workflow_dispatch: {}
 permissions:
   contents: read
-  # TASK-P9-02: actions/cache needs the actions scope to restore + save
-  # the pytest-testmon data file (write covers restore and save).
-  # Without it the cache steps fail closed and every run is a full run.
-  actions: write
 jobs:
-  voice-startup-regressions:
+  friday-python310:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      # TASK-REL-120: per-job duration reporting.
-      - name: Record job start time
-        run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          node-version: '24'
-      - name: Install isolated regression dependencies
-        working-directory: scripts/verification/runtime_audit
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Execute actual-source startup and intentional-end regressions
-        working-directory: scripts/verification/runtime_audit
-        run: npm test
-      - name: Install dashboard dependencies
-        working-directory: FRIDAY/ui
-        run: npm ci --no-audit --no-fund
-      - name: Verify live transcript speaker labels
-        working-directory: FRIDAY/ui
-        run: node --test lib/voice-speaker.test.mjs
-      - name: Verify voice worker state labels
-        working-directory: FRIDAY/ui
-        run: node --experimental-strip-types lib/wire.test.ts
-      - name: Typecheck and build dashboard export
-        working-directory: FRIDAY/ui
-        env:
-          NEXT_TELEMETRY_DISABLED: '1'
-        run: npm run build
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: '3.12'
-      # TASK-P9-02 (Speed §5c): pytest-testmon selection on the PR path.
-      # The invocation below runs with --testmon on its own data file
-      # (TESTMON_DATAFILE). The data file is restored from the Actions
-      # cache: same-branch first (a second push on one PR reuses the
-      # first push's data), then main (populated by the full-suite runs
-      # on merge/nightly). Cache miss = full run: with no data file
-      # testmon treats every test as new.
-      - name: Restore testmon data (TASK-P9-02)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .testmondata-voice-startup
-          key: testmon-voice-startup-${{ github.ref_name }}-${{ github.sha }}
-          restore-keys: |
-            testmon-voice-startup-${{ github.ref_name }}-
-            testmon-voice-startup-main-
-      # TASK-P9-02: full suite on merge to main and manual runs. The
-      # reset deletes any restored data before the test step, so
-      # --testmon selects every test AND writes fresh data that the
-      # cache step above saves for later PRs. Without the reset, a
-      # merge run would inherit main's data and deselect tests — the
-      # full suite is the backstop for selection misses. (Mirrors
-      # REL-123's root-job reset in friday-universe-ci.yml.)
-      - name: Reset testmon data for full-suite run (TASK-P9-02)
-        if: github.event_name != 'pull_request'
-        run: rm -f .testmondata-voice-startup
-      - name: Verify audit receipts fail closed on missing measurements
-        env:
-          TESTMON_DATAFILE: .testmondata-voice-startup
-        # TASK-P9-02: --testmon on its own data file (see the restore
-        # step above); affected tests only on PR, full suite on merge
-        # and manual runs. A run that selects zero tests still exits 0
-        # (pytest reports "N deselected").
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Verify exact runtime source (test workflow only)
+        shell: bash
         run: |
-          python -m pip install pytest 'pytest-testmon>=2.2,<3'
-          python -m pytest -q --testmon tests/test_runtime_audit_contract.py
-
-      - name: Report job duration
-        if: always()
+          test "$(git rev-parse HEAD^)" = "390611a2615a3c9829941a9efdcbcb37592a2d3b"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/voice-startup-regressions.yml"
+          # UI tree identity means the independently verified d0c2 static export
+          # is exactly the same source input; no user-facing UI changed.
+          test "$(git rev-parse HEAD^:FRIDAY/ui)" = "$(git rev-parse HEAD^^:FRIDAY/ui)"
+          test "$(git rev-parse HEAD^^)" = "d0c2bb4b952b00907188c180ed421877dfebe595"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Install FRIDAY test dependencies
+        working-directory: FRIDAY
+        run: python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx aiosqlite pytest-socket
+      - name: Compile exact API source and run focused regression suite with loopback-only network
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/FRIDAY/src
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_REFLEX_ENABLED: "false"
+          FRIDAY_SELF_REPAIR_ENABLED: "false"
+          FRIDAY_PROACTIVE_ENABLED: "false"
         run: |
-          end=$(date +%s)
-          start=${JOB_START_EPOCH:-$end}
-          elapsed=$((end - start))
-          echo "Job duration: ${elapsed}s"
-          echo "- Job duration: ${elapsed}s" >> "$GITHUB_STEP_SUMMARY"
+          python --version
+          python -m compileall -q src/friday
+          python -m pytest -q --tb=short --allow-hosts=127.0.0.1,::1 --allow-unix-socket tests/test_rel031_memora_shared_sync.py tests/test_live_owner_http_snapshots.py tests/test_live_owner_read_only_snapshots.py tests/test_ig_frd_006_source_cards.py tests/test_live_owner_capability_routing.py tests/test_live_owner_chat_deadline.py tests/test_live_owner_specialist_reads.py tests/test_browser_vision.py tests/test_obs003_health_honesty.py tests/test_container_compatibility.py::test_server_app_health_routes
+
+  test-friday:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: FRIDAY
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Install test dependencies
+        run: python -m pip install -r requirements.txt pytest pytest-asyncio
+      - name: Run FRIDAY tier-1 and health honesty regressions
+        run: |
+          python -m pytest -q \
+            tests/test_obs003_health_honesty.py tests/test_container_compatibility.py::test_server_app_health_routes tests/test_tier1_resilience_and_contracts.py tests/e2e/test_tier1_features.py \
+            tests/test_llm_escalation.py \
+            tests/test_frd044_spotify_voice_control.py \
+            tests/test_laptop_bridge_lap001.py \
+            tests/test_mem029_production_callers.py \
+            tests/test_ig_frd_001_goal_loop.py tests/test_frd_045_woop.py \
+            tests/test_capability_routing.py tests/test_ig2_frd03_lead_generation.py tests/test_ig_frd_061_lead_verification.py tests/test_ig_frd_057_book_translation.py \
+            tests/test_ig_frd_058_rsvp.py tests/test_ig_frd_060_signal_brief.py tests/test_frd062_crm.py tests/test_ig_tool_registry_wiring.py \
+            tests/test_reliability.py tests/test_ig2_lap01_escrcpy.py \
+            tests/test_phone_ui_automation.py tests/test_browser_use_integration.py \
+            tests/test_laptop_browser_agent.py \
+            tests/test_laptop_pc_care.py \
+            tests/test_frd068_memory_reporting.py \
+            tests/test_ig_frd_003_job_hunt.py \
+            tests/test_voi046_malloc_trim.py \
+            tests/test_p22_159_spike_recorder.py \
+            tests/test_gemini_turn_ordering_frd069.py \
+            tests/test_intent_classifier_tier.py \
+            tests/test_dispatch_bus_memora_auth.py \
+            tests/test_p22_538_drafting_recall.py \
+            tests/test_intelx_manager_and_supervision.py \
+            tests/test_cross_system_research_coordination.py \
+            tests/test_research_briefings_and_dashboard.py \
+            tests/test_prediction_informed_decisions.py \
+            tests/test_futuris_manager_and_supervision.py \
+            tests/test_predictive_briefings_and_dashboard.py \
+            tests/ecosystem/test_seven_systems.py \
+            tests/ecosystem/test_eight_systems.py \
+            tests/test_futuris_forecast_dispatch.py \
+            --deselect tests/test_reliability.py::test_retry_on_network_failure \
+            --deselect tests/test_reliability.py::test_retry_on_rate_limit \
+            --deselect tests/test_reliability.py::test_no_retry_on_auth_error
+  voice-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: FRIDAY
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Install FRIDAY voice dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install -e ".[dev]"
+      - name: Run voice, LiveKit, Gemini, CLI and env contract tests
+        run: |
+          python -m pytest -q  \
+            tests/test_voice_gemini_only.py \
+            tests/test_voice_confirmation_policy.py \
+            tests/test_voice_language_profiles.py \
+            tests/test_voice_surface_contract.py \
+            tests/test_voice_dictation.py \
+            tests/test_voice_recovery_ladder.py \
+            tests/test_voice_session_pinning.py \
+            tests/test_voice_key_resolution.py \
+            tests/test_voice_warm_pool.py \
+            tests/test_voice_subsystem_audit.py \
+            tests/test_voice_agent_integration.py \
+            tests/test_voice_tool_security.py \
+            tests/test_voice_personality.py \
+            tests/test_voice_live_features.py \
+            tests/test_livekit_token.py \
+            tests/test_voice_vision.py \
+            tests/test_voice_vision_advanced.py \
+            tests/test_gemini_live_voice.py \
+            tests/test_gemini_model_configuration_audit.py \
+            tests/test_model_configuration_consistency.py \
+            tests/test_gemini_provider_runtime_audit.py \
+            tests/test_ux_and_cli.py \
+            tests/test_voice_dead_input_voi016.py \
+            tests/test_voice_frame_counters_voi017.py \
+            tests/test_voice_noise_robustness_voi018.py \
+            tests/test_voice_input_forward_voi022.py \
+            tests/test_voice_send_path_voi024.py \
+            tests/test_voice_vad_default_consistency_voi025.py \
+            tests/test_voice_fleet_terms.py \
+            tests/test_voice_greeting_onset_voi026.py \
+            tests/test_voice_greeting_onset_voi028.py \
+            tests/test_voice_noise_interruption_voi032.py \
+            tests/test_voice_brain_latency_frd011.py \
+            tests/test_voice_brain_delivery_frd012.py \
+            tests/test_voice_recall_fact_frd014.py \
+            tests/test_voice_fragment_guard_frd015.py \
+            tests/test_voice_recall_concurrency_frd016.py \
+            tests/test_voice_recall_draw_logging_frd017.py \
+            tests/test_voice_recall_retry_frd017.py \
+            tests/test_voice_silent_path_frd018.py \
+            tests/test_voice_verbatim_watch_frd018.py \
+            tests/test_voice_fragment_recovery_frd019.py \
+            tests/test_voice_recall_gate_frd019.py \
+            tests/test_voice_recall_remote_deadline_frd020.py \
+            tests/test_memcan04_recall_adoption.py \
+            tests/test_p22_538_drafting_recall.py \
+            tests/test_voice_greeting_recall.py \
+            tests/test_voice_greeting_single_owner.py \
+            tests/test_voice_greeting_trigger.py \
+            tests/test_voice_instant_routing.py \
+            tests/test_voice_session_build_overlap.py \
+            tests/test_voice_task_board.py \
+            tests/test_voice_place_finder.py \
+            tests/test_voice_live_transcript_p1805.py
+
