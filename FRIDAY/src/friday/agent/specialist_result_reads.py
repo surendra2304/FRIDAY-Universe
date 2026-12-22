@@ -133,7 +133,15 @@ def match_read_plan(text: str) -> dict[str, Any] | None:
         return {"peers": names, "allowed": False, "query": None} if explicit else None
     query = _memory_query(text) if "memora" in names else None
     latest = "vyralx" in names and bool(re.search(r"\b(?:latest|most recent|last)\b.{0,55}\b(?:published|short|upload)\b", clean, re.I))
-    return {"peers": names, "allowed": "memora" not in names or query is not None, "query": query, "vyralx_latest": latest}
+    # "Latest completed" historically means the latest produced forecast,
+    # which can still await resolution. An explicit resolved-only request
+    # must select the peer's separate, exact persisted RESOLVED contract.
+    resolved_only = "futuris" in names and bool(re.search(
+        r"\b(?:latest|last|most recent|only)\s+(?:stored\s+)?resolved\s+forecasts?\b|"
+        r"\bforecasts?\s+(?:that (?:has|have) been|already)\s+resolved\b|"
+        r"\bresolved forecasts? only\b", clean, re.I))
+    return {"peers": names, "allowed": "memora" not in names or query is not None,
+            "query": query, "vyralx_latest": latest, "futuris_resolved_only": resolved_only}
 
 
 class ReadError(Exception):
@@ -348,31 +356,47 @@ def _display_value(value: Any) -> str:
     return _safe_text(value, 120) or "not reported"
 
 
-async def _futuris(client, base, headers):
-    obj = await _get_json(client, base, "/v1/friday/forecasts/latest", headers)
+async def _futuris(client, base, headers, *, resolved_only: bool = False):
+    expected_selection = "latest_resolved_by_as_of" if resolved_only else "latest_produced_by_as_of"
+    obj = await _get_json(client, base, "/v1/friday/forecasts/latest", headers,
+                          {"resolved_only": "true"} if resolved_only else None)
     if not isinstance(obj, dict) or obj.get("prediction_is_not_authorization") is not True or obj.get("executable_commands") != []:
         raise ReadError("invalid prediction-only stored forecast contract")
+    if obj.get("selection") != expected_selection:
+        raise ReadError("stored forecast selection unverified")
     if obj.get("status") == "no_completed_forecast":
-        raise ReadError("no stored produced forecast available")
-    if obj.get("status") != "found" or obj.get("selection") != "latest_produced_by_as_of":
-        raise ReadError("stored forecast unavailable or selection unverified")
+        if obj.get("forecast") is not None:
+            raise ReadError("contradictory empty forecast receipt")
+        raise ReadError("no stored resolved forecast available" if resolved_only else "no stored produced forecast available")
+    if obj.get("status") != "found":
+        raise ReadError("stored forecast unavailable")
     forecast, resolution, evaluation = (obj.get(k) for k in ("forecast", "resolution", "evaluation"))
     if not all(isinstance(v, dict) for v in (forecast, resolution, evaluation)):
         raise ReadError("forecast, resolution or evaluation evidence missing")
     if forecast.get("data_status") != "recorded":
         raise ReadError("stored forecast has inconsistent or unverified numerical data")
-    if forecast.get("status") not in {"active", "resolved", "expired"}:
-        raise ReadError("invalid stored forecast status")
+    state = forecast.get("status")
+    if state not in {"active", "resolved", "expired"} or (resolved_only and state != "resolved"):
+        raise ReadError("stored forecast status does not match requested selection")
     ident = _id(forecast.get("forecast_id"))
     as_of = _time(forecast.get("as_of"))
     rst, est = resolution.get("status"), evaluation.get("status")
     if rst not in {"pending", "unresolved", "recorded", "missing", "inconsistent", "not_applicable"} or est not in {"recorded", "not_evaluated", "not_applicable", "inconsistent"}:
         raise ReadError("unrecognized resolution/evaluation status")
+    # A foreign or contradictory outcome/score must never appear as
+    # authoritative even when its response says "recorded". The exact peer
+    # contract explicitly distinguishes pending, unresolved and missing rows.
+    valid_resolutions = {"active": {"pending", "inconsistent"},
+                         "expired": {"unresolved", "inconsistent"},
+                         "resolved": {"recorded", "missing", "inconsistent"}}
+    if rst not in valid_resolutions[state] or (rst != "recorded" and est not in {"not_evaluated", "inconsistent"}):
+        raise ReadError("forecast lifecycle contradicts outcome or evaluation")
     if rst == "recorded" and resolution.get("forecast_id") != ident:
         raise ReadError("resolution belongs to a different forecast")
     if est == "recorded" and evaluation.get("forecast_id") != ident:
         raise ReadError("evaluation belongs to a different forecast")
-    lines = [f"Latest stored Futuris forecast {ident}: {_display_value(forecast.get('target'))}; generated as of {as_of.isoformat()}.",
+    label = "Latest stored resolved Futuris forecast" if resolved_only else "Latest stored Futuris forecast"
+    lines = [f"{label} {ident}: {_display_value(forecast.get('target'))}; generated as of {as_of.isoformat()}.",
              f"Status: {_display_value(forecast.get('status'))}; evidence class: {_display_value(forecast.get('evidence_class'))} ({'recorded' if forecast.get('evidence_class_recorded') is True else 'unlabelled legacy record, conservatively classified'}); evidence source: {_display_value(forecast.get('evidence_source'))}.",
              f"Prediction: {_display_value(forecast.get('prediction'))}; range {_display_value(forecast.get('range_lower'))} to {_display_value(forecast.get('range_upper'))}; probability {_display_value(forecast.get('probability'))}.",
              f"Resolution: {rst}."]
@@ -382,7 +406,12 @@ async def _futuris(client, base, headers):
     if est == "recorded":
         lines.append(f"Absolute error: {_display_value(evaluation.get('abs_error'))}; interval hit: {_display_value(evaluation.get('interval_hit'))}; score evidence class: {_display_value(evaluation.get('evidence_class'))}.")
     lines.append("Stored prediction only. No forecast was created and this is not authorization for an action.")
-    return "\n".join(lines)
+    answer = "\n".join(lines)
+    if rst in {"missing", "inconsistent"} or est == "inconsistent":
+        # Preserve valid forecast evidence without overstating unresolved or
+        # contradictory subordinate data as a confirmed complete result.
+        raise PartialRead(answer)
+    return answer
 
 
 async def _memora(client, base, headers, query: str):
@@ -531,7 +560,7 @@ async def _cortex(client, base, headers):
     return f"Cortex registry returned {len(rows)} governed properties (first five below). Registry membership is not owner registration, website ownership, live website health or decision execution.\n" + "\n".join(lines)
 
 
-async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str | None = None, include_latest: bool = False) -> dict[str, Any]:
+async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str | None = None, include_latest: bool = False, resolved_only: bool = False) -> dict[str, Any]:
     started = time.perf_counter()
     attempted = False
     partial = False
@@ -562,6 +591,7 @@ async def reply_single_read(fleet: Any, peer: str, allowed: bool, *, query: str 
             attempted = True
             operation = (reader(client, base, headers, query or "FRIDAY deployment runbook") if peer == "memora"
                          else reader(client, base, headers, include_latest=True) if peer == "vyralx" and include_latest
+                         else reader(client, base, headers, resolved_only=True) if peer == "futuris" and resolved_only
                          else reader(client, base, headers))
             answer = await asyncio.wait_for(operation, timeout=20)
         success = True
@@ -588,6 +618,8 @@ async def reply_read_plan(fleet: Any, plan: dict[str, Any]) -> dict[str, Any]:
             return await reply_single_read(fleet, peer, plan["allowed"], query=plan["query"])
         if peer == "vyralx" and plan.get("vyralx_latest"):
             return await reply_single_read(fleet, peer, plan["allowed"], include_latest=True)
+        if peer == "futuris" and plan.get("futuris_resolved_only"):
+            return await reply_single_read(fleet, peer, plan["allowed"], resolved_only=True)
         return await reply_single_read(fleet, peer, plan["allowed"])
     if len(peers) == 1:
         return await read(peers[0])
