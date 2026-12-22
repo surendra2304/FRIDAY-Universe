@@ -3128,3 +3128,4 @@ expansion,redesign/expansion.md#FU-X110,FU-X110,Observe fixed public hedge quant
 expansion,redesign/expansion.md#FU-X111,FU-X111,Separate demo reset carryovers from evidenced strategy closes,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X112,FU-X112,Prevent stale daemon exits from reversing Binance demo positions,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X113,FU-X113,Stress relative strength against the reversed portfolio and cash,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X114,FU-X114,Require shared stop coverage for secondary demo allocations,new scoped integration task,claimed,,,verify independently

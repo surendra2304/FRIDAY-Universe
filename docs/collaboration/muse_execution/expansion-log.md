@@ -95,3 +95,4 @@
 - **[FU-X111](redesign/expansion.md#FU-X111)** · Separate demo reset carryovers from evidenced strategy closes.
 - **[FU-X112](redesign/expansion.md#FU-X112)** · Prevent stale daemon exits from reversing Binance demo positions.
 - **[FU-X113](redesign/expansion.md#FU-X113)** · Stress relative strength against the reversed portfolio and cash.
+- **[FU-X114](redesign/expansion.md#FU-X114)** · Require shared stop coverage for secondary demo allocations.
