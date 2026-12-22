@@ -1,0 +1,24 @@
+name: Isolated Stratex demo export unknown-value checks
+on:
+  push:
+    branches: [dot/test-stratex-demo-export-unknown]
+permissions:
+  contents: read
+jobs:
+  fixture-cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b0e6df6fef789d0ebff48a7074fa1ea0c2cbb33c
+          persist-credentials: false
+      - name: Verify exact revision and install pytest
+        run: |
+          test "$(git rev-parse HEAD)" = b0e6df6fef789d0ebff48a7074fa1ea0c2cbb33c
+          python3 -m pip install pytest
+      - name: Check normal and adverse synthetic CLI export
+        run: |
+          python3 -m py_compile Stratex/reporting/tax_ledger_export.py
+          cd Stratex
+          PYTHONPATH=. python3 -m pytest -q -o addopts="" tests/test_ig2_str09_tax_export.py
