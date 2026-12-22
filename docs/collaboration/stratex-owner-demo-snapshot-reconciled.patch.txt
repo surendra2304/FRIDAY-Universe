@@ -1,0 +1,155 @@
+diff --git a/Stratex/api/friday_supervision.py b/Stratex/api/friday_supervision.py
+--- a/Stratex/api/friday_supervision.py
++++ b/Stratex/api/friday_supervision.py
+@@ -42,6 +42,12 @@
+ logger = get_logger("friday_supervision")
+ 
+ friday_supervision_bp = Blueprint("friday_supervision", __name__)
++from owner_demo_snapshot import register_owner_demo_snapshot
++register_owner_demo_snapshot(
++    friday_supervision_bp,
++    require_api_scope(scope=SCOPE_FRIDAY, is_control=False),
++    lambda: getattr(config, "LIVE_TRADING_ENABLED", None) is False,
++)
+ 
+ 
+ def _is_panic_active() -> bool:
+diff --git a/Stratex/autonomy/multi_venue_engine.py b/Stratex/autonomy/multi_venue_engine.py
+--- a/Stratex/autonomy/multi_venue_engine.py
++++ b/Stratex/autonomy/multi_venue_engine.py
+@@ -1114,3 +1114,6 @@ def get_risk_summary(self) -> Dict[str, Any]:
++        owner_started = time.time()
++        owner_balances: Dict[str, float] = {}
++        owner_positions: Dict[str, int] = {}
+         total_equity = 0.0
+         total_balance = 0.0
+         unrealized = 0.0
+@@ -1124,6 +1127,9 @@ def get_risk_summary(self) -> Dict[str, Any]:
+                     venue_alerts.append(venue_name)
+                     continue
+                 balance = float(summary.get("balance", 0) or 0)
++                owner_wallet = summary.get("owner_wallet_balance")
++                if summary.get("wallet_balance_verified") is True and type(owner_wallet) in (int, float) and math.isfinite(owner_wallet) and owner_wallet >= 0:
++                    owner_balances[venue_name] = owner_wallet
+                 if balance <= 0:
+                     balance = equity
+ 
+@@ -1136,18 +1142,41 @@ def get_risk_summary(self) -> Dict[str, Any]:
+             except Exception as e:
+                 logger.debug(f"Risk valuation failed for {venue_name}: {e}")
+ 
++        # Reuse existing per-venue GETs for owner proof while leaving
++        # legacy aggregate/risk count and risk parameters unchanged.
++        legacy_positions = self.get_position_count()
++        venue_counts = {}
++        for venue_name, venue in self.venues.items():
++            reader = getattr(venue, "get_owner_positions_or_none", None)
++            if not callable(reader):
++                venue_counts[venue_name] = self.get_position_count(venue_name)
++                continue
++            try:
++                read = reader()
++                venue_counts[venue_name] = len(read) if isinstance(read, list) else 0
++                if isinstance(read, list):
++                    owner_positions[venue_name] = len(read)
++            except Exception:
++                venue_counts[venue_name] = 0
++        try:
++            from owner_demo_snapshot import make_observation
++            owner_snapshot = make_observation(self.venues, owner_balances, owner_positions, owner_started)
++        except Exception:
++            # Owner telemetry is optional evidence, never a trading gate.
++            owner_snapshot = None
+         return {
++            "owner_demo_snapshot": owner_snapshot,
+             "total_equity": total_equity,
+             "total_balance": total_balance,
+             "unrealized_pnl": unrealized,
+             "realized_pnl": self.realized_pnl,
+             "daily_realized_pnl": self.daily_realized_pnl,
+             "daily_start_equity": self.daily_start_equity,
+             "daily_loss_pct": (self.daily_start_equity - total_equity) / self.daily_start_equity if self.daily_start_equity > 0 else 0,
+-            "positions": self.get_position_count(),
++            "positions": legacy_positions,
+             "max_positions": self.max_total_positions,
+             "daily_loss_limit_hit": self.daily_loss_limit_hit,
+-            "venues": {v: self.get_position_count(v) for v in self.venues},
++            "venues": venue_counts,
+             "venue_health": {v: bool(h.get("ok")) for v, h in self.venue_health.items()},
+             "venue_alerts": venue_alerts,
+         }
+diff --git a/Stratex/autonomy/run_daemon.py b/Stratex/autonomy/run_daemon.py
+--- a/Stratex/autonomy/run_daemon.py
++++ b/Stratex/autonomy/run_daemon.py
+@@ -4294,6 +4294,7 @@ def _build_daemon_heartbeat_payload(self, results=None, error=None, status="RUNN
+                 "last_strategy_evaluation": getattr(self, "_last_evaluation_iso", None),
+                 "last_cycle": results,
+                 "total_balance": risk.get("total_balance"),
++                "owner_demo_snapshot": risk.get("owner_demo_snapshot"),
+                 "total_equity": risk.get("total_equity"),
+                 "unrealized_pnl": risk.get("unrealized_pnl"),
+                 "realized_pnl": risk.get("realized_pnl"),
+diff --git a/Stratex/exchanges/binance_futures_adapter.py b/Stratex/exchanges/binance_futures_adapter.py
+--- a/Stratex/exchanges/binance_futures_adapter.py
++++ b/Stratex/exchanges/binance_futures_adapter.py
+@@ -13,6 +13,7 @@
+ from __future__ import annotations
+ 
+ import os
++import math
+ import time
+ import hmac
+ import hashlib
+@@ -475,6 +476,30 @@ def get_positions_or_none(self) -> Optional[List[UnifiedPosition]]:
+ 
+         return self._parse_positions(data)
+ 
++    def get_owner_positions_or_none(self) -> Optional[List[UnifiedPosition]]:
++        """Strict read-only position evidence for owner snapshot, not execution logic.
++
++        An empty list means the account is genuinely flat.
++        """
++        if not self._has_credentials():
++            logger.warning("[BINANCE_FUTURES] No credentials configured")
++            return None
++
++        data = self._get("/fapi/v2/positionRisk", signed=True)
++        if not isinstance(data, list):
++            logger.warning("[BINANCE_FUTURES] positionRisk request failed or malformed; positions unknown")
++            return None
++        try:
++            amounts = [float(p["positionAmt"]) for p in data]
++            if not all(math.isfinite(x) for x in amounts):
++                return None
++            parsed = self._parse_positions(data)
++            if len(parsed) != sum(x != 0 for x in amounts):
++                return None
++            return parsed
++        except (TypeError, ValueError, KeyError, OverflowError):
++            return None
++
+     def get_user_trades(
+         self,
+         symbol: str,
+@@ -940,7 +965,11 @@ def get_account_summary(self) -> Dict[str, Any]:
+             return {}
+ 
+         try:
+-            wallet = float(acc_data.get("totalWalletBalance", 0) or 0)
++            raw_wallet = acc_data.get("totalWalletBalance")
++            wallet_verified = raw_wallet is not None
++            wallet = float(raw_wallet or 0)
++            wallet_verified = wallet_verified and math.isfinite(wallet) and wallet >= 0
++            owner_wallet = wallet if wallet_verified else None
+             unrealized = float(acc_data.get("totalUnrealizedProfit", 0) or 0)
+             margin_balance = float(acc_data.get("totalMarginBalance", 0) or 0)
+             available = float(acc_data.get("availableBalance", 0) or 0)
+@@ -956,6 +985,8 @@ def get_account_summary(self) -> Dict[str, Any]:
+ 
+             return {
+                 "balance": wallet,
++                "wallet_balance_verified": wallet_verified,
++                "owner_wallet_balance": owner_wallet,
+                 "equity": margin_balance if margin_balance > 0 else wallet,
+                 "available": available,
+                 "unrealized_pnl": unrealized,
