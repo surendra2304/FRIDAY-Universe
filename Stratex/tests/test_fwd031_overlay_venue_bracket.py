@@ -383,7 +383,7 @@ def test_reduce_keeps_entry_bracket(monkeypatch):
     daemon._manage_overlay_positions(allow_entries=False)
     assert len(adapter.orders) == 1
     assert adapter.orders[0]["side"] == "SELL"  # the reduce
-    assert adapter.orders[0]["kw"] == {}
+    assert adapter.orders[0]["kw"] == {"reduce_only": True}
     assert adapter.protective_calls == []
     pos = engine.positions["binance_futures:BTCUSDT"]
     assert pos.stop_loss > 0 and pos.take_profit > 0
@@ -401,5 +401,6 @@ def test_close_cancels_protective_orders(monkeypatch):
     daemon._manage_overlay_positions(allow_entries=False)
     assert len(adapter.orders) == 1
     assert adapter.orders[0]["side"] == "SELL"  # the close
+    assert adapter.orders[0]["kw"] == {"reduce_only": True}
     assert adapter.cancel_calls == ["BTCUSDT"]
     assert adapter.algo_orders == []

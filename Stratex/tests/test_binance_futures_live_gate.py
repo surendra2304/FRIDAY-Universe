@@ -326,3 +326,65 @@ def test_demo_book_risk_demands_all_protection(adapter_cls, monkeypatch, bad):
         assert risk == pytest.approx(61.06)
     else:
         assert risk == float("inf")
+
+
+@pytest.fixture
+def demo_exit_adapter(adapter_cls, monkeypatch):
+    monkeypatch.setenv("BINANCE_ENV", "demo")
+    a = adapter_cls("test", "fixture")
+    monkeypatch.setattr(a, "_symbol_filters", lambda symbol: {"stepSize": .01})
+    monkeypatch.setattr(a, "_ensure_leverage", lambda symbol: pytest.fail("exit changed leverage"))
+    return a
+
+
+def _exit_ack(params):
+    return dict(params, orderId=100, executedQty=params["quantity"], status="FILLED",
+                avgPrice="105", positionSide="BOTH", reduceOnly=True)
+
+
+@pytest.mark.parametrize("side", ["SELL", "BUY"])
+def test_stale_exit_cannot_reverse_flat_demo_book(demo_exit_adapter, monkeypatch, side):
+    calls = []
+
+    def post(path, signed, params):
+        assert signed and path == "/fapi/v1/order"
+        calls.append(params.copy())
+        assert params["reduceOnly"] == "true" and params["side"] == side
+        assert params["type"] == "MARKET" and "positionSide" not in params
+        return _exit_ack(params) if len(calls) == 1 else None
+
+    monkeypatch.setattr(demo_exit_adapter, "_post", post)
+    def exit_order():
+        return demo_exit_adapter.place_order("BTCUSDT", side, "MARKET", 2, reduce_only=True)
+    assert exit_order().executed_qty == 2
+    with pytest.raises(RuntimeError):
+        exit_order()
+    assert len(calls) == 2  # no fallback to an unrestricted order
+
+
+@pytest.mark.parametrize("bad", [
+    {"status": "PARTIALLY_FILLED"}, {"executedQty": "1"}, {"executedQty": "NaN"},
+    {"status": "NEW"}, {"symbol": "OTHER"}, {"side": "BUY"}, {"positionSide": "SHORT"},
+    {"reduceOnly": False}, {"orderId": None}, {"type": "LIMIT"},
+])
+def test_unconfirmed_reduction_never_reports_filled(demo_exit_adapter, monkeypatch, bad):
+    monkeypatch.setattr(demo_exit_adapter, "_post",
+                        lambda path, signed, params: dict(_exit_ack(params), **bad))
+    with pytest.raises(RuntimeError):
+        demo_exit_adapter.place_order("BTCUSDT", "SELL", "MARKET", 2, reduce_only=True)
+
+
+@pytest.mark.parametrize("options", [{"stop_loss": 90}, {"take_profit": 110}, {"price": 100},
+                                     {"stop_price": 90}, {"reduce_only": "false"}])
+def test_invalid_reduce_contract_never_submits(demo_exit_adapter, monkeypatch, options):
+    monkeypatch.setattr(demo_exit_adapter, "_post", lambda *a, **kw: pytest.fail("submitted"))
+    with pytest.raises(ValueError):
+        demo_exit_adapter.place_order("BTCUSDT", "SELL", "MARKET", 2,
+                                      **dict({"reduce_only": True}, **options))
+
+
+def test_hedge_mode_cannot_turn_exit_into_entry(demo_exit_adapter, monkeypatch):
+    demo_exit_adapter._hedge_mode = True
+    monkeypatch.setattr(demo_exit_adapter, "_post", lambda *a, **kw: pytest.fail("submitted"))
+    with pytest.raises(ValueError):
+        demo_exit_adapter.place_order("BTCUSDT", "SELL", "MARKET", 2, reduce_only=True)
