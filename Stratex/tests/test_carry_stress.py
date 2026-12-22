@@ -1,0 +1,189 @@
+"""Offline paired-leg cash flow and collateral checks."""
+import pandas as pd
+import pytest
+
+from carry_stress import evaluate, price_grid, passes
+
+
+def flat():
+    data = pd.DataFrame({"timestamp": pd.date_range("2026-01-01", periods=3, freq="4h", tz="UTC"),
+                         "funding_per_unit": [2., 0., .1]})
+    for name in ("open", "close", "spot_open", "spot_close", "mark_open", "mark_high", "mark_close"):
+        data[name] = 100.
+    return data
+
+
+def test_funding_excludes_entry_and_costs_charge_both_sides():
+    out = evaluate(flat(), "BTCUSDT")
+    assert out["coins"] == 25
+    assert out["funding"] == pytest.approx(2.5)
+    assert out["costs"] == pytest.approx(9.5)
+    assert out["net"] == pytest.approx(-7)
+    assert not passes([out])
+
+
+def test_stressed_payments_and_no_double_charge():
+    d = flat()
+    d.loc[2, "funding_per_unit"] = -.1
+    out = evaluate(d, "ETHUSDT", stress=True)
+    assert out["funding"] == pytest.approx(-5.)
+    assert out["costs"] == pytest.approx(13.5)
+    assert out["net"] == pytest.approx(-18.5)
+
+
+def test_same_coin_hedge_and_basis():
+    d = flat()
+    d.loc[2, ["spot_close", "close"]] = [131., 130.]
+    out = evaluate(d, "SOLUSDT")
+    assert out["basis"] == pytest.approx(25)
+    assert out["net"] == pytest.approx(25 + 2.5 - out["costs"])
+
+
+def test_adverse_mark_wipes_collateral_even_if_close_recovers():
+    d = flat()
+    d.loc[1, "mark_high"] = 400.
+    out = evaluate(d, "BTCUSDT")
+    assert out["exit"] == "MARGIN_BREACH"
+    assert out["net"] is None and not passes([out])
+
+
+def test_unwind_uses_next_open_and_boundary_settlement():
+    d = flat()
+    d.loc[1, ["mark_high", "mark_close"]] = 251.
+    d.loc[2, ["spot_open", "open", "mark_open", "mark_high"]] = 252.
+    d.loc[2, "mark_high"] = 500.
+    d.loc[2, "spot_close"] = 1.
+    out = evaluate(d, "BTCUSDT")
+    assert out["exit"] == "DE_RISK"
+    assert out["basis"] == 0.
+    assert out["funding"] == pytest.approx(2.5)
+    assert out["costs"] == pytest.approx(25 * (100 + 252) * .0019)
+
+
+@pytest.mark.parametrize("key,bad", [("open", 0), ("mark_high", float("nan")),
+                                      ("funding_per_unit", float("inf")), ("spot_close", -5)])
+def test_invalid_data_rejected(key, bad):
+    d = flat()
+    d.loc[1, key] = bad
+    with pytest.raises(ValueError):
+        evaluate(d, "BTCUSDT")
+
+
+def test_spot_microsecond_conversion_preserves_grid():
+    grid = flat().timestamp
+    ms = [int(t.timestamp() * 1000) for t in grid]
+    for ticks in (ms, [x * 1000 for x in ms]):
+        price_grid(pd.Series(ticks), grid)
+    for wrong in (ms[:-1], ms[::-1], [ms[0], ms[0], ms[2]], [x * 1000 + 1 for x in ms]):
+        with pytest.raises(ValueError):
+            price_grid(pd.Series(wrong), grid)
+
+
+def monthly_bars():
+    grid = pd.date_range("2025-01-01", "2025-03-02", freq="4h", tz="UTC")
+    frame = pd.concat([flat().iloc[[0]]] * len(grid), ignore_index=True)
+    frame["timestamp"] = grid
+    frame["funding_per_unit"] = 0.
+    return frame
+
+
+def test_decision_uses_only_settlements_strictly_before_open():
+    d = monthly_bars()
+    decision = 31 * 6
+    d.loc[decision, "funding_per_unit"] = 10.
+    out = evaluate(d, "BTCUSDT", policy="filtered")
+    assert out["entries"] == 1
+    assert out["first_entry"] == d.timestamp.iloc[59 * 6].isoformat()
+    assert out["funding"] == 0
+
+
+def test_inactive_account_is_flat_and_control_pays_costs():
+    d = monthly_bars()
+    cash = evaluate(d, "BTCUSDT", policy="filtered")
+    control = evaluate(d, "BTCUSDT", policy="continuous")
+    assert cash["net"] == cash["entries"] == cash["costs"] == 0
+    assert control["entries"] == 1 and control["net"] == pytest.approx(-9.5)
+
+
+def test_filter_exit_receives_settlement_then_exits_before_high():
+    d = monthly_bars()
+    d.loc[24, "funding_per_unit"] = .2
+    d.loc[59*6, "funding_per_unit"] = -.2
+    d.loc[59*6, "mark_high"] = 1000.
+    out = evaluate(d, "BTCUSDT", policy="filtered", stress=True)
+    assert out["funding"] == pytest.approx(-10)
+    assert out["net"] == pytest.approx(-23.5)
+    assert out["entries"] == 1 and out["exit"] == "FILTER"
+
+
+def test_de_risk_cannot_reenter_on_another_month():
+    d = monthly_bars()
+    d.loc[[24, 250], "funding_per_unit"] = .3
+    d.loc[210, ["mark_close", "mark_high"]] = 260.
+    out = evaluate(d, "BTCUSDT", policy="filtered")
+    assert out["entries"] == 1 and out["exit"] == "DE_RISK"
+    assert out["bar"] == d.timestamp.iloc[211].isoformat()
+
+
+def test_replication_requires_complete_matched_panels_and_cash_outperformance():
+    from carry_filter import screen, REPLICATION, PERIODS
+    rows = [dict(symbol=s, year=y, stress=True, policy=p, net=1, drawdown_pct=1,
+                 return_pct=1 if p == "filtered" else .5)
+            for s in REPLICATION for y in PERIODS for p in ("filtered", "continuous")]
+    assert all(s["qualified"] for s in screen(rows))
+    assert not screen(rows[1:])[0]["qualified"]
+    assert not screen(rows + [rows[0]])[0]["qualified"]
+    for change in ({"net": None}, {"drawdown_pct": 5.1}, {"return_pct": -2}):
+        assert not screen([dict(rows[0], **change)] + rows[1:])[0]["qualified"]
+
+
+def test_entries_and_full_round_trip_costs_repeat_after_an_exit():
+    d = monthly_bars()
+    grid = pd.date_range("2025-01-01", "2025-04-02", freq="4h", tz="UTC")
+    d = d.reindex(range(len(grid))).ffill()
+    d["timestamp"] = grid
+    d.loc[[24, 400], "funding_per_unit"] = .3
+    out = evaluate(d, "BTCUSDT", policy="filtered")
+    assert out["entries"] == 2
+    assert out["costs"] == pytest.approx((25 + 24.976) * .38)
+    assert out["funding"] == 0
+    assert out["net"] == pytest.approx(-out["costs"])
+
+
+def test_replication_report_serializes_real_ledger_numbers():
+    import json
+    import numpy as np
+    from carry_filter import screen, REPLICATION, PERIODS
+    rows = [dict(symbol=s, year=y, stress=True, policy=p, net=np.float64(-1),
+                 drawdown_pct=np.float64(1), return_pct=np.float64(-.01))
+            for s in REPLICATION for y in PERIODS for p in ("filtered", "continuous")]
+    assert json.loads(json.dumps(screen(rows), allow_nan=False))[0]["qualified"] is False
+
+
+def test_slippage_challenge_does_not_change_the_decision_threshold():
+    d = monthly_bars()
+    d.loc[24, "funding_per_unit"] = .181
+    # Trailing forecast of 54.3 bp just clears the 54 bp threshold.
+    # Extra slippage charges 1 bp on both entries and both exits.
+    base = evaluate(d, "ETHUSDT", True, policy="filtered")
+    worse = evaluate(d, "ETHUSDT", True, policy="filtered", extra_bps=1)
+    assert base["entries"] == worse["entries"] == 1
+    assert base["first_entry"] == worse["first_entry"]
+    assert worse["net"] == pytest.approx(base["net"] - 1)
+    for bad in [-1, float("nan"), float("inf")]:
+        with pytest.raises(ValueError):
+            evaluate(d, "ETHUSDT", True, policy="filtered", extra_bps=bad)
+
+
+def test_december_cash_delta_is_mark_to_market_without_reopening():
+    from carry_extension import compare
+    d = monthly_bars()
+    d.loc[24, "funding_per_unit"] = .2
+    d.loc[200, "funding_per_unit"] = .1
+    d.loc[310, "funding_per_unit"] = .2
+    result = compare(d.iloc[:300], d.iloc[300:], "BTCUSDT", "filtered", 0)
+    assert result["previous_net"] == pytest.approx(2.5 - 13.5)
+    assert result["incremental_net"] == pytest.approx(5)
+    assert result["extended"]["entries"] == 1
+    with pytest.raises(ValueError):
+        compare(d.iloc[:300], d.iloc[301:], "BTCUSDT", "filtered", 0)
