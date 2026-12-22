@@ -122,6 +122,7 @@ def test_actual_intake_and_worker_render_then_duplicate_is_held(lab):
         assert options["remix_bgm_track"]["sha256"] == review["music_sha256"]
         assert options["remix_caption_style"] == "animated_depth"
         assert options["remix_render_sha256"]
+        assert options["vetted_remix_signal_review"] == {"passed": True, "reason": "decoded_signal_review_passed"}
         assert probe.probe_media(job.output_path)["audio_stream_count"] == 1
         subprocess.run([settings.ffmpeg_bin, "-v", "error", "-xerror", "-i", job.output_path,
                         "-f", "null", "-"], check=True)
@@ -250,3 +251,43 @@ def test_vetted_music_staging_failure_never_falls_back_to_synth(lab, monkeypatch
         assert job.status == "failed" and "no substitute" in job.error
         assert not job.output_path and not fallback
         assert db.scalars(select(PublishJob)).all() == []
+
+
+@pytest.mark.parametrize("defect", ["black", "silent", "scan_unavailable"])
+def test_vetted_worker_holds_unusable_decoded_media(lab, monkeypatch, defect):
+    """Rights-approved inputs alone cannot certify a defective completed render."""
+    from app import worker
+    sessions, settings, _, _, _, _, api = lab
+    with sessions() as db:
+        out = run_workflow_cycle(db, settings, service=api)
+        assert out["queued"]
+        job_id = out["job_id"]
+        assert worker.claim_render_job(db) == job_id
+    if defect == "scan_unavailable":
+        monkeypatch.setattr(worker, "analyze_media_signals", lambda *a, **k: {"status":"unavailable"})
+    else:
+        def defective_render(input_path, output, preset, **kwargs):
+            # Create a valid, decodable container and full-duration streams, but
+            # strip either the visual content or audible mix. This is not an
+            # original video fallback: it is a synthetic adverse test renderer.
+            video = ("color=black:s=90x160:r=25:d=16" if defect == "black"
+                     else "testsrc2=s=90x160:r=25:d=16")
+            audio = ("anullsrc=r=48000:cl=mono" if defect == "silent"
+                     else "sine=frequency=440:sample_rate=48000:duration=16")
+            subprocess.run([settings.ffmpeg_bin, "-v", "error", "-y",
+                            "-f", "lavfi", "-i", video, "-f", "lavfi", "-i", audio,
+                            "-t", "16", "-af", "volume=2", "-c:v", "mpeg4",
+                            "-c:a", "aac", str(output)], check=True)
+            return str(output)
+        monkeypatch.setattr(worker, "render_video", defective_render)
+    worker.process_render_job(job_id)
+    with sessions() as db:
+        job = db.get(RenderJob, job_id)
+        assert job.status == "failed" and not job.output_path
+        assert "failed decoded signal QA" in job.error
+        if defect == "black":
+            assert "black_frames_detected" in job.error
+        elif defect == "scan_unavailable":
+            assert "signal_measurement_unavailable" in job.error
+        assert db.scalars(select(PublishJob)).all() == []
+        assert not list(settings.render_dir.glob("*.mp4"))

@@ -138,3 +138,24 @@ def test_audio_metrics_remain_partial_when_ffmpeg_omits_a_measurement():
         "true_peak_dbfs": -0.5,
         "clipped_samples": None,
     }
+
+
+def test_vetted_review_signal_gate_requires_complete_finite_evidence():
+    from app.services.media_quality import vetted_remix_signal_gate
+    base = {"status":"analyzed", "audio_analyzed":True,
+            "black_intervals":[], "silence_intervals":[],
+            "audio_metrics":{"status":"partial","integrated_loudness_lufs":-16.0,
+                             "true_peak_dbfs":-2.0,"clipped_samples":None}}
+    assert vetted_remix_signal_gate(base, 16.0) == (True, "decoded_signal_review_passed")
+    for value in [float("nan"),float("inf"),float("-inf"),True,"-2"]:
+        s = {**base, "audio_metrics":{**base["audio_metrics"], "true_peak_dbfs":value}}
+        assert not vetted_remix_signal_gate(s, 16.0)[0]
+    for s in [
+        {**base,"audio_analyzed":False},
+        {**base,"black_intervals":None},
+        {**base,"silence_intervals":[{"start_seconds":0,"end_seconds":float("nan"),"duration_seconds":2}]},
+        {**base,"audio_metrics":{**base["audio_metrics"], "clipped_samples":1}},
+        {**base,"black_intervals":[{"start_seconds":1,"end_seconds":3,"duration_seconds":2}]},
+        {**base,"silence_intervals":[{"start_seconds":1,"end_seconds":3,"duration_seconds":2}]},
+    ]:
+        assert not vetted_remix_signal_gate(s, 16.0)[0]

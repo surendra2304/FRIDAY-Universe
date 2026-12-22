@@ -40,7 +40,7 @@ from app.services.remix_captions import transcribe_remix_trim
 from app.services.viral_bgm import (
     render_cleared_remix_bed, require_current_remix_music_clearance, select_cleared_remix_track,
 )
-from app.services.media_quality import analyze_media_signals
+from app.services.media_quality import analyze_media_signals, vetted_remix_signal_gate
 from app.services.montage import render_montage
 from app.services.peers import post_friday_task_completion, post_peer_json
 from app.services.probe import probe_media
@@ -483,13 +483,19 @@ def _verify_rendered_video(rendered_path: str, expected: Path, options: dict) ->
             raise ValueError("Rendered Shorts output unable to decode for review")
     # A retry must not inherit an older attempt's measurements.
     options.pop("signal_analysis", None)
+    options.pop("vetted_remix_signal_review", None)
     try:
         options["signal_analysis"] = analyze_media_signals(
             str(expected), ffmpeg_bin=settings.ffmpeg_bin,
             actual_duration=duration, audio_stream_count=int(meta.get("audio_stream_count") or 0),
         )
     except Exception as exc:
-        log.debug("Render signal scan unavailable: %s", exc)
+        log.debug("Render signal scan unavailable: %s", type(exc).__name__)
+    if options.get("remix_vetted_review"):
+        passed, reason = vetted_remix_signal_gate(options.get("signal_analysis"), duration)
+        if not passed:
+            raise ValueError(f"Vetted Shorts render failed decoded signal QA: {reason}")
+        options["vetted_remix_signal_review"] = {"passed": True, "reason": reason}
     return meta
 
 

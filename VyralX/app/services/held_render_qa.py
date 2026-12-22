@@ -63,6 +63,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 import subprocess
 from pathlib import Path
@@ -241,7 +242,7 @@ def measure_segment_rms_dbfs(
         value = float(match.group(1))
     except ValueError:
         return None
-    return value if value == value else None  # NaN guard
+    return value if math.isfinite(value) else None
 
 
 def _mean(values: list[float]) -> float | None:
@@ -268,12 +269,17 @@ def loudness_gate(signals: dict[str, Any]) -> tuple[bool, str, dict[str, Any]]:
             reason = f"loudness_unmeasured:{signals['error_type']}"
         return False, reason, detail
     metrics = signals.get("audio_metrics") or {}
+    if not isinstance(metrics, dict):
+        return False, "loudness_unmeasured", detail
     loudness = metrics.get("integrated_loudness_lufs")
     peak = metrics.get("true_peak_dbfs")
     detail["integrated_loudness_lufs"] = loudness
     detail["true_peak_dbfs"] = peak
-    detail["clipped_samples"] = metrics.get("clipped_samples")
-    if loudness is None or peak is None:
+    reported_clipping = metrics.get("clipped_samples")
+    detail["clipped_samples"] = reported_clipping if type(reported_clipping) is int and reported_clipping >= 0 else None
+    if not media_quality.is_finite_measurement(loudness) or not media_quality.is_finite_measurement(peak):
+        detail["integrated_loudness_lufs"] = None
+        detail["true_peak_dbfs"] = None
         return False, "loudness_unmeasured", detail
     if not (LOUDNESS_MIN_LUFS <= loudness <= LOUDNESS_MAX_LUFS):
         return False, "loudness_out_of_range", detail
@@ -311,22 +317,32 @@ def bgm_gate(
         "voiceless_mean_dbfs": None,
         "voiced_segments": 0,
         "voiceless_segments": 0,
-        "silence_intervals": silence_intervals or [],
+        "silence_intervals": [],
         "silent_voiceless_gaps": [],
         "bgm_source": None,
     }
-    try:
-        has_audio = int(audio_stream_count) > 0
-    except (TypeError, ValueError):
-        has_audio = False
+    has_audio = type(audio_stream_count) is int and audio_stream_count > 0
     if not has_audio:
         return False, "no_audio_stream", detail
+    if not media_quality.is_finite_measurement(duration) or duration <= 0:
+        return False, "bgm_unmeasured", detail
+    if not isinstance(events, list) or (silence_intervals is not None and not isinstance(silence_intervals, list)):
+        return False, "bgm_unmeasured", detail
+    def valid_interval(row, start_key, end_key):
+        if not isinstance(row, dict):
+            return False
+        start, end = row.get(start_key), row.get(end_key)
+        return (
+            media_quality.is_finite_measurement(start) and media_quality.is_finite_measurement(end)
+            and 0 <= start < end <= duration + 0.25
+        )
+    if not all(valid_interval(row, "start", "end") for row in events) or not all(
+        valid_interval(row, "start_seconds", "end_seconds") for row in (silence_intervals or [])
+    ):
+        return False, "bgm_unmeasured", detail
     voiced, voiceless = voiced_segments(events, duration)
-    silence = [
-        (float(s.get("start_seconds", -1)), float(s.get("end_seconds", -1)))
-        for s in (silence_intervals or [])
-        if isinstance(s, dict)
-    ]
+    detail["silence_intervals"] = [dict(s) for s in (silence_intervals or [])]
+    silence = [(s["start_seconds"], s["end_seconds"]) for s in (silence_intervals or [])]
 
     def _overlaps_silence(start: float, end: float) -> bool:
         return any(s_start < end and start < s_end
@@ -342,14 +358,16 @@ def bgm_gate(
             return False, "bgm_absent_voiceless", detail
         return False, "bgm_unmeasured", detail
     measure_fn = measure or measure_segment_rms_dbfs
-    voiced_rms = [
-        value for (start, end) in voiced
-        if (value := measure_fn(render_path, start, end,
-                                ffmpeg_bin=ffmpeg_bin)) is not None
-    ]
+    def finite_rms(start, end):
+        try:
+            value = measure_fn(render_path, start, end, ffmpeg_bin=ffmpeg_bin)
+        except Exception:
+            return None
+        return value if media_quality.is_finite_measurement(value) else None
+    voiced_rms = [finite_rms(start, end) for start, end in voiced]
     gap_results = []
     for (start, end) in voiceless:
-        rms = measure_fn(render_path, start, end, ffmpeg_bin=ffmpeg_bin)
+        rms = finite_rms(start, end)
         gap_results.append({
             "start_seconds": round(start, 3),
             "end_seconds": round(end, 3),
@@ -358,7 +376,7 @@ def bgm_gate(
         })
     detail["voiced_segments"] = len(voiced)
     detail["voiceless_segments"] = len(voiceless)
-    detail["voiced_mean_dbfs"] = _mean(voiced_rms)
+    detail["voiced_mean_dbfs"] = _mean([x for x in voiced_rms if x is not None])
     detail["voiceless_mean_dbfs"] = _mean(
         [g["rms_dbfs"] for g in gap_results if g["rms_dbfs"] is not None])
     detail["voiceless_gaps"] = gap_results
@@ -366,7 +384,7 @@ def bgm_gate(
         g for g in gap_results if g["silent"] or g["rms_dbfs"] is None
         or g["rms_dbfs"] <= BGM_FLOOR_DBFS
     ]
-    if detail["voiced_mean_dbfs"] is None or detail["voiceless_mean_dbfs"] is None:
+    if any(value is None for value in voiced_rms) or any(g["rms_dbfs"] is None for g in gap_results) or detail["voiced_mean_dbfs"] is None or detail["voiceless_mean_dbfs"] is None:
         return False, "bgm_unmeasured", detail
     if detail["silent_voiceless_gaps"]:
         return False, "bgm_absent_voiceless", detail
@@ -510,7 +528,9 @@ def caption_gate(
     detections = sampler(render_path, duration, **(sampler_kwargs or {}))
     if detections is None:
         return False, "caption_gate_unmeasured", detail
-    ok, reason = viral_quality.caption_track_gate(detections)
+    ok, reason = viral_quality.caption_track_gate(detections, duration=duration)
+    if reason == "caption_measurement_invalid":
+        return False, reason, detail
     detail["detections"] = detections
     detail["tracks"] = viral_quality.count_caption_tracks(detections)
     return ok, reason, detail

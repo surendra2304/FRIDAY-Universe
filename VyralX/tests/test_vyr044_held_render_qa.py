@@ -373,3 +373,32 @@ def test_measure_segment_rms_dbfs_missing_file_returns_none(tmp_path):
         tmp_path / "nope.mp4", 0.0, 2.0) is None
     assert hrq.measure_segment_rms_dbfs(
         tmp_path / "nope.mp4", 2.0, 2.0) is None
+
+
+def test_invalid_numeric_audio_evidence_never_passes():
+    for bad in (float("nan"), float("inf"), float("-inf"), True, "-18"):
+        assert hrq.loudness_gate(_signals(-14, bad))[0] is False
+        assert hrq.loudness_gate(_signals(bad, -2))[0] is False
+        assert hrq.bgm_gate("render.mp4", _events(), 12.0,
+                            measure=_measure_factory(-16, bad))[0] is False
+    # One good voiced window must not mask an unmeasured one.
+    def measure(path, start, end, **kwargs):
+        return None if start == 8.0 else -20.0
+    assert hrq.bgm_gate("render.mp4", _events(), 12.0, measure=measure)[0] is False
+    assert hrq.bgm_gate("render.mp4", _events(), 12.0,
+                        silence_intervals=[{"start_seconds":float("nan"),"end_seconds":6}],
+                        measure=_measure_factory(-18,-25))[0] is False
+
+
+def test_held_qa_rejects_partially_invalid_caption_evidence():
+    good = {"y":0.85,"start":0.0,"end":1.0,"text":"Good caption"}
+    for bad in (
+        {"y":0.85,"start":float("nan"),"end":1.0,"text":"hidden second caption"},
+        {"y":0.85,"start":0.5,"end":30.0,"text":"out of clip"},
+        {"y":0.85,"start":0.5,"end":0.5,"text":"zero-length"},
+        {"y":0.85,"start":True,"end":2.0,"text":"boolean timestamp"},
+        "not a detection",
+    ):
+        ok, reason, detail = hrq.caption_gate("render.mp4", 12.0, sampler=lambda *a: [good,bad])
+        assert (ok, reason) == (False, "caption_measurement_invalid")
+        assert detail["tracks"] is None
