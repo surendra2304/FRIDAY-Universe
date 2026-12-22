@@ -97,9 +97,11 @@ def lab(tmp_path, monkeypatch):
     engine.dispose()
 
 
-def test_actual_intake_and_worker_render_then_duplicate_is_held(lab):
+def test_actual_intake_and_worker_render_then_duplicate_is_held(lab, monkeypatch):
+    # Server5 runs Python 3.10, which has no hashlib.file_digest.
+    monkeypatch.delattr(hashlib, "file_digest", raising=False)
     from app import main, worker
-    sessions, settings, _, review, _, _, api = lab
+    sessions, settings, _, review, _, track, api = lab
     with sessions() as db:
         result = main.run_approved_short_remix_workflow(db)
         assert result["status"] == "queued_for_review" and result["queued"]
@@ -131,6 +133,17 @@ def test_actual_intake_and_worker_render_then_duplicate_is_held(lab):
         assert any("duplicate prohibited" in row["reason"] for row in repeated["decisions"])
         assert len(db.scalars(select(RenderJob)).all()) == 1
         assert db.scalars(select(PublishJob)).all() == []
+        # Approval-time checks must use the same portable exact-byte digest.
+        from app.services.viral_bgm import require_current_remix_music_clearance
+        from app.services.viral_repurposer import remix_file_matches_review
+        from pathlib import Path
+        assert remix_file_matches_review(job.output_path, options)
+        require_current_remix_music_clearance(options, settings)
+        Path(job.output_path).write_bytes(Path(job.output_path).read_bytes() + b"tampered")
+        assert not remix_file_matches_review(job.output_path, options)
+        track.write_bytes(track.read_bytes() + b"tampered")
+        with pytest.raises(ValueError, match="music clearance or file changed"):
+            require_current_remix_music_clearance(options, settings)
     assert all(params["videoLicense"] == "creativeCommon"
                for name, params in api.calls if name == "search")
 
@@ -163,7 +176,8 @@ def test_fail_closed_without_a_valid_reviewed_asset(lab, failure):
 
 
 @pytest.mark.parametrize("change", ["review_revoked", "music_changed", "source_changed", "queue_tamper"])
-def test_worker_rechecks_approval_and_bytes_before_render(lab, change):
+def test_worker_rechecks_approval_and_bytes_before_render(lab, change, monkeypatch):
+    monkeypatch.delattr(hashlib, "file_digest", raising=False)
     from app import worker
     sessions, settings, manifest, review, video, track, api = lab
     with sessions() as db:

@@ -1,11 +1,11 @@
 """Find popular, short-length leads. Discovery never downloads or uploads media."""
 from __future__ import annotations
 
-import hashlib
 from pathlib import Path
 import re
 from urllib.parse import parse_qs, urlsplit
 
+from app.services.media_digest import stream_sha256
 from app.services.discovery import discover_youtube_videos
 
 
@@ -69,7 +69,7 @@ def remix_file_matches_review(path: str | Path, options: dict) -> bool:
         return False
     try:
         with Path(path).open("rb") as stream:
-            return hashlib.file_digest(stream, "sha256").hexdigest() == expected
+            return stream_sha256(stream) == expected
     except OSError:
         return False
 

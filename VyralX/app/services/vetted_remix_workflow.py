@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Asset, RenderJob, Source
 from app.schemas import CaptionSegment
+from app.services.media_digest import stream_sha256
 from app.services.probe import probe_media
 from app.services.rights import source_is_publishable
 from app.services.shorts_queue import ExistingShortRemixRequest, enqueue_existing_short_remix
@@ -153,7 +154,7 @@ def _file_digest(path: Path, settings) -> str:
         if not path.is_file() or not 0 < path.stat().st_size <= settings.max_upload_mb * 1024 * 1024:
             raise ReviewBlocked("Approved media is missing or outside size limit")
         with path.open("rb") as stream:
-            return hashlib.file_digest(stream, "sha256").hexdigest()
+            return stream_sha256(stream)
     except OSError:
         raise ReviewBlocked("Approved media cannot be read") from None
 

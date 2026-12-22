@@ -49,6 +49,7 @@ from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Any
 
+from app.services.media_digest import stream_sha256
 from app.config import get_settings
 
 log = logging.getLogger("vyralx.viral_bgm")
@@ -330,7 +331,7 @@ def require_current_remix_music_clearance(options: dict, settings: Any = None) -
                        for k in ("file", "title", "artist", "sha256", "evidence_url")):
                     continue
                 with candidate["path"].open("rb") as music:
-                    if hashlib.file_digest(music, "sha256").hexdigest() == candidate["sha256"]:
+                    if stream_sha256(music) == candidate["sha256"]:
                         return
         except (OSError, TypeError, ValueError, RuntimeError):
             pass  # An unreadable or malformed catalog is not proof of current clearance.

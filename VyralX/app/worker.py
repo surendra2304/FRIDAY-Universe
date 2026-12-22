@@ -20,6 +20,7 @@ from pathlib import Path
 from sqlalchemy import and_, case, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.services.media_digest import stream_sha256
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
 from app.media_store import (
@@ -751,7 +752,7 @@ def process_render_job(job_id: int) -> None:
                 if not final_meta.get("audio_stream_count"):
                     raise ValueError("The Shorts remix output has no audio track")
                 with output.open("rb") as stream:
-                    options["remix_render_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
+                    options["remix_render_sha256"] = stream_sha256(stream)
             job.output_path = str(output)
             job.options_json = json.dumps(options, ensure_ascii=False)
             job.status = "completed"
