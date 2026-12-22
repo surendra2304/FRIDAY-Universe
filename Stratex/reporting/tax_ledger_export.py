@@ -34,6 +34,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 import os
 from datetime import datetime, timezone
 from typing import Any, Iterable, Optional
@@ -53,7 +54,7 @@ CSV_COLUMNS = [
     "trade_id", "date_open", "date_close", "venue", "instrument", "side",
     "quantity", "entry_price", "exit_price", "proceeds", "cost_basis",
     "fees", "gross_pnl", "realized_pnl", "currency", "strategy",
-    "entry_order_id", "exit_order_id", "exit_reason",
+    "entry_order_id", "exit_order_id", "exit_reason", "missing_fields",
 ]
 
 _QUOTE_SUFFIXES = ("USDT", "USDC", "BUSD", "USD", "EUR", "GBP", "JPY", "BTC", "ETH")
@@ -84,11 +85,23 @@ def venue_from_source(source: str) -> str:
     return (source or "Unknown").strip() or "Unknown"
 
 
-def _f(value: Any, default: float = 0.0) -> float:
+def _f(value: Any) -> float | None:
+    """Unknown, invalid and nonfinite values are never reported as zero."""
+    if isinstance(value, bool):
+        return None
     try:
-        return float(value)
-    except (TypeError, ValueError):
-        return default
+        number = float(value)
+        return number if math.isfinite(number) else None
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _rounded(value: float | None) -> float | None:
+    return round(value, 8) if value is not None and math.isfinite(value) else None
+
+
+def _product(left: float | None, right: float | None) -> float | None:
+    return _rounded(left * right) if left is not None and right is not None else None
 
 
 def _epoch_to_iso(value: Any) -> str:
@@ -175,20 +188,26 @@ def build_tax_rows(records: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     """
     rows: list[dict[str, Any]] = []
     for rec in records:
+        if not isinstance(rec, dict) or rec.get('record_type') not in (None, 'FILL'):
+            continue
         symbol = str(rec.get("symbol") or "")
         if not symbol:
             continue  # not a trade record (e.g. balance/risk event rows)
         # Daemon ledger uses `qty`; testnet uses `quantity`.
         qty_raw = rec.get("quantity") if rec.get("quantity") is not None \
             else rec.get("qty")
-        quantity = abs(_f(qty_raw))
+        raw_quantity = _f(qty_raw)
+        quantity = abs(raw_quantity) if raw_quantity is not None else None
         entry_price = _f(rec.get("entry_price"))
         exit_price = _f(rec.get("exit_price"))
-        fees = abs(_f(rec.get("fees")))
+        raw_fees = _f(rec.get("fees"))
+        fees = abs(raw_fees) if raw_fees is not None else None
         gross = _f(rec.get("gross_pnl", rec.get("pnl")))
-        # Prefer the ledger's own net figure; otherwise derive it.
-        net = _f(rec.get("net_pnl"), default=gross - fees) \
-            if rec.get("net_pnl") is not None else gross - fees
+        # Derive net only when both prerequisites are observed. An explicit
+        # malformed net is not silently replaced with a derived number.
+        net = _f(rec.get("net_pnl")) if rec.get("net_pnl") is not None else (
+            gross - fees if gross is not None and fees is not None else None
+        )
         _, currency = split_instrument(symbol)
         # Dates: testnet ISO timestamps, else daemon epoch entry/exit time.
         date_open = str(rec.get("timestamp") or "") \
@@ -202,7 +221,7 @@ def build_tax_rows(records: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
                        or "")
         if not trade_id:
             trade_id = _derived_trade_id(rec)
-        rows.append({
+        row = {
             "trade_id": trade_id,
             "date_open": date_open,
             "date_close": date_close,
@@ -213,42 +232,69 @@ def build_tax_rows(records: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
             "quantity": quantity,
             "entry_price": entry_price,
             "exit_price": exit_price,
-            "proceeds": round(quantity * exit_price, 8),
-            "cost_basis": round(quantity * entry_price, 8),
-            "fees": round(fees, 8),
-            "gross_pnl": round(gross, 8),
-            "realized_pnl": round(net, 8),
+            "proceeds": _product(quantity, exit_price),
+            "cost_basis": _product(quantity, entry_price),
+            "fees": _rounded(fees),
+            "gross_pnl": _rounded(gross),
+            "realized_pnl": _rounded(net),
             "currency": currency,
             "strategy": str(rec.get("strategy") or ""),
-            "entry_order_id": str(rec.get("order_id") or ""),
+            "entry_order_id": str(rec.get("entry_order_id") or (rec.get("order_id") if rec.get("quantity") is not None else "") or ""),
             "exit_order_id": str(rec.get("exit_order_id") or ""),
             "exit_reason": str(rec.get("exit_reason") or ""),
-        })
+        }
+        row["missing_fields"] = ",".join(k for k, v in row.items() if v is None or v == "" or (k == "venue" and v == "Unknown"))
+        rows.append(row)
     rows.sort(key=lambda r: (r["date_close"], r["trade_id"]))
     return rows
 
 
 def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """Aggregate totals per venue / instrument / tax year (pure function)."""
-    def _bucket(key_fn):
-        out: dict[str, dict[str, float]] = {}
-        for row in rows:
-            key = key_fn(row) or "Unknown"
-            bucket = out.setdefault(key, {"trades": 0, "fees": 0.0, "realized_pnl": 0.0})
-            bucket["trades"] += 1
-            bucket["fees"] = round(bucket["fees"] + row["fees"], 8)
-            bucket["realized_pnl"] = round(bucket["realized_pnl"] + row["realized_pnl"], 8)
+    """Report only complete monetary totals with a single known quote label.
+
+    Keep known partial sums explicitly named; a missing fee is not a zero fee.
+    No conversion across currency labels is attempted.
+    """
+    def _totals(group):
+        currencies = {r["currency"] for r in group}
+        compatible = not group or (len(currencies) == 1 and "" not in currencies)
+        out = {"trades": len(group),
+               "incomplete_rows": sum(bool(r.get("missing_fields")) for r in group),
+               "currency": next(iter(currencies)) if compatible and group else None}
+        for field in ("fees", "realized_pnl"):
+            valid = [r[field] for r in group if r[field] is not None]
+            missing = len(group) - len(valid)
+            known = _rounded(sum(valid)) if compatible else None
+            out[field] = known if not missing else None
+            out["known_" + field] = known
+            out["missing_" + field] = missing
         return out
 
+    def _bucket(key_fn):
+        groups = {}
+        for row in rows:
+            groups.setdefault(key_fn(row) or "Unknown", []).append(row)
+        return {key: _totals(group) for key, group in groups.items()}
+
+    total = _totals(rows)
     return {
-        "trades": len(rows),
-        "total_fees": round(sum(r["fees"] for r in rows), 8),
-        "total_realized_pnl": round(sum(r["realized_pnl"] for r in rows), 8),
+        "trades": total["trades"],
+        "incomplete_rows": total["incomplete_rows"],
+        "total_fees": total["fees"],
+        "total_realized_pnl": total["realized_pnl"],
+        "currency": total["currency"],
+        "known_fees": total["known_fees"],
+        "known_realized_pnl": total["known_realized_pnl"],
+        "missing_fees": total["missing_fees"],
+        "missing_realized_pnl": total["missing_realized_pnl"],
+        "by_currency": _bucket(lambda r: r["currency"]),
         "by_venue": _bucket(lambda r: r["venue"]),
         "by_instrument": _bucket(lambda r: r["instrument"]),
         "by_year": _bucket(lambda r: (r["date_close"] or "")[:4]),
         "method_note": ("Per-trade realised P&L as recorded in Stratex's fill "
-                        "ledger; not FIFO/LIFO lot matching; not tax advice."),
+                        "ledger; currency labels derived from instrument quotes; "
+                        "not converted or verified settlement denominations; "
+                        "not FIFO/LIFO lot matching; not tax advice."),
     }
 
 
