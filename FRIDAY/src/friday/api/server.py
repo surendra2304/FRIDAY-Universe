@@ -1423,25 +1423,36 @@ def _probe_disk() -> tuple[float | None, str, bool]:
 
 
 def _peers_mesh_state() -> str:
-    """Truthful mesh-connectivity claim for the health payload (TASK-OBS-003).
+    """Report configured vs observed peer connectivity without probing live peers.
 
-    "connected" is earned only by evidence: at least one mesh outcome in a
-    COMPLETED/SUCCESS state recorded by this process (the live mesh reported
-    CONFIGURED-BUT-UNVERIFIED with zero observed peer responses while /health
-    claimed "connected" unconditionally). A configured mesh with no observed
-    peer outcome reports "configured_unverified"; a mesh that cannot even be
-    inspected reports "unavailable". Never a hardcoded claim.
+    Only a recorded verified COMPLETED receipt from the real HTTP transport
+    earns "connected". This is historical in-process evidence of at least one
+    peer response, not a claim that every peer is healthy now. A configured
+    mesh with no such proof is "configured_unverified".
     """
     try:
         mesh_status = get_mesh().status()
+        peers = mesh_status.get("peers") or []
+        configured = any(
+            isinstance(peer, dict)
+            and isinstance(peer.get("base_url"), str)
+            and bool(peer["base_url"].strip())
+            for peer in peers
+        )
+        if not configured or not mesh_status.get("transport"):
+            return "unavailable"
+        counts = mesh_status.get("state_counts") or {}
+        completed = counts.get("COMPLETED", 0) if isinstance(counts, dict) else 0
+        if (
+            mesh_status["transport"] == "HttpTransport"
+            and isinstance(completed, int)
+            and not isinstance(completed, bool)
+            and completed > 0
+        ):
+            return "connected"
+        return "configured_unverified"
     except Exception:
         return "unavailable"
-    peers = mesh_status.get("peers") or []
-    if not peers:
-        return "unavailable"
-    if not mesh_status.get("transport"):
-        return "unavailable"
-    return "config_verified"
 
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])
@@ -1516,11 +1527,16 @@ async def health_check() -> JSONResponse:
         )
 
     mesh_state = _peers_mesh_state()
-    if mesh_state == "config_verified":
+    if mesh_state == "connected":
         peer_mesh = _capability_entry(
-            "ok", "mesh config verified: URL and peer list readable"
+            "ok", "verified completed peer receipt observed in this process; current fleet reachability not probed"
         )
-    else:  # "unavailable" — the mesh cannot even be inspected.
+    elif mesh_state == "configured_unverified":
+        peer_mesh = _capability_entry(
+            "unknown", "peer URL configured; no verified live completion observed in this process",
+            "CONFIG_UNVERIFIED",
+        )
+    else:  # "unavailable" — no usable peer configuration or status.
         peer_mesh = _capability_entry(
             "unknown",
             "mesh status not inspectable in-process (no URL or peers)",
