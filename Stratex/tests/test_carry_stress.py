@@ -254,3 +254,55 @@ def test_rotation_pays_boundary_only_on_the_outgoing_side():
     result = simulate(p)
     assert [m["funding"] for m in result["months"]] == [-5., 0.]
     assert result["net"] == pytest.approx(-9)
+
+
+def _family_bars():
+    d = pd.DataFrame({"timestamp": pd.date_range("2024-01-01", periods=240, freq="4h", tz="UTC"),
+                      "open": 100., "high": 101., "low": 99., "close": 100.,
+                      "volume": 100., "taker_buy_volume": 50., "funding_per_unit": 0.})
+    return d
+
+
+def test_family_no_signal_leakage():
+    from family_screen import features
+    d = _family_bars()
+    d.loc[198, "close"] = 105
+    initial = features(d).iloc[200]
+    assert initial.momentum == initial.breakout == 1 and initial.reversion == -1
+    d.loc[199:, ["close", "funding_per_unit", "volume"]] = 999
+    pd.testing.assert_series_equal(initial, features(d).iloc[200])
+
+
+def test_family_stop_gap_and_boundary_funding():
+    from family_screen import episode
+    d = _family_bars()
+    d.loc[200, "funding_per_unit"] = 100
+    d.loc[202, "funding_per_unit"] = .25
+    d.loc[202, ["open", "low"]] = 90
+    x = episode(d, 200, 1, 2, .01, True)
+    assert x["exit_bar"] == 2 and x["price"] == 90
+    assert x["net"] == pytest.approx(x["units"] * (-10 - .5 - .002 * 190))
+    assert x["net"] == pytest.approx(x["path"][-1])
+    assert x["net"] < -10
+
+
+def test_family_short_no_stop_and_no_terminal_lookahead():
+    from family_screen import episode
+    d = _family_bars()
+    d.loc[218, ["high", "funding_per_unit"]] = [200, .5]
+    x = episode(d, 200, -1, 2, .01, True)
+    assert x["exit_bar"] == 18 and x["net"] == pytest.approx(.1 * x["units"])
+
+
+def test_family_selector_ignores_unsettled_and_holdout_rows():
+    from family_screen import select, DEV
+    month = pd.Timestamp("2026-01-01", tz="UTC")
+    rows = [dict(symbol=s, family="momentum", regime="trend", start=month-pd.Timedelta(days=7),
+                 end=month-pd.Timedelta(days=4), net=1.) for s in DEV for _ in range(10)]
+    assert select(rows, month, "trend") == "momentum"
+    for r in rows:
+        r["end"] = month
+    assert select(rows, month, "trend") == "cash"
+    for r in rows:
+        r.update(symbol="ADAUSDT", end=month-pd.Timedelta(days=1))
+    assert select(rows, month, "trend") == "cash"
