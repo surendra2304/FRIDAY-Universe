@@ -497,6 +497,10 @@ class _SleeveOrderResult:
 
 
 class _SleeveAdapter:
+    def demo_addition_fits(self, *args):
+        # This test isolates sizing on an approved target. Real Binance rejects unbounded adds.
+        return True
+
     def __init__(self):
         self.orders = []
         self.min_notionals = {s: 5.0 for s in SYMS}
