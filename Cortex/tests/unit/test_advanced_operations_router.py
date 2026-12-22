@@ -169,7 +169,5 @@ def test_experiment_promote_endpoint():
         json={"experiment_id": "exp_hero_v3", "winning_variant": "variant_dark"},
         headers=_auth_headers(Role.CORTEX_ADMIN, tenant_id="tenant_test"),
     )
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["status"] in {"promoted", "concluded"}
-    assert data["winning_variant"] == "variant_dark"
+    assert resp.status_code == 404
+    assert resp.json()["detail"]["code"] == "experiment_not_found"

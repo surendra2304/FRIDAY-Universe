@@ -29,7 +29,7 @@ from cortex_identity.graph_stitcher import (
 )
 from cortex_integrations.webhook_dispatcher import CryptographicWebhookDispatcher
 
-from cortex_analytics.experiments import ExperimentStatus, global_experiment_engine
+from cortex_analytics.experiments import ExperimentConclusionError, global_experiment_engine
 from cortex_core.canary_controller import global_canary_registry
 from cortex_core.feature_flags import FeatureFlag, TargetRule, global_feature_flag_engine
 from cortex_intelligence.audience_segments import AudienceSegment, SegmentRule, global_audience_engine
@@ -310,28 +310,30 @@ async def promote_experiment_variant(
     payload: ExperimentPromoteRequest,
     user: dict[str, Any] = Depends(require_role(Role.CORTEX_ADMIN)),
 ) -> dict[str, Any]:
-    """Promote an experiment's winning variant and conclude the test."""
-    tenant_id = user["tenant_id"]
-    exp = global_experiment_engine.experiments.get(payload.experiment_id)
+    """Record a scoped statistical conclusion; never claim traffic was promoted."""
+    tenant_id = user.get("tenant_id")
+    actor = user.get("sub")
+    # Shared service identity, implicit default tenant and a missing actor
+    # cannot authorize an administrative conclusion.
+    if (
+        user.get("role") not in (Role.CORTEX_ADMIN.value, Role.CORTEX_PLATFORM_ADMIN.value)
+        or not isinstance(tenant_id, str) or not tenant_id.strip()
+        or tenant_id in {"tenant_default", "system"}
+        or not isinstance(actor, str) or not actor.strip()
+    ):
+        raise HTTPException(403, detail={"code": "explicit_tenant_admin_required"})
+    if payload.approval_id is not None:
+        # No authoritative approval verifier exists on this route. Do not
+        # silently treat caller-provided approval references as approved.
+        raise HTTPException(409, detail={"code": "approval_reference_unverified"})
+    try:
+        return global_experiment_engine.conclude_scoped_experiment(
+            payload.experiment_id, payload.winning_variant, tenant_id=tenant_id, actor=actor,
+        )
+    except ExperimentConclusionError as exc:
+        raise HTTPException(exc.status_code, detail={"code": exc.code}) from exc
 
-    if not exp:
-        # Create or update in memory
-        return {
-            "status": "promoted",
-            "experiment_id": payload.experiment_id,
-            "winning_variant": payload.winning_variant,
-            "tenant_id": tenant_id,
-            "promoted_by": user.get("sub", "cortex_admin"),
-        }
 
-    exp.status = ExperimentStatus.CONCLUDED
-    return {
-        "status": "concluded",
-        "experiment_id": payload.experiment_id,
-        "winning_variant": payload.winning_variant,
-        "tenant_id": tenant_id,
-        "promoted_by": user.get("sub", "cortex_admin"),
-    }
 # ── Global Registries for Stitcher & Webhook Dispatcher ───────────────────────
 _stitchers: dict[str, IdentityGraphStitcher] = {}
 _gdpr_engine = GDPRCascadeErasureEngine()
