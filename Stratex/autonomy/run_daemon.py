@@ -993,6 +993,10 @@ class StratexTradingEngine:
             logger.warning("[STRATEX] Daily loss limit hit, skipping scan")
             return results
 
+        # Refresh after exit management, before any lane can increase risk.
+        if not self._refresh_exclusions():
+            return results
+
         # TASK-STR-FWD-021: overlay entries/increases, only once the
         # daily-loss gate above has passed.
         self._manage_overlay_positions(allow_entries=True)
@@ -1071,7 +1075,7 @@ class StratexTradingEngine:
                             if self.strategy_allowlist:
                                 if strat_name not in self.strategy_allowlist:
                                     continue
-                            elif strat_name in self.strategy_denylist:
+                            if strat_name in self.strategy_denylist:
                                 continue
 
                             # Governance gate (TASK-STR-SAFETY-001): the
@@ -3866,6 +3870,13 @@ class StratexTradingEngine:
     def _execute_checked_signal(self, venue: str, symbol: str, signal: dict, timeframe: str) -> bool:
         """Execute a trading signal on the venue."""
         try:
+            # A queued signal can outlive its eligibility at scan time.
+            if not self._refresh_exclusions() or any(
+                signal.get(key) in self.strategy_denylist
+                for key in ("strategy", "strategy_name")
+            ):
+                return False
+
             # Cross-process safety controls: the Telegram bot and the control API
             # write flags in separate processes, so the daemon must read them
             # from disk or /pause and /halt would be decorative.
@@ -4358,38 +4369,64 @@ class StratexTradingEngine:
             os.path.join(os.path.dirname(os.path.dirname(__file__)), "state", "strategy_denylist.json"),
         )
 
-    def _load_denylist(self) -> set:
-        """Read back the persisted denylist so pruned strategies stay pruned.
-
-        Never raises: a missing file means nothing was ever pruned; a
-        corrupt file degrades to an empty set with a loud warning (the
-        governance gate in the scan loop still applies independently).
-        """
-        path = self._denylist_path()
+    def _read_exclusions(self) -> set:
         try:
-            with open(path, "r", encoding="utf-8") as fh:
+            with open(self._denylist_path(), encoding="utf-8") as fh:
                 raw = json.load(fh)
         except FileNotFoundError:
             return set()
-        except Exception as e:
-            logger.warning(f"[STRATEX] Could not load strategy denylist {path}: {e}")
+        if not isinstance(raw, list) or any(
+            not isinstance(name, str) or not name.strip() or name != name.strip()
+            for name in raw
+        ):
+            raise ValueError("expected a list of nonblank strategy names")
+        return set(raw)
+
+    def _load_denylist(self) -> set:
+        # Let startup proceed for exit management. Entry paths recheck strictly.
+        try:
+            return self._read_exclusions()
+        except (OSError, ValueError) as exc:
+            logger.error("Cannot load strategy exclusions: %s", exc)
             return set()
-        names = {str(x) for x in raw if isinstance(x, str)} if isinstance(raw, list) else set()
-        if names:
-            logger.warning(
-                f"[STRATEX] Strategy denylist loaded from {path}: {sorted(names)}"
-            )
-        return names
+
+    def _refresh_exclusions(self) -> bool:
+        # Additive during a run. Clearing an exclusion requires a clean restart.
+        try:
+            if not hasattr(self, "strategy_denylist"):
+                self.strategy_denylist = set()
+            self.strategy_denylist.update(self._read_exclusions())
+            return True
+        except (OSError, ValueError) as exc:
+            logger.error("Invalid strategy exclusions, refusing entries: %s", exc)
+            return False
 
     def _persist_denylist(self) -> None:
-        """Write current denylist to STRATEX_STRATEGY_DENYLIST_FILE."""
+        """Serialize pruning writers and merge disk exclusions before replacing."""
+        import tempfile
         try:
-            path = self._denylist_path()
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as fh:
-                json.dump(sorted(self.strategy_denylist), fh, indent=2)
-        except Exception as e:
-            logger.debug(f"Denylist persist failed: {e}")
+            import fcntl
+
+            path = os.path.abspath(self._denylist_path())
+            directory = os.path.dirname(path)
+            os.makedirs(directory, exist_ok=True)
+            with open(path + ".lock", "a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                if not self._refresh_exclusions():
+                    return
+                with tempfile.NamedTemporaryFile(
+                    mode="w", encoding="utf-8", dir=directory, delete=False
+                ) as fh:
+                    try:
+                        json.dump(sorted(self.strategy_denylist), fh, indent=2)
+                        fh.flush()
+                        os.fsync(fh.fileno())
+                        os.replace(fh.name, path)
+                    finally:
+                        if os.path.exists(fh.name):
+                            os.unlink(fh.name)
+        except (ImportError, OSError, ValueError) as exc:
+            logger.error("Cannot persist strategy exclusions: %s", exc)
 
     # ------------------------------------------------------------------
     # Daemon heartbeat (consumed by dashboard /health, FRIDAY's
