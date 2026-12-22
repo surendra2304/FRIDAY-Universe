@@ -311,37 +311,44 @@ def _verify_snapshot_dir(snap_dir: Path, chain_log: Path | None) -> tuple[bool, 
     mode_m = stat.S_IMODE(manifest_path.stat().st_mode)
     check("manifest_readonly", not (mode_m & stat.S_IWUSR), f"(mode {oct(mode_m)})")
 
-    if chain_log is not None and chain_log.exists():
-        entries = _read_chain(chain_log)
-        wanted = manifest["snapshot_id"]
-        idx = next(
-            (i for i, e in enumerate(entries) if e.get("snapshot_id") == wanted), None
-        )
-        check("chain_entry_present", idx is not None)
-        if idx is not None:
-            entry = entries[idx]
-            check("chain_ledger_sha256", entry.get("ledger_sha256") == manifest["ledger_sha256"])
-            check(
-                "chain_canonical_sha256",
-                entry.get("canonical_content_sha256")
-                == manifest["canonical_content_sha256"],
-            )
-            prev = GENESIS
-            if idx > 0:
-                prev_line = json.dumps(entries[idx - 1], sort_keys=True)
-                prev = hashlib.sha256(prev_line.encode("utf-8")).hexdigest()
-            check("chain_link", entry.get("prev_chain_sha256") == prev)
-            # Full chain integrity from GENESIS to this entry.
-            chain_ok = True
-            expect = GENESIS
-            for e in entries[: idx + 1]:
-                if e.get("prev_chain_sha256") != expect:
+    # A locally consistent copy is NOT evidence of inclusion in the durable
+    # archive. Refuse unverifiable snapshot IDs and copied directories unless
+    # their hash-linked chain of original receipt bytes is available.
+    if chain_log is None or not chain_log.is_file():
+        check("chain_available", False)
+    else:
+        expected_prev = GENESIS
+        seen_ids: set[str] = set()
+        matching = []
+        chain_ok = True
+        with chain_log.open("rb") as fh:
+            for raw in fh:
+                if not raw.strip():
+                    continue
+                entry = json.loads(raw)
+                if not isinstance(entry, dict):
+                    raise ValueError("non-object chain receipt")
+                receipt_id = entry.get("snapshot_id")
+                if not isinstance(receipt_id, str) or not receipt_id or receipt_id in seen_ids:
                     chain_ok = False
-                    break
-                expect = hashlib.sha256(
-                    json.dumps(e, sort_keys=True).encode("utf-8")
-                ).hexdigest()
-            check("chain_intact_from_genesis", chain_ok)
+                else:
+                    seen_ids.add(receipt_id)
+                if entry.get("prev_chain_sha256") != expected_prev:
+                    chain_ok = False
+                if receipt_id == manifest.get("snapshot_id"):
+                    matching.append(entry)
+                # Writer hashes exact previous line bytes, not reconstructed
+                # JSON. Whitespace changes are changes in archive provenance.
+                expected_prev = hashlib.sha256(raw.rstrip(b"\n")).hexdigest()
+        check("chain_intact_from_genesis", chain_ok)
+        check("chain_entry_present", len(matching) == 1)
+        if len(matching) == 1:
+            entry = matching[0]
+            check("chain_ledger_sha256", entry.get("ledger_sha256") == manifest["ledger_sha256"])
+            check("chain_canonical_sha256", entry.get("canonical_content_sha256") == manifest["canonical_content_sha256"])
+            check("chain_link", entry.get("prev_chain_sha256") == manifest.get("prev_chain_sha256"))
+            check("chain_rows", entry.get("rows") == manifest["rows"])
+            check("chain_net_pnl", entry.get("net_pnl") == manifest["net_pnl"])
     return ok, checks
 
 
@@ -353,14 +360,22 @@ def cmd_verify(state_dir: Path, snapshot_id: str | None, snapshot_dir: Path | No
         log = chain_log if chain_log.exists() else None
     else:
         if snapshot_id is None:
-            entries = _read_chain(chain_log)
-            if not entries:
-                print("ERROR: no snapshots in chain log", file=sys.stderr)
+            try:
+                entries = _read_chain(chain_log)
+                if not entries:
+                    print("ERROR: no snapshots in chain log", file=sys.stderr)
+                    return 1
+                snapshot_id = entries[-1]["snapshot_id"]
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+                print(f"FAIL malformed_archive_evidence ({type(exc).__name__})")
+                print("VERIFY_FAIL snapshot_id=unknown")
                 return 1
-            snapshot_id = entries[-1]["snapshot_id"]
         snap_dir = root / snapshot_id
         log = chain_log
-    ok, checks = _verify_snapshot_dir(snap_dir, log)
+    try:
+        ok, checks = _verify_snapshot_dir(snap_dir, log)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        ok, checks = False, [f"FAIL malformed_archive_evidence ({type(exc).__name__})"]
     for line in checks:
         print(line)
     print(f"VERIFY_{'OK' if ok else 'FAIL'} snapshot_id={snap_dir.name}")

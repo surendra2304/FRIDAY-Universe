@@ -217,3 +217,49 @@ def test_snapshot_refuses_missing_ledger(tmp_path: Path) -> None:
     result = _run("snapshot", state_dir=empty)
     assert result.returncode == 1
     assert "ledger not found" in result.stderr
+
+
+def test_explicit_snapshot_id_and_copy_require_chain(state_dir: Path, tmp_path: Path) -> None:
+    assert _run("snapshot", state_dir=state_dir).returncode == 0
+    snap_dir = next((state_dir / "snapshots").glob("20*"))
+    (state_dir / "snapshots" / "MANIFEST.jsonl").unlink()
+    for args in (("--snapshot-id",snap_dir.name),("--snapshot-dir",str(snap_dir))):
+        result=_run("verify",*args,state_dir=state_dir)
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert "FAIL chain_available" in result.stdout
+        assert "VERIFY_FAIL" in result.stdout
+
+
+def test_verifier_rejects_bytes_drift_and_duplicate_ids(state_dir: Path) -> None:
+    assert _run("snapshot",state_dir=state_dir).returncode == 0
+    ledger=state_dir/"fill_ledger.jsonl"
+    ledger.write_text(ledger.read_text()+json.dumps({**_ledger_rows()[0],"order_id":"999"})+"\n")
+    assert _run("snapshot",state_dir=state_dir).returncode == 0
+    chain=state_dir/"snapshots"/"MANIFEST.jsonl"
+    original=chain.read_bytes()
+    first,second=original.splitlines()
+    # Same JSON, different original receipt bytes; writer chains actual bytes.
+    chain.write_bytes(b" "+first+b"\n"+second+b"\n")
+    result=_run("verify",state_dir=state_dir)
+    assert result.returncode==1 and "FAIL chain_intact_from_genesis" in result.stdout
+    # Duplicate ID with a manually consistent next link must still fail.
+    duplicate=json.loads(second)
+    duplicate["prev_chain_sha256"]=hashlib.sha256(second).hexdigest()
+    chain.write_bytes(original+json.dumps(duplicate,sort_keys=True).encode()+b"\n")
+    result=_run("verify",state_dir=state_dir)
+    assert result.returncode==1 and "VERIFY_FAIL" in result.stdout
+
+
+def test_verifier_rejects_tampered_chain_totals_and_malformed_receipts(state_dir: Path) -> None:
+    assert _run("snapshot",state_dir=state_dir).returncode == 0
+    snap_dir=next((state_dir/"snapshots").glob("20*"))
+    chain=state_dir/"snapshots"/"MANIFEST.jsonl"
+    original=chain.read_bytes()
+    row=json.loads(original)
+    row["net_pnl"]=99
+    chain.write_bytes(json.dumps(row,sort_keys=True).encode()+b"\n")
+    result=_run("verify","--snapshot-id",snap_dir.name,state_dir=state_dir)
+    assert result.returncode==1 and "FAIL chain_net_pnl" in result.stdout
+    chain.write_bytes(b"null\n"+original)
+    result=_run("verify","--snapshot-id",snap_dir.name,state_dir=state_dir)
+    assert result.returncode==1 and "FAIL malformed_archive_evidence" in result.stdout
