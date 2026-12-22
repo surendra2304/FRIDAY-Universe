@@ -7,6 +7,7 @@ from types import SimpleNamespace as Row
 
 def test_remix_worker_stages_exact_queued_input_and_rejects_replacement(tmp_path, monkeypatch):
     from app import main, worker
+    from app.services import shorts_queue
 
     source_file = tmp_path / "cleared.mp4"
     original = b"original approved fixture"
@@ -52,7 +53,7 @@ def test_remix_worker_stages_exact_queued_input_and_rejects_replacement(tmp_path
     db = DB()
     monkeypatch.setattr(main, "settings", settings)
     monkeypatch.setattr(worker, "settings", settings)
-    monkeypatch.setattr(main, "source_is_publishable", lambda source: True)
+    monkeypatch.setattr(shorts_queue, "source_is_publishable", lambda source: True)
     monkeypatch.setattr(worker, "source_is_publishable", lambda source: True)
     monkeypatch.setattr(worker, "SessionLocal", lambda: db)
     monkeypatch.setattr(worker, "_heartbeat", lambda *_: None)

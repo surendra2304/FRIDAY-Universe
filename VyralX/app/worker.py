@@ -638,6 +638,9 @@ def process_render_job(job_id: int) -> None:
             _enforce_source_excerpt_audio_policy(options)
             segments = options.get("subtitle_segments") or []
             source_video_id = options.get("remix_source_video_id")
+            if "remix_vetted_review" in options:
+                from app.services.vetted_remix_workflow import require_current_workflow_review
+                require_current_workflow_review(options, source, asset, settings)
             if source_video_id:
                 if youtube_video_id(source.source_url) != source_video_id:
                     raise ValueError("The verified source changed since the remix was queued")
@@ -690,6 +693,11 @@ def process_render_job(job_id: int) -> None:
                 mood, mood_source = resolve_remix_music_mood(options.get("bgm_mood", "auto"), segments)
                 options.update(remix_bgm_mood=mood, remix_bgm_mood_source=mood_source)
                 track = select_cleared_remix_track(mood, settings)
+                vetted = options.get("remix_vetted_review")
+                if vetted and (not track or (track["file"], track["sha256"], track["evidence_url"]) != (
+                    vetted["music_file"], vetted["music_sha256"], vetted["music_evidence_url"]
+                )):
+                    raise ValueError("Reviewed exact music clearance changed; no automatic substitution")
                 options.pop("remix_bgm_track", None)
                 options["remix_bgm_source"] = "synth_preview"
                 if track:
@@ -701,6 +709,8 @@ def process_render_job(job_id: int) -> None:
                         if not bgm_path.is_file() or not bgm_path.stat().st_size:
                             raise RuntimeError("Prepared library bed is empty")
                     except Exception as exc:
+                        if vetted:
+                            raise ValueError("Reviewed background music could not be staged; no substitute") from exc
                         log.warning("Cleared remix bed unavailable (%s); using preview music", type(exc).__name__)
                         bgm_path.unlink(missing_ok=True)
                     else:
@@ -1179,6 +1189,12 @@ _queue_cursor = 0
 def run_once() -> bool:
     """Claim one item with rotating priority so no durable queue is starved."""
     global _queue_cursor
+    if getattr(settings, "vetted_remix_workflow_enabled", False):
+        try:
+            from app.services.vetted_remix_workflow import maybe_schedule_vetted_workflow
+            maybe_schedule_vetted_workflow(settings, SessionLocal)
+        except Exception:
+            log.exception("Vetted remix schedule failed; existing queues continue")
     queue_names = ("agent", "project", "render", "publish")
     for offset in range(len(queue_names)):
         index = (_queue_cursor + offset) % len(queue_names)

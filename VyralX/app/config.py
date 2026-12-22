@@ -77,6 +77,8 @@ class Settings(BaseSettings):
     autonomous_run_interval_minutes: int = Field(default=180, ge=10, le=1440)
     # Viral repurposing pipeline: discovery thresholds and edit policy.
     viral_min_source_views: int = Field(default=250_000, ge=0)
+    vetted_remix_workflow_enabled: bool = False
+    vetted_remix_workflow_interval_seconds: int = Field(default=21600, ge=21600, le=86400)
     viral_min_source_seconds: float = Field(default=8.0, ge=3.0, le=60.0)
     viral_max_source_seconds: float = Field(default=58.0, ge=10.0, le=60.0)
     viral_whisper_model: str = Field(default="base", max_length=40)

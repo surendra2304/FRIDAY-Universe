@@ -50,8 +50,8 @@ from app.schemas import (
 from app.security import require_api_key
 from app.services.probe import probe_media
 from app.services.discovery import discover_youtube_videos
-from app.services.audio_mixer import RemixMusicMood
 from app.services.viral_bgm import require_current_remix_music_clearance
+from app.services.shorts_queue import ExistingShortRemixRequest, enqueue_existing_short_remix
 from app.services.viral_repurposer import (
     is_public_destination, remix_file_matches_review, require_public_excerpt_music,
     search_top_viral_shorts, youtube_video_id,
@@ -996,15 +996,6 @@ def discover(payload: DiscoveryRequest):
 
 
 
-class ExistingShortRemixRequest(BaseModel):
-    video_id: str = Field(pattern=r"^[A-Za-z0-9_-]{11}$")
-    asset_id: int = Field(gt=0)
-    trim_start_seconds: float = Field(default=0, ge=0, allow_inf_nan=False)
-    trim_end_seconds: float = Field(gt=0, allow_inf_nan=False)
-    subtitle_segments: list[CaptionSegment] = Field(default_factory=list, max_length=100)
-    bgm_mood: RemixMusicMood = "auto"
-
-
 @app.post("/api/shorts/remix/candidates", dependencies=[Depends(require_api_key)])
 def discover_short_remix_candidates(payload: DiscoveryRequest):
     query = payload.query.strip()
@@ -1020,47 +1011,31 @@ def discover_short_remix_candidates(payload: DiscoveryRequest):
 
 @app.post("/api/shorts/remix", status_code=202, dependencies=[Depends(require_api_key)])
 def queue_existing_short_remix(payload: ExistingShortRemixRequest, db: Session = Depends(get_db)):
-    asset = db.get(Asset, payload.asset_id)
-    if asset is None:
-        raise HTTPException(404, "Import a permission-cleared copy before editing")
-    source = db.get(Source, asset.source_id) if asset.source_id else None
-    if (
-        source is None or not asset.rights_verified or not source_is_publishable(source)
-        or youtube_video_id(source.source_url) != payload.video_id
-    ):
-        raise HTTPException(403, "Verified reuse evidence must match this exact YouTube video")
-    if not 0 < asset.width < asset.height or not 0 < asset.duration_seconds < 60:
-        raise HTTPException(422, "The imported source must be a verified vertical clip under 60 seconds")
-    length = payload.trim_end_seconds - payload.trim_start_seconds
-    if (
-        not 0 < length < 60 or length > settings.max_render_seconds
-        or payload.trim_end_seconds > asset.duration_seconds + 0.05
-    ):
-        raise HTTPException(422, "The trim must fit the imported clip and configured render limit")
-    previous_end = 0
-    for cue in payload.subtitle_segments:
-        if not math.isfinite(cue.start_seconds) or not math.isfinite(cue.end_seconds):
-            raise HTTPException(422, "Caption times must be finite")
-        start, end = round(cue.start_seconds * 100), round(cue.end_seconds * 100)
-        if not cue.text.strip() or start < previous_end or end <= start or cue.end_seconds > length:
-            raise HTTPException(422, "Captions must be nonblank, ordered, and fit the trimmed clip")
-        previous_end = end
-    input_path = Path(asset.file_path)
+    return enqueue_existing_short_remix(payload, db, settings)
+
+
+@app.post("/api/shorts/remix/reuse-leads", dependencies=[Depends(require_api_key)])
+def discover_official_remix_leads():
+    """Recent official CC-filtered metadata only; no reusable media or approval."""
+    from app.services.youtube import youtube_service
+    from app.services.youtube_api_discovery import discover_reuse_leads
+
     try:
-        if not 0 < input_path.stat().st_size <= settings.max_upload_mb * 1024 * 1024:
-            raise ValueError("Source size is outside the upload limit")
-        with input_path.open("rb") as stream:
-            input_digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    except (OSError, ValueError):
-        raise HTTPException(409, "The imported source cannot be verified; import the approved file again") from None
-    options = payload.model_dump(mode="json", exclude={"asset_id", "video_id"})
-    options.update(remix_source_video_id=payload.video_id, source_video_id=payload.video_id,
-                   remix_source_sha256=input_digest, edit_mode="subtitle_only", fit_mode="pad")
-    job = RenderJob(asset_id=asset.id, preset="shorts", status="queued", options_json=json.dumps(options))
-    db.add(job)
-    db.commit()
-    db.refresh(job)
-    return {"job_id": job.id, "status": job.status, "review_required": True, "uploaded": False}
+        service = youtube_service()
+        items = discover_reuse_leads(service, max_candidates=40,
+                                     min_views=max(100_000, settings.viral_min_source_views))
+    except Exception:
+        raise HTTPException(502, "Official YouTube discovery unavailable") from None
+    return {"status": "leads_only", "items": items, "count": len(items),
+            "notice": "Independent source, audio, quality and track review required; search filter is not permission."}
+
+
+@app.post("/api/shorts/remix/workflow", dependencies=[Depends(require_api_key)])
+def run_approved_short_remix_workflow(db: Session = Depends(get_db)):
+    """Queue at most one current official lead already vetted by a trusted operator."""
+    from app.services.vetted_remix_workflow import run_workflow_cycle
+
+    return run_workflow_cycle(db, settings)
 
 
 @app.post("/api/sources", dependencies=[Depends(require_api_key)])
@@ -1503,6 +1478,8 @@ def agent_manifest():
             {"id": "task.status", "method": "GET", "path": "/api/v1/tasks/{task_id}"},
             {"id": "shorts.remix.discover", "method": "POST", "path": "/api/shorts/remix/candidates"},
             {"id": "shorts.remix.queue", "method": "POST", "path": "/api/shorts/remix"},
+            {"id": "shorts.remix.workflow", "method": "POST", "path": "/api/shorts/remix/workflow"},
+            {"id": "shorts.remix.reuse_leads", "method": "POST", "path": "/api/shorts/remix/reuse-leads"},
             {"id": "discover.youtube", "method": "POST", "path": "/api/discover"},
             {"id": "discover.pexels", "method": "POST", "path": "/api/discover/pexels"},
             {"id": "asset.import.pexels", "method": "POST", "path": "/api/assets/import/pexels"},
