@@ -368,3 +368,27 @@ class TestDecisionReportOutcomes(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(state.record_outcome(rid, observed, success=False))
                 report = (await client.get(path + "/report")).json()
                 self.assertEqual((report["pending_outcomes"], report["recorded_outcomes"]), (0, 1))
+
+    async def test_non_text_observation_keys_cannot_alias_a_valid_outcome(self):
+        state = decision.DecisionRecommendationSystem()
+        criterion = state.add_criterion("Quality")
+        option = state.add_alternative("Option")
+        state.score_alternative(option.alternative_id, criterion.criterion_id, 0.8)
+        app = FastAPI()
+        app.include_router(decision.router)
+        path = "/api/v1/cortex/decision"
+        with patch.object(decision, "decision_system", state):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://fixture.invalid",
+                                   trust_env=False) as client:
+                response = await client.post(path + "/recommend", json={"problem_statement": "Observe fixture"})
+                self.assertEqual(response.status_code, 200)
+                rid = response.json()["recommendation_id"]
+                for bad in ({1: "observed"}, {"nested": [{False: 0}]}, {None: "observed"}):
+                    self.assertFalse(state.record_outcome(rid, bad, success=True))
+                report = (await client.get(path + "/report")).json()
+                self.assertEqual((report["pending_outcomes"], report["recorded_outcomes"]), (1, 0))
+                self.assertTrue(state.record_outcome(rid, {"1": "observed"}, success=True))
+                self.assertTrue(state.record_outcome(rid, {"1": "observed"}, success=True))
+                self.assertFalse(state.record_outcome(rid, {1: "observed"}, success=True))
+                report = (await client.get(path + "/report")).json()
+                self.assertEqual((report["pending_outcomes"], report["recorded_outcomes"]), (0, 1))

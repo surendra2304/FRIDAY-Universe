@@ -519,6 +519,19 @@ class DecisionRecommendationSystem:
         except (TypeError, ValueError, OverflowError, RecursionError):
             return False
 
+        # JSON's encoder silently coerces non-string object keys, which
+        # could acknowledge a distinct observation as an identical replay.
+        # Serialization above has already rejected cycles and non-JSON values.
+        pending = [observed_result]
+        while pending:
+            item = pending.pop()
+            if isinstance(item, dict):
+                if any(not isinstance(key, str) for key in item):
+                    return False
+                pending.extend(item.values())
+            elif isinstance(item, (list, tuple)):
+                pending.extend(item)
+
         # A missing observation is not an outcome, even when a success
         # flag is supplied. Zero and false can be real observations.
         remaining = [snapshot["observed_result"]]
