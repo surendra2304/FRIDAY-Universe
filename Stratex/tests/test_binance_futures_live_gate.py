@@ -388,3 +388,28 @@ def test_hedge_mode_cannot_turn_exit_into_entry(demo_exit_adapter, monkeypatch):
     monkeypatch.setattr(demo_exit_adapter, "_post", lambda *a, **kw: pytest.fail("submitted"))
     with pytest.raises(ValueError):
         demo_exit_adapter.place_order("BTCUSDT", "SELL", "MARKET", 2, reduce_only=True)
+
+
+@pytest.mark.parametrize("qty", [1.001, 1.009, 0, float("inf"), float("nan")])
+def test_full_exit_never_silently_rounds(demo_exit_adapter, monkeypatch, qty):
+    monkeypatch.setattr(demo_exit_adapter, "_post", lambda *a, **kw: pytest.fail("submitted"))
+    with pytest.raises(ValueError):
+        demo_exit_adapter.place_order("BTCUSDT", "BUY", "MARKET", qty, reduce_only=True)
+
+
+def test_partial_trim_floors_and_uses_executed_quote(demo_exit_adapter, monkeypatch):
+    def post(path, signed, params):
+        assert params["quantity"] == "1.01" and params["reduceOnly"] == "true"
+        return dict(_exit_ack(params), avgPrice="0", cumQuote="101")
+    monkeypatch.setattr(demo_exit_adapter, "_post", post)
+    result = demo_exit_adapter.place_order("BTCUSDT", "SELL", "MARKET", 1.019,
+                                          reduce_only=True, allow_trim=True)
+    assert result.avg_price == 100 and result.executed_qty == 1.01
+
+
+@pytest.mark.parametrize("price", ["0", "NaN", "-1", "inf"])
+def test_exit_does_not_substitute_a_quote_for_missing_fill(demo_exit_adapter, monkeypatch, price):
+    monkeypatch.setattr(demo_exit_adapter, "_post",
+                        lambda path, signed, params: dict(_exit_ack(params), avgPrice=price))
+    with pytest.raises(RuntimeError):
+        demo_exit_adapter.place_order("BTCUSDT", "SELL", "MARKET", 1, reduce_only=True)
