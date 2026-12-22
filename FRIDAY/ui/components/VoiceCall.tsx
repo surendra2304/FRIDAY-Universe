@@ -305,7 +305,11 @@ export function VoiceCall({
           element.setAttribute("playsinline", "true");
           element.volume = 1.0;
           document.body.appendChild(element);
-          element.play().catch(() => {
+          void element.play().then(() => {
+            // A replacement can play immediately without emitting a playback
+            // status change, even though the previous room showed a block.
+            if (ownsMedia() && element.isConnected) setAudioBlocked(false);
+          }, () => {
             // Unsubscribing removes the element and can reject its pending play().
             if (!ownsMedia() || !element.isConnected) return;
             setAudioBlocked(true);

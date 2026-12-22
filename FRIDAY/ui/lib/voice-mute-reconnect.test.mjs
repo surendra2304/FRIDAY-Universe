@@ -156,10 +156,10 @@ function mediaHarness() {
     return room;
   };
   const fixtureTrack = () => {
-    let reject;
-    const element = { isConnected: false, setAttribute() {}, remove() { this.isConnected = false; }, play: () => new Promise((_, fail) => { reject = fail; }) };
+    let resolve, reject;
+    const element = { isConnected: false, setAttribute() {}, remove() { this.isConnected = false; }, play: () => new Promise((ready, fail) => { resolve = ready; reject = fail; }) };
     return { kind: "audio", attachedElements: [], attach: () => element, detach: () => [element],
-      failPlay: () => reject(new Error("autoplay blocked")) };
+      startPlayback: () => resolve(), failPlay: () => reject(new Error("autoplay blocked")) };
   };
   return { turns, speaking, micSpeaking, mutedRef, blocked, children, roomRef, connectingRoomRef, intentionalEndRef,
     makeRoom, fixtureTrack, lastActivityRef, lastVoiceRef, clock };
@@ -672,4 +672,35 @@ test("delayed owner activity while muted cannot light up the mic or refresh spee
   room.emit("ActiveSpeakersChanged", [owner]);
   assert.equal(h.micSpeaking.at(-1), true);
   assert.equal(h.lastVoiceRef.current, 300);
+});
+
+test("successful playback on the reconnected room clears the blocked audio prompt", async () => {
+  const h = mediaHarness();
+  const original = h.makeRoom(), replacement = h.makeRoom();
+  h.roomRef.current = original;
+  original.canPlaybackAudio = false;
+  original.emit("AudioPlaybackStatusChanged");
+  h.roomRef.current = replacement;
+  const restored = h.fixtureTrack();
+  replacement.emit("TrackSubscribed", restored);
+  restored.startPlayback();
+  await Promise.resolve();
+  assert.deepEqual(h.blocked, [true, false]);
+});
+
+test("late playback from an old room or detached track does not clear a current block", async () => {
+  const h = mediaHarness();
+  const original = h.makeRoom(), replacement = h.makeRoom();
+  const outdated = h.fixtureTrack(), detached = h.fixtureTrack();
+  h.roomRef.current = original;
+  original.emit("TrackSubscribed", outdated);
+  h.roomRef.current = replacement;
+  replacement.canPlaybackAudio = false;
+  replacement.emit("AudioPlaybackStatusChanged");
+  replacement.emit("TrackSubscribed", detached);
+  replacement.emit("TrackUnsubscribed", detached);
+  outdated.startPlayback();
+  detached.startPlayback();
+  await Promise.resolve();
+  assert.deepEqual(h.blocked, [true]);
 });
