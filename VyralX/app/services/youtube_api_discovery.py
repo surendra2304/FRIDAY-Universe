@@ -32,6 +32,12 @@ _UPLOADS_PER_CHANNEL = 100
 _MAX_LOOKUP_IDS = 500
 _MAX_SEARCH_QUERIES = 3
 _SEARCH_WINDOW_DAYS = 540  # ~18 months
+_REUSE_LEAD_WINDOW_DAYS = 30
+_REUSE_LEAD_QUERIES = (
+    "#shorts funny reaction",
+    "#shorts unexpected plot twist",
+    "#shorts relatable comedy",
+)
 
 _THUMBNAIL_ORDER = ("maxres", "standard", "high", "medium", "default")
 
@@ -261,6 +267,8 @@ def video_details(service: Any, video_ids: Iterable[str]) -> dict[str, dict[str,
                 "channel": str(snippet.get("channelTitle") or "").strip(),
                 "channel_id": str(snippet.get("channelId") or "").strip(),
                 "view_count": _int_value(statistics.get("viewCount")),
+                "like_count": _int_value(statistics.get("likeCount")),
+                "comment_count": _int_value(statistics.get("commentCount")),
                 "duration_seconds": _parse_iso_duration(content_details.get("duration")),
                 "published_at": str(snippet.get("publishedAt") or "").strip(),
                 "description": str(snippet.get("description") or ""),
@@ -270,7 +278,9 @@ def video_details(service: Any, video_ids: Iterable[str]) -> dict[str, dict[str,
 
 
 def search_comedy_shorts(
-    service: Any, query: str, max_results: int = 25
+    service: Any, query: str, max_results: int = 25, *,
+    reuse_lead_only: bool = False,
+    now: datetime | None = None,
 ) -> list[dict[str, Any]]:
     """Search recent short comedy videos with ``search.list``.
 
@@ -289,9 +299,10 @@ def search_comedy_shorts(
     except (TypeError, ValueError):
         limit = 25
 
-    published_after = (
-        datetime.now(timezone.utc) - timedelta(days=_SEARCH_WINDOW_DAYS)
-    ).strftime("%Y-%m-%dT%H:%M:%SZ")
+    clock = now or datetime.now(timezone.utc)
+    window = _REUSE_LEAD_WINDOW_DAYS if reuse_lead_only else _SEARCH_WINDOW_DAYS
+    published_after = (clock - timedelta(days=window)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    license_filter = {"videoLicense": "creativeCommon"} if reuse_lead_only else {}
     try:
         response = service.search().list(
             part="snippet",
@@ -303,6 +314,7 @@ def search_comedy_shorts(
             safeSearch="none",
             publishedAfter=published_after,
             maxResults=limit,
+            **license_filter,
         ).execute()
     except Exception as exc:
         log.warning(
@@ -319,6 +331,92 @@ def search_comedy_shorts(
     return results
 
 
+def discover_reuse_leads(
+    service: Any,
+    *,
+    max_candidates: int = 40,
+    min_views: int = 100_000,
+    max_duration: float = 60.0,
+    exclude_ids: Iterable[str] | None = None,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Collect recent CC-filtered *leads*, never renderable Candidate objects.
+
+    YouTube's search.list videoLicense=creativeCommon filter identifies uploads
+    marked CC, not exact transferable media files, verified creator ownership,
+    music rights, portrait format, or footage suitability. Do not grant reuse
+    or infer a lawful download from these leads. An independent source/provenance
+    review must supply that evidence before a separate producer intake.
+
+    A single stats snapshot cannot establish recent view velocity or retention.
+    Lifetime average views/day is labelled as such and only used for ranking.
+    """
+    if service is None:
+        return []
+    now = now or datetime.now(timezone.utc)
+    exclusions = {str(item).strip() for item in (exclude_ids or ())}
+    ids: list[str] = []
+    seen = set(exclusions)
+    for query in _REUSE_LEAD_QUERIES:
+        for row in search_comedy_shorts(
+            service, query, 25, reuse_lead_only=True, now=now
+        ):
+            video_id = row["video_id"]
+            if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id) or video_id in seen:
+                continue
+            ids.append(video_id)
+            seen.add(video_id)
+
+    details = video_details(service, ids)
+    results: list[dict[str, Any]] = []
+    for video_id in ids:
+        detail = details.get(video_id) or {}
+        try:
+            published = datetime.fromisoformat(detail["published_at"].replace("Z", "+00:00"))
+            age = (now - published).total_seconds() / 86_400
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+        if age < 0 or age > _REUSE_LEAD_WINDOW_DAYS:
+            continue
+        duration = detail["duration_seconds"]
+        views = detail["view_count"]
+        if (
+            not 15 <= duration <= min(60, max_duration)
+            or views < max(1, min_views)
+            or not detail["channel_id"]
+            or not detail["channel"]
+            or not detail["title"]
+        ):
+            continue
+        if any(marker in detail["title"].casefold() for marker in ("compilation", "best of", "try not to laugh")):
+            continue
+        average = views / max(age, 1.0)
+        results.append({
+            "youtube_video_id": video_id,
+            "source_page": f"https://www.youtube.com/watch?v={video_id}",
+            "title": detail["title"],
+            "channel": detail["channel"],
+            "channel_id": detail["channel_id"],
+            "duration_seconds": duration,
+            "published_at": detail["published_at"],
+            "observed_at": now.isoformat(),
+            "view_count": views,
+            "like_count": detail["like_count"],
+            "comment_count": detail["comment_count"],
+            "average_views_per_day": round(average, 2),
+            "license_search_filter": "creativeCommon",
+            "rights_verified": False,
+            "renderable": False,
+            "media_url": None,
+            "required_evidence": (
+                "exact authorized download, creator permission/provenance, "
+                "audiovisual rights, portrait/branding/caption and story review"
+            ),
+        })
+    results.sort(key=lambda row: (row["average_views_per_day"], row["view_count"], row["youtube_video_id"]), reverse=True)
+    return results[:max(1, min(max_candidates, 75))]
+
+
 def discover_via_api(
     seeds: Iterable[SeedSpec] | str | None = None,
     max_candidates: int = 40,
@@ -328,6 +426,7 @@ def discover_via_api(
     use_search: bool = False,
     exclude_ids: Iterable[str] | None = None,
     exclude_published: bool = True,
+    discovery_only: bool = False,
 ) -> list[dict[str, Any]]:
     """Discover comedy shorts through the YouTube Data API.
 
@@ -348,6 +447,9 @@ def discover_via_api(
             per query and is therefore off by default.
         exclude_ids: Extra video ids to reject.
         exclude_published: Exclude ids already stored in the local source DB.
+        discovery_only: Explicit opt-in to recent creativeCommon-filtered research
+            leads. These records are not Candidate-shaped or renderable; they
+            are never returned by the ordinary producer discovery path.
 
     Returns:
         Candidate dicts in the same shape as
@@ -397,13 +499,14 @@ def discover_via_api(
         str(getattr(settings, "viral_source_policy", "transformative"))
         == "reuse_licensed"
     )
-    if reuse_only:
-        # videos.list does not expose another creator's licence, so this source
-        # cannot prove Creative Commons reuse. Refuse instead of guessing.
+    if reuse_only and not discovery_only:
+        # A public API search can find CC-marked uploads, but cannot establish
+        # the exact lawful download or complete audiovisual reuse rights.
         log.warning(
-            "viral_source_policy=reuse_licensed: the public Data API cannot verify "
-            "a source licence, so API discovery will return no candidates"
+            "viral_source_policy=reuse_licensed: source-provenance evidence is "
+            "required; producer discovery returns no candidates"
         )
+        return []
 
     try:
         from app.services.youtube import youtube_service
@@ -420,6 +523,14 @@ def discover_via_api(
     }
     if exclude_published:
         excluded |= _published_video_ids()
+    if discovery_only:
+        return discover_reuse_leads(
+            service,
+            max_candidates=_int_value(max_candidates, 40),
+            min_views=minimum_views,
+            max_duration=longest,
+            exclude_ids=excluded,
+        )
 
     # Seeds first, so a video reachable both ways keeps its seed bonus.
     seed_entries = _normalise_seeds(
@@ -476,6 +587,8 @@ def discover_via_api(
             "title": detail["title"],
             "channel": detail["channel"],
             "view_count": detail["view_count"],
+            "like_count": detail["like_count"],
+            "comment_count": detail["comment_count"],
             "duration": duration,
             "upload_date": _compact_upload_date(detail["published_at"]),
             "description": detail["description"],
@@ -535,6 +648,13 @@ def discover_via_api(
 
 
 if __name__ == "__main__":
+    import argparse
+    import json
+
+    parser = argparse.ArgumentParser(description="VyralX YouTube discovery")
+    parser.add_argument("--reuse-leads", action="store_true",
+                        help="Print recent CC-filtered research leads, never approved sources")
+    args = parser.parse_args()
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
     )
@@ -543,7 +663,11 @@ if __name__ == "__main__":
     discovered = discover_via_api(
         seeds=SEED_CREATOR_CHANNELS,
         exclude_published=False,
+        discovery_only=args.reuse_leads,
     )
+    if args.reuse_leads:
+        print(json.dumps(discovered, ensure_ascii=False, indent=2))
+        raise SystemExit(0)
     if not discovered:
         print("No API candidates discovered.")
     else:
