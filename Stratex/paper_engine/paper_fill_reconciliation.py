@@ -147,7 +147,9 @@ def read_paper_fills(path: str | None = None) -> list[dict[str, Any]]:
     if not os.path.exists(ledger_path):
         return []
     records: list[dict[str, Any]] = []
-    with open(ledger_path, encoding="utf-8") as handle:
+    # Read physical lines independently so corrupt UTF-8 cannot hide
+    # the valid fills before or after the damaged record.
+    with open(ledger_path, "rb") as handle:
         for line_number, raw_line in enumerate(handle, 1):
             line = raw_line.strip()
             if not line:
@@ -156,8 +158,8 @@ def read_paper_fills(path: str | None = None) -> list[dict[str, Any]]:
                 # An append to an unterminated record would join two JSON
                 # objects on one line. Hold the outbox until the ledger is
                 # repaired instead of acknowledging a fill we cannot replay.
-                record = json.loads(line) if raw_line.endswith("\n") else None
-            except json.JSONDecodeError:
+                record = json.loads(line.decode("utf-8")) if raw_line.endswith(b"\n") else None
+            except (UnicodeDecodeError, json.JSONDecodeError):
                 record = None
             if not isinstance(record, dict):
                 records.append(

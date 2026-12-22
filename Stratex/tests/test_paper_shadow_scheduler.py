@@ -863,3 +863,28 @@ def test_paper_report_isolates_bad_reference_overrides_and_recovers(tmp_path):
     assert next(item for item in report["fills"] if item["fill_id"] == "updated")["reference_time"] == 26
     recovered = reconcile_paper_fills(path=path, reference_prices=dict.fromkeys(refs, (100, 26)))
     assert recovered["reconciled"] == 6 and recovered["unreconciled"] == 0
+
+
+def test_damaged_ledger_encoding_holds_appends_but_retains_valid_report(tmp_path):
+    from paper_engine.paper_fill_reconciliation import reconcile_paper_fills, record_paper_fill_once
+
+    ledger = tmp_path / "paper.jsonl"
+    seed = {"fill_price": 100, "fill_time": 25, "reference_price": 100, "reference_time": 25}
+    for name in ("before", "after"):
+        assert record_paper_fill_once({**seed, "fill_id": name}, str(ledger)) is not None
+    healthy = ledger.read_bytes()
+    before, after = healthy.splitlines(keepends=True)
+    damaged = before + b'{"fill_id":"bad-\xff-byte"}\n' + after
+    ledger.write_bytes(damaged)
+    report = reconcile_paper_fills(path=str(ledger))
+    assert report["reconciled"] == 2 and report["unreconciled"] == 1
+    assert report["unreconciled_fills"][0]["reconciliation_reason"] == "corrupt_fill_record"
+    pending = {**seed, "fill_id": "pending-exit"}
+    assert record_paper_fill_once(pending, str(ledger)) is None
+    assert ledger.read_bytes() == damaged
+    ledger.write_bytes(healthy)
+    assert record_paper_fill_once(pending, str(ledger)) is not None
+    recovered = ledger.read_bytes()
+    assert record_paper_fill_once(pending, str(ledger)) is not None
+    assert ledger.read_bytes() == recovered
+    assert reconcile_paper_fills(path=str(ledger))["reconciled"] == 3
