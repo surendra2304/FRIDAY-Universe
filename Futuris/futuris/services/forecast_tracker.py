@@ -390,6 +390,9 @@ def build_probability_score_report(
     excluded["duplicate_forecast_pair"] = sum(counts[fid] - 1 for fid in contributions)
     excluded["conflicting_forecast_pair"] = sum(counts[fid] for fid in conflicts)
 
+    invalid_values = sum(excluded[key] for key in (
+        "invalid_probability", "invalid_binary_outcome", "invalid_resolution_metadata", "invalid_timestamps"
+    ))
     probs = [item[0] for item in contributions.values()]
     actuals = [item[1] for item in contributions.values()]
     n = len(probs)
@@ -453,6 +456,12 @@ def build_probability_score_report(
                 status="incomplete_data",
                 skill_verdict="withheld_invalid_forecast_pair",
                 sample_note="No usable rows could be scored; forecast and outcome identifiers did not match.",
+            )
+        elif invalid_values:
+            base.update(
+                status="incomplete_data",
+                skill_verdict="withheld_invalid_forecast_values",
+                sample_note="No usable forecasts could be scored; malformed values need reconciliation.",
             )
         return base
 
@@ -565,6 +574,14 @@ def build_probability_score_report(
             f"Scores describe {n} usable forecasts only. "
             f"{excluded['invalid_forecast_pair']} row(s) have invalid forecast/outcome identities; "
             "no skill claim is made until the evidence is reconciled."
+        )
+
+    elif invalid_values:
+        status = "preliminary"
+        verdict = "withheld_invalid_forecast_values"
+        note = (
+            f"Scores describe {n} usable forecasts only. "
+            f"{invalid_values} row(s) returned malformed values; no skill claim is made until reconciled."
         )
 
     base.update(

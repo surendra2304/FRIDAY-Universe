@@ -361,3 +361,31 @@ def test_mismatched_forecast_identifiers_block_skill_without_hiding_valid_scores
     assert only_bad["brier_score"] is None
     assert only_bad["skill_verdict"] == "withheld_invalid_forecast_pair"
     assert scorer(good, now=STAGE5_SAMPLE_END_UTC)["skill_claim_allowed"]
+
+
+def test_corrupt_eligible_forecast_values_withhold_skill_and_retain_valid_metrics():
+    scorer = forecasts.build_probability_score_report
+    at = STAGE5_SAMPLE_START_UTC + timedelta(days=1)
+    good = [_pair(at, bool(i % 2)) for i in range(30)]
+    healthy = scorer(good, now=STAGE5_SAMPLE_END_UTC)
+    assert healthy["skill_claim_allowed"]
+    cases = [
+        ("invalid_probability", 0, "probability", True),
+        ("invalid_binary_outcome", 1, "event_occurred", "false"),
+        ("invalid_resolution_metadata", 1, "resolution_rule_version", None),
+        ("invalid_timestamps", 1, "resolved_at", "not a timestamp"),
+    ]
+    for reason, index, attr, value in cases:
+        corrupt = _pair(at)
+        setattr(corrupt[index], attr, value)
+        affected = scorer([*good, corrupt], now=STAGE5_SAMPLE_END_UTC)
+        assert affected["resolved_count"] == 30
+        assert affected["brier_score"] == healthy["brier_score"]
+        assert affected["sample"]["excluded"][reason] == 1
+        assert affected["status"] == "preliminary"
+        assert affected["skill_verdict"] == "withheld_invalid_forecast_values"
+        assert not affected["skill_claim_allowed"] and not affected["decision_authority"]
+        only_bad = scorer([corrupt], now=STAGE5_SAMPLE_END_UTC)
+        assert only_bad["status"] == "incomplete_data"
+        assert only_bad["brier_score"] is None and not only_bad["skill_claim_allowed"]
+    assert scorer(good, now=STAGE5_SAMPLE_END_UTC)["skill_claim_allowed"]
