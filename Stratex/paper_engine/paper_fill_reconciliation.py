@@ -103,6 +103,11 @@ def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dic
     if fill.get("paper_only", PAPER_ONLY) is not True:
         logger.error("PAPER FILL LEDGER REJECTED reason=invalid_paper_provenance")
         return None
+    if "fill_id" in fill:
+        supplied = fill["fill_id"]
+        if not isinstance(supplied, str) or not supplied.strip() or supplied != supplied.strip():
+            logger.error("PAPER FILL LEDGER REJECTED reason=invalid_fill_id")
+            return None
     record = _normalize_paper_fill(fill)
     fill_id = record["fill_id"]
 
@@ -332,7 +337,7 @@ def reconcile_paper_fills(
             unresolved_reason = "corrupt_fill_record"
         elif fill.get("paper_only", PAPER_ONLY) is not True:
             unresolved_reason = "invalid_paper_provenance"
-        elif not isinstance(fill_id, str) or not fill_id.strip():
+        elif not isinstance(fill_id, str) or not fill_id.strip() or fill_id != fill_id.strip():
             unresolved_reason = "invalid_fill_id"
         elif id_counts[fill_id] > 1:
             # No row in an ambiguous identity group counts as a reconciled fill.

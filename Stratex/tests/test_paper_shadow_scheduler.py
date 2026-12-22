@@ -980,3 +980,20 @@ def test_paper_diagnostics_never_certify_non_paper_record(tmp_path):
     # A known-good paper fill can still be acknowledged idempotently.
     assert record_paper_fill_once(sample, str(ledger)) is not None
     assert ledger.read_bytes() == before
+
+
+def test_paper_writer_rejects_non_text_identity_before_normalization(tmp_path):
+    from paper_engine.paper_fill_reconciliation import record_paper_fill_once, reconcile_paper_fills
+
+    ledger = tmp_path / "paper.jsonl"
+    sample = {"fill_id": "1", "fill_price": 100, "fill_time": 1000,
+              "reference_price": 100, "reference_time": 1000}
+    assert record_paper_fill_once(sample, str(ledger)) is not None
+    before = ledger.read_bytes()
+    for invalid in (1, True, ["1"], {"id": "1"}, " ", " 1"):
+        assert record_paper_fill_once({**sample, "fill_id": invalid}, str(ledger)) is None
+        assert ledger.read_bytes() == before
+    assert record_paper_fill_once(sample, str(ledger)) is not None
+    assert ledger.read_bytes() == before
+    report = reconcile_paper_fills(path=str(ledger))
+    assert report["reconciled"] == 1 and report["unreconciled"] == 0
