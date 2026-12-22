@@ -27,7 +27,7 @@ from app.api.schemas import (
     TimelineEvent,
     TimelineResponse,
 )
-from app.api.tasks import _schedule_execution, execute_task_cancellation
+from app.api.tasks import _schedule_execution, execute_task_cancellation, task_execution_evidence, execution_queue_status
 from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
 from app.core.orchestrator import OrchestratorCore
@@ -328,6 +328,13 @@ async def refactor_code_endpoint(
     )
 
 
+# The core router is mounted before tasks_router at /api/v1. Register the
+# exact queue path here so the parameterized detail route cannot consume it.
+@router.get("/tasks/queue", summary="Background Execution Queue Status")
+async def get_execution_queue_status() -> dict[str, Any]:
+    return await execution_queue_status()
+
+
 @router.get(
     "/tasks/{task_id}", response_model=TaskDetailResponse, summary="Inspect Task Progress & State"
 )
@@ -372,6 +379,7 @@ async def get_task(
         provider_stamp=provider_stamp,
         latest_checkpoint_id=latest_cp.id if latest_cp else None,
         checkpoints_count=len(checkpoints),
+        **task_execution_evidence(task.id, task.state),
     )
 
 

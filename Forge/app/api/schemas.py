@@ -74,7 +74,13 @@ class TaskActionRequest(BaseModel):
 # --- Task Responses ---
 
 
-class TaskSummaryResponse(BaseModel):
+class TaskExecutionObservation(BaseModel):
+    worker_observation: str = "not_observed"
+    worker_observed_at: datetime | None = None
+    worker_observation_scope: str = "this_process_only"
+
+
+class TaskSummaryResponse(TaskExecutionObservation):
     id: str
     goal: str
     state: TaskState
@@ -106,7 +112,7 @@ class TaskResponse(BaseModel):
     updated_at: datetime
 
 
-class TaskDetailResponse(TaskResponse):
+class TaskDetailResponse(TaskResponse, TaskExecutionObservation):
     workspace_dirs: dict[str, str] = Field(default_factory=dict)
     current_stage: str | None = None
     estimated_remaining_seconds: float | None = None

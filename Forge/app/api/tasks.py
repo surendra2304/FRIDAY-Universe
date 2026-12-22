@@ -108,6 +108,25 @@ _PROJECT_TYPE_CACHE_MAX = 2048
 
 _running_tasks: dict[str, asyncio.Task] = {}
 _running_tasks_guard = asyncio.Lock()
+_executing_tasks: set[str] = set()
+TASK_LIST_BUDGET_SECONDS = 4.0
+
+
+def task_execution_evidence(task_id: str, state: TaskState) -> dict[str, Any]:
+    """A stored state is not proof of a live worker; registry is process-local."""
+    runner = _running_tasks.get(task_id)
+    if runner is not None and not runner.done():
+        observation = "local_runner_active" if task_id in _executing_tasks else "local_runner_waiting"
+    elif state in (TaskState.RUNNING, TaskState.VERIFYING):
+        observation = "stored_active_unverified"
+    else:
+        observation = "no_local_runner_observed"
+    return {
+        "worker_observation": observation,
+        "worker_observed_at": datetime.now(UTC),
+        "worker_observation_scope": "this_process_only",
+    }
+
 
 # Bound concurrent autonomous pipelines: each can spawn subprocesses and LLM calls.
 # Excess submissions wait on this semaphore instead of an unbounded worker pool.
@@ -125,7 +144,11 @@ async def _run_task_supervised(
 ) -> None:
     """Drive a task to a terminal state, reporting progress over the websocket."""
     async with _execution_slots:
-        await _run_task_body(task_id, webhook_url, require_sentinel, memora_goal)
+        _executing_tasks.add(task_id)
+        try:
+            await _run_task_body(task_id, webhook_url, require_sentinel, memora_goal)
+        finally:
+            _executing_tasks.discard(task_id)
 
 
 async def _run_task_body(
@@ -258,12 +281,8 @@ async def execution_queue_status() -> dict[str, Any]:
     for tid, task_obj in list(_running_tasks.items()):
         if task_obj.done():
             continue
-        # A task holding a slot is "running"; one blocked on the semaphore has
-        # not started its body yet. asyncio cannot tell us which directly, so we
-        # ask the coroutine for its current frame name.
-        coro = task_obj.get_coro()
-        frames = getattr(coro, "cr_frame", None)
-        if frames is not None and frames.f_code.co_name == "_run_task_body":
+        # Explicit slot ownership, not the outer coroutine frame name.
+        if tid in _executing_tasks:
             running.append(tid)
         else:
             waiting.append(tid)
@@ -467,7 +486,23 @@ async def list_tasks(
     include_archived: bool = Query(default=False, description="Include soft-archived tasks"),
     store: StateStore = Depends(get_state_store),
 ) -> list[TaskSummaryResponse]:
-    """Retrieve summarized list of engineering tasks with optional status and time filtering."""
+    """Retrieve stored statuses with a bounded read, not unverified worker claims."""
+    try:
+        return await asyncio.wait_for(
+            _list_tasks_snapshot(status, limit, since_timestamp, include_archived, store),
+            timeout=TASK_LIST_BUDGET_SECONDS,
+        )
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(status_code=503, detail="Task status read timed out; no snapshot verified.") from exc
+
+
+async def _list_tasks_snapshot(
+    status: TaskState | None,
+    limit: int,
+    since_timestamp: datetime | None,
+    include_archived: bool,
+    store: StateStore,
+) -> list[TaskSummaryResponse]:
     # The store-level LIMIT must not pre-empt the caller's filters. Fetching
     # exactly `limit` rows and then dropping archived / stale ones returned
     # fewer results (often none) even when matches existed further down the
@@ -519,6 +554,7 @@ async def list_tasks(
                 created_at=t.created_at,
                 updated_at=t.updated_at,
                 archived=is_archived,
+                **task_execution_evidence(t.id, t.state),
             )
         )
 
@@ -609,6 +645,7 @@ async def get_task(
         provider_stamp=provider_stamp,
         latest_checkpoint_id=latest_cp,
         checkpoints_count=len(checkpoints),
+        **task_execution_evidence(task.id, task.state),
         created_at=task.created_at,
         updated_at=task.updated_at,
     )
