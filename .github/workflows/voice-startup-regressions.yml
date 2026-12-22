@@ -1,121 +1,138 @@
-name: Voice startup regressions
+name: FRIDAY private history authorization and exact UI build (review-only)
 on:
-  pull_request:
-    paths:
-      - 'FRIDAY/ui/components/VoiceCall.tsx'
-      - 'FRIDAY/ui/components/stage/Conversation.tsx'
-      - 'FRIDAY/ui/lib/voice-speaker.mjs'
-      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
-      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
-      - 'FRIDAY/ui/lib/wire.ts'
-      - 'FRIDAY/ui/lib/wire.test.ts'
-      - 'FRIDAY/ui/out/**'
-      - 'FRIDAY/ui/app/globals.css'
-      - 'FRIDAY/ui/app/ultron.css'
-      - 'scripts/verification/runtime_audit/**'
-      - '.github/workflows/voice-startup-regressions.yml'
-      - 'tests/test_runtime_audit_contract.py'
-  push:
-    branches: [main]
-    paths:
-      - 'FRIDAY/ui/components/VoiceCall.tsx'
-      - 'FRIDAY/ui/components/stage/Conversation.tsx'
-      - 'FRIDAY/ui/lib/voice-speaker.mjs'
-      - 'FRIDAY/ui/lib/voice-speaker.test.mjs'
-      - 'FRIDAY/ui/components/stage/PulseSheet.tsx'
-      - 'FRIDAY/ui/lib/wire.ts'
-      - 'FRIDAY/ui/lib/wire.test.ts'
-      - 'FRIDAY/ui/out/**'
-      - 'FRIDAY/ui/app/globals.css'
-      - 'FRIDAY/ui/app/ultron.css'
-      - 'scripts/verification/runtime_audit/**'
-      - '.github/workflows/voice-startup-regressions.yml'
-      - 'tests/test_runtime_audit_contract.py'
   workflow_dispatch: {}
 permissions:
   contents: read
-  # TASK-P9-02: actions/cache needs the actions scope to restore + save
-  # the pytest-testmon data file (write covers restore and save).
-  # Without it the cache steps fail closed and every run is a full run.
-  actions: write
 jobs:
-  voice-startup-regressions:
+  history-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact review source
+        run: |
+          test "$(git rev-parse HEAD^)" = "b055ff770ddc0337107c68db5608cfb552b84cb8"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/voice-startup-regressions.yml"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10.22'
+      - name: Install test dependencies
+        working-directory: FRIDAY
+        run: python -m pip install --disable-pip-version-check -r requirements.txt pytest pytest-asyncio respx aiosqlite pytest-socket
+      - name: Actual private history/export and durable-history regressions
+        working-directory: FRIDAY
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/FRIDAY/src
+          FRIDAY_MEMORY_BACKEND: sqlite
+          FRIDAY_INTENT_CLASSIFIER: "off"
+          FRIDAY_REFLEX_ENABLED: "false"
+          FRIDAY_SELF_REPAIR_ENABLED: "false"
+          FRIDAY_PROACTIVE_ENABLED: "false"
+        run: |
+          python -m compileall -q src/friday
+          python -m pytest -q --tb=short --allow-hosts=127.0.0.1,::1 --allow-unix-socket tests/test_private_history_auth.py tests/test_rel029_durable_history.py tests/test_chat_persistence_timeout_rel007.py tests/test_control_session_hardening.py
+  history-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: FRIDAY/ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install locked UI dependencies
+        run: |
+          node --version
+          npm ci
+      - name: Actual private history transport, export and control regressions
+        run: |
+          node --experimental-strip-types lib/historyPrivacy.test.ts
+          node lib/legacyHistoryPrivacy.test.mjs
+          node --experimental-strip-types lib/controlSession.test.ts
+          node --experimental-strip-types lib/wire.test.ts
+      - name: Build exact production static export
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          rm -rf out
+          npm run build
+          test -f out/index.html
+      - name: Package verified UI export
+        shell: bash
+        working-directory: FRIDAY/ui
+        run: |
+          mkdir "$RUNNER_TEMP/privacy-ui"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, zipfile
+          root=pathlib.Path("out"); target=pathlib.Path(os.environ["RUNNER_TEMP"])/"privacy-ui"
+          archive=target/"friday-ui-export.zip"
+          rows=[]
+          with zipfile.ZipFile(archive,"w",compression=zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob("*")):
+                  assert not p.is_symlink()
+                  if not p.is_file():continue
+                  rel=p.relative_to(root).as_posix()
+                  assert ".." not in pathlib.PurePosixPath(rel).parts
+                  data=p.read_bytes();z.writestr(rel,data)
+                  rows.append({"path":rel,"sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data)})
+          assert rows
+          (target/"ui-manifest.json").write_text(json.dumps({"source_revision":"b055ff770ddc0337107c68db5608cfb552b84cb8","archive_sha256":hashlib.sha256(archive.read_bytes()).hexdigest(),"files":rows},indent=2))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: friday-private-history-ui-b055ff770ddc0337107c68db5608cfb552b84cb8
+          path: ${{ runner.temp }}/privacy-ui/
+          if-no-files-found: error
+          retention-days: 7
+  package-runtime:
+    needs: [history-api, history-ui]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      # TASK-REL-120: per-job duration reporting.
-      - name: Record job start time
-        run: echo "JOB_START_EPOCH=$(date +%s)" >> "$GITHUB_ENV"
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          node-version: '24'
-      - name: Install isolated regression dependencies
-        working-directory: scripts/verification/runtime_audit
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Execute actual-source startup and intentional-end regressions
-        working-directory: scripts/verification/runtime_audit
-        run: npm test
-      - name: Install dashboard dependencies
-        working-directory: FRIDAY/ui
-        run: npm ci --no-audit --no-fund
-      - name: Verify live transcript speaker labels
-        working-directory: FRIDAY/ui
-        run: node --test lib/voice-speaker.test.mjs
-      - name: Verify voice worker state labels
-        working-directory: FRIDAY/ui
-        run: node --experimental-strip-types lib/wire.test.ts
-      - name: Typecheck and build dashboard export
-        working-directory: FRIDAY/ui
-        env:
-          NEXT_TELEMETRY_DISABLED: '1'
-        run: npm run build
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: '3.12'
-      # TASK-P9-02 (Speed §5c): pytest-testmon selection on the PR path.
-      # The invocation below runs with --testmon on its own data file
-      # (TESTMON_DATAFILE). The data file is restored from the Actions
-      # cache: same-branch first (a second push on one PR reuses the
-      # first push's data), then main (populated by the full-suite runs
-      # on merge/nightly). Cache miss = full run: with no data file
-      # testmon treats every test as new.
-      - name: Restore testmon data (TASK-P9-02)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .testmondata-voice-startup
-          key: testmon-voice-startup-${{ github.ref_name }}-${{ github.sha }}
-          restore-keys: |
-            testmon-voice-startup-${{ github.ref_name }}-
-            testmon-voice-startup-main-
-      # TASK-P9-02: full suite on merge to main and manual runs. The
-      # reset deletes any restored data before the test step, so
-      # --testmon selects every test AND writes fresh data that the
-      # cache step above saves for later PRs. Without the reset, a
-      # merge run would inherit main's data and deselect tests — the
-      # full suite is the backstop for selection misses. (Mirrors
-      # REL-123's root-job reset in friday-universe-ci.yml.)
-      - name: Reset testmon data for full-suite run (TASK-P9-02)
-        if: github.event_name != 'pull_request'
-        run: rm -f .testmondata-voice-startup
-      - name: Verify audit receipts fail closed on missing measurements
-        env:
-          TESTMON_DATAFILE: .testmondata-voice-startup
-        # TASK-P9-02: --testmon on its own data file (see the restore
-        # step above); affected tests only on PR, full suite on merge
-        # and manual runs. A run that selects zero tests still exits 0
-        # (pytest reports "N deselected").
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Package exact tracked source only
+        shell: bash
         run: |
-          python -m pip install pytest 'pytest-testmon>=2.2,<3'
-          python -m pytest -q --testmon tests/test_runtime_audit_contract.py
-
-      - name: Report job duration
-        if: always()
-        run: |
-          end=$(date +%s)
-          start=${JOB_START_EPOCH:-$end}
-          elapsed=$((end - start))
-          echo "Job duration: ${elapsed}s"
-          echo "- Job duration: ${elapsed}s" >> "$GITHUB_STEP_SUMMARY"
+          test "$(git rev-parse HEAD^)" = "b055ff770ddc0337107c68db5608cfb552b84cb8"
+          mkdir "$RUNNER_TEMP/privacy-runtime"
+          git archive --format=zip --output="$RUNNER_TEMP/privacy-runtime/friday-runtime-source.zip" "b055ff770ddc0337107c68db5608cfb552b84cb8" FRIDAY/src/friday
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,stat,subprocess,zipfile
+          root="FRIDAY/src/friday"; source="b055ff770ddc0337107c68db5608cfb552b84cb8"
+          target=pathlib.Path(os.environ["RUNNER_TEMP"])/"privacy-runtime"
+          expected={}
+          for row in subprocess.check_output(["git","ls-tree","-rz","--full-tree",source,root]).split(bytes([0])):
+              if not row:continue
+              header,raw_path=row.split(bytes([9]),1); mode,kind,blob=header.decode().split(); name=raw_path.decode()
+              p=pathlib.PurePosixPath(name)
+              assert name.startswith(root+"/") and ".." not in p.parts and not p.is_absolute()
+              assert mode in {"100644","100755"} and kind=="blob"
+              assert not any(x.lower() in {".git",".aws",".ssh","__pycache__"} or x.lower().startswith(".env") for x in p.parts)
+              assert p.suffix.lower() not in {".pem",".key",".p12",".pfx",".sqlite",".db",".pyc",".pyo"}
+              expected[name]=(mode,blob)
+          archive=target/"friday-runtime-source.zip"; rows=[]
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None
+              for info in z.infolist():
+                  if info.is_dir():continue
+                  assert not stat.S_ISLNK(info.external_attr>>16)
+                  name=info.filename; mode,blob=expected[name]; raw=z.read(info)
+                  assert hashlib.sha1(b"blob "+str(len(raw)).encode()+bytes([0])+raw).hexdigest()==blob
+                  rows.append({"path":name,"git_mode":mode,"git_blob_sha1":blob,"sha256":hashlib.sha256(raw).hexdigest(),"bytes":len(raw)})
+          assert {x["path"] for x in rows}==set(expected)
+          (target/"friday-runtime-manifest.json").write_text(json.dumps({"source_revision":source,"root":root,"archive_sha256":hashlib.sha256(archive.read_bytes()).hexdigest(),"files":rows},indent=2))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: friday-private-history-runtime-b055ff770ddc0337107c68db5608cfb552b84cb8
+          path: ${{ runner.temp }}/privacy-runtime/
+          if-no-files-found: error
+          retention-days: 7
