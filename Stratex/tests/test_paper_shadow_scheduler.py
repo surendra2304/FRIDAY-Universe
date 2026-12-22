@@ -842,3 +842,24 @@ def test_paper_fills_replay_once_across_process_exit_with_feed_offline(tmp_path)
     restarted = run("recover")
     assert restarted.returncode == 0, restarted.stderr
     assert ledger.read_bytes() == snapshot
+
+
+def test_paper_report_isolates_bad_reference_overrides_and_recovers(tmp_path):
+    from paper_engine.paper_fill_reconciliation import reconcile_paper_fills, record_paper_fill_once
+
+    path = str(tmp_path / "paper.jsonl")
+    bad = {"null": None, "short": (100,), "half": (None, 25), "bool_time": (100, True)}
+    for key in (*bad, "stored", "updated"):
+        assert record_paper_fill_once({
+            "fill_id": key, "fill_price": 100, "fill_time": 25,
+            "reference_price": 100, "reference_time": 25,
+        }, path) is not None
+    refs = {**bad, "updated": (100, 26)}
+    report = reconcile_paper_fills(path=path, reference_prices=refs)
+    assert report["reconciled"] == 2
+    assert report["unreconciled"] == len(bad)
+    assert {item["fill_id"]: item["reconciliation_reason"]
+            for item in report["unreconciled_fills"]} == dict.fromkeys(bad, "invalid_reference_override")
+    assert next(item for item in report["fills"] if item["fill_id"] == "updated")["reference_time"] == 26
+    recovered = reconcile_paper_fills(path=path, reference_prices=dict.fromkeys(refs, (100, 26)))
+    assert recovered["reconciled"] == 6 and recovered["unreconciled"] == 0

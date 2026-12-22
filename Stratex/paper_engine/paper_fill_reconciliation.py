@@ -312,6 +312,18 @@ def reconcile_paper_fills(
             unresolved_reason = "duplicate_fill_id"
         else:
             unresolved_reason = None
+        reference_price, reference_time = None, None
+        if unresolved_reason is None and fill_id in reference_prices:
+            override = reference_prices[fill_id]
+            if (
+                not isinstance(override, (tuple, list)) or len(override) != 2
+                or any(isinstance(value, bool) or not _finite(value) for value in override)
+            ):
+                # Don't substitute stale ledger fields for an explicit but
+                # unusable override, and don't lose the rest of the report.
+                unresolved_reason = "invalid_reference_override"
+            else:
+                reference_price, reference_time = override
         if unresolved_reason:
             reconciled = dict(
                 fill, paper_only=PAPER_ONLY, reconciled=False, reconciliation_reason=unresolved_reason,
@@ -319,7 +331,6 @@ def reconcile_paper_fills(
                 reconciliation_tolerance_bps=tolerance_bps, reconciliation_stale_seconds=stale_seconds,
             )
         else:
-            reference_price, reference_time = reference_prices.get(fill_id, (None, None))
             reconciled = reconcile_fill(
                 fill,
                 reference_price=reference_price,
