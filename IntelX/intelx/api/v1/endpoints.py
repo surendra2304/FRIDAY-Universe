@@ -17,9 +17,10 @@ from fastapi import (
     Response,
     status,
 )
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select
+from sqlalchemy import case, func, or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from intelx.core.auth import get_current_api_key, require_role
@@ -52,6 +53,55 @@ async def get_db_session() -> AsyncSession:
     sessionmaker = get_sessionmaker()
     async with sessionmaker() as session:
         yield session
+
+
+@router.get("/admin/research-work", summary="Read aggregate research work (Admin)")
+async def get_research_work_receipt(
+    response: Response,
+    admin_key: ApiKey = Depends(require_role(ApiKeyRole.ADMIN)),
+    session: AsyncSession = Depends(get_db_session),
+):
+    """Read tracked rows, not worker idleness, writer activity, or restart safety."""
+    if admin_key.is_active is not True or admin_key.revoked is not False:
+        raise HTTPException(status_code=403, detail="Active admin credential required")
+
+    run_status = ResearchRun.status
+    terminal = (RunStatus.COMPLETED, RunStatus.FAILED, RunStatus.CANCELLED)
+    # One statement: count from a consistent database snapshot without fetching rows.
+    query = select(
+        func.count(case((run_status == RunStatus.QUEUED, 1))),
+        func.count(case((or_(run_status.is_(None), run_status.not_in(terminal)), 1))),
+    )
+    headers = {"Cache-Control": "no-store"}
+    receipt = {
+        "scope": "tracked_research_runs",
+        "quiescence": "not_established",
+    }
+    try:
+        queued, nonterminal = (await session.execute(query)).one()
+        if not (type(queued) is int and type(nonterminal) is int and 0 <= queued <= nonterminal):
+            raise ValueError("Invalid aggregate counts")
+    except (SQLAlchemyError, ValueError):
+        return JSONResponse(
+            status_code=503,
+            headers=headers,
+            content={
+                **receipt,
+                "status": "unknown",
+                "queued": None,
+                "nonterminal": None,
+                "observed_at": None,
+            },
+        )
+
+    response.headers.update(headers)
+    return {
+        **receipt,
+        "status": "work_tracked" if nonterminal else "no_tracked_work_at_observation",
+        "queued": queued,
+        "nonterminal": nonterminal,
+        "observed_at": datetime.now(UTC).isoformat(),
+    }
 
 
 # Schemas
