@@ -1,0 +1,7 @@
+# FU-X110 · Prospective public quote benchmark
+
+The first capture after this specification is committed defines the baseline. Use the same six spot/perpetual markets, 2,500 simulated USDT spot sizing per 10,000 cash, quantities rounded down, and public 20-level quotes. No cherry-picking, substitution of failed markets, simulated reinvestment or rebalancing. Charge 10 bps per spot execution and 5 bps per futures execution. No account, orders or keys. This is a market measurement control, separate from both the rejected filter and RD-017.
+
+Buy spot at the displayed ask VWAP and sell the perpetual at bid VWAP. At subsequent observations sell that original spot quantity into bids and buy back the perpetual at asks. Use actual published funding rate times settlement mark for each eight-hour boundary strictly after entry and through the new snapshot, crediting the short when positive. Reject unaligned, missing, extra or duplicate payments. If either book is unusable or a capture spans settlement, show unavailable for that market. Never substitute a stale mark. Exclude no losses.
+
+Do not infer a tradable strategy from this experiment. Before drawing even a provisional performance conclusion require 56 elapsed days, all six markets, complete settlement coverage, and independent review of intermediate margin and execution risks. Point-in-time quotes do not prove fills, uninterrupted collateral adequacy, or the absence of intraperiod liquidation. No transition to trading is implemented.
