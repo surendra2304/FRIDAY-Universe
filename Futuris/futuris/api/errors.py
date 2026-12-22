@@ -91,6 +91,9 @@ def storage_error_response(exc: OperationalError) -> JSONResponse:
     """Map a database OperationalError onto an actionable 503."""
     message = str(getattr(exc, "orig", exc))
     lowered = message.lower()
+    details: dict[str, Any] = {
+        "remediation": "check the server-side logs using the request correlation ID"
+    }
     if (
         "no such table" in lowered
         or "no such column" in lowered
@@ -111,15 +114,24 @@ def storage_error_response(exc: OperationalError) -> JSONResponse:
     elif (
         "unable to open database file" in lowered
         or "connection refused" in lowered
+        or "connect call failed" in lowered
         or "ora-12541" in lowered
         or "ora-12514" in lowered
+        or "ora-12523" in lowered
+        or "ora-12170" in lowered
+        or "ora-12537" in lowered
         or "dpy-6005" in lowered
+        or "dpy-6000" in lowered
+        or "dpy-6001" in lowered
     ):
         code = "storage_unavailable"
-        public = (
-            "The configured database could not be opened. Check DATABASE_URL and "
-            "network access to the Oracle Autonomous Database."
+        public = "The database cannot be reached right now. Retry shortly."
+        details["remediation"] = (
+            "retry with backoff; check database reachability and network access "
+            "to the Oracle Autonomous Database"
         )
+        details["retryable"] = True
+        details["retry_after_seconds"] = 2
         repair = False
     elif (
         "database is locked" in lowered
@@ -152,9 +164,7 @@ def storage_error_response(exc: OperationalError) -> JSONResponse:
             "error": {
                 "code": code,
                 "message": public,
-                "details": {
-                    "remediation": "check the server-side logs using the request correlation ID"
-                },
+                "details": details,
             },
             "message": public,
             "success": False,

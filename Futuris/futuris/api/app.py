@@ -104,20 +104,56 @@ async def lifespan(_app: FastAPI):
     """Initialize storage and background workers without fabricating production telemetry."""
     import sys
 
-    try:
-        report = await ensure_schema()
-        if report["ready"]:
-            logger.info("startup_db_tables_verified", tables=report["present"])
-        else:
-            # Booting with an unusable schema must be loud: requests will be
-            # refused with a storage error until it is fixed.
-            logger.error(
-                "startup_db_schema_incomplete",
-                missing=report["missing"],
-                error=report["error"],
-            )
-    except Exception as exc:
-        logger.error("startup_init_failed", error=f"{type(exc).__name__}: {exc}")
+    from futuris.storage.db import STARTUP_DB_BUDGET_SECONDS, warm_pool
+
+    async def _startup_db_init() -> None:
+        async def _verify_schema_and_log() -> None:
+            try:
+                report = await ensure_schema()
+                if report["ready"]:
+                    logger.info("startup_db_tables_verified", tables=report["present"])
+                else:
+                    # Booting with an unusable schema must be loud: requests will be
+                    # refused with a storage error until it is fixed.
+                    logger.error(
+                        "startup_db_schema_incomplete",
+                        missing=report["missing"],
+                        error=report["error"],
+                    )
+            except Exception as exc:
+                logger.error("startup_init_failed", error=f"{type(exc).__name__}: {exc}")
+
+        schema_task = asyncio.create_task(_verify_schema_and_log())
+        try:
+            warm = await warm_pool()
+            logger.info("startup_pool_prewarmed", **warm)
+        except Exception as exc:
+            logger.warning("startup_pool_prewarm_failed", error=type(exc).__name__)
+        await schema_task
+
+    startup_db_task = asyncio.create_task(_startup_db_init())
+
+    def _consume_startup_exception(task: asyncio.Task) -> None:
+        if task.cancelled():
+            return
+        exc = task.exception()
+        if exc is not None:
+            logger.error("startup_db_init_failed", error=type(exc).__name__)
+
+    startup_db_task.add_done_callback(_consume_startup_exception)
+    done, _ = await asyncio.wait({startup_db_task}, timeout=STARTUP_DB_BUDGET_SECONDS)
+    if startup_db_task not in done:
+        # Do not block the listener on an unreachable database and never cancel
+        # the DB work: the task finishes in the background and requests answer
+        # with the fast honest storage error until it completes.
+        logger.warning(
+            "startup_db_init_pending",
+            budget_seconds=STARTUP_DB_BUDGET_SECONDS,
+            detail=(
+                "storage initialisation continues in the background; requests answer "
+                "with an honest error until it completes"
+            ),
+        )
 
     # Outbound webhook deliveries share one pooled HTTP client for the process
     # lifetime instead of opening a connection per event.
