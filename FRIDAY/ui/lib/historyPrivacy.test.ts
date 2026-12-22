@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { fetchHistory } from "./wire.ts";
+import { fetchHistory, sendChat } from "./wire.ts";
 import { setControlSessionStorage, storeControlKey, clearStoredControlKey } from "./controlSession.ts";
 
 const storage = new Map<string,string>();
@@ -34,6 +34,21 @@ try {
   status = 401;
   await assert.rejects(fetchHistory(5),(e:any)=>e.code==="control-key-rejected");
   assert.equal(calls.length,2); // no retry via token or remote override
+  const recall = "Quote my immediately preceding message in this chat exactly. Read-only; do not use web search or create tasks.";
+  status=200;
+  await assert.rejects(sendChat(recall),(e:any)=>e.code==="control-auth-required");
+  assert.equal(calls.length,2); // no key or message sent to ?api= foreign origin
+  window.location.search="";
+  await sendChat(recall);
+  assert.equal(calls.length,3);
+  assert.equal(calls[2].url,"/api/chat");
+  assert.equal(new Headers(calls[2].init?.headers).get("X-FRIDAY-API-Key"),"synthetic-owner-key");
+  assert.equal(calls[2].init?.redirect,"error");
+  assert.equal(calls[2].init?.mode,"same-origin");
+  assert.equal(calls[2].init?.cache,"no-store");
+  status=401;
+  await assert.rejects(sendChat(recall),(e:any)=>e.code==="control-key-rejected");
+  assert.equal(calls.length,4); // no legacy-token retry
 } finally {
   globalThis.fetch=previousFetch;
   if(previousWindow) Object.defineProperty(globalThis,"window",previousWindow);

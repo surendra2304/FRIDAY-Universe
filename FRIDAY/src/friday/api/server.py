@@ -3343,6 +3343,10 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
     # TASK-FRD-003: per-stage wall-clock for the chat latency breakdown
     # attached to the response metadata below (persist-begin / dispatch /
     # persist-finalize / total). Pure measurement — no behaviour change.
+    from friday.api.chat_history_lookup import history_intent, private_recall_authorized
+    private_recall = history_intent(req.command)
+    if private_recall and not private_recall_authorized.get():
+        return JSONResponse(status_code=401, content={"reply":"Use owner-authenticated chat for exact retained history.","metadata":{"success":False,"read_only":True}}, headers=_PRIVATE_HISTORY_HEADERS)
     _frd003_t0 = time.perf_counter()
     entry = await _begin_conversation_entry(req.command)
     _frd003_t1 = time.perf_counter()
@@ -3410,13 +3414,14 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
     try:
         from friday.api.activity_stream import emit
 
-        emit({
-            "type": "chat_command",
-            "command": (req.command or "")[:140],
-            "agents_involved": meta.get("agent_id") or meta.get("peer_name") or "friday",
-            "status": "received",
-            "detail": (result.get("reply") or "")[:140],
-        })
+        if not private_recall:
+            emit({
+                "type": "chat_command",
+                "command": (req.command or "")[:140],
+                "agents_involved": meta.get("agent_id") or meta.get("peer_name") or "friday",
+                "status": "received",
+                "detail": (result.get("reply") or "")[:140],
+            })
     except Exception as exc:
         logger.debug(f"activity emit skipped in execute_command: {exc}")
     
@@ -3571,8 +3576,10 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
     # shapes to the brain now, AFTER destructive/injection/owner security gates,
     # so these requests cannot be swallowed by a single specialist or memory.
     from friday.agent.read_only_snapshots import match_history_lookup, match_parallel_snapshot
-    from friday.api.chat_history_lookup import current_entry_id, exact_history_reply, history_intent
+    from friday.api.chat_history_lookup import current_entry_id, exact_history_reply, history_intent, private_recall_authorized
     if history_intent(raw_cmd):
+        if not private_recall_authorized.get():
+            return {"reply":"Use owner-authenticated chat for exact retained history.","metadata":{"success":False,"read_only":True,"fast_path":True}}
         async with _conversation_lock:
             retained = list(_conversation_history)
         return exact_history_reply(raw_cmd, retained, current_entry_id.get())
@@ -5495,36 +5502,53 @@ async def chat_endpoint(req: ChatRequest, _: None = Depends(_require_control_acc
     keep their status codes, and /api/command's pinned contract is untouched.
     """
     from friday.api.chat_budget import ChatDeadline, ChatDisconnected, run_bounded
-    # Cap the complete interactive HTTP turn, including history persistence.
-    # /api/command retains its longer execution budget for explicit jobs.
+    from friday.api.chat_history_lookup import history_intent, private_recall_authorized
+    private_recall = history_intent(req.message)
+    if private_recall:
+        # Exact prior-message lookup is a private-history read even when
+        # reached via chat. Same explicit owner key; never a legacy token.
+        if request is None:
+            return JSONResponse(status_code=401, content={"detail":"Owner key required for private history."}, headers=_PRIVATE_HISTORY_HEADERS)
+        await _require_private_history_access(request, Response())
+    token = private_recall_authorized.set(private_recall)
+    headers = _PRIVATE_HISTORY_HEADERS if private_recall else None
     try:
-        result = await run_bounded(
-            execute_command(CommandRequest(command=req.message), boss_verified=False),
-            timeout=min(_chat_timeout_seconds(), 45.0),
-            disconnected=request.is_disconnected if request else None,
-        )
-    except ChatDisconnected:
-        return JSONResponse(status_code=499, content={"metadata": {
-            "success": False, "disconnected": True, "outcome_unknown": True,
-            "automatic_retry": False,
-        }})
-    except ChatDeadline:
-        return JSONResponse(status_code=200, content={
-            "reply": "This chat timed out. I stopped waiting and requested cancellation. "
-                     "A dispatched action may still have taken effect; its outcome is unknown. "
-                     "I will not retry automatically. You can send a new message now, but verify "
-                     "the previous action before repeating it.",
-            "metadata": {"success": False, "timeout": True, "error": "chat_timeout",
-                         "outcome_unknown": True, "automatic_retry": False},
-        })
-    if isinstance(result, Response) and result.status_code == 502:
         try:
-            body = json.loads(result.body.decode("utf-8"))
-        except Exception:
-            body = None
-        if isinstance(body, dict) and isinstance(body.get("reply"), str) and body["reply"].strip():
-            return JSONResponse(status_code=200, content=body)
-    return result
+            result = await run_bounded(
+                execute_command(CommandRequest(command=req.message), boss_verified=False),
+                timeout=min(_chat_timeout_seconds(), 45.0),
+                disconnected=request.is_disconnected if request else None,
+            )
+        except ChatDisconnected:
+            return JSONResponse(status_code=499, content={"metadata": {
+                "success": False, "disconnected": True, "outcome_unknown": True,
+                "automatic_retry": False,
+            }}, headers=headers)
+        except ChatDeadline:
+            return JSONResponse(status_code=200, content={
+                "reply": "This chat timed out. I stopped waiting and requested cancellation. "
+                         "A dispatched action may still have taken effect; its outcome is unknown. "
+                         "I will not retry automatically. You can send a new message now, but verify "
+                         "the previous action before repeating it.",
+                "metadata": {"success": False, "timeout": True, "error": "chat_timeout",
+                             "outcome_unknown": True, "automatic_retry": False},
+            }, headers=headers)
+        if isinstance(result, Response) and result.status_code == 502:
+            try:
+                body = json.loads(result.body.decode("utf-8"))
+            except Exception:
+                body = None
+            if isinstance(body, dict) and isinstance(body.get("reply"), str) and body["reply"].strip():
+                return JSONResponse(status_code=200, content=body, headers=headers)
+        if private_recall:
+            if isinstance(result, Response):
+                for name, value in _PRIVATE_HISTORY_HEADERS.items():
+                    result.headers[name] = value
+            else:
+                return JSONResponse(status_code=200, content=result, headers=headers)
+        return result
+    finally:
+        private_recall_authorized.reset(token)
 
 
 # Browser vision requires an explicit owner session even on loopback:

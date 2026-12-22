@@ -7,20 +7,47 @@ from typing import Any
 
 current_entry_id: ContextVar[str | None] = ContextVar("chat_current_entry_id", default=None)
 
-_HISTORY = re.compile(r"\b(?:immediately\s+)?(?:previous|last|first|earliest|most recent)\b.{0,60}\b(?:message|word|question|sentence|turn|phrase)\b", re.I)
-_SELF = re.compile(r"\b(?:my|i|me)\b", re.I)
-_READ = re.compile(r"\b(?:what|quote|show|tell|give|read|repeat)\b", re.I)
-_NEG_EXTERNAL = re.compile(r"^(?:no|do not|don't|never|without)\s+(?:web\s+search|search(?:ing)?\s+(?:the\s+)?web|external\s+sources?|online\s+search|brows(?:e|ing)|internet)(?:\s+or\s+(?:external\s+sources?|web\s+search))?\s*$", re.I)
-_ACTION = re.compile(r"\b(?:send|forward|email|publish|upload|delete|change|create|post|browse|search\s+(?:the\s+)?(?:web|internet))\b", re.I)
+# Only the owner-authenticated current chat request may expose a retained
+# preceding message. An unauthenticated direct command or voice context
+# must never inherit permission to quote a private stored record.
+private_recall_authorized: ContextVar[bool] = ContextVar("private_recall_authorized", default=False)
+
+_LEAD = r"^\s*(?:(?:please|friday|could you|can you|would you)[, :]+)*"
+_TARGET = r"\b(?:my\s+(?:immediately\s+)?(?:previous|preceding|last|first|earliest|most recent|second last|third last|second|third|older)\s+(?:user\s+)?(?:message|word|question|sentence|turn|phrase)|(?:the\s+)?(?:immediately\s+)?(?:previous|preceding|last|first|earliest|most recent|second last|third last|second|third|older)\s+(?:user\s+)?(?:message|word|question|sentence|turn|phrase)\s+i\s+(?:sent|wrote|said|asked))\b"
+_READ_FIRST = re.compile(_LEAD + r"(?:what\s+(?:was|is)|which\s+(?:was|is)|(?:quote|show|repeat|read|give|tell)(?:\s+me)?(?:\s+exactly)?)\s+" + _TARGET, re.I)
+_TARGET_FIRST = re.compile(_LEAD + _TARGET + r"\s*[,;:—-]?\s*(?:in\s+(?:this|the current)\s+chat\s*)?[,;:—-]?\s*(?:quote|repeat|read|show|tell)\b", re.I)
+_BEFORE = re.compile(_LEAD + r"what\s+did\s+i\s+(?:say|ask|write|send)\s+(?:immediately\s+)?(?:before\s+this(?:\s+message)?|last)\b", re.I)
+
+# Only whole, explicitly negative clauses are omitted from action/scope
+# checks. In particular "do not use web search or create tasks" is safe;
+# positive "but/then/also send" remains visible and must be refused.
+_NEG_ITEM = r"(?:use\s+web\s+search|web\s+search|search(?:ing)?\s+(?:the\s+)?web|external\s+(?:sources?|research)|online\s+search|brows(?:e|ing)(?:\s+the\s+web)?|use\s+the\s+internet|internet|create\s+(?:any\s+)?tasks?|dispatch\s+(?:any\s+)?tasks?|invoke\s+(?:any\s+)?(?:tools?|specialists?)|tools?|specialist\s+actions?|perform\s+(?:any\s+)?actions?)"
+_NEG_CLAUSE = re.compile(r"^(?:no|do not|don't|never|without)\s+" + _NEG_ITEM + r"(?:\s*(?:,|or|and)\s*" + _NEG_ITEM + r")*\s*$",re.I)
+_ACTION = re.compile(r"\b(?:send|forward|email|publish|upload|delete|change|create|post|browse|execute|run|store|dispatch|search\s+(?:the\s+)?(?:web|internet))\b", re.I)
+_OLDER = re.compile(r"\b(?:first|earliest|second|third|older|penultimate|\d+(?:st|nd|rd|th)\s+previous|before\s+the\s+last|\d+\s+messages?\s+ago|yesterday|last\s+(?:week|month|year)|another\s+(?:chat|conversation)|other\s+(?:chat|conversation)|different\s+(?:chat|conversation)|(?:in|from)\s+(?:my\s+)?(?:email|gmail|slack|whatsapp|browser\s+history)|containing|that\s+(?:mentions|contains)|about\s+my|password|credentials?|api[- ]?key|secret|token)\b", re.I)
 
 
 def history_intent(text: str) -> bool:
-    return bool(_HISTORY.search(text) and _SELF.search(text) and _READ.search(text))
+    return bool(isinstance(text,str) and (_READ_FIRST.search(text) or _TARGET_FIRST.search(text) or _BEFORE.search(text)))
+
+
+def _positive_clauses(text: str) -> list[str]:
+    clauses = [part.strip() for part in re.split(r"[.!?;]+|\b(?:but|then|also|however)\b", text, flags=re.I)]
+    return [part for part in clauses if part and not _NEG_CLAUSE.fullmatch(part)]
 
 
 def _unsafe_clause(text: str) -> bool:
-    clauses = [part.strip() for part in re.split(r"[.!?;]+", text)]
-    return any(_ACTION.search(part) for part in clauses if part and not _NEG_EXTERNAL.fullmatch(part))
+    # The leading "message I sent" is a description, not an instruction.
+    # Remove only the exact recognized read-target prefix before action check.
+    positives = _positive_clauses(text)
+    if positives:
+        lead = _READ_FIRST.search(positives[0]) or _TARGET_FIRST.search(positives[0]) or _BEFORE.search(positives[0])
+        if lead: positives[0] = positives[0][lead.end():]
+    return any(_ACTION.search(part) for part in positives)
+
+
+def _outside_immediate_scope(text: str) -> bool:
+    return any(_OLDER.search(part) for part in _positive_clauses(text))
 
 
 def exact_history_reply(text: str, entries: list[Any], entry_id: str | None) -> dict[str, Any]:
@@ -29,10 +56,12 @@ def exact_history_reply(text: str, entries: list[Any], entry_id: str | None) -> 
             "external_search_used": False, "browser_session_verified": False}
     def unavailable(reason: str):
         return {"reply": reason, "metadata": meta}
+    if not history_intent(text):
+        return unavailable("Only an explicit immediately preceding message request can use exact retained chat history.")
     if _unsafe_clause(text):
         return unavailable("I can quote retained chat history, but I will not send it elsewhere or perform another action in the same history request.")
-    if re.search(r"\b(?:first|earliest)\b", text, re.I):
-        return unavailable("The browser supplies no session identifier, so I cannot verify the first message in this chat. I won't substitute an older session.")
+    if _outside_immediate_scope(text):
+        return unavailable("I can only quote the immediately preceding retained message in this chat, not older, external or targeted sensitive history. I won't substitute semantic memory.")
     # Entries arrive in newest-first order, as in /api/v1/conversation/history.
     # Find the exact persisted request ID, not a text match or the last pending
     # item (concurrent identical requests must never select themselves).

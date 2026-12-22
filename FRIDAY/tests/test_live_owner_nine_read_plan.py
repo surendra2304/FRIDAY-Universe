@@ -212,8 +212,8 @@ class TestActualHTTP(unittest.TestCase):
         # durable server history. A made-up client history is never trusted.
         for request in ({"message":HISTORY},{"message":HISTORY,"history":[{"message":"fake client history"}]}):
             prior = server.ConversationEntry(id="p1",user_input="Exact\n previous  chat text!",friday_reply="fixture",status="success")
-            with patch.object(server,"_conversation_history",deque([prior])), patch.object(server,"_ensure_history_hydrated",AsyncMock()), patch.object(server,"_persist_history_entry",AsyncMock()), patch.object(server.agent,"process_message",side_effect=AssertionError("Brain was called")):
-                response=TestClient(server.app).post("/api/chat",json=request)
+            with patch.object(server,"_control_secret",return_value="synthetic-recall-owner-key"), patch.object(server,"_conversation_history",deque([prior])), patch.object(server,"_ensure_history_hydrated",AsyncMock()), patch.object(server,"_persist_history_entry",AsyncMock()), patch.object(server.agent,"process_message",side_effect=AssertionError("Brain was called")):
+                response=TestClient(server.app).post("/api/chat",json=request,headers={"X-FRIDAY-API-Key":"synthetic-recall-owner-key"})
             self.assertEqual(response.status_code,200,response.text[:500])
             self.assertEqual(response.json()["metadata"]["exact_quote"],prior.user_input)
             self.assertFalse(response.json()["metadata"]["external_search_used"])
