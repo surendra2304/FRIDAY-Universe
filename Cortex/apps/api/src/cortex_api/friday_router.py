@@ -1410,13 +1410,15 @@ async def register_property_endpoint(
 async def list_properties_endpoint(
     friday_auth: dict[str, Any] = Depends(verify_friday_token),
 ):
-    """Lists all websites and web applications under Cortex governance."""
+    """Lists in-memory registrations, not verified live monitoring targets."""
     props = global_property_registry.list_properties()
     return {
         "total_properties": len(props),
+        "evidence_scope": "registry_only",
         "properties": [
             {
                 "property_id": p.property_id,
+                "registry_source": p.registry_source,
                 "name": p.name,
                 "allowed_domains": p.allowed_domains,
                 "allowed_operations": p.allowed_operations,
