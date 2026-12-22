@@ -622,7 +622,9 @@ def process_render_job(job_id: int) -> None:
                 expected_source = options.get("remix_source_sha256")
                 if not isinstance(expected_source, str) or len(expected_source) != 64:
                     raise ValueError("The queued remix has no verified input; queue it again")
-                stage = tempfile.TemporaryDirectory(prefix="remix-input-", dir=settings.data_dir)
+                # Captioning accepts only paths under the verified media
+                # root. Keep the hashed, attempt-private copy on that volume.
+                stage = tempfile.TemporaryDirectory(prefix=".remix-input-", dir=settings.media_dir)
                 staged_input = Path(stage.name) / f"source{input_path.suffix}"
                 _stage_remix_input(input_path, staged_input, expected_source, settings.max_upload_mb * 1024 * 1024)
                 input_path = staged_input

@@ -130,3 +130,95 @@ def test_remix_requires_soundtrack_to_cover_footage(tmp_path):
         else:
             with pytest.raises(ValueError, match="audio stream does not cover the requested trim"):
                 worker._verify_rendered_video(str(path), path, dict(options))
+
+
+def test_verified_remix_can_caption_staged_media_when_data_dir_is_separate(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import sys
+    from pathlib import Path
+    from types import ModuleType, SimpleNamespace as Row
+    from unittest.mock import patch
+
+    from app import worker
+    from app.services import remix_captions
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg or not shutil.which("ffprobe"):
+        pytest.skip("FFmpeg and FFprobe required")
+    data, media, renders = [tmp_path / name for name in ("data", "media", "renders")]
+    for directory in (data, media, renders):
+        directory.mkdir()
+    settings = Row(data_dir=data, media_dir=media, render_dir=renders, ffmpeg_bin=ffmpeg,
+                   ffprobe_bin=shutil.which("ffprobe"), max_upload_mb=1, render_max_cpu_threads=1,
+                   render_max_memory_mb=128, render_audio_loudness_target_lufs=-16)
+    source_file = media / "approved-local-fixture.mp4"
+    subprocess.run([
+        ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=s=90x160:d=1",
+        "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-c:v", "mpeg4", "-c:a", "aac",
+        str(source_file),
+    ], check=True)
+    source = Row(source_url="fixture")
+    asset = Row(id=1, source_id=1, rights_verified=True, file_path=str(source_file))
+    job = Row(id=1, asset_id=1, attempts=1, preset="short", output_path="", options_json="")
+    calls = []
+
+    class Session:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def get(self, model, _):
+            return model
+
+        def commit(self):
+            pass
+
+    def transcribe(path, **_kwargs):
+        assert Path(path).stat().st_size > 44
+        calls.append("recognizer")
+        return iter([Row(words=[Row(word="fixture caption", start=0.1, end=0.8)])]), None
+
+    def render(staged, output, _preset, **kwargs):
+        assert Path(staged).parent.parent == media
+        assert Path(staged).read_bytes() == source_file.read_bytes()
+        assert "fixture caption" in kwargs["subtitle_file"].read_text()
+        calls.append("render")
+        shutil.copyfile(staged, output)
+        return str(output)
+
+    fixture_asr = ModuleType("app.services.source_analysis")
+    fixture_asr._whisper = lambda _name: Row(transcribe=transcribe)
+    for name, value in {
+        "settings": settings, "SessionLocal": Session,
+        "RenderJob": job, "Asset": asset, "Source": source,
+        "source_is_publishable": lambda record: record is source,
+        "youtube_video_id": lambda url: url,
+        "_enforce_source_excerpt_audio_policy": lambda _: None,
+        "_heartbeat": lambda *_: None, "resolve_remix_music_mood": lambda *_: ("calm", "fixture"),
+        "select_cleared_remix_track": lambda *_: None,
+        "synthesize_ambient_pad_bgm": lambda path, *_args, **_kwargs: path.write_bytes(b"fixture"),
+        "render_video": render, "record_media_file": lambda *_a, **_kw: None,
+    }.items():
+        monkeypatch.setattr(worker, name, value, raising=False)
+    monkeypatch.setattr(remix_captions, "get_settings", lambda: settings)
+
+    options = {"remix_source_video_id": "fixture", "remix_source_sha256": "0" * 64,
+               "trim_start_seconds": 0, "trim_end_seconds": 1}
+    job.options_json = json.dumps(options)
+    with patch.dict(sys.modules, {"app.services.source_analysis": fixture_asr}):
+        worker.process_render_job(job.id)
+        assert job.status == "failed" and "source changed" in job.error
+        assert not calls and not job.output_path
+        options["remix_source_sha256"] = hashlib.sha256(source_file.read_bytes()).hexdigest()
+        job.options_json = json.dumps(options)
+        job.attempts += 1
+        worker.process_render_job(job.id)
+    assert job.status == "completed", job.error
+    assert calls == ["recognizer", "render"]
+    assert json.loads(job.options_json)["caption_source"] == "source_speech"
+    assert Path(job.output_path).is_file()
+    assert not list(media.glob(".remix-input-*"))
+    assert not list(data.glob("remix-asr-*"))
