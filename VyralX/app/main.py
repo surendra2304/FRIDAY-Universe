@@ -2379,6 +2379,8 @@ app.include_router(analytics_router)
 
 # --- Content Calendar Manager Integration ---
 app.include_router(calendar_router)
+from app.api.work_receipt import router as work_receipt_router
+app.include_router(work_receipt_router)
 
 # --- Creator Monetization Engine Integration ---
 app.include_router(monetization_router)
