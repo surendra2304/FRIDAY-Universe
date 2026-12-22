@@ -34,6 +34,7 @@ from sentinel.api.security_audit import router as security_audit_router
 from sentinel.api.telemetry_routes import telemetry_router
 from sentinel.api.threat_intel_routes import threat_intel_router
 from sentinel.api.operations_routes import operations_router
+from sentinel.api.cloud_diagnostics_routes import cloud_diagnostics_router
 from app.services.vulnerability_scanner import router as vuln_scanner_router
 from app.services.realtime_threat_matcher import router as threat_matcher_router
 from app.services.zero_trust_enforcer import router as zero_trust_router
@@ -1972,6 +1973,7 @@ async def get_policy_audit(audit_id: str) -> dict[str, Any]:
 
 # deep_security_upgrades_installed
 # Include Metrics Router
+app.include_router(cloud_diagnostics_router)
 app.include_router(metrics_router, prefix=settings.api_prefix)
 app.include_router(security_audit_router)
 app.include_router(threat_intel_router)
