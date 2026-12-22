@@ -33,19 +33,20 @@ def payload(peer):
         "memora": [{"id":"m1","owner_name":"friday","lifecycle_state":"active","content_text":"deployment runbook fixture"},
                    {"id":"m2","owner_name":"forge","lifecycle_state":"active","content_text":"foreign record must not leak"},
                    {"id":"m3","owner_name":"friday","lifecycle_state":"active","content_text":"password: hidden"}],
-        "stratex": {"status":"SUCCESS","data":{"trading_mode":"PAPER","timestamp":now,"balance":123.45,"position_count":1,"current_positions":[{"id":"demo"}],"live_trading_enabled":False,"live_money_permanently_blocked":True}},
+        "stratex": {"status":"SUCCESS","data":{"schema":"stratex.demo_snapshot.v1","source":"daemon_heartbeat","demo_attested":True,"trading_mode":"DEMO","observed_at":now,"published_at":now,"currency_basis":"USDT","balance":123.45,"open_positions_count":1,"live_trading_enabled":False,"live_money_permanently_blocked":True,"scorecard":{"status":"COUNT_MISMATCH","position_rows_count":3},"ledger":{"status":"AVAILABLE","fill_count":2}}},
         "vyralx": [{"youtube_video_id":"one","view_count":5,"like_count":2,"comment_count":0,"fetched_at":now}],
         "intelx": {"status":"ok","fresh_research":False,"run_id":"r1","objective":"Fixture research","completed_at":now,"findings":[{"statement":"Supported fixture","status":"stored_extracted_claim","citation_status":"stored_span_verified","citations":[{"source_id":"src","title":"Fixture","url":"https://example.invalid/source"}]}],"sources":[{"id":"src","title":"Fixture","url":"https://example.invalid/source"}]},
         "futuris": {"status":"found","selection":"latest_produced_by_as_of","prediction_is_not_authorization":True,"executable_commands":[],"forecast":{"forecast_id":"f1","target":"fixture","as_of":now,"status":"active","evidence_class":"synthetic","data_status":"recorded","evidence_class_recorded":True,"prediction":3},"resolution":{"status":"pending"},"evaluation":{"status":"not_evaluated"}},
         "forge": [{"id":"t1","state":"COMPLETED","updated_at":now,"goal":"raw goal must not leak"}],
-        "sentinel": [{"id":"s1","status":"open","severity":"low","evidence_refs":["ev1"],"description":"raw exposure must not leak"}],
-        "cortex": {"total_properties":1,"properties":[{"property_id":"p1","name":"fixture site","target_environment":"demo","approval_policy":{"secret":"do not leak"}}]},
+        "sentinel": {"status":"open","source":"oracle","count":1,"assessment_run":False,"observed_at":now,"task_id":None,"severity":None},
+        "cortex": {"evidence_scope":"registry_only","total_properties":1,"properties":[{"property_id":"p1","name":"fixture site","registry_source":"placeholder_seed","target_environment":"demo","approval_policy":{"secret":"do not leak"}}]},
     }[peer]
 
 
 class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.fleet = SimpleNamespace(**{p+"_url":f"https://{p}.invalid" for p in PROMPTS},**{p+"_key":"test-key" for p in PROMPTS})
+        self.fleet.intelx_owner_read_key = "test-key"
         self.calls = []
 
     def transport(self, errors=None, delay=None):
@@ -62,15 +63,19 @@ class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
                 raise result
             if isinstance(result, int):
                 return httpx.Response(result,json={"receipt":"not data"})
-            if peer=="vyralx" and request.url.path=="/api/publish" and result is None:
-                return httpx.Response(200,json=[{"status":"uploaded","privacy_status":"public","youtube_video_id":"up1","title":"Fixture upload","completed_at":datetime.now(timezone.utc).isoformat()}])
+            if peer=="vyralx" and result is None:
+                now=datetime.now(timezone.utc).isoformat()
+                if request.url.path=="/api/analytics/channel-current":
+                    return httpx.Response(200,json={"status":"ok","source":"youtube_data_api_v3","channel_basis":"tracked_video_channel","owner_identity_verified":False,"checked_at":now,"public_video_count":9,"channel_view_count":64,"subscriber_count":1,"subscriber_count_hidden":False})
+                if request.url.path=="/api/analytics/publish-ledger":
+                    return httpx.Response(200,json={"source":"stored_publish_jobs","checked_at":now,"total_jobs":40,"uploaded_jobs":37,"distinct_uploaded_video_ids":37,"uploaded_public_jobs":37,"latest_upload_completed_at":now,"current_channel_count_verified":False})
             return httpx.Response(200,json=payload(peer) if result is None else result)
         return patch.object(reads.httpx,"AsyncClient",side_effect=lambda **kw: real(transport=httpx.MockTransport(handler),**kw))
 
     async def test_individual_actual_get_contracts_and_evidence(self):
         expected = {"inference":"alpha, beta","memora":"deployment runbook fixture","stratex":"123.45",
                     "vyralx":"5 views","intelx":"https://example.invalid/source","futuris":"Resolution: pending",
-                    "forge":"Task t1: COMPLETED","sentinel":"Finding s1: low","cortex":"fixture site"}
+                    "forge":"Task t1: COMPLETED","sentinel":"1 stored open finding(s)","cortex":"fixture site"}
         for peer, prompt in PROMPTS.items():
             with self.transport():
                 plan=reads.match_read_plan(prompt)
@@ -83,7 +88,7 @@ class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("foreign record",result["reply"])
             self.assertNotIn("raw goal",result["reply"])
             self.assertNotIn("raw exposure",result["reply"])
-            self.assertEqual(self.calls[-1][2],reads._ENDPOINTS[peer])
+            self.assertIn(reads._ENDPOINTS[peer], [c[2] for c in self.calls if c[0]==peer])
         memora = next(c for c in self.calls if c[0]=="memora")
         self.assertEqual(memora[4]["x-agent-name"],"friday")
         self.assertNotIn("x-on-behalf-of",memora[4])
@@ -100,9 +105,10 @@ class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
             with self.transport():
                 result=await reads.reply_read_plan(self.fleet,plan)
             self.assertIn("Most recent published Short specifically: unavailable",result["reply"])
-            self.assertIn("Fixture upload",result["reply"])
-            self.assertIn("total YouTube channel video count",result["reply"])
-            self.assertEqual([c[2] for c in self.calls[-2:]],["/api/analytics","/api/publish"])
+            self.assertIn("37 uploaded jobs",result["reply"])
+            self.assertIn("9 public videos",result["reply"])
+            self.assertTrue(result["metadata"]["partial_evidence"])
+            self.assertEqual(set(c[2] for c in self.calls[-3:]),{"/api/analytics","/api/analytics/channel-current","/api/analytics/publish-ledger"})
 
     async def test_three_five_nine_genuine_parallel(self):
         for prompt,n in [(THREE,3),(FIVE,5),(ALL,9)]:
@@ -124,13 +130,13 @@ class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
             result=await reads.reply_read_plan(self.fleet,reads.match_read_plan(ALL))
         self.assertEqual(result["metadata"]["confirmed_read_count"],5)
         self.assertTrue(result["metadata"]["partial_success"])
-        self.assertEqual(len(self.calls),9)
+        self.assertEqual(len(self.calls),10)
         for peer in ["intelx","futuris","memora","forge"]:
             self.assertFalse(result["metadata"]["agent_results"][peer]["confirmed"])
         with self.transport():
             recovery=await reads.reply_read_plan(self.fleet,reads.match_read_plan(PROMPTS["intelx"]))
         self.assertTrue(recovery["metadata"]["success"])
-        self.assertEqual(len(self.calls),10)
+        self.assertEqual(len(self.calls),11)
         self.assertTrue(all(row[1]=="GET" for row in self.calls))
 
     async def test_reject_conflicts_secrets_cross_agent_and_no_calls(self):
@@ -154,7 +160,7 @@ class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(reads.match_read_plan("Generate a new Futuris forecast"))
 
     async def test_stratex_stale_wrong_mode_or_missing_evidence_fail_closed(self):
-        for changes in [{"timestamp":(datetime.now(timezone.utc)-timedelta(minutes=5)).isoformat()},{"live_trading_enabled":True},{"position_count":3}]:
+        for changes in [{"observed_at":(datetime.now(timezone.utc)-timedelta(minutes=5)).isoformat()},{"live_trading_enabled":True},{"open_positions_count":3}]:
             bad=payload("stratex")
             bad["data"].update(changes)
             with self.transport({"stratex":bad}):
@@ -170,6 +176,33 @@ class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
             result=await reads.reply_read_plan(self.fleet,reads.match_read_plan(PROMPTS["memora"]))
         self.assertTrue(result["metadata"]["success"])
         self.assertIn("No local fallback",result["reply"])
+
+
+    async def test_ground_truth_labels_and_credential_scope(self):
+        with self.transport():
+            answer=await reads.reply_read_plan(self.fleet,reads.match_read_plan(PROMPTS["stratex"]))
+            self.assertIn("COUNT_MISMATCH: 3",answer["reply"])
+            self.assertIn("1 open position(s)",answer["reply"])
+            self.assertEqual(answer["metadata"]["http_receipts"][0]["http_status"],200)
+            answer=await reads.reply_read_plan(self.fleet,reads.match_read_plan(PROMPTS["cortex"]))
+            self.assertIn("placeholder seed",answer["reply"])
+            answer=await reads.reply_read_plan(self.fleet,reads.match_read_plan(PROMPTS["forge"]))
+            self.assertIn("live worker unverified",answer["reply"])
+            self.fleet.intelx_owner_read_key=""
+            n=len(self.calls)
+            answer=await reads.reply_read_plan(self.fleet,reads.match_read_plan(PROMPTS["intelx"]))
+            self.assertFalse(answer["metadata"]["request_attempted"])
+            self.assertEqual(len(self.calls),n)
+            self.assertIn("dedicated FRIDAY IntelX",answer["reply"])
+
+    async def test_legacy_or_missing_channel_result_does_not_confirm_current(self):
+        with self.transport({"vyralx":payload("vyralx")}):
+            answer=await reads.reply_read_plan(self.fleet,reads.match_read_plan(PROMPTS["vyralx"]))
+        self.assertTrue(answer["metadata"]["partial_evidence"])
+        self.assertFalse(answer["metadata"]["specialist_result_confirmed"])
+        self.assertIn("Current YouTube channel statistics unavailable",answer["reply"])
+        self.assertIn("5 views",answer["reply"])
+        self.assertEqual(len(answer["metadata"]["http_receipts"]),2)
 
 
 class TestExactRetainedHistory(unittest.TestCase):
