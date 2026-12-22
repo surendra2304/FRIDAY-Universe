@@ -1,0 +1,20 @@
+name: Isolated Stratex synthetic demo snapshot validation
+on:
+  push:
+    branches: [dot/test-stratex-synthetic-demo-snapshot]
+permissions:
+  contents: read
+jobs:
+  fixture-cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5428bd3719c03f39e26409d1961c285c13bf1c65
+          persist-credentials: false
+      - name: Verify exact fixture source and run real CLI regressions
+        run: |
+          test "$(git rev-parse HEAD)" = 5428bd3719c03f39e26409d1961c285c13bf1c65
+          python3 -m py_compile Stratex/scripts/synthetic_demo_snapshot.py
+          python3 Stratex/tests/test_synthetic_demo_snapshot.py -v
