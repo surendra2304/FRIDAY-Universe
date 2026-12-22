@@ -746,6 +746,9 @@ class BinanceFuturesAdapter(BaseExchange):
         stop_price: Optional[float] = None,
         stop_loss: Optional[float] = None,
         take_profit: Optional[float] = None,
+        *,
+        reduce_only: bool = False,
+        allow_trim: bool = False,
     ) -> UnifiedOrderResult:
         """Place order with native SL/TP (bracket order via OCO or separate)."""
         self._enforce_no_live_trading()
@@ -757,7 +760,26 @@ class BinanceFuturesAdapter(BaseExchange):
         binance_side = "BUY" if side in ("BUY", "LONG") else "SELL"
         order_type = order_type.upper()
 
-        if not self._ensure_leverage(symbol):
+        if (not isinstance(reduce_only, bool) or not isinstance(allow_trim, bool)
+                or (allow_trim and not reduce_only)):
+            raise ValueError("Invalid reduction flags")
+        if reduce_only:
+            if (self.environment != "demo" or self.base_url != "https://demo-fapi.binance.com"
+                    or self._hedge_mode or order_type != "MARKET"
+                    or any(v is not None for v in (price, stop_price, stop_loss, take_profit))):
+                raise ValueError("Reduction requires an unbracketed one-way demo market order")
+            size = Decimal(str(quantity))
+            if not size.is_finite() or size <= 0:
+                raise ValueError("Invalid reduction quantity")
+            step = Decimal(str(self._symbol_filters(symbol).get("stepSize") or 0))
+            if not step.is_finite() or step <= 0:
+                raise ValueError("Missing lot size for reduction")
+            rounded = (size / step).to_integral_value(rounding=ROUND_DOWN) * step
+            if rounded <= 0 or rounded > size or (not allow_trim and rounded != size):
+                raise ValueError("Unsafe reduction after lot rounding")
+
+        # A risk-reducing exit must not need to change account leverage.
+        if not reduce_only and not self._ensure_leverage(symbol):
             raise RuntimeError(
                 f"[BINANCE_FUTURES] Refusing order for {symbol}: leverage "
                 f"could not be confirmed at the pinned {self.target_leverage}x "
@@ -777,8 +799,11 @@ class BinanceFuturesAdapter(BaseExchange):
             "symbol": u_sym,
             "side": binance_side,
             "type": binance_type,
-            "quantity": self._format_quantity(symbol, quantity),
+            "quantity": format(rounded, "f") if reduce_only else self._format_quantity(symbol, quantity),
         }
+
+        if reduce_only:
+            params["reduceOnly"] = "true"
 
         if self._hedge_mode:
             params["positionSide"] = "LONG" if binance_side == "BUY" else "SHORT"
@@ -796,6 +821,16 @@ class BinanceFuturesAdapter(BaseExchange):
         if not data or data.get("status") in ("REJECTED", "EXPIRED"):
             raise RuntimeError(f"[BINANCE_FUTURES] Order failed: {data}")
 
+        if reduce_only:
+            # A stop may already have filled, or only part of the position
+            # may remain. Do not let callers cancel protection on ambiguity.
+            if (data.get("status") != "FILLED" or not data.get("orderId")
+                    or data.get("symbol") != u_sym or data.get("side") != binance_side
+                    or data.get("type") != "MARKET" or data.get("positionSide") != "BOTH"
+                    or data.get("reduceOnly") is not True
+                    or Decimal(str(data.get("executedQty") or 0)) != rounded):
+                raise RuntimeError("Unconfirmed demo reduction. Reconcile before retrying.")
+
         stop_confirmed = target_confirmed = None
         if stop_loss or take_profit:
             stop_confirmed, target_confirmed = self._place_sl_tp(
@@ -809,6 +844,12 @@ class BinanceFuturesAdapter(BaseExchange):
         # Binance demo returns avgPrice="0.00" on MARKET orders even with
         # newOrderRespType=RESULT, so resolve the fill price defensively.
         fill_price = float(data.get("avgPrice") or 0)
+        if reduce_only and not Decimal(str(fill_price)).is_finite():
+            raise RuntimeError("Nonfinite reduction price")
+        if reduce_only and fill_price <= 0:
+            fill_price = float(data.get("cumQuote") or 0) / float(rounded)
+            if not Decimal(str(fill_price)).is_finite() or fill_price <= 0:
+                raise RuntimeError("Missing execution price for demo reduction")
         if fill_price <= 0:
             try:
                 target = self.normalize_symbol(symbol)

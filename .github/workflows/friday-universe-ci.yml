@@ -906,7 +906,7 @@ jobs:
             tests/test_str_usdt_sizing_and_sleeve_reservation.py \
             tests/test_forward_scorecard.py tests/test_demo_validation.py tests/test_stratex_paper_lab.py tests/test_fwd003_forward_test_lane.py \
             tests/test_fwd006_sizing.py tests/test_binance_futures_live_gate.py \
-            tests/test_fwd012_max_stop_override.py tests/test_fwd023_trailing_exit.py \
+            tests/test_fwd012_max_stop_override.py tests/test_fwd023_trailing_exit.py tests/test_fwd031_overlay_venue_bracket.py \
             tests/test_carry_stress.py tests/test_carry_depth.py \
             tests/test_snapshot_fill_ledger.py \
             tests/test_profitability_governor.py \

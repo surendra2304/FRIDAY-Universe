@@ -548,7 +548,8 @@ class _MgrAdapter:
         self.orders = []
         self.cancelled = []
 
-    def place_order(self, symbol, side, order_type, quantity):
+    def place_order(self, symbol, side, order_type, quantity, *, reduce_only):
+        assert reduce_only is True
         self.orders.append(
             {"symbol": symbol, "side": side, "type": order_type, "qty": quantity}
         )
