@@ -311,6 +311,9 @@ def _execute_store(
         record_id = getattr(record, "id", None)
         duplicate = getattr(write_res, "is_duplicate", None)
         actual_namespace = getattr(getattr(record, "namespace", None), "path", None)
+        owner = getattr(record, "owner_agent", None)
+        raw_scope = getattr(record, "scope", None)
+        access_scope = getattr(raw_scope, "value", raw_scope)
     except (SecretDetectedSecurityViolation, PoisonMemoryViolation) as exc:
         # A security rejection is a refusal, not a server fault. Report it in-band
         # so the calling agent can act on it, but never as SUCCESS.
@@ -358,6 +361,8 @@ def _execute_store(
         or not str(record_id).strip()
         or actual_namespace != ns_path
         or type(duplicate) is not bool
+        or not isinstance(owner, str) or not owner.strip() or owner != owner.strip()
+        or not isinstance(access_scope, str) or not access_scope.strip() or access_scope != access_scope.strip()
     ):
         return TaskResultModel(
             task_id=envelope.task_id,
@@ -376,8 +381,8 @@ def _execute_store(
             "memory_id": record_id,
             "namespace_path": ns_path,
             "memory_type": mtype.value,
-            "owner_agent": getattr(write_res.record, "owner_agent", None),
-            "scope": write_res.record.scope.value if hasattr(write_res.record.scope, "value") else write_res.record.scope,
+            "owner_agent": owner,
+            "scope": access_scope,
             "duplicate": duplicate,
         },
         summary=(

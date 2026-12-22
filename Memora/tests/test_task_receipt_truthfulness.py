@@ -602,3 +602,35 @@ def test_broad_recall_requires_a_verifiable_namespace_for_each_match(client, tes
     empty = client.post("/v1/task/execute", json=request, headers=headers)
     assert empty.status_code == 200
     assert empty.json()["receipt"]["verification_evidence"]["recalled_count"] == 0
+
+
+def test_store_requires_owner_and_scope_provenance(client, test_db, monkeypatch):
+    from types import SimpleNamespace as Row
+    from core.memory.pipeline.write_service import MemoryWriteService
+
+    monkeypatch.delenv("MEMORA_ALLOW_ANONYMOUS_DEV", raising=False)
+    monkeypatch.setenv("FORGE_API_KEY", "task-receipt-test-key")
+    IdentityService.register_agent(test_db, "forge")
+    scope = "memora://forge/fixture"
+    def saved(owner, access):
+        record = Row(id="fixture", owner_agent=owner, namespace=Row(path=scope))
+        if access != "missing":
+            record.scope = access
+        return Row(record=record, is_duplicate=False)
+
+    outcomes = iter([saved(None, "private"), saved(" ", "private"), saved([], "private"),
+                     saved("forge", "missing"), saved("forge", None), saved("forge", True),
+                     saved("forge", "private")])
+    monkeypatch.setattr(MemoryWriteService, "execute_pipeline", lambda **_: next(outcomes))
+    headers = {"X-Agent-Name": "forge", "X-API-Key": "task-receipt-test-key"}
+    request = {"action": "store", "payload": {
+        "content": "synthetic observation", "target_namespace_path": scope,
+    }}
+    for _ in range(6):
+        failed = client.post("/v1/task/execute", headers=headers, json=request)
+        assert failed.status_code == 503, failed.text
+        assert failed.json()["receipt"] is None and failed.json()["result"] == {}
+    recovered = client.post("/v1/task/execute", headers=headers, json=request)
+    assert recovered.status_code == 200, recovered.text
+    assert recovered.json()["result"]["owner_agent"] == "forge"
+    assert recovered.json()["result"]["scope"] == "private"
