@@ -14,6 +14,7 @@ that was always healthy from one that keeps repairing itself.
 
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
@@ -79,6 +80,8 @@ class SelfHealingSupervisor:
         self.healing_history: list[dict[str, Any]] = []
         self.max_history = 200
         self._status_cache: tuple[float, Any, dict[str, Any]] | None = None
+        # Single-flight background checks (see _check_within_budget).
+        self._inflight_checks: dict[str, asyncio.Task[SubsystemCheck]] = {}
 
     # ── measurement ────────────────────────────────────────────────────────
 
@@ -500,53 +503,96 @@ class SelfHealingSupervisor:
         self._status_cache = (time.monotonic() + STATUS_CACHE_SECONDS, engine, payload)
         return payload
 
+    @staticmethod
+    def _unknown_check(name: str, detail: str) -> SubsystemCheck:
+        return SubsystemCheck(
+            name=name,
+            state="unknown",
+            detail=detail,
+            evidence_class=EvidenceClass.LIVE.value,
+        )
+
+    @staticmethod
+    def _check_result(name: str, task: "asyncio.Task[SubsystemCheck]") -> SubsystemCheck:
+        try:
+            return task.result()
+        except asyncio.CancelledError:
+            return SelfHealingSupervisor._unknown_check(name, "check was cancelled; state unknown")
+        except Exception as exc:  # noqa: BLE001 - a check must never break the status answer
+            return SelfHealingSupervisor._unknown_check(
+                name, f"check raised {type(exc).__name__}; unknown, not down"
+            )
+
+    async def _check_within_budget(
+        self,
+        name: str,
+        check: Callable[[], Awaitable[SubsystemCheck]],
+        timeout_seconds: float,
+    ) -> SubsystemCheck:
+        """Wait up to ``timeout_seconds`` for one check without cancelling it.
+
+        Each DB-touching check runs as a single-flight background task per
+        subsystem.  ``asyncio.wait_for`` used to cancel a check when the 3 s
+        status budget ran out; a cancellation during connection checkout or a
+        commit lost the SQLAlchemy pool slot permanently, and repeated
+        cancellations starved the pool until every request answered 503
+        ``server_busy``.  A check that outlives the budget now keeps running in
+        the background, this pass reports ``unknown``, and the next pass reuses
+        the result when it arrives.
+        """
+        loop = asyncio.get_running_loop()
+        task = self._inflight_checks.get(name)
+        if task is not None and (task.done() or task.get_loop() is not loop):
+            self._inflight_checks.pop(name, None)
+            if task.done() and task.get_loop() is loop:
+                return self._check_result(name, task)
+            task = None
+        if task is None:
+            if timeout_seconds <= 0:
+                return self._unknown_check(name, "not measured: status budget exhausted under load")
+            task = loop.create_task(check())
+            task.add_done_callback(_consume_check_exception)
+            self._inflight_checks[name] = task
+        if timeout_seconds <= 0:
+            return self._unknown_check(
+                name,
+                "not measured: status budget exhausted under load; a previous check is "
+                "still running in the background and was not cancelled",
+            )
+        done, _ = await asyncio.wait({task}, timeout=timeout_seconds)
+        if task in done:
+            if self._inflight_checks.get(name) is task:
+                self._inflight_checks.pop(name, None)
+            return self._check_result(name, task)
+        return self._unknown_check(
+            name,
+            "check did not finish within the status budget under load; it continues in "
+            "the background (never cancelled) — unknown, not down",
+        )
+
     async def _measure(self) -> dict[str, Any]:
         """Run every subsystem check inside the measurement budget."""
         deadline = time.monotonic() + STATUS_MEASUREMENT_BUDGET_SECONDS
         checks: list[SubsystemCheck] = []
 
-        async def run_timed(name: str, coro) -> None:
+        async def run_timed(
+            name: str, check: Callable[[], Awaitable[SubsystemCheck]]
+        ) -> None:
             remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                checks.append(
-                    SubsystemCheck(
-                        name=name,
-                        state="unknown",
-                        detail="not measured: status budget exhausted under load",
-                        evidence_class=EvidenceClass.LIVE.value,
-                    )
-                )
-                # The check is skipped, so its coroutine must be closed here; otherwise
-                # Python reports "coroutine ... was never awaited" at garbage collection.
-                coro.close()
-                return
-            try:
-                checks.append(await asyncio.wait_for(coro, timeout=remaining))
-            except TimeoutError:
-                checks.append(
-                    SubsystemCheck(
-                        name=name,
-                        state="unknown",
-                        detail=(
-                            "check did not finish within the status budget under load; "
-                            "unknown, not down"
-                        ),
-                        evidence_class=EvidenceClass.LIVE.value,
-                    )
-                )
+            checks.append(await self._check_within_budget(name, check, remaining))
 
-        await run_timed("database", self.check_database())
-        await run_timed("schema", self.check_tables())
-        await run_timed("evidence_integrity", self.check_integrity())
+        await run_timed("database", self.check_database)
+        await run_timed("schema", self.check_tables)
+        await run_timed("evidence_integrity", self.check_integrity)
         # TASK-FUT-017: the rolling hit-rate is the accuracy half of the
         # status surface; it reads the bounded tracker store under the
         # same budget as every other check.
-        await run_timed("forecast_accuracy", self.check_accuracy())
+        await run_timed("forecast_accuracy", self.check_accuracy)
         # The scheduler and peer-circuit checks are in-memory and fast.
         checks.append(self.check_scheduler())
         checks.append(self.check_peers())
-        await run_timed("outbound_webhooks", self.check_outbound_delivery())
-        await run_timed("agent_surface", self.check_agent_loop())
+        await run_timed("outbound_webhooks", self.check_outbound_delivery)
+        await run_timed("agent_surface", self.check_agent_loop)
         actions = await self.heal(checks)
 
         # Anything healed in this pass changes the reported state, so measure
@@ -560,9 +606,11 @@ class SelfHealingSupervisor:
                 name = healed_names.get(action["action"])
                 if name is None:
                     continue
-                recheck = await (
-                    self.check_database() if name == "database" else self.check_tables()
-                )
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    continue
+                check = self.check_database if name == "database" else self.check_tables
+                recheck = await self._check_within_budget(name, check, remaining)
                 checks = [recheck if c.name == name else c for c in checks]
 
         unhealthy = [c for c in checks if c.state not in ("ok", "unknown", "unconfigured")]
@@ -593,6 +641,15 @@ class SelfHealingSupervisor:
             },
             "peer_circuits": peer_circuits.snapshots(),
         }
+
+
+def _consume_check_exception(task: "asyncio.Task[Any]") -> None:
+    """Consume a background check's exception so asyncio never warns about it."""
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        logger.warning("self_healing_check_failed", error=type(exc).__name__)
 
 
 self_healing_supervisor = SelfHealingSupervisor()
