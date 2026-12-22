@@ -13,7 +13,8 @@ from intelx.core import auth
 from intelx.db import session as sessionmod
 
 
-def test_latest_report_evidence_scope_and_outage(monkeypatch):
+def test_latest_report_evidence_scope_and_outage(monkeypatch, caplog):
+    caplog.set_level('INFO', logger=m.logger.name)
     engine=create_engine("sqlite://",connect_args={"check_same_thread":False},poolclass=StaticPool)
     Base.metadata.create_all(engine)
     now=datetime.now(timezone.utc)
@@ -103,6 +104,11 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch):
     async def broken(*a): raise RuntimeError("private details")
     monkeypatch.setattr(m, "_read_report_in_own_session", broken)
     r,d=read();assert r.status_code==503 and d["detail"]["status"]=="unavailable" and "private details" not in r.text
+    receipts = [x.getMessage() for x in caplog.records if "intelx_owner_read_receipt" in x.getMessage()]
+    for category in ("principal_name_mismatch", "principal_role_not_member", "principal_tenant_mismatch", "principal_inactive_or_revoked", "creator_mapping_unconfirmed"):
+     assert any("status=403 reason="+category in line for line in receipts), category
+    assert any("status=200 outcome=ok findings=2 sources=2" in line for line in receipts)
+    assert all(nope not in "\n".join(receipts) for nope in ("fixture-friday-key", "fixture-key", "other-tenant", "Synthetic", "otherclaim"))
     engine.dispose()
     
 
