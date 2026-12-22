@@ -42,6 +42,12 @@ from telemetry.health_guard import (
 logger = get_logger("friday_supervision")
 
 friday_supervision_bp = Blueprint("friday_supervision", __name__)
+from owner_demo_snapshot import register_owner_demo_snapshot
+register_owner_demo_snapshot(
+    friday_supervision_bp,
+    require_api_scope(scope=SCOPE_FRIDAY, is_control=False),
+    lambda: getattr(config, "LIVE_TRADING_ENABLED", None) is False,
+)
 
 
 def _is_panic_active() -> bool:

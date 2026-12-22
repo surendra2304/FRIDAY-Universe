@@ -13,6 +13,7 @@ Features:
 from __future__ import annotations
 
 import os
+import math
 import time
 import hmac
 import hashlib
@@ -474,6 +475,30 @@ class BinanceFuturesAdapter(BaseExchange):
             return None
 
         return self._parse_positions(data)
+
+    def get_owner_positions_or_none(self) -> Optional[List[UnifiedPosition]]:
+        """Strict read-only position evidence for owner snapshot, not execution logic.
+
+        An empty list means the account is genuinely flat.
+        """
+        if not self._has_credentials():
+            logger.warning("[BINANCE_FUTURES] No credentials configured")
+            return None
+
+        data = self._get("/fapi/v2/positionRisk", signed=True)
+        if not isinstance(data, list):
+            logger.warning("[BINANCE_FUTURES] positionRisk request failed or malformed; positions unknown")
+            return None
+        try:
+            amounts = [float(p["positionAmt"]) for p in data]
+            if not all(math.isfinite(x) for x in amounts):
+                return None
+            parsed = self._parse_positions(data)
+            if len(parsed) != sum(x != 0 for x in amounts):
+                return None
+            return parsed
+        except (TypeError, ValueError, KeyError, OverflowError):
+            return None
 
     def get_user_trades(
         self,
@@ -940,7 +965,11 @@ class BinanceFuturesAdapter(BaseExchange):
             return {}
 
         try:
-            wallet = float(acc_data.get("totalWalletBalance", 0) or 0)
+            raw_wallet = acc_data.get("totalWalletBalance")
+            wallet_verified = raw_wallet is not None
+            wallet = float(raw_wallet or 0)
+            wallet_verified = wallet_verified and math.isfinite(wallet) and wallet >= 0
+            owner_wallet = wallet if wallet_verified else None
             unrealized = float(acc_data.get("totalUnrealizedProfit", 0) or 0)
             margin_balance = float(acc_data.get("totalMarginBalance", 0) or 0)
             available = float(acc_data.get("availableBalance", 0) or 0)
@@ -956,6 +985,8 @@ class BinanceFuturesAdapter(BaseExchange):
 
             return {
                 "balance": wallet,
+                "wallet_balance_verified": wallet_verified,
+                "owner_wallet_balance": owner_wallet,
                 "equity": margin_balance if margin_balance > 0 else wallet,
                 "available": available,
                 "unrealized_pnl": unrealized,

@@ -1111,6 +1111,9 @@ class MultiVenueEngine:
         """Get comprehensive risk summary."""
         self._check_daily_reset()
         
+        owner_started = time.time()
+        owner_balances: Dict[str, float] = {}
+        owner_positions: Dict[str, int] = {}
         total_equity = 0.0
         total_balance = 0.0
         unrealized = 0.0
@@ -1124,6 +1127,9 @@ class MultiVenueEngine:
                     venue_alerts.append(venue_name)
                     continue
                 balance = float(summary.get("balance", 0) or 0)
+                owner_wallet = summary.get("owner_wallet_balance")
+                if summary.get("wallet_balance_verified") is True and type(owner_wallet) in (int, float) and math.isfinite(owner_wallet) and owner_wallet >= 0:
+                    owner_balances[venue_name] = owner_wallet
                 if balance <= 0:
                     balance = equity
 
@@ -1136,7 +1142,30 @@ class MultiVenueEngine:
             except Exception as e:
                 logger.debug(f"Risk valuation failed for {venue_name}: {e}")
 
+        # Reuse existing per-venue GETs for owner proof while leaving
+        # legacy aggregate/risk count and risk parameters unchanged.
+        legacy_positions = self.get_position_count()
+        venue_counts = {}
+        for venue_name, venue in self.venues.items():
+            reader = getattr(venue, "get_owner_positions_or_none", None)
+            if not callable(reader):
+                venue_counts[venue_name] = self.get_position_count(venue_name)
+                continue
+            try:
+                read = reader()
+                venue_counts[venue_name] = len(read) if isinstance(read, list) else 0
+                if isinstance(read, list):
+                    owner_positions[venue_name] = len(read)
+            except Exception:
+                venue_counts[venue_name] = 0
+        try:
+            from owner_demo_snapshot import make_observation
+            owner_snapshot = make_observation(self.venues, owner_balances, owner_positions, owner_started)
+        except Exception:
+            # Owner telemetry is optional evidence, never a trading gate.
+            owner_snapshot = None
         return {
+            "owner_demo_snapshot": owner_snapshot,
             "total_equity": total_equity,
             "total_balance": total_balance,
             "unrealized_pnl": unrealized,
@@ -1144,10 +1173,10 @@ class MultiVenueEngine:
             "daily_realized_pnl": self.daily_realized_pnl,
             "daily_start_equity": self.daily_start_equity,
             "daily_loss_pct": (self.daily_start_equity - total_equity) / self.daily_start_equity if self.daily_start_equity > 0 else 0,
-            "positions": self.get_position_count(),
+            "positions": legacy_positions,
             "max_positions": self.max_total_positions,
             "daily_loss_limit_hit": self.daily_loss_limit_hit,
-            "venues": {v: self.get_position_count(v) for v in self.venues},
+            "venues": venue_counts,
             "venue_health": {v: bool(h.get("ok")) for v, h in self.venue_health.items()},
             "venue_alerts": venue_alerts,
         }

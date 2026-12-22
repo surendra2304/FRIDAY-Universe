@@ -4294,6 +4294,7 @@ class StratexTradingEngine:
                 "last_strategy_evaluation": getattr(self, "_last_evaluation_iso", None),
                 "last_cycle": results,
                 "total_balance": risk.get("total_balance"),
+                "owner_demo_snapshot": risk.get("owner_demo_snapshot"),
                 "total_equity": risk.get("total_equity"),
                 "unrealized_pnl": risk.get("unrealized_pnl"),
                 "realized_pnl": risk.get("realized_pnl"),
