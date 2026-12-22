@@ -3343,10 +3343,16 @@ async def execute_command(req: CommandRequest, _: None = Depends(_require_contro
     timeout_s = _chat_timeout_seconds()
     try:
         from friday.api.chat_budget import run_bounded
-        result = await run_bounded(
-            _dispatch_command(req.command, boss_verified=boss_verified),
-            timeout=timeout_s,
-        )
+        from friday.api.chat_history_lookup import current_entry_id
+
+        async def dispatch_current_entry():
+            token = current_entry_id.set(entry.id)
+            try:
+                return await _dispatch_command(req.command, boss_verified=boss_verified)
+            finally:
+                current_entry_id.reset(token)
+
+        result = await run_bounded(dispatch_current_entry(), timeout=timeout_s)
     except asyncio.TimeoutError:
         logger.warning(
             "chat dispatch exceeded %.0fs budget; returning timeout reply (message already persisted)", timeout_s
@@ -3559,6 +3565,23 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
     # shapes to the brain now, AFTER destructive/injection/owner security gates,
     # so these requests cannot be swallowed by a single specialist or memory.
     from friday.agent.read_only_snapshots import match_history_lookup, match_parallel_snapshot
+    from friday.api.chat_history_lookup import current_entry_id, exact_history_reply, history_intent
+    if history_intent(raw_cmd):
+        async with _conversation_lock:
+            retained = list(_conversation_history)
+        return exact_history_reply(raw_cmd, retained, current_entry_id.get())
+
+    from friday.agent.specialist_result_reads import (
+        match_read_plan, reply_read_plan, match_static_interfaces, static_interfaces_reply,
+        match_bilingual_greeting, bilingual_greeting_reply,
+    )
+    if match_bilingual_greeting(raw_cmd):
+        return bilingual_greeting_reply()
+    if match_static_interfaces(raw_cmd):
+        return static_interfaces_reply()
+    _read_plan = match_read_plan(raw_cmd)
+    if _read_plan:
+        return await reply_read_plan(fleet_client, _read_plan)
 
     if match_history_lookup(raw_cmd) or match_parallel_snapshot(raw_cmd):
         response = await asyncio.to_thread(agent.process_message, raw_cmd)
@@ -3639,17 +3662,6 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
         inventory_reply, match_inventory, match_repair_request, repair_request_reply,
         match_revision_request, revision_reply,
     )
-    from friday.agent.specialist_result_reads import (
-        match_single_read, reply_single_read, match_static_interfaces, static_interfaces_reply,
-        match_bilingual_greeting, bilingual_greeting_reply,
-    )
-    if match_bilingual_greeting(raw_cmd):
-        return bilingual_greeting_reply()
-    if match_static_interfaces(raw_cmd):
-        return static_interfaces_reply()
-    _single_read = match_single_read(raw_cmd)
-    if _single_read:
-        return await reply_single_read(fleet_client, *_single_read)
     if match_revision_request(raw_cmd):
         return await revision_reply()
     _inventory_scopes = match_inventory(raw_cmd)

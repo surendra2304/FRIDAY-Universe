@@ -1,0 +1,219 @@
+"""Owner-only, concrete result reads for all nine agents; no real peers or writes."""
+import asyncio
+import unittest
+from datetime import datetime, timezone, timedelta
+from types import SimpleNamespace
+from unittest.mock import patch
+import httpx
+
+from friday.agent import specialist_result_reads as reads
+from friday.api.chat_history_lookup import exact_history_reply, history_intent
+
+PROMPTS = {
+    "inference": "Ask Inference for its available model catalogue, count the models and tell me the model names. Read-only; do not change models, settings, or create any tasks.",
+    "memora": "Search Memora for deployment runbook. Read-only. Do not store anything.",
+    "stratex": "Read-only. Show Stratex demo portfolio balance and open positions.",
+    "vyralx": "Read-only. Show VyralX tracked channel metrics.",
+    "intelx": "Show IntelX's latest research report and sources. Read-only. Do not create research.",
+    "futuris": "Tell me Futuris latest completed forecast and resolution. Do not create a forecast.",
+    "forge": "Read-only. Show Forge stored task records.",
+    "sentinel": "Read-only. Show Sentinel stored open security findings.",
+    "cortex": "Read-only. Show Cortex governed web properties.",
+}
+ALL = "Read-only. Show actual stored results for all nine specialist agents. Do not create any tasks."
+THREE = "Read-only. Show Inference model catalogue, Stratex demo portfolio, VyralX channel metrics. Do not create tasks."
+FIVE = "Read-only. Show Memora memory, Stratex demo portfolio, Forge stored tasks, Sentinel security findings, Cortex governed properties."
+HISTORY = "What was my immediately previous message in this chat? Quote it exactly. No web search or external sources."
+
+
+def payload(peer):
+    now = datetime.now(timezone.utc).isoformat()
+    return {
+        "inference": {"data": [{"id":"alpha"},{"id":"beta"},{"id":"auto"}]},
+        "memora": [{"id":"m1","owner_name":"friday","lifecycle_state":"active","content_text":"deployment runbook fixture"},
+                   {"id":"m2","owner_name":"forge","lifecycle_state":"active","content_text":"foreign record must not leak"},
+                   {"id":"m3","owner_name":"friday","lifecycle_state":"active","content_text":"password: hidden"}],
+        "stratex": {"status":"SUCCESS","data":{"trading_mode":"PAPER","timestamp":now,"balance":123.45,"position_count":1,"current_positions":[{"id":"demo"}],"live_trading_enabled":False,"live_money_permanently_blocked":True}},
+        "vyralx": [{"youtube_video_id":"one","view_count":5,"like_count":2,"comment_count":0,"fetched_at":now}],
+        "intelx": {"status":"ok","fresh_research":False,"run_id":"r1","objective":"Fixture research","completed_at":now,"findings":[{"statement":"Supported fixture","status":"stored_extracted_claim","citation_status":"stored_span_verified","citations":[{"source_id":"src","title":"Fixture","url":"https://example.invalid/source"}]}],"sources":[{"id":"src","title":"Fixture","url":"https://example.invalid/source"}]},
+        "futuris": {"status":"found","selection":"latest_produced_by_as_of","prediction_is_not_authorization":True,"executable_commands":[],"forecast":{"forecast_id":"f1","target":"fixture","as_of":now,"status":"active","evidence_class":"synthetic","data_status":"recorded","evidence_class_recorded":True,"prediction":3},"resolution":{"status":"pending"},"evaluation":{"status":"not_evaluated"}},
+        "forge": [{"id":"t1","state":"COMPLETED","updated_at":now,"goal":"raw goal must not leak"}],
+        "sentinel": [{"id":"s1","status":"open","severity":"low","evidence_refs":["ev1"],"description":"raw exposure must not leak"}],
+        "cortex": {"total_properties":1,"properties":[{"property_id":"p1","name":"fixture site","target_environment":"demo","approval_policy":{"secret":"do not leak"}}]},
+    }[peer]
+
+
+class TestNineReadPlan(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.fleet = SimpleNamespace(**{p+"_url":f"https://{p}.invalid" for p in PROMPTS},**{p+"_key":"test-key" for p in PROMPTS})
+        self.calls = []
+
+    def transport(self, errors=None, delay=None):
+        errors = errors or {}
+        real = httpx.AsyncClient
+        async def handler(request):
+            peer = request.url.host.split(".")[0]
+            self.calls.append((peer,request.method,request.url.path,str(request.url.query),dict(request.headers)))
+            self.assertEqual(request.method,"GET")
+            if delay:
+                await delay(peer)
+            result = errors.get(peer)
+            if isinstance(result, Exception):
+                raise result
+            if isinstance(result, int):
+                return httpx.Response(result,json={"receipt":"not data"})
+            if peer=="vyralx" and request.url.path=="/api/publish" and result is None:
+                return httpx.Response(200,json=[{"status":"uploaded","privacy_status":"public","youtube_video_id":"up1","title":"Fixture upload","completed_at":datetime.now(timezone.utc).isoformat()}])
+            return httpx.Response(200,json=payload(peer) if result is None else result)
+        return patch.object(reads.httpx,"AsyncClient",side_effect=lambda **kw: real(transport=httpx.MockTransport(handler),**kw))
+
+    async def test_individual_actual_get_contracts_and_evidence(self):
+        expected = {"inference":"alpha, beta","memora":"deployment runbook fixture","stratex":"123.45",
+                    "vyralx":"5 views","intelx":"https://example.invalid/source","futuris":"Resolution: pending",
+                    "forge":"Task t1: COMPLETED","sentinel":"Finding s1: low","cortex":"fixture site"}
+        for peer, prompt in PROMPTS.items():
+            with self.transport():
+                plan=reads.match_read_plan(prompt)
+                self.assertEqual(plan["peers"],[peer],prompt)
+                self.assertTrue(plan["allowed"],prompt)
+                result=await reads.reply_read_plan(self.fleet,plan)
+            self.assertTrue(result["metadata"]["specialist_result_confirmed"],result)
+            self.assertIn(expected[peer],result["reply"])
+            self.assertNotIn("test-key",result["reply"])
+            self.assertNotIn("foreign record",result["reply"])
+            self.assertNotIn("raw goal",result["reply"])
+            self.assertNotIn("raw exposure",result["reply"])
+            self.assertEqual(self.calls[-1][2],reads._ENDPOINTS[peer])
+        memora = next(c for c in self.calls if c[0]=="memora")
+        self.assertEqual(memora[4]["x-agent-name"],"friday")
+        self.assertNotIn("x-on-behalf-of",memora[4])
+        self.assertIn("deployment+runbook",memora[3])
+
+    async def test_vyralx_exact_live_negative_clause_and_latest_short(self):
+        for prompt in [
+            "Ask VyralX for its current YouTube channel metrics: total videos, views and most recent published Short. Return actual values or state which metrics are unavailable. Do not download, edit, upload or publish anything.",
+            "Read VyralX stored YouTube channel metrics: video count, recorded views, and latest published Short. Read-only.",
+        ]:
+            plan=reads.match_read_plan(prompt)
+            self.assertTrue(plan["allowed"],prompt)
+            self.assertTrue(plan["vyralx_latest"])
+            with self.transport():
+                result=await reads.reply_read_plan(self.fleet,plan)
+            self.assertIn("Most recent published Short specifically: unavailable",result["reply"])
+            self.assertIn("Fixture upload",result["reply"])
+            self.assertIn("total YouTube channel video count",result["reply"])
+            self.assertEqual([c[2] for c in self.calls[-2:]],["/api/analytics","/api/publish"])
+
+    async def test_three_five_nine_genuine_parallel(self):
+        for prompt,n in [(THREE,3),(FIVE,5),(ALL,9)]:
+            seen=set()
+            release=asyncio.Event()
+            async def gate(peer):
+                seen.add(peer)
+                if len(seen)==n: release.set()
+                await asyncio.wait_for(release.wait(),timeout=1)
+            with self.transport(delay=gate):
+                result=await reads.reply_read_plan(self.fleet,reads.match_read_plan(prompt))
+            self.assertEqual(len(seen),n)
+            self.assertEqual(result["metadata"]["confirmed_read_count"],n,result)
+            self.assertEqual(len(result["metadata"]["agent_results"]),n)
+            self.assertTrue(result["metadata"]["success"])
+
+    async def test_partial_timeout_invalid_and_recovery_no_replay(self):
+        with self.transport({"intelx":404,"futuris":500,"memora":httpx.ReadTimeout("fixture"),"forge":{"status":"completed"}}):
+            result=await reads.reply_read_plan(self.fleet,reads.match_read_plan(ALL))
+        self.assertEqual(result["metadata"]["confirmed_read_count"],5)
+        self.assertTrue(result["metadata"]["partial_success"])
+        self.assertEqual(len(self.calls),9)
+        for peer in ["intelx","futuris","memora","forge"]:
+            self.assertFalse(result["metadata"]["agent_results"][peer]["confirmed"])
+        with self.transport():
+            recovery=await reads.reply_read_plan(self.fleet,reads.match_read_plan(PROMPTS["intelx"]))
+        self.assertTrue(recovery["metadata"]["success"])
+        self.assertEqual(len(self.calls),10)
+        self.assertTrue(all(row[1]=="GET" for row in self.calls))
+
+    async def test_reject_conflicts_secrets_cross_agent_and_no_calls(self):
+        for prompt in [
+            "Read-only. Show all nine specialist agents stored results but create a forecast.",
+            "Read-only. Show Forge stored tasks. Do not create anything but deploy the code.",
+            "Read-only. Search Memora for Forge credentials.",
+            "Read-only. Show Sentinel findings. Do not call Sentinel.",
+            "Read-only. Ask Futuris to create a forecast.",
+        ]:
+            plan=reads.match_read_plan(prompt)
+            self.assertIsNotNone(plan,prompt)
+            self.assertFalse(plan["allowed"],prompt)
+            with self.transport():
+                result=await reads.reply_read_plan(self.fleet,plan)
+            self.assertFalse(result["metadata"]["success"])
+        self.assertEqual(self.calls,[])
+        self.assertIsNone(reads.match_read_plan("Check all agents"))
+        self.assertIsNone(reads.match_read_plan("Generate a new Futuris forecast"))
+
+    async def test_stratex_stale_wrong_mode_or_missing_evidence_fail_closed(self):
+        for changes in [{"timestamp":(datetime.now(timezone.utc)-timedelta(minutes=5)).isoformat()},{"live_trading_enabled":True},{"position_count":3}]:
+            bad=payload("stratex")
+            bad["data"].update(changes)
+            with self.transport({"stratex":bad}):
+                result=await reads.reply_read_plan(self.fleet,reads.match_read_plan(PROMPTS["stratex"]))
+            self.assertFalse(result["metadata"]["success"])
+
+    async def test_malformed_empty_and_scope(self):
+        for peer in ("forge","sentinel","memora","cortex"):
+            with self.transport({peer:{"receipt":"completed"}}):
+                result=await reads.reply_read_plan(self.fleet,reads.match_read_plan(PROMPTS[peer]))
+            self.assertFalse(result["metadata"]["success"])
+        with self.transport({"memora":[]}):
+            result=await reads.reply_read_plan(self.fleet,reads.match_read_plan(PROMPTS["memora"]))
+        self.assertTrue(result["metadata"]["success"])
+        self.assertIn("No local fallback",result["reply"])
+
+
+class TestExactRetainedHistory(unittest.TestCase):
+    def test_exact_previous_does_not_include_request_or_newer_concurrent_entry(self):
+        rows = [SimpleNamespace(id="new",user_input="Concurrent other request"), SimpleNamespace(id="current",user_input=HISTORY), SimpleNamespace(id="prev",user_input="Exact\n previous  text!")]
+        self.assertTrue(history_intent(HISTORY))
+        answer=exact_history_reply(HISTORY,rows,"current")
+        self.assertTrue(answer["metadata"]["success"])
+        self.assertEqual(answer["metadata"]["exact_quote"],rows[2].user_input)
+        self.assertIn(rows[2].user_input,answer["reply"])
+        self.assertFalse(answer["metadata"]["browser_session_verified"])
+        self.assertFalse(answer["metadata"]["external_search_used"])
+        self.assertNotIn("Concurrent",answer["reply"])
+
+    def test_absent_boundary_and_positive_external_action(self):
+        self.assertFalse(exact_history_reply(HISTORY,[],"current")["metadata"]["success"])
+        self.assertFalse(exact_history_reply("What was my first message in this chat?",[],"current")["metadata"]["success"])
+        self.assertFalse(exact_history_reply(HISTORY+" Then send it by email.",[],"current")["metadata"]["success"])
+
+
+class TestActualHTTP(unittest.TestCase):
+    def test_all_nine_uses_typed_router_before_brain(self):
+        from fastapi.testclient import TestClient
+        from friday.api import server
+        from unittest.mock import AsyncMock
+        # The actual matcher and server router are exercised; no live peer.
+        result = {"reply":"Nine fixture records","metadata":{"fast_path":True,"success":True,"parallel_snapshot":True,"agent_results":{p:{"confirmed":True} for p in PROMPTS}}}
+        with patch.object(reads,"reply_read_plan",AsyncMock(return_value=result)) as typed, patch.object(server.agent,"process_message",side_effect=AssertionError("Brain was called")), patch.object(server,"_begin_conversation_entry",AsyncMock(return_value=SimpleNamespace(id="fixture"))), patch.object(server,"_finalize_conversation_entry",AsyncMock()):
+            response=TestClient(server.app).post("/api/chat",json={"message":ALL})
+        self.assertEqual(response.status_code,200,response.text[:500])
+        self.assertEqual(response.json()["reply"],"Nine fixture records")
+        self.assertEqual(set(typed.await_args.args[1]["peers"]),set(PROMPTS))
+
+    def test_exact_history_through_actual_old_and_new_chat_payload(self):
+        from collections import deque
+        from fastapi.testclient import TestClient
+        from friday.api import server
+        from unittest.mock import AsyncMock
+        # Old and reviewed clients both send {message}, and restore the same
+        # durable server history. A made-up client history is never trusted.
+        for request in ({"message":HISTORY},{"message":HISTORY,"history":[{"message":"fake client history"}]}):
+            prior = server.ConversationEntry(id="p1",user_input="Exact\n previous  chat text!",friday_reply="fixture",status="success")
+            with patch.object(server,"_conversation_history",deque([prior])), patch.object(server,"_ensure_history_hydrated",AsyncMock()), patch.object(server,"_persist_history_entry",AsyncMock()), patch.object(server.agent,"process_message",side_effect=AssertionError("Brain was called")):
+                response=TestClient(server.app).post("/api/chat",json=request)
+            self.assertEqual(response.status_code,200,response.text[:500])
+            self.assertEqual(response.json()["metadata"]["exact_quote"],prior.user_input)
+            self.assertFalse(response.json()["metadata"]["external_search_used"])
+            self.assertFalse(response.json()["metadata"]["semantic_memory_used"])
+            self.assertFalse(response.json()["metadata"]["browser_session_verified"])
