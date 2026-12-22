@@ -78,6 +78,8 @@ class TestWriterAudit(unittest.TestCase):
         self.fixture(("writer-a", [event("ambiguous", None)]),
                      ("writer-a", [event("ambiguous")]))
         receipt = self.invoke(1)
+        self.assertEqual(receipt["status"], "UNVERIFIED")
+        self.assertEqual(receipt["conflicts"], [])
         self.assertNotIn("ambiguous", receipt["unique_verified_events"])
         self.assertEqual(receipt["unverified"][0]["reason"], "unknown_writer")
 
