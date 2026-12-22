@@ -120,6 +120,8 @@ def test_malformed_citation_references_do_not_become_evidence(monkeypatch):
     source = Row(id="source", location="https://example.test/source",
                  title="Synthetic source", publisher="Fixture", trust_tier="fixture")
 
+    source_rows = [source]
+
     class FixtureResult:
         def __init__(self, rows):
             self.rows = rows
@@ -134,7 +136,7 @@ def test_malformed_citation_references_do_not_become_evidence(monkeypatch):
         def __init__(self, refs, conclusion="Synthetic finding", confidence=0.95):
             self.responses = iter([
                 ["run"], [claim], [Row(conclusion=conclusion, confidence=confidence, claim_ids_json=refs)],
-                [source],
+                source_rows,
             ])
 
         async def __aenter__(self):
@@ -191,3 +193,19 @@ def test_malformed_citation_references_do_not_become_evidence(monkeypatch):
     assert outcome["citations_count"] == 1
     assert outcome["provenance_chain"][0]["claim_id"] == "c"
     assert outcome["sources"][0]["url"] == outcome["provenance_chain"][0]["source_url"] == source.location
+
+    # Result adapters can serialize an ID on one row but return a UUID on
+    # another, and a retried source batch can contain repeats.
+    from uuid import uuid4
+
+    source.id = uuid4()
+    claim.source_id = str(source.id)
+    malformed_source = Row(**(vars(source) | {"location": " "}))
+    source_rows[:] = [source, source, malformed_source]
+    recovered = client.post("/tasks", json=payload)
+    assert recovered.status_code == 200, recovered.text
+    result = recovered.json()["result"]
+    assert result["citations_count"] == 1
+    assert result["sources"][0]["id"] == str(source.id)
+    assert result["sources"][0]["url"] == source.location
+    assert result["provenance_chain"][0]["source_url"] == source.location

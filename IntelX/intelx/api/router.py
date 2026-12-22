@@ -132,16 +132,20 @@ def _lookup_claim_ids(value) -> list[str]:
     return list(dict.fromkeys(value))
 
 
+def _lookup_citable_sources(sources):
+    return {
+        str(source.id): source for source in sources
+        if isinstance(source.location, str) and source.location.strip()
+    }
+
+
 def _lookup_findings_with_citations(findings, claims, sources):
     """Pair stored conclusions only with active claims and resolvable citations."""
     claims_by_id = {
         str(c.id): c for c in claims
         if str(getattr(c.status, "value", c.status)).upper() == "ACTIVE"
     }
-    sources_by_id = {
-        str(s.id): s for s in sources
-        if isinstance(s.location, str) and s.location.strip()
-    }
+    sources_by_id = _lookup_citable_sources(sources)
 
     def usable_statement(statement, confidence):
         return (
@@ -435,9 +439,15 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
         cited_claim_ids = {
             claim_id for item in findings_items for claim_id in item["claim_ids"]
         }
+        cited_sources_by_id = {
+            key: source for key, source in _lookup_citable_sources(sources).items()
+            if key in cited_source_ids
+        }
         provenance_chain = []
         for cl in [claim for claim in claims if str(claim.id) in cited_claim_ids][:10]:
-            matching_s = next((s for s in sources if s.id == cl.source_id), None)
+            matching_s = cited_sources_by_id.get(str(cl.source_id))
+            if matching_s is None:
+                continue
             provenance_chain.append(
                 {
                     "claim_id": cl.id,
@@ -446,10 +456,10 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
                     "span_start": cl.span_start,
                     "span_end": cl.span_end,
                     "document_id": cl.document_id,
-                    "source_id": cl.source_id,
-                    "source_title": matching_s.title if matching_s else "Source Document",
-                    "source_url": matching_s.location if matching_s else "internal://source",
-                    "publisher": matching_s.publisher if matching_s else None,
+                    "source_id": matching_s.id,
+                    "source_title": matching_s.title or "Source Document",
+                    "source_url": matching_s.location,
+                    "publisher": matching_s.publisher,
                 }
             )
 
@@ -461,10 +471,10 @@ async def execute_task(body: dict, request: Request, api_key: ApiKey = Depends(g
                 "publisher": s.publisher,
                 "trust_tier": str(s.trust_tier),
             }
-            for s in sources if str(s.id) in cited_source_ids
+            for s in cited_sources_by_id.values()
         ]
 
-        cited_sources = [source for source in sources if str(source.id) in cited_source_ids]
+        cited_sources = list(cited_sources_by_id.values())
         spoken_summary = export_spoken_citations(findings_items, cited_sources)
         text_response = export_text_citations(findings_items, cited_sources)
 
