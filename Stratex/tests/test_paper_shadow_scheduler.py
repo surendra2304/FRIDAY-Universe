@@ -911,3 +911,27 @@ def test_paper_report_rejects_boolean_ledger_timestamps(tmp_path):
     }
     corrected = reconcile_paper_fills(path=path, reference_prices={"bad_reference_time": (100, 1)})
     assert corrected["reconciled"] == 2 and corrected["unreconciled"] == 2
+
+
+def test_paper_replay_rejects_boolean_numeric_identity_conflicts(tmp_path):
+    from paper_engine.paper_fill_reconciliation import record_paper_fill_once
+
+    # Python considers True == 1. A malformed persisted fill must not
+    # count as a successful replay of a numeric outbox entry.
+    seed = {"fill_id": "fixture-exit", "symbol": "BTCUSDT", "side": "SELL",
+            "quantity": 1, "fill_price": 1, "fill_time": 1,
+            "reference_price": 1, "reference_time": 1}
+    for field in ("quantity", "fill_price", "fill_time", "reference_price", "reference_time"):
+        ledger = tmp_path / (field + ".jsonl")
+        assert record_paper_fill_once({**seed, field: True}, str(ledger)) is not None
+        damaged = ledger.read_bytes()
+        assert record_paper_fill_once(seed, str(ledger)) is None, field
+        assert ledger.read_bytes() == damaged
+        # A repaired numeric record is replayable, including equivalent
+        # numeric representations from serialization.
+        ledger.unlink()
+        assert record_paper_fill_once(seed, str(ledger)) is not None
+        repaired = ledger.read_bytes()
+        assert record_paper_fill_once({**seed, field: 1.0}, str(ledger)) is not None
+        assert record_paper_fill_once({**seed, field: True}, str(ledger)) is None
+        assert ledger.read_bytes() == repaired

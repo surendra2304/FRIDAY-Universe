@@ -123,7 +123,14 @@ def record_paper_fill_once(fill: dict[str, Any], path: str | None = None) -> dic
             if matching:
                 existing = matching[0]
                 comparable = json.loads(json.dumps(record, default=str))
-                if any(existing.get(key) != comparable.get(key) for key in _PAPER_FILL_IDENTITY_FIELDS):
+                # JSON booleans are not numeric fill values even though
+                # Python equality treats True as 1 and False as 0. Do not
+                # acknowledge a conflicting persisted fill on replay.
+                if any(
+                    isinstance(existing.get(key), bool) != isinstance(comparable.get(key), bool)
+                    or existing.get(key) != comparable.get(key)
+                    for key in _PAPER_FILL_IDENTITY_FIELDS
+                ):
                     logger.error("PAPER FILL LEDGER CONFLICT fill_id=%s", fill_id)
                     return None
                 return existing
