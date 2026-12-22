@@ -24,7 +24,7 @@ export function WakeListener({ enabled, onWake, onBlocked, onReady }: {
     if (!Ctor) { callbacks.current.onBlocked?.("unsupported"); return; }
     let recognition;
     try { recognition = new Ctor(); } catch { callbacks.current.onBlocked?.("unavailable"); return; }
-    return listenForWake(recognition, matchWakePhrase, {
+    return listenForWake(recognition, (text) => matchWakePhrase(text) !== null, {
       wake: () => callbacks.current.onWake(),
       blocked: (reason) => callbacks.current.onBlocked?.(reason),
       ready: () => callbacks.current.onReady?.(),
