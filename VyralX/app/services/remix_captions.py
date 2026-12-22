@@ -23,11 +23,17 @@ def _caption_cues(segments, duration: float) -> list[dict]:
 
     for segment in segments:
         for word in getattr(segment, "words", None) or ():
-            text = " ".join(str(getattr(word, "word", "") or "").split())
+            raw_text = getattr(word, "word", None)
+            if not isinstance(raw_text, str):
+                continue
+            text = " ".join(raw_text.split())
             if not text or not any(ch.isalnum() for ch in text):
                 continue
             begin, finish = getattr(word, "start", None), getattr(word, "end", None)
-            if not isinstance(begin, (int, float)) or not isinstance(finish, (int, float)):
+            if (
+                not isinstance(begin, (int, float)) or isinstance(begin, bool)
+                or not isinstance(finish, (int, float)) or isinstance(finish, bool)
+            ):
                 continue
             if not math.isfinite(begin) or not math.isfinite(finish) or begin >= duration or finish <= 0:
                 continue

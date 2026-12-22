@@ -222,3 +222,22 @@ def test_verified_remix_can_caption_staged_media_when_data_dir_is_separate(tmp_p
     assert Path(job.output_path).is_file()
     assert not list(media.glob(".remix-input-*"))
     assert not list(data.glob("remix-asr-*"))
+
+
+def test_remix_recognizer_metadata_never_becomes_caption_text():
+    from types import SimpleNamespace as Row
+    from app.services.remix_captions import _caption_cues
+
+    malformed = [
+        Row(word={"speech": "not a word"}, start=0.0, end=0.15),
+        Row(word=42, start=0.15, end=0.3),
+        Row(word="invalid time", start=False, end=0.5),
+        Row(word="invalid time", start=0.5, end=True),
+        Row(word="bad range", start=0.3, end=0.1),
+    ]
+    assert _caption_cues([Row(words=malformed)], 1.0) == []
+    good = [Row(word="నమస్కారం", start=0.1, end=0.4),
+            Row(word="hello", start=0.4, end=0.8)]
+    assert _caption_cues([Row(words=malformed + good)], 1.0) == [
+        {"start_seconds": 0.1, "end_seconds": 0.8, "text": "నమస్కారం hello"},
+    ]
