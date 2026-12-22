@@ -1,5 +1,4 @@
 """Shared queue intake for manually and automatically selected existing Shorts."""
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -10,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Asset, RenderJob, Source
 from app.schemas import CaptionSegment
+from app.services.media_digest import stream_sha256
 from app.services.audio_mixer import RemixMusicMood
 from app.services.rights import source_is_publishable
 from app.services.viral_repurposer import youtube_video_id
@@ -55,7 +55,7 @@ def enqueue_existing_short_remix(payload: ExistingShortRemixRequest, db: Session
         if not 0 < input_path.stat().st_size <= settings.max_upload_mb * 1024 * 1024:
             raise ValueError("Source size is outside the upload limit")
         with input_path.open("rb") as stream:
-            input_digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            input_digest = stream_sha256(stream)
     except (OSError, ValueError):
         raise HTTPException(409, "The imported source cannot be verified; import the approved file again") from None
     if vetted_review is not None and input_digest != vetted_review["source_sha256"]:
