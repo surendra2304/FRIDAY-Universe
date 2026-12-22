@@ -66,6 +66,15 @@ class FindingRepository(ABC):
         target_ref: str | None = None,
     ) -> list[Finding]: ...
 
+    async def count_findings(
+        self,
+        task_id: str | None = None,
+        severity: SeverityLevel | None = None,
+        status: FindingStatus | None = None,
+    ) -> int:
+        """Count without loading finding contents; unsupported stores fail closed."""
+        raise NotImplementedError
+
     @abstractmethod
     async def update_status(
         self,

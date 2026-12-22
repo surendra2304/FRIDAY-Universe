@@ -133,6 +133,8 @@ from sentinel.storage.database.session import (
     probe_database,
 )
 from sentinel.storage.evidence.store import evidence_store
+from sentinel.storage.repositories.in_memory import InMemoryFindingRepository
+from sentinel.storage.repositories.oracle import OracleFindingRepository
 
 settings = get_settings()
 setup_logging(settings.log_level.value)
@@ -802,8 +804,63 @@ async def list_findings(
     severity: SeverityLevel | None = Query(None),  # noqa: B008
     status: FindingStatus | None = Query(None),  # noqa: B008
 ) -> list[Finding]:
-    """List and filter security findings."""
-    return await finding_engine.list_findings_async(task_id=task_id, severity=severity, status=status)
+    """List and filter stored security findings; this does not start an assessment."""
+    try:
+        return await asyncio.wait_for(
+            finding_engine.list_findings_async(task_id=task_id, severity=severity, status=status),
+            timeout=FINDINGS_READ_BUDGET_SECONDS,
+        )
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(status_code=503, detail="Stored findings read timed out; no snapshot verified.") from exc
+
+
+FINDINGS_READ_BUDGET_SECONDS = 4.0
+
+
+class StoredFindingsSummary(BaseModel):
+    count: int = Field(ge=0)
+    status: FindingStatus
+    source: Literal["oracle", "memory"]
+    observed_at: datetime
+    assessment_run: Literal[False] = False
+    task_id: str | None = None
+    severity: SeverityLevel | None = None
+
+
+@app.get(f"{settings.api_prefix}/findings/summary", response_model=StoredFindingsSummary, tags=["Findings & Evidence"])
+async def get_stored_findings_summary(
+    response: Response,
+    status: FindingStatus = Query(FindingStatus.OPEN),
+    task_id: str | None = Query(None),
+    severity: SeverityLevel | None = Query(None),
+) -> StoredFindingsSummary:
+    """Count matching stored records in the same authenticated Sentinel scope.
+
+    A zero count describes only that repository and filter, not actual target
+    security or completion of any assessment. No finding contents are loaded.
+    """
+    repo = finding_engine.repo
+    if isinstance(repo, OracleFindingRepository):
+        source = "oracle"
+    elif isinstance(repo, InMemoryFindingRepository):
+        source = "memory"
+    else:
+        raise HTTPException(status_code=503, detail="Stored findings repository is unverified.")
+    try:
+        count = await asyncio.wait_for(
+            repo.count_findings(task_id=task_id, severity=severity, status=status),
+            timeout=FINDINGS_READ_BUDGET_SECONDS,
+        )
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            raise ValueError("Invalid count")
+    except Exception as exc:
+        # Avoid reflecting database details or sensitive finding data.
+        raise HTTPException(status_code=503, detail="Stored findings count unavailable; no snapshot verified.") from exc
+    response.headers["Cache-Control"] = "no-store"
+    return StoredFindingsSummary(
+        count=count, status=status, source=source, observed_at=datetime.now(UTC),
+        assessment_run=False, task_id=task_id, severity=severity,
+    )
 
 
 @app.get(f"{settings.api_prefix}/findings/{{finding_id}}", response_model=Finding, tags=["Findings & Evidence"])

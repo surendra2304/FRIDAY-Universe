@@ -116,6 +116,19 @@ class InMemoryFindingRepository(FindingRepository):
             results.append(f.model_copy(deep=True))
         return results
 
+    async def count_findings(
+        self,
+        task_id: str | None = None,
+        severity: SeverityLevel | None = None,
+        status: FindingStatus | None = None,
+    ) -> int:
+        return sum(
+            1 for f in self._findings.values()
+            if (not task_id or f.task_id == task_id)
+            and (not severity or f.severity == severity)
+            and (not status or f.status == status)
+        )
+
     async def update_status(
         self,
         finding_id: str,

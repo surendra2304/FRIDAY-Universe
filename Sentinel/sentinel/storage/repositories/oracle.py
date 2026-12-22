@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 UTC = timezone.utc  # 3.11+ name: datetime.UTC is timezone.utc
 from typing import Any, cast
 
-from sqlalchemy import and_, select, update
+from sqlalchemy import and_, func, select, update
 
 from sentinel.audit.audit_logger import AuditEntry
 from sentinel.core.models import (
@@ -421,6 +421,24 @@ class OracleFindingRepository(FindingRepository):
                 stmt = stmt.where(FindingModel.target_ref == target_ref)
             res = await session.execute(stmt)
             return [self._to_domain_finding(m) for m in res.scalars().all()]
+
+    async def count_findings(
+        self,
+        task_id: str | None = None,
+        severity: SeverityLevel | None = None,
+        status: FindingStatus | None = None,
+    ) -> int:
+        """Count records using the same filters without reading finding fields."""
+        async with get_db_session() as session:
+            stmt = select(func.count()).select_from(FindingModel)
+            if task_id:
+                stmt = stmt.where(FindingModel.task_id == task_id)
+            if severity:
+                stmt = stmt.where(FindingModel.severity == severity.value)
+            if status:
+                stmt = stmt.where(FindingModel.status == status.value)
+            result = await session.execute(stmt)
+            return result.scalar_one()
 
     async def update_status(self, finding_id: str, status: FindingStatus) -> Finding | None:
         async with get_db_session() as session:
