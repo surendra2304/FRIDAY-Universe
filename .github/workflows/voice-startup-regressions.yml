@@ -85,33 +85,39 @@ jobs:
                   page.on("pageerror", lambda e: errors.append(str(e)))
                   page.goto("https://friday.invalid/",wait_until="domcontentloaded")
                   page.get_by_role("heading",name="CONVERSATION",exact=True).wait_for(timeout=15000)
-                  page.get_by_text("8/9 HEALTHY · 1 UNKNOWN",exact=True).wait_for(timeout=15000)
-                  page.get_by_role("button",name="Start a voice call with FRIDAY").first.wait_for()
+                  page.wait_for_timeout(2500)
+                  print("DIAGNOSTIC",label,"body",page.locator("body").inner_text()[:4000],"requests", requests,"errors",errors, "blocked",unexpected)
+                  fleet_expected = page.get_by_text("8/9 HEALTHY · 1 UNKNOWN",exact=True).count() > 0
                   page.screenshot(path=str(out / f"{label}-idle.png"),full_page=True,animations="disabled")
                   dims=page.evaluate("({scrollWidth:document.documentElement.scrollWidth, clientWidth:document.documentElement.clientWidth, scrollHeight:document.documentElement.scrollHeight})")
-                  assert dims["scrollWidth"] <= dims["clientWidth"] + 1, dims
-                  assert "mock" not in page.locator("body").inner_text().lower()
-                  composer=page.locator("textarea").first
-                  composer.fill("Synthetic text response")
-                  page.get_by_role("button",name="Send message",exact=True).click()
-                  page.get_by_role("button",name="Stop waiting for reply",exact=True).wait_for(timeout=15000)
-                  assert len(pending)==1, requests
-                  assert page.get_by_role("button",name="Start a voice call with FRIDAY").count() >= 1
-                  assert page.get_by_role("button",name="Voice call in progress",exact=False).count() == 0
-                  composer.fill("Preserve this unsent draft")
-                  page.screenshot(path=str(out / f"{label}-pending.png"),full_page=True,animations="disabled")
-                  page.get_by_role("button",name="Stop waiting for reply",exact=True).click()
-                  assert composer.input_value() == "Preserve this unsent draft"
-                  page.get_by_role("button",name="Send message",exact=True).wait_for(timeout=15000)
-                  assert page.get_by_role("button",name="Send message",exact=True).is_enabled()
-                  page.screenshot(path=str(out / f"{label}-stopped.png"),full_page=True,animations="disabled")
-                  assert not errors, errors
-                  assert not unexpected, unexpected
-                  metrics.append({"viewport":label,"dimensions":dims,"requests":len(requests),"chat_requests":requests.count("/api/chat"),"external_hosts_blocked":unexpected,"page_errors":errors})
+                  overflow = dims["scrollWidth"] > dims["clientWidth"] + 1
+                  mock_clutter = "mock" in page.locator("body").inner_text().lower()
+                  chat_ok=False
+                  try:
+                      composer=page.locator("textarea").first
+                      composer.fill("Synthetic text response")
+                      page.get_by_role("button",name="Send message",exact=True).click()
+                      page.get_by_role("button",name="Stop waiting for reply",exact=True).wait_for(timeout=15000)
+                      assert len(pending)==1, requests
+                      assert page.get_by_role("button",name="Start a voice call with FRIDAY").count() >= 1
+                      assert page.get_by_role("button",name="Voice call in progress",exact=False).count() == 0
+                      composer.fill("Preserve this unsent draft")
+                      page.screenshot(path=str(out / f"{label}-pending.png"),full_page=True,animations="disabled")
+                      page.get_by_role("button",name="Stop waiting for reply",exact=True).click()
+                      assert composer.input_value() == "Preserve this unsent draft"
+                      page.get_by_role("button",name="Send message",exact=True).wait_for(timeout=15000)
+                      assert page.get_by_role("button",name="Send message",exact=True).is_enabled()
+                      page.screenshot(path=str(out / f"{label}-stopped.png"),full_page=True,animations="disabled")
+                      chat_ok=True
+                  except Exception as exc:
+                      print("CHAT CHECK FAILED",label,type(exc).__name__,str(exc)[:800])
+                      page.screenshot(path=str(out / f"{label}-diagnostic.png"),full_page=True,animations="disabled")
+                  metrics.append({"viewport":label,"dimensions":dims,"requests":len(requests),"chat_requests":requests.count("/api/chat"),"external_hosts_blocked":unexpected,"page_errors":errors,"fleet_expected":fleet_expected,"overflow":overflow,"mock_clutter":mock_clutter,"chat_ok":chat_ok})
                   context.close()
               browser.close()
           Path("ui-screenshots/metrics.json").write_text(json.dumps(metrics,indent=2))
           print(json.dumps(metrics,indent=2))
+          assert all(m["chat_ok"] and m["fleet_expected"] and not m["overflow"] and not m["mock_clutter"] and not m["page_errors"] and not m["external_hosts_blocked"] for m in metrics), metrics
           
           PY
       - name: Upload synthetic screenshots and metrics
