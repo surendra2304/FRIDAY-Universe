@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "integrated_revision": "d0c2bb4b952b00907188c180ed421877dfebe595",
+  "agents": {
+    "IntelX": {
+      "revision": "b74f0291b51ed5bdab4e93d197f77b2ba35afb38",
+      "files": {
+        "intelx/api/router.py": {
+          "before": "d69602b171e7c120bc2b90014bb6f939d5712fa7",
+          "after": "9c33ada9695da0c43fb2d16e488d5ce20834f705"
+        },
+        "intelx/api/latest_research.py": {
+          "before": null,
+          "after": "58410223a94583090ed3e70097861cd0d0b4f8c1"
+        }
+      }
+    },
+    "Futuris": {
+      "revision": "f9c7d9d6558c4568ccb3d73a2fc00c1147622be6",
+      "files": {
+        "futuris/api/routers/friday.py": {
+          "before": "7ab6579025e907016c4db4d05a68f2fe83475262",
+          "after": "3fc22a3b2e854222bb96863b390997be65d07ff1"
+        },
+        "futuris/api/routers/latest_forecast.py": {
+          "before": null,
+          "after": "e24f3195c776a866825113e3d40e4969c4eae50a"
+        }
+      }
+    }
+  }
+}
