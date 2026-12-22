@@ -77,3 +77,79 @@ def test_latest_report_evidence_scope_and_outage(monkeypatch):
     r,d=read();assert r.status_code==503 and d["detail"]["status"]=="unavailable" and "private details" not in r.text
     engine.dispose()
     
+
+async def _exercise_pending_read(monkeypatch, *, cancel_caller):
+    import asyncio
+    import httpx
+    from fastapi import Request
+
+    started = asyncio.Event()
+    release = asyncio.Event()
+    finished = asyncio.Event()
+    calls = []
+    cancelled = []
+    monkeypatch.setattr(m, "READ_DEADLINE_SECONDS", 0.03)
+    monkeypatch.setattr(m, "_pending_report_read", None)
+
+    async def read_own_session(principal, limit):
+        calls.append(principal.name)
+        if principal.name == "first-owner":
+            started.set()
+            try:
+                await release.wait()
+            except asyncio.CancelledError:
+                cancelled.append(principal.name)
+                raise
+            finally:
+                finished.set()
+        return {"status": "ok", "owner_fixture": principal.name}
+
+    monkeypatch.setattr(m, "_read_report_in_own_session", read_own_session)
+    app = FastAPI()
+    app.include_router(m.router)
+
+    def identity(request: Request):
+        return NS(role="member", name=request.headers["X-Owner"])
+    app.dependency_overrides[auth.get_friday_api_key] = identity
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        first = asyncio.create_task(client.get("/v1/research/latest", headers={"X-Owner": "first-owner"}))
+        await asyncio.wait_for(started.wait(), timeout=1)
+        if cancel_caller:
+            first.cancel()
+            try:
+                await first
+            except asyncio.CancelledError:
+                pass
+        else:
+            failed = await first
+            assert failed.status_code == 503
+            assert failed.json()["detail"]["reason"] == "canonical_store_read_deadline"
+        assert not cancelled
+        assert m._pending_report_read is not None and not m._pending_report_read.done()
+
+        # A different authorized identity never joins or sees the earlier
+        # owner's result, and cannot cause additional Oracle checkouts.
+        busy = await client.get("/v1/research/latest", headers={"X-Owner": "second-owner"})
+        assert busy.status_code == 503
+        assert busy.json()["detail"]["reason"] == "canonical_store_read_in_progress"
+        assert "first-owner" not in busy.text and calls == ["first-owner"]
+
+        release.set()
+        await asyncio.wait_for(finished.wait(), timeout=1)
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        recovered = await client.get("/v1/research/latest", headers={"X-Owner": "second-owner"})
+        assert recovered.status_code == 200
+        assert recovered.json() == {"status": "ok", "owner_fixture": "second-owner"}
+        assert not cancelled and calls == ["first-owner", "second-owner"]
+
+
+def test_deadline_does_not_cancel_checkout_or_share_owner_result(monkeypatch):
+    import asyncio
+    asyncio.run(_exercise_pending_read(monkeypatch, cancel_caller=False))
+
+
+def test_caller_disconnect_does_not_cancel_checkout_or_share_owner_result(monkeypatch):
+    import asyncio
+    asyncio.run(_exercise_pending_read(monkeypatch, cancel_caller=True))
