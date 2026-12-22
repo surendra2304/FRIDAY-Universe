@@ -508,3 +508,17 @@ def test_forced_split_is_reconciled_with_four_fills():
     x = verify_orders(net_orders([a, b]))
     assert x["orders"] == 4 and x["turnover"] == pytest.approx(996)
     assert x["net"] == pytest.approx(6.008)
+
+
+def test_subminimum_addition_keeps_actual_quantity_and_reprices_paths():
+    from lot_replay import shrink
+    _, b = _roll_pair()
+    b.update(funding=.2, net=1.396, path=[0.]*18+[1.396], lows=[-1.]*19)
+    x = shrink(b, 1.)
+    assert x["units"] == 1 and x["price"] == b["price"] and x["stop"] == b["stop"]
+    assert x["costs"] == pytest.approx(.402) and x["funding"] == .1
+    assert x["net"] == x["path"][-1] == pytest.approx(.698)
+    assert x["lows"][0] == -.5 and b["units"] == 2.
+    for bad in [0., 3., float("nan")]:
+        with pytest.raises(ValueError):
+            shrink(b, bad)
