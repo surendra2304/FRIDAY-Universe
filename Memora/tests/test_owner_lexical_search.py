@@ -1,0 +1,139 @@
+"""Actual owner-search ASGI route, synthetic SQLite only, no provider calls."""
+import asyncio
+import importlib
+import threading
+from datetime import datetime, timedelta, timezone
+
+import httpx
+from fastapi import FastAPI
+from sqlalchemy.orm import sessionmaker
+from apps.api.routers.v1_memories import router
+from core.identity.service import IdentityService
+from storage.relational.models import MemoryRecord, MemoryType, LifecycleState
+
+lane = importlib.import_module("core.memory.owner_lexical_search")
+hybrid = importlib.import_module("core.memory.search_service")
+HEADERS = {"X-Agent-Name": "friday", "Authorization": "Bearer synthetic-test-friday"}
+URL = "/v1/memories/owner-search"
+
+
+def _app(monkeypatch):
+    monkeypatch.setenv("MEMORA_ALLOW_ANONYMOUS_DEV", "0")
+    monkeypatch.setenv("FRIDAY_API_KEY", "synthetic-test-friday")
+    monkeypatch.setenv("INTELX_API_KEY", "synthetic-test-intelx")
+    monkeypatch.setenv("MEMORA_MASTER_KEY", "")
+    monkeypatch.setenv("MEMORA_DELEGATIONS", "")
+    monkeypatch.setattr(lane, "_pending", None)
+    app = FastAPI()
+    app.include_router(router)
+    return app
+
+
+def _record(db, ns, owner, content, **kwargs):
+    record = MemoryRecord(namespace_id=ns.id, owner_id=owner.id,
+                          memory_type=MemoryType.EPISODIC, content_text=content,
+                          confidence=.9, importance=.8,
+                          lifecycle_state=kwargs.pop("lifecycle_state", LifecycleState.ACTIVE),
+                          **kwargs)
+    db.add(record)
+    db.commit()
+    return record.id
+
+
+def test_owner_search_real_route_scope_and_empty(test_db, monkeypatch):
+    from fastapi.testclient import TestClient
+    app = _app(monkeypatch)
+    f = IdentityService.register_agent(test_db, "friday")
+    ns = IdentityService.get_namespace_by_path(test_db, "memora://friday/private")
+    other = IdentityService.register_agent(test_db, "intelx")
+    foreign_ns = IdentityService.get_namespace_by_path(test_db, "memora://intelx/private")
+    good = _record(test_db, ns, f, "Synthetic deployment runbook checklists.")
+    _record(test_db, ns, f, "Synthetic deployment-only note.")
+    _record(test_db, foreign_ns, other, "Foreign deployment runbook.")
+    _record(test_db, ns, f, "Other tenant deployment runbook.", tenant_id="foreign")
+    _record(test_db, ns, f, "Superseded deployment runbook.", lifecycle_state=LifecycleState.SUPERSEDED)
+    _record(test_db, ns, f, "Expired deployment runbook.", expires_at=datetime.now(timezone.utc)-timedelta(days=1))
+    _record(test_db, ns, f, "Tampered deployment runbook.", provenance={"hmac_signature":"bogus"})
+    monkeypatch.setattr(lane, "SessionLocal", sessionmaker(bind=test_db.get_bind()))
+    def forbidden(*a, **k):
+        raise AssertionError("hybrid/external path called")
+    monkeypatch.setattr(hybrid.SearchService, "hybrid_search", forbidden)
+    monkeypatch.setattr(hybrid, "EmbeddingGenerator", forbidden)
+    monkeypatch.setattr(hybrid.GraphService, "get_graph_neighbors", forbidden)
+    with TestClient(app) as c:
+        r = c.get(URL, params={"q":"deployment runbook"}, headers=HEADERS)
+        assert r.status_code == 200, r.text
+        assert [x["id"] for x in r.json()] == [good], r.text
+        assert r.json()[0]["owner_name"] == "friday"
+        assert r.json()[0]["semantic_score"] == 0 and r.json()[0]["graph_boost"] == 0
+        r = c.get(URL, params={"q":"absent phrase"}, headers=HEADERS)
+        assert r.status_code == 200 and r.json() == []
+        r = c.get(URL, params={"q":"deployment runbook"})
+        assert r.status_code == 401
+        r = c.get(URL, params={"q":"deployment runbook"}, headers={**HEADERS,"X-On-Behalf-Of":"intelx"})
+        assert r.status_code == 403
+        r = c.get(URL, params={"q":"%"}, headers=HEADERS)
+        assert r.status_code == 422
+
+
+async def _pending_case(monkeypatch, disconnect):
+    app = _app(monkeypatch)
+    started = threading.Event()
+    release = threading.Event()
+    finished = threading.Event()
+    calls = []
+    monkeypatch.setattr(lane, "READ_DEADLINE_SECONDS", .04)
+    def held(actor, query, limit, score, purpose):
+        calls.append(actor)
+        if len(calls) == 1:
+            started.set()
+            try: release.wait(2)
+            finally: finished.set()
+        return []
+    monkeypatch.setattr(lane, "_read", held)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+        first = asyncio.create_task(c.get(URL, params={"q":"runbook"}, headers=HEADERS))
+        assert await asyncio.to_thread(started.wait, 1)
+        if disconnect:
+            first.cancel()
+            try: await first
+            except asyncio.CancelledError: pass
+        else:
+            timed = await first
+            assert timed.status_code == 503
+            assert timed.json()["detail"]["reason"] == "owner_lexical_read_deadline"
+        assert not finished.is_set()
+        second = await c.get(URL, params={"q":"runbook"},
+            headers={"X-Agent-Name":"intelx","Authorization":"Bearer synthetic-test-intelx"})
+        assert second.status_code == 503 and second.json()["detail"]["reason"] == "owner_lexical_read_in_progress"
+        assert calls == ["friday"]
+        release.set()
+        assert await asyncio.to_thread(finished.wait, 1)
+        for _ in range(30):
+            if lane._pending is None: break
+            await asyncio.sleep(.01)
+        recovered = await c.get(URL, params={"q":"runbook"},
+            headers={"X-Agent-Name":"intelx","Authorization":"Bearer synthetic-test-intelx"})
+        assert recovered.status_code == 200 and recovered.json() == []
+        assert calls == ["friday","intelx"]
+
+
+def test_deadline_does_not_release_worker_or_cross_owner(monkeypatch):
+    asyncio.run(_pending_case(monkeypatch, False))
+
+
+def test_disconnect_does_not_release_worker_or_cross_owner(monkeypatch):
+    asyncio.run(_pending_case(monkeypatch, True))
+
+
+def test_store_error_does_not_become_empty_or_leak(monkeypatch):
+    from fastapi.testclient import TestClient
+    app = _app(monkeypatch)
+    def broken(*args):
+        raise RuntimeError("private fixture details")
+    monkeypatch.setattr(lane, "_read", broken)
+    with TestClient(app) as c:
+        r = c.get(URL, params={"q":"runbook"}, headers=HEADERS)
+        assert r.status_code == 503
+        assert r.json()["detail"]["reason"] == "owner_lexical_store_unavailable"
+        assert "private fixture details" not in r.text
