@@ -55,16 +55,29 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
             await session.close()
 
 
+_HEALTH_DB_ATTEMPTS = 3
+_HEALTH_DB_RETRY_BACKOFF_SECONDS = 0.25
+_TRANSIENT_DB_MARKERS = (
+    "dpy-6005", "dpy-6000", "dpy-6001", "dpy-4011", "ora-12523",
+    "ora-12514", "ora-12170", "ora-12537", "connection refused",
+    "closed the connection",
+)
+
+
+def _is_transient_db_error(exc: BaseException) -> bool:
+    text = str(exc).lower()
+    return any(marker in text for marker in _TRANSIENT_DB_MARKERS)
+
+
 async def check_database_health() -> bool:
     """Verify database connectivity by executing a lightweight query.
 
-    Retries once on failure: DPY-4011 ("database or network closed the
-    connection") drops are transient (TASK-P22-766 live diagnosis,
-    2026-12-05) — a fresh session lets the pool discard the dead
-    connection and reconnect instead of reporting a false negative.
+    Retries transient connect/reset failures (listener refusals, DPY-4011
+    drops) up to three times with a short bounded backoff. Non-transient
+    errors fail immediately; a real outage still returns False and /health 503.
     """
     last_error: Exception | None = None
-    for attempt in range(2):
+    for attempt in range(_HEALTH_DB_ATTEMPTS):
         try:
             session_factory = get_sessionmaker()
             async with session_factory() as session:
@@ -77,8 +90,14 @@ async def check_database_health() -> bool:
                 return result.scalar() == 1
         except Exception as e:
             last_error = e
-            if attempt == 0:
-                logger.debug(f"Database health check retry after transient failure: {e}")
+            if _is_transient_db_error(e) and attempt + 1 < _HEALTH_DB_ATTEMPTS:
+                logger.debug(
+                    "Database health check retry %s/%s after transient failure: %s",
+                    attempt + 2, _HEALTH_DB_ATTEMPTS, e,
+                )
+                await asyncio.sleep(_HEALTH_DB_RETRY_BACKOFF_SECONDS * (2 ** attempt))
+                continue
+            break
     logger.warning(f"Database health check failed: {last_error}")
     return False
 

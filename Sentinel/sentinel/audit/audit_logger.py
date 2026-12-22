@@ -69,6 +69,8 @@ class AuditLogger:
         self.signing_key = key.encode("utf-8")
         self.fail_closed = fail_closed
         self._lock = RLock()
+        self._verify_lock = RLock()
+        self._verify_cache: dict[str, Any] | None = None
         os.makedirs(os.path.dirname(self.log_path) or ".", exist_ok=True)
         self._seq, self._last_hash = self._load_and_verify_chain()
 
@@ -305,6 +307,111 @@ class AuditLogger:
             if self.fail_closed:
                 raise
         return entry
+
+    def _verify_bytes(self, raw: bytes, seq: int, prev_hash: str) -> tuple[bool, int, str, int]:
+        """Verify complete newline-terminated entries; ignore a partial tail."""
+        if not raw:
+            return True, seq, prev_hash, 0
+        if raw.endswith(b"\n"):
+            complete = raw
+        else:
+            cut = raw.rfind(b"\n")
+            complete = raw[: cut + 1] if cut >= 0 else b""
+        if not complete:
+            return True, seq, prev_hash, 0
+        valid = True
+        for raw_line in complete.splitlines():
+            if not raw_line.strip():
+                continue
+            seq += 1
+            try:
+                data = json.loads(raw_line.decode("utf-8"))
+                if data.get("previous_hash") != prev_hash:
+                    valid = False
+                version = int(data.get("integrity_version", 1))
+                if version == 2 and data.get("seq") != seq:
+                    valid = False
+                raw_payload = self._payload_from_entry_data(data)
+                expected_hash = self._calculate_hash(raw_payload, prev_hash)
+                if expected_hash != data.get("current_hash"):
+                    valid = False
+                if self._sign_hash(expected_hash) != data.get("signature"):
+                    valid = False
+                prev_hash = expected_hash
+            except Exception:
+                valid = False
+        return valid, seq, prev_hash, len(complete)
+
+    def verify_integrity_snapshot(self, max_age_seconds: float = 30.0) -> dict[str, Any]:
+        """Return a cached integrity verdict with the time it was checked.
+
+        A full scan runs on first use, when the file is replaced or shrinks,
+        or when an existing byte range is rewritten in place. Newly appended
+        entries are verified incrementally, so a quiet or growing ledger does
+        not re-read the whole chain on every health probe. A real chain failure
+        returns valid=False. Cached answers carry cached=True, the original
+        checked_at timestamp, and their real age. ``max_age_seconds`` is kept
+        for callers that choose their own freshness policy.
+        """
+        now = time.monotonic()
+        now_iso = datetime.now(UTC).isoformat()
+        path = self.log_path
+        if not os.path.exists(path):
+            return {"valid": True, "entries": 0, "checked_at": now_iso,
+                    "cached": False, "cache_age_seconds": 0.0}
+        with self._verify_lock:
+            try:
+                st = os.stat(path)
+            except OSError:
+                return {"valid": False, "entries": -1, "checked_at": now_iso,
+                        "cached": False, "cache_age_seconds": 0.0}
+            cache = self._verify_cache
+            same_file = bool(cache and cache.get("path") == path and cache.get("inode") == st.st_ino)
+            if (same_file and cache is not None and cache.get("valid")
+                    and cache.get("size") == st.st_size
+                    and cache.get("mtime_ns") == st.st_mtime_ns):
+                age = max(0.0, now - float(cache.get("monotonic", now)))
+                return {"valid": True, "entries": int(cache.get("seq", 0)),
+                        "checked_at": cache.get("checked_at", now_iso),
+                        "cached": True, "cache_age_seconds": round(age, 3)}
+            if (same_file and cache is not None and cache.get("valid")
+                    and st.st_size > int(cache.get("size", 0))):
+                try:
+                    with open(path, "rb") as f:
+                        f.seek(int(cache.get("offset", 0)))
+                        tail = f.read()
+                    valid, seq, last_hash, consumed = self._verify_bytes(
+                        tail, int(cache.get("seq", 0)),
+                        str(cache.get("last_hash", self.GENESIS)))
+                except Exception:
+                    valid, seq, last_hash, consumed = False, int(cache.get("seq", 0)), self.GENESIS, 0
+                if valid:
+                    new_offset = int(cache.get("offset", 0)) + consumed
+                    self._verify_cache = {"path": path, "inode": st.st_ino,
+                        "size": new_offset, "mtime_ns": st.st_mtime_ns,
+                        "offset": new_offset, "seq": seq, "last_hash": last_hash,
+                        "valid": True, "checked_at": now_iso, "monotonic": now}
+                    return {"valid": True, "entries": seq, "checked_at": now_iso,
+                            "cached": False, "cache_age_seconds": 0.0}
+                self._verify_cache = {"path": path, "inode": st.st_ino,
+                    "size": st.st_size, "mtime_ns": st.st_mtime_ns,
+                    "offset": int(cache.get("offset", 0)), "seq": seq,
+                    "last_hash": self.GENESIS, "valid": False,
+                    "checked_at": now_iso, "monotonic": now}
+                return {"valid": False, "entries": seq, "checked_at": now_iso,
+                        "cached": False, "cache_age_seconds": 0.0}
+            try:
+                with open(path, "rb") as f:
+                    raw = f.read()
+                valid, seq, last_hash, consumed = self._verify_bytes(raw, 0, self.GENESIS)
+            except Exception:
+                valid, seq, last_hash, consumed = False, -1, self.GENESIS, 0
+            self._verify_cache = {"path": path, "inode": st.st_ino,
+                "size": consumed, "mtime_ns": st.st_mtime_ns, "offset": consumed,
+                "seq": seq if seq >= 0 else 0, "last_hash": last_hash,
+                "valid": valid, "checked_at": now_iso, "monotonic": now}
+            return {"valid": valid, "entries": seq, "checked_at": now_iso,
+                    "cached": False, "cache_age_seconds": 0.0}
 
     def verify_integrity(self) -> bool:
         """Verify the cryptographic hash chain and HMAC signatures across all entries."""

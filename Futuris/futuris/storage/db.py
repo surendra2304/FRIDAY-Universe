@@ -451,7 +451,12 @@ async def verify_schema() -> dict[str, object]:
 #: seconds tolerates a cold ADB connect (~3.5 s measured) while still bounding
 #: a starved pool well below the 15 s checkout timeout.
 _SCHEMA_PROBE_TIMEOUT_SECONDS = 5.0
+#: A shared schema probe still running after this age is abandoned (not
+#: cancelled) and replaced. Otherwise one hung driver call keeps /health in
+#: STORAGE_CHECK_PENDING forever even after the database has recovered.
+_SCHEMA_PROBE_MAX_AGE_SECONDS = 15.0
 _schema_probe_task: asyncio.Task | None = None
+_schema_probe_started: float = 0.0
 
 
 def _retrieve_probe_outcome(task: asyncio.Task) -> None:
@@ -482,7 +487,7 @@ async def verify_schema_bounded(timeout_seconds: float | None = None) -> dict[st
     (unknown, not down).  Concurrent polls share one in-flight probe, so a
     burst of /health calls runs at most one schema inspection.
     """
-    global _schema_probe_task
+    global _schema_probe_task, _schema_probe_started
     if timeout_seconds is None:
         timeout_seconds = _SCHEMA_PROBE_TIMEOUT_SECONDS
     loop = asyncio.get_running_loop()
@@ -490,23 +495,41 @@ async def verify_schema_bounded(timeout_seconds: float | None = None) -> dict[st
     if task is not None and task.get_loop() is not loop:
         # A probe bound to another (closed) event loop cannot be awaited here.
         _schema_probe_task = None
+        _schema_probe_started = 0.0
         task = None
     if task is not None and task.done():
         _schema_probe_task = None
+        _schema_probe_started = 0.0
         if task.cancelled():
             return _probe_error_report(asyncio.CancelledError())
         try:
             return task.result()
         except BaseException as exc:  # noqa: BLE001 - reported as a stable type name
             return _probe_error_report(exc)
+    if (
+        task is not None
+        and not task.done()
+        and _SCHEMA_PROBE_MAX_AGE_SECONDS > 0
+        and (time.monotonic() - _schema_probe_started) > _SCHEMA_PROBE_MAX_AGE_SECONDS
+    ):
+        logger.warning(
+            "schema_probe_stale_abandoned",
+            age_s=round(time.monotonic() - _schema_probe_started, 1),
+        )
+        task.add_done_callback(_retrieve_probe_outcome)
+        _schema_probe_task = None
+        _schema_probe_started = 0.0
+        task = None
     if task is None:
         task = loop.create_task(verify_schema())
         task.add_done_callback(_retrieve_probe_outcome)
         _schema_probe_task = task
+        _schema_probe_started = time.monotonic()
     done, _ = await asyncio.wait({task}, timeout=timeout_seconds)
     if task in done:
         if _schema_probe_task is task:
             _schema_probe_task = None
+            _schema_probe_started = 0.0
         if task.cancelled():
             return _probe_error_report(asyncio.CancelledError())
         try:

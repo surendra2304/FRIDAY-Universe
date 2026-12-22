@@ -489,14 +489,24 @@ def _telegram_channel_ready() -> bool:
 
 #: Bounded audit verification for /health. Reading a large audit ledger must not
 #: keep the health probe open until the caller times out.
-HEALTH_AUDIT_DEADLINE_SECONDS = float(os.getenv("SENTINEL_HEALTH_AUDIT_DEADLINE_SECONDS", "2.0"))
+HEALTH_AUDIT_DEADLINE_SECONDS = float(os.getenv("SENTINEL_HEALTH_AUDIT_DEADLINE_SECONDS", "3.0"))
+#: Cache the full audit verdict for a short window; new entries are still
+#: verified incrementally. Cached answers report when the verdict was checked.
+HEALTH_AUDIT_CACHE_SECONDS = float(os.getenv("SENTINEL_HEALTH_AUDIT_CACHE_SECONDS", "30.0"))
 
 
-def _audit_probe() -> tuple[bool, int, str | None]:
+def _audit_probe() -> tuple[bool, int, str | None, str | None, bool, float]:
     try:
-        return bool(audit_logger.verify_integrity()), audit_logger.entry_count(), None
+        snapshot_fn = getattr(audit_logger, "verify_integrity_snapshot", None)
+        if callable(snapshot_fn):
+            snap = snapshot_fn(max_age_seconds=HEALTH_AUDIT_CACHE_SECONDS)
+            return (bool(snap.get("valid")), int(snap.get("entries", 0)), None,
+                    str(snap.get("checked_at")), bool(snap.get("cached", False)),
+                    float(snap.get("cache_age_seconds", 0.0)))
+        return (bool(audit_logger.verify_integrity()), audit_logger.entry_count(), None,
+                datetime.now(UTC).isoformat(), False, 0.0)
     except Exception as exc:
-        return False, 0, type(exc).__name__
+        return False, 0, type(exc).__name__, datetime.now(UTC).isoformat(), False, 0.0
 
 
 @app.api_route("/health", methods=["GET", "HEAD"], tags=["System"])
@@ -508,12 +518,16 @@ async def health_check():
     capability detail instead of hanging.
     """
     probe_error = None
+    audit_checked_at = datetime.now(UTC).isoformat()
+    audit_cached = False
+    audit_cache_age = 0.0
     try:
-        audit_ok, entries, probe_error = await asyncio.wait_for(
+        audit_ok, entries, probe_error, audit_checked_at, audit_cached, audit_cache_age = await asyncio.wait_for(
             asyncio.to_thread(_audit_probe), timeout=HEALTH_AUDIT_DEADLINE_SECONDS
         )
     except asyncio.TimeoutError:
         audit_ok, entries, probe_error = False, 0, "TimeoutError"
+    audit_checked_at = audit_checked_at or datetime.now(UTC).isoformat()
     durable = _storage_is_durable()
     if probe_error == "TimeoutError":
         probe_detail = "AUDIT_CHECK_TIMEOUT"
@@ -524,11 +538,13 @@ async def health_check():
     else:
         probe_detail = None
         probe_evidence = f"audit chain valid, {entries} entries" if audit_ok else "audit chain invalid"
+    if audit_cached:
+        probe_evidence += f" (cached result checked at {audit_checked_at}, age {audit_cache_age:.1f}s)"
     capabilities = {
         "audit_chain": {
             "state": "ok" if audit_ok else "unavailable",
             "evidence": probe_evidence,
-            "checked_at": datetime.now(UTC).isoformat(),
+            "checked_at": audit_checked_at,
             **({"detail": probe_detail} if probe_detail else {}),
         },
     }
@@ -543,6 +559,9 @@ async def health_check():
         "kill_switch_active": settings.kill_switch_active,
         "audit_chain_valid": audit_ok,
         "audit_evidence_class": "audit_chain_integrity_check",
+        "audit_checked_at": audit_checked_at,
+        "audit_verification_cached": audit_cached,
+        "audit_cache_age_seconds": round(audit_cache_age, 3),
         "audit_chain_entries": entries,
         "audit_chain_vacuous": bool(audit_ok) and entries == 0,
         "audit_durable": durable,
@@ -553,6 +572,7 @@ async def health_check():
     }
     if probe_error is not None:
         payload["error"] = probe_error
+    if probe_error is not None or not audit_ok:
         return JSONResponse(status_code=503, content=payload)
     return payload
 
