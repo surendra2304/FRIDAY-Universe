@@ -366,3 +366,15 @@ PR #4541. First observation incomplete due to LTC receipt skew. Two complete sub
 PR #4542. Eight missing-feature tests failed first. All 31 focused tests and 857 combined Stratex checks passed locally. Read-only demo replay separated cross-reset records and opening-only fees from recovered order pairs. Treat retained identified closes as booked. Funding and open costs are separate. No trading changes. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
 
 [Combined run 51020662182](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51020662182) at `5a3fc61c7` completed with 13 successful jobs and Docker skipped. [Stratex](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51020662182/job/157519964496) passed 857 tests. Replay branch `d2151b68f` depends on #4532. The original ledger and daemon remain unchanged. Separate public benchmark FU-X110 now has one settlement per market. Four captured observations reproduced offline, including the incomplete observation. This is insufficient forward evidence.
+
+### FU-X112 — Prevent stale daemon exits from reversing Binance demo positions
+PR #4543. 22 initial failures and four further price and lot failures reproduced. 176 focused tests passed. A no-network simulation using observed demo quantities and lot rules passed all 96 full, trim, stale and partial cases. No broker orders sent. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X113 — Stress relative strength against the reversed portfolio and cash
+PR #4544. Rules frozen in bb23c1347. Stressed net was negative in each period. The reverse lost in two of three periods. Rejected both. All 23 focused checks passed. A second accounting calculation reproduced 128 monthly results from 32 decisions. No new strategy enabled. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X112 and FU-X113 validation · 2026-12-22
+
+[Combined run 51060367175](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51060367175) at `7a07d49c9` includes FU-X112. [Stratex](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51060367175/job/157655242198) passed 896 checks, reproduced locally. Verify reduce-only execution and protection retention independently before deployment. The separate overlay and sleeve entry paths still require shared exposure checks.
+
+Adding FU-X113 at combined `b7a7cd5fc` raised the local suite to 900 passing checks. This later research is outside that CI run. Replay output was byte-identical from a clean extraction with the original pinned archives. Do not promote the strategy.

@@ -93,3 +93,5 @@
 - **[FU-X109](redesign/expansion.md#FU-X109)** · Estimate round trips from paired public depth.
 - **[FU-X110](redesign/expansion.md#FU-X110)** · Observe fixed public hedge quantities prospectively.
 - **[FU-X111](redesign/expansion.md#FU-X111)** · Separate demo reset carryovers from evidenced strategy closes.
+- **[FU-X112](redesign/expansion.md#FU-X112)** · Prevent stale daemon exits from reversing Binance demo positions.
+- **[FU-X113](redesign/expansion.md#FU-X113)** · Stress relative strength against the reversed portfolio and cash.
