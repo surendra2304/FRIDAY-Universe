@@ -3131,3 +3131,5 @@ expansion,redesign/expansion.md#FU-X113,FU-X113,Stress relative strength against
 expansion,redesign/expansion.md#FU-X114,FU-X114,Require shared stop coverage for secondary demo allocations,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X115,FU-X115,Compare five families with regime-specific monthly selection,new scoped integration task,claimed,,,verify independently
 expansion,redesign/expansion.md#FU-X116,FU-X116,Replicate selected families and freeze prospective signal observations,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X117,FU-X117,Test delayed confirmation and reduce unnecessary turnover,new scoped integration task,claimed,,,verify independently
+expansion,redesign/expansion.md#FU-X118,FU-X118,Check cost savings against observed demo order constraints,new scoped integration task,claimed,,,verify independently

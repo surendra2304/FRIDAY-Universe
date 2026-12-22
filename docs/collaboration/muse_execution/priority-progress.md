@@ -397,3 +397,17 @@ Frozen protocols `fbf161888` and `f93330bd0`. The second panel retained all 23 m
 The original panel turns negative after removing the largest winning trade (−15.46 simulated USDT). The replication remains positive after removing its best month (+65.02), yet failed during 2026. Neither cleared the block bootstrap criterion. December selects cash in both regimes using completed rounds through November. Keep the selector offline. No orders, no daemon configuration changes and no retrospective agent features. The 24-hour quote study is a separate directional diagnostic. Early scoring refused to create an outcome file.
 
 [Combined run 51101474654](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51101474654) on `b0a92e896` includes #4549 and #4550. [Stratex](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51101474654/job/157798092059) passed 920 tests, reproduced locally. This covers implementation checks only. Independent review remains pending.
+
+### FU-X117 — Test delayed confirmation and reduce unnecessary turnover
+PR #4551. Rules 49020a2d8. After stressed costs, momentum gained 22.34 simulated USDT per 10,000 on the new panel. One extra basis point erased the gain. Both candidates failed promotion. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X118 — Check cost savings against observed demo order constraints
+PR #4552. The public demo snapshot omitted ICP. The seven-market subset improved from −33.84 to +42.49 by skipping uneconomic additions. This exploratory replay still lost 26.89 in 2026. No promotion or account changes. Implemented and locally tested. Independent review, merge, deployment and production verification pending.
+
+### FU-X117 and FU-X118 validation · 2026-12-22
+
+[Run 51110957784](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51110957784) on `546ba9d3f` covered FU-X117 code before the final archive manifest and report. [Stratex](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51110957784/job/157831238870) passed 933 checks. Combined `00497a756` includes the complete manifests and both studies. Local testing passed 941 checks. A fresh extraction reproduced all three study files and all 4,406 retained-size rounds, with 52 focused checks passing in isolation.
+
+Separate public benchmark FU-X110 now has two eight-hour receipts per market. The new observation replayed exactly. This is insufficient to infer forward returns. FU-X116 remains too early to score. No server configuration, positions, pause status or ledger entries were changed.
+
+[Run 51111889231](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51111889231) on `00497a756` reproduced all [941 Stratex checks](https://github.com/surendra2304/FRIDAY-Universe/actions/runs/51111889231/job/157834488792). The added experiments are offline and fail promotion. Independent review remains pending.

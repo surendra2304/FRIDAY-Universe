@@ -98,3 +98,5 @@
 - **[FU-X114](redesign/expansion.md#FU-X114)** · Require shared stop coverage for secondary demo allocations.
 - **[FU-X115](redesign/expansion.md#FU-X115)** · Compare five families with regime-specific monthly selection.
 - **[FU-X116](redesign/expansion.md#FU-X116)** · Replicate selected families and freeze prospective signal observations.
+- **[FU-X117](redesign/expansion.md#FU-X117)** · Test delayed confirmation and reduce unnecessary turnover.
+- **[FU-X118](redesign/expansion.md#FU-X118)** · Check cost savings against observed demo order constraints.
