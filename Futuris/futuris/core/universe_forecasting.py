@@ -5,7 +5,6 @@ target is derived, and how a refresh across every target is paced. The API route
 owns only the request/response shape and delegates here.
 """
 
-import asyncio
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -40,10 +39,6 @@ logger = get_logger("futuris.core.universe_forecasting")
 # request. The budget is owned here so the pacing rule lives with the work it
 # paces rather than in whichever route happens to call it.
 REFRESH_BUDGET_SECONDS = 15.0
-
-#: Slack added to a target's deadline so the timer never cancels an in-flight
-#: database write.
-WRITE_GRACE_SECONDS = 2.0
 
 #: TASK-FUT-012 series-provider path: how much stored history a daily series
 #: is built from, and the minimum below which a fit would be numerology.
@@ -647,49 +642,21 @@ async def _paced_pass(
                 pending=len(targets) - generated,
             )
             break
-        try:
-            # The compute is already bounded by ``model_budget_seconds``; the
-            # grace period exists so the timer does not cancel the tiny write
-            # that follows a fit. Cancelling a flush invalidates the connection
-            # and leaves the session unusable, which is far worse than finishing
-            # a fraction of a second late.
-            forecast = await asyncio.wait_for(
-                generate_universe_forecast(
-                    target, session=session, model_budget_seconds=max(0.1, remaining - 0.25)
-                ),
-                timeout=remaining + WRITE_GRACE_SECONDS,
-            )
-        except TimeoutError:
-            logger.warning(
-                "refresh_target_timed_out",
-                target=target,
-                budget_seconds=budget_seconds,
-            )
-            await _recover_session(session)
-            break
+        # Never wrap this in ``asyncio.wait_for``: a cancellation during
+        # connection checkout or the write lost the SQLAlchemy pool slot
+        # permanently, and enough cancellations starved the whole pool into
+        # 503 server_busy.  The target is already bounded internally (the fit
+        # takes ``model_budget_seconds``; outbound research calls carry their
+        # own short timeout).  A target that runs a little past the budget is
+        # allowed to finish, and the next loop iteration stops the pass.
+        forecast = await generate_universe_forecast(
+            target, session=session, model_budget_seconds=max(0.1, remaining - 0.25)
+        )
         if sink is not None:
             sink[target] = forecast
         generated += 1
 
     return generated
-
-
-async def _recover_session(session: AsyncSession) -> None:
-    """Clear the pending-rollback state a cancelled write leaves behind.
-
-    ``asyncio.wait_for`` can cancel a target in the middle of its INSERT, after
-    which the session refuses all further use. That used to turn a bounded
-    refresh into a 500 on the matrix pass. Only the cancelled target's write is
-    lost: every completed target was committed by
-    :func:`generate_universe_forecast`.
-    """
-    if getattr(session, "is_active", True):
-        return
-    try:
-        await session.rollback()
-        logger.info("refresh_session_recovered_from_cancelled_write")
-    except Exception as exc:
-        logger.warning("refresh_session_recovery_failed", error=str(exc))
 
 
 def _spec_has_data_path(spec: DomainTargetSpec) -> bool:
