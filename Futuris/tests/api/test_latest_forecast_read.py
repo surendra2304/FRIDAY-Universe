@@ -10,7 +10,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from futuris.api.deps import get_db_session
+from futuris.storage import db as storage_db
 from futuris.api.routers.friday import router
 from futuris.api.routers import latest_forecast
 from futuris.infra.config import settings
@@ -65,13 +65,26 @@ class ReadSession:
     def __init__(self, session, *, fail=False, delay=False):
         self.session, self.fail, self.delay = session, fail, delay
         self.calls = 0
+        self.cancelled = False
+        self.closed = 0
+        self.release = None
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        self.closed += 1
 
     async def execute(self, stmt):
         self.calls += 1
         if self.fail:
             raise OperationalError("fixture query", {}, Exception("private DB detail"))
         if self.delay:
-            await asyncio.sleep(1)
+            try:
+                await self.release.wait()
+            except asyncio.CancelledError:
+                self.cancelled = True
+                raise
         return self.session.execute(stmt)
 
 
@@ -88,8 +101,7 @@ def fixture(monkeypatch, seed=lambda session: None, *, fail=False, delay=False):
         statements.append(statement)
 
     db = ReadSession(session, fail=fail, delay=delay)
-    async def override():
-        yield db
+    monkeypatch.setattr(storage_db, "async_session_factory", lambda: db)
 
     async def approved_rate(*args, **kwargs):
         return SimpleNamespace(allowed=True)
@@ -98,7 +110,6 @@ def fixture(monkeypatch, seed=lambda session: None, *, fail=False, delay=False):
     monkeypatch.setattr("futuris.api.routers.friday.friday_limiter.consume", approved_rate)
     app = FastAPI()
     app.include_router(router)
-    app.dependency_overrides[get_db_session] = override
 
     async def fetch(*, suffix="", headers=None):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
@@ -243,12 +254,45 @@ def test_storage_failure_and_deadline_are_503_not_generation(monkeypatch):
         assert res.json()["detail"]["code"] == "storage_unavailable"
         assert res.json()["detail"]["forecast_created"] is False
         assert "private DB detail" not in res.text
-    monkeypatch.setattr(latest_forecast, "_READ_TIMEOUT_SECONDS", 0.001)
+    monkeypatch.setattr(latest_forecast, "_READ_TIMEOUT_SECONDS", 0.01)
     with _fixture(monkeypatch, delay=True) as (fetch, db, sql, _):
-        res = _call(fetch)
-        assert res.status_code == 503
-        assert res.json()["detail"]["forecast_created"] is False
-        assert db.calls == 1 and sql == []
+        async def scenario():
+            db.release = asyncio.Event()
+            first, second = await asyncio.gather(fetch(), fetch())
+            other = await fetch(suffix="?resolved_only=true")
+            assert first.status_code == second.status_code == other.status_code == 503
+            assert first.json()["detail"]["forecast_created"] is False
+            assert db.calls == 1 and sql == [] and db.closed == 0 and not db.cancelled
+            db.release.set()
+            await asyncio.sleep(0.02)
+            assert db.closed == 1 and len(sql) == 1 and not db.cancelled
+            db.delay = False
+            fresh = await fetch(suffix="?resolved_only=true")
+            assert fresh.status_code == 200
+            assert db.calls == 2 and db.closed == 2 and len(sql) == 2
+        asyncio.run(scenario())
+
+
+def test_cancelled_http_waiter_does_not_cancel_or_close_own_session(monkeypatch):
+    with _fixture(monkeypatch, delay=True) as (fetch, db, sql, _):
+        async def scenario():
+            db.release = asyncio.Event()
+            waiter = asyncio.create_task(fetch())
+            for _ in range(100):
+                if db.calls:
+                    break
+                await asyncio.sleep(0.001)
+            assert db.calls == 1
+            waiter.cancel()
+            try:
+                await waiter
+            except asyncio.CancelledError:
+                pass
+            assert not db.cancelled and db.closed == 0
+            db.release.set()
+            await asyncio.sleep(0.02)
+            assert not db.cancelled and db.closed == 1 and len(sql) == 1
+        asyncio.run(scenario())
 
 
 from contextlib import contextmanager

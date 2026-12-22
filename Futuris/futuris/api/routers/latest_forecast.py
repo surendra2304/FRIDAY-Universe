@@ -11,13 +11,11 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from futuris.api.deps import get_db_session
+from futuris.storage import db as storage_db
 from futuris.core.enums import EvidenceClass, ForecastStatus
 from futuris.storage.models import ForecastModel, ForecastScoreModel, OutcomeModel
 
@@ -25,6 +23,9 @@ from futuris.storage.models import ForecastModel, ForecastScoreModel, OutcomeMod
 # dependency. Do not expose it directly as an anonymous app router.
 latest_forecast_router = APIRouter()
 _READ_TIMEOUT_SECONDS = 5.0
+# One read per process across both selections, even after a request times out.
+_inflight: asyncio.Task[LatestForecastReadResponse] | None = None
+_inflight_selection: bool | None = None
 
 
 class StoredForecastRead(BaseModel):
@@ -246,21 +247,55 @@ def _response(row: Any, resolved_only: bool) -> LatestForecastReadResponse:
                                       resolution=resolution, evaluation=evaluation)
 
 
+async def _read_stored(resolved_only: bool) -> LatestForecastReadResponse:
+    # This task owns its session; request teardown cannot close it early.
+    async with storage_db.async_session_factory() as session:
+        result = await session.execute(_statement(resolved_only))
+        row = result.mappings().one_or_none()
+        return _response(row, resolved_only)
+
+
+def _read_done(task: asyncio.Task[LatestForecastReadResponse]) -> None:
+    global _inflight, _inflight_selection
+    # Consume errors even when the last waiter has already left.
+    if not task.cancelled():
+        task.exception()
+    if _inflight is task:
+        _inflight = None
+        _inflight_selection = None
+
+
+def _unavailable() -> HTTPException:
+    return HTTPException(status_code=503, detail={
+        "code": "storage_unavailable", "message": "Stored forecast results could not be read.",
+        "retryable": True, "forecast_created": False,
+    })
+
+
 @latest_forecast_router.get(
     "/forecasts/latest", response_model=LatestForecastReadResponse,
     summary="Read latest stored produced forecast and its exact outcome/evaluation",
 )
 async def read_latest_forecast(
     resolved_only: bool = Query(False),
-    session: AsyncSession = Depends(get_db_session),
 ) -> LatestForecastReadResponse:
-    """Read one stored forecast; never invoke production, resolution or scoring."""
+    """Bound the response wait without cancelling a pooled connection checkout."""
+    global _inflight, _inflight_selection
+    # No await between checking and setting, so concurrent ASGI requests
+    # on this event loop cannot create duplicate DB reads.
+    if _inflight is None or _inflight.done():
+        _inflight = asyncio.create_task(_read_stored(resolved_only))
+        _inflight_selection = resolved_only
+        _inflight.add_done_callback(_read_done)
+    elif _inflight_selection != resolved_only:
+        raise _unavailable()
+    task = _inflight
+    # asyncio.wait does NOT cancel pending tasks on timeout or waiter
+    # cancellation; cancelling SQLAlchemy checkout previously lost slots.
+    done, _ = await asyncio.wait({task}, timeout=_READ_TIMEOUT_SECONDS)
+    if not done:
+        raise _unavailable()
     try:
-        result = await asyncio.wait_for(session.execute(_statement(resolved_only)), timeout=_READ_TIMEOUT_SECONDS)
-        row = result.mappings().one_or_none()
+        return task.result()
     except (TimeoutError, SQLAlchemyError) as exc:
-        raise HTTPException(status_code=503, detail={
-            "code": "storage_unavailable", "message": "Stored forecast results could not be read.",
-            "retryable": True, "forecast_created": False,
-        }) from exc
-    return _response(row, resolved_only)
+        raise _unavailable() from exc
