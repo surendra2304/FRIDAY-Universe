@@ -1,0 +1,20 @@
+name: Stratex isolated frozen demo writer audit
+on:
+  push:
+    branches: [dot/test-stratex-demo-writer-audit]
+permissions:
+  contents: read
+jobs:
+  fixture-cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 753d6a581f4b835d1588b51d52a15876610723c5
+          persist-credentials: false
+      - name: Validate exact source and exercise real CLI
+        run: |
+          test "$(git rev-parse HEAD)" = 753d6a581f4b835d1588b51d52a15876610723c5
+          python3 -m py_compile Stratex/scripts/synthetic_demo_writer_audit.py
+          python3 Stratex/tests/test_synthetic_demo_writer_audit.py -v
