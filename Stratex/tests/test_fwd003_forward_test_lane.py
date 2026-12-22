@@ -1236,3 +1236,69 @@ def test_sleeve_protocol_membership_does_not_activate_v43():
     for key in ("sleeve_v43", "sleeve_v45"):
         assert registry[key]["forward_lane"] == "FORWARD_TEST"
         assert registry[key]["max_heat_pct"] <= 0.02
+
+
+@pytest.fixture
+def quarantine_env(scan_env):
+    run_daemon, patch = scan_env
+    registry = _LaneFakeRegistry({"binance_futures"})
+    patch.setattr(run_daemon, "strategy_registry", registry)
+    engine = _FakeEngine(_candles())
+    daemon = _scan_daemon(engine)
+    daemon.strategy_allowlist = {"strategy_adx_ema_bare"}
+    return daemon, engine, registry
+
+
+def test_runtime_denylist_blocks_already_generated_signal(quarantine_env, monkeypatch, tmp_path):
+    daemon, engine, _ = quarantine_env
+    path = tmp_path / "strategy_denylist.json"
+    monkeypatch.setenv("STRATEX_STRATEGY_DENYLIST_FILE", str(path))
+    path.write_text('["strategy_adx_ema_bare"]')
+    daemon.scan_and_execute()
+    assert not engine.orders
+    assert "strategy_adx_ema_bare" in daemon.strategy_denylist
+    path.write_text('["strategy_late"]')
+    assert not daemon._execute_checked_signal(
+        "binance_futures", "BTCUSDT", {"strategy_name": "strategy_late"}, "4h")
+    assert "strategy_late" in daemon.strategy_denylist
+    assert "strategy_adx_ema_bare" in daemon.strategy_denylist
+
+
+@pytest.mark.parametrize("invalid", ['{', '{}', '["ok", null]', '[" "]'])
+def test_invalid_denylist_blocks_entries_and_survives_prune(
+        quarantine_env, monkeypatch, tmp_path, invalid):
+    daemon, engine, _ = quarantine_env
+    path = tmp_path / "deny.json"
+    monkeypatch.setenv("STRATEX_STRATEGY_DENYLIST_FILE", str(path))
+    path.write_text(invalid)
+    daemon.scan_and_execute()
+    assert not engine.orders
+    daemon._persist_denylist()
+    assert path.read_text() == invalid
+
+
+def test_stale_pruner_preserves_operator_exclusions(quarantine_env, monkeypatch, tmp_path):
+    daemon, _, _ = quarantine_env
+    path = tmp_path / "deny.json"
+    monkeypatch.setenv("STRATEX_STRATEGY_DENYLIST_FILE", str(path))
+    path.write_text('["strategy_operator"]')
+    daemon.strategy_denylist = {"strategy_pruned"}
+    daemon._persist_denylist()
+    assert daemon._load_denylist() == {"strategy_operator", "strategy_pruned"}
+
+
+@pytest.mark.parametrize("content", ['["strategy_adx_ema_bare"]', '{', '["unrelated"]'])
+def test_quarantine_keeps_exit_pass_and_unrelated_entries(
+        quarantine_env, monkeypatch, tmp_path, content):
+    daemon, engine, registry = quarantine_env
+    path = tmp_path / "deny.json"
+    monkeypatch.setenv("STRATEX_STRATEGY_DENYLIST_FILE", str(path))
+    path.write_text(content)
+    passes = []
+    monkeypatch.setattr(daemon, "_manage_overlay_positions",
+                        lambda allow_entries: passes.append(allow_entries))
+    daemon.scan_and_execute()
+    assert passes[0] is False
+    eligible = content == '["unrelated"]'
+    assert bool(registry.invoked) == eligible
+    assert bool(engine.orders) == eligible
