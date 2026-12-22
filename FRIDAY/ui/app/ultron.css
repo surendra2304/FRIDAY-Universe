@@ -429,9 +429,14 @@
 /* Owner console: primary interaction first, truthful status and optional local vision.
    The Ultron colors and orb are unchanged. On narrow/short displays the
    page scrolls instead of trapping controls behind a fixed-height frame. */
+.ultron-stage:has(> .ultron-focused) { height: auto; min-height: 100dvh; overflow: visible; }
 .ultron-app.ultron-focused {
+  height: auto;
+  min-height: 100dvh;
   grid-template-columns: minmax(215px, 0.75fr) minmax(0, 1.6fr) minmax(235px, 0.9fr);
-  grid-template-rows: auto minmax(320px, 1fr) minmax(240px, 1.15fr);
+  /* Let the voice/wake controls determine the top row height. The
+     conversation gets the remaining space; a short viewport page-scrolls. */
+  grid-template-rows: auto auto minmax(300px, 1fr);
   grid-template-areas: "header header header" "fleet core vision" "chat chat chat";
 }
 .ultron-focused > .ultron-header { grid-area: header; }
@@ -439,8 +444,9 @@
 .ultron-focused > .ultron-chat-panel { grid-area: chat; height: auto; }
 .ultron-focused > .ultron-fleet-panel { grid-area: fleet; }
 .ultron-focused > .ultron-vision-panel { grid-area: vision; }
-.ultron-focused .ultron-center { justify-content: flex-start; gap: 5px; container-type: normal; overflow-y: auto; }
-.ultron-focused .ultron-orb { width: min(100%, 260px, 23dvh); }
+.ultron-focused .ultron-center { justify-content: flex-start; gap: 5px; container-type: normal; overflow: visible; padding-bottom: 10px; }
+.ultron-focused .ultron-center > * { flex-shrink: 0; }
+.ultron-focused .ultron-orb { width: min(100%, 220px, 22dvh); }
 .ultron-focused .ultron-status-line { margin-top: 20px; font-size: 12px; }
 .ultron-focused .voice-cluster { margin-top: 5px; }
 .ultron-focused .ultron-wake-note { margin: 0; text-align: center; max-width: 420px; color: var(--u-muted); }
@@ -458,10 +464,6 @@
 .ultron-focused .ultron-st.bad { color: #ff9a76; }
 .ultron-focused .ultron-st.bad i { background: #ff6848; }
 .ultron-focused .ultron-nodata { color: var(--u-muted); }
-@media (max-height: 690px) and (min-width: 821px) {
-  .ultron-stage:has(> .ultron-focused) { height: auto; min-height: 100dvh; overflow: visible; }
-  .ultron-app.ultron-focused { height: auto; min-height: 100dvh; grid-template-rows: auto minmax(365px, auto) minmax(300px, 50dvh); }
-}
 @media (max-width: 820px) {
   .ultron-app.ultron-focused {
     grid-template-columns: minmax(0, 1fr);
