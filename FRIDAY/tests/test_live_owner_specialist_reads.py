@@ -1,0 +1,138 @@
+"""Typed owner specialist reads; fixtures never create real tasks."""
+import asyncio
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import httpx
+from friday.agent import specialist_result_reads as reads
+
+QUERIES = {
+    "inference": "Ask Inference for its available model catalogue, count the models and tell me the model names. Read-only; do not change models, settings, or create any tasks.",
+    "vyralx": "Ask VyralX for channel metrics and views. Read-only; do not upload anything.",
+    "intelx": "Show IntelX's latest research report and its sources. Read-only; do not create research.",
+    "futuris": "Tell me Futuris latest completed forecast and resolution. Do not create a forecast.",
+}
+
+class TestSpecialistRead(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.fleet = SimpleNamespace(**{f"{p}_url": f"https://{p}.invalid" for p in QUERIES},
+                                     **{f"{p}_key": "synthetic" for p in QUERIES})
+        self.calls = []
+
+    async def invoke(self, peer, payload, status=200):
+        real = httpx.AsyncClient
+        def handle(request):
+            self.calls.append((request.method, request.url.host, request.url.path))
+            return httpx.Response(status, json=payload)
+        with patch.object(reads.httpx, "AsyncClient", side_effect=lambda **kw: real(transport=httpx.MockTransport(handle), **kw)):
+            route = reads.match_single_read(QUERIES[peer])
+            self.assertEqual(route, (peer, True))
+            return await reads.reply_single_read(self.fleet, *route)
+
+    async def test_static_interface_inventory_never_invokes_peers(self):
+        query = "Explain what Forge, Sentinel and Cortex are each responsible for, and identify their existing read-only status and result interfaces, without invoking or changing anything."
+        self.assertTrue(reads.match_static_interfaces(query))
+        self.assertFalse(reads.match_static_interfaces("Ask Forge, Sentinel and Cortex to check their status"))
+        reply = reads.static_interfaces_reply()
+        self.assertIn("GET /api/v1/tasks", reply["reply"])
+        self.assertFalse(reply["metadata"]["live_connectivity_verified"])
+        self.assertEqual(self.calls, [])
+
+    async def test_model_names_and_count(self):
+        answer = await self.invoke("inference", {"data": [{"id":"alpha"},{"id":"auto"},{"id":"beta"},{"id":"alpha"}]})
+        self.assertTrue(answer["metadata"]["success"])
+        self.assertIn("2 distinct", answer["reply"])
+        self.assertIn("alpha, beta", answer["reply"])
+        self.assertEqual(self.calls, [("GET","inference.invalid","/v1/models")])
+
+    async def test_vyralx_real_metrics_not_receipt(self):
+        ans = await self.invoke("vyralx", [
+            {"youtube_video_id":"one","view_count":10,"like_count":2,"comment_count":1,"fetched_at":"2026-12-21T00:00:00Z"},
+            {"youtube_video_id":"one","view_count":15,"like_count":4,"comment_count":1,"fetched_at":"2026-12-22T00:00:00Z"},
+            {"youtube_video_id":"two","view_count":20,"like_count":5,"comment_count":0,"fetched_at":"2026-12-22T00:00:00Z"},
+        ])
+        self.assertIn("35 views, 9 likes, 1 comments", ans["reply"])
+        self.assertIn("not an authoritative live", ans["reply"])
+        self.assertEqual(self.calls, [("GET","vyralx.invalid","/api/analytics")])
+
+    async def test_intelx_sources_are_actual_stored_references(self):
+        ans = await self.invoke("intelx", {"status":"stale","fresh_research":False,"run_id":"r1","objective":"Fixture report","completed_at":"2026-12-20T10:00:00Z","findings":[{"statement":"Supported fixture","status":"stored_extracted_claim","citation_status":"stored_span_verified","citations":[{"title":"Fixture source","url":"https://example.invalid/source","source_id":"src"}]}],"sources":[{"id":"src","title":"Fixture source","url":"https://example.invalid/source"}]})
+        self.assertTrue(ans["metadata"]["success"])
+        self.assertIn("Supported fixture", ans["reply"])
+        self.assertIn("https://example.invalid/source", ans["reply"])
+        self.assertIn("stale/historical", ans["reply"])
+        self.assertEqual(self.calls, [("GET","intelx.invalid","/v1/research/latest")])
+
+    async def test_futuris_completed_and_resolution_evidence(self):
+        payload = {"status":"found","selection":"latest_produced_by_as_of","prediction_is_not_authorization":True,"executable_commands":[],
+                   "forecast":{"forecast_id":"f1","target":"fixture","as_of":"2026-12-21T00:00:00Z","status":"resolved","evidence_class":"synthetic","evidence_class_recorded":True,"data_status":"recorded","prediction":3},
+                   "resolution":{"status":"recorded","forecast_id":"f1","observed_value":4},
+                   "evaluation":{"status":"recorded","forecast_id":"f1","abs_error":1}}
+        ans = await self.invoke("futuris", payload)
+        self.assertIn("Recorded outcome: 4", ans["reply"])
+        self.assertIn("Absolute error: 1", ans["reply"])
+        self.assertIn("synthetic", ans["reply"])
+        self.assertEqual(self.calls, [("GET","futuris.invalid","/v1/friday/forecasts/latest")])
+
+    async def test_futuris_inconsistent_forecast_is_unavailable(self):
+        ans = await self.invoke("futuris", {"status":"found","selection":"latest_produced_by_as_of","prediction_is_not_authorization":True,"executable_commands":[],"forecast":{"data_status":"inconsistent"},"resolution":{"status":"missing"},"evaluation":{"status":"inconsistent"}})
+        self.assertFalse(ans["metadata"]["success"])
+        self.assertIn("inconsistent", ans["reply"])
+        self.assertEqual(self.calls, [("GET","futuris.invalid","/v1/friday/forecasts/latest")])
+
+    async def test_intelx_unverified_span_not_presented_as_evidence(self):
+        ans = await self.invoke("intelx", {"status":"ok","fresh_research":False,"run_id":"r1","objective":"Fixture report","completed_at":"2026-12-20T10:00:00Z","findings":[{"statement":"Unverified","status":"stored_extracted_claim","citation_status":"unverified","citations":[{"title":"Fixture source","url":"https://example.invalid/source","source_id":"src"}]}],"sources":[{"id":"src","title":"Fixture source","url":"https://example.invalid/source"}]})
+        self.assertFalse(ans["metadata"]["success"])
+
+    async def test_500_404_and_receipts_are_not_answers(self):
+        for peer in QUERIES:
+            for status in (404, 500, 200):
+                ans = await self.invoke(peer, {"status":"completed","tasks":6}, status)
+                self.assertFalse(ans["metadata"]["success"])
+                self.assertIn("No new task", ans["reply"])
+        self.assertTrue(all(call[0] == "GET" for call in self.calls))
+
+    async def test_conflicting_read_write_is_refused_and_never_dispatched(self):
+        route = reads.match_single_read("Show Futuris latest forecast and create another. Read-only.")
+        self.assertEqual(route, ("futuris",False))
+        ans = await reads.reply_single_read(self.fleet, *route)
+        self.assertFalse(ans["metadata"]["success"])
+        self.assertEqual(self.calls, [])
+        self.assertIsNone(reads.match_single_read("Generate a new Futuris forecast"))
+        self.assertIsNone(reads.match_single_read("Ask Inference and VyralX for models and views"))
+
+    async def test_transport_timeout_is_unavailable_without_retry(self):
+        real = httpx.AsyncClient
+        def fail(request):
+            self.calls.append(request.method)
+            raise httpx.ReadTimeout("fixture timeout")
+        with patch.object(reads.httpx,"AsyncClient",side_effect=lambda **kw:real(transport=httpx.MockTransport(fail), **kw)):
+            ans = await reads.reply_single_read(self.fleet,"intelx",True)
+        self.assertFalse(ans["metadata"]["success"])
+        self.assertIn("ReadTimeout", ans["reply"])
+        self.assertEqual(self.calls, ["GET"])
+
+class TestHTTPReadRouting(unittest.TestCase):
+    def test_actual_chat_route_selects_typed_read_before_dispatch(self):
+        from fastapi.testclient import TestClient
+        from friday.api import server
+        from unittest.mock import AsyncMock
+        read = AsyncMock(side_effect=lambda fleet, peer, allowed: {"reply": f"{peer}: stored data", "metadata":{"success":allowed,"fast_path":True,"agent_id":peer}})
+        with patch.object(reads,"reply_single_read",read), patch.object(server,"_begin_conversation_entry",AsyncMock(return_value=SimpleNamespace(id="fixture"))), patch.object(server,"_finalize_conversation_entry",AsyncMock()):
+            for peer, query in QUERIES.items():
+                response = TestClient(server.app).post("/api/chat",json={"message":query})
+                self.assertEqual(response.status_code,200,response.text[:500])
+                self.assertEqual(response.json()["reply"],f"{peer}: stored data")
+        self.assertEqual(read.await_count,4)
+
+    def test_http_static_contract_inventory_without_peer_calls(self):
+        from fastapi.testclient import TestClient
+        from friday.api import server
+        from unittest.mock import AsyncMock
+        query = "Explain what Forge, Sentinel and Cortex are each responsible for, and identify their existing read-only status and result interfaces, without invoking or changing anything."
+        with patch.object(reads,"reply_single_read",AsyncMock(side_effect=AssertionError("No peer call allowed"))), patch.object(server,"_begin_conversation_entry",AsyncMock(return_value=SimpleNamespace(id="fixture"))), patch.object(server,"_finalize_conversation_entry",AsyncMock()):
+            response = TestClient(server.app).post("/api/chat",json={"message":query})
+        self.assertEqual(response.status_code,200,response.text[:500])
+        self.assertTrue(response.json()["metadata"]["static_contract_inventory"])
+        self.assertFalse(response.json()["metadata"]["live_connectivity_verified"])

@@ -8,6 +8,7 @@ import { UltronOrb } from "./UltronOrb";
 import { VisionPreview } from "./VisionPreview";
 import { clockTimeOrBlank, requestJson, toneFor, type FleetSnapshot } from "@/lib/wire";
 import { getWakeArmedSnapshot, setWakeArmedPref, subscribeWakeArmed } from "@/lib/wakeWord";
+import { voicePresentation } from "@/lib/voicePresentation";
 import { wakeBlockMessage } from "@/lib/wakeRecognition";
 
 const VoiceCall = dynamic(() => import("../VoiceCall").then((m) => m.VoiceCall), { ssr: false });
@@ -41,9 +42,9 @@ export function UltronStage() {
   const linkRef = useRef<VoiceLinkControls | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const stagePhase: VoicePhase =
-    voicePhase === "resting" || voicePhase === "down" ? (chatBusy ? "thinking" : voicePhase) : voicePhase;
-  const callLive = voicePhase === "opening" || voicePhase === "listening" || voicePhase === "thinking" || voicePhase === "speaking";
+  const presentation = voicePresentation(voicePhase, chatBusy);
+  const stagePhase = presentation.visualPhase;
+  const callLive = presentation.callActive;
 
   /* One in-flight check; a failed or timed-out poll explicitly means the
      previous snapshot is stale, not that the whole fleet is healthy. */
@@ -78,10 +79,11 @@ export function UltronStage() {
   };
   const startVoice = () => {
     setWakeListening(false);
-    if (voicePhase === "resting" || voicePhase === "down") linkRef.current?.start();
+    if (presentation.canStart) linkRef.current?.start();
   };
   const agents = fleet?.agents ?? [];
   const onlineCount = agents.filter((a) => toneFor(a.status) === "good").length;
+  const unknownCount = agents.filter((a) => toneFor(a.status) === "muted").length;
   const lastCheck = clockTimeOrBlank(fleet?.timestamp);
   const wakeStatus = wakeNote ?? (!wakeArmed ? "Wake word is off." : callLive ? "Wake word paused during the voice call." : wakeListening ? "Listening for “Hey FRIDAY” in this tab." : "Starting wake-word recognition…");
 
@@ -96,11 +98,12 @@ export function UltronStage() {
         </header>
 
         <section className="ultron-center" aria-label="FRIDAY core">
-          <UltronOrb phase={stagePhase} onTap={startVoice} />
+          <UltronOrb phase={stagePhase} voicePhase={voicePhase} onTap={startVoice} />
           <div className="ultron-status-line" role="status">
             <span className="ultron-sd" aria-hidden="true" />
-            <span>{STATUS_TEXT[stagePhase]}</span>
+            <span>{STATUS_TEXT[voicePhase]}</span>
           </div>
+          {presentation.textPending && <p className="ultron-wake-note" role="status">FRIDAY is processing your written message.</p>}
           <VoiceCall onPhase={setVoicePhase} linkRef={linkRef} onLiveTurn={upsertLiveTurn} />
           {wakeArmed && !callLive && (
             <WakeListener
@@ -132,7 +135,7 @@ export function UltronStage() {
           <div className="ultron-p-head">
             <span className="ultron-sq" />
             <h2>AGENT STATUS</h2>
-            <span className="ultron-tag">{fleetState === "fresh" && agents.length > 0 ? `${onlineCount}/${agents.length} REACHABLE` : fleetState === "checking" ? "CHECKING" : "UNKNOWN"}</span>
+            <span className="ultron-tag">{fleetState === "fresh" && agents.length > 0 ? unknownCount === agents.length ? "UNKNOWN" : `${onlineCount}/${agents.length} HEALTHY${unknownCount ? ` · ${unknownCount} UNKNOWN` : ""}` : fleetState === "checking" ? "CHECKING" : "UNKNOWN"}</span>
           </div>
           {fleetState === "unavailable" && <p className="ultron-nodata" role="alert">Fleet check failed. {agents.length ? "Last reported statuses below; current state is unknown." : "Current agent states are unknown."}</p>}
           {fleetState === "fresh" && !agents.length && <p className="ultron-nodata">No agent statuses returned.</p>}

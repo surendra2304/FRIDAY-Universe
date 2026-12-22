@@ -542,7 +542,7 @@ export function VoiceCall({
             }
           }}
           disabled={status === "connecting" || (workerFailed && status === "idle")}
-          aria-label={status === "connected" ? "End the voice call" : "Start a voice call with FRIDAY"}
+          aria-label={status === "connected" ? "End the voice call" : status === "connecting" ? "Voice call is connecting" : "Start a voice call with FRIDAY"}
         >
           {status === "connecting" ? (
             <>

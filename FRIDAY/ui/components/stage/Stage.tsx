@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import SplitText from "../reactbits/SplitText";
 import Magnet from "../reactbits/Magnet";
+import { voicePresentation } from "@/lib/voicePresentation";
 import type { LiveTurn, VoiceLinkControls, VoicePhase } from "../VoiceCall";
 import { Halo } from "./Halo";
 import { Ambience } from "./Ambience";
@@ -124,8 +125,8 @@ export function Stage() {
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const haloTouchY = useRef<number | null>(null);
 
-  const stagePhase: VoicePhase =
-    voicePhase === "resting" || voicePhase === "down" ? (chatBusy ? "thinking" : voicePhase) : voicePhase;
+  const presentation = voicePresentation(voicePhase, chatBusy);
+  const stagePhase = presentation.visualPhase;
 
   /* The rim lights need the fleet even when no sheet is open. */
   useEffect(() => {
@@ -186,7 +187,7 @@ export function Stage() {
 
   const openSheet = useCallback((kind: SheetKind) => setSheet(kind), []);
 
-  const callLive = voicePhase === "opening" || voicePhase === "listening" || voicePhase === "thinking" || voicePhase === "speaking";
+  const callLive = presentation.callActive;
 
   const commands = useMemo<VeilCommand[]>(
     () => [
@@ -352,10 +353,11 @@ export function Stage() {
         <div className="halo-wrap">
           <Halo
             phase={stagePhase}
+            voicePhase={voicePhase}
             onTap={() => {
               /* The halo starts a call; it never ends one — a stray
                  tap mid-conversation must not hang up. */
-              if (voicePhase === "resting" || voicePhase === "down") linkRef.current?.start();
+              if (presentation.canStart) linkRef.current?.start();
             }}
           />
           <div className="rim" aria-label="Fleet at a glance">
@@ -416,7 +418,7 @@ export function Stage() {
           {sheet === "city" && <CitySheet onSummon={(kind) => openSheet(kind)} />}
           {sheet === "editorial" && <EditorialSheet />}
           {sheet === "rank" && <RankSheet />}
-          {sheet === "orb" && <OrbSheet phase={stagePhase} />}
+          {sheet === "orb" && <OrbSheet phase={voicePhase} />}
         </Sheet>
       )}
     </main>

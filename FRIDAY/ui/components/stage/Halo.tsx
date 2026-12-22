@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Orb from "../reactbits/Orb";
+import { voicePresentation } from "@/lib/voicePresentation";
 import type { VoicePhase } from "../VoiceCall";
 
 /* ================================================================
@@ -53,7 +54,8 @@ function lowPowerDevice(): boolean {
   return cores <= 2 || memory <= 2;
 }
 
-export function Halo({ phase, onTap }: { phase: VoicePhase; onTap?: () => void }) {
+export function Halo({ phase, voicePhase, onTap }: { phase: VoicePhase; voicePhase: VoicePhase; onTap?: () => void }) {
+  const call = voicePresentation(voicePhase, false);
   const [shaderOk, setShaderOk] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -84,14 +86,9 @@ export function Halo({ phase, onTap }: { phase: VoicePhase; onTap?: () => void }
       type="button"
       className="halo"
       data-phase={phase}
-      onClick={onTap}
-      aria-label={
-        phase === "resting" || phase === "down"
-          ? "Start a voice call with FRIDAY"
-          : phase === "opening"
-            ? "Voice call is connecting"
-            : "Voice call in progress — tap End the line below to close it"
-      }
+      onClick={call.canStart ? onTap : undefined}
+      disabled={!call.canStart}
+      aria-label={call.label}
     >
       {useShader ? (
         <Orb
@@ -113,7 +110,7 @@ export function Halo({ phase, onTap }: { phase: VoicePhase; onTap?: () => void }
         </span>
       )}
       <span className="halo-hint" aria-hidden="true">
-        {phase === "resting" ? "tap to talk" : phase === "down" ? "tap to retry" : ""}
+        {call.hint}
       </span>
     </button>
   );
