@@ -3605,6 +3605,14 @@ async def _dispatch_command(command: str, *, boss_verified: bool = False) -> dic
         inventory_reply, match_inventory, match_repair_request, repair_request_reply,
         match_revision_request, revision_reply,
     )
+    from friday.agent.specialist_result_reads import (
+        match_single_read, reply_single_read, match_static_interfaces, static_interfaces_reply,
+    )
+    if match_static_interfaces(raw_cmd):
+        return static_interfaces_reply()
+    _single_read = match_single_read(raw_cmd)
+    if _single_read:
+        return await reply_single_read(fleet_client, *_single_read)
     if match_revision_request(raw_cmd):
         return await revision_reply()
     _inventory_scopes = match_inventory(raw_cmd)
