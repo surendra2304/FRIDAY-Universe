@@ -395,9 +395,11 @@ class WebhookBreachAlertSink:
         from cortex_core.resilience import (
             is_telegram_send_message_url,
             telegram_delivery_payload,
+            transport_delivery_receipt,
         )
 
-        if is_telegram_send_message_url(self.webhook_url):
+        telegram = is_telegram_send_message_url(self.webhook_url)
+        if telegram:
             # Telegram's sendMessage needs {chat_id, text}; the generic
             # payload above is rejected with HTTP 400 (TASK-COR-010).
             payload, error = telegram_delivery_payload(payload)
@@ -417,14 +419,11 @@ class WebhookBreachAlertSink:
                 timeout=self.timeout_seconds,
                 trust_env=False,
             )
-            delivered = 200 <= response.status_code < 300
+            delivered, detail = transport_delivery_receipt(response, telegram=telegram)
             record.update({
                 "delivered": delivered,
                 "status_code": response.status_code,
-                "detail": (
-                    "delivered" if delivered
-                    else f"channel returned {response.status_code}"
-                ),
+                "detail": detail,
             })
         except Exception as exc:  # noqa: BLE001 - delivery failure is data
             detail = f"{type(exc).__name__}: {exc}"
