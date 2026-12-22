@@ -283,3 +283,36 @@ class TestDecisionReportOutcomes(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(fresh["recorded_outcomes"], 0)
                     self.assertEqual(fresh["pending_outcomes"], 0)
                     self.assertEqual(fresh["recent_recommendations"], [])
+
+    async def test_same_clock_tick_does_not_alias_refusal_and_decision_outcomes(self):
+        state = decision.DecisionRecommendationSystem()
+        criterion = state.add_criterion("Quality")
+        option = state.add_alternative("Option")
+        app = FastAPI()
+        app.include_router(decision.router)
+        path = "/api/v1/cortex/decision"
+        with patch.object(decision, "decision_system", state):
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://fixture.invalid",
+                                   trust_env=False) as client:
+                with patch.object(decision.time, "time", return_value=1234.5):
+                    body = {"problem_statement": "Repeat the same decision"}
+                    refusal = await client.post(path + "/recommend", json=body)
+                    self.assertEqual(refusal.status_code, 422)
+                    state.score_alternative(option.alternative_id, criterion.criterion_id, 0.8)
+                    first = await client.post(path + "/recommend", json=body)
+                    second = await client.post(path + "/recommend", json=body)
+                    self.assertEqual(first.status_code, 200)
+                    self.assertEqual(second.status_code, 200)
+                first_id = first.json()["recommendation_id"]
+                second_id = second.json()["recommendation_id"]
+                self.assertNotEqual(first_id, second_id)
+                self.assertTrue(state.record_outcome(second_id, "observed", success=True))
+                self.assertTrue(state.record_outcome(second_id, "observed", success=True))
+                report = (await client.get(path + "/report")).json()
+                rows = {item["recommendation_id"]: item["status"] for item in report["recent_recommendations"]}
+                self.assertEqual(len(rows), 3)
+                self.assertEqual(rows[first_id], "decided")
+                self.assertEqual(rows[second_id], "outcome_recorded")
+                self.assertEqual(report["pending_outcomes"], 1)
+                self.assertEqual(report["recorded_outcomes"], 1)
+                self.assertEqual(report["rejected_requests"], 1)

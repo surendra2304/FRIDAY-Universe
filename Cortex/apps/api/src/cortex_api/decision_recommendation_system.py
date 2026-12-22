@@ -11,6 +11,7 @@ import json
 import math
 from threading import Lock
 import time
+from uuid import uuid4
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -327,9 +328,7 @@ class DecisionRecommendationSystem:
             }
 
         recommendation = Recommendation(
-            recommendation_id=hashlib.md5(
-                f"rec:{problem_statement[:30]}:{time.time()}".encode()
-            ).hexdigest()[:12],
+            recommendation_id=uuid4().hex,
             problem_statement=problem_statement,
             best_alternative=best_alt.name if best_alt else "",
             alternatives_ranking=[
@@ -440,9 +439,7 @@ class DecisionRecommendationSystem:
                 f"return_projection[{alt.name}]", alt.return_projection, STORED_STATE))
 
         record = Recommendation(
-            recommendation_id=hashlib.md5(
-                f"rec:{problem_statement[:30]}:{time.time()}".encode()
-            ).hexdigest()[:12],
+            recommendation_id=uuid4().hex,
             problem_statement=problem_statement,
             best_alternative="",
             alternatives_ranking=[],
