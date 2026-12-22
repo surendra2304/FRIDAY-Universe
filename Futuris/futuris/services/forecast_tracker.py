@@ -297,6 +297,7 @@ def build_probability_score_report(
         "invalid_probability": 0,
         "missing_binary_outcome": 0,
         "invalid_binary_outcome": 0,
+        "malformed_forecast_join": 0,
         "invalid_forecast_pair": 0,
         "duplicate_forecast_pair": 0,
         "conflicting_forecast_pair": 0,
@@ -305,7 +306,18 @@ def build_probability_score_report(
     counts: dict[UUID, int] = {}
     conflicts: set[UUID] = set()
 
-    for forecast, outcome in pairs:
+    for pair in pairs:
+        try:
+            forecast, outcome = pair
+        except (TypeError, ValueError):
+            excluded["malformed_forecast_join"] += 1
+            continue
+        if (
+            not all(hasattr(forecast, field) for field in ("as_of", "expires_at", "evidence_class", "probability"))
+            or not all(hasattr(outcome, field) for field in ("resolved_at", "event_occurred"))
+        ):
+            excluded["malformed_forecast_join"] += 1
+            continue
         if not isinstance(outcome.resolved_at, datetime):
             excluded["invalid_timestamps"] += 1
             continue
@@ -430,6 +442,12 @@ def build_probability_score_report(
             "probability outcomes exist yet, so the sample is too small to "
             "claim skill and no score is claimed."
         )
+        if excluded["malformed_forecast_join"]:
+            base.update(
+                status="incomplete_data",
+                skill_verdict="withheld_malformed_forecast_join",
+                sample_note="No usable rows could be scored; the forecast/outcome join returned malformed records.",
+            )
         return base
 
     brier = sum((p - (1.0 if y else 0.0)) ** 2 for p, y in zip(probs, actuals)) / n
@@ -509,7 +527,14 @@ def build_probability_score_report(
             f"Verdict: {verdict}. Evaluation only; no decision authority."
         )
 
-    if not window_closed and not sample_too_small:
+    if excluded["malformed_forecast_join"]:
+        status = "preliminary"
+        verdict = "withheld_malformed_forecast_join"
+        note = (
+            f"Scores describe {n} usable forecasts only. The forecast/outcome join "
+            f"returned {excluded['malformed_forecast_join']} malformed row(s); no skill claim is made."
+        )
+    elif not window_closed and not sample_too_small:
         status = "preliminary"
         verdict = "withheld_open_window"
         note = (

@@ -307,3 +307,35 @@ def test_malformed_resolution_metadata_is_excluded_without_hiding_valid_scores(m
     assert report["sample"]["excluded"]["rule_target_mismatch"] == 1
     assert report["brier_score"] == 0.0625
     assert report["decision_authority"] is False
+
+
+def test_malformed_join_rows_withhold_skill_without_hiding_valid_scores(monkeypatch):
+    scorer = forecasts.build_probability_score_report
+    pairs = [
+        _pair(STAGE5_SAMPLE_START_UTC + timedelta(seconds=i), actual=bool(i % 2))
+        for i in range(30)
+    ]
+    at = STAGE5_SAMPLE_END_UTC
+    at_start = STAGE5_SAMPLE_START_UTC
+    good = scorer(pairs, now=at)
+    assert good["skill_claim_allowed"]
+    assert good["brier_score"] == 0.0625
+    forecast, outcome = _pair(at_start + timedelta(seconds=50))
+    corrupt = [None, (), (forecast,), (forecast, None), (None, outcome), "ab"]
+    report = scorer([*pairs, *corrupt], now=at)
+    assert report["sample"]["excluded"]["malformed_forecast_join"] == len(corrupt)
+    assert report["resolved_count"] == 30
+    assert report["brier_score"] == good["brier_score"]
+    assert report["status"] == "preliminary"
+    assert report["skill_verdict"] == "withheld_malformed_forecast_join"
+    assert not report["skill_claim_allowed"] and not report["decision_authority"]
+    assert scorer(pairs, now=at)["skill_claim_allowed"]
+
+
+def test_only_malformed_join_rows_are_not_reported_as_an_empty_sample():
+    scorer = forecasts.build_probability_score_report
+    report = scorer([None], now=STAGE5_SAMPLE_END_UTC)
+    assert report["status"] == "incomplete_data"
+    assert report["skill_verdict"] == "withheld_malformed_forecast_join"
+    assert report["sample"]["excluded"]["malformed_forecast_join"] == 1
+    assert report["brier_score"] is None and not report["skill_claim_allowed"]
